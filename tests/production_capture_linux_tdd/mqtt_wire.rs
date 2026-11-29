@@ -1,6 +1,8 @@
 //! Independent MQTT client: asserts the actual bytes and records the expected
 //! broker events by local port. The product does not see the client requests.
 use super::*;
+#[path = "mqtt_persistence_wire.rs"]
+mod durable;
 const TOPIC: &[u8] = b"gewy/offline";
 const ID: &[u8] = b"gewy-persistent";
 fn string(b: &mut Vec<u8>, s: &[u8]) {
@@ -205,6 +207,9 @@ fn resume() -> Vec<Value> {
     rows
 }
 pub(super) fn scenario(case: &str, pre: Option<Wire>) -> Vec<Value> {
+    if persistence::is_phase(case) {
+        return durable::phase(case);
+    }
     if case == "resume" {
         return resume();
     }

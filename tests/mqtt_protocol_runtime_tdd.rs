@@ -9,7 +9,10 @@ use std::time::{Duration, SystemTime};
 use support::{packet_fact_with_dir_and_payload_bytes, route_fact, tcp_state_fact_with_ports};
 
 fn dsl_fixture_path(name: &str) -> String {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+    // Cargo may reuse this test binary across checkouts sharing a target directory.
+    let root =
+        std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_else(|| env!("CARGO_MANIFEST_DIR").into());
+    std::path::PathBuf::from(root)
         .join("dsl")
         .join(name)
         .to_string_lossy()

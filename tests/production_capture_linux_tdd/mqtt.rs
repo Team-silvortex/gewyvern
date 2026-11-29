@@ -2,6 +2,8 @@ use super::http_status::{start_observer, until};
 use super::*;
 #[path = "mqtt_boundaries.rs"]
 mod boundaries;
+#[path = "mqtt_persistence.rs"]
+mod persistence;
 #[path = "mqtt_wire.rs"]
 mod wire;
 const IMAGE: &str =
@@ -76,14 +78,7 @@ fn client() {
 #[test]
 #[ignore = "internal coordinator in offline broker netns"]
 fn isolated() {
-    net();
-    until(|| TcpStream::connect(("127.0.0.1", 1883)).is_ok());
-    let scope = Scope(PathBuf::from(format!(
-        "/sys/fs/cgroup/gewyvern-production-test-mqtt-{}",
-        std::process::id()
-    )));
-    fs::create_dir(&scope.0).unwrap();
-    for case in [
+    run_cases(&[
         "resume",
         "denied",
         "limit32",
@@ -96,7 +91,17 @@ fn isolated() {
         "control-session",
         "control-flags",
         "control-too-large",
-    ] {
+    ]);
+}
+fn run_cases(cases: &[&str]) {
+    net();
+    until(|| TcpStream::connect(("127.0.0.1", 1883)).is_ok());
+    let scope = Scope(PathBuf::from(format!(
+        "/sys/fs/cgroup/gewyvern-production-test-mqtt-{}",
+        std::process::id()
+    )));
+    fs::create_dir(&scope.0).unwrap();
+    for &case in cases {
         let dir = out().join(case);
         fs::create_dir(&dir).unwrap();
         let peer = case
@@ -128,7 +133,8 @@ fn isolated() {
         let status = wait(&mut capture, 10);
         detached(&scope);
         let r: Value = serde_json::from_slice(&fs::read(dir.join("report.json")).unwrap()).unwrap();
-        let complete = matches!(case, "resume" | "denied" | "limit32" | "control-split");
+        let durable = persistence::is_phase(case);
+        let complete = durable || matches!(case, "resume" | "denied" | "limit32" | "control-split");
         assert_eq!(r["incomplete"], !complete, "{case}: {r}");
         assert_eq!(status.code(), Some(if complete { 0 } else { 3 }));
         assert_eq!(
@@ -142,15 +148,23 @@ fn isolated() {
             assert_eq!(rows.len(), 1);
             boundaries::check(&rows[0], case);
         } else {
-            let oracle: Vec<Value> =
+            let mut oracle: Vec<Value> =
                 serde_json::from_slice(&fs::read(dir.join("client.json")).unwrap()).unwrap();
-            assert_eq!(rows.len(), if case == "resume" { 5 } else { 1 });
+            assert_eq!(
+                rows.len(),
+                match case {
+                    "resume" => 5,
+                    "persist-seed" | "cut-seed" | "cut-advance" => 2,
+                    _ => 1,
+                }
+            );
             assert_eq!(rows.len(), oracle.len());
             for row in rows {
-                let client = oracle
+                let i = oracle
                     .iter()
-                    .find(|c| c["port"] == row["local_port"])
+                    .position(|c| c["port"] == row["local_port"])
                     .unwrap();
+                let client = oracle.swap_remove(i);
                 if complete {
                     assert_eq!(row["outcome"], "framed");
                     assert_eq!(row["events"], client["events"]);

@@ -57,3 +57,24 @@ published ports. A separate client in the same namespace but outside the
 selected cgroup is a negative control. The `control-*` cases use a scripted
 TCP peer, not Mosquitto. The [three Linux trials](fixtures/gewyvern_mqtt_cli_linux_x86_64_20261127.json)
 record the individual report hashes and the client-verified event sequences.
+
+**Broker restarts.** With the same prerequisites and another fresh
+`GEWY_MQ_OUT`, run `--exact mqtt::persistence::production_cli_mqtt_persistence
+--ignored --nocapture` (as arguments to the same test binary). This test
+starts five successive broker containers sharing only the test database and
+a read-only config, then a sixth with a separate empty database as a negative
+control. The anonymous listener exists only on loopback in the private
+namespace. The [Mosquitto configuration](https://mosquitto.org/man/mosquitto-conf-5.html)
+uses `persistence true` and `autosave_interval 0` to exercise shutdown saves.
+Each phase compares the independent client's ordered events with a fresh
+`capture-mqtt` report. See the [observed recovery sequence](field-findings.md#mqtt-restores-the-pending-qos-2-step-after-a-clean-broker-restart)
+and [three restart trials](fixtures/gewyvern_mqtt_persistence_linux_x86_64_20261127.json).
+
+**Process crashes.** To compare a published checkpoint with unsaved state,
+set another fresh absolute `GEWY_MQ_OUT` and run the same test binary with
+`--exact mqtt::persistence::crash::production_cli_mqtt_crash --ignored --nocapture`.
+The fixture sends SIGKILL only to the container it created. In saved phases
+it first requests a save with SIGUSR1 and waits for a replacement database
+file; unsaved phases verify the previous file (or its absence) is unchanged.
+The [crash record](fixtures/gewyvern_mqtt_sigkill_linux_x86_64_20261127.json)
+separates what the CLI saw on the wire from what the next broker restored.

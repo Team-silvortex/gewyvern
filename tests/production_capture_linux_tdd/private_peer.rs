@@ -27,7 +27,26 @@ pub(super) fn run(
     env: &[(&str, &str)],
     net_var: &str,
     test: &str,
-) {
+) -> i32 {
+    run_with_stop(dir, options, image_args, env, net_var, test, Stop::Graceful)
+}
+pub(super) enum Stop<'a> {
+    Graceful,
+    Kill {
+        prepare: Option<&'a mut dyn FnMut(u32)>,
+        send_usr1: bool,
+        before_kill: &'a mut dyn FnMut(),
+    },
+}
+pub(super) fn run_with_stop(
+    dir: &Path,
+    options: &[&str],
+    image_args: &[&str],
+    env: &[(&str, &str)],
+    net_var: &str,
+    test: &str,
+    stop: Stop<'_>,
+) -> i32 {
     let mut create = vec![
         "create",
         "--pull=never",
@@ -60,6 +79,37 @@ pub(super) fn run(
             .unwrap(),
     );
     assert!(wait(&mut child, 150).success());
-    docker(&["stop", "--time", "10", &owned.0], &[]);
-    drop(owned);
+    match stop {
+        Stop::Graceful => {
+            docker(&["stop", "--time", "10", &owned.0], &[]);
+        }
+        Stop::Kill {
+            prepare,
+            send_usr1,
+            before_kill,
+        } => {
+            if let Some(prepare) = prepare {
+                prepare(pid);
+            }
+            if send_usr1 {
+                docker(&["kill", "--signal=USR1", &owned.0], &[]);
+            }
+            before_kill();
+            docker(&["kill", "--signal=KILL", &owned.0], &[]);
+            assert_eq!(docker(&["wait", &owned.0], &[]), "137");
+            assert_eq!(
+                docker(
+                    &["inspect", "--format", "{{.State.OOMKilled}}", &owned.0],
+                    &[]
+                ),
+                "false"
+            );
+        }
+    }
+    docker(
+        &["inspect", "--format", "{{.State.ExitCode}}", &owned.0],
+        &[],
+    )
+    .parse()
+    .unwrap()
 }

@@ -1,5 +1,50 @@
 # Field Findings
 
+## An MQTT Acknowledgement Is Not A Mosquitto Checkpoint
+
+With built-in persistence enabled but periodic saves disabled, three Linux
+trials sent the same offline QoS 1 and QoS 2 publications to two independent
+Mosquitto 2.1.2 instances. Both publishers received PUBACK and PUBREC/PUBCOMP.
+Killing the broker **before its first save** left no database. A fresh broker
+on that same directory returned Session Present clear and neither message.
+Forcing a save before the kill instead recovered both binary messages, in order.
+
+On the saved branch, a checkpoint before PUBREC recovered the 98,304-byte
+QoS 2 PUBLISH with DUP set and the original ID (2). A checkpoint after PUBREL
+recovered only PUBREL. The subscriber then sent PUBCOMP and received PINGRESP.
+Killing without another save rolled that last step back: the next broker sent
+PUBREL for ID 2 again, **not** the payload. After repeating PUBCOMP and saving
+before the next kill, the session resumed with no replay before disconnect.
+
+Across [24 real broker exits](fixtures/gewyvern_mqtt_sigkill_linux_x86_64_20261127.json),
+the formal CLI matched the independent client. Each broker exited 137 after
+an explicit SIGKILL; none was OOM-killed. The host checked the database before
+startup, just before the kill, and after exit. The CLI itself neither sees
+those saves nor proves durable application processing. These were process
+crashes after completed exchanges, not power loss or interruption of a write.
+
+## MQTT Restores The Pending QoS 2 Step After A Clean Broker Restart
+
+On Linux 7.0.0-44, three independent on-disk Mosquitto 2.1.2 trials produced
+the same sequence. Each row below, except the initial seed, starts a **new
+broker process**. No client republishes or resubscribes after the seed.
+
+| State at previous shutdown | First relevant broker frames after reconnect |
+| --- | --- |
+| Offline subscription with two queued messages | Session Present; 8-byte QoS 1 and 98,304-byte QoS 2 PUBLISH, both DUP clear, in original order. |
+| QoS 1 acknowledged, no PUBREC for QoS 2 | Session Present; QoS 2 PUBLISH with the same packet ID (2), DUP set and byte-identical payload. No replay of QoS 1. |
+| Broker had sent PUBREL, client had not sent PUBCOMP | Session Present; PUBREL for ID 2, **not** a repeat of the PUBLISH. |
+| PUBCOMP sent, followed by a ping barrier | Session Present; PINGRESP and no queued message before clean disconnect. |
+| Same client ID against a separate empty database | Session Present clear; PINGRESP without a replay. |
+
+The [restart record](fixtures/gewyvern_mqtt_persistence_linux_x86_64_20261127.json)
+contains before/after checkpoint hashes and 18 formal CLI report hashes.
+Every clean broker exit was checked, and each next process started with the
+preceding checkpoint. The CLI reported broker frames only; the independent
+client checked the message bytes and drove the acknowledgement boundaries.
+This is evidence for graceful restart, not SIGKILL, power loss or exactly-once
+processing by an application.
+
 ## MQTT Session Resumption Reuses The Inflight Packet Identifier
 
 Three fresh Mosquitto 2.1.2 instances queued a 98,304-byte QoS 2 publication

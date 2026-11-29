@@ -1,0 +1,415 @@
+{
+  "schema_version": 1,
+  "release_artifact": false,
+  "base_revision": "2245df1eed6adc4c52966e019ee437104f9fd7fb",
+  "raw_campaign": "mqtt-crash-1795793253728",
+  "host": "Linux 7.0.0-44-generic x86_64 GNU/Linux",
+  "product": "gewyvern 2.7.0",
+  "image": "sha256:ceaa1d541610ed761c1399787c4108d4cfa6eec6a28bdefe4d169c9d675d18ee eclipse-mosquitto@sha256:75d6662dee52c947dc9dd9c29f1d8d7ffef78ddaf38001caa09755681e8bbc98",
+  "broker": "mosquitto version 2.1.2",
+  "binary_sha256": {
+    "gewyvern": "87dd0e7cfc385f16339a7d4b35205bb5ff3da7a30079ca50a216d43be175394a",
+    "test": "630a17e9b9220bccc4f11c961ee90fcca1dca178449d2ab1c3e6e3132b891837"
+  },
+  "source_sha256": {
+    "tests/production_capture_linux_tdd/private_peer.rs": "0a02cb3177929efb57e1a7db201841d3a9e3b360aa6db67612578643234b9cec",
+    "tests/production_capture_linux_tdd/mqtt.rs": "3a5579427f3d26d97ff0276bf34b440f24a2661b335e0b25b0ecaa21dfaf1f51",
+    "tests/production_capture_linux_tdd/mqtt_wire.rs": "f8d2e287b3ac31d1cf4b6cf18c357eec9dd2c03b0d8b8bece638c5c580fe9369",
+    "tests/production_capture_linux_tdd/mqtt_persistence.rs": "738f9b9000522572298674c1b63c91fef8c312dda6d659be4a8b7422ec7317fa",
+    "tests/production_capture_linux_tdd/mqtt_persistence_wire.rs": "8a45f00dbd590ae56592adc1f8c64c76119ff0b8a0b09e718385264a9b6f9645",
+    "tests/production_capture_linux_tdd/mqtt_crash.rs": "56100e5a01a2c6693b5fb5f202b4ff08f151c8f51e0e0a0099d0259aef6ff500",
+    "src/live_capture/linux/mqtt.rs": "2406e370d4f253ac21ecbaf4928c2441e4e976127d709b6020d327a12aad60c8",
+    "ebpf/production/mqtt.bpf.c": "d64b0e0f5f1a17ed0fb3cdb402246088f8f04011d2af1a96cd3ca90096c58141",
+    "ebpf/production/scoped_stream.inc.c": "e9acea3e076156d8332dcda30c13fb0b8181617954275b80cc6222a4c0a6e7f0"
+  },
+  "scope": "Three independent trials; each uses two initially empty databases, eight fresh isolated brokers and eight capture-mqtt reports. Each collector finishes before signaling the broker. SIGKILL is not a machine or storage failure.",
+  "checks": "All brokers exited 137, not OOM. Every CLI exited 0 with zero health counters, matching the independent client's events socket by socket. All 24 owned containers and cgroups were absent after exit. Each after-kill hash matched the hash immediately before the kill and was the next start's hash in the same chain. null means no database file.",
+  "events_by_phase": {
+    "persist-seed": [
+      [
+        {
+          "return_code": 0,
+          "session_present": false,
+          "type": "connack"
+        },
+        {
+          "codes": [
+            2,
+            1
+          ],
+          "packet_id": 4660,
+          "type": "suback"
+        }
+      ],
+      [
+        {
+          "return_code": 0,
+          "session_present": false,
+          "type": "connack"
+        },
+        {
+          "packet_id": 4660,
+          "type": "puback"
+        },
+        {
+          "packet_id": 48879,
+          "type": "pubrec"
+        },
+        {
+          "packet_id": 48879,
+          "type": "pubcomp"
+        }
+      ]
+    ],
+    "persist-first": [
+      [
+        {
+          "return_code": 0,
+          "session_present": true,
+          "type": "connack"
+        },
+        {
+          "dup": false,
+          "packet_id": 1,
+          "payload_bytes": 8,
+          "qos": 1,
+          "retain": false,
+          "type": "publish"
+        },
+        {
+          "dup": false,
+          "packet_id": 2,
+          "payload_bytes": 98304,
+          "qos": 2,
+          "retain": false,
+          "type": "publish"
+        },
+        {
+          "type": "pingresp"
+        }
+      ]
+    ],
+    "persist-retry": [
+      [
+        {
+          "return_code": 0,
+          "session_present": true,
+          "type": "connack"
+        },
+        {
+          "dup": true,
+          "packet_id": 2,
+          "payload_bytes": 98304,
+          "qos": 2,
+          "retain": false,
+          "type": "publish"
+        },
+        {
+          "packet_id": 2,
+          "type": "pubrel"
+        }
+      ]
+    ],
+    "persist-release": [
+      [
+        {
+          "return_code": 0,
+          "session_present": true,
+          "type": "connack"
+        },
+        {
+          "packet_id": 2,
+          "type": "pubrel"
+        },
+        {
+          "type": "pingresp"
+        }
+      ]
+    ],
+    "persist-release-replay": [
+      [
+        {
+          "return_code": 0,
+          "session_present": true,
+          "type": "connack"
+        },
+        {
+          "packet_id": 2,
+          "type": "pubrel"
+        },
+        {
+          "type": "pingresp"
+        }
+      ]
+    ],
+    "persist-drained": [
+      [
+        {
+          "return_code": 0,
+          "session_present": true,
+          "type": "connack"
+        },
+        {
+          "type": "pingresp"
+        }
+      ]
+    ],
+    "persist-empty": [
+      [
+        {
+          "return_code": 0,
+          "session_present": false,
+          "type": "connack"
+        },
+        {
+          "type": "pingresp"
+        }
+      ]
+    ]
+  },
+  "trials": [
+    {
+      "trial": 1,
+      "chains": {
+        "checkpointed": [
+          {
+            "phase": "persist-seed",
+            "forced_save": true,
+            "before_sha256": null,
+            "at_and_after_kill_sha256": "dd1a18eabd5aec0d2bbce22ad2cd89f8e60c6a20fd4fdd04f68f30201a0a5bfa",
+            "at_and_after_kill_bytes": 98710,
+            "report_sha256": "2ebd6239da7337b07d30f03032d1435889d9be753fd05c904a13a18e6fb7a175",
+            "client_sha256": "147514c54cb8749be11ff59ffcedf2535db82a8f803d3526ff77e70de4cda024"
+          },
+          {
+            "phase": "persist-first",
+            "forced_save": true,
+            "before_sha256": "dd1a18eabd5aec0d2bbce22ad2cd89f8e60c6a20fd4fdd04f68f30201a0a5bfa",
+            "at_and_after_kill_sha256": "cf5251aeac7e220c32abbddda3ffe21352b086d29dd894796455b9d9dbb50165",
+            "at_and_after_kill_bytes": 98597,
+            "report_sha256": "d840692a7211485183d32c350dee9fde0145236e564c3b66be14641a89c417eb",
+            "client_sha256": "a2e398776ac4ee11f1b2ad56063548521f4a715364282829463bbe132e979365"
+          },
+          {
+            "phase": "persist-retry",
+            "forced_save": true,
+            "before_sha256": "cf5251aeac7e220c32abbddda3ffe21352b086d29dd894796455b9d9dbb50165",
+            "at_and_after_kill_sha256": "20b49328d6906117d188a4d4269da57aaf6909244d4a5ec7619a83dfd07c98a7",
+            "at_and_after_kill_bytes": 98597,
+            "report_sha256": "b60e869f82d90cdfcfb9e8fa7c424bf4e5f38207a2458b904537a0f36e16c95e",
+            "client_sha256": "86cfbaae901b8d77739ff6a6c2c3ab023ad499960cf52d7f9a043e3fd34454b0"
+          },
+          {
+            "phase": "persist-release",
+            "forced_save": false,
+            "before_sha256": "20b49328d6906117d188a4d4269da57aaf6909244d4a5ec7619a83dfd07c98a7",
+            "at_and_after_kill_sha256": "20b49328d6906117d188a4d4269da57aaf6909244d4a5ec7619a83dfd07c98a7",
+            "at_and_after_kill_bytes": 98597,
+            "report_sha256": "54cafd1a129b3167c7a91fb9730d20810e3e4685709337fdf96790d6a101e068",
+            "client_sha256": "ed277b9d8d88c31094d579bf1bc5126cac2243c373e31c38f2424e84f955dfee"
+          },
+          {
+            "phase": "persist-release-replay",
+            "forced_save": true,
+            "before_sha256": "20b49328d6906117d188a4d4269da57aaf6909244d4a5ec7619a83dfd07c98a7",
+            "at_and_after_kill_sha256": "3a9e080aefdcf80827d8e7d5689e240e70b65f691c822dc78f2b0e69266d0511",
+            "at_and_after_kill_bytes": 188,
+            "report_sha256": "8f6c1c66d1387e30f083d2fded6225e66622edbbac3dfb928a70dd9d78e00a6e",
+            "client_sha256": "64ce80d09466207c6d2561840052cfe72a413ca41180d87b70153a3eb67040cc"
+          },
+          {
+            "phase": "persist-drained",
+            "forced_save": false,
+            "before_sha256": "3a9e080aefdcf80827d8e7d5689e240e70b65f691c822dc78f2b0e69266d0511",
+            "at_and_after_kill_sha256": "3a9e080aefdcf80827d8e7d5689e240e70b65f691c822dc78f2b0e69266d0511",
+            "at_and_after_kill_bytes": 188,
+            "report_sha256": "ad4eb969c547ef1c1a996737612151c2f90998f6c3ed7415f1817d1c25c1351d",
+            "client_sha256": "17a1e2a64226f716cbada602dbd017281414ec767525ce03b9c28757fe5801fc"
+          }
+        ],
+        "no-checkpoint": [
+          {
+            "phase": "persist-seed",
+            "forced_save": false,
+            "before_sha256": null,
+            "at_and_after_kill_sha256": null,
+            "at_and_after_kill_bytes": null,
+            "report_sha256": "a6252eae070ab99a5b83fe0dee5d850ce217fe2bd591cb5dadb93c1ecc0e3043",
+            "client_sha256": "325e4e15f3c247696c4b3407829170d32506f84c2e98556ba4b502e618d851dd"
+          },
+          {
+            "phase": "persist-empty",
+            "forced_save": false,
+            "before_sha256": null,
+            "at_and_after_kill_sha256": null,
+            "at_and_after_kill_bytes": null,
+            "report_sha256": "3ff760b30eb634e5deb5d67b99bea6b532630c5416ee480880bc6d1770cd4886",
+            "client_sha256": "9fab5f3b8861da448a67f05f96a8872b51994c4c53e59233ec9035a2cc6f25d3"
+          }
+        ]
+      }
+    },
+    {
+      "trial": 2,
+      "chains": {
+        "checkpointed": [
+          {
+            "phase": "persist-seed",
+            "forced_save": true,
+            "before_sha256": null,
+            "at_and_after_kill_sha256": "f1416146fbcc07f3feb5ef89bd65da10e48d0b2a14b0480df5c21b932d35688a",
+            "at_and_after_kill_bytes": 98710,
+            "report_sha256": "e9a57d2d18e5dd0fde4e714d743cac11e1289368fe376862d783994b7fbceab2",
+            "client_sha256": "8f38b46a1601aea3cc3872302156fbd116778fc7d696105ac9b0f24364dd8105"
+          },
+          {
+            "phase": "persist-first",
+            "forced_save": true,
+            "before_sha256": "f1416146fbcc07f3feb5ef89bd65da10e48d0b2a14b0480df5c21b932d35688a",
+            "at_and_after_kill_sha256": "d541601972a9775f20ec34283dc3446fdbee28a8457817f28cf48a70c9364e82",
+            "at_and_after_kill_bytes": 98597,
+            "report_sha256": "25f91f2763c256b0d28d9a5782716b871a136848907906c4133feb0a74deaba6",
+            "client_sha256": "cda0bbb261fca08539cd38ed5d79ff2a26b76051f038205220d1b72a785a00d8"
+          },
+          {
+            "phase": "persist-retry",
+            "forced_save": true,
+            "before_sha256": "d541601972a9775f20ec34283dc3446fdbee28a8457817f28cf48a70c9364e82",
+            "at_and_after_kill_sha256": "312e96dd4a9e665ae070075ed63597870b4a4ebc57529ec05da2e96a0bdd75df",
+            "at_and_after_kill_bytes": 98597,
+            "report_sha256": "9cbc03ffa14736e960223169859f57d08888bdcd137d59e32d42dc8ae1e5d245",
+            "client_sha256": "45402b17498037f56e9fb06f2d37c3dcab5220f6c3651a07d3d587093e7fa49f"
+          },
+          {
+            "phase": "persist-release",
+            "forced_save": false,
+            "before_sha256": "312e96dd4a9e665ae070075ed63597870b4a4ebc57529ec05da2e96a0bdd75df",
+            "at_and_after_kill_sha256": "312e96dd4a9e665ae070075ed63597870b4a4ebc57529ec05da2e96a0bdd75df",
+            "at_and_after_kill_bytes": 98597,
+            "report_sha256": "2ec8efd606f7a6171839efc25165d3a7ec72e78e58ef20c247b524d26f076244",
+            "client_sha256": "01d96cf8aee92592d599d1ae4b404801ec6a91aaab3f1a977ed8b45d7b431681"
+          },
+          {
+            "phase": "persist-release-replay",
+            "forced_save": true,
+            "before_sha256": "312e96dd4a9e665ae070075ed63597870b4a4ebc57529ec05da2e96a0bdd75df",
+            "at_and_after_kill_sha256": "620b3f06446bc0b08cce2c15bc791942970b1b0451af90071fecc4527c8e125c",
+            "at_and_after_kill_bytes": 188,
+            "report_sha256": "1d4c7046bb7c36fb00f2f47d21948a0f21078963f5245a085ff46bd995af4d40",
+            "client_sha256": "97cc7e0dd29742ec8bd79cb271ae56761f2d3f6b673781ef3620263691883367"
+          },
+          {
+            "phase": "persist-drained",
+            "forced_save": false,
+            "before_sha256": "620b3f06446bc0b08cce2c15bc791942970b1b0451af90071fecc4527c8e125c",
+            "at_and_after_kill_sha256": "620b3f06446bc0b08cce2c15bc791942970b1b0451af90071fecc4527c8e125c",
+            "at_and_after_kill_bytes": 188,
+            "report_sha256": "4503fff5c78b26e8c5d244c22737102aebfeb032e592eb69d3aca16c523b015d",
+            "client_sha256": "bc20488417f348ae88bf4364b8a68c9cc1389393a3eaf1eb9e768d8aaa9b217b"
+          }
+        ],
+        "no-checkpoint": [
+          {
+            "phase": "persist-seed",
+            "forced_save": false,
+            "before_sha256": null,
+            "at_and_after_kill_sha256": null,
+            "at_and_after_kill_bytes": null,
+            "report_sha256": "4c38e2c55969d037e609d345b081137dfe3c797075f86c96d21c221ec99c89d7",
+            "client_sha256": "daabd05f8012fa8cb3c1918eab63a2d7e4b29c1c2bede8414cf9d87ac977fd1d"
+          },
+          {
+            "phase": "persist-empty",
+            "forced_save": false,
+            "before_sha256": null,
+            "at_and_after_kill_sha256": null,
+            "at_and_after_kill_bytes": null,
+            "report_sha256": "5b9749620d3fd0a93ea56ab4ad166553619251f12e0ed1fd10c0e38c3e9b3480",
+            "client_sha256": "9caea758c2e3ff033c30eaabebc69587e0c654baf250480c645a2b53c7997d5e"
+          }
+        ]
+      }
+    },
+    {
+      "trial": 3,
+      "chains": {
+        "checkpointed": [
+          {
+            "phase": "persist-seed",
+            "forced_save": true,
+            "before_sha256": null,
+            "at_and_after_kill_sha256": "7db490044e27291e8fa268e1f9ee62c04e98a6caf02ea4e41fa8e9229c6ab6ae",
+            "at_and_after_kill_bytes": 98710,
+            "report_sha256": "bc396178256e135d5b10a31a53bd6c6ec3e0186d24859abbf93048729a49d8f8",
+            "client_sha256": "d753c784c387eefd9c0705c0f76390428b9d71cff19640bf22bea8f759a5508f"
+          },
+          {
+            "phase": "persist-first",
+            "forced_save": true,
+            "before_sha256": "7db490044e27291e8fa268e1f9ee62c04e98a6caf02ea4e41fa8e9229c6ab6ae",
+            "at_and_after_kill_sha256": "ada88b8273ce3dcaa0d12aae3fb19787737d6401bbe32c90dc524459fb7db547",
+            "at_and_after_kill_bytes": 98597,
+            "report_sha256": "5329fdd6703b5325b88e6cb7b031775ea2a3f1f2e8832d099bbe96792fef78f7",
+            "client_sha256": "371303ca58c886709d6c8a4494caedcd26602d029cb77ea7b199a064e0e91e1b"
+          },
+          {
+            "phase": "persist-retry",
+            "forced_save": true,
+            "before_sha256": "ada88b8273ce3dcaa0d12aae3fb19787737d6401bbe32c90dc524459fb7db547",
+            "at_and_after_kill_sha256": "117470ab29f2cceffd3be9f49e996c78f35e4b38360c03f0c2dbc85d9d21432e",
+            "at_and_after_kill_bytes": 98597,
+            "report_sha256": "1c3239b27621049f3f0f57d7c0046c204d1e7f09484c9052c6f9fd6c0925912d",
+            "client_sha256": "d2f92c79e27d22a2295e147e2325b61bf2275eb8af430d3af3e3aa869198321e"
+          },
+          {
+            "phase": "persist-release",
+            "forced_save": false,
+            "before_sha256": "117470ab29f2cceffd3be9f49e996c78f35e4b38360c03f0c2dbc85d9d21432e",
+            "at_and_after_kill_sha256": "117470ab29f2cceffd3be9f49e996c78f35e4b38360c03f0c2dbc85d9d21432e",
+            "at_and_after_kill_bytes": 98597,
+            "report_sha256": "9055c195934c300f28311bd0dfd5fbb065d4baea91ef89b052e4a9ae626f8bfe",
+            "client_sha256": "729e5cbc5da2d798d752ddd44e7102dd44c55d5ce25b3b17c372b7ee6a5ef115"
+          },
+          {
+            "phase": "persist-release-replay",
+            "forced_save": true,
+            "before_sha256": "117470ab29f2cceffd3be9f49e996c78f35e4b38360c03f0c2dbc85d9d21432e",
+            "at_and_after_kill_sha256": "07e5095d90a530a568a47ca4519047ebaf391482744d6a53f5cf479243ef3068",
+            "at_and_after_kill_bytes": 188,
+            "report_sha256": "d209a6455b64d5b0e714347490ca1a55182e7f27607496d08ef10f8b36544616",
+            "client_sha256": "dec8e1493b986372701966f938a8622d32b3eddce7cf094357bef65731b4c0ba"
+          },
+          {
+            "phase": "persist-drained",
+            "forced_save": false,
+            "before_sha256": "07e5095d90a530a568a47ca4519047ebaf391482744d6a53f5cf479243ef3068",
+            "at_and_after_kill_sha256": "07e5095d90a530a568a47ca4519047ebaf391482744d6a53f5cf479243ef3068",
+            "at_and_after_kill_bytes": 188,
+            "report_sha256": "3adc92c07cea329a038756c7c33de5d00773898e258b27f52fa4a6e265187faf",
+            "client_sha256": "7957bb76cec8c0f964a23819a2db30df742579a83e606f29354196509816020f"
+          }
+        ],
+        "no-checkpoint": [
+          {
+            "phase": "persist-seed",
+            "forced_save": false,
+            "before_sha256": null,
+            "at_and_after_kill_sha256": null,
+            "at_and_after_kill_bytes": null,
+            "report_sha256": "b1473eb068d6fc6a80c0dbe5cf782127b612239621da5cccc5608e228ff978f2",
+            "client_sha256": "407b9cd1fcbe0f2d32d2cca2f9f2d152f2d7b57d2fbf59d09f76c58e83abf32e"
+          },
+          {
+            "phase": "persist-empty",
+            "forced_save": false,
+            "before_sha256": null,
+            "at_and_after_kill_sha256": null,
+            "at_and_after_kill_bytes": null,
+            "report_sha256": "1fbf379bc6d65bf72435e85824c70ce4bec861647e3ad4bb54df620e9b1e5ed5",
+            "client_sha256": "96148a52df039c888d95bf4db34c4122c7b3c86061a0b49eb0f3d6296b2d84b5"
+          }
+        ]
+      }
+    }
+  ]
+}

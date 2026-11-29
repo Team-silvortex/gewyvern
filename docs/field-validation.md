@@ -111,6 +111,20 @@ against the independent client. Compare broker acknowledgements on the
 publisher and subscriber sockets separately. Keep controlled frame-boundary
 tests distinct from the real broker.
 
+35. Repeat with [Mosquitto disk persistence](live-mqtt.md) and cleanly stop
+the broker between steps. Require an offline queue to survive, a QoS 2
+PUBLISH without PUBREC to return with DUP and its original identifier, and
+an outstanding PUBREL without PUBCOMP to resume without another PUBLISH.
+Restart once more after completion and compare with an independent empty
+database. Record the on-disk checkpoint chain separately from CLI events.
+
+36. Repeat the [MQTT crash fixture](live-mqtt.md) with periodic saves off.
+Compare the same acknowledged offline publications with and without a forced
+checkpoint before SIGKILL. Kill again after an unsaved PUBCOMP and ping:
+the previous checkpoint must replay PUBREL, not the payload. Confirm that
+saving the repeated completion removes that replay. Retain database and
+report hashes; do not generalize process-kill evidence to power loss.
+
 ### Breadth Acceptance
 
 The [private MTU-1500 network check](production-udp-network.md) adds two actual
