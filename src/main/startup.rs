@@ -7,12 +7,11 @@ use crate::runtime_config::{
     CURRENT_RUNTIME_CONFIG_SCHEMA_VERSION, RuntimeConfigFile, apply_runtime_path_overrides,
     load_runtime_config,
 };
-use crate::runtime_events::{
-    EVENT_LEGACY_ENTRIES_MIGRATED, EVENT_RUNTIME_CONFIG_LOADED, EVENT_RUNTIME_ROOTS_PREPARED,
-};
+use crate::runtime_events::{EVENT_RUNTIME_CONFIG_LOADED, EVENT_RUNTIME_ROOTS_PREPARED};
 use crate::runtime_logging::{init_runtime_logger, log_info_event};
-use crate::runtime_migration::{RuntimeMigrationReport, prepare_runtime_layout};
 use gewyvern::machine_error::{ErrorCategory, MachineError};
+use gewyvern::runtime_layout::runtime_layout;
+use std::path::PathBuf;
 
 pub(crate) enum BootstrapOutcome {
     Ready(Box<Cli>),
@@ -41,8 +40,7 @@ pub(crate) fn bootstrap_cli(args: Vec<String>) -> Result<BootstrapOutcome, Machi
                 2,
             )
         })?;
-        apply_runtime_path_overrides(&runtime_config).map_err(path_override_error)?;
-        prepare_runtime_layout().map_err(runtime_layout_error)?;
+        prepare_runtime(&runtime_config)?;
         let output = run_certificate_state_command(command_args).map_err(|message| {
             MachineError::new(
                 "certificate_state_command_failed",
@@ -58,17 +56,23 @@ pub(crate) fn bootstrap_cli(args: Vec<String>) -> Result<BootstrapOutcome, Machi
         return Ok(BootstrapOutcome::Completed(0));
     }
 
-    // Parse and validate the complete CLI before creating roots or migrating files.
+    // Parse and validate the complete CLI before creating roots.
     let cli =
         Cli::from_args_with_defaults(args, runtime_config.defaults.clone()).map_err(|message| {
             MachineError::new("cli_invalid", ErrorCategory::Input, message, false, 2)
         })?;
-    apply_runtime_path_overrides(&runtime_config).map_err(path_override_error)?;
-    let migration_report = prepare_runtime_layout().map_err(runtime_layout_error)?;
+    let created_roots = prepare_runtime(&runtime_config)?;
     initialize_runtime_logging(&cli)?;
-    log_runtime_bootstrap(&runtime_config, &migration_report);
+    log_runtime_bootstrap(&runtime_config, &created_roots);
     set_external_analysis_config(cli.external_analysis_config());
     Ok(BootstrapOutcome::Ready(Box::new(cli)))
+}
+
+fn prepare_runtime(config: &RuntimeConfigFile) -> Result<Vec<PathBuf>, MachineError> {
+    apply_runtime_path_overrides(config).map_err(path_override_error)?;
+    runtime_layout()
+        .prepare_directories()
+        .map_err(runtime_layout_error)
 }
 
 fn path_override_error(message: String) -> MachineError {
@@ -111,10 +115,7 @@ fn initialize_runtime_logging(cli: &Cli) -> Result<(), MachineError> {
     })
 }
 
-fn log_runtime_bootstrap(
-    runtime_config: &RuntimeConfigFile,
-    migration_report: &RuntimeMigrationReport,
-) {
+fn log_runtime_bootstrap(runtime_config: &RuntimeConfigFile, created_roots: &[PathBuf]) {
     if let Some(path) = runtime_config.source_path.as_ref() {
         log_info_event(
             "config",
@@ -130,48 +131,19 @@ fn log_runtime_bootstrap(
             "loaded runtime config",
         );
     }
-    if !migration_report.created_roots.is_empty() {
+    if !created_roots.is_empty() {
         log_info_event(
             "startup",
             EVENT_RUNTIME_ROOTS_PREPARED,
             &[(
                 "roots",
-                migration_report
-                    .created_roots
+                created_roots
                     .iter()
                     .map(|path| path.display().to_string())
                     .collect::<Vec<_>>()
                     .join(","),
             )],
             "prepared runtime roots",
-        );
-    }
-    if migration_report.copied_protocol_entries > 0
-        || migration_report.copied_dsl_entries > 0
-        || migration_report.copied_certificate_entries > 0
-        || migration_report.copied_certificate_state_entries > 0
-    {
-        log_info_event(
-            "startup",
-            EVENT_LEGACY_ENTRIES_MIGRATED,
-            &[
-                (
-                    "protocols",
-                    migration_report.copied_protocol_entries.to_string(),
-                ),
-                ("dsl", migration_report.copied_dsl_entries.to_string()),
-                (
-                    "certificates",
-                    migration_report.copied_certificate_entries.to_string(),
-                ),
-                (
-                    "certificate_state",
-                    migration_report
-                        .copied_certificate_state_entries
-                        .to_string(),
-                ),
-            ],
-            "migrated legacy runtime entries",
         );
     }
 }

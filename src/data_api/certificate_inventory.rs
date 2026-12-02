@@ -264,7 +264,6 @@ mod tests {
                     authority_root: PathBuf::from("/tmp/config/certificates/authorities"),
                     identity_root: PathBuf::from("/tmp/config/certificates/identities"),
                     certificate_state_root: PathBuf::from("/tmp/state/certificates"),
-                    legacy_root: None,
                 },
                 false,
             ),

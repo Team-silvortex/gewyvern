@@ -34,5 +34,6 @@ Check a reviewed config with `gewyvern --list-protocols --json` before
 restarting the service. Startup validation failures exit with status 2;
 `--json` reports `runtime_config_load_failed` for configuration or `cli_invalid`
 for a rejected argument. No config, capture history, or credentials are
-deleted by this change. Additive migration of protocol, DSL, certificate,
-and certificate-state shelves is unchanged.
+deleted by this change. Protocol, DSL, certificate and certificate-state
+shelves are no longer imported automatically. To reuse them, follow the
+[layout upgrade guide](book/reference-runtime-layout.md#upgrade-guidance-from-older-local-installs).

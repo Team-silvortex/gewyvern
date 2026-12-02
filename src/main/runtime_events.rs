@@ -10,7 +10,6 @@ pub(crate) const EVENT_DIAGNOSTICS_COMPILE_FAILED: &str = "diagnostics_compile_f
 pub(crate) const EVENT_DIAGNOSTICS_REQUIRES_DSL: &str = "diagnostics_requires_dsl";
 pub(crate) const EVENT_DSL_COMPILE_FAILED: &str = "dsl_compile_failed";
 pub(crate) const EVENT_HISTORY_RENDER_FAILED: &str = "history_render_failed";
-pub(crate) const EVENT_LEGACY_ENTRIES_MIGRATED: &str = "legacy_entries_migrated";
 pub(crate) const EVENT_RUNTIME_CONFIG_LOADED: &str = "runtime_config_loaded";
 pub(crate) const EVENT_RUNTIME_ROOTS_PREPARED: &str = "runtime_roots_prepared";
 pub(crate) const EVENT_SCAN_TARGET_RESOLVE_FAILED: &str = "scan_target_resolve_failed";

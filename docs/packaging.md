@@ -109,16 +109,16 @@ artifact. It records:
 - `protocol_registry_root`
 - `dsl_root`
 - `config_example`
-- `legacy_compat_root`
 - `upgrade_policy`
 - `config_upgrade_policy`
 
 The current policy values are intentionally conservative:
 
 - `release_line` matches the configured active minor line (`v2.7.x`)
-- `layout_version = 1`
+- `schema_version = 2` for this package marker
+- `layout_version = 2`
 - `config_schema_version = 1`
-- `upgrade_policy = "copy-forward-without-overwrite"` for protocol, DSL, and certificate assets
+- `upgrade_policy = "operator-managed-assets"`: startup does not import old assets
 - `config_upgrade_policy = "explicit-versioned-config"`: config files are never copied implicitly
 
 Packaged container validation never guesses an artifact from filename order.
@@ -130,11 +130,8 @@ expected extension. Remote artifact collection, package smoke,
 and runtime smoke share this resolver; package-cache reuse applies the same
 unique-key and non-symlink policy instead of trusting the first matching line.
 
-Package builders can override the minor line and schema markers with:
-
-- `GEWY_RELEASE_LINE`
-- `GEWY_LAYOUT_VERSION`
-- `GEWY_CONFIG_SCHEMA_VERSION`
+Package builders can set `GEWY_RELEASE_LINE`. Schema and layout markers
+describe compiled behavior and cannot be changed through the environment.
 
 Container install validators can also override package-manager mirrors:
 

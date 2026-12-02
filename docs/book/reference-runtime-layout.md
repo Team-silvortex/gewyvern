@@ -27,12 +27,12 @@ For those, use:
 
 ## Layout Policy
 
-The active `2.7.x` policy is:
+The development layout (version 2) uses these rules:
 
 - standard roots are explicit
 - environment overrides stay supported
-- old single-root layouts remain readable as compatibility fallbacks
-- upgrades should prefer copy-forward, not destructive in-place rewrites
+- the old single-root layout is not an implicit asset source
+- startup prepares directories; it does not copy or delete operator files
 
 That means `gewyvern` should now think in four roots:
 
@@ -109,9 +109,9 @@ For the operator-facing interpretation of these shelves, use:
 
 - [docs/book/reference-runtime-certificate-policy.md](docs/book/reference-runtime-certificate-policy.md)
 
-During standard-root preparation, `gewyvern` also creates these certificate
-roots up front and copy-forwards missing legacy assets from `~/.gewyvern/`
-without overwriting files already present in the standard layout.
+Startup creates the configured certificate directories, not their contents.
+Removing a trust anchor from the selected shelf is not undone on restart.
+
 - latest API snapshot artifacts live under `state/latest/api/`
 - archived API snapshot artifacts live under `state/history/api/`
 - packaged read-only assets still live under `/usr/share/gewyvern/` on Linux
@@ -191,8 +191,7 @@ current package contract records:
 - the package version and package release
 - the layout and config schema versions
 - the packaged share, protocol registry, DSL, and example-config paths
-- the legacy compatibility root
-- the asset upgrade policy, `copy-forward-without-overwrite`
+- the asset upgrade policy, `operator-managed-assets`
 - the separate config policy, `explicit-versioned-config`
 
 Runtime code should treat this file as an observation point, not as mutable
@@ -217,54 +216,28 @@ The runtime currently honors these explicit overrides:
 - `GEWY_SHARE_ROOT`
 - `GEWY_PROTOCOL_REGISTRY_ROOT`
 
-Priority rule:
-
-1. explicit path override
-2. standard `0.15.x` root
-3. legacy compatibility root
-4. packaged read-only share root
-5. repo-local development root when running from source
-
-## Legacy Compatibility
-
-Earlier local setups often treated one directory as the whole app root:
-
-- `~/.gewyvern/`
-
-The `0.15.x` line should continue to recognize that shape as a fallback for
-upgrade safety, especially:
-
-- `~/.gewyvern/protocols`
-- `~/.gewyvern/dsl`
-
-Compatibility rule:
-
-- if a new standard root exists, prefer it
-- legacy protocol and DSL shelves remain usable; config requires explicit selection or migration
-- startup may copy legacy mutable content forward into the new standard roots
-  when the target path is still missing
-- startup must not overwrite content that already exists in the new standard
-  roots
+Protocol discovery tries `GEWY_PROTOCOL_REGISTRY_ROOT` first, followed by the
+`protocols/` subdirectory of each share root: `GEWY_SHARE_ROOT`, standard data,
+the packaged share root, then executable-relative share. The repository registry
+is the last candidate. The first usable registry supplies the catalog; these
+are alternatives, not overlays. An old directory is used only when selected
+explicitly.
 
 ## Upgrade Guidance From Older Local Installs
 
-Recommended conservative upgrade path:
+Keep the old `~/.gewyvern/` tree as a backup. A fresh development install
+needs no migration. To keep local customizations:
 
-1. keep the old `~/.gewyvern/` tree intact
-2. create the new standard roots for the host OS
-3. copy mutable operator-owned content first:
-   - custom protocol packages
-   - local DSL shelves
-   - a reviewed, versioned `gewyvern.toml` (see the [migration table](../runtime-config-contract.md#upgrading-an-older-install))
-4. startup still performs a conservative copy-forward for assets such as:
-   - `~/.gewyvern/protocols/` to `data/protocols/`
-   - `~/.gewyvern/dsl/` to `data/dsl/`
-5. that copy-forward is additive only:
-   - missing targets are created
-   - existing standard-path files are preserved
-6. leave packaged built-ins under the installed share root
-7. only remove old content after the new runtime has been validated against the
-   copied tree
+1. Review the [config migration table](../runtime-config-contract.md#upgrading-an-older-install).
+2. Place reviewed custom packages in `data/protocols/` and DSL in `data/dsl/`,
+   or explicitly select a registry/share root. Check `gewyvern --list-protocols --json`.
+3. Before enabling any service that uses existing certificates, reconcile trust
+   anchors, authorities and identities **together with** the matching rotation
+   and revocation records. Preserve private-key permissions. Select the reviewed
+   certificate and state roots explicitly or use the standard directories above.
+   Inspect `gewyvern certificate-state show --json` before enabling the service.
+
+Nothing under the old tree is deleted, and no missing asset is repopulated from it.
 
 ## Why This Matters
 

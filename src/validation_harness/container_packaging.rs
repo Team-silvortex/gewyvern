@@ -1338,7 +1338,10 @@ gewyc /usr/share/gewyvern/dsl/http_request_path.gewy --json >/dev/null
 test -d /usr/share/gewyvern/dsl
 test -d /usr/share/gewyvern/protocols
 test -f /usr/share/gewyvern/package-compat.toml
-grep -q '^schema_version = 1$' /usr/share/gewyvern/package-compat.toml
+grep -qx 'schema_version = 2' /usr/share/gewyvern/package-compat.toml
+grep -qx 'layout_version = 2' /usr/share/gewyvern/package-compat.toml
+grep -qx 'config_schema_version = 1' /usr/share/gewyvern/package-compat.toml
+grep -qx 'upgrade_policy = "operator-managed-assets"' /usr/share/gewyvern/package-compat.toml
 grep -q "^release_line = \"${RELEASE_LINE}\"$" /usr/share/gewyvern/package-compat.toml
 test -f /usr/share/gewyvern/examples/gewyvern.toml.example
 test -x /usr/libexec/gewyvern-ebpf-helper
@@ -1364,7 +1367,10 @@ gewyc /usr/share/gewyvern/dsl/http_request_path.gewy --json >/dev/null
 test -d /usr/share/gewyvern/dsl
 test -d /usr/share/gewyvern/protocols
 test -f /usr/share/gewyvern/package-compat.toml
-grep -q '^schema_version = 1$' /usr/share/gewyvern/package-compat.toml
+grep -qx 'schema_version = 2' /usr/share/gewyvern/package-compat.toml
+grep -qx 'layout_version = 2' /usr/share/gewyvern/package-compat.toml
+grep -qx 'config_schema_version = 1' /usr/share/gewyvern/package-compat.toml
+grep -qx 'upgrade_policy = "operator-managed-assets"' /usr/share/gewyvern/package-compat.toml
 grep -q "^release_line = \"${RELEASE_LINE}\"$" /usr/share/gewyvern/package-compat.toml
 test -f /usr/share/gewyvern/examples/gewyvern.toml.example
 test -x /usr/libexec/gewyvern-ebpf-helper

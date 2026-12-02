@@ -23,8 +23,8 @@ fn package_layout_writes_compat_manifest() {
     assert!(build_script.contains("VERSION=\"$(read_version)\""));
     assert!(build_script.contains("RELEASE_LINE=\"${GEWY_RELEASE_LINE:-v${VERSION}}\""));
     assert!(!build_script.contains("GEWY_RELEASE_LINE:-v1.16.0"));
-    assert!(build_script.contains("LAYOUT_VERSION=\"${GEWY_LAYOUT_VERSION:-1}\""));
-    assert!(build_script.contains("CONFIG_SCHEMA_VERSION=\"${GEWY_CONFIG_SCHEMA_VERSION:-1}\""));
+    assert!(!build_script.contains("GEWY_LAYOUT_VERSION"));
+    assert!(!build_script.contains("GEWY_CONFIG_SCHEMA_VERSION"));
     assert!(build_script.contains("Team Silvortex <team-silvortex@users.noreply.github.com>"));
     assert!(!build_script.contains("codex@example.invalid"));
     assert!(build_script.contains("TARGET_ROOT=\"${ROOT}/${CARGO_TARGET_DIR}\""));
@@ -32,15 +32,15 @@ fn package_layout_writes_compat_manifest() {
     assert!(build_script.contains("RELEASE_BIN_DIR=\"${ROOT}/${GEWY_PACKAGE_BINARIES_ROOT}\""));
     assert!(build_script.contains("/usr/share/gewyvern/package-compat.toml"));
     assert!(build_script.contains("release_line = \"${RELEASE_LINE}\""));
-    assert!(build_script.contains("layout_version = ${LAYOUT_VERSION}"));
-    assert!(build_script.contains("config_schema_version = ${CONFIG_SCHEMA_VERSION}"));
+    assert!(build_script.contains("layout_version = 2\nconfig_schema_version = 1"));
     assert!(build_script.contains("${RELEASE_BIN_DIR}/gewyvern"));
     assert!(build_script.contains("/usr/share/gewyvern/examples/gewyvern.toml.example"));
     assert!(build_script.contains("/usr/libexec/gewyvern-ebpf-helper"));
     assert!(build_script.contains("/usr/sbin/gewyvern-ebpf-provision"));
     assert!(build_script.contains("ebpf-helper.conf.example"));
     assert!(build_script.contains("gewyvern-ebpf-validation.sudoers.example"));
-    assert!(build_script.contains("copy-forward-without-overwrite"));
+    assert!(build_script.contains("upgrade_policy = \"operator-managed-assets\""));
+    assert!(!build_script.contains("legacy_compat_root"));
     assert!(build_script.contains("config_upgrade_policy = \"explicit-versioned-config\""));
     assert!(build_script.contains("build_all_formats()"));
     assert!(build_script.contains("build_deb \"${version}\" \"${deb_arch}\" \"${stage_root}\" &"));
@@ -143,7 +143,7 @@ fn install_smoke_validates_packaged_compat_artifacts() {
     assert!(harness.contains("RELEASE_LINE=\"${GEWY_RELEASE_LINE:-v${PRODUCT_VERSION}}\""));
     assert!(!harness.contains("GEWY_RELEASE_LINE:-v1.16.0"));
     assert!(harness.contains("test -f /usr/share/gewyvern/package-compat.toml"));
-    assert!(harness.contains("grep -q '^schema_version = 1$'"));
+    assert!(harness.contains("grep -qx 'schema_version = 2'"));
     assert!(harness.contains("release_line = \\\"${RELEASE_LINE}\\\""));
     assert!(harness.contains("test -f /usr/share/gewyvern/examples/gewyvern.toml.example"));
     assert!(harness.contains("test -x /usr/libexec/gewyvern-ebpf-helper"));
@@ -163,13 +163,13 @@ fn docs_record_the_install_compatibility_contract() {
     for doc in [&packaging, &layout] {
         assert!(doc.contains("/usr/share/gewyvern/package-compat.toml"));
         assert!(doc.contains("/usr/share/gewyvern/examples/gewyvern.toml.example"));
-        assert!(doc.contains("copy-forward-without-overwrite"));
+        assert!(doc.contains("operator-managed-assets"));
         assert!(doc.contains("explicit-versioned-config"));
     }
 
     assert!(packaging.contains("GEWY_RELEASE_LINE"));
-    assert!(packaging.contains("GEWY_LAYOUT_VERSION"));
-    assert!(packaging.contains("GEWY_CONFIG_SCHEMA_VERSION"));
+    assert!(packaging.contains("layout_version = 2"));
+    assert!(packaging.contains("config_schema_version = 1"));
     assert!(packaging.contains("SOURCE_DATE_EPOCH"));
     assert!(packaging.contains("GEWY_CONTAINER_VALIDATION_TIMEOUT_SECONDS"));
     assert!(packaging.contains("local `rpm -Uvh` first"));

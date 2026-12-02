@@ -32,8 +32,6 @@ PACKAGE_LOCK_DIR_OWNED=0
 MAINTAINER="${GEWY_PACKAGE_MAINTAINER:-Team Silvortex <team-silvortex@users.noreply.github.com>}"
 PACKAGE_NAME="${GEWY_PACKAGE_NAME:-gewyvern}"
 PACKAGE_RELEASE="${GEWY_PACKAGE_RELEASE:-1}"
-LAYOUT_VERSION="${GEWY_LAYOUT_VERSION:-1}"
-CONFIG_SCHEMA_VERSION="${GEWY_CONFIG_SCHEMA_VERSION:-1}"
 RPM_DIST="${GEWY_RPM_DIST:-}"
 SOURCE_DATE_EPOCH_VALUE=""
 
@@ -280,19 +278,18 @@ stage_layout() {
   install -m 0644 "${ROOT}/LICENSE" \
     "${stage_root}/usr/share/doc/${PACKAGE_NAME}/LICENSE"
   cat >"${stage_root}/usr/share/gewyvern/package-compat.toml" <<EOF
-schema_version = 1
+schema_version = 2
 package_name = "${PACKAGE_NAME}"
 package_version = "${version}"
 package_release = "${PACKAGE_RELEASE}"
 release_line = "${RELEASE_LINE}"
-layout_version = ${LAYOUT_VERSION}
-config_schema_version = ${CONFIG_SCHEMA_VERSION}
+layout_version = 2
+config_schema_version = 1
 share_root = "/usr/share/gewyvern"
 protocol_registry_root = "/usr/share/gewyvern/protocols"
 dsl_root = "/usr/share/gewyvern/dsl"
 config_example = "/usr/share/gewyvern/examples/gewyvern.toml.example"
-legacy_compat_root = "~/.gewyvern"
-upgrade_policy = "copy-forward-without-overwrite"
+upgrade_policy = "operator-managed-assets"
 config_upgrade_policy = "explicit-versioned-config"
 EOF
 }
@@ -350,8 +347,6 @@ compute_package_cache_key() {
     "${PACKAGE_NAME}" \
     "${PACKAGE_RELEASE}" \
     "${RELEASE_LINE}" \
-    "${LAYOUT_VERSION}" \
-    "${CONFIG_SCHEMA_VERSION}" \
     "${MAINTAINER}" \
     "${RPM_DIST}" <<'PY'
 from pathlib import Path
@@ -559,8 +554,6 @@ build_rpm() {
   export GEWY_TEMPLATE_RPM_ARCH="${rpm_arch}"
   export GEWY_TEMPLATE_STAGE_ROOT="${stage_root}"
   export GEWY_TEMPLATE_RELEASE_LINE="${RELEASE_LINE}"
-  export GEWY_TEMPLATE_LAYOUT_VERSION="${LAYOUT_VERSION}"
-  export GEWY_TEMPLATE_CONFIG_SCHEMA_VERSION="${CONFIG_SCHEMA_VERSION}"
   render_template \
     "${ROOT}/packaging/rpm/gewyvern.spec.in" \
     "${spec_path}"

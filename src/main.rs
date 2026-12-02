@@ -38,8 +38,6 @@ mod runtime_config;
 mod runtime_events;
 #[path = "main/runtime_logging.rs"]
 mod runtime_logging;
-#[path = "main/runtime_migration.rs"]
-mod runtime_migration;
 mod serve_runtime;
 #[path = "main/socket_resilience.rs"]
 mod socket_resilience;

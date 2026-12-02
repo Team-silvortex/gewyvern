@@ -78,7 +78,7 @@ Treat this surface as frozen enough for the next minor step only when:
 - search order is explicit
 - supported keys are enumerated
 - unknown-key rejection posture is documented
-- migration and copy-forward behavior are named
+- asset discovery order is explicit; creating standard roots never imports old assets
 
 ### Runtime Certificate Policy Surface
 

@@ -1,9 +1,8 @@
 use std::collections::BTreeSet;
-use std::env;
 use std::path::{Path, PathBuf};
+use std::{env, fs, io};
 
 const APP_DIR: &str = "gewyvern";
-const LEGACY_APP_DIR: &str = ".gewyvern";
 const RUNTIME_LAYOUT_PATH_MAX_LEN: usize = 4096;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -17,7 +16,48 @@ pub struct RuntimeLayout {
     pub authority_root: PathBuf,
     pub identity_root: PathBuf,
     pub certificate_state_root: PathBuf,
-    pub legacy_root: Option<PathBuf>,
+}
+
+impl RuntimeLayout {
+    pub fn prepare_directories(&self) -> Result<Vec<PathBuf>, String> {
+        let mut created = Vec::new();
+        for root in [
+            &self.config_root,
+            &self.data_root,
+            &self.state_root,
+            &self.cache_root,
+            &self.certificate_root,
+            &self.trust_root,
+            &self.authority_root,
+            &self.identity_root,
+            &self.certificate_state_root,
+        ] {
+            match fs::metadata(root) {
+                Ok(meta) if meta.is_dir() => continue,
+                Ok(_) => {
+                    return Err(format!(
+                        "runtime root '{}' is not a directory",
+                        root.display()
+                    ));
+                }
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => {
+                    return Err(format!(
+                        "failed to inspect runtime root '{}': {error}",
+                        root.display()
+                    ));
+                }
+            }
+            fs::create_dir_all(root).map_err(|error| {
+                format!(
+                    "failed to create runtime root '{}': {error}",
+                    root.display()
+                )
+            })?;
+            created.push(root.clone());
+        }
+        Ok(created)
+    }
 }
 
 pub fn runtime_layout() -> RuntimeLayout {
@@ -44,7 +84,6 @@ pub fn runtime_layout() -> RuntimeLayout {
         authority_root,
         identity_root,
         certificate_state_root,
-        legacy_root: legacy_root(),
     }
 }
 
@@ -58,10 +97,7 @@ pub fn packaged_share_roots(packaged_share_root: &Path) -> Vec<PathBuf> {
     if let Some(root) = env_path("GEWY_SHARE_ROOT") {
         roots.push(root);
     }
-    roots.push(layout.data_root.clone());
-    if let Some(root) = layout.legacy_root {
-        roots.push(root);
-    }
+    roots.push(layout.data_root);
     roots.push(packaged_share_root.to_path_buf());
     if let Some(root) = executable_share_root() {
         roots.push(root);
@@ -73,19 +109,14 @@ pub fn protocol_registry_roots(
     repo_registry_root: &Path,
     packaged_share_root: &Path,
 ) -> Vec<PathBuf> {
-    let layout = runtime_layout();
     let mut roots = Vec::new();
     if let Some(root) = env_path("GEWY_PROTOCOL_REGISTRY_ROOT") {
         roots.push(root);
     }
-    roots.push(layout.data_root.join("protocols"));
-    if let Some(root) = layout.legacy_root {
-        roots.push(root.join("protocols"));
-    }
-    roots.push(repo_registry_root.to_path_buf());
     for share_root in packaged_share_roots(packaged_share_root) {
         roots.push(share_root.join("protocols"));
     }
+    roots.push(repo_registry_root.to_path_buf());
     dedup_paths(roots)
 }
 
@@ -237,8 +268,12 @@ fn default_cache_root() -> PathBuf {
         .join(APP_DIR)
 }
 
-fn legacy_root() -> Option<PathBuf> {
-    home_dir().map(|root| root.join(LEGACY_APP_DIR))
+/// Diagnostic only: these files must never become implicit configuration or asset sources.
+pub fn retired_config_paths() -> impl Iterator<Item = PathBuf> {
+    home_dir().into_iter().flat_map(|home| {
+        let root = home.join(".gewyvern");
+        [root.join("config.toml"), root.join("gewyvern.toml")]
+    })
 }
 
 fn executable_share_root() -> Option<PathBuf> {
@@ -252,8 +287,7 @@ fn dedup_paths(paths: Vec<PathBuf>) -> Vec<PathBuf> {
     let mut seen = BTreeSet::new();
     let mut deduped = Vec::new();
     for path in paths {
-        let key = path.to_string_lossy().into_owned();
-        if seen.insert(key) {
+        if seen.insert(path.clone()) {
             deduped.push(path);
         }
     }

@@ -52,7 +52,9 @@ It should not be interpreted as:
 Unreleased builds may retire obsolete operator input when the replacement,
 upgrade procedure, and rejection tests land together. The first cut removes
 implicit legacy runtime config loading/copying and the old socket-ingest
-spellings. See the [operator migration table](docs/runtime-config-contract.md#upgrading-an-older-install).
+spellings. Layout v2 also retires automatic protocol, DSL and certificate
+imports from the old home directory. See the [operator migration table](docs/runtime-config-contract.md#upgrading-an-older-install)
+and [asset upgrade guide](docs/book/reference-runtime-layout.md#upgrade-guidance-from-older-local-installs).
 This does not change published releases, saved evidence formats, or Leserpent
 client/daemon protocols; those have independent consumers and upgrade paths.
 

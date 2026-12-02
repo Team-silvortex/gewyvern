@@ -146,8 +146,6 @@ mod resilience_api;
 mod rtsp_http_tls;
 #[path = "tests/runtime_config.rs"]
 mod runtime_config;
-#[path = "tests/runtime_migration.rs"]
-mod runtime_migration;
 #[path = "tests/scan_precomputed_bench.rs"]
 mod scan_precomputed_bench;
 #[path = "tests/serve_runtime_target_naming.rs"]

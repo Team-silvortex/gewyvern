@@ -40,7 +40,7 @@ fn runtime_layout_prefers_explicit_standard_root_overrides() {
 }
 
 #[test]
-fn protocol_registry_roots_keep_legacy_home_as_fallback() {
+fn protocol_registry_uses_standard_then_installed_assets_before_source_checkout() {
     let _lock = super::tests_env::lock();
     let _registry = EnvGuard::remove("GEWY_PROTOCOL_REGISTRY_ROOT");
     let _share = EnvGuard::remove("GEWY_SHARE_ROOT");
@@ -56,14 +56,16 @@ fn protocol_registry_roots_keep_legacy_home_as_fallback() {
     );
 
     assert_eq!(roots[0], PathBuf::from("/tmp/gewy-data/protocols"));
-    assert!(roots.contains(&PathBuf::from("/tmp/gewy-home/.gewyvern/protocols")));
-    assert!(roots.contains(&PathBuf::from("/repo/protocols")));
+    assert!(!roots.contains(&PathBuf::from("/tmp/gewy-home/.gewyvern/protocols")));
+    assert_eq!(roots[1], PathBuf::from("/usr/share/gewyvern/protocols"));
+    assert_eq!(roots.last().unwrap(), Path::new("/repo/protocols"));
 }
 
 #[test]
 fn explicit_protocol_registry_root_stays_highest_priority() {
     let _lock = super::tests_env::lock();
     let _registry = EnvGuard::set("GEWY_PROTOCOL_REGISTRY_ROOT", "/tmp/custom-registry");
+    let _share = EnvGuard::set("GEWY_SHARE_ROOT", "/tmp/custom-share");
     let _data = EnvGuard::set("GEWY_DATA_HOME", "/tmp/gewy-data");
     let _home = EnvGuard::set("HOME", "/tmp/gewy-home");
 
@@ -73,7 +75,8 @@ fn explicit_protocol_registry_root_stays_highest_priority() {
     );
 
     assert_eq!(roots[0], PathBuf::from("/tmp/custom-registry"));
-    assert_eq!(roots[1], PathBuf::from("/tmp/gewy-data/protocols"));
+    assert_eq!(roots[1], PathBuf::from("/tmp/custom-share/protocols"));
+    assert_eq!(roots[2], PathBuf::from("/tmp/gewy-data/protocols"));
 }
 
 #[test]

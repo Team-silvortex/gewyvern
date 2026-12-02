@@ -65,7 +65,6 @@ are not.
 
 - `runtime_config_loaded`
 - `runtime_roots_prepared`
-- `legacy_entries_migrated`
 - `history_render_failed`
 
 ### Serve And Socket Runtime

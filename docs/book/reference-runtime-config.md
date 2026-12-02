@@ -53,14 +53,9 @@ With no override and no config, startup uses built-in defaults. When only a
 legacy config exists, startup stops with migration instructions instead of
 loading or copying it. Config and CLI validation precede runtime setup.
 
-After validation the separate additive migration still applies to operator
-certificate assets:
-
-- legacy `~/.gewyvern/certificates/` contents are copied into the standard
-  certificate root when the destination files are missing
-- legacy `~/.gewyvern/state/certificates/` contents are copied into the
-  standard certificate state root when the destination files are missing
-- existing files in the standard roots are never overwritten during migration
+After validation, startup prepares directories without importing old assets.
+For existing certificates and their state, follow the
+[layout upgrade guide](reference-runtime-layout.md#upgrade-guidance-from-older-local-installs).
 
 ## Current Config Shape
 
@@ -299,9 +294,8 @@ The current precedence is:
 2. runtime config file
 3. explicit environment variables for path roots
 4. standard runtime layout defaults
-5. legacy compatibility roots
-6. packaged read-only share root
-7. repo-local development root when running from source
+5. packaged read-only share root
+6. repo-local development root when running from source
 
 More precisely:
 

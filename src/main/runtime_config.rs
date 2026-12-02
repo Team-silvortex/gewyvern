@@ -1,12 +1,11 @@
 use crate::cli::{CliDefaults, IngestMode, SocketTarget};
 use crate::runtime_logging::LogLevel;
-use gewyvern::runtime_layout::runtime_layout;
+use gewyvern::runtime_layout::{retired_config_paths, runtime_layout};
 use silvortex_bounded_io::read_bounded_utf8_regular_file;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 const DEFAULT_CONFIG_NAME: &str = "gewyvern.toml";
-const LEGACY_CONFIG_NAME: &str = "config.toml";
 pub(crate) const CURRENT_RUNTIME_CONFIG_SCHEMA_VERSION: usize = 1;
 const EXTERNAL_FAILURE_CIRCUIT_THRESHOLD_ENV: &str = "GEWY_EXTERNAL_FAILURE_CIRCUIT_THRESHOLD";
 const EXTERNAL_FAILURE_CIRCUIT_COOLDOWN_ENV: &str =
@@ -163,16 +162,13 @@ fn select_runtime_config_path() -> Result<Option<PathBuf>, String> {
     if config_entry_exists(&standard)? {
         return Ok(Some(standard));
     }
-    if let Some(root) = layout.legacy_root {
-        for name in [LEGACY_CONFIG_NAME, DEFAULT_CONFIG_NAME] {
-            let old = root.join(name);
-            if config_entry_exists(&old)? {
-                return Err(format!(
-                    "legacy config '{}' is not loaded automatically; review it, declare schema_version = {CURRENT_RUNTIME_CONFIG_SCHEMA_VERSION}, then copy it to '{}' or set GEWY_CONFIG_FILE explicitly",
-                    old.display(),
-                    standard.display()
-                ));
-            }
+    for old in retired_config_paths() {
+        if config_entry_exists(&old)? {
+            return Err(format!(
+                "legacy config '{}' is not loaded automatically; review it, declare schema_version = {CURRENT_RUNTIME_CONFIG_SCHEMA_VERSION}, then copy it to '{}' or set GEWY_CONFIG_FILE explicitly",
+                old.display(),
+                standard.display()
+            ));
         }
     }
     Ok(None)

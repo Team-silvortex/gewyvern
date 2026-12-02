@@ -120,10 +120,9 @@ If you are in the protocol volume specifically, start with:
 ## Runtime And Export Contracts
 
 - [docs/book/reference-runtime-config.md](docs/book/reference-runtime-config.md)
-  Config file search order, supported sections, override precedence, and
-  legacy fallback behavior for the `0.15.x` line.
+  Config selection, mandatory schema version, and explicit override precedence.
 - [docs/runtime-config-contract.md](docs/runtime-config-contract.md)
-  Narrow machine-facing contract candidate for config search order, section/key surface, and compatibility fallback.
+  Machine-facing startup contract and migration table for retired inputs.
 - [docs/book/reference-runtime-certificate-policy.md](docs/book/reference-runtime-certificate-policy.md)
   Stable runtime certificate policy statuses, reason codes, and operator-facing
   interpretation rules for the certificate shelf.

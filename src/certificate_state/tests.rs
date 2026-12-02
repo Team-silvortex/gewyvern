@@ -21,7 +21,6 @@ fn layout_with_certificate_state_root(certificate_state_root: PathBuf) -> Runtim
         authority_root: PathBuf::from("/tmp/config/certificates/authorities"),
         identity_root: PathBuf::from("/tmp/config/certificates/identities"),
         certificate_state_root,
-        legacy_root: None,
     }
 }
 

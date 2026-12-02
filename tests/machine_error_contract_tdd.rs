@@ -204,6 +204,110 @@ fn retired_socket_flags_return_an_input_error_before_startup() {
 }
 
 #[test]
+fn retired_assets_are_neither_discovered_nor_restored_on_restart() {
+    let sandbox = Sandbox::new("retired-assets");
+    let old = sandbox.path("home/.gewyvern");
+    let assets = [
+        (
+            "protocols/only-old/gewy.pkg",
+            "data/protocols/only-old/gewy.pkg",
+            "entry=entry.gewy\nregister.protocol=only-old\nregister.entry=demo\nregister.default=true\n",
+        ),
+        (
+            "protocols/only-old/entry.gewy",
+            "data/protocols/only-old/entry.gewy",
+            "fragment packet_meta {}",
+        ),
+        ("dsl/example.gewy", "data/dsl/example.gewy", "old DSL"),
+        (
+            "certificates/trust/example.pem",
+            "config/certificates/trust/example.pem",
+            "old trust fixture",
+        ),
+        (
+            "certificates/authorities/example.pem",
+            "config/certificates/authorities/example.pem",
+            "old authority fixture",
+        ),
+        (
+            "certificates/identities/example.pem",
+            "config/certificates/identities/example.pem",
+            "old identity fixture",
+        ),
+        (
+            "state/certificates/revocation-records.tsv",
+            "state/certificates/revocation-records.tsv",
+            "old state fixture",
+        ),
+    ];
+    for (name, _, contents) in assets {
+        let path = old.join(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, contents).unwrap();
+    }
+    let list = |explicit: bool| {
+        let mut cmd = sandbox.gewyvern_command();
+        if explicit {
+            cmd.env("GEWY_PROTOCOL_REGISTRY_ROOT", old.join("protocols"));
+        }
+        let output = cmd.args(["--list-protocols", "--json"]).output().unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let rows: Vec<serde_json::Value> = serde_json::from_slice(&output.stdout).unwrap();
+        assert!(!rows.is_empty());
+        rows.iter().any(|row| row["protocol"] == "only-old")
+    };
+    assert!(!list(false));
+    assert!(list(true));
+    for dir in [
+        "config",
+        "data",
+        "cache",
+        "state",
+        "config/certificates/trust",
+        "config/certificates/authorities",
+        "config/certificates/identities",
+        "state/certificates",
+    ] {
+        assert!(sandbox.path(dir).is_dir(), "{dir}");
+    }
+    let trust = sandbox.path("config/certificates/trust/example.pem");
+    fs::write(&trust, "operator-selected").unwrap();
+    assert!(!list(false));
+    assert_eq!(fs::read_to_string(&trust).unwrap(), "operator-selected");
+    fs::remove_file(trust).unwrap();
+    let show = sandbox
+        .gewyvern_command()
+        .args(["certificate-state", "show", "--json"])
+        .output()
+        .unwrap();
+    assert!(show.status.success(), "{show:?}");
+    for (name, destination, contents) in assets {
+        assert_eq!(fs::read_to_string(old.join(name)).unwrap(), contents);
+        assert!(!sandbox.path(destination).exists(), "{destination}");
+    }
+}
+
+#[test]
+fn invalid_runtime_root_is_not_treated_as_a_prepared_directory() {
+    let sandbox = Sandbox::new("invalid-root");
+    let root = sandbox.path("data");
+    fs::write(&root, "preserve").unwrap();
+    let run = || {
+        sandbox
+            .gewyvern_command()
+            .args(["--list-protocols", "--json"])
+            .output()
+            .unwrap()
+    };
+    let output = run();
+    assert_machine_error(&output, "runtime_layout_prepare_failed", "io", true, 2);
+    assert!(String::from_utf8_lossy(&output.stderr).contains("not a directory"));
+    assert_eq!(fs::read_to_string(&root).unwrap(), "preserve");
+    fs::remove_file(root).unwrap();
+    assert!(run().status.success());
+}
+
+#[test]
 fn invalid_certificate_command_is_rejected_before_runtime_layout_side_effects() {
     let sandbox = Sandbox::new("invalid-certificate-cli");
     let output = sandbox

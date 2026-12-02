@@ -319,7 +319,6 @@ mod tests {
                 authority_root: authority_root.clone(),
                 identity_root: identity_root.clone(),
                 certificate_state_root: PathBuf::from("/tmp/state/certificates"),
-                legacy_root: None,
             },
             true,
         );
