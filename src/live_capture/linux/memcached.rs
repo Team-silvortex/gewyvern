@@ -5,7 +5,9 @@ use std::sync::atomic::AtomicBool;
 #[repr(C)]
 #[derive(Default, Clone, Copy)]
 struct Item {
-    op_status: u32,
+    op: u8,
+    key_bytes: u8,
+    status: u16,
     value_bytes: u32,
 }
 #[derive(Default)]
@@ -20,6 +22,7 @@ struct Flow {
     pos: u32,
     op: u32,
     extras: u32,
+    key_len: u32,
     status: u32,
     length: u32,
     left: u32,
@@ -29,34 +32,80 @@ struct Flow {
     max_batch: u32,
     items: [Item; 32],
 }
-const _: () = assert!(size_of::<Flow>() == 328);
+const _: () = assert!(size_of::<Item>() == 8 && size_of::<Flow>() == 336);
+const GETK: u8 = 0x0c;
+const GETKQ: u8 = 0x0d;
+const SETQ: u8 = 0x11;
+const ADDQ: u8 = 0x12;
+const REPLACEQ: u8 = 0x13;
+const DELETEQ: u8 = 0x14;
+const INCRQ: u8 = 0x15;
+const DECRQ: u8 = 0x16;
+const APPENDQ: u8 = 0x19;
+const PREPENDQ: u8 = 0x1a;
+const TOUCH: u8 = 0x1c;
+const GAT: u8 = 0x1d;
+const GATQ: u8 = 0x1e;
 
 fn event(item: Item) -> Option<Value> {
-    let op = item.op_status >> 16;
-    let status = item.op_status & 0xffff;
+    let Item {
+        op,
+        status,
+        key_bytes,
+        value_bytes,
+    } = item;
     let operation = match op {
         0 => "get",
         1 => "set",
         2 => "add",
         3 => "replace",
         4 => "delete",
+        5 => "increment",
+        6 => "decrement",
         9 => "getq",
         10 => "noop",
+        GETK => "getk",
+        GETKQ => "getkq",
         14 => "append",
         15 => "prepend",
+        SETQ => "setq",
+        ADDQ => "addq",
+        REPLACEQ => "replaceq",
+        DELETEQ => "deleteq",
+        INCRQ => "incrementq",
+        DECRQ => "decrementq",
+        APPENDQ => "appendq",
+        PREPENDQ => "prependq",
+        TOUCH => "touch",
+        GAT => "gat",
+        GATQ => "gatq",
         _ => return None,
     };
-    if matches!(op, 0 | 9) && status == 0 {
-        return (item.value_bytes <= 16*1024*1024-4).then(||json!({"operation":operation,"status":0,"result":"hit","value_bytes":item.value_bytes}));
+    if matches!(op, 0 | 9 | GETK | GETKQ | GAT | GATQ) && status == 0 {
+        let keyed = matches!(op, GETK | GETKQ);
+        if keyed != (key_bytes != 0)
+            || key_bytes > 250
+            || value_bytes > 16 * 1024 * 1024 - 4 - u32::from(key_bytes)
+        {
+            return None;
+        }
+        let mut hit =
+            json!({"operation":operation,"status":0,"result":"hit","value_bytes":value_bytes});
+        if keyed {
+            hit["key_bytes"] = json!(key_bytes);
+        }
+        return Some(hit);
     }
-    if item.value_bytes != 0 {
+    if value_bytes != 0 || key_bytes != 0 {
         return None;
     }
     let result = match (op, status) {
-        (0 | 9, 1) => "miss",
-        (1 | 2 | 3 | 14 | 15, 0) => "stored",
-        (4, 0) => "deleted",
-        (10, 0) => "ok",
+        (0 | 9 | GETK | GETKQ | GAT | GATQ, 1) => "miss",
+        (TOUCH, 0) => "touched",
+        (1 | 2 | 3 | 14 | 15 | SETQ | ADDQ | REPLACEQ | APPENDQ | PREPENDQ, 0) => "stored",
+        (4 | DELETEQ, 0) => "deleted",
+        (5 | 6 | 10 | INCRQ | DECRQ, 0) => "ok",
+        (5 | 6 | INCRQ | DECRQ, 6) => "non_numeric",
         (_, 1) => "not_found",
         (_, 2) => "key_exists",
         (_, 3) => "too_large",
@@ -101,14 +150,78 @@ pub fn observe_memcached(
 mod tests {
     use super::*;
     #[test]
+    fn expiry_replies_do_not_imply_a_ttl_or_expose_flags() {
+        for (op, name) in [(GAT, "gat"), (GATQ, "gatq")] {
+            let item = Item {
+                op,
+                ..Item::default()
+            };
+            assert_eq!(
+                event(item),
+                Some(json!({"operation":name,"status":0,"result":"hit","value_bytes":0}))
+            );
+            assert!(
+                event(Item {
+                    key_bytes: 1,
+                    ..item
+                })
+                .is_none()
+            );
+            assert_eq!(
+                event(Item { status: 1, ..item }),
+                Some(json!({"operation":name,"status":1,"result":"miss"}))
+            );
+        }
+        let item = Item {
+            op: TOUCH,
+            ..Item::default()
+        };
+        assert_eq!(
+            event(item),
+            Some(json!({"operation":"touch","status":0,"result":"touched"}))
+        );
+        assert!(
+            event(Item {
+                value_bytes: 4,
+                ..item
+            })
+            .is_none()
+        );
+    }
+    #[test]
+    fn keyed_hits_validate_lengths_without_changing_unkeyed_reports() {
+        let decode = |op, status, key_bytes, value_bytes| {
+            event(Item {
+                op,
+                status,
+                key_bytes,
+                value_bytes,
+            })
+        };
+        for op in [GETK, GETKQ] {
+            assert_eq!(decode(op, 0, 250, 0).unwrap()["value_bytes"], 0);
+            assert!(decode(op, 0, 250, 16 * 1024 * 1024 - 254).is_some());
+            assert!(decode(op, 0, 250, 16 * 1024 * 1024 - 253).is_none());
+            assert!(decode(op, 0, 0, 4).is_none());
+            assert!(decode(op, 0, 251, 1).is_none());
+            assert!(decode(op, 1, 1, 0).is_none());
+            assert!(decode(op, 1, 0, 1).is_none());
+            assert_eq!(decode(op, 1, 0, 0).unwrap()["result"], "miss");
+        }
+        assert!(decode(0, 0, 7, 0).is_none());
+        assert!(decode(9, 0, 0, 0).unwrap().get("key_bytes").is_none());
+    }
+    #[test]
     fn an_empty_value_is_not_a_miss_or_an_error_body() {
         let decode = |op, status, bytes| {
             event(Item {
-                op_status: op << 16 | status,
+                op,
+                status,
+                key_bytes: 0,
                 value_bytes: bytes,
             })
         };
-        assert_eq!(decode(0u32, 0u32, 0).unwrap()["result"], "hit");
+        assert_eq!(decode(0, 0, 0).unwrap()["result"], "hit");
         assert_eq!(decode(0, 1, 0).unwrap()["result"], "miss");
         assert_eq!(decode(4, 1, 0).unwrap()["result"], "not_found");
         assert_eq!(decode(1, 0, 1), None);
@@ -116,5 +229,79 @@ mod tests {
         assert_eq!(decode(11, 0, 0), None);
         assert_eq!(decode(0, 0, 16 * 1024 * 1024), None);
         assert_eq!(decode(1, 0x1234, 0).unwrap()["status"], 0x1234);
+    }
+
+    #[test]
+    fn explicit_quiet_mutation_replies_keep_the_opcode_and_hide_the_body() {
+        for (op, name, success) in [
+            (SETQ, "setq", "stored"),
+            (ADDQ, "addq", "stored"),
+            (REPLACEQ, "replaceq", "stored"),
+            (DELETEQ, "deleteq", "deleted"),
+            (APPENDQ, "appendq", "stored"),
+            (PREPENDQ, "prependq", "stored"),
+        ] {
+            for (status, result) in [
+                (0, success),
+                (1, "not_found"),
+                (2, "key_exists"),
+                (3, "too_large"),
+                (5, "not_stored"),
+                (0x1234, "error"),
+            ] {
+                let item = Item {
+                    op,
+                    status,
+                    key_bytes: 0,
+                    value_bytes: 0,
+                };
+                assert_eq!(
+                    event(item),
+                    Some(json!({"operation":name,"status":status,"result":result}))
+                );
+                assert!(
+                    event(Item {
+                        value_bytes: 1,
+                        ..item
+                    })
+                    .is_none()
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn counters_report_only_operation_and_wire_status() {
+        for (op, name) in [
+            (5, "increment"),
+            (6, "decrement"),
+            (INCRQ, "incrementq"),
+            (DECRQ, "decrementq"),
+        ] {
+            for (status, result) in [
+                (0, "ok"),
+                (1, "not_found"),
+                (6, "non_numeric"),
+                (77, "error"),
+            ] {
+                let item = Item {
+                    op,
+                    status,
+                    key_bytes: 0,
+                    value_bytes: 0,
+                };
+                assert_eq!(
+                    event(item),
+                    Some(json!({"operation":name,"status":status,"result":result}))
+                );
+                assert!(
+                    event(Item {
+                        value_bytes: 8,
+                        ..item
+                    })
+                    .is_none()
+                );
+            }
+        }
     }
 }

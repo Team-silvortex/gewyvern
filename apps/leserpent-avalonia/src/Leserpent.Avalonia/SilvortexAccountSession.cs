@@ -61,6 +61,7 @@ internal sealed record SilvortexAccountOptions(
     public const string ReviewedClientProfile = "leserpent_desktop";
     public const string ReviewedClientId = "svx_client_leserpent_desktop";
     public const string ReviewedScopes = "openid profile email offline_access";
+    public const string RequiredAssurance = "urn:silvortex:assurance:mfa";
     public const string CallbackPath = "/oidc/callback";
     public const string IssuerEnvironmentVariable = "LESERPENT_SILVORTEX_ISSUER";
     public const string ClientIdEnvironmentVariable = "LESERPENT_SILVORTEX_CLIENT_ID";
@@ -751,7 +752,7 @@ internal sealed class SilvortexAccountSession : IDisposable
             throw new InvalidDataException("OIDC ID token lifetime is invalid.");
         }
         if (RequiredString(claims.RootElement, "acr", 128)
-            != "urn:silvortex:assurance:mfa")
+            != SilvortexAccountOptions.RequiredAssurance)
         {
             throw new InvalidDataException("OIDC session does not carry the required MFA assurance.");
         }

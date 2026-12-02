@@ -78,3 +78,22 @@ it first requests a save with SIGUSR1 and waits for a replacement database
 file; unsaved phases verify the previous file (or its absence) is unchanged.
 The [crash record](fixtures/gewyvern_mqtt_sigkill_linux_x86_64_20261127.json)
 separates what the CLI saw on the wire from what the next broker restored.
+
+**Interrupted checkpoint writes.** Build the same Linux test binary, ensure
+the host has `/usr/bin/strace`, and set `GEWY_MQ_OUT` to a new absolute path.
+Run the binary with these arguments:
+
+```text
+--exact mqtt::persistence::cut::production_cli_mqtt_checkpoint_cut --ignored --nocapture
+```
+
+The fixture delays writes or rename on its own isolated broker; it does not
+edit the database or change syscall results. One interruption requires a
+still-open temporary database at 45..55% of the full candidate size. The
+other requires the candidate to be closed while the old database still has
+its original inode and hash. Both restart the broker on the untouched
+directory. A separate broker opens a copy of the closed candidate as its
+database: the copy and the original directory should recover different
+messages. The client verifies their contents; the CLI verifies frame metadata.
+See the [observed restart results](field-findings.md#mqtt-recovery-uses-the-published-database-not-the-temporary-file)
+and the [three Linux trials](fixtures/gewyvern_mqtt_checkpoint_cut_linux_x86_64_20261202.json).

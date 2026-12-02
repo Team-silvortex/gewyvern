@@ -123,7 +123,7 @@ pub fn render_ir_history_snapshot(report: &IrReport, format: RenderFormat) -> St
     }
 }
 
-fn gewyc_surface_json(surface: &str, body: String) -> String {
+pub(super) fn gewyc_surface_json(surface: &str, body: String) -> String {
     let surface_id = format!("gewyc.{surface}");
     format!(
         "{{\"surface_id\":{},\"schema_hint\":{{\"family\":\"gewyc\",\"surface\":{},\"schema_version\":{}}},\"contract_hint\":{{\"stability\":{},\"compatibility\":{},\"legacy_fields\":{}}},\"payload\":{}}}",

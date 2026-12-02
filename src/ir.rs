@@ -16,14 +16,14 @@ pub(crate) use self::matching::matches_flow_predicate_refs;
 pub use self::narrative::{phase_kind, render_narrative_template, render_phase_transition_kind};
 pub use self::predicates::flow_predicate_satisfied_in_flow;
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 pub struct PayloadByteMatch {
     pub offset: u16,
     pub mask: u8,
     pub value: u8,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 pub struct PayloadByteSequenceMatch {
     pub offset: u16,
     pub bytes: Vec<u8>,
@@ -42,7 +42,8 @@ pub struct ObservationScope {
     pub remote_port: Option<u16>,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum RtspResponseKind {
     Options,
     Describe,
@@ -61,7 +62,8 @@ impl RtspResponseKind {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SnmpPduKind {
     Get,
     GetNext,
@@ -98,7 +100,8 @@ impl SnmpPduKind {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum StunBindingKind {
     Request,
     Response,
@@ -132,7 +135,8 @@ impl StunBindingKind {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum NtpMessageKind {
     Request,
     Response,
@@ -166,7 +170,9 @@ impl NtpMessageKind {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+/// The tagged serialization is the opt-in predicate-v1 inspection shape, not Analysis IR wire v1.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
+#[serde(tag = "kind", content = "args", rename_all = "snake_case")]
 pub enum FlowPredicate {
     ProcessBound,
     StunBindingObserved {

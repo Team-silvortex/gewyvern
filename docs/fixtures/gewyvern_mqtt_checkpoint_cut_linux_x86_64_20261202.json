@@ -1,0 +1,450 @@
+{
+  "schema_version": 1,
+  "release_artifact": false,
+  "base_revision": "124b52926a1c88fe5b2797ac09e63c7cd79d5020",
+  "raw_campaign": "mqtt-cut-124b5292-1796202735446",
+  "host": "Linux 7.0.0-44-generic x86_64 GNU/Linux",
+  "product": "gewyvern 2.7.0",
+  "image": "sha256:ceaa1d541610ed761c1399787c4108d4cfa6eec6a28bdefe4d169c9d675d18ee eclipse-mosquitto@sha256:75d6662dee52c947dc9dd9c29f1d8d7ffef78ddaf38001caa09755681e8bbc98",
+  "broker": "mosquitto version 2.1.2",
+  "tracer": "strace -- version 6.19",
+  "binary_sha256": {
+    "gewyvern": "8ae761418a306cc820865bd6306854807256f9e7074cf2599a3db823d811d02d",
+    "test": "0fe9871b7d548e6d8373e6fde86df72dfe1fa4a31ce3c0ac6408701c727ad224"
+  },
+  "source_sha256": {
+    "tests/production_capture_linux_tdd/mqtt_checkpoint_cut.rs": "536c49dfe581b67c10cf3a30478de59fe71031e9d8395a50c796d74e36f6774a",
+    "tests/production_capture_linux_tdd/mqtt_checkpoint_wire.rs": "f1bbab1cc9b5c116979b486a3eb25defd150e0df9d137f5da918d316c9676e09",
+    "tests/production_capture_linux_tdd/mqtt_persistence.rs": "bd723b34b71722d3d12d66dd43810e938edd8a001c398341ed5cf2f2ef900690",
+    "tests/production_capture_linux_tdd/mqtt.rs": "89f412ba94fe85e7f59821870f4f6c12faee09c9096fa4a1959c15e6baf3979e",
+    "tests/production_capture_linux_tdd/private_peer.rs": "bc4b13a0325f57abd97d5d02198077f3d0c58dccedc233825205a9e56186eacb",
+    "src/live_capture/linux/mqtt.rs": "2406e370d4f253ac21ecbaf4928c2441e4e976127d709b6020d327a12aad60c8",
+    "ebpf/production/mqtt.bpf.c": "d64b0e0f5f1a17ed0fb3cdb402246088f8f04011d2af1a96cd3ca90096c58141",
+    "ebpf/production/scoped_stream.inc.c": "e9acea3e076156d8332dcda30c13fb0b8181617954275b80cc6222a4c0a6e7f0"
+  },
+  "scope": "Three independent trials, two interrupted brokers per trial. The closed candidate is also opened in a separate directory. Only owned processes are killed, after the capture window; no simulation of power loss.",
+  "checks": "All 27 capture-mqtt reports complete with zero health counters. Each framed row matched the independent client on local port and ordered events. The client checked full message bytes; frame lengths alone do not identify A/B/C. All 27 owned containers and cgroups absent after exit.",
+  "ordered_client_events_by_phase": {
+    "cut-seed": [
+      [
+        {
+          "return_code": 0,
+          "session_present": false,
+          "type": "connack"
+        },
+        {
+          "codes": [
+            2,
+            1
+          ],
+          "packet_id": 4660,
+          "type": "suback"
+        },
+        {
+          "dup": false,
+          "packet_id": 1,
+          "payload_bytes": 98304,
+          "qos": 2,
+          "retain": false,
+          "type": "publish"
+        }
+      ],
+      [
+        {
+          "return_code": 0,
+          "session_present": false,
+          "type": "connack"
+        },
+        {
+          "packet_id": 10,
+          "type": "pubrec"
+        },
+        {
+          "packet_id": 10,
+          "type": "pubcomp"
+        },
+        {
+          "packet_id": 20,
+          "type": "pubrec"
+        },
+        {
+          "packet_id": 20,
+          "type": "pubcomp"
+        }
+      ]
+    ],
+    "cut-advance": [
+      [
+        {
+          "return_code": 0,
+          "session_present": true,
+          "type": "connack"
+        },
+        {
+          "dup": true,
+          "packet_id": 1,
+          "payload_bytes": 98304,
+          "qos": 2,
+          "retain": false,
+          "type": "publish"
+        },
+        {
+          "packet_id": 1,
+          "type": "pubrel"
+        },
+        {
+          "dup": false,
+          "packet_id": 2,
+          "payload_bytes": 98304,
+          "qos": 2,
+          "retain": false,
+          "type": "publish"
+        }
+      ],
+      [
+        {
+          "return_code": 0,
+          "session_present": false,
+          "type": "connack"
+        },
+        {
+          "packet_id": 30,
+          "type": "pubrec"
+        },
+        {
+          "packet_id": 30,
+          "type": "pubcomp"
+        }
+      ]
+    ],
+    "cut-candidate": [
+      [
+        {
+          "return_code": 0,
+          "session_present": true,
+          "type": "connack"
+        },
+        {
+          "dup": true,
+          "packet_id": 2,
+          "payload_bytes": 98304,
+          "qos": 2,
+          "retain": false,
+          "type": "publish"
+        },
+        {
+          "packet_id": 2,
+          "type": "pubrel"
+        },
+        {
+          "dup": false,
+          "packet_id": 3,
+          "payload_bytes": 98304,
+          "qos": 2,
+          "retain": false,
+          "type": "publish"
+        },
+        {
+          "packet_id": 3,
+          "type": "pubrel"
+        },
+        {
+          "type": "pingresp"
+        }
+      ]
+    ],
+    "cut-old": [
+      [
+        {
+          "return_code": 0,
+          "session_present": true,
+          "type": "connack"
+        },
+        {
+          "dup": true,
+          "packet_id": 1,
+          "payload_bytes": 98304,
+          "qos": 2,
+          "retain": false,
+          "type": "publish"
+        },
+        {
+          "packet_id": 1,
+          "type": "pubrel"
+        },
+        {
+          "dup": false,
+          "packet_id": 2,
+          "payload_bytes": 98304,
+          "qos": 2,
+          "retain": false,
+          "type": "publish"
+        },
+        {
+          "packet_id": 2,
+          "type": "pubrel"
+        },
+        {
+          "type": "pingresp"
+        }
+      ]
+    ],
+    "cut-drained": [
+      [
+        {
+          "return_code": 0,
+          "session_present": true,
+          "type": "connack"
+        },
+        {
+          "type": "pingresp"
+        }
+      ]
+    ]
+  },
+  "trials": [
+    {
+      "trial": 1,
+      "before-replace": {
+        "broker_had_temp_fd": false,
+        "drained_checkpoint": {
+          "bytes": 188,
+          "sha256": "f66b12b099d6e98aee72684e333e37bd9157849a3bb01a41d6a6a06b778a0789"
+        },
+        "exit": 137,
+        "old_at_start_before_and_after_kill": {
+          "bytes": 197004,
+          "sha256": "0ee29594ff809d1738a772e279b5306f50e17ecb90e704266da5e092bbc2cb47"
+        },
+        "temp_at_and_after_kill": {
+          "bytes": 197004,
+          "sha256": "10b480ae93ea81ceed8f953336f7d364f2a22730374eb795a1fc6da169b33040"
+        },
+        "temp_name": "mosquitto.db.new",
+        "temporary_files_after_final_save": 0,
+        "temporary_files_after_recovery_save": 0,
+        "phase_hashes": {
+          "cut-seed": {
+            "report_sha256": "afbb1b4906d33d53d9cb12bd35576cf271f0e1a666969600e5d32dab9588e9db",
+            "client_sha256": "d7520775bcd35913469eebd9c9136757b6af7f65221a615b4f6a2afdda135681"
+          },
+          "cut-advance": {
+            "report_sha256": "31b0dc04411869dd43fffd55e1a89e1b11caf6382b93612e32a68a6fd559daed",
+            "client_sha256": "830ae0d6b296f93bfa752968d5e4d176e365757f5060a1bbb24c50eb74cbd2c0"
+          },
+          "cut-candidate": {
+            "report_sha256": "df8a5f734a3f5f5202559b73fd31074844a03d897e037638934c4d28d3f6ac33",
+            "client_sha256": "52023cbdb4dd93652c29495f4a42e66859196cbb157727f301b3cf81e600d8d4"
+          },
+          "cut-old": {
+            "report_sha256": "92cb4bcd265b85180e3d5ca06521b84e655c8a72e39acdc3a5eb6058e42ead45",
+            "client_sha256": "72ffc4e24f62bb980a64b940d3e0a91d5bbbd0dd2d6913a0d6ec5baa85aa3fb1"
+          },
+          "cut-drained": {
+            "report_sha256": "caf8696041447d5e8b747089bfec26314cbf513adea4747be033ac84c4b35348",
+            "client_sha256": "d47e45a5a38ed792e4eab705130d8274f98ba15d9c442c282dd77bc7c2822d36"
+          }
+        }
+      },
+      "half-write": {
+        "broker_had_temp_fd": true,
+        "drained_checkpoint": {
+          "bytes": 188,
+          "sha256": "997487899ff508f03d1d92a178ce7d2ea5801d588241b4c97bd28ec2704a171c"
+        },
+        "exit": 137,
+        "old_at_start_before_and_after_kill": {
+          "bytes": 197004,
+          "sha256": "844cc0e2137b8226e772bafcb4a98a300239f73b6d5ad9ba4f891d9bd678ec37"
+        },
+        "temp_at_and_after_kill": {
+          "bytes": 98416,
+          "sha256": "56835660cdbe2ac7a936b434fb7afeba90f3fc120a1e553fa6234e1340f4bc5d"
+        },
+        "temp_name": "mosquitto.db.new",
+        "temporary_files_after_final_save": 0,
+        "temporary_files_after_recovery_save": 0,
+        "phase_hashes": {
+          "cut-seed": {
+            "report_sha256": "09de6d7bd9b286cf9df343b848e7ace370ba8f416782afc3b7f90db37d8dacf3",
+            "client_sha256": "11a80efc6486f211dd5242778ada9781931506f35e08b833df54eb907a422f90"
+          },
+          "cut-advance": {
+            "report_sha256": "38fb2f0b22cd2e5c177f2216b55583b1c57861cffdb6f62d2aab9b67c37ca3ad",
+            "client_sha256": "7083b93fafddbba17f2b44cb1f2aa0a45570cbbdd7335fd24dece0352eb2ce96"
+          },
+          "cut-old": {
+            "report_sha256": "e41c7cf43d34a29fcd7cf1d979c9418f652f8e87648e89e3009885abb8f3e1d5",
+            "client_sha256": "4b7a02821aef3bfc446bbd281da46c49b20c27184a2d380988e3a40bb38cfe52"
+          },
+          "cut-drained": {
+            "report_sha256": "181325aaf93c17449994ccce431ab728a9bb6128b86640d7b487dcb33cc9b689",
+            "client_sha256": "44e5ec667b53e1573fda01cd5bef4f7b296b30af0b16d9ad02cb0512e9a3e0d8"
+          }
+        }
+      }
+    },
+    {
+      "trial": 2,
+      "before-replace": {
+        "broker_had_temp_fd": false,
+        "drained_checkpoint": {
+          "bytes": 188,
+          "sha256": "c315518ec19022419b8a1c0a548afde31e2ecc8c070a766201ca2c8609b87065"
+        },
+        "exit": 137,
+        "old_at_start_before_and_after_kill": {
+          "bytes": 197004,
+          "sha256": "87b9cc06ef6e3b23832ccf78c71fc7adb34548921563dd6e464b6f1ca3c4d5fa"
+        },
+        "temp_at_and_after_kill": {
+          "bytes": 197004,
+          "sha256": "b101cde0ecf56d1fa59da35af7ace5ac0c169f8f3200090204ef44eadd31e0ed"
+        },
+        "temp_name": "mosquitto.db.new",
+        "temporary_files_after_final_save": 0,
+        "temporary_files_after_recovery_save": 0,
+        "phase_hashes": {
+          "cut-seed": {
+            "report_sha256": "3ef623778c89ad998f7d72f5abb69f9c9ada5be5f8aedbc015fb190ef21983f0",
+            "client_sha256": "9dac1d6dfb26dfa87d31d68f023a009ceb59c4755d5eec8f2d0b52150aaeb31b"
+          },
+          "cut-advance": {
+            "report_sha256": "7b9a54852e2590a57a353e93fc28f483a174619da6c3c123136120e2da6c7bec",
+            "client_sha256": "1703abc658bcd30aabdfaed8144888b9a9730627b6d66701d406e1dd3274a462"
+          },
+          "cut-candidate": {
+            "report_sha256": "8bed362bee278bc446f87ad71100bb7c175c3ead8c6a166e63b34d7447f4ca9d",
+            "client_sha256": "841e8009639d2f67aba5824c9d973c73a0a8e1a1cc099f35e5de0bc139c3e102"
+          },
+          "cut-old": {
+            "report_sha256": "8360da89d715dca40ee359afdaecc9e6a4dc757fab38aa8eda1d21101fb59248",
+            "client_sha256": "b52ad3f79dc5f977831be18e50b8382e3c72255befec1ca966aabbfc65c25f19"
+          },
+          "cut-drained": {
+            "report_sha256": "a80c5f3083e67d3afee71cc3885b26aef410e7f3010c3c5188a729c2ec8d48eb",
+            "client_sha256": "8c3ddd7e17b0e7972f0a01c1df60c6064541fa6a236151320aa90139f58d0492"
+          }
+        }
+      },
+      "half-write": {
+        "broker_had_temp_fd": true,
+        "drained_checkpoint": {
+          "bytes": 188,
+          "sha256": "a865a7db49eac4a049095867dd79432cfbac0f7b380a3f874ba4a988026ededf"
+        },
+        "exit": 137,
+        "old_at_start_before_and_after_kill": {
+          "bytes": 197004,
+          "sha256": "9b10722562f2fdd8e1c451cdf7b3b4f1e0326bdaef9d85f94175360eb9c8ed3b"
+        },
+        "temp_at_and_after_kill": {
+          "bytes": 98416,
+          "sha256": "7ff9b1062e394e7719575ab21cb7bdbd56c825aecae75ababa67f439409bb763"
+        },
+        "temp_name": "mosquitto.db.new",
+        "temporary_files_after_final_save": 0,
+        "temporary_files_after_recovery_save": 0,
+        "phase_hashes": {
+          "cut-seed": {
+            "report_sha256": "57c74f9880e9f32e599e311553f7a6c87700b93769425b49d90f6dd365fce4b8",
+            "client_sha256": "25a55353d3b9bb29298fc45be18d17078eeb5e8671821071bf529427dbd30ff2"
+          },
+          "cut-advance": {
+            "report_sha256": "131d19ea7f8925f68fddac7c935cb8d57a41893410bd4aa2d9fc525291e0a58e",
+            "client_sha256": "230112b437af0ae3228c038a8bceb7ffb7910d73b92f8698730429589157721b"
+          },
+          "cut-old": {
+            "report_sha256": "9723fe780f680bbd5cf5de6f989404bd6ed8ba4fc2008c10004a948766569793",
+            "client_sha256": "662db611c000f36a3eb64e97ca86b445ddb660e67f49515b6f42e4256e1a6a40"
+          },
+          "cut-drained": {
+            "report_sha256": "ea674fc2b29dd7210c3d71ec9e68eef05c614722a0b77b98eb065e91e631dac3",
+            "client_sha256": "73d4ad571452587e4b2057a837b5a6512f5ca221434a9dbde4b4e5f65c8a46a0"
+          }
+        }
+      }
+    },
+    {
+      "trial": 3,
+      "before-replace": {
+        "broker_had_temp_fd": false,
+        "drained_checkpoint": {
+          "bytes": 188,
+          "sha256": "c1badcf7a6fade64a2d96ca00db6f894381b1cb346e732fcb3d351591168d39e"
+        },
+        "exit": 137,
+        "old_at_start_before_and_after_kill": {
+          "bytes": 197004,
+          "sha256": "d089dfdae0a7ecb6e4687aad05ef6e9ed3b9fdb961b4abcd0a2fea52e88cd999"
+        },
+        "temp_at_and_after_kill": {
+          "bytes": 197004,
+          "sha256": "7ea67cea5df2f3c5d310b8a61683bd6982aaa943f860180a5f2fbfda67c10899"
+        },
+        "temp_name": "mosquitto.db.new",
+        "temporary_files_after_final_save": 0,
+        "temporary_files_after_recovery_save": 0,
+        "phase_hashes": {
+          "cut-seed": {
+            "report_sha256": "68b240ece0afe462ad7e29cbc8032ae09889a2232056dab183a88a68be7f0b73",
+            "client_sha256": "3baca0ae1e4145457550091621726e9e988d1fe2679e014b915ffa3ba75e8667"
+          },
+          "cut-advance": {
+            "report_sha256": "55e3b7b43cba22373ca45c42ef5eee21df193e3a401e57f5e4ae89046324efe9",
+            "client_sha256": "17ce85b3ab695cdf639cc725f13039ff78c95d6447975d35ac855d4b3e826572"
+          },
+          "cut-candidate": {
+            "report_sha256": "66545b1fbbba194d09af795c80fc6ae96503ec81d18a840991b233fb72ca4c4c",
+            "client_sha256": "1cbb687ede9d0a4388f9711b5b9d73548dfc0b95dd4e0b54e9834d522d3b6d10"
+          },
+          "cut-old": {
+            "report_sha256": "76a9235cd027d2849d5f5ea58e89597407780eac6b1968c692a6a26cc307a7d8",
+            "client_sha256": "ef2ccb78b8b2f132d51c9e1e2af5c9562bf25e53ccf74757fa94e16abfb23888"
+          },
+          "cut-drained": {
+            "report_sha256": "57af0542d673fc4034dc80fc5de74bd4937be85234ff0f09bbe7d53766bc53f8",
+            "client_sha256": "3aeaa4a72c95a66e46729deef971496e46678d3547f7efc55371e8a2d82cf397"
+          }
+        }
+      },
+      "half-write": {
+        "broker_had_temp_fd": true,
+        "drained_checkpoint": {
+          "bytes": 188,
+          "sha256": "72fc20b19c974baf26a5d4c4ae39729b5f57fef1fe891c36f72b4a6bb89d1c40"
+        },
+        "exit": 137,
+        "old_at_start_before_and_after_kill": {
+          "bytes": 197004,
+          "sha256": "30788a129d3cf4b9cbcb5582a6f6349d810534e9dea1cff62692f1dedfc4d668"
+        },
+        "temp_at_and_after_kill": {
+          "bytes": 98416,
+          "sha256": "4e243e2cd59ff9c8180e119c62f0453f4c635de36f2270acb37da545712eff04"
+        },
+        "temp_name": "mosquitto.db.new",
+        "temporary_files_after_final_save": 0,
+        "temporary_files_after_recovery_save": 0,
+        "phase_hashes": {
+          "cut-seed": {
+            "report_sha256": "7dd0452d5a8833b027721285516db1b0d30daf4b6f7537f6a31b01d733ba37d3",
+            "client_sha256": "9619c70bb5fda987400b4e06d07b09d08f9f55d1dda84e723fb8ebcf747b5e4c"
+          },
+          "cut-advance": {
+            "report_sha256": "7051e49245b368ffe00ad5637ccb481f70e7395f06ac710d7cfec6f6ef17c81b",
+            "client_sha256": "db1e9b9566ed5191e8499281a09ac9449e7c3e3bada4f0c9d4654071c0ffb3b8"
+          },
+          "cut-old": {
+            "report_sha256": "4e4e46ea18c1e7dd4cd577fc62a1fecfcaf86b9f70c3b35dd3b5b1cc7aeb3946",
+            "client_sha256": "08470974e2868ab486e3d652666966a4519fe9753a6d278e0b34da7720d25a55"
+          },
+          "cut-drained": {
+            "report_sha256": "c859282a45566107f6914ffacd3992f57879e1f4aa6884cf4f1f1afeadb1e381",
+            "client_sha256": "9a0b90eb8ddf1c395922bc13b4b1fdb89adfb428387d540f32aa2fe6c5935da0"
+          }
+        }
+      }
+    }
+  ]
+}

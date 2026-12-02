@@ -33,14 +33,18 @@ impl IrFingerprint {
 
     /// Lowercase hexadecimal digest without the algorithm/version prefix.
     pub fn digest_hex(&self) -> String {
-        const HEX: &[u8; 16] = b"0123456789abcdef";
-        let mut output = String::with_capacity(self.0.len() * 2);
-        for byte in self.0 {
-            output.push(HEX[usize::from(byte >> 4)] as char);
-            output.push(HEX[usize::from(byte & 0x0f)] as char);
-        }
-        output
+        digest_hex(&self.0)
     }
+}
+
+pub(crate) fn digest_hex(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut output = String::with_capacity(bytes.len() * 2);
+    for &byte in bytes {
+        output.push(HEX[usize::from(byte >> 4)] as char);
+        output.push(HEX[usize::from(byte & 0x0f)] as char);
+    }
+    output
 }
 
 impl fmt::Debug for IrFingerprint {

@@ -197,7 +197,8 @@ pub struct PacketMetaFact {
     pub window: Option<u16>,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum QuicPacketType {
     Initial,
     ZeroRtt,
@@ -205,7 +206,8 @@ pub enum QuicPacketType {
     Retry,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum QuicFrameType {
     Crypto,
     Ack,
@@ -227,7 +229,8 @@ pub struct QuicMetaFact {
     pub payload_bytes: BTreeMap<u16, u8>,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum PacketDir {
     Ingress,
     Egress,

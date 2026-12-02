@@ -1,0 +1,200 @@
+{
+  "schema_version": 1,
+  "product": "gewyvern 2.7.0",
+  "release_artifact": false,
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "memcached_version": "1.6.45",
+  "image": "memcached@sha256:084fb554292d1447bc2c68b80c2331b98834514f56c866bc21a61be3c2ee376d",
+  "transport": "isolated IPv4 loopback, plaintext classic binary",
+  "raw_campaign": "mc-getk-bGF4njkO/out",
+  "test": "memcached::production_cli_memcached",
+  "reports_per_trial": [
+    29,
+    29
+  ],
+  "binary_sha256": {
+    "gewyvern": "a339286fbdefc1fa7aab1f38d8960538801337de6486007bd409d27b699c82a6",
+    "test": "7837306c5648e53abfd193f1a069da7dc88f5e0657abb684c0ac59e2fe72d48e"
+  },
+  "client_oracle": {
+    "requests": 51,
+    "silent_getkq_misses": 41,
+    "verified_response_ids": [
+      1,
+      2,
+      43,
+      44,
+      45,
+      47,
+      48,
+      49,
+      50,
+      51
+    ],
+    "checks": [
+      "byte-exact response keys, flags, binary values and empty values for both keyed opcodes",
+      "explicit GETK miss echoes only the key on the wire; report contains neither key nor value",
+      "NOOP, ordinary empty hit and miss after keyed traffic on the same socket",
+      "exact event objects and absence of fixture key/value marker strings in report"
+    ]
+  },
+  "cases": [
+    {
+      "case": "keyed-get",
+      "peer": "memcached",
+      "incomplete": false,
+      "outcome": "framed",
+      "events": [
+        {
+          "operation": "set",
+          "result": "stored",
+          "status": 0
+        },
+        {
+          "operation": "set",
+          "result": "stored",
+          "status": 0
+        },
+        {
+          "key_bytes": 250,
+          "operation": "getk",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 98304
+        },
+        {
+          "key_bytes": 8,
+          "operation": "getkq",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 0
+        },
+        {
+          "operation": "getk",
+          "result": "miss",
+          "status": 1
+        },
+        {
+          "key_bytes": 250,
+          "operation": "getkq",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 98304
+        },
+        {
+          "key_bytes": 8,
+          "operation": "getk",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 0
+        },
+        {
+          "operation": "noop",
+          "result": "ok",
+          "status": 0
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 0
+        },
+        {
+          "operation": "get",
+          "result": "miss",
+          "status": 1
+        }
+      ],
+      "cli_exit_code": 0,
+      "raw_sha256": {
+        "trial-1": "c44c782dd06bd1a03b3339062dddea3507350b03fbebac82c99e6996a9b06ec7",
+        "trial-2": "f952bc138e1f2bd2df943a033b326af4c51390c6b35d508f513157208dff8c9c"
+      }
+    },
+    {
+      "case": "control-getk-miss-shape",
+      "peer": "controlled",
+      "incomplete": true,
+      "outcome": "malformed_frame",
+      "events": [],
+      "cli_exit_code": 3,
+      "raw_sha256": {
+        "trial-1": "a99109c3a67488be70e332e77cfc6a5f1714b68d70effe2de5861465d24423bb",
+        "trial-2": "9c9f93ca6d158693930418fa0ed7e30f5c74fd282d852a683e66f9c7bb4d6f71"
+      }
+    },
+    {
+      "case": "control-getk-no-key",
+      "peer": "controlled",
+      "incomplete": true,
+      "outcome": "malformed_frame",
+      "events": [],
+      "cli_exit_code": 3,
+      "raw_sha256": {
+        "trial-1": "cab8bdc70be88c2cdb6b114a457c2ee0fa8350ca9fb269b4770dac6ce1ca6544",
+        "trial-2": "5d4e4592efc823425fc5c4aeb7f0abeaf8ea779ba11496162c4ef67ad1a150f3"
+      }
+    },
+    {
+      "case": "control-getk-partial",
+      "peer": "controlled",
+      "incomplete": true,
+      "outcome": "partial_frame",
+      "events": [],
+      "cli_exit_code": 3,
+      "raw_sha256": {
+        "trial-1": "bb8678b90f5da81ad43da409426e3095b12f13936f0fc75356ba4301b8bf765c",
+        "trial-2": "2604c81cd45c11d706f52d3afb11aaec33c30840c3ed890dd32e75f290abc35f"
+      }
+    },
+    {
+      "case": "control-getk-short",
+      "peer": "controlled",
+      "incomplete": true,
+      "outcome": "malformed_frame",
+      "events": [],
+      "cli_exit_code": 3,
+      "raw_sha256": {
+        "trial-1": "7264e4ef3713ee4615caec676916b32829d38ea0e70000664a92b388b88a3451",
+        "trial-2": "05fafcc1a7cd1497562cf29904386ed2c70c6ffd3e50b317c0ce618637dd8543"
+      }
+    },
+    {
+      "case": "control-getk-split",
+      "peer": "controlled",
+      "incomplete": false,
+      "outcome": "framed",
+      "events": [
+        {
+          "key_bytes": 8,
+          "operation": "getkq",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 16
+        },
+        {
+          "operation": "noop",
+          "result": "ok",
+          "status": 0
+        }
+      ],
+      "cli_exit_code": 0,
+      "raw_sha256": {
+        "trial-1": "c92fb4aa10a5627fa63922d9fb3e42cf3204903ad9481daaa5ea529f67a406d9",
+        "trial-2": "8d504b68e664ba67fb470fa613c2e5074b4ac4c211fed3c49c631e03c4b8d519"
+      }
+    },
+    {
+      "case": "control-getk-wide",
+      "peer": "controlled",
+      "incomplete": true,
+      "outcome": "malformed_frame",
+      "events": [],
+      "cli_exit_code": 3,
+      "raw_sha256": {
+        "trial-1": "c65f205c97f2b25579bed760f6b0cc109b51c2e60c09f87ccdae8fd2850c3884",
+        "trial-2": "fdcf980735e0447f9e9750991b7d2ff346fe766b091c60fe4332832fb778a625"
+      }
+    }
+  ]
+}

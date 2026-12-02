@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "product": "gewyvern 2.7.0",
+  "release_artifact": false,
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "memcached_version": "1.6.45",
+  "image": "memcached@sha256:084fb554292d1447bc2c68b80c2331b98834514f56c866bc21a61be3c2ee376d",
+  "transport": "isolated IPv4 loopback, plaintext classic binary",
+  "raw_campaign": "mc-quiet-concat-76cINM9L/out",
+  "test": "memcached::production_cli_memcached",
+  "reports_per_trial": [
+    22,
+    22
+  ],
+  "binary_sha256": {
+    "gewyvern": "73e2ea84210a2ec3ddf76453376820ee8250768b22e3781eb62aad7dc01baae7",
+    "test": "10ea21a5c4f9e88aeaed0e4a8e0fa0d1692901b6e740a6706c3ace111ece7d52"
+  },
+  "client_oracle": {
+    "requests": 42,
+    "silent_appends": 17,
+    "silent_prepends": 17,
+    "verified_response_ids": [
+      1,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+    ],
+    "verified_value_bytes": 38,
+    "checks": [
+      "prefix bytes in reverse insertion order, original binary seed, suffix bytes in insertion order",
+      "both operations rejected on missing key and with the previous item version",
+      "NOOP, byte-exact GET hit and GET miss after errors"
+    ]
+  },
+  "cases": [
+    {
+      "case": "quiet-concat",
+      "peer": "memcached",
+      "incomplete": false,
+      "counters": {
+        "admission_failures": 0,
+        "invalid_packets": 0,
+        "missing_cookie": 0,
+        "unanchored_payload_packets": 0
+      },
+      "outcome": "framed",
+      "events": [
+        {
+          "operation": "set",
+          "result": "stored",
+          "status": 0
+        },
+        {
+          "operation": "appendq",
+          "result": "not_stored",
+          "status": 5
+        },
+        {
+          "operation": "prependq",
+          "result": "not_stored",
+          "status": 5
+        },
+        {
+          "operation": "appendq",
+          "result": "key_exists",
+          "status": 2
+        },
+        {
+          "operation": "prependq",
+          "result": "key_exists",
+          "status": 2
+        },
+        {
+          "operation": "noop",
+          "result": "ok",
+          "status": 0
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 38
+        },
+        {
+          "operation": "get",
+          "result": "miss",
+          "status": 1
+        }
+      ],
+      "cli_exit_code": 0,
+      "raw_sha256": {
+        "trial-1": "5a2705d1df9510015d56a607632e29d501eead1296e3dc3345aaf2f543ac194c",
+        "trial-2": "c79c075f498837c321182e8b2bd1729d6eedd0e735b9cb694550894194818ea3"
+      }
+    },
+    {
+      "case": "control-quiet-concat-partial",
+      "peer": "controlled",
+      "incomplete": true,
+      "counters": {
+        "admission_failures": 0,
+        "invalid_packets": 0,
+        "missing_cookie": 0,
+        "unanchored_payload_packets": 0
+      },
+      "outcome": "partial_frame",
+      "events": [],
+      "cli_exit_code": 3,
+      "raw_sha256": {
+        "trial-1": "4da140bb8afd8a24c55948cf75caa478f587904c51983af372e3142d310901d6",
+        "trial-2": "853382ab546520f38568158c7daf5faf90b52f288be487b892beb3b99324a096"
+      }
+    }
+  ]
+}

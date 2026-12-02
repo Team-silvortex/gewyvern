@@ -242,6 +242,13 @@ internal static class Program
                 "product access policy valid: open_source_core=true, core_license=MIT, core_price=free, current_core_paywall=false, current_core_subscription=false, account_core_gate=false, daemon_credentials_independent=true, subscription_scope=future_hosted_services_only, subscription_requires_account=true, subscription_requires_entitlement=true, login_only_elevation=false");
             return 0;
         }
+        if (args is ["--verify-silvortex-platform-policy", ..])
+        {
+            if (args.Length == 2)
+                return SilvortexPlatformPolicy.CheckFile(args[1]);
+            Console.Error.WriteLine("Usage: --verify-silvortex-platform-policy <policy.json>");
+            return 2;
+        }
         if (args is ["--verify-silvortex-account"])
         {
             SilvortexAccountSession.VerifyContract();

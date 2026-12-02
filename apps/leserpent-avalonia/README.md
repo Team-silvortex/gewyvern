@@ -371,6 +371,10 @@ text; desktop remote and mobile conformance execute the same launch contract.
 
 ### Team Silvortex account
 
+The [shared-service intake (中文)](silvortex-service-intake.zh-CN.md) lists
+the requested staging registration, data boundaries, and desktop acceptance criteria.
+Platform maintainers track the handoff in [platform issue #3 (private)](https://github.com/Team-silvortex/silvortex-platform/issues/3).
+
 The Hub account card is an optional native OIDC client. An unconfigured or
 unavailable account service never blocks local Orchestra or saved daemon
 connections. Team Silvortex Platform registers the reviewed `leserpent` /
@@ -416,6 +420,23 @@ its visible actions and accessibility metadata; raw bounded failure detail is
 only a format argument and never drives authentication state. Verify the
 offline protocol and cryptographic contract with `--verify-silvortex-account`,
 and its eight-locale Hub layout with `--verify-hub-topology`.
+
+Before pointing a build at a new platform deployment, compare its registration
+file with the desktop client. From the Gewyvern checkout with the platform
+checkout alongside it:
+
+```bash
+Leserpent --verify-silvortex-platform-policy ../silvortex-platform/contracts/leserpent/native-identity-policy.json
+```
+
+This reads one local file: no issuer, network, browser, vault, or credentials
+are needed. It exits 0 for a matching v1 contract, 1 for rejected or unreadable
+input, and 2 for incorrect usage. The offline CI baseline is a copy of the
+[platform policy at 241aa7f](https://github.com/Team-silvortex/silvortex-platform/blob/241aa7f938c1a34b100ecc0605fc19c7ff148c5e/contracts/leserpent/native-identity-policy.json)
+in [the desktop fixtures](fixtures/silvortex-native-identity-policy-v1.json).
+When updating that baseline, check the new upstream file first and record its
+revision here. A match proves neither that a deployment applied the registration
+migration nor that a user has signed in or has a subscription.
 
 Verify the MIT, zero-price, account-independent core and future hosted-service
 subscription boundary without a network or account session:

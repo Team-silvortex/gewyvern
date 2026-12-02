@@ -475,6 +475,20 @@ jobs:
       - name: Build Leserpent desktop
         run: dotnet build apps/leserpent-avalonia/src/Leserpent.Avalonia/Leserpent.Avalonia.csproj --no-restore --configuration Release -p:ContinuousIntegrationBuild=true
 
+      - name: Check desktop against the pinned Silvortex platform contract
+        working-directory: apps/leserpent-avalonia
+        run: |
+          desktop=(dotnet run --project src/Leserpent.Avalonia --no-build --configuration Release --)
+          policy=fixtures/silvortex-native-identity-policy-v1.json
+          "${desktop[@]}" --verify-silvortex-platform-policy "$policy"
+          "${desktop[@]}" --verify-silvortex-account
+          for change in '.boundaries.account_identity_replaces_daemon_authority = true' '.identity.allowed_scopes += ["extra"]' '.identity.redirect_uris = []'; do
+            jq "$change" "$policy" > "$RUNNER_TEMP/invalid-policy.json"
+            status=0
+            "${desktop[@]}" --verify-silvortex-platform-policy "$RUNNER_TEMP/invalid-policy.json" || status=$?
+            test "$status" -eq 1
+          done
+
   release-packaging:
     name: Current artifact release packaging gate
     needs: [rust, product-surfaces, leselang-core]

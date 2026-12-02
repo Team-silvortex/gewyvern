@@ -97,6 +97,29 @@ network namespace. Compare positive, negative and quiet replies to the
 client's opaque IDs and byte-exact values; do not count quiet requests as
 responses. Record the real server separately from controlled peers which
 force split headers, partial bodies and inconsistent GET flags.
+For arithmetic, check creation, increment, decrement to zero, missing and
+non-numeric keys against the client's independent result. The observer must
+not expose any numeric counter payload or mistake it for a new frame.
+For quiet arithmetic, pipeline more successful operations than the reply
+limit, check the actual errors by opaque ID up to a NOOP, then independently
+read the final value. Only observed replies may consume event slots.
+For quiet writes and deletes, exercise SETQ with an oversized item, ADDQ on
+an existing key, and both REPLACEQ and DELETEQ on a missing key. Require all
+four error frames with their original opcodes, then a NOOP, a GET hit and a
+GET miss on the same socket. Verify the GET bytes independently.
+For quiet append/prepend, verify the reversed order of successive prefixes and
+the insertion order of suffixes around a binary value. Compare missing-key
+and stale-CAS errors; neither may modify the value or disrupt subsequent reads.
+For GETK/GETKQ, verify the echoed key and value on the client, including an
+empty hit and a maximum-size Memcached key. Require separate lengths only on
+keyed hits, no event for silent misses and no raw key/value in reports. Check
+that a NOOP and ordinary GETs still parse after the keyed replies.
+For TOUCH/GAT/GATQ, renew three items with the same original deadline as an
+untouched control. Read all four between deadlines (only the control must
+miss); after the new deadline all three renewed items must miss while a
+non-expiring item still hits. Follow a batch of silent GATQ misses with a
+GATQ hit and NOOP on the same socket. Use client reads, not capture statuses,
+as proof of expiry.
 
 33. Run the [MySQL classic observer](live-mysql.md) with a private MySQL 8
 instance. Require the same errno/SQLSTATE pair in both login and command
@@ -124,6 +147,14 @@ checkpoint before SIGKILL. Kill again after an unsaved PUBCOMP and ping:
 the previous checkpoint must replay PUBREL, not the payload. Confirm that
 saving the repeated completion removes that replay. Retain database and
 report hashes; do not generalize process-kill evidence to power loss.
+
+37. Interrupt the [MQTT checkpoint writer](live-mqtt.md) halfway through
+writing the temporary database and after close but before replacement. Give
+the old generation one inflight and one queued message (A/B), and the new
+generation different messages (B/C). Require A/B on original-directory
+recovery and B/C from a copy of the complete candidate. Compare client bytes
+and CLI frame metadata independently. After recovery, require no temporary
+files after either of two successive saves and no replay after the queue drains.
 
 ### Breadth Acceptance
 

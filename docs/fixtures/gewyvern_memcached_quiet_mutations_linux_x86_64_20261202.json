@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "product": "gewyvern 2.7.0",
+  "release_artifact": false,
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "memcached_version": "1.6.45",
+  "image": "memcached@sha256:084fb554292d1447bc2c68b80c2331b98834514f56c866bc21a61be3c2ee376d",
+  "transport": "isolated IPv4 loopback, plaintext classic binary",
+  "raw_campaign": "mc-quiet-store-NmqICf7V/out",
+  "test": "memcached::production_cli_memcached",
+  "reports_per_trial": [
+    20,
+    20
+  ],
+  "binary_sha256": {
+    "gewyvern": "14c8ff1ed4e042f99d5ded96eefe70f8d48e633c1b51c46219c25115a8a302e9",
+    "test": "f612d278a6c5130cb6e1330b908426901417e8b632f2f90787431bf41228f03f"
+  },
+  "client_oracle": {
+    "pipelined_requests": 53,
+    "silent_successes": 44,
+    "verified_response_ids": [
+      43,
+      44,
+      46,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53
+    ],
+    "after_last_error": [
+      "noop",
+      "get original value (2 bytes)",
+      "get deleted key (missing)"
+    ]
+  },
+  "cases": [
+    {
+      "case": "quiet-mutations",
+      "peer": "memcached",
+      "incomplete": false,
+      "counters": {
+        "admission_failures": 0,
+        "invalid_packets": 0,
+        "missing_cookie": 0,
+        "unanchored_payload_packets": 0
+      },
+      "events": [
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 3
+        },
+        {
+          "operation": "addq",
+          "result": "key_exists",
+          "status": 2
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 6
+        },
+        {
+          "operation": "replaceq",
+          "result": "not_found",
+          "status": 1
+        },
+        {
+          "operation": "deleteq",
+          "result": "not_found",
+          "status": 1
+        },
+        {
+          "operation": "setq",
+          "result": "too_large",
+          "status": 3
+        },
+        {
+          "operation": "noop",
+          "result": "ok",
+          "status": 0
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 2
+        },
+        {
+          "operation": "get",
+          "result": "miss",
+          "status": 1
+        }
+      ],
+      "outcome": "framed",
+      "cli_exit_code": 0,
+      "raw_sha256": {
+        "trial-1": "23688aa4bb8abe02abdf02f517675848a97858509e1a44d1b6cf221d7f03d1e7",
+        "trial-2": "c66e6de0236c99f4f038cba2c626a7907e8b280702da14295810467fea78f8ca"
+      }
+    },
+    {
+      "case": "control-quiet-mutation-split",
+      "peer": "controlled",
+      "incomplete": false,
+      "counters": {
+        "admission_failures": 0,
+        "invalid_packets": 0,
+        "missing_cookie": 0,
+        "unanchored_payload_packets": 0
+      },
+      "events": [
+        {
+          "operation": "addq",
+          "result": "key_exists",
+          "status": 2
+        },
+        {
+          "operation": "deleteq",
+          "result": "deleted",
+          "status": 0
+        },
+        {
+          "operation": "noop",
+          "result": "ok",
+          "status": 0
+        }
+      ],
+      "outcome": "framed",
+      "cli_exit_code": 0,
+      "raw_sha256": {
+        "trial-1": "4a5afec8059964126194cc3d499e33c99178740ee184112af6bf1477d01d1375",
+        "trial-2": "fa434699ce15616f238c545eb8c76e759a416c6044be16d98aa3733b937038a4"
+      }
+    },
+    {
+      "case": "control-quiet-mutation-length",
+      "peer": "controlled",
+      "incomplete": true,
+      "counters": {
+        "admission_failures": 0,
+        "invalid_packets": 0,
+        "missing_cookie": 0,
+        "unanchored_payload_packets": 0
+      },
+      "events": [],
+      "outcome": "malformed_frame",
+      "cli_exit_code": 3,
+      "raw_sha256": {
+        "trial-1": "b7dc640cba3d428e7fa6d030b68b9428f25d5227495b224cea3756e40510cb9b",
+        "trial-2": "b268ecc860ca9feca7122c23f44ff299baf6dda5f2d1ba85bb264fff360e2940"
+      }
+    }
+  ]
+}

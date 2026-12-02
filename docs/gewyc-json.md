@@ -434,6 +434,14 @@ use `source_ir_fingerprint`, which identifies the complete Analysis IR rather
 than only the compact history fields. Fingerprints are deterministic cache and
 comparison identities; they are not authenticity signatures.
 
+To compare rule match conditions that the v1 predicate summaries omit, use
+`gewyc ir <path.gewy> --predicates --json`. This opt-in surface is
+`gewyc.ir.predicates`. Read `payload.predicates` for the ordered typed
+operands and `payload.predicate_fingerprint` for their separately versioned
+digest. See the [predicate encoding and comparison scope](book/reference-ir-lowering.md#comparing-predicate-operands).
+Add `--against baseline.gewy` to obtain the separate `gewyc.ir.predicates.diff`
+surface: two predicate fingerprints and a bounded list of changed operand paths.
+
 ## Explain Surface
 
 Command examples:

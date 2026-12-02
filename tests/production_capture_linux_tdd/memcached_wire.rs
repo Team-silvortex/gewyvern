@@ -1,29 +1,68 @@
 use super::*;
 
+#[path = "memcached_keyed_get.rs"]
+pub(super) mod keyed_get;
+#[path = "memcached_quiet_concat.rs"]
+mod quiet_concat;
+#[path = "memcached_touch.rs"]
+pub(super) mod touch;
+
 const FLAGS: [u8; 4] = [0x12, 0x34, 0x56, 0x78];
 pub(super) const LARGE: usize = 96 * 1024;
+const SETQ: u8 = 0x11;
+const ADDQ: u8 = 0x12;
+const REPLACEQ: u8 = 0x13;
+const DELETEQ: u8 = 0x14;
 fn request(op: u8, key: &[u8], data: &[u8], id: u32) -> Vec<u8> {
-    let extras = if matches!(op, 1..=3) { 8 } else { 0 };
+    let mut storage_extras = [0; 8];
+    storage_extras[..4].copy_from_slice(&FLAGS);
+    let extras: &[u8] = if matches!(op, 1..=3 | SETQ | ADDQ | REPLACEQ) {
+        &storage_extras
+    } else {
+        &[]
+    };
+    with_extras(op, key, extras, data, id)
+}
+fn with_extras(op: u8, key: &[u8], extras: &[u8], data: &[u8], id: u32) -> Vec<u8> {
     let mut h = vec![0u8; 24];
     h[0] = 0x80;
     h[1] = op;
     h[2..4].copy_from_slice(&(key.len() as u16).to_be_bytes());
-    h[4] = extras;
-    h[8..12]
-        .copy_from_slice(&((usize::from(extras) + key.len() + data.len()) as u32).to_be_bytes());
+    h[4] = extras.len().try_into().unwrap();
+    h[8..12].copy_from_slice(&((extras.len() + key.len() + data.len()) as u32).to_be_bytes());
     h[12..16].copy_from_slice(&id.to_be_bytes());
-    if extras != 0 {
-        h.extend(FLAGS);
-        h.extend([0; 4]);
-    }
+    h.extend(extras);
     h.extend(key);
     h.extend(data);
     h
 }
 fn response(s: &mut TcpStream, op: u8, status: u16, id: u32) -> Vec<u8> {
+    response_with_cas(s, op, status, id).1
+}
+fn response_with_cas(s: &mut TcpStream, op: u8, status: u16, id: u32) -> ([u8; 8], Vec<u8>) {
+    let (h, mut body) = response_frame(s, op, status, id);
+    assert_eq!(&h[2..4], &[0, 0]);
+    let cas = h[16..24].try_into().unwrap();
+    if status == 0 && matches!(op, 0 | 9 | touch::TOUCH | touch::GAT | touch::GATQ) {
+        assert_eq!(h[4], 4);
+        if op == touch::TOUCH {
+            assert_eq!(body.len(), 4);
+        }
+        assert_eq!(&body[..4], &FLAGS);
+        return (cas, body.split_off(4));
+    }
+    assert_eq!(h[4], 0);
+    if status == 0 && matches!(op, 5 | 6) {
+        assert_eq!(body.len(), 8);
+    } else if status == 0 && op != 11 {
+        assert!(body.is_empty());
+    }
+    (cas, body)
+}
+fn response_frame(s: &mut TcpStream, op: u8, status: u16, id: u32) -> ([u8; 24], Vec<u8>) {
     let mut h = [0; 24];
     s.read_exact(&mut h).unwrap();
-    assert_eq!(&h[..4], &[0x81, op, 0, 0]);
+    assert_eq!(&h[..2], &[0x81, op]);
     assert_eq!(h[5], 0);
     assert_eq!(u16::from_be_bytes([h[6], h[7]]), status);
     assert_eq!(&h[12..16], &id.to_be_bytes());
@@ -31,16 +70,7 @@ fn response(s: &mut TcpStream, op: u8, status: u16, id: u32) -> Vec<u8> {
     assert!(n <= 2 * 1024 * 1024);
     let mut body = vec![0; n];
     s.read_exact(&mut body).unwrap();
-    if status == 0 && matches!(op, 0 | 9) {
-        assert_eq!(h[4], 4);
-        assert_eq!(&body[..4], &FLAGS);
-        return body.split_off(4);
-    }
-    assert_eq!(h[4], 0);
-    if status == 0 && op != 11 {
-        assert!(body.is_empty());
-    }
-    body
+    (h, body)
 }
 pub(super) fn noop(s: &mut TcpStream) {
     s.write_all(&request(10, b"", b"", 42)).unwrap();
@@ -48,6 +78,12 @@ pub(super) fn noop(s: &mut TcpStream) {
 }
 pub(super) fn traffic(s: &mut TcpStream, case: &str) {
     match case {
+        "counters" => counters(s),
+        "quiet-counters" => quiet_counters(s),
+        "quiet-mutations" => quiet_mutations(s),
+        "quiet-concat" => quiet_concat::traffic(s),
+        "keyed-get" => keyed_get::traffic(s),
+        "touch-expiry" => touch::traffic(s),
         "mixed" => {
             let mut decoy = [0u8; 28];
             decoy[..2].copy_from_slice(&[0x81, 0]);
@@ -130,6 +166,115 @@ pub(super) fn traffic(s: &mut TcpStream, case: &str) {
         _ => panic!("unknown case"),
     }
 }
+
+fn counters(s: &mut TcpStream) {
+    s.write_all(&request(1, b"mc-text", b"not a number", 0))
+        .unwrap();
+    response(s, 1, 0, 0);
+    for (id, (op, key, delta, expiry, status, expected)) in [
+        (5, b"mc-counter".as_slice(), 3u64, 0u32, 0, Some(17u64)),
+        (5, b"mc-counter", 3, u32::MAX, 0, Some(20)),
+        (6, b"mc-counter", 25, u32::MAX, 0, Some(0)),
+        (6, b"mc-missing", 1, u32::MAX, 1, None),
+        (5, b"mc-text", 1, u32::MAX, 6, None),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let id = id as u32 + 1;
+        s.write_all(&arithmetic(op, key, delta, expiry, id))
+            .unwrap();
+        let body = response(s, op, status, id);
+        if let Some(expected) = expected {
+            assert_eq!(body, expected.to_be_bytes());
+        }
+    }
+    noop(s);
+}
+
+fn arithmetic(op: u8, key: &[u8], delta: u64, expiry: u32, id: u32) -> Vec<u8> {
+    let mut extras = Vec::from(delta.to_be_bytes());
+    extras.extend(17u64.to_be_bytes());
+    extras.extend(expiry.to_be_bytes());
+    with_extras(op, key, &extras, &[], id)
+}
+
+fn quiet_counters(s: &mut TcpStream) {
+    const INCRQ: u8 = 0x15;
+    const DECRQ: u8 = 0x16;
+    let key = b"quiet-count";
+    let mut pipeline = request(1, key, b"40", 1);
+    pipeline.extend(request(1, b"quiet-text", b"not a number", 2));
+    // More silent successes than the observer's entire 32-reply capacity.
+    for i in 0..20 {
+        pipeline.extend(arithmetic(INCRQ, key, 3, u32::MAX, 3 + 2 * i));
+        pipeline.extend(arithmetic(DECRQ, key, 1, u32::MAX, 4 + 2 * i));
+    }
+    pipeline.extend(arithmetic(INCRQ, b"quiet-missing", 1, u32::MAX, 43));
+    pipeline.extend(arithmetic(DECRQ, b"quiet-text", 1, u32::MAX, 44));
+    pipeline.extend(request(10, b"", b"", 45));
+    pipeline.extend(request(0, key, b"", 46));
+    s.write_all(&pipeline).unwrap();
+    for (op, status, id) in [
+        (1, 0, 1),
+        (1, 0, 2),
+        (INCRQ, 1, 43),
+        (DECRQ, 6, 44),
+        (10, 0, 45),
+    ] {
+        response(s, op, status, id);
+    }
+    assert_eq!(response(s, 0, 0, 46), b"80");
+}
+fn quiet_mutations(s: &mut TcpStream) {
+    let mut pipeline = Vec::new();
+    // Forty successful requests should not spend a single slot in the 32-reply map.
+    for i in 0..10 {
+        for (j, (op, value)) in [
+            (SETQ, b"s".as_slice()),
+            (REPLACEQ, b"r"),
+            (DELETEQ, b""),
+            (ADDQ, b"a"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            pipeline.extend(request(op, b"quiet-cycle", value, 4 * i + j as u32 + 1));
+        }
+    }
+    let oversized = vec![0; 1024 * 1024 + 4096];
+    let a = b"quiet-kept".as_slice();
+    let b = b"quiet-removed".as_slice();
+    let commands: &[(u8, &[u8], &[u8])] = &[
+        (SETQ, a, b"\0s"),
+        (ADDQ, b, b"add"),
+        (0, b, b""),
+        (ADDQ, a, b"wrong"),
+        (REPLACEQ, b, b"after\xff"),
+        (0, b, b""),
+        (DELETEQ, b, b""),
+        (REPLACEQ, b, b"wrong"),
+        (DELETEQ, b, b""),
+        (SETQ, b"quiet-oversized", &oversized),
+        (10, b"", b""),
+        (0, a, b""),
+        (0, b, b""),
+    ];
+    for (i, &(op, key, value)) in commands.iter().enumerate() {
+        pipeline.extend(request(op, key, value, 41 + i as u32));
+    }
+    s.write_all(&pipeline).unwrap();
+    assert_eq!(response(s, 0, 0, 43), b"add");
+    response(s, ADDQ, 2, 44);
+    assert_eq!(response(s, 0, 0, 46), b"after\xff");
+    response(s, REPLACEQ, 1, 48);
+    response(s, DELETEQ, 1, 49);
+    response(s, SETQ, 3, 50);
+    response(s, 10, 0, 51);
+    assert_eq!(response(s, 0, 0, 52), b"\0s");
+    response(s, 0, 1, 53);
+}
+
 pub(super) fn expected_mixed() -> Vec<Value> {
     let event = |op, status, result| json!({"operation":op,"status":status,"result":result});
     let hit = |op, n| json!({"operation":op,"status":0,"result":"hit","value_bytes":n});

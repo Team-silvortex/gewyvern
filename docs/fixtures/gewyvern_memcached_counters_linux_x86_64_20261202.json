@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "product": "gewyvern 2.7.0",
+  "release_artifact": false,
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "raw_campaign": "mc-counters-KWOhazTx/out/trial-1",
+  "test": "memcached::production_cli_memcached",
+  "capture": "capture-memcached",
+  "test_exit_code": 0,
+  "report_count": 14,
+  "binary_sha256": {
+    "gewyvern": "e2b2b35f230062be4a5aafe49aac38260d5de7adceba288e0d35d331dcba558e",
+    "test": "b6e35d53fc48c65019f1b3ce0d8f0fd63eae0361d12e177cf713863acd54f5d4"
+  },
+  "real_server": {
+    "version": "1.6.45",
+    "image": "memcached@sha256:084fb554292d1447bc2c68b80c2331b98834514f56c866bc21a61be3c2ee376d",
+    "transport": "plaintext classic binary on isolated IPv4 loopback",
+    "case": "counters",
+    "report_sha256": "8272fb84a379516a7992274b8f2fe4e21ec28f4c043ade3286b4b635df489547",
+    "outcome": "framed",
+    "incomplete": false,
+    "cli_exit_code": 0,
+    "client_verified_counter_values": [17, 20, 0],
+    "events": [
+      {"operation":"set","result":"stored","status":0},
+      {"operation":"increment","result":"ok","status":0},
+      {"operation":"increment","result":"ok","status":0},
+      {"operation":"decrement","result":"ok","status":0},
+      {"operation":"decrement","result":"not_found","status":1},
+      {"operation":"increment","result":"non_numeric","status":6},
+      {"operation":"noop","result":"ok","status":0}
+    ]
+  },
+  "controlled_peers": [
+    {"case":"control-counter-split","outcome":"framed","cli_exit_code":0,"event_count":2,"report_sha256":"2ccb934d09071ca0e58a40779f247e459d2c7e4aa615b5af880c14dc38e4929d"},
+    {"case":"control-counter-length","outcome":"malformed_frame","cli_exit_code":3,"event_count":0,"report_sha256":"a48bc53d57475d8ed5a18dd08d7a8287318b9916af66a20574c31f9314c393ca"},
+    {"case":"control-counter-extras","outcome":"malformed_frame","cli_exit_code":3,"event_count":0,"report_sha256":"1501c210e8dc990f05aef7429b5cabd35a78f127b3cc195f042baf7be0bb2e27"},
+    {"case":"control-counter-partial","outcome":"partial_frame","cli_exit_code":3,"event_count":0,"report_sha256":"bcdea412ba8d8b2442231ddb807b698b5603368b9fcdcc705427fa2656b670cc"}
+  ]
+}

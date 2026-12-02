@@ -88,6 +88,22 @@ fn isolated() {
     fs::create_dir(&scope.0).unwrap();
     for case in [
         "mixed",
+        "counters",
+        "quiet-counters",
+        "quiet-mutations",
+        "quiet-concat",
+        "keyed-get",
+        "touch-expiry",
+        "control-gatq-split",
+        "control-gatq-partial",
+        "control-gat-flags",
+        "control-touch-value",
+        "control-getk-split",
+        "control-getk-short",
+        "control-getk-wide",
+        "control-getk-no-key",
+        "control-getk-miss-shape",
+        "control-getk-partial",
         "limit32",
         "overflow33",
         "version",
@@ -96,6 +112,15 @@ fn isolated() {
         "control-header",
         "control-body",
         "control-flags",
+        "control-counter-length",
+        "control-counter-extras",
+        "control-counter-partial",
+        "control-counter-split",
+        "control-quiet-counter-split",
+        "control-quiet-counter-length",
+        "control-quiet-mutation-split",
+        "control-quiet-mutation-length",
+        "control-quiet-concat-partial",
     ] {
         let dir = out_dir().join(case);
         fs::create_dir(&dir).unwrap();
@@ -124,12 +149,36 @@ fn isolated() {
         if let Some(l) = listener {
             boundaries::send(l, &dir, case);
         }
-        assert!(wait(&mut worker, 10).success());
+        let timeout = if case == "touch-expiry" { 22 } else { 10 };
+        assert!(wait(&mut worker, timeout).success(), "{case}");
         signal(&capture, libc::SIGTERM);
         let status = wait(&mut capture, 10);
         detached(&scope);
-        let r: Value = serde_json::from_slice(&fs::read(dir.join("report.json")).unwrap()).unwrap();
-        let complete = matches!(case, "mixed" | "limit32" | "control-split");
+        let report = fs::read_to_string(dir.join("report.json")).unwrap();
+        if case == "keyed-get" {
+            assert!(!report.contains("PRIVATE_GETK_") && !report.contains("gk-empty"));
+        }
+        if case == "touch-expiry" {
+            assert!(!report.contains("PRIVATE_TTL_"));
+        }
+        let r: Value = serde_json::from_str(&report).unwrap();
+        let complete = matches!(
+            case,
+            "mixed"
+                | "counters"
+                | "quiet-counters"
+                | "quiet-mutations"
+                | "quiet-concat"
+                | "keyed-get"
+                | "touch-expiry"
+                | "control-gatq-split"
+                | "control-getk-split"
+                | "limit32"
+                | "control-split"
+                | "control-counter-split"
+                | "control-quiet-counter-split"
+                | "control-quiet-mutation-split"
+        );
         assert_eq!(r["incomplete"], !complete, "{r}");
         assert_eq!(status.code(), Some(if complete { 0 } else { 3 }));
         assert_eq!(
@@ -143,6 +192,105 @@ fn isolated() {
         assert_eq!(r["connections"].as_array().unwrap().len(), 1);
         let row = &r["connections"][0];
         let (outcome, events) = match case {
+            "touch-expiry" => ("framed", wire::touch::events()),
+            "control-gatq-split" => (
+                "framed",
+                vec![
+                    json!({"operation":"gatq","status":0,"result":"hit","value_bytes":24}),
+                    json!({"operation":"noop","status":0,"result":"ok"}),
+                ],
+            ),
+            "control-gatq-partial" => ("partial_frame", vec![]),
+            "control-touch-value" | "control-gat-flags" => ("malformed_frame", vec![]),
+            "keyed-get" => ("framed", wire::keyed_get::events()),
+            "control-getk-split" => (
+                "framed",
+                vec![
+                    json!({"operation":"getkq","status":0,"result":"hit","key_bytes":8,"value_bytes":16}),
+                    json!({"operation":"noop","status":0,"result":"ok"}),
+                ],
+            ),
+            "control-getk-short"
+            | "control-getk-wide"
+            | "control-getk-no-key"
+            | "control-getk-miss-shape" => ("malformed_frame", vec![]),
+            "control-getk-partial" => ("partial_frame", vec![]),
+            "quiet-concat" => (
+                "framed",
+                vec![
+                    json!({"operation":"set","status":0,"result":"stored"}),
+                    json!({"operation":"appendq","status":5,"result":"not_stored"}),
+                    json!({"operation":"prependq","status":5,"result":"not_stored"}),
+                    json!({"operation":"appendq","status":2,"result":"key_exists"}),
+                    json!({"operation":"prependq","status":2,"result":"key_exists"}),
+                    json!({"operation":"noop","status":0,"result":"ok"}),
+                    json!({"operation":"get","status":0,"result":"hit","value_bytes":38}),
+                    json!({"operation":"get","status":1,"result":"miss"}),
+                ],
+            ),
+            "quiet-mutations" => (
+                "framed",
+                vec![
+                    json!({"operation":"get","result":"hit","status":0,"value_bytes":3}),
+                    json!({"operation":"addq","result":"key_exists","status":2}),
+                    json!({"operation":"get","result":"hit","status":0,"value_bytes":6}),
+                    json!({"operation":"replaceq","result":"not_found","status":1}),
+                    json!({"operation":"deleteq","result":"not_found","status":1}),
+                    json!({"operation":"setq","result":"too_large","status":3}),
+                    json!({"operation":"noop","result":"ok","status":0}),
+                    json!({"operation":"get","result":"hit","status":0,"value_bytes":2}),
+                    json!({"operation":"get","result":"miss","status":1}),
+                ],
+            ),
+            "control-quiet-mutation-split" => (
+                "framed",
+                vec![
+                    json!({"operation":"addq","result":"key_exists","status":2}),
+                    json!({"operation":"deleteq","result":"deleted","status":0}),
+                    json!({"operation":"noop","result":"ok","status":0}),
+                ],
+            ),
+            "quiet-counters" => (
+                "framed",
+                vec![
+                    json!({"operation":"set","status":0,"result":"stored"}),
+                    json!({"operation":"set","status":0,"result":"stored"}),
+                    json!({"operation":"incrementq","status":1,"result":"not_found"}),
+                    json!({"operation":"decrementq","status":6,"result":"non_numeric"}),
+                    json!({"operation":"noop","status":0,"result":"ok"}),
+                    json!({"operation":"get","status":0,"result":"hit","value_bytes":2}),
+                ],
+            ),
+            "control-quiet-counter-split" => (
+                "framed",
+                vec![
+                    json!({"operation":"decrementq","status":6,"result":"non_numeric"}),
+                    json!({"operation":"incrementq","status":0,"result":"ok"}),
+                    json!({"operation":"noop","status":0,"result":"ok"}),
+                ],
+            ),
+            "counters" => {
+                let e = |operation, status, result| json!({"operation":operation,"status":status,"result":result});
+                (
+                    "framed",
+                    vec![
+                        e("set", 0, "stored"),
+                        e("increment", 0, "ok"),
+                        e("increment", 0, "ok"),
+                        e("decrement", 0, "ok"),
+                        e("decrement", 1, "not_found"),
+                        e("increment", 6, "non_numeric"),
+                        e("noop", 0, "ok"),
+                    ],
+                )
+            }
+            "control-counter-split" => (
+                "framed",
+                vec![
+                    json!({"operation":"increment","status":0,"result":"ok"}),
+                    json!({"operation":"noop","status":0,"result":"ok"}),
+                ],
+            ),
             "mixed" => {
                 assert!(row["server_payload_segments"].as_u64().unwrap() > 1);
                 ("framed", wire::expected_mixed())
@@ -165,8 +313,15 @@ fn isolated() {
                     ],
                 )
             }
-            "control-header" | "control-body" => ("partial_frame", vec![]),
-            "control-flags" => ("malformed_frame", vec![]),
+            "control-header"
+            | "control-body"
+            | "control-counter-partial"
+            | "control-quiet-concat-partial" => ("partial_frame", vec![]),
+            "control-flags"
+            | "control-counter-length"
+            | "control-counter-extras"
+            | "control-quiet-counter-length"
+            | "control-quiet-mutation-length" => ("malformed_frame", vec![]),
             _ => unreachable!(),
         };
         assert_eq!(row["outcome"], outcome, "{r}");

@@ -65,7 +65,8 @@ impl fmt::Display for IrDiffStage {
 }
 
 /// Shape of one field change.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum IrChangeKind {
     Added,
     Removed,

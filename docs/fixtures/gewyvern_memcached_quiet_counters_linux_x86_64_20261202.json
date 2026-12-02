@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "product": "gewyvern 2.7.0",
+  "release_artifact": false,
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "memcached_version": "1.6.45",
+  "image": "memcached@sha256:084fb554292d1447bc2c68b80c2331b98834514f56c866bc21a61be3c2ee376d",
+  "transport": "isolated IPv4 loopback, plaintext classic binary",
+  "raw_campaign": "mc-quiet-OjeyahaM/out",
+  "test": "memcached::production_cli_memcached",
+  "reports_per_trial": [
+    17,
+    17
+  ],
+  "binary_sha256": {
+    "gewyvern": "82d787fee3534e017a13cc053f2132a12fbd8caca55d1a85598f3a0af9614cbf",
+    "test": "64431cabcd332f99cfb30600e7ee83c7743f06d47532c29dc247883297a91142"
+  },
+  "client_oracle": {
+    "initial_value": 40,
+    "quiet_pairs": 20,
+    "increment_delta": 3,
+    "decrement_delta": 1,
+    "verified_final_get": "80",
+    "verified_response_ids": [
+      1,
+      2,
+      43,
+      44,
+      45,
+      46
+    ]
+  },
+  "cases": [
+    {
+      "case": "quiet-counters",
+      "peer": "memcached",
+      "outcome": "framed",
+      "incomplete": false,
+      "cli_exit_code": 0,
+      "events": [
+        {
+          "operation": "set",
+          "result": "stored",
+          "status": 0
+        },
+        {
+          "operation": "set",
+          "result": "stored",
+          "status": 0
+        },
+        {
+          "operation": "incrementq",
+          "result": "not_found",
+          "status": 1
+        },
+        {
+          "operation": "decrementq",
+          "result": "non_numeric",
+          "status": 6
+        },
+        {
+          "operation": "noop",
+          "result": "ok",
+          "status": 0
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 2
+        }
+      ],
+      "raw_sha256": {
+        "trial-1": "c6697568d419841699f5621d6ffc53b21a59b0f90a7a0ea31e2db00d085903e0",
+        "trial-2": "46a07614f26504ccb9cc2d3468dd95685a2e09925ecc0ff22340d459d69b8ced"
+      }
+    },
+    {
+      "case": "control-quiet-counter-split",
+      "peer": "controlled",
+      "outcome": "framed",
+      "incomplete": false,
+      "cli_exit_code": 0,
+      "events": [
+        {
+          "operation": "decrementq",
+          "result": "non_numeric",
+          "status": 6
+        },
+        {
+          "operation": "incrementq",
+          "result": "ok",
+          "status": 0
+        },
+        {
+          "operation": "noop",
+          "result": "ok",
+          "status": 0
+        }
+      ],
+      "raw_sha256": {
+        "trial-1": "072a7fb315a56c160e577111c2fa62934a02d3110c80c5afc48329ec407392f1",
+        "trial-2": "c1e9420e7219c7db6ed68a067749901e1f6b9b4b809f6df35d74bf9949629105"
+      }
+    },
+    {
+      "case": "control-quiet-counter-length",
+      "peer": "controlled",
+      "outcome": "malformed_frame",
+      "incomplete": true,
+      "cli_exit_code": 3,
+      "events": [],
+      "raw_sha256": {
+        "trial-1": "bb9af0824a9aca9ce077122573d226801dc12abd46085726052ffb131b7ce086",
+        "trial-2": "e2c8452602496f27f5164b126049aee72989a97dc56f8d351a1a15412a20b890"
+      }
+    }
+  ]
+}

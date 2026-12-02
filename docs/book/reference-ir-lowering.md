@@ -238,12 +238,58 @@ Binding IR and Analysis IR expose a deterministic `fingerprint` object with:
 - `encoding_version = 1`
 - a 64-character lowercase hexadecimal `digest`
 
-The Analysis IR fingerprint covers complete ordered rule semantics and
-supportability fields, not only rule counts. Each full `program_model` or
+The Analysis IR fingerprint covers the ordered fields of the **report**,
+including predicate summaries and supportability, not only rule counts. Each full `program_model` or
 `reason_model` also carries its own independently domain-separated fingerprint.
-Use these values for cache keys, exact artifact identity, and fast change
+Use these values for report cache keys, exact report identity, and fast change
 detection before requesting a field-level diff. Do not use them as signatures
 or proof of artifact origin.
+
+### Comparing predicate operands
+
+To locate a change rather than just detect it, compare a candidate source with
+a baseline. Both sources are compiled independently; no collector is started:
+
+```bash
+gewyc ir candidate.gewy --predicates --against baseline.gewy --json
+```
+
+The `gewyc.ir.predicates.diff` payload identifies the baseline as
+`before_fingerprint` and the candidate as `after_fingerprint`. Each change has
+a `kind` (`added`, `removed`, or `modified`) and a JSON Pointer relative to
+the predicates object, e.g. `/program/5/args/first_byte_value`. Arrays are
+compared by position, not by inferred rule identity. Added or removed subtrees
+are listed once. At most 256 changes are returned; `truncated: true` means
+at least one additional difference was omitted. An empty list means identical
+lowered predicates, not identical programs. Differences are a successful
+inspection (exit 0); a compilation failure returns 1, a usage error 2.
+
+```sh
+gewyc ir dsl/mqtt_publish_path.gewy --predicates --json
+```
+
+Use this opt-in view on validated source bindings when comparing match
+conditions rather than display summaries. For example, changing the expected
+MQTT byte from `0x40` to `0x50` at the same offset can leave Analysis IR v1
+unchanged. Here the lowered `first_byte_value` and `predicate_fingerprint`
+both change. Text mode prints just the fingerprint. There is no decoder from
+a v1 summary to this view: omitted operands cannot be recovered.
+
+The JSON surface `gewyc.ir.predicates` keeps program and reason predicates
+separate. Missing models are null; a built-in reason profile is identified
+by name rather than expanded. Each predicate has a snake-case `kind` and,
+when applicable, typed `args` (including ports, direction, masks, values,
+byte sequences and nested All/Any children). Rule positions are array indices.
+
+For `sha256:predicate-v1:<hex>`, hash the UTF-8 domain
+`gewylang/predicates/v1` followed by one NUL byte and the compact UTF-8 JSON
+of the `payload.predicates` field alone. Recursively sort object keys and preserve
+all array order. This identifies the **structure of the lowered predicates**,
+not mathematical equivalence or complete application behavior. For example,
+rule reordering can change the fingerprint; changing only a narrative,
+signal or fragment configuration does not. Use the v1 reports alongside it
+when comparing those fields. Wire v1 and archived report fingerprints are
+unchanged.
 
 ### Structural validation
 
@@ -356,8 +402,8 @@ This is intentionally narrower than the full rule list. It exists so later
 historical records can say "this was the lowered shape of the line" without
 copying every rule-level detail into the archival layer. The
 `source_ir_fingerprint` still identifies the complete Analysis IR that produced
-the snapshot, so a predicate or narrative change cannot hide behind unchanged
-summary counts.
+the snapshot, even when summary counts are unchanged. It does not identify
+predicate operands omitted from that IR; use the separate predicate view above.
 
 If you want a Markdown-ready block for a release-history page, the repository
 also carries:

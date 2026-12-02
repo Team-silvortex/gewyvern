@@ -1,0 +1,33 @@
+{
+  "schema_version": "silvortex.leserpent-native-identity-policy/v1",
+  "product": {
+    "application_key": "leserpent",
+    "display_name": "Leserpent",
+    "owner_key": "team_silvortex",
+    "distribution": "open_source_core"
+  },
+  "identity": {
+    "provider_id": "team_silvortex",
+    "subject_key": "issuer_and_subject",
+    "client_profile": "leserpent_desktop",
+    "client_id": "svx_client_leserpent_desktop",
+    "client_kind": "native",
+    "confidential": false,
+    "interactive_flow": "authorization_code_pkce_s256",
+    "token_endpoint_auth_method": "none",
+    "allowed_scopes": ["openid", "profile", "email", "offline_access"],
+    "redirect_uris": ["http://127.0.0.1:43817/oidc/callback"],
+    "required_acr": "urn:silvortex:assurance:mfa"
+  },
+  "boundaries": {
+    "dynamic_client_registration": false,
+    "public_client_secret": false,
+    "account_identity_replaces_daemon_authority": false,
+    "refresh_token_storage": "platform_credential_vault"
+  },
+  "implementation": {
+    "profile_status": "registry_ready",
+    "client_status": "statically_registered",
+    "live_flow_proof": "shadow_smoke_required"
+  }
+}

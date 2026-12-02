@@ -1,5 +1,26 @@
 # Field Findings
 
+## MQTT Recovery Uses The Published Database, Not The Temporary File
+
+On Linux 7.0.0-44, each of three Mosquitto 2.1.2 trials interrupted two
+saves. In one, the broker still held an open descriptor for the 98,416-byte
+`mosquitto.db.new`. In the other, the 197,004-byte candidate was closed but
+had not replaced `mosquitto.db`. In both windows, the old database kept
+its inode and SHA-256 before and after SIGKILL.
+
+| Restart source | Client-verified QoS 2 deliveries |
+| --- | --- |
+| Original directory, after either interruption | A (ID 1, DUP set), followed by queued B (ID 2, DUP clear). |
+| Separate copy of the closed candidate, used as its database | B (ID 2, DUP set), followed by queued C (ID 3, DUP clear). |
+
+All messages were 96 KiB. Message identity came from byte-for-byte client
+checks, not from the CLI inspecting bodies. Across the [27 CLI reports](fixtures/gewyvern_mqtt_checkpoint_cut_linux_x86_64_20261202.json),
+the session flags, PUBLISH flags and identifiers, lengths and PUBREL events
+matched the independent client. The original directory had no temporary
+file after its first recovery save or its next save. On the final restart
+the session resumed but no publication replayed before PINGRESP and EOF.
+These were broker process interruptions on a running host, not power cuts.
+
 ## An MQTT Acknowledgement Is Not A Mosquitto Checkpoint
 
 With built-in persistence enabled but periodic saves disabled, three Linux

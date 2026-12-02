@@ -92,6 +92,8 @@ fn parse_cli_defaults_to_compile_command() {
             output: OutputMode::Text,
             focus: None,
             compact: false,
+            predicates: false,
+            against: None,
             out: None,
         }
     );

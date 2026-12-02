@@ -1,0 +1,255 @@
+{
+  "schema_version": 1,
+  "product": "gewyvern 2.7.0",
+  "release_artifact": false,
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "memcached_version": "1.6.45",
+  "image": "memcached@sha256:084fb554292d1447bc2c68b80c2331b98834514f56c866bc21a61be3c2ee376d",
+  "transport": "isolated IPv4 loopback, plaintext classic binary",
+  "raw_campaign": "mc-touch-T8RkUX57/out",
+  "test": "memcached::production_cli_memcached",
+  "reports_per_trial": [
+    34,
+    34
+  ],
+  "binary_sha256": {
+    "gewyvern": "97b7e6c36eadfdf2c811a4a84cd585bfbeace2f4a559553901999223b90d0d23",
+    "test": "5abe5d734ca3f466d6affbec87e990785b2068f0ad8eb31199b6a302e992ad7f"
+  },
+  "client_oracle": {
+    "requests_per_trial": 60,
+    "silent_gatq_misses_per_trial": 40,
+    "clock_unix_seconds": {
+      "trial-1": {
+        "first_readback": 1796210625,
+        "original_expiry": 1796210623,
+        "renewed_expiry": 1796210629,
+        "second_readback": 1796210631
+      },
+      "trial-2": {
+        "first_readback": 1796210642,
+        "original_expiry": 1796210640,
+        "renewed_expiry": 1796210646,
+        "second_readback": 1796210648
+      }
+    },
+    "checks": [
+      "Four items share an absolute deadline; the initially readable control was not renewed. A fifth item has no deadline.",
+      "Between the deadlines the control missed; the TOUCH, GAT and GATQ keys returned their original bytes (including an empty and a binary value).",
+      "After the renewed deadline all three keys missed while the permanent item still returned its original bytes on the same connection.",
+      "The client checked every response opcode, status and opaque ID, including the first GATQ hit after forty silent misses and the following TOUCH/GAT errors and NOOP. No expiry, flags, key or value contents are exported."
+    ]
+  },
+  "cases": [
+    {
+      "case": "touch-expiry",
+      "peer": "memcached",
+      "incomplete": false,
+      "outcome": "framed",
+      "events": [
+        {
+          "operation": "set",
+          "result": "stored",
+          "status": 0
+        },
+        {
+          "operation": "set",
+          "result": "stored",
+          "status": 0
+        },
+        {
+          "operation": "set",
+          "result": "stored",
+          "status": 0
+        },
+        {
+          "operation": "set",
+          "result": "stored",
+          "status": 0
+        },
+        {
+          "operation": "set",
+          "result": "stored",
+          "status": 0
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 7
+        },
+        {
+          "operation": "touch",
+          "result": "touched",
+          "status": 0
+        },
+        {
+          "operation": "gat",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 0
+        },
+        {
+          "operation": "gatq",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 4
+        },
+        {
+          "operation": "touch",
+          "result": "not_found",
+          "status": 1
+        },
+        {
+          "operation": "gat",
+          "result": "miss",
+          "status": 1
+        },
+        {
+          "operation": "noop",
+          "result": "ok",
+          "status": 0
+        },
+        {
+          "operation": "get",
+          "result": "miss",
+          "status": 1
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 5
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 0
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 4
+        },
+        {
+          "operation": "get",
+          "result": "miss",
+          "status": 1
+        },
+        {
+          "operation": "get",
+          "result": "miss",
+          "status": 1
+        },
+        {
+          "operation": "get",
+          "result": "miss",
+          "status": 1
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 5
+        }
+      ],
+      "counters": {
+        "admission_failures": 0,
+        "invalid_packets": 0,
+        "missing_cookie": 0,
+        "unanchored_payload_packets": 0
+      },
+      "cli_exit_code": 0,
+      "raw_sha256": {
+        "trial-1": "fc1ea4e8ab8577cf534651f9f24966056d8e96d37a1980d6862451f0ef9c9cc7",
+        "trial-2": "d8e09dcc1c37a29ab9fdbe831117ee2327a4ca955d68f46a22e78b5783b01940"
+      }
+    },
+    {
+      "case": "control-gatq-split",
+      "peer": "controlled",
+      "incomplete": false,
+      "outcome": "framed",
+      "events": [
+        {
+          "operation": "gatq",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 24
+        },
+        {
+          "operation": "noop",
+          "result": "ok",
+          "status": 0
+        }
+      ],
+      "counters": {
+        "admission_failures": 0,
+        "invalid_packets": 0,
+        "missing_cookie": 0,
+        "unanchored_payload_packets": 0
+      },
+      "cli_exit_code": 0,
+      "raw_sha256": {
+        "trial-1": "ce12410f4a8b3b31536fe0c39b79a25bd439a17e931733c089cc97be6b46dfe7",
+        "trial-2": "581269a5342d5cd1a7d85326f56dde0a4b9f5987febf3fc4bd3a57d6d01c88e0"
+      }
+    },
+    {
+      "case": "control-gatq-partial",
+      "peer": "controlled",
+      "incomplete": true,
+      "outcome": "partial_frame",
+      "events": [],
+      "counters": {
+        "admission_failures": 0,
+        "invalid_packets": 0,
+        "missing_cookie": 0,
+        "unanchored_payload_packets": 0
+      },
+      "cli_exit_code": 3,
+      "raw_sha256": {
+        "trial-1": "c5cc786400c7077fdf86a78b5e45d4b923c0f020fc7eecb262210785a009f629",
+        "trial-2": "9bf6e3aa1535539ee22cf65d99821bd734dbaada83b282a7792fe2185042b849"
+      }
+    },
+    {
+      "case": "control-gat-flags",
+      "peer": "controlled",
+      "incomplete": true,
+      "outcome": "malformed_frame",
+      "events": [],
+      "counters": {
+        "admission_failures": 0,
+        "invalid_packets": 0,
+        "missing_cookie": 0,
+        "unanchored_payload_packets": 0
+      },
+      "cli_exit_code": 3,
+      "raw_sha256": {
+        "trial-1": "ccc6589d0057542383a09f7a038f87abc542c6cc98eae99992aee2a6eaee09d5",
+        "trial-2": "56524648d3f16fe47901a9294c7e6d41559ad7165b7b7e45ecb39952428600b8"
+      }
+    },
+    {
+      "case": "control-touch-value",
+      "peer": "controlled",
+      "incomplete": true,
+      "outcome": "malformed_frame",
+      "events": [],
+      "counters": {
+        "admission_failures": 0,
+        "invalid_packets": 0,
+        "missing_cookie": 0,
+        "unanchored_payload_packets": 0
+      },
+      "cli_exit_code": 3,
+      "raw_sha256": {
+        "trial-1": "2645501332b2f90b26be0f3e19329456bdf24d1c715e406ddbe8ab83e1236b07",
+        "trial-2": "9062db50a20399dfb2d14d6a2c1fbe9cdd5886f5ffb88c7a11bda63673c7e96d"
+      }
+    }
+  ]
+}

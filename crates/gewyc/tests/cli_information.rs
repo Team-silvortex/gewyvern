@@ -68,6 +68,108 @@ fn ir_command_emits_a_versioned_analysis_ir_surface() {
 }
 
 #[test]
+fn predicate_inspection_is_opt_in_and_has_its_own_golden_digest() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../dsl/mqtt_publish_path.gewy"
+    );
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_gewyc"))
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let golden =
+        "sha256:predicate-v1:8f2274688e084d612dcd1f7ebec456025d07197d64741efe39d9749dec620e11";
+    let text = run(&["ir", path, "--predicates"]);
+    assert!(text.status.success());
+    assert_eq!(String::from_utf8(text.stdout).unwrap().trim(), golden);
+    let json = run(&[path, "--emit", "ir", "--predicates", "--json"]);
+    assert!(json.status.success());
+    let out = String::from_utf8(json.stdout).unwrap();
+    assert!(
+        out.contains("\"surface_id\":\"gewyc.ir.predicates\"") && out.contains("\"payload\":{")
+    );
+    assert!(out.contains(golden) && out.contains("\"first_byte_value\":64"));
+    let old = run(&["ir", path, "--json"]);
+    assert!(old.status.success());
+    assert!(
+        !String::from_utf8(old.stdout)
+            .unwrap()
+            .contains("predicate_fingerprint")
+    );
+    assert_eq!(
+        run(&["binding", path, "--predicates"]).status.code(),
+        Some(2)
+    );
+}
+
+#[test]
+fn predicate_comparison_locates_both_operands_in_a_real_template() {
+    use std::{env, fs};
+    let baseline = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../dsl/mqtt_publish_path.gewy"
+    );
+    let dir = env::temp_dir().join(format!("gewyc-compare-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let candidate = dir.join("candidate.gewy");
+    let source = fs::read_to_string(baseline).unwrap();
+    let changed = source.replace("byte0_mask:0xff:0x40", "byte0_mask:0xff:0x50");
+    assert_ne!(source, changed);
+    fs::write(&candidate, changed).unwrap();
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_gewyc"))
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let path = candidate.to_str().unwrap();
+    let diff = run(&["ir", path, "--predicates", "--against", baseline, "--json"]);
+    let same = run(&[path, "--emit", "ir", "--predicates", "--against", path]);
+    let bad = run(&[
+        "ir",
+        path,
+        "--predicates",
+        "--against",
+        dir.join("missing.gewy").to_str().unwrap(),
+    ]);
+    fs::remove_dir_all(dir).unwrap();
+    assert!(
+        diff.status.success(),
+        "{}",
+        String::from_utf8_lossy(&diff.stderr)
+    );
+    let json = String::from_utf8(diff.stdout).unwrap();
+    assert!(json.contains("\"surface_id\":\"gewyc.ir.predicates.diff\""));
+    assert!(json.contains("\"before_fingerprint\":\"sha256:predicate-v1:8f2274688e084d612dcd1f7ebec456025d07197d64741efe39d9749dec620e11\""));
+    assert!(json.contains("\"changes\":[{\"pointer\":\"/program/5/args/first_byte_value\",\"kind\":\"modified\"},{\"pointer\":\"/reason/value/5/args/first_byte_value\",\"kind\":\"modified\"}]"));
+    assert!(same.status.success());
+    assert!(
+        String::from_utf8(same.stdout)
+            .unwrap()
+            .contains("identical predicates")
+    );
+    assert_eq!(bad.status.code(), Some(1));
+    assert!(bad.stdout.is_empty());
+    for args in [
+        vec!["ir", baseline, "--against", baseline],
+        vec!["ir", baseline, "--predicates", "--against", "--json"],
+        vec![
+            "ir",
+            baseline,
+            "--predicates",
+            "--against",
+            baseline,
+            "--against",
+            baseline,
+        ],
+    ] {
+        assert_eq!(run(&args).status.code(), Some(2));
+    }
+}
+
+#[test]
 fn binding_command_emits_a_versioned_binding_ir_surface() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()

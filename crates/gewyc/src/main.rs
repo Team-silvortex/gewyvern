@@ -1,10 +1,11 @@
 use gewyvern::dsl::build_lockfile;
 use gewyvern::gewyc::{
-    CompilerEnvelope, ExplainFocus, FrontendFocus, RenderFormat, compile_envelope_file,
-    compile_explain_report_file, compile_frontend_report_file, compile_ir_report_file,
-    render_binding_report, render_diagnostics_report, render_envelope_report,
-    render_explain_report_with_options, render_findings_report,
-    render_frontend_report_with_options, render_ir_report, render_stages_report,
+    CompilerEnvelope, ExplainFocus, FrontendFocus, RenderFormat, compile_binding_file,
+    compile_envelope_file, compile_explain_report_file, compile_frontend_report_file,
+    compile_ir_report_file, render_binding_report, render_diagnostics_report,
+    render_envelope_report, render_explain_report_with_options, render_findings_report,
+    render_frontend_report_with_options, render_ir_report, render_predicate_diff,
+    render_rule_predicates, render_stages_report,
 };
 use silvortex_bounded_io::atomic_write_bounded_private_file;
 use std::env;
@@ -54,6 +55,8 @@ struct Cli {
     output: OutputMode,
     focus: Option<String>,
     compact: bool,
+    predicates: bool,
+    against: Option<String>,
     out: Option<String>,
 }
 
@@ -81,12 +84,14 @@ impl UiLocale {
                 "用法: gewyc <compile|binding|explain|frontend|ir|diagnostics|findings|stages|envelope> <path.gewy> [--json] [--out path]\n\
                  用法: gewyc lock [dir|gewy.pkg] [--out path]\n\
                  用法: gewyc init [dir]\n\
+                 用法: gewyc ir <path.gewy> --predicates [--against baseline.gewy] [--json] [--out path]\n\
                  用法: gewyc <path.gewy> [--json] [--emit binding|explain|frontend|ir|diagnostics|findings|stages|envelope] [--out path]"
             }
             Self::En => {
                 "usage: gewyc <compile|binding|explain|frontend|ir|diagnostics|findings|stages|envelope> <path.gewy> [--json] [--out path]\n\
                  usage: gewyc lock [dir|gewy.pkg] [--out path]\n\
                  usage: gewyc init [dir]\n\
+                 usage: gewyc ir <path.gewy> --predicates [--against baseline.gewy] [--json] [--out path]\n\
                  usage: gewyc <path.gewy> [--json] [--emit binding|explain|frontend|ir|diagnostics|findings|stages|envelope] [--out path]"
             }
         }
@@ -109,6 +114,11 @@ impl UiLocale {
             (Self::Zh, "missing_focus") => "缺少 --focus 的值",
             (Self::Zh, "invalid_focus") => "--focus 只适用于 explain、frontend 或对应的 --emit",
             (Self::Zh, "invalid_compact") => "--compact 只适用于 explain、frontend 或对应的 --emit",
+            (Self::Zh, "invalid_predicates") => "--predicates 只适用于 ir 或 --emit ir",
+            (Self::Zh, "invalid_against") => {
+                "--against 需要 --predicates 和一个基线路径，且不可重复"
+            }
+            (Self::Zh, "baseline_failed") => "基线编译失败",
             (Self::Zh, "write_failed") => "写入输出失败",
             (Self::Zh, "init_failed") => "初始化 gewy package 失败",
             (Self::Zh, "lock_failed") => "生成 gewy.lock 失败",
@@ -131,6 +141,11 @@ impl UiLocale {
             (_, "invalid_compact") => {
                 "--compact is only valid with explain/frontend or their --emit forms"
             }
+            (_, "invalid_predicates") => "--predicates requires ir or --emit ir",
+            (_, "invalid_against") => {
+                "--against requires --predicates and one baseline path; do not repeat it"
+            }
+            (_, "baseline_failed") => "baseline compilation failed",
             (_, "write_failed") => "failed to write output",
             (_, "init_failed") => "failed to initialize gewy package",
             (_, "lock_failed") => "failed to build gewy.lock",
@@ -190,6 +205,8 @@ fn parse_cli(args: Vec<String>, locale: UiLocale) -> Result<Cli, String> {
     let mut output = OutputMode::Text;
     let mut focus = None;
     let mut compact = false;
+    let mut predicates = false;
+    let mut against = None;
     let mut out = None;
 
     let mut iter = args.into_iter().skip(1);
@@ -197,6 +214,18 @@ fn parse_cli(args: Vec<String>, locale: UiLocale) -> Result<Cli, String> {
         match arg.as_str() {
             "--json" => output = OutputMode::Json,
             "--compact" => compact = true,
+            "--predicates" => predicates = true,
+            "--against" => {
+                let baseline = iter.next().filter(|v| !v.is_empty() && !v.starts_with('-'));
+                if baseline.is_none() || against.is_some() {
+                    return Err(format!(
+                        "{}\n{}",
+                        locale.msg("invalid_against"),
+                        locale.usage()
+                    ));
+                }
+                against = baseline;
+            }
             "--emit" => {
                 let value = iter
                     .next()
@@ -292,6 +321,25 @@ fn parse_cli(args: Vec<String>, locale: UiLocale) -> Result<Cli, String> {
     } else {
         path.ok_or_else(|| format!("{}\n{}", locale.msg("missing_path"), locale.usage()))?
     };
+    if against.is_some() && !predicates {
+        return Err(format!(
+            "{}\n{}",
+            locale.msg("invalid_against"),
+            locale.usage()
+        ));
+    }
+    if predicates
+        && (emit != EmitTarget::Ir
+            || matches!(command, Command::Init | Command::Lock)
+            || compact
+            || focus.is_some())
+    {
+        return Err(format!(
+            "{}\n{}",
+            locale.msg("invalid_predicates"),
+            locale.usage()
+        ));
+    }
     if focus.is_some()
         && !(command == Command::Explain
             || emit == EmitTarget::Explain
@@ -323,6 +371,8 @@ fn parse_cli(args: Vec<String>, locale: UiLocale) -> Result<Cli, String> {
         output,
         focus,
         compact,
+        predicates,
+        against,
         out,
     })
 }
@@ -388,6 +438,28 @@ fn run_frontend(cli: Cli, locale: UiLocale) {
 }
 
 fn run_ir(cli: Cli, locale: UiLocale) {
+    if cli.predicates {
+        let binding = compile_binding_file(&cli.path).unwrap_or_else(|err| {
+            eprintln!("{}: {err:?}", locale.msg("ir_failed"));
+            std::process::exit(1);
+        });
+        let out = match &cli.against {
+            Some(path) => {
+                let baseline = compile_binding_file(path).unwrap_or_else(|err| {
+                    eprintln!("{}: {err:?}", locale.msg("baseline_failed"));
+                    std::process::exit(1);
+                });
+                render_predicate_diff(&baseline, &binding, render_format(cli.output))
+            }
+            None => render_rule_predicates(&binding, render_format(cli.output)),
+        }
+        .unwrap_or_else(|err| {
+            eprintln!("{}: {err}", locale.msg("ir_failed"));
+            std::process::exit(1);
+        });
+        emit_output(&out, cli.out.as_deref(), locale);
+        return;
+    }
     let report = compile_ir_report_file(&cli.path).unwrap_or_else(|err| {
         eprintln!("{}: {err:?}", locale.msg("ir_failed"));
         std::process::exit(1);
