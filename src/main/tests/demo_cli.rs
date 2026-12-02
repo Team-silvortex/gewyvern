@@ -556,7 +556,7 @@ fn protocol_set_directory_surfaces_manifest_diagnostics() {
 #[test]
 fn cli_rejects_remote_tcp_socket_without_explicit_flag() {
     let err = Cli::from_args(["--tcp-socket".to_string(), "0.0.0.0:9000".to_string()]).unwrap_err();
-    assert!(err.contains("--allow-remote-socket"));
+    assert!(err.contains("--ingest-mode remote-advisory"));
 }
 
 #[test]
@@ -620,14 +620,12 @@ fn cli_rejects_malformed_api_socket_targets() {
 }
 
 #[test]
-fn cli_accepts_remote_tcp_socket_with_explicit_flag() {
-    let cli = Cli::from_args([
-        "--tcp-socket".to_string(),
-        "0.0.0.0:9000".to_string(),
-        "--allow-remote-socket".to_string(),
-    ])
-    .unwrap();
-    assert_eq!(cli.ingest_mode, IngestMode::RemoteAdvisory);
+fn cli_rejects_retired_ingest_options_even_with_a_valid_mode() {
+    for alias in ["--socket-trust", "--allow-remote-socket"] {
+        let error = Cli::from_args(["--ingest-mode", "remote-advisory", alias].map(String::from))
+            .unwrap_err();
+        assert!(error.contains(alias));
+    }
 }
 
 #[test]
@@ -649,15 +647,11 @@ fn cli_accepts_explicit_ingest_mode() {
 }
 
 #[test]
-fn cli_accepts_legacy_socket_trust_alias() {
-    let cli = Cli::from_args([
-        "--tcp-socket".to_string(),
-        "0.0.0.0:9000".to_string(),
-        "--socket-trust".to_string(),
-        "unsafe-remote".to_string(),
-    ])
-    .unwrap();
-    assert_eq!(cli.ingest_mode, IngestMode::RemoteAdvisory);
+fn cli_rejects_short_ingest_mode_names() {
+    for old in ["local", "remote"] {
+        let error = Cli::from_args(["--ingest-mode", old].map(String::from)).unwrap_err();
+        assert!(error.contains("local-advisory") && error.contains("remote-advisory"));
+    }
 }
 
 #[test]

@@ -41,6 +41,7 @@ fn package_layout_writes_compat_manifest() {
     assert!(build_script.contains("ebpf-helper.conf.example"));
     assert!(build_script.contains("gewyvern-ebpf-validation.sudoers.example"));
     assert!(build_script.contains("copy-forward-without-overwrite"));
+    assert!(build_script.contains("config_upgrade_policy = \"explicit-versioned-config\""));
     assert!(build_script.contains("build_all_formats()"));
     assert!(build_script.contains("build_deb \"${version}\" \"${deb_arch}\" \"${stage_root}\" &"));
     assert!(build_script.contains("build_rpm \"${version}\" \"${rpm_arch}\" \"${stage_root}\" &"));
@@ -163,6 +164,7 @@ fn docs_record_the_install_compatibility_contract() {
         assert!(doc.contains("/usr/share/gewyvern/package-compat.toml"));
         assert!(doc.contains("/usr/share/gewyvern/examples/gewyvern.toml.example"));
         assert!(doc.contains("copy-forward-without-overwrite"));
+        assert!(doc.contains("explicit-versioned-config"));
     }
 
     assert!(packaging.contains("GEWY_RELEASE_LINE"));

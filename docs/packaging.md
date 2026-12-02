@@ -111,13 +111,15 @@ artifact. It records:
 - `config_example`
 - `legacy_compat_root`
 - `upgrade_policy`
+- `config_upgrade_policy`
 
 The current policy values are intentionally conservative:
 
 - `release_line` matches the configured active minor line (`v2.7.x`)
 - `layout_version = 1`
 - `config_schema_version = 1`
-- `upgrade_policy = "copy-forward-without-overwrite"`
+- `upgrade_policy = "copy-forward-without-overwrite"` for protocol, DSL, and certificate assets
+- `config_upgrade_policy = "explicit-versioned-config"`: config files are never copied implicitly
 
 Packaged container validation never guesses an artifact from filename order.
 Both local and remote checks read the unique `deb` or `rpm` entry from

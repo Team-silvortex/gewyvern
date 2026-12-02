@@ -175,8 +175,8 @@ impl IngestMode {
     pub(crate) fn from_str(value: &str) -> Result<Self, String> {
         let locale = UiLocale::detect();
         match value {
-            "local-advisory" | "local" => Ok(Self::LocalAdvisory),
-            "remote-advisory" | "remote" => Ok(Self::RemoteAdvisory),
+            "local-advisory" => Ok(Self::LocalAdvisory),
+            "remote-advisory" => Ok(Self::RemoteAdvisory),
             other => Err(locale.msgf("unsupported_ingest_mode", other, None)),
         }
     }
@@ -345,7 +345,6 @@ impl Cli {
                 }
                 "--list-protocols" => list_protocols = true,
                 "--list-history" => list_history = true,
-                "--allow-remote-socket" => ingest_mode = IngestMode::RemoteAdvisory,
                 "--ingest-mode" => {
                     let value = args
                         .next()
@@ -357,18 +356,6 @@ impl Cli {
                         args.next()
                             .ok_or_else(|| locale.msgf("missing_protocol", "", None))?,
                     );
-                }
-                "--socket-trust" => {
-                    let value = args
-                        .next()
-                        .ok_or_else(|| locale.msgf("missing_socket_trust", "", None))?;
-                    ingest_mode = match value.as_str() {
-                        "trusted-local" | "local" => IngestMode::LocalAdvisory,
-                        "unsafe-remote" | "remote" => IngestMode::RemoteAdvisory,
-                        other => {
-                            return Err(locale.msgf("unsupported_socket_trust", other, None));
-                        }
-                    };
                 }
                 "--pid" => {
                     let value = args

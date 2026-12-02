@@ -47,6 +47,15 @@ It should not be interpreted as:
 
 ## Current Priorities
 
+### Development Compatibility Boundary
+
+Unreleased builds may retire obsolete operator input when the replacement,
+upgrade procedure, and rejection tests land together. The first cut removes
+implicit legacy runtime config loading/copying and the old socket-ingest
+spellings. See the [operator migration table](docs/runtime-config-contract.md#upgrading-an-older-install).
+This does not change published releases, saved evidence formats, or Leserpent
+client/daemon protocols; those have independent consumers and upgrade paths.
+
 ### Toward 3.0: One Incident Across Independent Runtimes
 
 The proposed 3.0 acceptance case is one operator debugging one incident

@@ -1,7 +1,6 @@
 # Runtime Config Reference
 
-This page records the first formal runtime config file contract for
-`gewyvern` in the `0.15.x` line.
+This page describes the native `gewyvern` runtime config on the development branch.
 
 Use it when the question is:
 
@@ -48,21 +47,13 @@ At startup, `gewyvern` looks for a runtime config file in this order:
      `~/Library/Application Support/gewyvern/config/gewyvern.toml`
    - Windows:
      `%APPDATA%\\gewyvern\\config\\gewyvern.toml`
-3. legacy fallback:
-   - `~/.gewyvern/config.toml`
-   - `~/.gewyvern/gewyvern.toml`
 
-If no file exists, startup continues with built-in defaults.
+An invalid explicit override is an error, not a request for discovery.
+With no override and no config, startup uses built-in defaults. When only a
+legacy config exists, startup stops with migration instructions instead of
+loading or copying it. Config and CLI validation precede runtime setup.
 
-Before selecting the file, active `2.7.x` startup prepares the standard runtime
-roots and performs a conservative config copy-forward:
-
-- if the standard `gewyvern.toml` is missing
-- and a legacy `~/.gewyvern/config.toml` exists
-- the legacy file is copied into the standard config root
-- the legacy source file is left untouched
-
-The same conservative copy-forward behavior now applies to legacy operator
+After validation the separate additive migration still applies to operator
 certificate assets:
 
 - legacy `~/.gewyvern/certificates/` contents are copied into the standard
@@ -96,29 +87,9 @@ The current config contract version is:
 
 - `schema_version = 1`
 
-Recommended posture:
-
-- new config files should include `schema_version = 1` at the top of the file
-- unversioned older files are still accepted as a compatibility path in the
-  active `2.7.x` line
-- if a file declares a higher version than the runtime understands, startup
-  fails instead of guessing
-
-This means `gewyvern` treats config upgrades conservatively:
-
-- explicit future schema -> reject
-- explicit current schema -> load normally
-- missing schema version -> load as `legacy_unversioned` compatibility input
-
-The runtime logger now records both:
-
-- `schema_version`
-- `schema_status`
-
-where `schema_status` is currently either:
-
-- `current`
-- `legacy_unversioned`
+Place this declaration before any section. Missing and unsupported versions
+are errors. Each key and each section may be declared only once. The runtime
+logs `schema_version=1` and `schema_status=current` for a loaded file.
 
 ## Supported Keys
 
@@ -273,6 +244,8 @@ policy:
 ## Example
 
 ```toml
+schema_version = 1
+
 [runtime]
 serve = true
 socket = "unix:/tmp/gewyvern.sock"
@@ -373,21 +346,8 @@ degrade into indefinite hangs or hot-loop retry storms.
 
 ## Legacy Upgrade Rule
 
-If an older local setup only has:
-
-- `~/.gewyvern/config.toml`
-
-the `0.15.x` runtime will still read it, and startup may copy it forward into
-the standard config root if that newer path does not exist yet.
-
-Recommended upgrade path:
-
-1. leave the old file intact
-2. create the new standard config root for the host OS
-3. let startup copy the file forward, or copy it manually to
-   `gewyvern.toml` under the standard root
-4. validate startup from the new path
-5. only remove the legacy file after the new path is confirmed
+Follow the [operator migration table](../runtime-config-contract.md#upgrading-an-older-install).
+Both old filenames are detected, but neither is copied automatically.
 
 ## Current Scope Limit
 

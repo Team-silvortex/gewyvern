@@ -3,12 +3,14 @@ use crate::certificate_state_cli::{
 };
 use crate::cli::Cli;
 use crate::external_analysis::set_external_analysis_config;
-use crate::runtime_config::{RuntimeConfigFile, apply_runtime_path_overrides, load_runtime_config};
-use crate::runtime_events::{
-    EVENT_LEGACY_CONFIG_COPIED, EVENT_LEGACY_ENTRIES_MIGRATED, EVENT_RUNTIME_CONFIG_LOADED,
-    EVENT_RUNTIME_ROOTS_PREPARED,
+use crate::runtime_config::{
+    CURRENT_RUNTIME_CONFIG_SCHEMA_VERSION, RuntimeConfigFile, apply_runtime_path_overrides,
+    load_runtime_config,
 };
-use crate::runtime_logging::{init_runtime_logger, log_info_event, log_warn_event};
+use crate::runtime_events::{
+    EVENT_LEGACY_ENTRIES_MIGRATED, EVENT_RUNTIME_CONFIG_LOADED, EVENT_RUNTIME_ROOTS_PREPARED,
+};
+use crate::runtime_logging::{init_runtime_logger, log_info_event};
 use crate::runtime_migration::{RuntimeMigrationReport, prepare_runtime_layout};
 use gewyvern::machine_error::{ErrorCategory, MachineError};
 
@@ -114,43 +116,19 @@ fn log_runtime_bootstrap(
     migration_report: &RuntimeMigrationReport,
 ) {
     if let Some(path) = runtime_config.source_path.as_ref() {
-        if runtime_config.used_legacy_path {
-            log_warn_event(
-                "config",
-                EVENT_RUNTIME_CONFIG_LOADED,
-                &[
-                    ("path", path.display().to_string()),
-                    ("schema_version", runtime_config.schema_version.to_string()),
-                    (
-                        "schema_status",
-                        if runtime_config.schema_version_explicit {
-                            "current".to_string()
-                        } else {
-                            "legacy_unversioned".to_string()
-                        },
-                    ),
-                ],
-                "loaded legacy runtime config",
-            );
-        } else {
-            log_info_event(
-                "config",
-                EVENT_RUNTIME_CONFIG_LOADED,
-                &[
-                    ("path", path.display().to_string()),
-                    ("schema_version", runtime_config.schema_version.to_string()),
-                    (
-                        "schema_status",
-                        if runtime_config.schema_version_explicit {
-                            "current".to_string()
-                        } else {
-                            "legacy_unversioned".to_string()
-                        },
-                    ),
-                ],
-                "loaded runtime config",
-            );
-        }
+        log_info_event(
+            "config",
+            EVENT_RUNTIME_CONFIG_LOADED,
+            &[
+                ("path", path.display().to_string()),
+                (
+                    "schema_version",
+                    CURRENT_RUNTIME_CONFIG_SCHEMA_VERSION.to_string(),
+                ),
+                ("schema_status", "current".into()),
+            ],
+            "loaded runtime config",
+        );
     }
     if !migration_report.created_roots.is_empty() {
         log_info_event(
@@ -166,14 +144,6 @@ fn log_runtime_bootstrap(
                     .join(","),
             )],
             "prepared runtime roots",
-        );
-    }
-    if let Some(path) = migration_report.copied_config_to.as_ref() {
-        log_info_event(
-            "startup",
-            EVENT_LEGACY_CONFIG_COPIED,
-            &[("path", path.display().to_string())],
-            "copied legacy runtime config into standard root",
         );
     }
     if migration_report.copied_protocol_entries > 0

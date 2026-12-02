@@ -293,6 +293,7 @@ dsl_root = "/usr/share/gewyvern/dsl"
 config_example = "/usr/share/gewyvern/examples/gewyvern.toml.example"
 legacy_compat_root = "~/.gewyvern"
 upgrade_policy = "copy-forward-without-overwrite"
+config_upgrade_policy = "explicit-versioned-config"
 EOF
 }
 

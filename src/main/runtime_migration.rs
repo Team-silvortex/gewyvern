@@ -4,8 +4,6 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-const DEFAULT_CONFIG_NAME: &str = "gewyvern.toml";
-const LEGACY_CONFIG_NAME: &str = "config.toml";
 pub(crate) const MAX_LEGACY_MIGRATION_DEPTH: usize = 32;
 pub(crate) const MAX_LEGACY_MIGRATION_FILE_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_LEGACY_MIGRATION_ENTRIES: usize = 10_000;
@@ -58,7 +56,6 @@ impl MigrationBudget {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct RuntimeMigrationReport {
     pub(crate) created_roots: Vec<PathBuf>,
-    pub(crate) copied_config_to: Option<PathBuf>,
     pub(crate) copied_protocol_entries: usize,
     pub(crate) copied_dsl_entries: usize,
     pub(crate) copied_certificate_entries: usize,
@@ -70,7 +67,6 @@ pub(crate) fn prepare_runtime_layout() -> Result<RuntimeMigrationReport, String>
     let mut report = RuntimeMigrationReport::default();
     let mut budget = MigrationBudget::default();
     ensure_standard_roots(&layout, &mut report)?;
-    migrate_legacy_config(&layout, &mut report, &mut budget)?;
     report.copied_protocol_entries = migrate_legacy_tree(
         legacy_subdir(&layout, "protocols"),
         layout.data_root.join("protocols"),
@@ -117,46 +113,6 @@ fn ensure_standard_roots(
         }
     }
     Ok(())
-}
-
-fn migrate_legacy_config(
-    layout: &RuntimeLayout,
-    report: &mut RuntimeMigrationReport,
-    budget: &mut MigrationBudget,
-) -> Result<(), String> {
-    let standard = layout.config_root.join(DEFAULT_CONFIG_NAME);
-    if standard.exists() {
-        return Ok(());
-    }
-    let Some(source) = legacy_config_source(layout) else {
-        return Ok(());
-    };
-    if let Some(parent) = standard.parent() {
-        fs::create_dir_all(parent).map_err(|err| {
-            format!(
-                "failed to create runtime config directory '{}': {err}",
-                parent.display()
-            )
-        })?;
-    }
-    budget.observe_entry()?;
-    if copy_missing_file(&source, &standard, budget)? {
-        report.copied_config_to = Some(standard);
-    }
-    Ok(())
-}
-
-fn legacy_config_source(layout: &RuntimeLayout) -> Option<PathBuf> {
-    let legacy_root = layout.legacy_root.as_ref()?;
-    let primary = legacy_root.join(LEGACY_CONFIG_NAME);
-    if primary.exists() {
-        return Some(primary);
-    }
-    let named = legacy_root.join(DEFAULT_CONFIG_NAME);
-    if named.exists() {
-        return Some(named);
-    }
-    None
 }
 
 fn legacy_subdir(layout: &RuntimeLayout, name: &str) -> Option<PathBuf> {

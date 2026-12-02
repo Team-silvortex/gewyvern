@@ -16,7 +16,7 @@ impl UiLocale {
             (Self::Zh, "entry_requires_protocol") => "--entry 需要和 --protocol 一起使用",
             (Self::Zh, "list_conflict") => "--list-protocols 不能和 --list-entries 一起使用",
             (Self::Zh, "remote_socket_requires_flag") => {
-                "远程 TCP 监听默认关闭。只有在你确认要接收未验证的远程事实流时，才应显式加上 --ingest-mode remote-advisory（或兼容的 --socket-trust unsafe-remote / --allow-remote-socket）"
+                "远程 TCP 监听默认关闭。只有在你确认要接收未验证的远程事实流时，才应显式加上 --ingest-mode remote-advisory"
             }
             (Self::Zh, "serve_requires_socket") => "--serve 需要 --unix-socket 或 --tcp-socket",
             (Self::Zh, "api_requires_serve") => "--api-socket 需要和 --serve 一起使用",
@@ -212,7 +212,7 @@ impl UiLocale {
             }
             (_, "list_conflict") => "--list-protocols cannot be combined with --list-entries",
             (_, "remote_socket_requires_flag") => {
-                "remote TCP listeners are off by default; only opt in with --ingest-mode remote-advisory (or legacy --socket-trust unsafe-remote / --allow-remote-socket) when you intentionally want unverified remote ingest"
+                "remote TCP listeners are off by default; only opt in with --ingest-mode remote-advisory when you intentionally want unverified remote ingest"
             }
             (_, "serve_requires_socket") => "--serve requires --unix-socket or --tcp-socket",
             (_, "api_requires_serve") => "--api-socket requires --serve",
@@ -255,17 +255,11 @@ impl UiLocale {
             (Self::Zh, "missing_unix_socket") => "缺少 --unix-socket 的值，期望文件路径".into(),
             (Self::Zh, "missing_tcp_socket") => "缺少 --tcp-socket 的值，期望 host:port".into(),
             (Self::Zh, "missing_api_socket") => "缺少 --api-socket 的值，期望 host:port".into(),
-            (Self::Zh, "missing_socket_trust") => {
-                "缺少 --socket-trust 的值，期望 trusted-local 或 unsafe-remote".into()
-            }
             (Self::Zh, "missing_ingest_mode") => {
                 "缺少 --ingest-mode 的值，期望 local-advisory 或 remote-advisory".into()
             }
             (Self::Zh, "missing_out") => "缺少 --out 的值，期望可写文件路径".into(),
             (Self::Zh, "unsupported_protocol") => format!("不支持的协议 '{a}'"),
-            (Self::Zh, "unsupported_socket_trust") => {
-                format!("不支持的 socket 信任模式 '{a}'，期望 trusted-local 或 unsafe-remote")
-            }
             (Self::Zh, "unsupported_ingest_mode") => {
                 format!("不支持的采集模式 '{a}'，期望 local-advisory 或 remote-advisory")
             }
@@ -303,17 +297,11 @@ impl UiLocale {
             (_, "missing_api_socket") => {
                 "missing value for --api-socket, expected host:port".into()
             }
-            (_, "missing_socket_trust") => {
-                "missing value for --socket-trust, expected trusted-local or unsafe-remote".into()
-            }
             (_, "missing_ingest_mode") => {
                 "missing value for --ingest-mode, expected local-advisory or remote-advisory".into()
             }
             (_, "missing_out") => "missing value for --out, expected a writable file path".into(),
             (_, "unsupported_protocol") => format!("unsupported protocol '{a}'"),
-            (_, "unsupported_socket_trust") => format!(
-                "unsupported socket trust mode '{a}', expected trusted-local or unsafe-remote"
-            ),
             (_, "unsupported_ingest_mode") => {
                 format!("unsupported ingest mode '{a}', expected local-advisory or remote-advisory")
             }

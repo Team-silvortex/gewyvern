@@ -124,8 +124,6 @@ socket_failure_backoff_cap_ms = 2500
     let _api_admin_token = EnvGuard::remove("GEWY_API_ADMIN_TOKEN");
 
     let config = load_runtime_config().unwrap();
-    assert_eq!(config.schema_version, 1);
-    assert!(config.schema_version_explicit);
     assert_eq!(config.defaults.serve, Some(true));
     assert_eq!(
         config.defaults.socket_target,
@@ -254,7 +252,7 @@ socket_failure_backoff_cap_ms = 2500
 }
 
 #[test]
-fn runtime_config_legacy_path_is_used_as_fallback() {
+fn runtime_config_refuses_implicit_legacy_path() {
     let _lock = env_lock().lock().unwrap();
     let home = temp_dir("legacy-home");
     let legacy_root = home.join(".gewyvern");
@@ -265,19 +263,14 @@ fn runtime_config_legacy_path_is_used_as_fallback() {
     )
     .unwrap();
     let _home = EnvGuard::set("HOME", home.to_string_lossy());
-    let _config_home = EnvGuard::remove("GEWY_CONFIG_HOME");
+    let _config_home = EnvGuard::set("GEWY_CONFIG_HOME", home.join("config").to_string_lossy());
     let _config_file = EnvGuard::remove("GEWY_CONFIG_FILE");
     let _history_retention = EnvGuard::remove("GEWY_HISTORY_RETENTION");
 
-    let config = load_runtime_config().unwrap();
-    assert!(config.used_legacy_path);
-    assert_eq!(config.schema_version, 1);
-    assert!(!config.schema_version_explicit);
-    assert_eq!(config.defaults.serve, Some(true));
-    assert_eq!(
-        config.defaults.socket_target,
-        Some(SocketTarget::Tcp("127.0.0.1:9000".into()))
-    );
+    let error = load_runtime_config().unwrap_err();
+    assert!(error.contains("not loaded automatically"));
+    assert!(error.contains("GEWY_CONFIG_FILE"));
+    assert!(!home.join("config").exists());
 
     fs::remove_dir_all(&home).unwrap();
 }
@@ -397,7 +390,7 @@ fn runtime_config_invalid_config_home_is_ignored_for_standard_lookup() {
 }
 
 #[test]
-fn runtime_config_missing_standard_root_falls_back_to_legacy_path() {
+fn runtime_config_explicit_versioned_legacy_file_is_still_usable() {
     let _lock = env_lock().lock().unwrap();
     let home = temp_dir("config-home-missing");
     let legacy_root = home.join(".gewyvern");
@@ -410,10 +403,12 @@ fn runtime_config_missing_standard_root_falls_back_to_legacy_path() {
     let missing_config_home = home.join("missing-config-root");
     let _home = EnvGuard::set("HOME", home.to_string_lossy());
     let _config_home = EnvGuard::set("GEWY_CONFIG_HOME", missing_config_home.to_string_lossy());
-    let _config_file = EnvGuard::remove("GEWY_CONFIG_FILE");
+    let _config_file = EnvGuard::set(
+        "GEWY_CONFIG_FILE",
+        legacy_root.join("config.toml").to_string_lossy(),
+    );
 
     let config = load_runtime_config().unwrap();
-    assert!(config.used_legacy_path);
     assert_eq!(
         config.source_path.as_deref(),
         Some(legacy_root.join("config.toml").as_path())
@@ -424,113 +419,25 @@ fn runtime_config_missing_standard_root_falls_back_to_legacy_path() {
 }
 
 #[test]
-fn runtime_config_falls_back_when_config_file_env_is_unsafe() {
+fn runtime_config_invalid_explicit_path_never_selects_a_fallback() {
     let _lock = env_lock().lock().unwrap();
-    let root = temp_dir("config-file-unsafe");
-    let config_root = root.join("config");
-    fs::create_dir_all(&config_root).unwrap();
-    let explicit_path = config_root.join("bad-config.toml");
-    let fallback_path = config_root.join("gewyvern.toml");
+    let root = temp_dir("invalid-explicit");
+    fs::create_dir_all(&root).unwrap();
     fs::write(
-        &fallback_path,
-        "schema_version = 1\n[runtime]\nserve = true\nmax_sessions = 17\n",
+        root.join("gewyvern.toml"),
+        "schema_version = 1\n[runtime]\nserve = true\n",
     )
     .unwrap();
-    let _config_home = EnvGuard::set("GEWY_CONFIG_HOME", config_root.to_string_lossy());
-    let unsafe_config_file = format!("{}\n", explicit_path.to_string_lossy());
-    let _config_file = EnvGuard::set("GEWY_CONFIG_FILE", unsafe_config_file);
-
-    let config = load_runtime_config().unwrap();
-    assert_eq!(config.defaults.serve, Some(true));
-    assert_eq!(config.defaults.max_sessions, Some(17));
-    assert_eq!(config.source_path.as_deref(), Some(fallback_path.as_path()));
-
-    fs::remove_dir_all(&root).unwrap();
-}
-
-#[test]
-fn runtime_config_falls_back_when_config_file_env_is_whitespace() {
-    let _lock = env_lock().lock().unwrap();
-    let root = temp_dir("config-file-whitespace");
-    let config_root = root.join("config");
-    fs::create_dir_all(&config_root).unwrap();
-    let fallback_path = config_root.join("gewyvern.toml");
-    fs::write(
-        &fallback_path,
-        "schema_version = 1\n[runtime]\nserve = true\nmax_sessions = 21\n",
-    )
-    .unwrap();
-    let _config_home = EnvGuard::set("GEWY_CONFIG_HOME", config_root.to_string_lossy());
-    let _config_file = EnvGuard::set("GEWY_CONFIG_FILE", "   ");
-
-    let config = load_runtime_config().unwrap();
-    assert_eq!(config.defaults.serve, Some(true));
-    assert_eq!(config.defaults.max_sessions, Some(21));
-    assert_eq!(config.source_path.as_deref(), Some(fallback_path.as_path()));
-
-    fs::remove_dir_all(&root).unwrap();
-}
-
-#[test]
-fn runtime_config_falls_back_when_config_file_env_is_empty() {
-    let _lock = env_lock().lock().unwrap();
-    let root = temp_dir("config-file-empty");
-    let config_root = root.join("config");
-    fs::create_dir_all(&config_root).unwrap();
-    let fallback_path = config_root.join("gewyvern.toml");
-    fs::write(
-        &fallback_path,
-        "schema_version = 1\n[runtime]\nserve = true\nmax_sessions = 19\n",
-    )
-    .unwrap();
-    let _config_home = EnvGuard::set("GEWY_CONFIG_HOME", config_root.to_string_lossy());
-    let _config_file = EnvGuard::set("GEWY_CONFIG_FILE", "");
-
-    let config = load_runtime_config().unwrap();
-    assert_eq!(config.defaults.serve, Some(true));
-    assert_eq!(config.defaults.max_sessions, Some(19));
-    assert_eq!(config.source_path.as_deref(), Some(fallback_path.as_path()));
-
-    fs::remove_dir_all(&root).unwrap();
-}
-
-#[test]
-fn runtime_config_falls_back_when_config_file_env_is_empty_and_api_admin_env_is_invalid() {
-    let _lock = env_lock().lock().unwrap();
-    let root = temp_dir("config-file-empty-invalid-api-admin");
-    let config_root = root.join("config");
-    fs::create_dir_all(&config_root).unwrap();
-    let fallback_path = config_root.join("gewyvern.toml");
-    fs::write(
-        &fallback_path,
-        "schema_version = 1\n[runtime]\nserve = true\nmax_sessions = 23\napi_admin_token = \"runtime-api-token-abcdefghijklmnopqrstuvwxyz\"\n",
-    )
-    .unwrap();
-    let _config_home = EnvGuard::set("GEWY_CONFIG_HOME", config_root.to_string_lossy());
-    let _config_file = EnvGuard::set("GEWY_CONFIG_FILE", "");
-    let _api_admin_token = EnvGuard::set("GEWY_API_ADMIN_TOKEN", "short");
-
-    let config = load_runtime_config().unwrap();
-    assert_eq!(config.source_path.as_deref(), Some(fallback_path.as_path()));
-    assert_eq!(
-        config.defaults.api_admin_token.as_deref(),
-        Some("runtime-api-token-abcdefghijklmnopqrstuvwxyz")
-    );
-
-    assert_eq!(
-        crate::cli::resolve_api_admin_token(
-            config.defaults.api_admin_token.clone(),
-            std::env::var("GEWY_API_ADMIN_TOKEN").ok(),
-        )
-        .as_deref(),
-        Some("runtime-api-token-abcdefghijklmnopqrstuvwxyz")
-    );
-    assert_eq!(
-        crate::cli::resolve_api_admin_token(None, Some("short".into())),
-        None
-    );
-
-    fs::remove_dir_all(&root).unwrap();
+    let _config_home = EnvGuard::set("GEWY_CONFIG_HOME", root.to_string_lossy());
+    for path in ["", "   ", "path\n", "a\u{0007}b"] {
+        let _config_file = EnvGuard::set("GEWY_CONFIG_FILE", path);
+        assert!(
+            load_runtime_config()
+                .unwrap_err()
+                .contains("GEWY_CONFIG_FILE")
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
@@ -595,7 +502,7 @@ fn runtime_config_rejects_control_char_in_logging_file_path() {
     fs::create_dir_all(&config_root).unwrap();
     fs::write(
         config_root.join("gewyvern.toml"),
-        "[logging]\nfile = \"/tmp/gewyvern\u{0007}.log\"\n",
+        "schema_version = 1\n[logging]\nfile = \"/tmp/gewyvern\u{0007}.log\"\n",
     )
     .unwrap();
     let _config_home = EnvGuard::set("GEWY_CONFIG_HOME", config_root.to_string_lossy());
@@ -615,7 +522,7 @@ fn runtime_config_rejects_external_engine_path_without_separator() {
     fs::create_dir_all(&config_root).unwrap();
     fs::write(
         config_root.join("gewyvern.toml"),
-        "[external_engine]\nbin = \"python3\"\n",
+        "schema_version = 1\n[external_engine]\nbin = \"python3\"\n",
     )
     .unwrap();
     let _config_home = EnvGuard::set("GEWY_CONFIG_HOME", config_root.to_string_lossy());
@@ -636,7 +543,7 @@ fn runtime_config_rejects_external_engine_worker_path_without_separator() {
     fs::create_dir_all(&config_root).unwrap();
     fs::write(
         config_root.join("gewyvern.toml"),
-        "[external_engine]\nbin = \"/opt/engine/bin/engine\"\nworker = \"worker.py\"\n",
+        "schema_version = 1\n[external_engine]\nbin = \"/opt/engine/bin/engine\"\nworker = \"worker.py\"\n",
     )
     .unwrap();
     let _config_home = EnvGuard::set("GEWY_CONFIG_HOME", config_root.to_string_lossy());
@@ -657,7 +564,7 @@ fn runtime_config_rejects_external_engine_python_bin_without_separator() {
     fs::create_dir_all(&config_root).unwrap();
     fs::write(
         config_root.join("gewyvern.toml"),
-        "[external_engine]\nbin = \"/opt/engine/bin/engine\"\npython_bin = \"python3\"\n",
+        "schema_version = 1\n[external_engine]\nbin = \"/opt/engine/bin/engine\"\npython_bin = \"python3\"\n",
     )
     .unwrap();
     let _config_home = EnvGuard::set("GEWY_CONFIG_HOME", config_root.to_string_lossy());

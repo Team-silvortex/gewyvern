@@ -133,6 +133,77 @@ fn invalid_cli_is_machine_readable_and_does_not_prepare_runtime_roots() {
 }
 
 #[test]
+fn retired_runtime_inputs_fail_before_side_effects_and_recover_in_place() {
+    let sandbox = Sandbox::new("legacy-config");
+    let old_root = sandbox.path("home/.gewyvern");
+    fs::create_dir_all(&old_root).unwrap();
+    let old = old_root.join("gewyvern.toml");
+    let original = "[runtime]\ningest_mode = \"remote\"\n";
+    fs::write(&old, original).unwrap();
+    let run = |explicit: bool| {
+        let mut command = sandbox.gewyvern_command();
+        if explicit {
+            command.env("GEWY_CONFIG_FILE", &old);
+        }
+        command
+            .args(["--list-protocols", "--json"])
+            .output()
+            .unwrap()
+    };
+    let invalid = |output: Output, hint: &str| {
+        assert_eq!(output.status.code(), Some(2));
+        assert_machine_error(
+            &output,
+            "runtime_config_load_failed",
+            "configuration",
+            false,
+            2,
+        );
+        assert!(String::from_utf8_lossy(&output.stderr).contains(hint));
+        assert_runtime_roots_absent(&sandbox);
+    };
+    invalid(run(false), "GEWY_CONFIG_FILE");
+    invalid(run(true), "schema_version = 1");
+    assert_eq!(fs::read_to_string(&old).unwrap(), original);
+    for (body, hint) in [
+        ("[runtime]\ningest_mode = \"remote\"\n", "remote-advisory"),
+        ("schema_version = 1\n", "duplicate key"),
+        ("[runtime]\nserve = true\nserve = false\n", "duplicate key"),
+        ("[runtime]\n[runtime]\n", "repeated section"),
+        ("[]\n", "section header"),
+    ] {
+        fs::write(&old, format!("schema_version = 1\n{body}")).unwrap();
+        invalid(run(true), hint);
+    }
+    fs::write(
+        &old,
+        "schema_version = 1\n[runtime]\ningest_mode = \"local-advisory\"\n",
+    )
+    .unwrap();
+    assert!(run(true).status.success());
+    assert!(!sandbox.path("config/gewyvern.toml").exists());
+}
+
+#[test]
+fn retired_socket_flags_return_an_input_error_before_startup() {
+    let sandbox = Sandbox::new("retired-flags");
+    for old in [
+        &["--allow-remote-socket"][..],
+        &["--socket-trust", "unsafe-remote"],
+    ] {
+        let output = sandbox
+            .gewyvern_command()
+            .arg("--json")
+            .args(old)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2));
+        assert_machine_error(&output, "cli_invalid", "input", false, 2);
+        assert_runtime_roots_absent(&sandbox);
+    }
+}
+
+#[test]
 fn invalid_certificate_command_is_rejected_before_runtime_layout_side_effects() {
     let sandbox = Sandbox::new("invalid-certificate-cli");
     let output = sandbox

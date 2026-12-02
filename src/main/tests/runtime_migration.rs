@@ -48,7 +48,7 @@ fn temp_dir(label: &str) -> PathBuf {
 }
 
 #[test]
-fn runtime_migration_creates_standard_roots_and_copies_legacy_config() {
+fn runtime_migration_creates_standard_roots_without_copying_legacy_config() {
     let _lock = env_lock()
         .lock()
         .unwrap_or_else(|poison| poison.into_inner());
@@ -70,8 +70,7 @@ fn runtime_migration_creates_standard_roots_and_copies_legacy_config() {
     let _state = EnvGuard::set("GEWY_STATE_HOME", state_root.to_string_lossy());
     let _cache = EnvGuard::set("GEWY_CACHE_HOME", cache_root.to_string_lossy());
 
-    let report = prepare_runtime_layout().unwrap();
-    let migrated = config_root.join("gewyvern.toml");
+    prepare_runtime_layout().unwrap();
 
     assert!(config_root.exists());
     assert!(data_root.exists());
@@ -87,10 +86,10 @@ fn runtime_migration_creates_standard_roots_and_copies_legacy_config() {
     );
     assert!(config_root.join("certificates").join("identities").exists());
     assert!(state_root.join("certificates").exists());
-    assert_eq!(report.copied_config_to.as_deref(), Some(migrated.as_path()));
+    assert!(!config_root.join("gewyvern.toml").exists());
     assert_eq!(
-        fs::read_to_string(&migrated).unwrap(),
-        fs::read_to_string(legacy_root.join("config.toml")).unwrap()
+        fs::read_to_string(legacy_root.join("config.toml")).unwrap(),
+        "[runtime]\nserve = true\nsocket = \"unix:/tmp/gewyvern.sock\"\n"
     );
 
     fs::remove_dir_all(&home).unwrap();
@@ -111,9 +110,7 @@ fn runtime_migration_preserves_existing_standard_config() {
     let _home = EnvGuard::set("HOME", home.to_string_lossy());
     let _config = EnvGuard::set("GEWY_CONFIG_HOME", config_root.to_string_lossy());
 
-    let report = prepare_runtime_layout().unwrap();
-
-    assert!(report.copied_config_to.is_none());
+    prepare_runtime_layout().unwrap();
     assert_eq!(
         fs::read_to_string(config_root.join("gewyvern.toml")).unwrap(),
         "legacy = false\n"

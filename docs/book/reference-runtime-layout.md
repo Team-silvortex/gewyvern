@@ -192,7 +192,8 @@ current package contract records:
 - the layout and config schema versions
 - the packaged share, protocol registry, DSL, and example-config paths
 - the legacy compatibility root
-- the upgrade policy, currently `copy-forward-without-overwrite`
+- the asset upgrade policy, `copy-forward-without-overwrite`
+- the separate config policy, `explicit-versioned-config`
 
 Runtime code should treat this file as an observation point, not as mutable
 state. Operator-owned config still belongs in the standard config root, usually
@@ -239,7 +240,7 @@ upgrade safety, especially:
 Compatibility rule:
 
 - if a new standard root exists, prefer it
-- if only the legacy root exists, continue reading it
+- legacy protocol and DSL shelves remain usable; config requires explicit selection or migration
 - startup may copy legacy mutable content forward into the new standard roots
   when the target path is still missing
 - startup must not overwrite content that already exists in the new standard
@@ -254,9 +255,8 @@ Recommended conservative upgrade path:
 3. copy mutable operator-owned content first:
    - custom protocol packages
    - local DSL shelves
-   - future config files once they are formalized
-4. beginning with `0.15.x`, startup performs a conservative copy-forward for:
-   - `~/.gewyvern/config.toml` to the standard `gewyvern.toml`
+   - a reviewed, versioned `gewyvern.toml` (see the [migration table](../runtime-config-contract.md#upgrading-an-older-install))
+4. startup still performs a conservative copy-forward for assets such as:
    - `~/.gewyvern/protocols/` to `data/protocols/`
    - `~/.gewyvern/dsl/` to `data/dsl/`
 5. that copy-forward is additive only:

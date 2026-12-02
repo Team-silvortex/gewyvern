@@ -224,16 +224,10 @@ That sequence tells you:
 
 ## Legacy Flags
 
-These still work as compatibility aliases:
-
-- `--socket-trust trusted-local|unsafe-remote`
-- `--allow-remote-socket`
-
-They are expected to remain as compatibility entrypoints, even as the preferred
-public interface stays:
-
-- `--ingest-mode local-advisory`
-- `--ingest-mode remote-advisory`
+Development builds reject `--socket-trust` and `--allow-remote-socket`.
+For local input, omit the flag or use `--ingest-mode local-advisory`.
+For intentional unverified remote input, use `--ingest-mode remote-advisory`.
+The same full mode names are required in `[runtime].ingest_mode`.
 
 ## Mental Model
 

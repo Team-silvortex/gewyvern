@@ -70,8 +70,8 @@ Freeze focus:
 
 - config search order
 - supported sections and keys
-- precedence between config, environment, CLI, and legacy fallback
-- schema-version behavior for current and legacy-unversioned files
+- precedence between config, environment and CLI; refusal of implicit legacy config
+- the mandatory top-level schema version on every selected runtime config
 
 Treat this surface as frozen enough for the next minor step only when:
 

@@ -357,7 +357,7 @@ fn write_roundtrip_artifacts(api_addr: &str, out_dir: &Path) -> Result<(), Valid
     fs::write(
         &config,
         format!(
-            "[external_engine]\n\
+            "schema_version = 1\n[external_engine]\n\
              bin = \"{}\"\n\n\
              [resilience]\n\
              external_failure_circuit_threshold = 2\n\

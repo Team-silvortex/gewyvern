@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 const DEFAULT_CONFIG_NAME: &str = "gewyvern.toml";
 const LEGACY_CONFIG_NAME: &str = "config.toml";
-const CURRENT_RUNTIME_CONFIG_SCHEMA_VERSION: usize = 1;
+pub(crate) const CURRENT_RUNTIME_CONFIG_SCHEMA_VERSION: usize = 1;
 const EXTERNAL_FAILURE_CIRCUIT_THRESHOLD_ENV: &str = "GEWY_EXTERNAL_FAILURE_CIRCUIT_THRESHOLD";
 const EXTERNAL_FAILURE_CIRCUIT_COOLDOWN_ENV: &str =
     "GEWY_EXTERNAL_FAILURE_CIRCUIT_COOLDOWN_SECONDS";
@@ -24,10 +24,8 @@ const SOCKET_FAILURE_BACKOFF_CAP_ENV: &str = "GEWY_SOCKET_FAILURE_BACKOFF_CAP_MS
 const RUNTIME_CONFIG_PATH_MAX_LEN: usize = 4096;
 const MAX_RUNTIME_CONFIG_BYTES: u64 = 256 * 1024;
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct RuntimeConfigFile {
-    pub(crate) schema_version: usize,
-    pub(crate) schema_version_explicit: bool,
     pub(crate) defaults: CliDefaults,
     pub(crate) history_retention: Option<usize>,
     pub(crate) protocol_registry_root: Option<String>,
@@ -43,42 +41,16 @@ pub(crate) struct RuntimeConfigFile {
     pub(crate) socket_failure_backoff_base_ms: Option<usize>,
     pub(crate) socket_failure_backoff_cap_ms: Option<usize>,
     pub(crate) source_path: Option<PathBuf>,
-    pub(crate) used_legacy_path: bool,
-}
-
-impl Default for RuntimeConfigFile {
-    fn default() -> Self {
-        Self {
-            schema_version: CURRENT_RUNTIME_CONFIG_SCHEMA_VERSION,
-            schema_version_explicit: false,
-            defaults: CliDefaults::default(),
-            history_retention: None,
-            protocol_registry_root: None,
-            share_root: None,
-            certificate_root: None,
-            trust_root: None,
-            authority_root: None,
-            identity_root: None,
-            certificate_state_root: None,
-            require_explicit_remote_trust: None,
-            external_failure_circuit_threshold: None,
-            external_failure_circuit_cooldown_seconds: None,
-            socket_failure_backoff_base_ms: None,
-            socket_failure_backoff_cap_ms: None,
-            source_path: None,
-            used_legacy_path: false,
-        }
-    }
 }
 
 pub(crate) fn load_runtime_config() -> Result<RuntimeConfigFile, String> {
-    let Some(path) = select_runtime_config_path() else {
+    let Some(path) = select_runtime_config_path()? else {
         return Ok(RuntimeConfigFile::default());
     };
     let input = read_bounded_utf8_regular_file(&path, MAX_RUNTIME_CONFIG_BYTES)
         .map_err(|err| format!("failed to read runtime config '{}': {err}", path.display()))?;
-    let mut config = parse_runtime_config(&input)?;
-    config.used_legacy_path = is_legacy_path(&path);
+    let mut config = parse_runtime_config(&input)
+        .map_err(|err| format!("invalid runtime config '{}': {err}", path.display()))?;
     config.source_path = Some(path);
     Ok(config)
 }
@@ -178,105 +150,73 @@ fn validate_runtime_config_path_value(name: &str, value: &str) -> Result<(), Str
     Ok(())
 }
 
-fn select_runtime_config_path() -> Option<PathBuf> {
-    if let Some(path) = std::env::var_os("GEWY_CONFIG_FILE").and_then(validate_config_file_path) {
-        return Some(path);
+fn select_runtime_config_path() -> Result<Option<PathBuf>, String> {
+    if let Some(value) = std::env::var_os("GEWY_CONFIG_FILE") {
+        let path = value
+            .to_str()
+            .ok_or("GEWY_CONFIG_FILE must be valid UTF-8")?;
+        validate_runtime_config_path_value("GEWY_CONFIG_FILE", path)?;
+        return Ok(Some(PathBuf::from(path)));
     }
     let layout = runtime_layout();
     let standard = layout.config_root.join(DEFAULT_CONFIG_NAME);
-    if standard.exists() {
-        return Some(standard);
+    if config_entry_exists(&standard)? {
+        return Ok(Some(standard));
     }
-    let legacy_root = layout.legacy_root?;
-    let legacy_primary = legacy_root.join(LEGACY_CONFIG_NAME);
-    if legacy_primary.exists() {
-        return Some(legacy_primary);
+    if let Some(root) = layout.legacy_root {
+        for name in [LEGACY_CONFIG_NAME, DEFAULT_CONFIG_NAME] {
+            let old = root.join(name);
+            if config_entry_exists(&old)? {
+                return Err(format!(
+                    "legacy config '{}' is not loaded automatically; review it, declare schema_version = {CURRENT_RUNTIME_CONFIG_SCHEMA_VERSION}, then copy it to '{}' or set GEWY_CONFIG_FILE explicitly",
+                    old.display(),
+                    standard.display()
+                ));
+            }
+        }
     }
-    let legacy_named = legacy_root.join(DEFAULT_CONFIG_NAME);
-    if legacy_named.exists() {
-        return Some(legacy_named);
-    }
-    None
+    Ok(None)
 }
 
-fn validate_config_file_path(value: std::ffi::OsString) -> Option<PathBuf> {
-    let path = value.to_str()?;
-    validate_runtime_config_path_value("GEWY_CONFIG_FILE", path).ok()?;
-    Some(PathBuf::from(path))
-}
-
-fn is_legacy_path(path: &Path) -> bool {
-    path.file_name()
-        .and_then(|name| name.to_str())
-        .is_some_and(|name| name == LEGACY_CONFIG_NAME)
-        || path
-            .parent()
-            .and_then(|parent| parent.file_name())
-            .and_then(|name| name.to_str())
-            .is_some_and(|name| name == ".gewyvern")
+fn config_entry_exists(path: &Path) -> Result<bool, String> {
+    match std::fs::symlink_metadata(path) {
+        Ok(_) => Ok(true),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(err) => Err(format!(
+            "failed to inspect runtime config '{}': {err}",
+            path.display()
+        )),
+    }
 }
 
 fn parse_runtime_config(input: &str) -> Result<RuntimeConfigFile, String> {
-    let sections = parse_sections(input)?;
+    let mut sections = parse_sections(input)?;
+    let root = sections.remove("").unwrap_or_default();
+    let version = root.get("schema_version").ok_or_else(|| format!(
+        "missing top-level schema_version; review the file and add schema_version = {CURRENT_RUNTIME_CONFIG_SCHEMA_VERSION} before any section"
+    ))?;
+    let version = parse_positive_usize(version, "schema_version")?;
+    if version != CURRENT_RUNTIME_CONFIG_SCHEMA_VERSION {
+        return Err(format!(
+            "unsupported runtime config schema_version '{version}'; current supported version is {CURRENT_RUNTIME_CONFIG_SCHEMA_VERSION}"
+        ));
+    }
+    if let Some(key) = root.keys().find(|key| key.as_str() != "schema_version") {
+        return Err(format!("unsupported runtime config key '{key}'"));
+    }
     let mut config = RuntimeConfigFile::default();
-    if let Some(root) = sections.get("") {
-        apply_root_section(root, &mut config)?;
-    }
-    if let Some(runtime) = sections.get("runtime") {
-        apply_runtime_section(runtime, &mut config)?;
-    }
-    if let Some(external) = sections.get("external_engine") {
-        apply_external_engine_section(external, &mut config)?;
-    }
-    if let Some(paths) = sections.get("paths") {
-        apply_paths_section(paths, &mut config)?;
-    }
-    if let Some(certificates) = sections.get("certificates") {
-        apply_certificates_section(certificates, &mut config)?;
-    }
-    if let Some(logging) = sections.get("logging") {
-        apply_logging_section(logging, &mut config)?;
-    }
-    if let Some(resilience) = sections.get("resilience") {
-        apply_resilience_section(resilience, &mut config)?;
-    }
-    for section in sections.keys() {
-        if section.is_empty() {
-            continue;
-        }
-        if !matches!(
-            section.as_str(),
-            "runtime" | "external_engine" | "paths" | "certificates" | "logging" | "resilience"
-        ) {
-            return Err(format!("unsupported runtime config section '{section}'"));
+    for (section, fields) in sections {
+        match section.as_str() {
+            "runtime" => apply_runtime_section(&fields, &mut config)?,
+            "external_engine" => apply_external_engine_section(&fields, &mut config)?,
+            "paths" => apply_paths_section(&fields, &mut config)?,
+            "certificates" => apply_certificates_section(&fields, &mut config)?,
+            "logging" => apply_logging_section(&fields, &mut config)?,
+            "resilience" => apply_resilience_section(&fields, &mut config)?,
+            _ => return Err(format!("unsupported runtime config section '{section}'")),
         }
     }
     Ok(config)
-}
-
-fn apply_root_section(
-    root: &BTreeMap<String, String>,
-    config: &mut RuntimeConfigFile,
-) -> Result<(), String> {
-    for (key, value) in root {
-        match key.as_str() {
-            "schema_version" => {
-                let version = parse_positive_usize(value, "schema_version")?;
-                if version > CURRENT_RUNTIME_CONFIG_SCHEMA_VERSION {
-                    return Err(format!(
-                        "unsupported runtime config schema_version '{version}'; current supported version is {}",
-                        CURRENT_RUNTIME_CONFIG_SCHEMA_VERSION
-                    ));
-                }
-                config.schema_version = version;
-                config.schema_version_explicit = true;
-            }
-            other => {
-                return Err(format!("unsupported runtime config key '{other}'"));
-            }
-        }
-    }
-    Ok(())
 }
 
 fn apply_certificates_section(
@@ -464,7 +404,12 @@ fn parse_sections(input: &str) -> Result<BTreeMap<String, BTreeMap<String, Strin
         }
         if line.starts_with('[') && line.ends_with(']') {
             current = line[1..line.len() - 1].trim().to_string();
-            sections.entry(current.clone()).or_default();
+            if sections.insert(current.clone(), BTreeMap::new()).is_some() {
+                return Err(format!(
+                    "invalid runtime config line {}: empty or repeated section header",
+                    line_no + 1
+                ));
+            }
             continue;
         }
         let Some((key, value)) = line.split_once('=') else {
@@ -480,10 +425,17 @@ fn parse_sections(input: &str) -> Result<BTreeMap<String, BTreeMap<String, Strin
                 line_no + 1
             ));
         }
-        sections
+        if sections
             .entry(current.clone())
             .or_default()
-            .insert(key.to_string(), value.trim().to_string());
+            .insert(key.to_string(), value.trim().to_string())
+            .is_some()
+        {
+            return Err(format!(
+                "invalid runtime config line {}: duplicate key '{key}'",
+                line_no + 1
+            ));
+        }
     }
     Ok(sections)
 }

@@ -1,72 +1,38 @@
 # Runtime Config Contract
 
-Use this page when you want the machine-facing contract candidate for the
-runtime config surface, not the full explanatory reference.
+This is the native `gewyvern` startup contract on the development branch.
+For every supported section and key, see the [runtime config reference](book/reference-runtime-config.md)
+and the [copyable example](fixtures/gewyvern.toml.example).
 
-This page answers:
+## File Selection
 
-- which inputs should tools depend on first
-- which compatibility behaviors still exist
-- what must stay true before the next tightening line
+1. When set, `GEWY_CONFIG_FILE` selects exactly one file. Empty, malformed,
+   missing, and unreadable overrides are errors. Unset it to use discovery.
+2. Otherwise load `gewyvern.toml` from the standard config root
+   (`GEWY_CONFIG_HOME` can override that root).
+3. If neither selects a file, use built-in defaults on a fresh install. If
+   only an old `~/.gewyvern/{config.toml,gewyvern.toml}` exists, stop and report
+   its path instead of silently ignoring or activating its policy.
 
-Use these nearby pages with it:
+Every selected file must declare `schema_version = 1` before the first
+section. Missing or unsupported versions, unknown keys or sections, duplicate
+keys, and empty or repeated section headers fail before runtime setup.
+CLI service options override config defaults. Remote socket input is opt-in
+and remains unverified, not authenticated.
 
-- [docs/book/reference-runtime-config.md](docs/book/reference-runtime-config.md)
-- [docs/machine-surface-freeze.md](docs/machine-surface-freeze.md)
-- [docs/book/reference-runtime-layout.md](docs/book/reference-runtime-layout.md)
+## Upgrading An Older Install
 
-## Preferred Contract
+| Old input | Replacement |
+| --- | --- |
+| Only a config under `~/.gewyvern/` | Preserve the original. Review a copy against the example, then put it at the standard path or point `GEWY_CONFIG_FILE` to the reviewed file. Startup no longer copies it for you. |
+| No version in an existing config | After reviewing the keys, add `schema_version = 1` at the top. Keep only one declaration of each key and section. |
+| `GEWY_CONFIG_FILE=""` to select defaults | Unset the variable. |
+| `--socket-trust trusted-local` or mode `local` | Omit the flag for the local default or use `--ingest-mode local-advisory`. |
+| `--socket-trust unsafe-remote`, `--allow-remote-socket`, or mode `remote` | Only if remote ingest is intended, use `--ingest-mode remote-advisory`. Use the full mode name in TOML too. |
 
-New tools should depend on these first:
-
-- config search order
-- `schema_version`
-- section names
-- supported keys inside each section
-- explicit override precedence
-- explicit legacy copy-forward behavior
-
-## Current Stable Reads
-
-Treat these as the current contract candidate:
-
-| Area | Preferred read | Current status |
-| --- | --- | --- |
-| file discovery | `GEWY_CONFIG_FILE` then standard root then legacy fallback | `blessed` |
-| top-level gate | `schema_version = 1` | `blessed` |
-| compatibility posture | missing schema means `legacy_unversioned` | `compat` |
-| section surface | `[runtime]`, `[external_engine]`, `[paths]`, `[certificates]`, `[logging]`, `[resilience]` | `blessed` |
-| rejection posture | unknown sections and unknown top-level keys reject | `blessed` |
-| migration posture | copy-forward from legacy config roots without overwrite | `blessed` |
-
-## Current Compatibility Carry-Over
-
-These behaviors still exist for compatibility and should not disappear
-casually:
-
-- unversioned config files still load
-- legacy `~/.gewyvern/config.toml` and `~/.gewyvern/gewyvern.toml` still
-  participate in fallback discovery
-- legacy certificate shelves may still be copied into standard roots when the
-  destination is missing
-
-New documentation should not present those as the preferred first path.
-
-## Freeze Gate
-
-Treat the runtime config surface as frozen enough for the next minor tightening
-step only when:
-
-1. the search order stays explicit
-2. the supported section/key list stays enumerated
-3. compatibility fallback stays documented where it still exists
-4. migration behavior remains conservative and non-destructive
-
-## Earliest Tightening Reading
-
-For the current planning posture:
-
-- `blessed` reads should remain dependable through the `0.18.x` line
-- `compat` behaviors should not tighten without an explicit release-line note
-- legacy unversioned acceptance should remain deliberate in `1.0.0`, not be
-  dropped by surprise
+Check a reviewed config with `gewyvern --list-protocols --json` before
+restarting the service. Startup validation failures exit with status 2;
+`--json` reports `runtime_config_load_failed` for configuration or `cli_invalid`
+for a rejected argument. No config, capture history, or credentials are
+deleted by this change. Additive migration of protocol, DSL, certificate,
+and certificate-state shelves is unchanged.

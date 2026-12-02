@@ -52,24 +52,10 @@ should treat as the primary contract is:
 - `--external-engine-worker <path>`
 - `--external-engine-python-bin <path>`
 
-Compatibility aliases such as:
-
-- `--socket-trust ...`
-- `--allow-remote-socket`
-
-still work, but they should be treated as transitional, not preferred.
-
-They are intentionally no longer part of the primary help/usage surface. New
-scripts and operators should start from the preferred generic flags above.
-
-The intended direction is:
-
-- keep the socket-ingest aliases as supported compatibility entrypoints
-- remove implementation-specific external-engine aliases before a deliberate
-  future surface break
-
-That preserves old ingest scripts without tying the public `gewyvern` surface
-to one specific external-engine implementation.
+Development builds no longer accept the old socket-ingest flags or abbreviated
+mode names. Update scripts and service arguments using the
+[operator migration table](runtime-config-contract.md#upgrading-an-older-install).
+This changes input parsing, not the exported ingest or trust fields.
 
 `--pid <n>` remains parser-visible for forward compatibility work, but it is not
 part of the current supported operator contract because live PID capture is not
