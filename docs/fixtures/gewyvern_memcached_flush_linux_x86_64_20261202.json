@@ -1,0 +1,342 @@
+{
+  "schema_version": 1,
+  "product": "gewyvern 2.7.0",
+  "release_artifact": false,
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "memcached_version": "1.6.45",
+  "image": "memcached@sha256:084fb554292d1447bc2c68b80c2331b98834514f56c866bc21a61be3c2ee376d",
+  "transport": "isolated IPv4 loopback, no published ports, plaintext classic binary",
+  "raw_campaign": "mc-flush-VH6t3hED/out",
+  "test": "memcached::production_cli_memcached",
+  "reports_per_trial": [
+    38,
+    38
+  ],
+  "binary_sha256": {
+    "gewyvern": "3b4aa09e2f7947dbe090b046627f718dc61c9975dc52744f3f3ec188ebfdd3b0",
+    "test": "8977111ff030f158334fee08b98062c4422363c3a2a9fa4090bbcc4cebc88fe7"
+  },
+  "client_oracle": {
+    "requests_per_real_case": 20,
+    "clock_from_delayed_request_send": {
+      "timed-1": {
+        "flush": {
+          "delay_seconds": 5,
+          "first_post_flush_read_ms": 6000,
+          "last_pre_flush_read_ms": 2000
+        },
+        "flushq": {
+          "delay_seconds": 5,
+          "first_post_flush_read_ms": 6000,
+          "last_pre_flush_read_ms": 2000
+        }
+      },
+      "timed-2": {
+        "flush": {
+          "delay_seconds": 5,
+          "first_post_flush_read_ms": 6000,
+          "last_pre_flush_read_ms": 2000
+        },
+        "flushq": {
+          "delay_seconds": 5,
+          "first_post_flush_read_ms": 6000,
+          "last_pre_flush_read_ms": 2000
+        }
+      }
+    },
+    "checks": [
+      "Two non-expiring items hit before an immediate flush and missed on the next reads without sleeping after the fence.",
+      "For each five-second delayed flush, a pre-existing item and an item written during the delay both hit before the cutoff. Both missed after it; a fresh binary value then round-tripped on the same connection.",
+      "Every reply opcode, status and opaque ID was checked, including the two NOOP fences. The FLUSH socket had 20 replies, the otherwise identical FLUSHQ socket had 18; neither quiet success had a reply. Timing and cache invalidation are client evidence, not fields exported by capture-memcached."
+    ]
+  },
+  "cases": [
+    {
+      "case": "flush",
+      "peer": "memcached",
+      "incomplete": false,
+      "outcome": "framed",
+      "events": [
+        {
+          "operation": "set",
+          "result": "stored",
+          "status": 0
+        },
+        {
+          "operation": "set",
+          "result": "stored",
+          "status": 0
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 3
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 5
+        },
+        {
+          "operation": "flush",
+          "result": "ok",
+          "status": 0
+        },
+        {
+          "operation": "noop",
+          "result": "ok",
+          "status": 0
+        },
+        {
+          "operation": "get",
+          "result": "miss",
+          "status": 1
+        },
+        {
+          "operation": "get",
+          "result": "miss",
+          "status": 1
+        },
+        {
+          "operation": "set",
+          "result": "stored",
+          "status": 0
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 6
+        },
+        {
+          "operation": "flush",
+          "result": "ok",
+          "status": 0
+        },
+        {
+          "operation": "noop",
+          "result": "ok",
+          "status": 0
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 6
+        },
+        {
+          "operation": "set",
+          "result": "stored",
+          "status": 0
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 6
+        },
+        {
+          "operation": "get",
+          "result": "miss",
+          "status": 1
+        },
+        {
+          "operation": "get",
+          "result": "miss",
+          "status": 1
+        },
+        {
+          "operation": "set",
+          "result": "stored",
+          "status": 0
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 7
+        },
+        {
+          "operation": "noop",
+          "result": "ok",
+          "status": 0
+        }
+      ],
+      "counters": {
+        "admission_failures": 0,
+        "invalid_packets": 0,
+        "missing_cookie": 0,
+        "unanchored_payload_packets": 0
+      },
+      "cli_exit_code": 0,
+      "raw_sha256": {
+        "timed-1": "bb76c5f1fb497e2d2b48c3a6ea0dee6b1852f5bf989029ef212d58a46e9b42ec",
+        "timed-2": "0e96acdb1c55401f90c1ec0527bdc71c214288111a453c6dd2ed364ce6c55af5"
+      }
+    },
+    {
+      "case": "flushq",
+      "peer": "memcached",
+      "incomplete": false,
+      "outcome": "framed",
+      "events": [
+        {
+          "operation": "set",
+          "result": "stored",
+          "status": 0
+        },
+        {
+          "operation": "set",
+          "result": "stored",
+          "status": 0
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 3
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 5
+        },
+        {
+          "operation": "noop",
+          "result": "ok",
+          "status": 0
+        },
+        {
+          "operation": "get",
+          "result": "miss",
+          "status": 1
+        },
+        {
+          "operation": "get",
+          "result": "miss",
+          "status": 1
+        },
+        {
+          "operation": "set",
+          "result": "stored",
+          "status": 0
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 6
+        },
+        {
+          "operation": "noop",
+          "result": "ok",
+          "status": 0
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 6
+        },
+        {
+          "operation": "set",
+          "result": "stored",
+          "status": 0
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 6
+        },
+        {
+          "operation": "get",
+          "result": "miss",
+          "status": 1
+        },
+        {
+          "operation": "get",
+          "result": "miss",
+          "status": 1
+        },
+        {
+          "operation": "set",
+          "result": "stored",
+          "status": 0
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 7
+        },
+        {
+          "operation": "noop",
+          "result": "ok",
+          "status": 0
+        }
+      ],
+      "counters": {
+        "admission_failures": 0,
+        "invalid_packets": 0,
+        "missing_cookie": 0,
+        "unanchored_payload_packets": 0
+      },
+      "cli_exit_code": 0,
+      "raw_sha256": {
+        "timed-1": "4ff5aed2ccb58502122eadf1e4fa463a49504aedb0b87d7f8cbee835bc56aad6",
+        "timed-2": "1e7dd4b5e0f794f994de744a1b1920265cee965ec8e95d14f6de1a874d0f37f2"
+      }
+    },
+    {
+      "case": "control-flushq-error-split",
+      "peer": "controlled",
+      "incomplete": false,
+      "outcome": "framed",
+      "events": [
+        {
+          "operation": "flushq",
+          "result": "error",
+          "status": 32
+        },
+        {
+          "operation": "noop",
+          "result": "ok",
+          "status": 0
+        }
+      ],
+      "counters": {
+        "admission_failures": 0,
+        "invalid_packets": 0,
+        "missing_cookie": 0,
+        "unanchored_payload_packets": 0
+      },
+      "cli_exit_code": 0,
+      "raw_sha256": {
+        "timed-1": "cfc97f828baec64db37333c0ddd456b22c431d84686be33cbe80c06b6f3485b4",
+        "timed-2": "0e22a21fb89552b3e8d150645b85408c37a0e3f941be809ec80ab87993647f11"
+      }
+    },
+    {
+      "case": "control-flush-body",
+      "peer": "controlled",
+      "incomplete": true,
+      "outcome": "malformed_frame",
+      "events": [],
+      "counters": {
+        "admission_failures": 0,
+        "invalid_packets": 0,
+        "missing_cookie": 0,
+        "unanchored_payload_packets": 0
+      },
+      "cli_exit_code": 3,
+      "raw_sha256": {
+        "timed-1": "755cfb9e6823fd6d7a38b26372c607fb4dcec4c0d67fbacdd33ffe8e8413481d",
+        "timed-2": "ca74bf284191f7e2f03e612f0ed0c0cbe64ca4e80de0abfb4eacda27851db204"
+      }
+    }
+  ]
+}

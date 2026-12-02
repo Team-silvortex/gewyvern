@@ -1,4 +1,7 @@
 /* The including protocol parser supplies step() and its flow layout. */
+#ifndef STREAM_REPLY_COUNT
+#define STREAM_REPLY_COUNT(r) ((r)->count)
+#endif
 struct counts { __u64 no_origin, no_cookie, capacity, invalid; };
 _Static_assert(sizeof(struct counts) == 32, "TCP counters ABI");
 struct {
@@ -54,11 +57,11 @@ int STREAM_INGRESS(struct __sk_buff *ctx) {
         if (r->closed || r->next != seq || (flags & 0x26) || !(flags & 0x10)) r->fault = SEQUENCE;
         else if (len) {
             struct cursor c = {.skb = ctx, .r = r, .at = header, .end = total};
-            __u32 before = r->count;
+            __u32 before = STREAM_REPLY_COUNT(r);
             bpf_loop(512, step, &c, 0);
             if (!r->fault && c.at != total) r->fault = BUDGET;
             r->segments++;
-            __u32 batch = r->count - before;
+            __u32 batch = STREAM_REPLY_COUNT(r) - before;
             if (batch > r->max_batch) r->max_batch = batch;
             r->next += len;
         }

@@ -120,6 +120,17 @@ miss); after the new deadline all three renewed items must miss while a
 non-expiring item still hits. Follow a batch of silent GATQ misses with a
 GATQ hit and NOOP on the same socket. Use client reads, not capture statuses,
 as proof of expiry.
+For FLUSH and FLUSHQ, use only a newly created private Memcached instance.
+Seed non-expiring keys; confirm they hit before an immediate flush and miss
+on the next reads. For delayed flush, read an existing key and write/read a
+second one during the delay; both must miss afterwards, while a newly written
+value still hits. Fence both commands with NOOP on the same socket and compare
+the ordered replies by opaque ID. A silent flush is never an inferred event.
+For VERSION and STAT, pipeline an empty series, default stats and settings on
+a fresh private daemon. Count each named frame and verify each empty terminator
+and opaque ID on the client; compare only the counts with the observer. Follow
+with VERSION, a rejected STAT and ordinary replies on the same socket. Check
+that missing terminators and mismatched IDs never produce successful summaries.
 
 33. Run the [MySQL classic observer](live-mysql.md) with a private MySQL 8
 instance. Require the same errno/SQLSTATE pair in both login and command

@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-02",
+  "product": "Leserpent desktop",
+  "version": "2.7.0",
+  "build": "lan-arm64-20261202.017ae2626413",
+  "host": {
+    "os": "macOS 27.0.1",
+    "os_build": "26A434",
+    "arch": "arm64"
+  },
+  "source": {
+    "gewyvern_base_commit": "de5f05a3ae6d5a1844a8f355041131b97f88f4dc",
+    "uncommitted_desktop_patch": "desktop-source.patch",
+    "patch_sha256": "60577e45087928321e978831ced03f5cf34b98d95a08d37c84b9db7cc9d8fbb4"
+  },
+  "artifact": {
+    "name": "Leserpent-2.7.0-lan-osx-arm64.zip",
+    "sha256": "7bb6bef95fca829c1b7ba264840ffbe864bacb4d88cb4b0adb3ccab5b75e081d",
+    "executable_sha256": "017ae2626413d4e13c682627d546892a32adb8aa852ecd36a3bdea118d8a9f2f",
+    "signing": "ad hoc, codesign --verify --deep --strict passed; not notarized"
+  },
+  "issuer": "https://id.silvortex.test:3443",
+  "callback": "http://127.0.0.1:43817/oidc/callback",
+  "public_ca_der_sha256": "3d3d723226ba922249dfdf2b9d04a7b0eeb08861fa5221266f14ed3be0ca935e",
+  "mac_configuration": {
+    "hosts": "single id.silvortex.test mapping to 192.168.1.50; LAN interface en0",
+    "trust": "user login keychain; SSL for id.silvortex.test only, unchanged scope",
+    "global_ssl_trust_added": false
+  },
+  "verified": {
+    "live": "Packaged NativeAOT HTTP client: default hostname resolution, TLS, OIDC discovery, same-origin JWKS and import of a public RS256 key. No real ID token requested.",
+    "browser": "Default Google Chrome binary, clean temporary profile/headless: ERR_CERT_AUTHORITY_INVALID. Apple Foundation/ATS succeeded with the same hostname. No warning bypass used.",
+    "callback": "Real fixed IPv4 listener, concurrent bind refused, cancellation released socket, immediate rebind succeeded. Live browser authorization callback not exercised.",
+    "registration": "Packaged client matched the platform-supplied public policy.",
+    "synthetic": "Real macOS login Keychain, fresh app processes and simulated provider. Signed refresh without nonce restored the same issuer/sub; rotated credential persisted. Offline local logout cleared before revocation. Lost response, invalid_grant, subject change, local session cutoff and subsequent empty restarts passed.",
+    "offline_core": "Packaged Hub topology/layout fixture, live private Local Orchestra startup and saved-daemon fixture passed. No real saved remote credentials used."
+  },
+  "status": "blocked_for_real_interactive_acceptance",
+  "remaining": [
+    "Default browser must validate HTTPS without broadening this Mac's trust or bypassing certificate errors.",
+    "Platform must arrange the dedicated test account, secure MFA channel, integration owner and window. Do not put credentials in the handoff.",
+    "Then run signed-out Hub -> browser MFA -> quit/relaunch same account -> local logout -> quit/relaunch signed out; also confirm real revocation, disablement and session expiry."
+  ]
+}

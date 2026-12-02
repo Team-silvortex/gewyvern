@@ -15,11 +15,22 @@ If testing inside a network namespace, the actual traffic must be between
 loopback peers there; a Docker published port is not equivalent.
 
 **Interpretation.** Each event is one complete *response*, not an inferred
-request. GET success requires the four-byte flags prefix: an empty hit has
+request. For STAT, that response is a series rather than a single frame.
+GET success requires the four-byte flags prefix: an empty hit has
 `result: "hit", value_bytes: 0`, while an explicit key-not-found GET response
 is a miss with no value length. A quiet GET that sends no response contributes
 **no event**. A NOOP is just a reply, not a count of intervening silent
 requests. Numeric server status is preserved even for unrecognized errors.
+
+VERSION success is `ok`; the version string is skipped. STAT emits one
+`{"operation":"stat","status":0,"result":"complete","entries":N}` only after
+the empty success terminator. A named stat with an empty value counts as one
+entry; a terminator alone counts as zero. No stat names, values, query names
+or opaque IDs are exported. Only for this series does the parser compare the
+opaque IDs on successive replies. Another opcode or ID before termination
+is not guessed to be a new group. A nonzero STAT status is an error response,
+not a completed series. The wire format is described in the
+[Memcached binary STAT reference](https://docs.memcached.org/protocols/binary/#stat).
 
 GETK and GETKQ hits include `key_bytes` (1..250) and `value_bytes` (possibly
 zero). These are byte counts, excluding the four flag bytes; the observer skips
@@ -35,6 +46,13 @@ GAT and GATQ hits are reported like GET hits, including `value_bytes: 0` for
 an empty item. An explicit key-not-found read reply is a `miss`; a suppressed
 GATQ miss is not an event. The expiry is in the **request**, not the reply:
 the observer does not know the old or new TTL.
+
+FLUSH and FLUSHQ are cache-wide operations. The observer only watches replies;
+it never sends a flush. An empty success frame is `ok`, not proof of cache
+invalidation: the reply does not carry the requested delay, an effective time
+or an item count. A successful FLUSHQ normally sends no reply and produces no
+event. An actual error reply keeps its opcode and numeric status. Verify the
+effect with client reads only on a disposable, isolated cache.
 
 INCREMENT and DECREMENT success appears as `ok`, including when a missing
 counter was initialized or a decrement reached zero. Only the eight-byte
@@ -59,14 +77,18 @@ defines the header and quiet commands; this observer is not for text or meta pro
 
 **Limits.** GET, GETQ, GETK, GETKQ, SET, ADD, REPLACE, DELETE, INCREMENT, DECREMENT,
 SETQ, ADDQ, REPLACEQ, DELETEQ, INCREMENTQ, DECREMENTQ, APPEND, PREPEND,
-APPENDQ, PREPENDQ, TOUCH, GAT, GATQ and NOOP
+APPENDQ, PREPENDQ, TOUCH, GAT, GATQ, FLUSH, FLUSHQ, VERSION, STAT and NOOP
 responses only. Requires a new SYN-ACK-anchored socket and contiguous TCP
-data on direct unfragmented IPv4 loopback. Per run: 64 sockets, 32 replies
-per socket; 16 MiB per response body and 512 parser steps per observed
-payload segment. Bodies are skipped by declared length. Unsupported opcodes,
+data on direct unfragmented IPv4 loopback. Per run: 64 sockets, 32 events
+per socket, up to 4096 named entries per STAT series; 16 MiB per frame body
+and 512 parser steps per observed payload segment. Bodies are skipped by
+declared length. Unsupported opcodes,
 invalid shapes, partial frames, discontinuities and overflows withhold the
-affected socket's events and return exit 3. Pre-attachment data increments
-the unanchored counter. Exit 0 indicates complete observed framing, not that
+affected socket's events and return exit 3. An unterminated STAT series is
+partial even when its last entry was a complete frame. The per-segment
+reply maximum counts individual wire frames, not summarized events.
+Pre-attachment data increments the unanchored counter. Exit 0 indicates
+complete observed framing, not that
 every cache operation succeeded. No TLS, UDP, general TCP reassembly,
 request correlation, installed-service integration or export/replay.
 
@@ -101,3 +123,13 @@ The [expiry trials](fixtures/gewyvern_memcached_touch_linux_x86_64_20261202.json
 record independent GETs after both deadlines and compare the client's 60
 requests with the 20 real replies. The other four new cases are controlled
 peers, not real-server expiry evidence.
+The [flush trials](fixtures/gewyvern_memcached_flush_linux_x86_64_20261202.json)
+compare immediate invalidation with reads at two and six seconds around a
+five-second delay. The client verified both effects for each opcode; the
+observer saw 20 replies for FLUSH and 18 for FLUSHQ on otherwise identical
+20-request sequences.
+The [STAT and VERSION trials](fixtures/gewyvern_memcached_stat_linux_x86_64_20261202.json)
+verified 0, 93 and 79 named frames against three independent terminators and
+the following replies on one socket. These counts describe the pinned fixture,
+not a required number of statistics. VERSION was unsupported in older trials;
+the current unsupported-opcode control uses VERBOSITY instead.

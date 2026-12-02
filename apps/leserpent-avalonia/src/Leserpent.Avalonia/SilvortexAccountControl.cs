@@ -169,6 +169,11 @@ internal sealed class SilvortexAccountControl : Border, IDisposable
 
     private void OnAction(object? sender, Avalonia.Interactivity.RoutedEventArgs eventArgs)
     {
+        if (session.Snapshot.Status == SilvortexAccountStatus.AwaitingCallback)
+        {
+            session.CancelSignIn();
+            return;
+        }
         _ = session.Snapshot.IsSignedIn
             ? session.SignOutAsync()
             : session.SignInAsync();
@@ -237,7 +242,9 @@ internal sealed class SilvortexAccountControl : Border, IDisposable
             SilvortexAccountPhase.Error => Text("action.error"),
             _ => Text("action.signed_out"),
         };
-        actionButton.IsEnabled = value.Phase is
+        var cancellable = value.Status == SilvortexAccountStatus.AwaitingCallback;
+        if (cancellable) actionButton.Content = DesktopConnectionCatalogs.Resolve(localization, "cancel");
+        actionButton.IsEnabled = cancellable || value.Phase is
             SilvortexAccountPhase.SignedOut
             or SilvortexAccountPhase.SignedIn
             or SilvortexAccountPhase.Error;
@@ -249,7 +256,7 @@ internal sealed class SilvortexAccountControl : Border, IDisposable
             : Brushes.Black;
         AutomationProperties.SetName(
             actionButton,
-            value.IsSignedIn
+            cancellable ? actionButton.Content?.ToString() : value.IsSignedIn
                 ? Text("a11y.sign_out")
                 : Text("a11y.sign_in"));
         AutomationProperties.SetName(

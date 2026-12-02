@@ -1,9 +1,13 @@
 use super::*;
 
+#[path = "memcached_flush.rs"]
+pub(super) mod flush;
 #[path = "memcached_keyed_get.rs"]
 pub(super) mod keyed_get;
 #[path = "memcached_quiet_concat.rs"]
 mod quiet_concat;
+#[path = "memcached_stat.rs"]
+pub(super) mod stat;
 #[path = "memcached_touch.rs"]
 pub(super) mod touch;
 
@@ -78,12 +82,14 @@ pub(super) fn noop(s: &mut TcpStream) {
 }
 pub(super) fn traffic(s: &mut TcpStream, case: &str) {
     match case {
+        "stat-series" => stat::traffic(s),
         "counters" => counters(s),
         "quiet-counters" => quiet_counters(s),
         "quiet-mutations" => quiet_mutations(s),
         "quiet-concat" => quiet_concat::traffic(s),
         "keyed-get" => keyed_get::traffic(s),
         "touch-expiry" => touch::traffic(s),
+        "flush" | "flushq" => flush::traffic(s, case == "flushq"),
         "mixed" => {
             let mut decoy = [0u8; 28];
             decoy[..2].copy_from_slice(&[0x81, 0]);

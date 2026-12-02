@@ -50,6 +50,7 @@ internal sealed record SilvortexAccountSnapshot(
     string? StatusDetail = null)
 {
     public bool IsSignedIn => Phase == SilvortexAccountPhase.SignedIn;
+    internal (string Issuer, string Subject)? AccountKey { get; init; }
 }
 
 internal sealed record SilvortexAccountOptions(
@@ -142,7 +143,7 @@ internal sealed record SilvortexAccountOptions(
         string.IsNullOrEmpty(configured) ? ReviewedClientId : configured;
 }
 
-internal sealed class SilvortexAccountSession : IDisposable
+internal sealed partial class SilvortexAccountSession : IDisposable
 {
     internal const string CredentialService = "org.gewyvern.leserpent.silvortex";
     private const int MaxJsonBytes = 64 * 1024;
@@ -159,6 +160,7 @@ internal sealed class SilvortexAccountSession : IDisposable
     private OidcMetadata? metadata;
     private Task? restoreTask;
     private string? accessToken;
+    private CancellationTokenSource? pendingSignIn;
     private int disposeState;
 
     private SilvortexAccountSnapshot snapshot;
@@ -177,16 +179,21 @@ internal sealed class SilvortexAccountSession : IDisposable
             Status: initialStatus,
             StatusDetail: initialStatusDetail);
         ValidateSnapshot(snapshot);
-        http = handler is null
-            ? new HttpClient(new SocketsHttpHandler
+        if (handler is null)
+        {
+            var sockets = new SocketsHttpHandler
             {
                 AllowAutoRedirect = false,
                 AutomaticDecompression = DecompressionMethods.Brotli
                     | DecompressionMethods.Deflate
                     | DecompressionMethods.GZip,
                 ConnectTimeout = RequestTimeout,
-            }, disposeHandler: true)
-            : new HttpClient(handler, disposeHandler: true);
+            };
+            if (OperatingSystem.IsMacOS() && options?.Issuer.Scheme == Uri.UriSchemeHttps)
+                MacAccountTls.Apply(sockets, options.Issuer.IdnHost);
+            handler = sockets;
+        }
+        http = new HttpClient(handler, disposeHandler: true);
         http.Timeout = RequestTimeout;
         http.DefaultRequestHeaders.UserAgent.ParseAdd("Leserpent-Desktop/1.0");
     }
@@ -247,13 +254,15 @@ internal sealed class SilvortexAccountSession : IDisposable
         {
             return;
         }
+        using var interactive = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        pendingSignIn = interactive;
         try
         {
             SetSnapshot(new SilvortexAccountSnapshot(
                 SilvortexAccountPhase.Working,
                 "Opening the secure Team Silvortex sign-in page...",
                 Status: SilvortexAccountStatus.OpeningBrowser));
-            var discovered = await DiscoverAsync(lifetime.Token);
+            var discovered = await DiscoverAsync(interactive.Token);
             var transaction = AuthorizationTransaction.Create();
             using var callback = new LoopbackCallbackServer(options);
             callback.Start();
@@ -263,12 +272,16 @@ internal sealed class SilvortexAccountSession : IDisposable
                 SilvortexAccountPhase.Working,
                 "Complete sign-in in your browser. Leserpent is waiting for the local callback.",
                 Status: SilvortexAccountStatus.AwaitingCallback));
-            var code = await callback.ReceiveCodeAsync(transaction.State, lifetime.Token);
-            var tokens = await ExchangeCodeAsync(discovered, transaction, code, lifetime.Token);
-            await AcceptTokensAsync(discovered, tokens, transaction.Nonce, lifetime.Token);
+            var code = await callback.ReceiveCodeAsync(transaction.State, interactive.Token);
+            callback.Dispose();
+            using var lease = OpenAccountLease(options);
+            var tokens = await ExchangeCodeAsync(discovered, transaction, code, interactive.Token);
+            await AcceptTokensAsync(discovered, tokens, transaction.Nonce, null, interactive.Token);
         }
-        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
+        catch (OperationCanceledException error) when (interactive.IsCancellationRequested || error is BrowserCancelledException)
         {
+            SetSnapshot(new(SilvortexAccountPhase.SignedOut, "Sign-in cancelled.",
+                Status: SilvortexAccountStatus.SignInRequired));
         }
         catch (Exception error) when (IsExpectedFailure(error))
         {
@@ -281,9 +294,11 @@ internal sealed class SilvortexAccountSession : IDisposable
         }
         finally
         {
+            pendingSignIn = null;
             operationGate.Release();
         }
     }
+    public void CancelSignIn() => pendingSignIn?.Cancel();
 
     public async Task SignOutAsync()
     {
@@ -292,28 +307,35 @@ internal sealed class SilvortexAccountSession : IDisposable
         {
             return;
         }
+        var holdGate = true;
         try
         {
             SetSnapshot(new SilvortexAccountSnapshot(
                 SilvortexAccountPhase.Working,
                 "Signing out of Leserpent...",
                 Status: SilvortexAccountStatus.SigningOut));
-            var refreshToken = LoadRefreshToken(options);
-            if (metadata is not null)
-            {
-                AccessTokenRevocationAttempted = accessToken is not null;
-                await TryRevokeAsync(metadata, accessToken, "access_token", lifetime.Token);
-                RefreshTokenRevocationAttempted = refreshToken is not null;
-                await TryRevokeAsync(metadata, refreshToken, "refresh_token", lifetime.Token);
-            }
+            var priorAccess = accessToken;
             accessToken = null;
-            PlatformCredentialVault.Delete(
-                CredentialService,
-                options.CredentialAccount);
+            string? refreshToken;
+            using (var lease = OpenAccountLease(options))
+            {
+                try { refreshToken = ReadSession(options)?.Token; }
+                finally { DeleteStoredRefreshToken(options); }
+            }
             SetSnapshot(new SilvortexAccountSnapshot(
                 SilvortexAccountPhase.SignedOut,
                 "Signed out locally. Daemon connections and offline control remain available.",
                 Status: SilvortexAccountStatus.SignedOut));
+            if (metadata is not null)
+            {
+                var target = metadata;
+                operationGate.Release();
+                holdGate = false;
+                RefreshTokenRevocationAttempted = refreshToken is not null;
+                await TryRevokeAsync(target, refreshToken, "refresh_token", lifetime.Token);
+                AccessTokenRevocationAttempted = priorAccess is not null;
+                await TryRevokeAsync(target, priorAccess, "access_token", lifetime.Token);
+            }
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
         {
@@ -329,7 +351,7 @@ internal sealed class SilvortexAccountSession : IDisposable
         }
         finally
         {
-            operationGate.Release();
+            if (holdGate) operationGate.Release();
         }
     }
 
@@ -390,6 +412,7 @@ internal sealed class SilvortexAccountSession : IDisposable
             || !authorizationFields.TryGetValue("scope", out var scope)
             || scope != SilvortexAccountOptions.ReviewedScopes
             || authorizationFields.ContainsKey("client_secret")
+            || authorizationFields.ContainsKey("acr_values")
             || options.RedirectUri.AbsolutePath != SilvortexAccountOptions.CallbackPath
             || options.ClientId != SilvortexAccountOptions.ReviewedClientId
             || SilvortexAccountOptions.ResolveClientId(null)
@@ -450,7 +473,7 @@ internal sealed class SilvortexAccountSession : IDisposable
     }
 
     internal static bool HasStoredRefreshToken(SilvortexAccountOptions configured) =>
-        LoadRefreshToken(configured) is not null;
+        PlatformCredentialVault.Load(CredentialService, configured.CredentialAccount) is not null;
 
     internal static byte[] StoredRefreshTokenDigest(SilvortexAccountOptions configured)
     {
@@ -483,7 +506,7 @@ internal sealed class SilvortexAccountSession : IDisposable
         }
     }
 
-    private async Task RestoreAsync()
+    private async Task RestoreAsync(SilvortexAccountSnapshot? expiring = null)
     {
         if (options is null)
         {
@@ -494,9 +517,13 @@ internal sealed class SilvortexAccountSession : IDisposable
         {
             await operationGate.WaitAsync(lifetime.Token);
             entered = true;
-            var refreshToken = LoadRefreshToken(options);
-            if (refreshToken is null)
+            if (expiring is not null && !ReferenceEquals(snapshot, expiring)) return;
+            accessToken = null;
+            using var lease = OpenAccountLease(options);
+            var saved = ReadSession(options);
+            if (saved is null || saved.Until <= DateTimeOffset.UtcNow.ToUnixTimeSeconds())
             {
+                DeleteStoredRefreshToken(options);
                 SetSnapshot(new SilvortexAccountSnapshot(
                     SilvortexAccountPhase.SignedOut,
                     "Sign in to connect this desktop client to your Team Silvortex account.",
@@ -508,8 +535,21 @@ internal sealed class SilvortexAccountSession : IDisposable
                 "Restoring the protected Team Silvortex session...",
                 Status: SilvortexAccountStatus.Restoring));
             var discovered = await DiscoverAsync(lifetime.Token);
-            var tokens = await RefreshAsync(discovered, refreshToken, lifetime.Token);
-            await AcceptTokensAsync(discovered, tokens, null, lifetime.Token);
+            // Durable before dispatch: even a crash between server rotation and local
+            // persistence must never let a later process replay the spent credential.
+            PlatformCredentialVault.Store(CredentialService, options.CredentialAccount, RotationPending);
+            try
+            {
+                var tokens = await RefreshAsync(discovered, saved.Token, lifetime.Token);
+                if (FixedTimeEquals(tokens.RefreshToken, saved.Token))
+                    throw new InvalidDataException("Refresh did not rotate the credential.");
+                await AcceptTokensAsync(discovered, tokens, null, saved, lifetime.Token);
+            }
+            catch
+            {
+                DeleteStoredRefreshToken(options);
+                throw;
+            }
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
         {
@@ -566,7 +606,8 @@ internal sealed class SilvortexAccountSession : IDisposable
         using var document = await ReadJsonAsync(response, cancellationToken);
         RequireUniqueObject(document.RootElement, "OIDC discovery");
         var issuer = RequiredUri(document.RootElement, "issuer");
-        if (issuer != configured.Issuer)
+        if (issuer != configured.Issuer || RequiredString(document.RootElement, "issuer", 2048)
+            != configured.Issuer.AbsoluteUri.TrimEnd('/'))
         {
             throw new InvalidDataException("OIDC discovery issuer does not match the configured issuer.");
         }
@@ -658,8 +699,7 @@ internal sealed class SilvortexAccountSession : IDisposable
         RequireUniqueObject(document.RootElement, "OIDC token response");
         if (!response.IsSuccessStatusCode)
         {
-            var code = OptionalString(document.RootElement, "error", 64) ?? "token_request_rejected";
-            throw new InvalidDataException($"Team Silvortex rejected the token request ({code}).");
+            throw new InvalidDataException("Team Silvortex rejected the token request. Sign in again.");
         }
         var tokenType = RequiredString(document.RootElement, "token_type", 32);
         if (!string.Equals(tokenType, "Bearer", StringComparison.Ordinal))
@@ -676,6 +716,7 @@ internal sealed class SilvortexAccountSession : IDisposable
         OidcMetadata discovered,
         TokenSet tokens,
         string? expectedNonce,
+        SavedSession? previous,
         CancellationToken cancellationToken)
     {
         var identity = await VerifyIdTokenAsync(
@@ -687,22 +728,27 @@ internal sealed class SilvortexAccountSession : IDisposable
             discovered.UserInfoEndpoint,
             tokens.AccessToken,
             cancellationToken);
-        if (!FixedTimeEquals(identity.Subject, profile.Subject))
+        if (!FixedTimeEquals(identity.Subject, profile.Subject)
+            || previous is not null && !FixedTimeEquals(identity.Subject, previous.Subject))
         {
             throw new InvalidDataException("OIDC UserInfo subject does not match the ID token.");
         }
-        PlatformCredentialVault.Store(
-            CredentialService,
-            options!.CredentialAccount,
-            tokens.RefreshToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        var until = previous?.Until ?? identity.IssuedAt + 12 * 3600;
+        if (until <= DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+            throw new InvalidDataException("The original login session has expired.");
+        SaveSession(options!, new(identity.Subject, until, tokens.RefreshToken));
         accessToken = tokens.AccessToken;
-        SetSnapshot(new SilvortexAccountSnapshot(
+        var authenticated = new SilvortexAccountSnapshot(
             SilvortexAccountPhase.SignedIn,
             "Authenticated with MFA. Daemon credentials remain independently scoped.",
             profile.Subject,
             profile.DisplayName,
             profile.Email,
-            SilvortexAccountStatus.Authenticated));
+            SilvortexAccountStatus.Authenticated)
+            { AccountKey = (discovered.Issuer.AbsoluteUri.TrimEnd('/'), identity.Subject) };
+        SetSnapshot(authenticated);
+        _ = RenewAtExpiryAsync(authenticated, Math.Min(until, identity.ExpiresAt));
     }
 
     private async Task<VerifiedIdentity> VerifyIdTokenAsync(
@@ -747,7 +793,7 @@ internal sealed class SilvortexAccountSession : IDisposable
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var issuedAt = RequiredInt64(claims.RootElement, "iat");
         var expiresAt = RequiredInt64(claims.RootElement, "exp");
-        if (issuedAt > now + 60 || expiresAt <= now - 60 || expiresAt - issuedAt != 15 * 60)
+        if (issuedAt < 0 || issuedAt > now + 60 || expiresAt <= now || expiresAt != issuedAt + 900)
         {
             throw new InvalidDataException("OIDC ID token lifetime is invalid.");
         }
@@ -756,7 +802,7 @@ internal sealed class SilvortexAccountSession : IDisposable
         {
             throw new InvalidDataException("OIDC session does not carry the required MFA assurance.");
         }
-        return new VerifiedIdentity(subject);
+        return new VerifiedIdentity(subject, issuedAt, expiresAt);
     }
 
     private async Task<RSA> LoadSigningKeyAsync(
@@ -936,18 +982,7 @@ internal sealed class SilvortexAccountSession : IDisposable
         }
     }
 
-    private static string? LoadRefreshToken(SilvortexAccountOptions configured)
-    {
-        var token = PlatformCredentialVault.Load(
-            CredentialService,
-            configured.CredentialAccount);
-        if (token is not null
-            && (token.Length is < 32 or > 512 || token.Any(char.IsWhiteSpace)))
-        {
-            throw new InvalidDataException("The stored Team Silvortex refresh token is invalid.");
-        }
-        return token;
-    }
+    private static string? LoadRefreshToken(SilvortexAccountOptions configured) => ReadSession(configured)?.Token;
 
     private async Task<JsonDocument> ReadJsonAsync(
         HttpResponseMessage response,
@@ -1477,8 +1512,9 @@ internal sealed class SilvortexAccountSession : IDisposable
     }
 
     private sealed record TokenSet(string AccessToken, string IdToken, string RefreshToken);
-    private sealed record VerifiedIdentity(string Subject);
+    private sealed record VerifiedIdentity(string Subject, long IssuedAt, long ExpiresAt);
     private sealed record AccountProfile(string Subject, string? DisplayName, string? Email);
+    private sealed class BrowserCancelledException : OperationCanceledException { }
 
     private sealed class FixtureOidcHandler(string jwks) : HttpMessageHandler
     {
@@ -1518,7 +1554,12 @@ internal sealed class SilvortexAccountSession : IDisposable
         public void Start()
         {
             listener.Server.ExclusiveAddressUse = true;
-            listener.Start(1);
+            try { listener.Start(1); }
+            catch (SocketException e) when (e.SocketErrorCode == SocketError.AddressAlreadyInUse)
+            {
+                listener.Stop();
+                throw new InvalidOperationException($"Sign-in callback port {options.CallbackPort} is in use. No alternative port was opened.", e);
+            }
             started = true;
         }
 
@@ -1551,9 +1592,11 @@ internal sealed class SilvortexAccountSession : IDisposable
                     }
                     if (values.TryGetValue("error", out var error))
                     {
+                        if (values.ContainsKey("code")) throw new InvalidDataException("Conflicting callback parameters.");
                         await RespondAsync(client, false, timeout.Token);
+                        if (error == "access_denied") throw new BrowserCancelledException();
                         throw new InvalidOperationException(
-                            $"Team Silvortex denied authorization ({BoundedCode(error)}).");
+                            "Team Silvortex denied authorization.");
                     }
                     if (!values.TryGetValue("code", out var code)
                         || code.Length is < 16 or > 512
@@ -1581,6 +1624,7 @@ internal sealed class SilvortexAccountSession : IDisposable
             if (started)
             {
                 listener.Stop();
+                started = false;
             }
         }
 

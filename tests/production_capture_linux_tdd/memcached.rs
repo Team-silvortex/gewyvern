@@ -87,6 +87,7 @@ fn isolated() {
     )));
     fs::create_dir(&scope.0).unwrap();
     for case in [
+        "stat-series",
         "mixed",
         "counters",
         "quiet-counters",
@@ -107,6 +108,15 @@ fn isolated() {
         "limit32",
         "overflow33",
         "version",
+        "control-unsupported",
+        "control-stat-split",
+        "control-stat-wrong-id",
+        "control-stat-wrong-id-split",
+        "control-stat-interrupted",
+        "control-stat-no-end",
+        "control-stat-bad-end",
+        "control-stat-limit",
+        "control-stat-at-limit",
         "preexisting",
         "control-split",
         "control-header",
@@ -121,6 +131,10 @@ fn isolated() {
         "control-quiet-mutation-split",
         "control-quiet-mutation-length",
         "control-quiet-concat-partial",
+        "flush",
+        "flushq",
+        "control-flushq-error-split",
+        "control-flush-body",
     ] {
         let dir = out_dir().join(case);
         fs::create_dir(&dir).unwrap();
@@ -149,7 +163,11 @@ fn isolated() {
         if let Some(l) = listener {
             boundaries::send(l, &dir, case);
         }
-        let timeout = if case == "touch-expiry" { 22 } else { 10 };
+        let timeout = if matches!(case, "touch-expiry" | "flush" | "flushq") {
+            22
+        } else {
+            10
+        };
         assert!(wait(&mut worker, timeout).success(), "{case}");
         signal(&capture, libc::SIGTERM);
         let status = wait(&mut capture, 10);
@@ -162,6 +180,14 @@ fn isolated() {
             assert!(!report.contains("PRIVATE_TTL_"));
         }
         let r: Value = serde_json::from_str(&report).unwrap();
+        if matches!(case, "stat-series" | "control-stat-split" | "version") {
+            for marker in ["curr_connections", "maxconns", "PRIVATE_STAT", "1.6."] {
+                assert!(
+                    !report.contains(marker),
+                    "{case}: unexpected payload in report"
+                );
+            }
+        }
         let complete = matches!(
             case,
             "mixed"
@@ -171,6 +197,13 @@ fn isolated() {
                 | "quiet-concat"
                 | "keyed-get"
                 | "touch-expiry"
+                | "version"
+                | "stat-series"
+                | "control-stat-split"
+                | "control-stat-at-limit"
+                | "flush"
+                | "flushq"
+                | "control-flushq-error-split"
                 | "control-gatq-split"
                 | "control-getk-split"
                 | "limit32"
@@ -192,6 +225,15 @@ fn isolated() {
         assert_eq!(r["connections"].as_array().unwrap().len(), 1);
         let row = &r["connections"][0];
         let (outcome, events) = match case {
+            "flush" | "flushq" => ("framed", wire::flush::events(case == "flushq")),
+            "control-flushq-error-split" => (
+                "framed",
+                vec![
+                    json!({"operation":"flushq","status":32,"result":"error"}),
+                    json!({"operation":"noop","status":0,"result":"ok"}),
+                ],
+            ),
+            "control-flush-body" => ("malformed_frame", vec![]),
             "touch-expiry" => ("framed", wire::touch::events()),
             "control-gatq-split" => (
                 "framed",
@@ -300,7 +342,29 @@ fn isolated() {
                 vec![json!({"operation":"noop","status":0,"result":"ok"}); 32],
             ),
             "overflow33" => ("limit_reached", vec![]),
-            "version" => ("unsupported_type", vec![]),
+            "version" => (
+                "framed",
+                vec![json!({"operation":"version","status":0,"result":"ok"})],
+            ),
+            "stat-series" => ("framed", wire::stat::events(&dir)),
+            "control-unsupported" => ("unsupported_type", vec![]),
+            "control-stat-no-end" => ("partial_frame", vec![]),
+            "control-stat-limit" => ("limit_reached", vec![]),
+            "control-stat-at-limit" => (
+                "framed",
+                vec![json!({"operation":"stat","status":0,"result":"complete","entries":4096})],
+            ),
+            "control-stat-wrong-id-split" => ("malformed_frame", vec![]),
+            "control-stat-bad-end" | "control-stat-wrong-id" | "control-stat-interrupted" => {
+                ("malformed_frame", vec![])
+            }
+            "control-stat-split" => (
+                "framed",
+                vec![
+                    json!({"operation":"stat","status":0,"result":"complete","entries":2}),
+                    json!({"operation":"noop","status":0,"result":"ok"}),
+                ],
+            ),
             "control-split" => {
                 assert!(row["server_payload_segments"].as_u64().unwrap() >= 5);
                 let noop = json!({"operation":"noop","status":0,"result":"ok"});

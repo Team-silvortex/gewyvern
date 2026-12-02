@@ -30,9 +30,16 @@ struct Flow {
     closed: u32,
     segments: u32,
     max_batch: u32,
+    frames: u32,
+    stat_entries: u32,
+    stat_id: u32,
+    frame_id: u32,
     items: [Item; 32],
 }
-const _: () = assert!(size_of::<Item>() == 8 && size_of::<Flow>() == 336);
+const _: () = assert!(size_of::<Item>() == 8 && size_of::<Flow>() == 352);
+const VERSION: u8 = 0x0b;
+const STAT: u8 = 0x10;
+const FLUSH: u8 = 0x08;
 const GETK: u8 = 0x0c;
 const GETKQ: u8 = 0x0d;
 const SETQ: u8 = 0x11;
@@ -41,6 +48,7 @@ const REPLACEQ: u8 = 0x13;
 const DELETEQ: u8 = 0x14;
 const INCRQ: u8 = 0x15;
 const DECRQ: u8 = 0x16;
+const FLUSHQ: u8 = 0x18;
 const APPENDQ: u8 = 0x19;
 const PREPENDQ: u8 = 0x1a;
 const TOUCH: u8 = 0x1c;
@@ -62,8 +70,11 @@ fn event(item: Item) -> Option<Value> {
         4 => "delete",
         5 => "increment",
         6 => "decrement",
+        FLUSH => "flush",
         9 => "getq",
         10 => "noop",
+        VERSION => "version",
+        STAT => "stat",
         GETK => "getk",
         GETKQ => "getkq",
         14 => "append",
@@ -74,6 +85,7 @@ fn event(item: Item) -> Option<Value> {
         DELETEQ => "deleteq",
         INCRQ => "incrementq",
         DECRQ => "decrementq",
+        FLUSHQ => "flushq",
         APPENDQ => "appendq",
         PREPENDQ => "prependq",
         TOUCH => "touch",
@@ -81,6 +93,12 @@ fn event(item: Item) -> Option<Value> {
         GATQ => "gatq",
         _ => return None,
     };
+    if op == STAT && status == 0 {
+        // The tagged item's u32 stores an entry count for STAT, never a body length.
+        return (key_bytes == 0 && value_bytes <= 4096).then(
+            || json!({"operation":"stat","status":0,"result":"complete","entries":value_bytes}),
+        );
+    }
     if matches!(op, 0 | 9 | GETK | GETKQ | GAT | GATQ) && status == 0 {
         let keyed = matches!(op, GETK | GETKQ);
         if keyed != (key_bytes != 0)
@@ -104,7 +122,7 @@ fn event(item: Item) -> Option<Value> {
         (TOUCH, 0) => "touched",
         (1 | 2 | 3 | 14 | 15 | SETQ | ADDQ | REPLACEQ | APPENDQ | PREPENDQ, 0) => "stored",
         (4 | DELETEQ, 0) => "deleted",
-        (5 | 6 | 10 | INCRQ | DECRQ, 0) => "ok",
+        (5 | 6 | 10 | INCRQ | DECRQ | FLUSH | FLUSHQ | VERSION, 0) => "ok",
         (5 | 6 | INCRQ | DECRQ, 6) => "non_numeric",
         (_, 1) => "not_found",
         (_, 2) => "key_exists",
@@ -117,7 +135,7 @@ fn event(item: Item) -> Option<Value> {
 fn render(cookie: u64, row: Flow) -> (Value, bool) {
     let (mut report, incomplete) = tcp_observer::EventStream {
         conflicting: row.busy != 0 || row.raced != 0,
-        partial: row.pos != 0 || row.left != 0,
+        partial: row.pos != 0 || row.left != 0 || row.stat_entries != 0,
         port: row.port,
         fault: row.fault,
         segments: row.segments,
@@ -149,6 +167,63 @@ pub fn observe_memcached(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn stat_exports_a_bounded_completed_count_not_content() {
+        let item = Item {
+            op: STAT,
+            value_bytes: 4096,
+            ..Item::default()
+        };
+        assert_eq!(
+            event(item),
+            Some(json!({"operation":"stat","status":0,"result":"complete","entries":4096}))
+        );
+        assert!(
+            event(Item {
+                value_bytes: 4097,
+                ..item
+            })
+            .is_none()
+        );
+        assert!(event(Item { status: 1, ..item }).is_none());
+        assert!(
+            event(Item {
+                key_bytes: 1,
+                ..item
+            })
+            .is_none()
+        );
+    }
+    #[test]
+    fn flush_reports_only_an_observed_acknowledgement_or_error() {
+        for (op, name) in [(FLUSH, "flush"), (FLUSHQ, "flushq")] {
+            for (status, result) in [(0, "ok"), (0x20, "error")] {
+                let item = Item {
+                    op,
+                    status,
+                    ..Item::default()
+                };
+                assert_eq!(
+                    event(item),
+                    Some(json!({"operation":name,"status":status,"result":result}))
+                );
+                assert!(
+                    event(Item {
+                        value_bytes: 1,
+                        ..item
+                    })
+                    .is_none()
+                );
+                assert!(
+                    event(Item {
+                        key_bytes: 1,
+                        ..item
+                    })
+                    .is_none()
+                );
+            }
+        }
+    }
     #[test]
     fn expiry_replies_do_not_imply_a_ttl_or_expose_flags() {
         for (op, name) in [(GAT, "gat"), (GATQ, "gatq")] {
@@ -226,7 +301,7 @@ mod tests {
         assert_eq!(decode(4, 1, 0).unwrap()["result"], "not_found");
         assert_eq!(decode(1, 0, 1), None);
         assert_eq!(decode(0, 1, 4), None);
-        assert_eq!(decode(11, 0, 0), None);
+        assert_eq!(decode(7, 0, 0), None);
         assert_eq!(decode(0, 0, 16 * 1024 * 1024), None);
         assert_eq!(decode(1, 0x1234, 0).unwrap()["status"], 0x1234);
     }

@@ -256,6 +256,10 @@ internal static class Program
                 "Silvortex desktop account valid: reviewed_application=leserpent, reviewed_profile=leserpent_desktop, default_client_id=true, native_client=true, system_browser=true, pkce_s256=true, state=true, nonce=true, response_issuer=true, strict_loopback_http=true, rs256_jwks=true, mfa=true, rotating_vault=true, duplicate_parameters=false, client_secret=false, offline_mode=true, open_source_core=true, core_license=MIT, core_price=free, current_core_paywall=false, account_core_gate=false, login_only_elevation=false, packaged_issuer=true, configuration_binding=true, environment_override=false, cancellation_safe_disposal=true");
             return 0;
         }
+        if (args is ["--verify-silvortex-lan"])
+            return SilvortexAccountSession.VerifyDesktopPreflightAsync().GetAwaiter().GetResult();
+        if (args is ["--verify-silvortex-test-vault", var fixtureId, var phase])
+            return SilvortexAccountSession.ProbeVaultChildAsync(fixtureId, phase).GetAwaiter().GetResult();
         if (args is ["--verify-silvortex-account-proof"])
         {
             SilvortexAccountProof.VerifyContract();

@@ -1,0 +1,290 @@
+{
+  "schema_version": 1,
+  "product": "gewyvern 2.7.0",
+  "release_artifact": false,
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "memcached_version": "1.6.45",
+  "image": "memcached@sha256:084fb554292d1447bc2c68b80c2331b98834514f56c866bc21a61be3c2ee376d",
+  "transport": "isolated IPv4 loopback, plaintext classic binary",
+  "raw_campaign": "mc-stat-UR1Qxeaj/out",
+  "test": "memcached::production_cli_memcached",
+  "reports_per_trial": [
+    48,
+    48
+  ],
+  "binary_sha256": {
+    "gewyvern": "0a06e8e54b1512a11ea8ba19450514b50e53b7eaccbee72bf3f6517a69345f34",
+    "test": "e3b60c983c5a1b48605dda71d6df2fca7991a9b83d0c011035ce8531c8f6e7bf"
+  },
+  "client_oracle": {
+    "series": [
+      "items (fresh daemon)",
+      "default",
+      "settings"
+    ],
+    "named_frame_counts": {
+      "final-1": [
+        0,
+        93,
+        79
+      ],
+      "final-2": [
+        0,
+        93,
+        79
+      ]
+    },
+    "checks": [
+      "Client checked opaque ID and frame shape for every named response and every empty terminator. Only counts were saved.",
+      "Same socket then returned VERSION, unknown STAT status 1, NOOP, SET and a byte-exact binary GET. Collector event objects matched the independent client and contained neither statistics payloads nor a version string."
+    ]
+  },
+  "cases": [
+    {
+      "case": "stat-series",
+      "peer": "memcached",
+      "incomplete": false,
+      "outcome": "framed",
+      "events": [
+        {
+          "entries": 0,
+          "operation": "stat",
+          "result": "complete",
+          "status": 0
+        },
+        {
+          "entries": 93,
+          "operation": "stat",
+          "result": "complete",
+          "status": 0
+        },
+        {
+          "entries": 79,
+          "operation": "stat",
+          "result": "complete",
+          "status": 0
+        },
+        {
+          "operation": "version",
+          "result": "ok",
+          "status": 0
+        },
+        {
+          "operation": "stat",
+          "result": "not_found",
+          "status": 1
+        },
+        {
+          "operation": "noop",
+          "result": "ok",
+          "status": 0
+        },
+        {
+          "operation": "set",
+          "result": "stored",
+          "status": 0
+        },
+        {
+          "operation": "get",
+          "result": "hit",
+          "status": 0,
+          "value_bytes": 3
+        }
+      ],
+      "cli_exit_code": 0,
+      "max_replies_per_segment": {
+        "final-1": 177,
+        "final-2": 177
+      },
+      "raw_sha256": {
+        "final-1": "90206d26e1d27501dd26cf628f3dbcfe6b5ed16c0d5f52dafb2fd160e3c6b3c5",
+        "final-2": "886c63c2c5c8129d1ffae933dd6c439c6eb94086c097d790b0d07b4992e5a853"
+      }
+    },
+    {
+      "case": "version",
+      "peer": "memcached",
+      "incomplete": false,
+      "outcome": "framed",
+      "events": [
+        {
+          "operation": "version",
+          "result": "ok",
+          "status": 0
+        }
+      ],
+      "cli_exit_code": 0,
+      "max_replies_per_segment": {
+        "final-1": 1,
+        "final-2": 1
+      },
+      "raw_sha256": {
+        "final-1": "6d1f205b064f14f9e0f2f6c4af8e6d708f8ddf8999598f9c4c2d2dd9e3657f30",
+        "final-2": "fdaa9d35a512a2d4dc4930dfde563bd2d85dc2c9095a042dd70f87f3e7d73592"
+      }
+    },
+    {
+      "case": "control-stat-split",
+      "peer": "controlled",
+      "incomplete": false,
+      "outcome": "framed",
+      "events": [
+        {
+          "entries": 2,
+          "operation": "stat",
+          "result": "complete",
+          "status": 0
+        },
+        {
+          "operation": "noop",
+          "result": "ok",
+          "status": 0
+        }
+      ],
+      "cli_exit_code": 0,
+      "max_replies_per_segment": {
+        "final-1": 2,
+        "final-2": 2
+      },
+      "raw_sha256": {
+        "final-1": "9339e858535caff9aef5d878bf390d855056fff9b0937ffb44e3fb2dacfb0565",
+        "final-2": "f2b960b5a12d4ec40c96172bf45b09b42f8354de257b42c03636668140ec0784"
+      }
+    },
+    {
+      "case": "control-stat-at-limit",
+      "peer": "controlled",
+      "incomplete": false,
+      "outcome": "framed",
+      "events": [
+        {
+          "entries": 4096,
+          "operation": "stat",
+          "result": "complete",
+          "status": 0
+        }
+      ],
+      "cli_exit_code": 0,
+      "max_replies_per_segment": {
+        "final-1": 64,
+        "final-2": 64
+      },
+      "raw_sha256": {
+        "final-1": "5b902e7e40af1841ba50134900387568274f7faaa2c279838ef64b52ef9a1994",
+        "final-2": "c9cec5dfd4431996f668b8d666e1b99c4baac0e3e13291c253d70df47bbc6207"
+      }
+    },
+    {
+      "case": "control-stat-limit",
+      "peer": "controlled",
+      "incomplete": true,
+      "outcome": "limit_reached",
+      "events": [],
+      "cli_exit_code": 3,
+      "max_replies_per_segment": {
+        "final-1": 64,
+        "final-2": 64
+      },
+      "raw_sha256": {
+        "final-1": "3e3499037883f3e99fd8f52c8f6ec6c46dc0e1a568560eca4c6aec9ff923c01a",
+        "final-2": "e952742066485d5ef29350694aeac0b4fad76e6f6de958230a11d0d9d3d7ad8a"
+      }
+    },
+    {
+      "case": "control-stat-no-end",
+      "peer": "controlled",
+      "incomplete": true,
+      "outcome": "partial_frame",
+      "events": [],
+      "cli_exit_code": 3,
+      "max_replies_per_segment": {
+        "final-1": 1,
+        "final-2": 1
+      },
+      "raw_sha256": {
+        "final-1": "3b8199aac41f40b124f609e5ff66aaca68db25cf75f221a1f29ed5d67f0f2bcd",
+        "final-2": "157b43b5f205cd45d6ff377de27527ad1847472753ad5f7155dfb25672b7f596"
+      }
+    },
+    {
+      "case": "control-stat-wrong-id",
+      "peer": "controlled",
+      "incomplete": true,
+      "outcome": "malformed_frame",
+      "events": [],
+      "cli_exit_code": 3,
+      "max_replies_per_segment": {
+        "final-1": 1,
+        "final-2": 1
+      },
+      "raw_sha256": {
+        "final-1": "f1089d2cd7c47e50d2b2407971bda008bd88f678901d065a9e655a026d332854",
+        "final-2": "3596be84021bb15da79a1d1d13c9f67beb865450cd4939df2d6031542d48a5a4"
+      }
+    },
+    {
+      "case": "control-stat-wrong-id-split",
+      "peer": "controlled",
+      "incomplete": true,
+      "outcome": "malformed_frame",
+      "events": [],
+      "cli_exit_code": 3,
+      "max_replies_per_segment": {
+        "final-1": 1,
+        "final-2": 1
+      },
+      "raw_sha256": {
+        "final-1": "1b24bf29c566e15a6190d179ccde8cbb5156075c7b81f16d5332bb9119cd12bb",
+        "final-2": "e30c6a5c59b2ff9f10788642f9aa1babbbb7f88130b035b682855ee633654967"
+      }
+    },
+    {
+      "case": "control-stat-interrupted",
+      "peer": "controlled",
+      "incomplete": true,
+      "outcome": "malformed_frame",
+      "events": [],
+      "cli_exit_code": 3,
+      "max_replies_per_segment": {
+        "final-1": 1,
+        "final-2": 1
+      },
+      "raw_sha256": {
+        "final-1": "3a8139ba53a7b34a58f768c4210ef61fd8dda1819026cd8afa70f6134827c66a",
+        "final-2": "08b80e4f5b0fe5855bc97bca8f8c1a0facb261eed5d8e1072331eb1a6ed202b5"
+      }
+    },
+    {
+      "case": "control-stat-bad-end",
+      "peer": "controlled",
+      "incomplete": true,
+      "outcome": "malformed_frame",
+      "events": [],
+      "cli_exit_code": 3,
+      "max_replies_per_segment": {
+        "final-1": 1,
+        "final-2": 1
+      },
+      "raw_sha256": {
+        "final-1": "a753198620dc0a3c4d51bae521d259d9e9337083e245fbf132dfe070520ba8a4",
+        "final-2": "6d1d4560eecd8373190cee6f0d0e53c57fd131ef7775d46fc3ffadb09eee5361"
+      }
+    },
+    {
+      "case": "control-unsupported",
+      "peer": "controlled",
+      "incomplete": true,
+      "outcome": "unsupported_type",
+      "events": [],
+      "cli_exit_code": 3,
+      "max_replies_per_segment": {
+        "final-1": 0,
+        "final-2": 0
+      },
+      "raw_sha256": {
+        "final-1": "1b389941be0e124047458c85ed75c7382307a4f368baf3fea806a11028748dda",
+        "final-2": "58ba2e080b5351372244466d6ffb2703c7b44fa4824f1285754c545bd4ef0949"
+      }
+    }
+  ]
+}

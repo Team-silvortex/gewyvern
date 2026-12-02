@@ -404,8 +404,9 @@ issuers are rejected except for a loopback development issuer with
 
 Sign-in opens the system browser and uses authorization code with PKCE S256,
 state, nonce, an exclusive loopback callback, strict same-origin discovery,
-RS256/JWKS verification, MFA assurance, and UserInfo subject binding. Only the
-rotating refresh token is persisted, under
+RS256/JWKS verification, MFA assurance, and UserInfo subject binding. The
+rotating refresh token, its verified subject and the original session cutoff
+are persisted together in an issuer/client-scoped record under
 `org.gewyvern.leserpent.silvortex` in macOS Keychain or Linux Secret Service;
 access and ID tokens remain process-local. Every current local, self-hosted, and
 remote core workflow is MIT-licensed, open source, free, and available without a
@@ -420,6 +421,27 @@ its visible actions and accessibility metadata; raw bounded failure detail is
 only a format argument and never drives authentication state. Verify the
 offline protocol and cryptographic contract with `--verify-silvortex-account`,
 and its eight-locale Hub layout with `--verify-hub-topology`.
+
+Refresh is serialized across app instances. Before sending a single-use
+credential the client atomically replaces it with a non-secret in-flight
+marker. A crash or lost response after dispatch requires interactive sign-in;
+the old credential cannot be retried on restart. Discovery failure before
+dispatch does not spend the credential. Old unbound records require a new
+login. A refreshed ID token must have the same issuer/subject, a valid
+signature and MFA assurance, and no nonce; initial login requires the nonce.
+The 30-day provider retention period is **not** a login duration: the original
+server session can end sooner and is capped at 12 hours. Local sign-out clears
+the vault before best-effort revocation; it does not end browser SSO. There is
+no dependency on backchannel logout for this native registration.
+
+For LAN acceptance, run the packaged executable with `--verify-silvortex-lan`.
+It checks the fixed port, cancellation and port contention, uses isolated
+synthetic identities in separate processes to exercise the real macOS
+Keychain, then uses the app's normal HTTP client to verify discovery and load an
+RS256 public key. It does not open the browser, send real credentials, inspect
+the user's account entry or prove real MFA. Verify the default system browser
+separately; do not bypass a certificate warning. Only an interactive run and
+actual Hub relaunches with the approved test account can complete acceptance.
 
 Before pointing a build at a new platform deployment, compare its registration
 file with the desktop client. From the Gewyvern checkout with the platform

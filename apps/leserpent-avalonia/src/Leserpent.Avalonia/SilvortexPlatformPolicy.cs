@@ -44,7 +44,7 @@ internal static class SilvortexPlatformPolicy
             SilvortexAccountOptions.ReviewedClientId, SilvortexAccountOptions.DefaultCallbackPort);
         var scopes = new JsonArray();
         foreach (var scope in SilvortexAccountOptions.ReviewedScopes.Split(' '))
-            scopes.Add(scope);
+            scopes.Add((JsonNode?)JsonValue.Create(scope));
         return new JsonObject
         {
             ["schema_version"] = "silvortex.leserpent-native-identity-policy/v1",

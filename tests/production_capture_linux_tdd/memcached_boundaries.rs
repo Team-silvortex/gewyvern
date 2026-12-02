@@ -17,6 +17,26 @@ fn chunks(case: &str) -> Vec<Vec<u8>> {
     // A body resembling the start of another response must never be parsed.
     counter[24..].copy_from_slice(&[0x81, 6, 0, 0, 0, 0, 0, 1]);
     match case {
+        "control-unsupported" => {
+            noop[1] = 0x1b; // VERBOSITY remains outside the supported subset.
+            vec![noop]
+        }
+        case if case.starts_with("control-stat-") => stat_chunks(case, &noop),
+        "control-flushq-error-split" => {
+            let mut err = noop.clone();
+            err[1] = 0x18;
+            err[7] = 0x20;
+            err[11] = 24;
+            err.extend_from_slice(&noop);
+            vec![err[..28].to_vec(), [&err[28..], &noop].concat()]
+        }
+        "control-flush-body" => {
+            let mut bad = noop.clone();
+            bad[1] = 0x08;
+            bad[11] = 1;
+            bad.push(0);
+            vec![noop, bad]
+        }
         "control-gatq-split" => {
             get[1] = 0x1e;
             vec![
@@ -138,6 +158,54 @@ fn chunks(case: &str) -> Vec<Vec<u8>> {
             vec![noop, get]
         }
         _ => panic!("unknown control"),
+    }
+}
+fn stat_chunks(case: &str, noop: &[u8]) -> Vec<Vec<u8>> {
+    let mut end = noop.to_vec();
+    end[1] = 0x10;
+    end[12..16].copy_from_slice(&0x81654321u32.to_be_bytes());
+    let mut entry = end.clone();
+    entry[3] = 12;
+    entry[11] = 12;
+    entry.extend(b"PRIVATE_STAT"); // A nonempty key with an empty value is still an entry.
+    match case {
+        "control-stat-split" => {
+            let mut second = entry.clone();
+            second[11] += 24;
+            second.extend(noop); // A stat value resembling a valid response header.
+            vec![
+                entry[..13].to_vec(),
+                [&entry[13..], &second[..15]].concat(),
+                [&second[15..], &end[..10]].concat(),
+                end[10..23].to_vec(),
+                [&end[23..], noop].concat(),
+            ]
+        }
+        "control-stat-no-end" => vec![entry],
+        "control-stat-wrong-id" | "control-stat-wrong-id-split" => {
+            end[15] ^= 1;
+            if case.ends_with("-split") {
+                vec![entry, end[..14].to_vec(), end[14..].to_vec()]
+            } else {
+                vec![entry, end]
+            }
+        }
+        "control-stat-interrupted" => vec![entry, noop.to_vec()],
+        "control-stat-bad-end" => {
+            end[11] = 1;
+            end.push(0);
+            vec![entry, end]
+        }
+        "control-stat-at-limit" | "control-stat-limit" => {
+            let mut chunks = vec![entry.repeat(64); 64];
+            chunks.push(if case == "control-stat-at-limit" {
+                end
+            } else {
+                entry
+            });
+            chunks
+        }
+        _ => unreachable!(),
     }
 }
 pub(super) fn receive(s: &mut TcpStream, dir: &Path, case: &str) {
