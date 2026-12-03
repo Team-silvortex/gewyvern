@@ -19,9 +19,23 @@ frame, not a copy or validation of its column values. `ready` records the
 actual ReadyForQuery state: idle (`I`), in transaction (`T`), or in failed
 transaction (`E`). Only an ErrorResponse emits `error_response`. Its phase
 is relative to the **first observed readiness**, not an inference about the
-cause. Only its C field is compared to three known SQLSTATEs: `28P01`,
-`22012` and `25P02`; other valid codes report `other`. Notices, row values
-and human-readable error text are not searched. See PostgreSQL's
+cause. Only the five bytes of the ErrorResponse `C` field select the bucket:
+
+| SQLSTATE | Meaning |
+| --- | --- |
+| `28P01`, `22012`, `25P02` | Invalid password, division by zero, failed transaction (respectively) |
+| `23502` | NOT NULL violation |
+| `23503` | Foreign key violation |
+| `23505` | Unique constraint violation |
+| `23514` | CHECK constraint violation |
+| `other` | Any other well-formed SQLSTATE, including other class 23 codes |
+
+These are server-reported codes, not inferred causes. In particular, a
+deferred foreign key can fail at commit even after a successful insert;
+the observer cannot identify the statement, table, constraint or value.
+Notices, row values and human-readable error text are not searched. See the
+[SQLSTATE reference](https://www.postgresql.org/docs/16/errcodes-appendix.html),
+PostgreSQL's
 [wire message formats](https://www.postgresql.org/docs/16/protocol-message-formats.html)
 and [error fields](https://www.postgresql.org/docs/16/protocol-error-fields.html).
 
@@ -46,3 +60,7 @@ initializes a private temporary cluster as an unprivileged user, checks psql
 output independently of capture, and stops and removes its own cluster.
 The [Linux field record](fixtures/gewyvern_postgres_cli_linux_x86_64_20261127.json)
 includes both server versions, report hashes and the Redis transport regression.
+The [integrity-constraint trials](fixtures/gewyvern_postgres_integrity_linux_x86_64_20261203.json)
+show the same 23-event sequence on PostgreSQL 16.15 and 18.6. The client
+verified immediate and deferred failures, and read back the surviving row
+on the same connection. A NOTICE with a known code produced no error event.

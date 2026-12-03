@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "platform": "Linux x86_64 7.0.0-44-generic",
+  "cli_sha256": "2d8c436e786be6ed3a9d8767ad86717ffab04224d05ba5f402cbf5f4e5c12ff7",
+  "command": "capture-http2 --push-settings",
+  "real_peers": {
+    "server": "Node v22.22.1 node:http2",
+    "client": "hyper-h2 4.3.0",
+    "client_enable_push_by_frame": [true, false, null, true],
+    "peer_effective_values_after_ack": [true, false, false, true],
+    "acks_received": 4,
+    "pending_frames": 0,
+    "promised_stream_ids": [2, 4],
+    "acknowledged_round_at_each_promise": [4, 4],
+    "exit_code": 0,
+    "all_capture_counters_zero": true,
+    "raw_report_sha256": "a9730240c9af6e41efcc14813e4a915bbf06c612f3cd8e2e96c801a175c87aa9",
+    "client_oracle_sha256": "d1586c1e7c0fa5ca18d728b04c85f791a886db725b2bd5131e377b9608a8296e"
+  },
+  "controlled_bidirectional_wire": {
+    "connections": 8,
+    "joined_status_counts": {"framed": 2, "unmatched_ack": 1, "unavailable": 5},
+    "promise_evidence_in_first_connection": ["default_enabled", "acknowledged_disabled", "acknowledged_disabled", "acknowledged_enabled"],
+    "checks": ["client entries split bytewise", "unknown ID and repeated setting in one frame", "empty frame and client ACK", "invalid value before a valid duplicate", "invalid server enable", "truncated value", "16 rounds retained, 17th client frame or server ACK exceeds limit"],
+    "exit_code": 3,
+    "all_capture_counters_zero": true,
+    "raw_report_sha256": "f43cb24a4a3e39444c7cdaeb061dc2b1f878adc45b0bc96ec4d1b32aeec4cd7d"
+  }
+}

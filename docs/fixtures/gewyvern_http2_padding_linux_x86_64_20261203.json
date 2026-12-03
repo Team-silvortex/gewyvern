@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "platform": "Linux x86_64 7.0.0-44-generic",
+  "cli_sha256": "da1d7c0f0a656975c0cc44ebc57a5a022098d17bde7829c83a084ceedc7032fc",
+  "real_peer": {
+    "implementation": "Node v22.22.1 node:http2",
+    "command": "capture-http2 --client-resets",
+    "runs": 2,
+    "sockets_per_run": 1,
+    "sender_padding_strategy": "PADDING_STRATEGY_MAX on both peers",
+    "observed_padded_frames_each_run": {
+      "client": {"headers": 2, "data": 1},
+      "server": {"headers": 1, "data": 1}
+    },
+    "peer_verified_binary_upload_bytes": 19,
+    "peer_verified_binary_response_bytes": 17,
+    "peer_verified_response_status": 200,
+    "server_events": ["end_stream:data:3", "rst_stream:1:8", "goaway:3:0"],
+    "client_reset_events": [],
+    "all_capture_counters_zero": true,
+    "exit_code": 0,
+    "raw_report_sha256": [
+      "91618f72a4d1a2cdb1eea04056eca4e07d99454895373a8d69926096f489c467",
+      "a2d34108814500f48a9fb490dbd3397ae1ea6ee30cfd68daffc25412dd50dbb4"
+    ],
+    "final_peer_oracle_sha256": "e89bb58761fd75bdc827670f433176c57474efa0035da149a02815dbf93e1d7e"
+  },
+  "controlled_wire": {
+    "command": "capture-http2",
+    "connections": 25,
+    "outcomes": {"framed": 7, "malformed_frame": 9, "partial_frame": 7, "unsupported_type": 1, "limit_reached": 1},
+    "padding_checks": [
+      "zero pad length and 255 bytes of padding with no application data",
+      "padded HEADERS plus CONTINUATION followed by GOAWAY",
+      "complete final padded DATA in slot 24",
+      "missing pad length or pad length >= payload length rejected",
+      "truncation before the length byte and within the trailing padding",
+      "events and padded-frame counts withheld on incomplete rows"
+    ],
+    "exit_code": 3,
+    "final_raw_report_sha256": "56e6829ed0b9f475841a9da1438818692493b81c6a75b2b9185950a0aea4f73c"
+  }
+}

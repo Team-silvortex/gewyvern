@@ -154,11 +154,21 @@ fn start_capture(dir: &Path, scope: &Scope, port: u16) -> Process {
 }
 
 pub(super) fn start_observer(command: &str, dir: &Path, scope: &Scope, port: u16) -> Process {
+    start_observer_with(command, dir, scope, port, &[])
+}
+pub(super) fn start_observer_with(
+    command: &str,
+    dir: &Path,
+    scope: &Scope,
+    port: u16,
+    flags: &[&str],
+) -> Process {
     let log = dir.join("stderr");
     let mut capture = Process(
         Command::new(env!("CARGO_BIN_EXE_gewyvern"))
             .args([command, "--capture-cgroup"])
             .arg(&scope.0)
+            .args(flags)
             .args([
                 "--capture-tcp-port",
                 &port.to_string(),

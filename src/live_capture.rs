@@ -14,8 +14,9 @@ mod linux;
 pub use linux::Collector;
 #[cfg(target_os = "linux")]
 pub use linux::{
-    observe_http_status, observe_memcached, observe_mqtt, observe_mysql, observe_postgres,
-    observe_redis_resp,
+    observe_http_status, observe_http2, observe_http2_push_settings,
+    observe_http2_with_client_resets, observe_memcached, observe_mqtt, observe_mysql,
+    observe_postgres, observe_redis_resp,
 };
 
 #[derive(Clone, Debug)]

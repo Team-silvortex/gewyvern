@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "platform": "Linux x86_64 7.0.0-44-generic",
+  "cli_sha256": "c4a57a53314ed49ddf4645bf7162bd5fdbe7a7cf641943019e95d33add7368cf",
+  "real_peer": {
+    "implementation": "Node v22.22.1 node:http2",
+    "command": "capture-http2 --client-resets",
+    "runs": 2,
+    "sockets_per_run": 1,
+    "locally_verified_request_and_response_field_value_bytes": 24017,
+    "client_verified_status": 204,
+    "client_verified_body_bytes": 0,
+    "continued_header_blocks": { "client": 1, "server": 1 },
+    "client_reset_events": [],
+    "server_events": ["end_stream:headers:3", "rst_stream:1:8", "goaway:3:0"],
+    "counters_all_zero": true,
+    "exit_code": 0,
+    "raw_reports_sha256": [
+      "820db5e93146a3f25e805c34ed709b661c41105065ec883cab309acba7abe104",
+      "91971fefae78f919572324bff1e3b4b6db15372c0a649f0ccefe144f9842a1dd"
+    ],
+    "final_client_oracle_sha256": "95d554d7f099c2399da78bcc61408d03105b2d0a02d307657fb1a0b6ced88e97"
+  },
+  "controlled_wire": {
+    "command": "capture-http2",
+    "connections": 11,
+    "byte_split_headers_with_end_stream": "one headers end after final CONTINUATION",
+    "continued_headers_without_end_stream": "only the subsequent DATA ends the stream",
+    "missing_continuation_or_truncated_final_fragment": "partial_frame",
+    "orphan_wrong_stream_or_interleaved_frame": "malformed_frame",
+    "events_withheld_on_incomplete_rows": true,
+    "exit_code": 3,
+    "final_raw_report_sha256": "df4406f1e110f7325fc48ac5f4db58906cc311378a2cc567ea2bb9f76d42d3e6"
+  }
+}

@@ -17,6 +17,30 @@ fn chunks(case: &str) -> Vec<Vec<u8>> {
     // A body resembling the start of another response must never be parsed.
     counter[24..].copy_from_slice(&[0x81, 6, 0, 0, 0, 0, 0, 1]);
     match case {
+        "control-quitq-error-split" => {
+            let mut error = noop.clone();
+            error[1] = 0x17;
+            error[7] = 4;
+            error[11] = 24;
+            error.extend_from_slice(&noop); // Error text can resemble an entire reply.
+            vec![
+                error[..21].to_vec(),
+                error[21..31].to_vec(),
+                [&error[31..], &noop].concat(),
+            ]
+        }
+        "control-quit-partial" => {
+            let mut quit = noop[..23].to_vec();
+            quit[1] = 7;
+            vec![noop, quit]
+        }
+        "control-quit-body" => {
+            let mut quit = noop.clone();
+            quit[1] = 7;
+            quit[11] = 1;
+            quit.push(0);
+            vec![noop, quit]
+        }
         "control-unsupported" => {
             noop[1] = 0x1b; // VERBOSITY remains outside the supported subset.
             vec![noop]

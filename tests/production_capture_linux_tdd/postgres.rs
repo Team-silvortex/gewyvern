@@ -159,6 +159,48 @@ fn client() {
     let pw = std::env::var("GEWY_PG_PASSWORD").unwrap();
     match std::env::var("GEWY_PG_CASE").unwrap().as_str() {
         "denied" => denied(port),
+        "integrity" => {
+            let sql = r#"CREATE TEMP TABLE private_guard(id int PRIMARY KEY, parent int REFERENCES private_guard(id) DEFERRABLE INITIALLY IMMEDIATE, n int NOT NULL CHECK (n > 0));
+INSERT INTO private_guard VALUES (1, NULL, 1);
+BEGIN;
+INSERT INTO private_guard VALUES (1, NULL, 1);
+\echo :SQLSTATE
+ROLLBACK;
+INSERT INTO private_guard VALUES (2, 99, 1);
+\echo :SQLSTATE
+INSERT INTO private_guard VALUES (2, NULL, NULL);
+\echo :SQLSTATE
+INSERT INTO private_guard VALUES (2, NULL, -1);
+\echo :SQLSTATE
+BEGIN;
+SET CONSTRAINTS ALL DEFERRED;
+INSERT INTO private_guard VALUES (3, 99, 1);
+\echo :SQLSTATE
+COMMIT;
+\echo :SQLSTATE
+DO $$ BEGIN RAISE EXCEPTION USING ERRCODE = '23504', MESSAGE = 'private_decoy_23505'; END $$;
+\echo :SQLSTATE
+DO $$ BEGIN RAISE NOTICE USING ERRCODE = '23505', MESSAGE = 'private_notice_23502'; END $$;
+SELECT 'private_row_23514', count(*) FROM private_guard;
+"#;
+            let out = query(port, &pw, sql);
+            assert!(out.status.success(), "psql did not complete the script");
+            assert_eq!(
+                out.stdout,
+                b"23505\n23503\n23502\n23514\n00000\n23503\n23504\nprivate_row_23514|1\n"
+            );
+            let stderr = String::from_utf8(out.stderr).unwrap();
+            for expected in [
+                "private_guard",
+                "private_decoy_23505",
+                "private_notice_23502",
+            ] {
+                assert!(
+                    stderr.contains(expected),
+                    "missing client evidence: {expected}"
+                );
+            }
+        }
         "transaction" => {
             let sql = format!(
                 "BEGIN;\nSELECT repeat('{DECOY}',8192);\nSELECT 1/0;\nSELECT 7;\nROLLBACK;\nSELECT 45;\nSELECT '28P01'::integer;\n"
@@ -200,6 +242,34 @@ fn check(case: &str, r: &Value) {
     let d = json!({"type":"data_row"});
     let after = "after_first_ready";
     let (outcome, events) = match case {
+        "integrity" => (
+            "framed",
+            json!([
+                ready("I"),
+                ready("I"),
+                ready("I"),
+                ready("T"),
+                err(after, "23505"),
+                ready("E"),
+                ready("I"),
+                err(after, "23503"),
+                ready("I"),
+                err(after, "23502"),
+                ready("I"),
+                err(after, "23514"),
+                ready("I"),
+                ready("T"),
+                ready("T"),
+                ready("T"),
+                err(after, "23503"),
+                ready("I"),
+                err(after, "other"),
+                ready("I"),
+                ready("I"),
+                d,
+                ready("I")
+            ]),
+        ),
         "transaction" => (
             "framed",
             json!([
@@ -252,7 +322,7 @@ fn production_cli_postgres() {
         std::process::id()
     )));
     fs::create_dir(&scope.0).unwrap();
-    for case in ["transaction", "denied", "overflow", "copy"] {
+    for case in ["transaction", "integrity", "denied", "overflow", "copy"] {
         let dst = out.join(case);
         fs::create_dir(&dst).unwrap();
         let mut capture = start_observer("capture-postgres", &dst, &scope, port);
@@ -272,10 +342,24 @@ fn production_cli_postgres() {
         let status = wait(&mut capture, 10);
         detached(&scope);
         let r: Value = serde_json::from_slice(&fs::read(dst.join("report.json")).unwrap()).unwrap();
+        if case == "integrity" {
+            for private in [
+                "private_guard",
+                "private_decoy",
+                "private_notice",
+                "private_row",
+                "23504",
+            ] {
+                assert!(
+                    !r.to_string().contains(private),
+                    "unexpected field content in report"
+                );
+            }
+        }
         check(case, &r);
         assert_eq!(
             status.code(),
-            Some(if matches!(case, "transaction" | "denied") {
+            Some(if matches!(case, "transaction" | "integrity" | "denied") {
                 0
             } else {
                 3

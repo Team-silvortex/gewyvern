@@ -18,6 +18,7 @@ use crate::ledger::{FactEnvelope, FactId, PacketDir, SessionId, UdpOffloadSegmen
 use crate::packet_capture::{CapturedUdpDatagram, PacketObservation};
 
 mod api;
+mod http2;
 mod http_status;
 mod memcached;
 mod mqtt;
@@ -27,6 +28,7 @@ mod redis_resp;
 mod tcp_observer;
 use api::Api;
 pub use http_status::observe_http_status;
+pub use http2::{observe_http2, observe_http2_push_settings, observe_http2_with_client_resets};
 pub use memcached::observe_memcached;
 pub use mqtt::observe_mqtt;
 pub use mysql::observe_mysql;

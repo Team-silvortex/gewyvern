@@ -5,6 +5,8 @@
 enum { TAG, LENGTH, SKIP, READY, ERROR_FIELDS };
 enum { SEQUENCE = 1, MALFORMED, UNSUPPORTED, LIMIT, BUDGET, READ_FAILURE };
 enum { FIELD, OTHER_VALUE, CODE_VALUE };
+/* Low byte is an exact-match candidate bit, zero for an unlisted SQLSTATE. */
+enum { BEFORE_READY = 0x100, AFTER_READY = 0x200, ALL_CODES = 0x7f };
 struct pg_flow {
     __u64 busy, raced;
     __u32 origin, next, port, fault;
@@ -26,14 +28,13 @@ static __always_inline void pg_error_byte(struct pg_flow *r, __u8 ch) {
     if (r->field == FIELD) {
         if (!ch) {
             if (r->left || !r->seen) { r->fault = MALFORMED; return; }
-            __u32 code = r->mask == 1 ? 1 : r->mask == 2 ? 2 : r->mask == 4 ? 3 : 0;
-            emit(r, (r->ready ? 12 : 8) + code);
+            emit(r, (r->ready ? AFTER_READY : BEFORE_READY) | r->mask);
             r->state = TAG;
         } else if (ch == 'C') {
             if (r->seen) { r->fault = MALFORMED; return; }
             r->field = CODE_VALUE;
             r->pos = 0;
-            r->mask = 7;
+            r->mask = ALL_CODES;
         } else r->field = OTHER_VALUE;
     } else if (r->field == OTHER_VALUE) {
         if (!ch) r->field = FIELD;
@@ -46,6 +47,10 @@ static __always_inline void pg_error_byte(struct pg_flow *r, __u8 ch) {
             if (ch != "28P01"[i]) r->mask &= ~1U;
             if (ch != "22012"[i]) r->mask &= ~2U;
             if (ch != "25P02"[i]) r->mask &= ~4U;
+            if (ch != "23502"[i]) r->mask &= ~8U;
+            if (ch != "23503"[i]) r->mask &= ~16U;
+            if (ch != "23505"[i]) r->mask &= ~32U;
+            if (ch != "23514"[i]) r->mask &= ~64U;
             r->pos = i + 1;
         } else r->fault = MALFORMED;
     }

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "platform": "Linux x86_64 7.0.0-44-generic",
+  "command": "capture-http2",
+  "scope": "ipv4_loopback_client_ingress",
+  "cli_sha256": "e7d5d23b6d45a94deb5b30fce2a38db73ba77165f7043ab16fd24af25f90f3cd",
+  "real_peer": {
+    "implementation": "Node v22.22.1 node:http2",
+    "runs": 2,
+    "connections_per_run": 1,
+    "ordered_events_each_run": [
+      {"type": "end_stream", "frame": "data", "stream_id": 3},
+      {"type": "rst_stream", "stream_id": 1, "error_code": 8},
+      {"type": "goaway", "last_stream_id": 3, "error_code": 0}
+    ],
+    "client_checked": ["cancel_code", "success_stream_id", "status_200", "header_and_binary_body", "goaway_code_last_id_and_debug_bytes"],
+    "exit_code": 0,
+    "counters_all_zero": true,
+    "raw_report_sha256": [
+      "69a395f7b46b7e9b11467d8d84ff0fa368ed65a884e566f7156a2101eb4b3a90",
+      "48a3190fe0ba6d1153c06ed73d36d7f71d706791a13962a21a4dc6926aef57e6"
+    ]
+  },
+  "controlled_peer": {
+    "complete": {"server_payload_segments": 38, "events": ["end_stream:headers:1", "goaway:1:0"]},
+    "missing_final_debug_byte": {"outcome": "partial_frame", "events": []},
+    "headers_without_end_headers": {"outcome": "unsupported_type", "events": []},
+    "twenty_fifth_event": {"outcome": "limit_reached", "events": []},
+    "exit_code": 3,
+    "raw_report_sha256": "1ac59daff4517cc40535a43e6e2d0c4283e3bd124569f8996409493d5bcbac22"
+  }
+}

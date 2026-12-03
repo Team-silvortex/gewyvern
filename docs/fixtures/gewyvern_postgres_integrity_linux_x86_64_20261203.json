@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "product": "gewyvern 2.7.0",
+  "release_artifact": false,
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "test": "postgres::production_cli_postgres",
+  "raw_campaign": "pg-integrity-hJp0i9Fb",
+  "transport": "Private SCRAM-authenticated PostgreSQL clusters, plaintext IPv4 loopback, cgroup-scoped production eBPF collector.",
+  "client_oracle": "psql checked SQLSTATE in order: 23505, 23503, 23502, 23514, 00000 on a deferred insert, 23503 on its commit, 23504 on a deliberate unlisted exception. A subsequent read on the same connection counted exactly one row. A NOTICE carrying 23505 and error-like values were not captured as errors. Only allowlisted SQLSTATEs, row and readiness events were exported.",
+  "binary_sha256": {
+    "cli": "bf2f979a81a9d966063a415e1e937e28cfe3a0f1b90dd2adb51b06ba0249f8c2",
+    "test": "38aecacc9e7cf26298e2e3d1a892e2cdd7d359b0a4265fa099469a0c69bbf4b1"
+  },
+  "runs": [
+    {
+      "server": "postgres (PostgreSQL) 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+      "cases": {
+        "copy": {
+          "outcome": "unsupported_type",
+          "incomplete": true,
+          "observed_events": 0,
+          "raw_sha256": "895e907417bfd7accadfb41f42a40cc7605d7fb47288749915fa60ddee91a84f"
+        },
+        "denied": {
+          "outcome": "framed",
+          "incomplete": false,
+          "observed_events": 1,
+          "raw_sha256": "a93bcc39face8c5eeb2ab107507945e5d3294ae9621cac8e78aae16391d8cecc"
+        },
+        "integrity": {
+          "outcome": "framed",
+          "incomplete": false,
+          "observed_events": 23,
+          "raw_sha256": "cad77020bf9940bc3a9e18945722f131fae5ad2dc7224d4f578f668fee745caf",
+          "error_buckets": [
+            "23505",
+            "23503",
+            "23502",
+            "23514",
+            "23503",
+            "other"
+          ],
+          "counters": {
+            "admission_failures": 0,
+            "invalid_packets": 0,
+            "missing_cookie": 0,
+            "unanchored_payload_packets": 0
+          }
+        },
+        "overflow": {
+          "outcome": "limit_reached",
+          "incomplete": true,
+          "observed_events": 0,
+          "raw_sha256": "ca4218a12b295179ae698689f653edf0b2eb279f2e32102474dde3c0af1cdcb6"
+        },
+        "transaction": {
+          "outcome": "framed",
+          "incomplete": false,
+          "observed_events": 13,
+          "raw_sha256": "60410154dbb7abe604901bf480aafdefbe959eb36dd1edbedf5a647e5c2adfc0"
+        }
+      }
+    },
+    {
+      "server": "postgres (PostgreSQL) 18.6 (Ubuntu 18.6-0ubuntu0.26.04.1)",
+      "cases": {
+        "copy": {
+          "outcome": "unsupported_type",
+          "incomplete": true,
+          "observed_events": 0,
+          "raw_sha256": "8f6d8d44fa03096d22ac7ceff5628a7b33f560e5c7c2a6f235e4baa0a4826c3a"
+        },
+        "denied": {
+          "outcome": "framed",
+          "incomplete": false,
+          "observed_events": 1,
+          "raw_sha256": "5c1a6a01dab4787e1a96c1b28bbbb821291b0cb4d8dfd7106d3d4e43d26abbe5"
+        },
+        "integrity": {
+          "outcome": "framed",
+          "incomplete": false,
+          "observed_events": 23,
+          "raw_sha256": "7026bba742a21dbd017f43cf0869c267f649eed9ff366f4fb67660e88e09d8d1",
+          "error_buckets": [
+            "23505",
+            "23503",
+            "23502",
+            "23514",
+            "23503",
+            "other"
+          ],
+          "counters": {
+            "admission_failures": 0,
+            "invalid_packets": 0,
+            "missing_cookie": 0,
+            "unanchored_payload_packets": 0
+          }
+        },
+        "overflow": {
+          "outcome": "limit_reached",
+          "incomplete": true,
+          "observed_events": 0,
+          "raw_sha256": "e260399de0c335e93bf7e8dcaa0f165fb1ffbe2404376d9b98d5c65b6c562d88"
+        },
+        "transaction": {
+          "outcome": "framed",
+          "incomplete": false,
+          "observed_events": 13,
+          "raw_sha256": "5de14103c1d87de52875639ba16b743f07d435a5b330455d3ae29db4ef51a555"
+        }
+      }
+    }
+  ],
+  "limits": "Simple-query backend framing only. The client identifies the statements; the observer does not attribute errors to SQL. COPY and capacity overflow remain explicitly incomplete."
+}

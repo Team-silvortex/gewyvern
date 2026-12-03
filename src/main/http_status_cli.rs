@@ -7,12 +7,14 @@ pub(super) const REDIS_HELP: &str = "gewyvern capture-redis-resp --capture-cgrou
 #[derive(Clone, Copy)]
 pub(super) enum Mode {
     Http,
+    Http2,
     Redis,
     Postgres,
     Memcached,
     Mysql,
     Mqtt,
 }
+pub(super) const HTTP2_HELP: &str = "gewyvern capture-http2 --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--client-resets] [--push-settings] [--json]\n  Linux IPv4 loopback, plaintext prior-knowledge HTTP/2. Server END_STREAM, RST_STREAM, PUSH_PROMISE and GOAWAY; --client-resets adds client RST_STREAM. --push-settings includes both directions and correlates promises with acknowledged ENABLE_PUSH settings (16 client SETTINGS frames). No header fields or content. 24 events/direction; exit 3 means incomplete.";
 pub(super) const MQTT_HELP: &str = "gewyvern capture-mqtt --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--json]\n  Linux IPv4 loopback, plaintext MQTT 3.1.1 broker frames. JSON: session-present, QoS acknowledgements, packet IDs and publish lengths; no topics or payloads. 32 events/socket; exit 3 means incomplete.";
 pub(super) const MYSQL_HELP: &str = "gewyvern capture-mysql --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--json]\n  Linux IPv4 loopback, plaintext direct-auth classic MySQL: one-column text rows and legacy EOF. Reports error phase, number and SQLSTATE bucket; no SQL or values. 32 events per socket; exit 3 means incomplete.";
 pub(super) const MC_HELP: &str = "gewyvern capture-memcached --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--json]\n  Linux IPv4 loopback, classic binary replies only. JSON: operation, status and hit length; no keys or values. 64 connections, 32 replies each; exit 3 means incomplete.";
@@ -21,6 +23,7 @@ impl Mode {
     fn help(self) -> &'static str {
         match self {
             Self::Http => HELP,
+            Self::Http2 => HTTP2_HELP,
             Self::Redis => REDIS_HELP,
             Self::Postgres => PG_HELP,
             Self::Memcached => MC_HELP,
@@ -30,11 +33,19 @@ impl Mode {
     }
 }
 
-fn options(mode: Mode, args: &[String]) -> Result<(PathBuf, u16, u32), MachineError> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Http2Detail {
+    Server,
+    Resets,
+    PushSettings,
+}
+
+fn options(mode: Mode, args: &[String]) -> Result<(PathBuf, u16, u32, Http2Detail), MachineError> {
     let invalid = || {
         MachineError::new(
             match mode {
                 Mode::Http => "http_status_options_invalid",
+                Mode::Http2 => "http2_options_invalid",
                 Mode::Redis => "redis_resp_options_invalid",
                 Mode::Postgres => "postgres_options_invalid",
                 Mode::Memcached => "memcached_options_invalid",
@@ -49,6 +60,8 @@ fn options(mode: Mode, args: &[String]) -> Result<(PathBuf, u16, u32), MachineEr
     };
     let (mut scope, mut port, mut seconds, mut json) = (None, None, None, false);
     let mut iter = args.iter();
+    let mut client_resets = false;
+    let mut push_settings = false;
     while let Some(arg) = iter.next() {
         match arg.as_str() {
             "--capture-cgroup" if scope.is_none() => {
@@ -71,6 +84,12 @@ fn options(mode: Mode, args: &[String]) -> Result<(PathBuf, u16, u32), MachineEr
                 )
             }
             "--json" if !json => json = true,
+            "--client-resets" if matches!(mode, Mode::Http2) && !client_resets => {
+                client_resets = true
+            }
+            "--push-settings" if matches!(mode, Mode::Http2) && !push_settings => {
+                push_settings = true
+            }
             _ => return Err(invalid()),
         }
     }
@@ -78,6 +97,13 @@ fn options(mode: Mode, args: &[String]) -> Result<(PathBuf, u16, u32), MachineEr
         scope.filter(|v| v.is_absolute()).ok_or_else(invalid)?,
         port.ok_or_else(invalid)?,
         seconds.ok_or_else(invalid)?,
+        if push_settings {
+            Http2Detail::PushSettings
+        } else if client_resets {
+            Http2Detail::Resets
+        } else {
+            Http2Detail::Server
+        },
     ))
 }
 
@@ -107,6 +133,29 @@ pub(super) fn run(mode: Mode, args: &[String]) -> Result<i32, MachineError> {
             }
             use gewyvern::live_capture::{observe_http_status, observe_redis_resp};
             let (report, incomplete) = match mode {
+                Mode::Http2 if opts.3 == Http2Detail::PushSettings => {
+                    gewyvern::live_capture::observe_http2_push_settings(
+                        &opts.0,
+                        opts.1,
+                        opts.2,
+                        &stop,
+                        || eprintln!("capture-http2: ready"),
+                    )
+                }
+                Mode::Http2 if opts.3 == Http2Detail::Resets => {
+                    gewyvern::live_capture::observe_http2_with_client_resets(
+                        &opts.0,
+                        opts.1,
+                        opts.2,
+                        &stop,
+                        || eprintln!("capture-http2: ready"),
+                    )
+                }
+                Mode::Http2 => {
+                    gewyvern::live_capture::observe_http2(&opts.0, opts.1, opts.2, &stop, || {
+                        eprintln!("capture-http2: ready")
+                    })
+                }
                 Mode::Mqtt => {
                     gewyvern::live_capture::observe_mqtt(&opts.0, opts.1, opts.2, &stop, || {
                         eprintln!("capture-mqtt: ready")
@@ -163,6 +212,34 @@ pub(super) fn run(mode: Mode, args: &[String]) -> Result<i32, MachineError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn client_resets_is_explicit_and_http2_only() {
+        let mut args: Vec<String> =
+            "--capture-cgroup /test --capture-seconds 1 --capture-tcp-port 8080"
+                .split_whitespace()
+                .map(str::to_owned)
+                .collect();
+        assert_eq!(options(Mode::Http2, &args).unwrap().3, Http2Detail::Server);
+        let mut settings = args.clone();
+        settings.push("--push-settings".into());
+        assert_eq!(
+            options(Mode::Http2, &settings).unwrap().3,
+            Http2Detail::PushSettings
+        );
+        assert!(options(Mode::Redis, &settings).is_err());
+        settings.push("--client-resets".into());
+        assert_eq!(
+            options(Mode::Http2, &settings).unwrap().3,
+            Http2Detail::PushSettings
+        );
+        settings.push("--push-settings".into());
+        assert!(options(Mode::Http2, &settings).is_err());
+        args.push("--client-resets".into());
+        assert_eq!(options(Mode::Http2, &args).unwrap().3, Http2Detail::Resets);
+        assert!(options(Mode::Http, &args).is_err());
+        args.push("--client-resets".into());
+        assert!(options(Mode::Http2, &args).is_err());
+    }
     #[test]
     fn requires_explicit_scope_port_and_bounded_duration() {
         let parse = |s: &str| {

@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "product": "gewyvern 2.7.0",
+  "release_artifact": false,
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "memcached_version": "1.6.45",
+  "image": "memcached@sha256:084fb554292d1447bc2c68b80c2331b98834514f56c866bc21a61be3c2ee376d",
+  "transport": "isolated IPv4 loopback, plaintext classic binary",
+  "raw_campaign": "mc-quit-5RL6pl6V/trial-1",
+  "test": "memcached::production_cli_memcached",
+  "reports_per_trial": [
+    54
+  ],
+  "binary_sha256": {
+    "cli": "b78398fa3e9c16013ab6aaa00abe64943c4b9381b732760e66cebd5eb79192a9",
+    "test": "22dc7544a36f12dc985bd5f90b1aeda73196b6bcd4bbfa0f3b3fe5fc6a96e4d1"
+  },
+  "client_oracle": "Before QUIT or QUITQ the client waited for a matching NOOP reply, except in quitq-only. QUIT returned an empty success with the expected opaque ID before EOF. Both QUITQ clients read EOF without a quit reply. The observer did not use the request or the EOF to infer an event.",
+  "cases": [
+    {
+      "case": "quit",
+      "peer": "memcached",
+      "incomplete": false,
+      "outcome": "framed",
+      "events": [
+        {
+          "operation": "noop",
+          "result": "ok",
+          "status": 0
+        },
+        {
+          "operation": "quit",
+          "result": "ok",
+          "status": 0
+        }
+      ],
+      "server_payload_segments": 2,
+      "raw_sha256": "9c391c9f76a4043f81b968bc7a9c3e822c8431148ea4c8c1b660deb333282a5c",
+      "cli_exit_code": 0
+    },
+    {
+      "case": "quitq",
+      "peer": "memcached",
+      "incomplete": false,
+      "outcome": "framed",
+      "events": [
+        {
+          "operation": "noop",
+          "result": "ok",
+          "status": 0
+        }
+      ],
+      "server_payload_segments": 1,
+      "raw_sha256": "306a22f5d07530b4462d93ae84e55575e926d8efab00220970e3f284ac47a462",
+      "cli_exit_code": 0
+    },
+    {
+      "case": "quitq-only",
+      "peer": "memcached",
+      "incomplete": false,
+      "outcome": "framed",
+      "events": [],
+      "server_payload_segments": 0,
+      "raw_sha256": "555e3f0e9e5604da9fb13dfa3b79561d977271fbb64f41fdfd401588559917b5",
+      "cli_exit_code": 0
+    },
+    {
+      "case": "control-quitq-error-split",
+      "peer": "controlled",
+      "incomplete": false,
+      "outcome": "framed",
+      "events": [
+        {
+          "operation": "quitq",
+          "result": "error",
+          "status": 4
+        },
+        {
+          "operation": "noop",
+          "result": "ok",
+          "status": 0
+        }
+      ],
+      "server_payload_segments": 3,
+      "raw_sha256": "9fcb2769e8851a6448a660effd85a4535ada938d104b1c23fcb82516d41bdcfa",
+      "cli_exit_code": 0
+    },
+    {
+      "case": "control-quit-partial",
+      "peer": "controlled",
+      "incomplete": true,
+      "outcome": "partial_frame",
+      "events": [],
+      "server_payload_segments": 2,
+      "raw_sha256": "1e29214cc3fd8186a16fa1a84fcb1b2cc37f1bdb8779a5628a618702bbd399b1",
+      "cli_exit_code": 3
+    },
+    {
+      "case": "control-quit-body",
+      "peer": "controlled",
+      "incomplete": true,
+      "outcome": "malformed_frame",
+      "events": [],
+      "server_payload_segments": 2,
+      "raw_sha256": "f9efd9aad5f389529607a104ac5fe82daa94e868673077624e77be8181414098",
+      "cli_exit_code": 3
+    }
+  ],
+  "limits": "Three Memcached cases and three controlled peers. All six had zero admission failures, invalid packets, missing cookies and unanchored payload packets; this is not a load or general TCP-reassembly qualification."
+}

@@ -5,6 +5,7 @@ enum { SEQUENCE = 1, MALFORMED, UNSUPPORTED, LIMIT, BUDGET, READ_FAILURE };
 enum { SETQ = 0x11, ADDQ, REPLACEQ, DELETEQ, INCRQ, DECRQ, APPENDQ = 0x19, PREPENDQ = 0x1a };
 enum { GETK = 0x0c, GETKQ = 0x0d, MAX_KEY_BYTES = 250 };
 enum { FLUSH = 0x08, FLUSHQ = 0x18 };
+enum { QUIT = 0x07, QUITQ = 0x17 };
 enum { VERSION = 0x0b, STAT = 0x10, MAX_STAT_ENTRIES = 4096 };
 enum { TOUCH = 0x1c, GAT = 0x1d, GATQ = 0x1e };
 struct item { __u8 op, key_bytes; __u16 status; __u32 value_bytes; };
@@ -97,6 +98,7 @@ static long step(__u32 index, void *data) {
         switch (ch) {
         case 0: case 1: case 2: case 3: case 4: case 5: case 6: case 9: case 10: case 14: case 15:
         case GETK: case GETKQ: case SETQ: case ADDQ: case REPLACEQ: case DELETEQ: case INCRQ: case DECRQ:
+        case QUIT: case QUITQ:
         case APPENDQ: case PREPENDQ: case TOUCH: case GAT: case GATQ: case FLUSH: case FLUSHQ: case VERSION: case STAT:
             r->op = ch; break;
         default: r->fault = UNSUPPORTED;

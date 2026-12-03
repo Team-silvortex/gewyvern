@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "platform": "Linux x86_64 7.0.0-44-generic",
+  "cli_sha256": "1cbbf86ef64f38ad8009f8addeac7e3ad1313400a758ee55a0a9bc42c0bf056c",
+  "real_peers": {
+    "command": "capture-http2 --client-resets",
+    "server": "Node v22.22.1 node:http2",
+    "client": "hyper-h2 4.3.0",
+    "runs": 2,
+    "connections_per_run": 1,
+    "parent_promised_pairs": [[1, 2], [1, 4]],
+    "client_events": ["rst_stream:2:8"],
+    "server_response_ends": ["data:1", "data:4"],
+    "server_goaway": {"last_stream_id": 1, "error_code": 0},
+    "server_continued_header_blocks": 1,
+    "server_padded_frames": {"data": 2, "headers": 2, "push_promise": 1},
+    "peer_checked": ["both promise paths and parent IDs", "long promised header", "first cancellation before response", "both HTTP 200 responses and exact bodies", "GOAWAY"],
+    "exit_code": 0,
+    "all_capture_counters_zero": true,
+    "raw_report_sha256": [
+      "98e25847a42962d280216bff4bf62f77e9773fbaec9090467a12926eb2daa34d",
+      "69bd20db953ab4cd7602727af9a82b68acc1da7f7bad5639156ff7e484c74eae"
+    ],
+    "client_oracle_sha256": "03e1ef6abda04ca89d8a96f3a17374bf333c2bf5ef507e26ebee782f554d415b"
+  },
+  "controlled_server_wire": {
+    "command": "capture-http2",
+    "connections": 52,
+    "outcomes": {"framed": 14, "malformed_frame": 22, "partial_frame": 14, "limit_reached": 2},
+    "push_checks": ["parent versus promised stream", "reserved bits", "reused, decreasing or wrong-parity ID", "padded promise continued on parent", "promised-stream continuation and interleaving rejected", "truncated ID, padding and unfinished block", "fragmented 24th promise, limit at 25"],
+    "exit_code": 3,
+    "final_raw_report_sha256": "58385a0a26859fed60a6cb467e8a027a5761548281d57fa25643fe757f58d145"
+  },
+  "controlled_client_wire": {
+    "client_originated_promise": {"client_outcome": "malformed_frame", "server_outcome": "framed", "client_events": []},
+    "exit_code": 3,
+    "final_raw_report_sha256": "a8fe15915d8d525ab753a4758138e768e2ab4f92359000566bba04bcf6a10301"
+  }
+}

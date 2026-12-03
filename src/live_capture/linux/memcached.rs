@@ -39,6 +39,8 @@ struct Flow {
 const _: () = assert!(size_of::<Item>() == 8 && size_of::<Flow>() == 352);
 const VERSION: u8 = 0x0b;
 const STAT: u8 = 0x10;
+const QUIT: u8 = 0x07;
+const QUITQ: u8 = 0x17;
 const FLUSH: u8 = 0x08;
 const GETK: u8 = 0x0c;
 const GETKQ: u8 = 0x0d;
@@ -70,6 +72,8 @@ fn event(item: Item) -> Option<Value> {
         4 => "delete",
         5 => "increment",
         6 => "decrement",
+        QUIT => "quit",
+        QUITQ => "quitq",
         FLUSH => "flush",
         9 => "getq",
         10 => "noop",
@@ -122,7 +126,7 @@ fn event(item: Item) -> Option<Value> {
         (TOUCH, 0) => "touched",
         (1 | 2 | 3 | 14 | 15 | SETQ | ADDQ | REPLACEQ | APPENDQ | PREPENDQ, 0) => "stored",
         (4 | DELETEQ, 0) => "deleted",
-        (5 | 6 | 10 | INCRQ | DECRQ | FLUSH | FLUSHQ | VERSION, 0) => "ok",
+        (5 | 6 | 10 | INCRQ | DECRQ | FLUSH | FLUSHQ | QUIT | QUITQ | VERSION, 0) => "ok",
         (5 | 6 | INCRQ | DECRQ, 6) => "non_numeric",
         (_, 1) => "not_found",
         (_, 2) => "key_exists",
@@ -195,8 +199,13 @@ mod tests {
         );
     }
     #[test]
-    fn flush_reports_only_an_observed_acknowledgement_or_error() {
-        for (op, name) in [(FLUSH, "flush"), (FLUSHQ, "flushq")] {
+    fn empty_acknowledgements_report_only_observed_replies() {
+        for (op, name) in [
+            (FLUSH, "flush"),
+            (FLUSHQ, "flushq"),
+            (QUIT, "quit"),
+            (QUITQ, "quitq"),
+        ] {
             for (status, result) in [(0, "ok"), (0x20, "error")] {
                 let item = Item {
                     op,
@@ -301,7 +310,7 @@ mod tests {
         assert_eq!(decode(4, 1, 0).unwrap()["result"], "not_found");
         assert_eq!(decode(1, 0, 1), None);
         assert_eq!(decode(0, 1, 4), None);
-        assert_eq!(decode(7, 0, 0), None);
+        assert_eq!(decode(0x1b, 0, 0), None);
         assert_eq!(decode(0, 0, 16 * 1024 * 1024), None);
         assert_eq!(decode(1, 0x1234, 0).unwrap()["status"], 0x1234);
     }

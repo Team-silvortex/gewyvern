@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "platform": "Linux x86_64 7.0.0-44-generic",
+  "cli_sha256": "ae70bf4fe75da77150775cbfd574b2e1fd571f4dd7be20877c913c2be492f3c5",
+  "real_peers": {
+    "command": "capture-http2 --client-resets",
+    "client": "hyper-h2 4.3.0",
+    "server": "Node v22.22.1 node:http2",
+    "runs_per_case": 2,
+    "sockets_per_case_per_run": 1,
+    "unchanged_library_request": {
+      "client_priority_headers": 1,
+      "raw_report_sha256": [
+        "9d76cf0620d25b308c0d041bf36ba111b1484c8485f51f186f25f74c50bf47db",
+        "07f315e60e227e49efc6dc005f8fc95e6c369ca1bdfb278acceb02336a6cdb0b"
+      ]
+    },
+    "same_field_block_reframed_by_test_client": {
+      "client_priority_headers": 1,
+      "client_padded_frames": {"headers": 1, "data": 0},
+      "client_continued_header_blocks": 1,
+      "raw_report_sha256": [
+        "bb85cfee7fa980adf6144c2ef5f0e054bb6993c79698ca08917a11396e022523",
+        "00da90ce2b1a70a11ade441194e79f579d4f384a4c6ffac6484998ae40f9c35c"
+      ]
+    },
+    "server_stream_outcomes": ["end_stream:data:3", "rst_stream:1:8"],
+    "server_connection_outcome": "goaway:3:0",
+    "peer_checked": ["priority flag on the generated request", "request field at receiver", "HTTP 200 and exact binary response", "sibling cancellation", "GOAWAY last ID and code"],
+    "all_capture_counters_zero": true,
+    "exit_code": 0
+  },
+  "controlled_wire": {
+    "command": "capture-http2",
+    "connections": 35,
+    "outcomes": {"framed": 11, "malformed_frame": 12, "partial_frame": 10, "unsupported_type": 1, "limit_reached": 1},
+    "checks": ["byte-split priority prefix", "empty opening fragment with priority, padding and continuation", "padded priority HEADERS followed by DATA end", "standalone PRIORITY and unknown DATA flag are not counted", "short prefix, overlap with padding, truncation and missing continuation withhold events and counters"],
+    "exit_code": 3,
+    "raw_report_sha256": "3cdfcf81f7491bc32ead2015e870c0d9afbdb2e1b54a57f36f0f1f557ced2db8"
+  }
+}

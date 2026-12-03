@@ -106,6 +106,12 @@ pub(super) struct Spec {
     pub rows: &'static std::ffi::CStr,
 }
 
+pub(super) struct ClientEgress<Row> {
+    pub program: &'static std::ffi::CStr,
+    pub rows: &'static std::ffi::CStr,
+    pub render_pair: fn(u64, Option<Row>, Option<Row>) -> (serde_json::Value, bool),
+}
+
 // SAFETY: Row must have the exact integer-only layout of spec.rows. The
 // embedded object's counts map and u64 row keys must match this reader.
 pub(super) unsafe fn observe<Row: Default>(
@@ -114,6 +120,19 @@ pub(super) unsafe fn observe<Row: Default>(
     stop: &AtomicBool,
     ready: impl FnOnce(),
     render: impl Fn(u64, Row) -> (serde_json::Value, bool),
+) -> Result<(serde_json::Value, bool), CaptureError> {
+    // SAFETY: Only the caller's ingress map is read in this mode.
+    unsafe { observe_scoped(spec, target, stop, ready, render, None) }
+}
+
+// SAFETY: Both specified maps must be keyed by u64 with exactly the Row layout.
+pub(super) unsafe fn observe_scoped<Row: Default>(
+    spec: Spec,
+    target: (&Path, u16, u32),
+    stop: &AtomicBool,
+    ready: impl FnOnce(),
+    render: impl Fn(u64, Row) -> (serde_json::Value, bool),
+    egress: Option<ClientEgress<Row>>,
 ) -> Result<(serde_json::Value, bool), CaptureError> {
     let (path, port, seconds) = target;
     if port == 0 || !(1..=300).contains(&seconds) {
@@ -146,15 +165,20 @@ pub(super) unsafe fn observe<Row: Default>(
     }
     let prefixes = object.fd(spec.rows)?;
     let counters = object.fd(c"counts")?;
-    let prog = api.pointer(
-        unsafe { (api.find_program)(object.1.as_ptr(), spec.program.as_ptr()) },
-        "capture_program_missing",
-    )?;
-    let ingress = link(
-        unsafe { (api.program_fd)(prog.as_ptr()) },
-        scope.as_raw_fd(),
-        0,
-    )?;
+    let attach = |program: &std::ffi::CStr, direction| {
+        let prog = api.pointer(
+            unsafe { (api.find_program)(object.1.as_ptr(), program.as_ptr()) },
+            "capture_program_missing",
+        )?;
+        link(
+            unsafe { (api.program_fd)(prog.as_ptr()) },
+            scope.as_raw_fd(),
+            direction,
+        )
+    };
+    let client_map = egress.as_ref().map(|e| object.fd(e.rows)).transpose()?;
+    let ingress = attach(spec.program, 0)?;
+    let outbound = egress.as_ref().map(|e| attach(e.program, 1)).transpose()?;
     drop(scratch);
     ready();
     let start = Instant::now();
@@ -170,12 +194,48 @@ pub(super) unsafe fn observe<Row: Default>(
         }
         std::thread::sleep(Duration::from_millis(20));
     }
-    drop(ingress);
+    drop((outbound, ingress));
     let counts: Counts = unsafe { lookup(&api, counters, &0u32) }?;
     let mut incomplete = counts.unanchored_payload_packets != 0
         || counts.admission_failures != 0
         || counts.invalid_packets != 0
         || counts.missing_cookie != 0;
+    let mut server = unsafe { read_rows(&api, prefixes) }?;
+    let mut rows = BTreeMap::new();
+    let scope_name = if let (Some(extra), Some(fd)) = (egress, client_map) {
+        let mut client = unsafe { read_rows(&api, fd) }?;
+        while let Some((key, row)) = server.pop_first() {
+            let (value, partial) = (extra.render_pair)(key, Some(row), client.remove(&key));
+            incomplete |= partial;
+            rows.insert(key, value);
+        }
+        for (key, row) in client {
+            let (value, partial) = (extra.render_pair)(key, None, Some(row));
+            incomplete |= partial;
+            rows.insert(key, value);
+        }
+        "ipv4_loopback_client_bidirectional"
+    } else {
+        for (key, row) in server {
+            let (value, partial) = render(key, row);
+            incomplete |= partial;
+            rows.insert(key, value);
+        }
+        "ipv4_loopback_client_ingress"
+    };
+    Ok((
+        serde_json::json!({"schema_version":1,"kind":spec.kind,
+        "scope":scope_name,"cgroup":canonical,"remote_tcp_port":port,
+        "incomplete":incomplete,"counters":counts,"connections":rows.into_values().collect::<Vec<_>>() }),
+        incomplete,
+    ))
+}
+
+// SAFETY: fd must identify a stable u64 -> Row map of at most 64 entries.
+unsafe fn read_rows<Row: Default>(
+    api: &Api,
+    fd: c_int,
+) -> Result<BTreeMap<u64, Row>, CaptureError> {
     let mut rows = BTreeMap::new();
     let mut last: Option<u64> = None;
     loop {
@@ -183,7 +243,7 @@ pub(super) unsafe fn observe<Row: Default>(
         let prev = last
             .as_ref()
             .map_or(std::ptr::null(), |v| std::ptr::from_ref(v).cast());
-        let rc = unsafe { (api.next_key)(prefixes, prev, (&raw mut key).cast()) };
+        let rc = unsafe { (api.next_key)(fd, prev, (&raw mut key).cast()) };
         if rc != 0 {
             let err = std::io::Error::last_os_error();
             if err.raw_os_error() == Some(libc::ENOENT) {
@@ -197,15 +257,8 @@ pub(super) unsafe fn observe<Row: Default>(
                 "unexpected TCP observer map enumeration",
             ));
         }
-        let (value, partial) = render(key, unsafe { lookup(&api, prefixes, &key) }?);
-        incomplete |= partial;
-        rows.insert(key, value);
+        rows.insert(key, unsafe { lookup(api, fd, &key) }?);
         last = Some(key);
     }
-    Ok((
-        serde_json::json!({"schema_version":1,"kind":spec.kind,
-        "scope":"ipv4_loopback_client_ingress","cgroup":canonical,"remote_tcp_port":port,
-        "incomplete":incomplete,"counters":counts,"connections":rows.into_values().collect::<Vec<_>>() }),
-        incomplete,
-    ))
+    Ok(rows)
 }

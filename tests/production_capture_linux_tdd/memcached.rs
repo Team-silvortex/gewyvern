@@ -87,6 +87,12 @@ fn isolated() {
     )));
     fs::create_dir(&scope.0).unwrap();
     for case in [
+        "quit",
+        "quitq",
+        "quitq-only",
+        "control-quitq-error-split",
+        "control-quit-partial",
+        "control-quit-body",
         "stat-series",
         "mixed",
         "counters",
@@ -191,6 +197,10 @@ fn isolated() {
         let complete = matches!(
             case,
             "mixed"
+                | "quit"
+                | "quitq"
+                | "quitq-only"
+                | "control-quitq-error-split"
                 | "counters"
                 | "quiet-counters"
                 | "quiet-mutations"
@@ -225,6 +235,27 @@ fn isolated() {
         assert_eq!(r["connections"].as_array().unwrap().len(), 1);
         let row = &r["connections"][0];
         let (outcome, events) = match case {
+            "quit" => (
+                "framed",
+                vec![
+                    json!({"operation":"noop","status":0,"result":"ok"}),
+                    json!({"operation":"quit","status":0,"result":"ok"}),
+                ],
+            ),
+            "quitq" => (
+                "framed",
+                vec![json!({"operation":"noop","status":0,"result":"ok"})],
+            ),
+            "quitq-only" => ("framed", vec![]),
+            "control-quitq-error-split" => (
+                "framed",
+                vec![
+                    json!({"operation":"quitq","status":4,"result":"error"}),
+                    json!({"operation":"noop","status":0,"result":"ok"}),
+                ],
+            ),
+            "control-quit-partial" => ("partial_frame", vec![]),
+            "control-quit-body" => ("malformed_frame", vec![]),
             "flush" | "flushq" => ("framed", wire::flush::events(case == "flushq")),
             "control-flushq-error-split" => (
                 "framed",

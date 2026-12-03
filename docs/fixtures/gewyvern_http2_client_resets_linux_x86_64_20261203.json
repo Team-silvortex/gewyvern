@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "platform": "Linux x86_64",
+  "command": "capture-http2 --client-resets",
+  "cli_sha256": "23a7f919c898e1400024f4991af1f1265eca08f88c42475d06a62c2b52066b3f",
+  "scope": "ipv4_loopback_client_bidirectional",
+  "real_node_http2": {
+    "client_initiated": {
+      "client_events": ["rst_stream:1:8"],
+      "server_events": ["end_stream:data:3", "goaway:3:0"],
+      "server_required_received_cancel_before_sibling_response": true,
+      "raw_report_sha256": "e56c4a1721c7db112ee2ae2bfa87ea343faa42ca5167e6f7bfb540d83b30c9ba"
+    },
+    "server_initiated": {
+      "client_events": [],
+      "server_events": ["end_stream:data:3", "rst_stream:1:8", "goaway:3:0"],
+      "raw_report_sha256": "3ec9c5a9f711c07e0e5ec1b6d5fe0c01b54b984630d909c523541722185ebd3f"
+    },
+    "each_case": { "sockets": 1, "exit_code": 0, "all_counters_zero": true, "client_checked_sibling_body": true }
+  },
+  "controlled_client_wire": {
+    "complete": { "payload_segments": 78, "client_events": ["rst_stream:1:8"], "data_embedded_reset_stream_7_ignored": true },
+    "truncated_after_valid_reset": { "outcome": "partial_frame", "client_events": [] },
+    "incorrect_preface": { "outcome": "unsupported_type", "client_events": [] },
+    "all_server_directions_framed": true,
+    "exit_code": 3,
+    "raw_report_sha256": "11cdc6a04c210fea829e6126d6dab7133ad6ad10615915d63fce1ab9858e90b7"
+  }
+}

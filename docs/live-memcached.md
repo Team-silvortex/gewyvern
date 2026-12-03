@@ -22,6 +22,13 @@ is a miss with no value length. A quiet GET that sends no response contributes
 **no event**. A NOOP is just a reply, not a count of intervening silent
 requests. Numeric server status is preserved even for unrecognized errors.
 
+QUIT success is an empty acknowledgement (`operation: "quit", result: "ok"`).
+A successful QUITQ normally closes the connection without a response. Neither
+EOF nor TCP FIN is an operation: a socket with only a silent QUITQ can thus
+have zero events. An actual QUITQ error reply is still reported by opcode and
+numeric status, not by its error text. See the
+[binary QUIT specification](https://docs.memcached.org/protocols/binary/#quit).
+
 VERSION success is `ok`; the version string is skipped. STAT emits one
 `{"operation":"stat","status":0,"result":"complete","entries":N}` only after
 the empty success terminator. A named stat with an empty value counts as one
@@ -77,7 +84,7 @@ defines the header and quiet commands; this observer is not for text or meta pro
 
 **Limits.** GET, GETQ, GETK, GETKQ, SET, ADD, REPLACE, DELETE, INCREMENT, DECREMENT,
 SETQ, ADDQ, REPLACEQ, DELETEQ, INCREMENTQ, DECREMENTQ, APPEND, PREPEND,
-APPENDQ, PREPENDQ, TOUCH, GAT, GATQ, FLUSH, FLUSHQ, VERSION, STAT and NOOP
+APPENDQ, PREPENDQ, TOUCH, GAT, GATQ, FLUSH, FLUSHQ, VERSION, STAT, NOOP, QUIT and QUITQ
 responses only. Requires a new SYN-ACK-anchored socket and contiguous TCP
 data on direct unfragmented IPv4 loopback. Per run: 64 sockets, 32 events
 per socket, up to 4096 named entries per STAT series; 16 MiB per frame body
@@ -133,3 +140,7 @@ verified 0, 93 and 79 named frames against three independent terminators and
 the following replies on one socket. These counts describe the pinned fixture,
 not a required number of statistics. VERSION was unsupported in older trials;
 the current unsupported-opcode control uses VERBOSITY instead.
+The [connection-close trial](fixtures/gewyvern_memcached_quit_linux_x86_64_20261203.json)
+compares three real client EOFs against two, one and zero captured replies.
+Separate controlled peers checked a split QUITQ error followed by NOOP, a
+truncated QUIT header and a body on an otherwise successful QUIT.

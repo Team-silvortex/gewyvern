@@ -83,6 +83,17 @@ pub(super) fn noop(s: &mut TcpStream) {
 pub(super) fn traffic(s: &mut TcpStream, case: &str) {
     match case {
         "stat-series" => stat::traffic(s),
+        "quit" | "quitq" | "quitq-only" => {
+            if case != "quitq-only" {
+                noop(s);
+            }
+            let op = if case == "quit" { 0x07 } else { 0x17 };
+            s.write_all(&request(op, b"", b"", 77)).unwrap();
+            if case == "quit" {
+                response(s, op, 0, 77);
+            }
+            assert_eq!(s.read(&mut [0]).unwrap(), 0, "{case}: expected orderly EOF");
+        }
         "counters" => counters(s),
         "quiet-counters" => quiet_counters(s),
         "quiet-mutations" => quiet_mutations(s),
