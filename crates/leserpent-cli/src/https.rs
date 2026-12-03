@@ -3,7 +3,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use leserpent_adapters::FileBootstrapTrustStore;
+use leserpent_bootstrap_trust::FileBootstrapTrustStore;
 use leserpent_domain::bootstrap::CredentialHandle;
 use leserpent_protocol::bootstrap::{
     BootstrapRequestEnvelope, BootstrapResponseEnvelope, MAX_BOOTSTRAP_PROTOCOL_BYTES,
@@ -80,10 +80,9 @@ impl HttpsClient {
         }
         validate_remote_token(&token)?;
         let endpoint = HttpsEndpoint::parse(endpoint)?;
-        let certificates = CertificateDer::pem_slice_iter(record.ca_pem.as_bytes())
-            .collect::<Result<Vec<_>, _>>()
+        let certificate = CertificateDer::from_pem_slice(record.ca_pem.as_bytes())
             .map_err(|_| CliError::Configuration("bootstrap trust CA is invalid".into()))?;
-        Self::from_certificates(endpoint, certificates, token)
+        Self::from_certificates(endpoint, vec![certificate], token)
     }
 
     fn from_certificates(
@@ -426,7 +425,9 @@ mod tests {
     use std::os::unix::fs::symlink;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    use leserpent_adapters::{BootstrapTrustRecord, BootstrapTrustStore, FileBootstrapTrustStore};
+    use leserpent_bootstrap_trust::{
+        BootstrapTrustRecord, BootstrapTrustStore, FileBootstrapTrustStore,
+    };
     use leserpent_domain::bootstrap::CredentialHandle;
     use leserpent_protocol::{
         HealthResponse, PROTOCOL_SCHEMA_VERSION, ProtocolResponse, ResponseEnvelope,

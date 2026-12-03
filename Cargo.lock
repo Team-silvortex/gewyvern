@@ -1149,6 +1149,7 @@ name = "leserpent-adapters"
 version = "2.7.0"
 dependencies = [
  "gewyvern-install-contract",
+ "leserpent-bootstrap-trust",
  "leserpent-domain",
  "leserpent-protocol",
  "leserpent-runtime",
@@ -1166,12 +1167,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "leserpent-bootstrap-trust"
+version = "2.7.0"
+dependencies = [
+ "leserpent-domain",
+ "libc",
+ "rcgen",
+ "ring",
+ "rustls",
+ "serde",
+ "serde_json",
+ "silvortex-bounded-io",
+]
+
+[[package]]
 name = "leserpent-cli"
 version = "2.7.0"
 dependencies = [
  "leselang-command",
  "leselang-syntax",
  "leserpent-adapters",
+ "leserpent-bootstrap-trust",
  "leserpent-domain",
  "leserpent-hir",
  "leserpent-protocol",

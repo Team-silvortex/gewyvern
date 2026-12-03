@@ -622,7 +622,7 @@
       "id": "boundary-leserpent-cli",
       "architecture": "leserpent-2",
       "kind": "ownership-boundary",
-      "summary": "The leserpent-cli crate owns native operator CLI parsing, rendering, and transport-specific error semantics.",
+      "summary": "The leserpent-cli crate owns operator parsing, rendering and transport errors. Its production build consumes leserpent-bootstrap-trust directly, not the effect adapters, authority runtime or SQLite.",
       "source": "docs/leserpent-2-architecture.md",
       "cells": ["leserpent-2/native-cli/cli-parity"]
     },
@@ -5442,6 +5442,8 @@
         { "kind": "documentation", "path": "docs/leserpent-2-roadmap.md", "state": "present" },
         { "kind": "documentation", "path": "docs/leserpent-cli.md", "state": "present" },
         { "kind": "source", "path": "crates/leserpent-cli", "state": "present" },
+        { "kind": "source", "path": "crates/leserpent-bootstrap-trust/src/lib.rs", "state": "present" },
+        { "kind": "test", "path": "crates/leserpent-cli/tests/dependency_boundary.rs", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-cli/tests/ipc_vertical.rs", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-cli/tests/https_vertical.rs", "state": "present" }
       ],

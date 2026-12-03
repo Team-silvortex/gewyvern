@@ -12,6 +12,7 @@ pub(super) struct Api {
     pub find_program: unsafe extern "C" fn(*const c_void, *const c_char) -> *mut c_void,
     pub program_fd: unsafe extern "C" fn(*const c_void) -> c_int,
     pub map_fd: unsafe extern "C" fn(*const c_void, *const c_char) -> c_int,
+    pub obj_info: unsafe extern "C" fn(c_int, *mut c_void, *mut u32) -> c_int,
     pub lookup: unsafe extern "C" fn(c_int, *const c_void, *mut c_void) -> c_int,
     pub next_key: unsafe extern "C" fn(c_int, *const c_void, *mut c_void) -> c_int,
     pub ring_new: unsafe extern "C" fn(c_int, Callback, *mut c_void, *const c_void) -> *mut c_void,
@@ -62,6 +63,10 @@ impl Api {
                 map_fd: symbol!(
                     "bpf_object__find_map_fd_by_name",
                     unsafe extern "C" fn(*const c_void, *const c_char) -> c_int
+                ),
+                obj_info: symbol!(
+                    "bpf_obj_get_info_by_fd",
+                    unsafe extern "C" fn(c_int, *mut c_void, *mut u32) -> c_int
                 ),
                 lookup: symbol!(
                     "bpf_map_lookup_elem",

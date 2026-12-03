@@ -827,6 +827,7 @@ The intended source ownership is:
 | `leserpent-runtime` | transactions, scheduling, policy, replay, projections |
 | `leserpent-protocol` | IPC, HTTP, WebSocket, bootstrap wire, schema, compatibility, and stable re-exports of extracted contracts |
 | `leserpent-adapters` | typed Gewyvern health, status, deployment, discovery, and native secret-store integrations |
+| `leserpent-bootstrap-trust` | shared bootstrap CA record validation and local storage; the CLI reads records without linking the effect executor, authority runtime or SQLite |
 | `leserpent-cli` | native CLI parsing and rendering |
 | `leserpentd` | local and remote runtime host |
 

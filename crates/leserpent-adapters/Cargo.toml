@@ -11,6 +11,7 @@ native-ssh = ["dep:russh", "dep:russh-sftp", "dep:tokio"]
 
 [dependencies]
 gewyvern-install-contract = { path = "../gewyvern-install-contract" }
+leserpent-bootstrap-trust = { path = "../leserpent-bootstrap-trust" }
 leserpent-domain = { path = "../leserpent-domain" }
 leserpent-protocol = { path = "../leserpent-protocol" }
 leserpent-runtime = { path = "../leserpent-runtime" }

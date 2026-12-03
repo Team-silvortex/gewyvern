@@ -1,0 +1,20 @@
+[package]
+name = "leserpent-bootstrap-trust"
+version.workspace = true
+edition.workspace = true
+description = "Endpoint-bound bootstrap CA records shared by Leserpent clients and effect adapters"
+license.workspace = true
+
+[dependencies]
+leserpent-domain = { path = "../leserpent-domain" }
+ring = "0.17"
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+silvortex-bounded-io = { path = "../silvortex-bounded-io" }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+rcgen = "0.14"

@@ -6,7 +6,6 @@ use std::time::Duration;
 use leserpent_runtime::{EffectExecution, EffectExecutor, EffectLease};
 
 mod bootstrap;
-mod bootstrap_trust;
 mod deployment;
 mod discovery;
 mod gewyvern;
@@ -25,9 +24,6 @@ pub use bootstrap::{
     SshBootstrapRetirementTransportError, SshBootstrapTransport, SshBootstrapTransportError,
     SshDaemonRetirementAdapter,
 };
-pub use bootstrap_trust::{
-    BootstrapTrustError, BootstrapTrustRecord, BootstrapTrustStore, FileBootstrapTrustStore,
-};
 pub use deployment::{
     GEWYVERN_DEPLOYMENT_EFFECT_KIND, GewyvernDeploymentAdapter, GewyvernDeploymentRequest,
     GewyvernDeploymentResponse,
@@ -40,6 +36,9 @@ pub use gewyvern::{
     GEWYVERN_HEALTH_EFFECT_KIND, GEWYVERN_STATUS_REFRESH_EFFECT_KIND, GewyvernHealthAdapter,
     GewyvernStatusObservation, GewyvernStatusRefreshAdapter, GewyvernStatusRefreshRequest,
     GewyvernTarget, GewyvernTargetCatalog, validate_gewyvern_admin_secret,
+};
+pub use leserpent_bootstrap_trust::{
+    BootstrapTrustError, BootstrapTrustRecord, BootstrapTrustStore, FileBootstrapTrustStore,
 };
 #[cfg(feature = "native-ssh")]
 pub use provisioning::NativeSshGewyvernProvisioningTransport;

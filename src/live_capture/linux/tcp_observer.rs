@@ -1,5 +1,7 @@
 use super::*;
 use serde::Serialize;
+use std::marker::PhantomData;
+use std::os::fd::BorrowedFd;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 #[derive(Default, Serialize)]
@@ -18,23 +20,126 @@ impl Drop for Object<'_> {
         unsafe { (self.0.close)(self.1.as_ptr()) }
     }
 }
-impl Object<'_> {
-    fn fd(&self, name: &std::ffi::CStr) -> Result<c_int, CaptureError> {
+impl<'a> Object<'a> {
+    fn load(api: &'a Api, path: &Path) -> Result<Self, CaptureError> {
+        let name = CString::new(path.as_os_str().as_bytes())
+            .map_err(|e| CaptureError::new("capture_path_invalid", e.to_string()))?;
+        let object = Self(
+            api,
+            api.pointer(
+                unsafe { (api.open)(name.as_ptr(), std::ptr::null()) },
+                "capture_object_open_failed",
+            )?,
+        );
+        if unsafe { (api.load)(object.1.as_ptr()) } != 0 {
+            return Err(CaptureError::new(
+                "capture_object_load_failed",
+                std::io::Error::last_os_error().to_string(),
+            ));
+        }
+        Ok(object)
+    }
+
+    fn checked_map<K, V>(
+        &self,
+        name: &std::ffi::CStr,
+        kind: MapKind,
+    ) -> Result<CheckedMap<'_, K, V>, CaptureError> {
         let fd = unsafe { (self.0.map_fd)(self.1.as_ptr(), name.as_ptr()) };
-        (fd >= 0).then_some(fd).ok_or_else(|| {
-            CaptureError::new("capture_maps_missing", "TCP observer map unavailable")
+        if fd < 0 {
+            return Err(CaptureError::new(
+                "capture_maps_missing",
+                name.to_string_lossy(),
+            ));
+        }
+        let mut info = MapInfoPrefix::default();
+        let mut len = size_of::<MapInfoPrefix>() as u32;
+        // SAFETY: the kernel writes at most len bytes to the initialized UAPI prefix.
+        if unsafe { (self.0.obj_info)(fd, (&raw mut info).cast(), &mut len) } != 0 {
+            return Err(CaptureError::new(
+                "capture_map_info_failed",
+                format!(
+                    "{}: {}",
+                    name.to_string_lossy(),
+                    std::io::Error::last_os_error()
+                ),
+            ));
+        }
+        info.check::<K, V>(len, kind, name)?;
+        // SAFETY: libbpf owns the fd until the borrowed Object is dropped.
+        Ok(CheckedMap {
+            fd: unsafe { BorrowedFd::borrow_raw(fd) },
+            types: PhantomData,
         })
     }
 }
 
-// SAFETY: fd must be a live map with exactly the K/V layouts, and both types
-// must accept arbitrary kernel-written bit patterns (integer-only here).
-unsafe fn lookup<K, V: Default>(api: &Api, fd: c_int, key: &K) -> Result<V, CaptureError> {
+enum MapKind {
+    Flows,
+    Counts,
+}
+const MAX_FLOWS: usize = 64;
+// Stable leading fields of Linux struct bpf_map_info; no trailing fields requested.
+#[repr(C)]
+#[derive(Default)]
+struct MapInfoPrefix {
+    kind: u32,
+    id: u32,
+    key_size: u32,
+    value_size: u32,
+    max_entries: u32,
+}
+impl MapInfoPrefix {
+    fn check<K, V>(
+        &self,
+        len: u32,
+        kind: MapKind,
+        name: &std::ffi::CStr,
+    ) -> Result<(), CaptureError> {
+        let (ty, entries) = match kind {
+            MapKind::Flows => (1, MAX_FLOWS as u32), // BPF_MAP_TYPE_HASH
+            MapKind::Counts => (2, 1),               // BPF_MAP_TYPE_ARRAY
+        };
+        if len as usize != size_of::<Self>()
+            || self.kind != ty
+            || self.max_entries != entries
+            || self.key_size as usize != size_of::<K>()
+            || self.value_size as usize != size_of::<V>()
+        {
+            return Err(CaptureError::new(
+                "capture_map_layout_invalid",
+                format!(
+                    "{}: expected type/key/value/entries {ty}/{}/{}/{entries}, got {}/{}/{}/{} (info bytes {len})",
+                    name.to_string_lossy(),
+                    size_of::<K>(),
+                    size_of::<V>(),
+                    self.kind,
+                    self.key_size,
+                    self.value_size,
+                    self.max_entries
+                ),
+            ));
+        }
+        Ok(())
+    }
+}
+
+struct CheckedMap<'a, K, V> {
+    fd: BorrowedFd<'a>,
+    types: PhantomData<fn(K) -> V>,
+}
+
+// SAFETY: K/V must still have the protocol's integer-only field layout.
+unsafe fn lookup<K, V: Default>(
+    api: &Api,
+    map: &CheckedMap<'_, K, V>,
+    key: &K,
+) -> Result<V, CaptureError> {
     let mut v = V::default();
     // The two call sites pair the embedded object's map with its repr(C) value.
     if unsafe {
         (api.lookup)(
-            fd,
+            map.fd.as_raw_fd(),
             std::ptr::from_ref(key).cast(),
             std::ptr::from_mut(&mut v).cast(),
         )
@@ -148,23 +253,9 @@ pub(super) unsafe fn observe_scoped<Row: Default>(
         spec.headers,
     )?;
     let api = Api::new()?;
-    let name = CString::new(object_path.as_os_str().as_bytes())
-        .map_err(|e| CaptureError::new("capture_path_invalid", e.to_string()))?;
-    let object = Object(
-        &api,
-        api.pointer(
-            unsafe { (api.open)(name.as_ptr(), std::ptr::null()) },
-            "capture_object_open_failed",
-        )?,
-    );
-    if unsafe { (api.load)(object.1.as_ptr()) } != 0 {
-        return Err(CaptureError::new(
-            "capture_object_load_failed",
-            std::io::Error::last_os_error().to_string(),
-        ));
-    }
-    let prefixes = object.fd(spec.rows)?;
-    let counters = object.fd(c"counts")?;
+    let object = Object::load(&api, &object_path)?;
+    let prefixes = object.checked_map::<u64, Row>(spec.rows, MapKind::Flows)?;
+    let counters = object.checked_map::<u32, Counts>(c"counts", MapKind::Counts)?;
     let attach = |program: &std::ffi::CStr, direction| {
         let prog = api.pointer(
             unsafe { (api.find_program)(object.1.as_ptr(), program.as_ptr()) },
@@ -176,7 +267,10 @@ pub(super) unsafe fn observe_scoped<Row: Default>(
             direction,
         )
     };
-    let client_map = egress.as_ref().map(|e| object.fd(e.rows)).transpose()?;
+    let client_map = egress
+        .as_ref()
+        .map(|e| object.checked_map::<u64, Row>(e.rows, MapKind::Flows))
+        .transpose()?;
     let ingress = attach(spec.program, 0)?;
     let outbound = egress.as_ref().map(|e| attach(e.program, 1)).transpose()?;
     drop(scratch);
@@ -195,15 +289,15 @@ pub(super) unsafe fn observe_scoped<Row: Default>(
         std::thread::sleep(Duration::from_millis(20));
     }
     drop((outbound, ingress));
-    let counts: Counts = unsafe { lookup(&api, counters, &0u32) }?;
+    let counts = unsafe { lookup(&api, &counters, &0u32) }?;
     let mut incomplete = counts.unanchored_payload_packets != 0
         || counts.admission_failures != 0
         || counts.invalid_packets != 0
         || counts.missing_cookie != 0;
-    let mut server = unsafe { read_rows(&api, prefixes) }?;
+    let mut server = unsafe { read_rows(&api, &prefixes) }?;
     let mut rows = BTreeMap::new();
     let scope_name = if let (Some(extra), Some(fd)) = (egress, client_map) {
-        let mut client = unsafe { read_rows(&api, fd) }?;
+        let mut client = unsafe { read_rows(&api, &fd) }?;
         while let Some((key, row)) = server.pop_first() {
             let (value, partial) = (extra.render_pair)(key, Some(row), client.remove(&key));
             incomplete |= partial;
@@ -234,7 +328,7 @@ pub(super) unsafe fn observe_scoped<Row: Default>(
 // SAFETY: fd must identify a stable u64 -> Row map of at most 64 entries.
 unsafe fn read_rows<Row: Default>(
     api: &Api,
-    fd: c_int,
+    map: &CheckedMap<'_, u64, Row>,
 ) -> Result<BTreeMap<u64, Row>, CaptureError> {
     let mut rows = BTreeMap::new();
     let mut last: Option<u64> = None;
@@ -243,7 +337,7 @@ unsafe fn read_rows<Row: Default>(
         let prev = last
             .as_ref()
             .map_or(std::ptr::null(), |v| std::ptr::from_ref(v).cast());
-        let rc = unsafe { (api.next_key)(fd, prev, (&raw mut key).cast()) };
+        let rc = unsafe { (api.next_key)(map.fd.as_raw_fd(), prev, (&raw mut key).cast()) };
         if rc != 0 {
             let err = std::io::Error::last_os_error();
             if err.raw_os_error() == Some(libc::ENOENT) {
@@ -251,14 +345,121 @@ unsafe fn read_rows<Row: Default>(
             }
             return Err(err.into());
         }
-        if rows.len() >= 64 || rows.contains_key(&key) {
+        if rows.len() >= MAX_FLOWS || rows.contains_key(&key) {
             return Err(CaptureError::new(
                 "capture_map_unstable",
                 "unexpected TCP observer map enumeration",
             ));
         }
-        rows.insert(key, unsafe { lookup(api, fd, &key) }?);
+        rows.insert(key, unsafe { lookup(api, map, &key) }?);
         last = Some(key);
     }
     Ok(rows)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "requires Linux BPF load privileges and clang; never attaches"]
+    fn kernel_map_fd_rejects_incompatible_reader() {
+        let (_scratch, path) = compile_source(
+            include_str!("../../../ebpf/production/http_status.bpf.c"),
+            &["-mcpu=v3".into(), "-DHTTP_PORT=8080".into()],
+            &[],
+        )
+        .unwrap();
+        let api = Api::new().unwrap();
+        let object = Object::load(&api, &path).unwrap();
+        object
+            .checked_map::<u32, Counts>(c"counts", MapKind::Counts)
+            .unwrap();
+        for err in [
+            object
+                .checked_map::<u64, Counts>(c"counts", MapKind::Counts)
+                .err(),
+            object
+                .checked_map::<u32, u32>(c"counts", MapKind::Counts)
+                .err(),
+            object
+                .checked_map::<u32, Counts>(c"counts", MapKind::Flows)
+                .err(),
+        ] {
+            assert_eq!(err.unwrap().code, "capture_map_layout_invalid");
+        }
+    }
+
+    #[test]
+    fn kernel_map_metadata_must_match_before_reading() {
+        let len = size_of::<MapInfoPrefix>() as u32;
+        let info = || MapInfoPrefix {
+            kind: 1,
+            id: 31,
+            key_size: 8,
+            value_size: 16,
+            max_entries: 64,
+        };
+        assert!(
+            info()
+                .check::<u64, [u64; 2]>(len, MapKind::Flows, c"flows")
+                .is_ok()
+        );
+        for (n, bad) in [
+            (len - 4, info()),
+            (len, MapInfoPrefix { kind: 5, ..info() }),
+            (
+                len,
+                MapInfoPrefix {
+                    key_size: 4,
+                    ..info()
+                },
+            ),
+            (
+                len,
+                MapInfoPrefix {
+                    value_size: 24,
+                    ..info()
+                },
+            ),
+            (
+                len,
+                MapInfoPrefix {
+                    value_size: 8,
+                    ..info()
+                },
+            ),
+            (
+                len,
+                MapInfoPrefix {
+                    max_entries: 65,
+                    ..info()
+                },
+            ),
+        ] {
+            assert_eq!(
+                bad.check::<u64, [u64; 2]>(n, MapKind::Flows, c"client_flows")
+                    .unwrap_err()
+                    .code,
+                "capture_map_layout_invalid"
+            );
+        }
+        let counts = MapInfoPrefix {
+            kind: 2,
+            key_size: 4,
+            value_size: 32,
+            max_entries: 1,
+            ..info()
+        };
+        assert!(
+            counts
+                .check::<u32, Counts>(len, MapKind::Counts, c"counts")
+                .is_ok()
+        );
+        assert!(
+            info()
+                .check::<u32, Counts>(len, MapKind::Counts, c"counts")
+                .is_err()
+        );
+    }
 }

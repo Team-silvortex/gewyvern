@@ -447,29 +447,7 @@ internal sealed class DesktopCertificateAuthorityStore(string directory)
         {
             throw new InvalidDataException("desktop CA is not valid UTF-8 PEM", error);
         }
-        PemFields fields;
-        try
-        {
-            fields = PemEncoding.Find(pem);
-        }
-        catch (ArgumentException error)
-        {
-            throw new InvalidDataException("desktop CA PEM framing is invalid", error);
-        }
-        if (!pem.AsSpan()[fields.Label].SequenceEqual("CERTIFICATE")
-            || pem[..fields.Location.Start.GetOffset(pem.Length)].Any(character => !char.IsWhiteSpace(character))
-            || pem[fields.Location.End.GetOffset(pem.Length)..].Any(character => !char.IsWhiteSpace(character)))
-        {
-            throw new InvalidDataException("desktop CA must contain exactly one PEM certificate");
-        }
-        try
-        {
-            return X509Certificate2.CreateFromPem(pem);
-        }
-        catch (CryptographicException error)
-        {
-            throw new InvalidDataException("desktop CA PEM is invalid", error);
-        }
+        return RemoteTls.LoadRootFromPem(pem);
     }
 
     private static void ValidateCertificateAuthority(X509Certificate2 certificate)

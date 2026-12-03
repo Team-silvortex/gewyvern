@@ -76,6 +76,23 @@ public static class BootstrapTrustRecordStore
                 () => _ = Load("https://other.example:9443", root, handle),
                 "bootstrap trust record accepted the wrong endpoint");
 
+            using var nextKey = RSA.Create(2048);
+            var nextRequest = new CertificateRequest("CN=Rotated Test CA", nextKey,
+                HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            nextRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
+            using var nextCertificate = nextRequest.CreateSelfSigned(
+                DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddDays(1));
+            var next = nextCertificate.ExportCertificatePem().TrimEnd('\r', '\n') + "\n";
+            foreach (var bundle in new[] { pem + next, next + pem, pem + pem })
+            {
+                WriteRecord(path, endpoint, bundle, Sha256(bundle), false);
+                ExpectInvalidData(() => _ = Load(endpoint, root, handle),
+                    "bootstrap trust accepted a multi-certificate record with a valid digest");
+            }
+            WriteRecord(path, endpoint, next, Sha256(next), false);
+            if (Load(endpoint, root, handle).CertificateAuthorityPem != next)
+                throw new InvalidDataException("bootstrap trust did not load the replacement CA");
+
             WriteRecord(path, endpoint, pem, new string('0', 64), false);
             ExpectInvalidData(
                 () => _ = Load(endpoint, root, handle),
@@ -275,14 +292,7 @@ public static class BootstrapTrustRecordStore
         {
             throw new InvalidDataException("bootstrap trust CA digest does not match");
         }
-        try
-        {
-            using var certificate = RemoteTls.LoadRootFromPem(record.CertificateAuthorityPem);
-        }
-        catch (CryptographicException error)
-        {
-            throw new InvalidDataException("bootstrap trust CA PEM is invalid", error);
-        }
+        using var certificate = RemoteTls.LoadRootFromPem(record.CertificateAuthorityPem);
     }
 
     private static void WriteRecord(

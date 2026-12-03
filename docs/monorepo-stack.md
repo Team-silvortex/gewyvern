@@ -36,6 +36,7 @@ changing a cross-project boundary.
 | [`crates/leserpent-runtime/`](../crates/leserpent-runtime) | transactions, journal, effects, projections | durable control truth |
 | [`crates/leserpent-protocol/`](../crates/leserpent-protocol) | versioned wire envelopes and transport semantics | protocol compatibility |
 | [`crates/leserpent-adapters/`](../crates/leserpent-adapters) | capability-gated external effects | boundary integration |
+| [`crates/leserpent-bootstrap-trust/`](../crates/leserpent-bootstrap-trust) | local, endpoint-bound CA records shared by the CLI and deployment adapters | record validation and private storage, not deployment authorization |
 | [`crates/leserpentd/`](../crates/leserpentd) | self-hosted authority process | daemon lifecycle and authenticated access |
 | [`crates/leserpent-cli/`](../crates/leserpent-cli) | native operator client | no independent semantics |
 | [`crates/leserpent-frontend-package/`](../crates/leserpent-frontend-package) | bounded frontend package validation and extraction | asset integrity, not control authority |

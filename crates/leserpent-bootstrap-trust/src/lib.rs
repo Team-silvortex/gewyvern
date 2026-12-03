@@ -1,3 +1,4 @@
+//! Local bootstrap CA record validation and storage. Deployment authorization stays with the caller.
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
@@ -22,25 +23,30 @@ pub struct BootstrapTrustRecord {
 
 impl BootstrapTrustRecord {
     pub fn validate(&self) -> Result<(), BootstrapTrustError> {
-        let certificates = CertificateDer::pem_slice_iter(self.ca_pem.as_bytes())
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|_| BootstrapTrustError::InvalidRecord)?;
-        let mut roots = RootCertStore::empty();
-        for certificate in certificates {
-            roots
-                .add(certificate)
-                .map_err(|_| BootstrapTrustError::InvalidRecord)?;
-        }
         if !valid_https_origin(&self.endpoint)
-            || !self.ca_pem.starts_with("-----BEGIN CERTIFICATE-----\n")
-            || !self.ca_pem.ends_with("-----END CERTIFICATE-----\n")
             || self.ca_pem.len() > 32 * 1024
-            || roots.is_empty()
             || self.ca_sha256 != hex(digest(&SHA256, self.ca_pem.as_bytes()).as_ref())
         {
             return Err(BootstrapTrustError::InvalidRecord);
         }
-        Ok(())
+        let body = self
+            .ca_pem
+            .strip_prefix("-----BEGIN CERTIFICATE-----\n")
+            .and_then(|s| s.strip_suffix("-----END CERTIFICATE-----\n"))
+            .ok_or(BootstrapTrustError::InvalidRecord)?;
+        // PEM readers can skip blocks, junk, or return only the first certificate.
+        // A managed record is one anchor, not an arbitrary PEM container.
+        if !body.bytes().all(|b| {
+            b.is_ascii_alphanumeric()
+                || matches!(b, b'+' | b'/' | b'=' | b'\r' | b'\n' | b' ' | b'\t')
+        }) {
+            return Err(BootstrapTrustError::InvalidRecord);
+        }
+        let cert = CertificateDer::from_pem_slice(self.ca_pem.as_bytes())
+            .map_err(|_| BootstrapTrustError::InvalidRecord)?;
+        RootCertStore::empty()
+            .add(cert)
+            .map_err(|_| BootstrapTrustError::InvalidRecord)
     }
 }
 
@@ -357,6 +363,40 @@ mod tests {
             0o600
         );
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn bootstrap_rotation_replaces_one_root_and_rejects_legacy_bundles_on_read() {
+        let dir =
+            std::env::temp_dir().join(format!("leserpent-trust-rotation-{}", unique_suffix()));
+        let store = FileBootstrapTrustStore::new(&dir).unwrap();
+        let handle = CredentialHandle::new("vault:leserpent-ca:rotate").unwrap();
+        let root = || {
+            rcgen::generate_simple_self_signed(vec!["daemon.example".into()])
+                .unwrap()
+                .cert
+                .pem()
+        };
+        let old = root();
+        let new = root();
+        store.persist(&handle, &record(&old)).unwrap();
+        for bundle in [
+            format!("{old}{new}"),
+            format!("{new}{old}"),
+            format!("{old}{old}"),
+        ] {
+            assert_eq!(
+                store.persist(&handle, &record(&bundle)),
+                Err(BootstrapTrustError::InvalidRecord)
+            );
+            assert_eq!(store.load(&handle).unwrap(), Some(record(&old)));
+        }
+        let legacy = serde_json::to_vec(&record(&format!("{old}{new}"))).unwrap();
+        fs::write(dir.join("rotate.json"), legacy).unwrap();
+        assert_eq!(store.load(&handle), Err(BootstrapTrustError::InvalidRecord));
+        store.persist(&handle, &record(&new)).unwrap();
+        assert_eq!(store.load(&handle).unwrap(), Some(record(&new)));
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

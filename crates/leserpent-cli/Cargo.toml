@@ -9,7 +9,7 @@ license.workspace = true
 leselang-command = { path = "../leselang-command" }
 leselang-syntax.workspace = true
 leserpent-domain = { path = "../leserpent-domain" }
-leserpent-adapters = { path = "../leserpent-adapters" }
+leserpent-bootstrap-trust = { path = "../leserpent-bootstrap-trust" }
 leserpent-protocol = { path = "../leserpent-protocol" }
 serde.workspace = true
 serde_json.workspace = true
@@ -18,6 +18,7 @@ silvortex-bounded-io = { path = "../silvortex-bounded-io" }
 zeroize = "1"
 
 [dev-dependencies]
+leserpent-adapters = { path = "../leserpent-adapters" }
 leserpent-hir = { path = "../leserpent-hir" }
 leserpent-runtime = { path = "../leserpent-runtime" }
 leserpentd = { path = "../leserpentd" }

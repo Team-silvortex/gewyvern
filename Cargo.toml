@@ -16,6 +16,7 @@ members = [
     "crates/leselang-vm",
     "crates/leserpent-domain",
     "crates/leserpent-adapters",
+    "crates/leserpent-bootstrap-trust",
     "crates/leserpent-cli",
     "crates/leserpent-frontend-package",
     "crates/leserpent-hir",

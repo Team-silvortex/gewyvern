@@ -70,7 +70,21 @@ public static class RemoteTls
         {
             throw new InvalidDataException("remote CA PEM has an invalid size or encoding");
         }
-        return X509Certificate2.CreateFromPem(pem);
+        if (!PemEncoding.TryFind(pem, out var fields)
+            || !pem.AsSpan()[fields.Label].SequenceEqual("CERTIFICATE")
+            || !pem.AsSpan(0, fields.Location.Start.GetOffset(pem.Length)).Trim().IsEmpty
+            || !pem.AsSpan(fields.Location.End.GetOffset(pem.Length)).Trim().IsEmpty)
+        {
+            throw new InvalidDataException("remote CA must contain exactly one PEM certificate");
+        }
+        try
+        {
+            return X509Certificate2.CreateFromPem(pem);
+        }
+        catch (CryptographicException error)
+        {
+            throw new InvalidDataException("remote CA PEM is invalid", error);
+        }
     }
 
     public static bool ValidateServerCertificate(

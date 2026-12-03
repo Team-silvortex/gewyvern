@@ -130,6 +130,11 @@ separate product CLI process, with the default registry, over Unix, IPv4 TCP and
 IPv6 TCP. That input-path proof must not be relabeled an automatically attached
 or continuous production eBPF collector. `LinuxProbeLoader` probes hook
 availability; it does not start such a collector.
+For the bounded TCP observers, the shared Linux reader checks the kernel's
+map type, key/value sizes and capacity before attaching either direction.
+Protocol adapters still own the field layout and meaning: equal byte sizes
+alone cannot detect a reordered field. An incompatible map produces
+`capture_map_layout_invalid`, not a partial or apparently empty report.
 The separate `live_capture::Collector` now supplies explicit product CLI and
 `--serve` capture. `tests/production_capture_linux_tdd.rs` starts the real binary
 and independently generates/checks traffic. See [the operator boundary](live-udp-capture.md);

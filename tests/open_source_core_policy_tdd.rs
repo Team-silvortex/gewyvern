@@ -173,6 +173,7 @@ fn every_current_primary_capability_is_mit_open_source_and_free() {
         "leselang-ui",
         "leselang-vm",
         "leserpent-adapters",
+        "leserpent-bootstrap-trust",
         "leserpent-avalonia-client",
         "leserpent-cli",
         "leserpent-domain",

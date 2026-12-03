@@ -76,6 +76,13 @@ cargo run -p leserpent-cli --quiet -- \
 
 Stop unless health is ready and the CA belongs to that exact origin.
 
+A managed bootstrap trust record binds one endpoint to **one PEM certificate**.
+The Rust store and desktop reader reject multi-certificate records, including
+duplicates, even when the PEM digest matches. To rotate, verify the replacement
+CA for that daemon out of band, replace the record, and reconnect. Do not
+concatenate old and new roots. This does not modify the OS trust store or Team
+login. The CLI's explicitly supplied `--remote-ca` file is not a bootstrap record.
+
 ## Step 2: Bootstrap The Remote Daemon
 
 In Desktop, choose `Deploy daemon`, select the verified authority, enter the
