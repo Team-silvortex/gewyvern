@@ -49,18 +49,14 @@ fn package_layout_writes_compat_manifest() {
     assert!(build_script.contains("GEWY_TEMPLATE_STAGE_ROOT=\"${stage_root}\""));
     assert!(build_script.contains("SOURCE_DATE_EPOCH_VALUE=\"$(resolve_source_date_epoch)\""));
     assert!(build_script.contains("export SOURCE_DATE_EPOCH=\"${SOURCE_DATE_EPOCH_VALUE}\""));
-    assert!(build_script.contains("normalize_stage_timestamps()"));
-    assert!(build_script.contains("normalize_stage_permissions()"));
-    assert!(build_script.contains("normalize_stage_permissions \"${STAGE_ROOT}\""));
-    assert!(build_script.contains("staged package path must not be a symlink"));
-    assert!(build_script.contains("os.chmod(path, 0o755 if path in executables else 0o644)"));
-    assert!(build_script.contains("os.utime(path, (epoch, epoch), follow_symlinks=False)"));
-    assert!(build_script.contains("Path(sys.argv[1]).stat().st_mtime"));
+    assert!(
+        build_script
+            .contains("package_tool normalize \"${STAGE_ROOT}\" \"${SOURCE_DATE_EPOCH_VALUE}\"")
+    );
+    assert!(!build_script.contains("python3"));
     assert!(build_script.contains("build-cache-key.txt"));
     assert!(build_script.contains("compute_package_cache_key()"));
-    assert!(build_script.contains("release_bin_dir / \"gewyvern_ebpf_helper\""));
-    assert!(build_script.contains("release_bin_dir / \"gewyvern_ebpf_provision\""));
-    assert!(build_script.contains("root / \"scripts/packaging/build_packages.sh\""));
+    assert!(build_script.contains("package_tool cache-key"));
     assert!(build_script.contains("can_reuse_cached_packages()"));
     assert!(build_script.contains("reusing cached package artifacts..."));
     assert!(build_script.contains("chmod 0644 \"${CACHE_KEY_FILE}\" \"${MANIFEST_FILE}\""));

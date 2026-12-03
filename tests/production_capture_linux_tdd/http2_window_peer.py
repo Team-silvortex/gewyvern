@@ -1,7 +1,5 @@
 """Unprivileged hyper-h2 peers: exhaust a stream, grant connection credit alone, then resume."""
 import json
-import socket
-import sys
 
 from h2.config import H2Configuration
 from h2.connection import H2Connection
@@ -15,13 +13,8 @@ UPLOAD = b"private-h2-upload"
 PING = b"connonly"
 
 
-def receive(h2, sock):
-    data = sock.recv(16384)
-    assert data, "peer closed before flow-control proof completed"
-    return h2.receive_data(data)
-
-
-def server(sock, padded):
+def server(sock):
+    padded = sys.argv[-1] == "window-padded"
     h2 = H2Connection(config=H2Configuration(client_side=False))
     h2.initiate_connection()
     sock.sendall(h2.data_to_send())
@@ -29,7 +22,7 @@ def server(sock, padded):
     barrier = False
     upload = []
     while True:
-        for event in receive(h2, sock):
+        for event in events(h2, sock):
             if isinstance(event, RequestReceived):
                 assert event.stream_id == 1 and h2.local_flow_control_window(1) == (22 if padded else 16)
                 h2.increment_flow_control_window(211)
@@ -59,7 +52,8 @@ def server(sock, padded):
         sock.sendall(h2.data_to_send())
 
 
-def client(sock, padded):
+def client(sock):
+    padded = sys.argv[-1] == "window-padded"
     h2 = H2Connection()
     h2.initiate_connection()
     h2.update_settings({SettingCodes.INITIAL_WINDOW_SIZE: 22 if padded else 16})
@@ -70,7 +64,7 @@ def client(sock, padded):
     sizes = []
     barrier = False
     while True:
-        for event in receive(h2, sock):
+        for event in events(h2, sock):
             if isinstance(event, WindowUpdated):
                 updates.append([event.stream_id, event.delta])
             elif isinstance(event, DataReceived):
@@ -98,18 +92,3 @@ def client(sock, padded):
                 print(json.dumps(result))
                 return
         sock.sendall(h2.data_to_send())
-
-
-if sys.argv[1] == "window-server":
-    with socket.socket() as listener:
-        listener.bind(("127.0.0.1", 0))
-        listener.listen(1)
-        print(listener.getsockname()[1], flush=True)
-        sock, _ = listener.accept()
-        with sock:
-            sock.settimeout(5)
-            server(sock, sys.argv[-1] == "window-padded")
-else:
-    assert sys.stdin.buffer.readline() == b"go\n"
-    with socket.create_connection(("127.0.0.1", int(sys.argv[2])), timeout=5) as sock:
-        client(sock, sys.argv[-1] == "window-padded")

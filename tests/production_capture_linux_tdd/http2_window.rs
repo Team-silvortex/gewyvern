@@ -77,12 +77,16 @@ fn empty_end_stream_with_zero_response_credit() {
         "empty-end-client",
     );
     assert_eq!(
-        multistream::server_oracle(&dir),
-        json!({"refused_at":0,"connection_credit":[65519,65519]})
+        multistream::server_oracle(&dir)["attempts"],
+        json!([
+            ["sent", 1, [65535, 16, 16], 65519],
+            ["refused", 1, [65519, 0, 0], 65519],
+            ["sent", 1, [65519, 0, 0], 65519]
+        ])
     );
     assert_eq!(
         client,
-        json!({"data":[[16,16,false],[0,0,true]],"ended":[1],"post_end_ping_ack":true})
+        json!({"data":[[1,16,16,false],[1,0,0,true]],"ended":[1],"acks":["consumed","finished"]})
     );
 
     assert_eq!(report["kind"], "http2_stream_flow");
@@ -99,11 +103,13 @@ fn empty_end_stream_with_zero_response_credit() {
     assert_response_data(row, &client, data(2, 16, 16, 0));
 }
 
-fn assert_response_data(row: &Value, client: &Value, totals: Value) {
+pub(super) fn assert_response_data(row: &Value, client: &Value, totals: Value) {
     let mut expected = vec![setting(65535, 0)];
     for frame in client["data"].as_array().unwrap() {
-        expected.push(json!({"type":"data","stream_id":1,"data_octets":frame[0],
-            "flow_controlled_octets":frame[1],"end_stream":frame[2]}));
+        expected.push(
+            json!({"type":"data","stream_id":frame[0],"data_octets":frame[1],
+            "flow_controlled_octets":frame[2],"end_stream":frame[3]}),
+        );
     }
     assert_eq!(row["server"]["events"], json!(expected));
     assert_eq!(row["server"]["data_accounting"], totals);
@@ -121,15 +127,17 @@ fn padding_only_data_requires_exact_credit() {
         "pad-credit-client",
     );
     assert_eq!(
-        multistream::server_oracle(&dir),
-        json!({
-            "refused":[[0,0,65535],[255,255,65534]],"sent":[[0,1,65534],[255,256,65278]],
-            "grants":[1,255,1]
-        })
+        multistream::server_oracle(&dir)["attempts"],
+        json!([
+            ["refused", 1, [65535, 0, 0], 65535],
+            ["sent", 1, [65535, 1, 1], 65534],
+            ["refused", 1, [65534, 255, 255], 65534],
+            ["sent", 1, [65534, 256, 256], 65278]
+        ])
     );
     assert_eq!(
         client,
-        json!({"data":[[0,1,false],[0,256,true]],"ended":[1],"post_end_ping_ack":true})
+        json!({"data":[[1,0,1,false],[1,0,256,true]],"ended":[1],"acks":["finished"]})
     );
     assert_eq!(report["kind"], "http2_stream_flow");
     let row = &report["connections"][0];
@@ -169,16 +177,21 @@ fn stream_grant_cannot_pay_for_connection_padding() {
         "pad-conn-client",
     );
     assert_eq!(
-        multistream::server_oracle(&dir),
-        json!({
-            "refused":[[255,4720,255],[255,4737,255]],
-            "granted":[256,4737,256],"final_connection":0
-        })
+        multistream::server_oracle(&dir)["attempts"],
+        json!([
+            ["sent", 1, [65535, 70000, 65535], 49151],
+            ["sent", 1, [49151, 53616, 49151], 32767],
+            ["sent", 1, [32767, 37232, 32767], 16383],
+            ["sent", 1, [16383, 20848, 16383], 255],
+            ["refused", 1, [255, 4720, 255], 255],
+            ["refused", 1, [255, 4737, 255], 255],
+            ["sent", 1, [256, 4737, 256], 0]
+        ])
     );
     assert_eq!(
         client,
-        json!({"data":[[16384,16384,false],[16384,16384,false],
-        [16384,16384,false],[16128,16128,false],[0,256,true]],"ended":[1],"post_end_ping_ack":true})
+        json!({"data":[[1,16384,16384,false],[1,16384,16384,false],
+        [1,16384,16384,false],[1,16128,16128,false],[1,0,256,true]],"ended":[1],"acks":["finished"]})
     );
     assert_eq!(report["kind"], "http2_stream_flow");
     let row = &report["connections"][0];

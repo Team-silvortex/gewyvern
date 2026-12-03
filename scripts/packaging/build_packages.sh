@@ -45,7 +45,7 @@ native DEB/RPM packages if the host provides `dpkg-deb` and/or `rpmbuild`.
 Options:
   --format <deb|rpm|all>  Select which package format to build. Default: all
   --layout-only           Only create the staged install tree and metadata
-  --skip-build            Reuse validated release binaries instead of invoking Cargo
+  --skip-build            Reuse validated release binaries without rebuilding payloads
   --out-dir <path>        Override the package output directory
   -h, --help              Show this help text
 EOF
@@ -69,22 +69,16 @@ read_version() {
   ' "${ROOT}/Cargo.toml"
 }
 
+package_tool() {
+  "${PACKAGE_TOOL}" __package-tool "$@"
+}
+
 now_seconds() {
-  python3 - <<'PY'
-import time
-print(f"{time.monotonic():.6f}")
-PY
+  package_tool now
 }
 
 duration_seconds() {
-  local start="$1"
-  local end="$2"
-  python3 - "$start" "$end" <<'PY'
-import sys
-start = float(sys.argv[1])
-end = float(sys.argv[2])
-print(f"{end - start:.3f}")
-PY
+  package_tool elapsed "$@"
 }
 
 record_timing() {
@@ -128,12 +122,7 @@ resolve_source_date_epoch() {
     return
   fi
 
-  python3 - "${ROOT}/Cargo.toml" <<'PY'
-from pathlib import Path
-import sys
-
-print(int(Path(sys.argv[1]).stat().st_mtime))
-PY
+  package_tool mtime "${ROOT}/Cargo.toml"
 }
 
 configure_rust_build_acceleration() {
@@ -225,19 +214,7 @@ map_rpm_arch() {
 }
 
 render_template() {
-  local template="$1"
-  local output="$2"
-  python3 - "$template" "$output" <<'PY'
-from pathlib import Path
-import os
-import sys
-
-template = Path(sys.argv[1]).read_text()
-for key, value in os.environ.items():
-    if key.startswith("GEWY_TEMPLATE_"):
-        template = template.replace(f"@{key.removeprefix('GEWY_TEMPLATE_')}@", value)
-Path(sys.argv[2]).write_text(template)
-PY
+  package_tool render "$@"
 }
 
 stage_layout() {
@@ -294,122 +271,10 @@ config_upgrade_policy = "explicit-versioned-config"
 EOF
 }
 
-normalize_stage_permissions() {
-  local stage_root="$1"
-  python3 - "${stage_root}" <<'PY'
-from pathlib import Path
-import os
-import sys
-
-root = Path(sys.argv[1])
-executables = {
-    root / "usr/bin/gewyvern",
-    root / "usr/bin/gewyvern_socket_send",
-    root / "usr/bin/gewyc",
-    root / "usr/libexec/gewyvern-ebpf-helper",
-    root / "usr/sbin/gewyvern-ebpf-provision",
-}
-
-for path in [root, *sorted(root.rglob("*"))]:
-    if path.is_symlink():
-        raise SystemExit(f"staged package path must not be a symlink: {path}")
-    if path.is_dir():
-        os.chmod(path, 0o755)
-    elif path.is_file():
-        os.chmod(path, 0o755 if path in executables else 0o644)
-    else:
-        raise SystemExit(f"staged package path must be a regular file or directory: {path}")
-PY
-}
-
-normalize_stage_timestamps() {
-  local stage_root="$1"
-  local epoch="$2"
-
-  python3 - "${stage_root}" "${epoch}" <<'PY'
-from pathlib import Path
-import os
-import sys
-
-root = Path(sys.argv[1])
-epoch = int(sys.argv[2])
-
-for path in sorted(root.rglob("*")):
-    os.utime(path, (epoch, epoch), follow_symlinks=False)
-os.utime(root, (epoch, epoch), follow_symlinks=False)
-PY
-}
-
 compute_package_cache_key() {
-  python3 - \
-    "${ROOT}" \
-    "${RELEASE_BIN_DIR}" \
-    "${PACKAGE_NAME}" \
-    "${PACKAGE_RELEASE}" \
-    "${RELEASE_LINE}" \
-    "${MAINTAINER}" \
-    "${RPM_DIST}" <<'PY'
-from pathlib import Path
-import hashlib
-import os
-import sys
-
-root = Path(sys.argv[1])
-release_bin_dir = Path(sys.argv[2])
-config_values = sys.argv[3:]
-
-hash_obj = hashlib.sha256()
-
-for value in config_values:
-    hash_obj.update(value.encode("utf-8"))
-    hash_obj.update(b"\0")
-
-files = [
-    release_bin_dir / "gewyvern",
-    release_bin_dir / "gewyvern_socket_send",
-    release_bin_dir / "gewyc",
-    release_bin_dir / "gewyvern_ebpf_helper",
-    release_bin_dir / "gewyvern_ebpf_provision",
-    root / "Cargo.toml",
-    root / "README.md",
-    root / "LICENSE",
-    root / "docs/fixtures/gewyvern.toml.example",
-    root / "packaging/ebpf-helper.conf.example",
-    root / "packaging/gewyvern-ebpf-validation.sudoers.example",
-    root / "packaging/deb/control.in",
-    root / "packaging/rpm/gewyvern.spec.in",
-    root / "scripts/packaging/build_packages.sh",
-]
-
-directories = [
-    root / "dsl",
-    root / "protocols",
-    root / "docs",
-]
-
-def update_file(path: Path) -> None:
-    relative = path.relative_to(root) if path.is_relative_to(root) else path
-    stat = path.stat()
-    hash_obj.update(str(relative).encode("utf-8"))
-    hash_obj.update(b"\0")
-    hash_obj.update(oct(stat.st_mode).encode("utf-8"))
-    hash_obj.update(b"\0")
-    with path.open("rb") as handle:
-        while True:
-            chunk = handle.read(1024 * 1024)
-            if not chunk:
-                break
-            hash_obj.update(chunk)
-
-for file_path in files:
-    update_file(file_path)
-
-for directory in directories:
-    for file_path in sorted(path for path in directory.rglob("*") if path.is_file()):
-        update_file(file_path)
-
-print(hash_obj.hexdigest())
-PY
+  package_tool cache-key "${ROOT}" "${RELEASE_BIN_DIR}" \
+    "${PACKAGE_NAME}" "${PACKAGE_RELEASE}" "${RELEASE_LINE}" "${MAINTAINER}" \
+    "${RPM_DIST}" "${SOURCE_DATE_EPOCH_VALUE}" "${HOST_ARCH}"
 }
 
 can_reuse_cached_packages() {
@@ -660,6 +525,10 @@ RELEASE_LINE="${GEWY_RELEASE_LINE:-v${VERSION}}"
 HOST_ARCH="$(uname -m)"
 DEB_ARCH="$(map_deb_arch "${HOST_ARCH}")"
 RPM_ARCH="$(map_rpm_arch "${HOST_ARCH}")"
+PACKAGE_TOOL="${GEWY_PACKAGE_TOOL:-}"
+if [[ -z "${PACKAGE_TOOL}" ]]; then
+  PACKAGE_TOOL="$(cd "${ROOT}" && cargo run --quiet --locked -p gewyvern-dev -- __package-tool path)"
+fi
 SOURCE_DATE_EPOCH_VALUE="$(resolve_source_date_epoch)"
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH_VALUE}"
 mkdir -p "${OUT_DIR}"
@@ -736,8 +605,7 @@ fi
 echo "staging install tree..."
 STAGE_LAYOUT_STARTED="$(now_seconds)"
 stage_layout "${STAGE_ROOT}"
-normalize_stage_permissions "${STAGE_ROOT}"
-normalize_stage_timestamps "${STAGE_ROOT}" "${SOURCE_DATE_EPOCH_VALUE}"
+package_tool normalize "${STAGE_ROOT}" "${SOURCE_DATE_EPOCH_VALUE}"
 chown -R 0:0 "${STAGE_ROOT}" 2>/dev/null || true
 STAGE_LAYOUT_FINISHED="$(now_seconds)"
 record_timing "stage_layout" "$(duration_seconds "${STAGE_LAYOUT_STARTED}" "${STAGE_LAYOUT_FINISHED}")"

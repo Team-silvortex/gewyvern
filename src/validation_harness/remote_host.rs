@@ -1474,6 +1474,9 @@ fn write_remote_workspace_sync_key(
     )
 }
 
+#[path = "workspace_digest.rs"]
+mod workspace_digest;
+
 fn compute_local_workspace_sync_key(
     target_kind: RemoteLinuxTargetKind,
 ) -> Result<String, ValidationError> {
@@ -1482,80 +1485,7 @@ fn compute_local_workspace_sync_key(
         return validate_remote_workspace_sync_key(&git_key);
     }
 
-    let mut child = Command::new("python3")
-        .arg("-")
-        .arg(root.as_os_str())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
-        .spawn()
-        .map_err(|err| ValidationError::new(format!("failed to launch python3: {err}")))?;
-
-    {
-        let stdin = child.stdin.as_mut().ok_or_else(|| {
-            ValidationError::new("failed to open python3 stdin for workspace sync key")
-        })?;
-        stdin
-            .write_all(
-                br#"from pathlib import Path
-import hashlib
-import os
-import sys
-
-root = Path(sys.argv[1])
-hash_obj = hashlib.sha256()
-dir_excludes = {".git", "target", "node_modules", "tests", "__pycache__"}
-file_excludes = {".DS_Store", ".gewy-workspace-sync-key"}
-
-for current_root, dir_names, file_names in os.walk(root):
-    rel_root = Path(current_root).relative_to(root)
-    dir_names[:] = sorted(
-        name for name in dir_names
-        if name not in dir_excludes
-        and not (name == "obj" and "apps" in rel_root.parts)
-        and not (name == "bin" and "apps" in rel_root.parts)
-    )
-    for file_name in sorted(file_names):
-        if file_name in file_excludes:
-            continue
-        file_path = Path(current_root) / file_name
-        relative = file_path.relative_to(root)
-        if "__pycache__" in relative.parts:
-            continue
-        if len(relative.parts) >= 3 and relative.parts[0] == "apps" and relative.parts[-2] in {"obj", "bin"}:
-            continue
-        hash_obj.update(str(relative).encode("utf-8"))
-        hash_obj.update(b"\0")
-        stat = file_path.stat()
-        hash_obj.update(oct(stat.st_mode).encode("utf-8"))
-        hash_obj.update(b"\0")
-        with file_path.open("rb") as handle:
-            while True:
-                chunk = handle.read(1024 * 1024)
-                if not chunk:
-                    break
-                hash_obj.update(chunk)
-
-print(hash_obj.hexdigest())
-"#,
-            )
-            .map_err(|err| {
-                ValidationError::new(format!(
-                    "failed to write workspace sync key script to python3: {err}"
-                ))
-            })?;
-    }
-
-    let output = child.wait_with_output().map_err(|err| {
-        ValidationError::new(format!("failed to read workspace sync key output: {err}"))
-    })?;
-    if !output.status.success() {
-        return Err(ValidationError::new(format!(
-            "workspace sync key computation failed with status {}",
-            output.status
-        )));
-    }
-    validate_remote_workspace_sync_key(String::from_utf8_lossy(&output.stdout).trim())
+    validate_remote_workspace_sync_key(&workspace_digest::tree_key(&root)?)
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1852,81 +1782,7 @@ fn compute_dirty_git_workspace_sync_key(
     head: &str,
     relevant_changes: &[String],
 ) -> Result<String, ValidationError> {
-    let mut child = Command::new("python3")
-        .arg("-c")
-        .arg(
-            r#"from pathlib import Path
-import hashlib
-import sys
-
-root = Path(sys.argv[1])
-head = sys.argv[2]
-hash_obj = hashlib.sha256()
-hash_obj.update(f"git:{head}\0".encode("utf-8"))
-
-for raw_line in sys.stdin.read().splitlines():
-    if len(raw_line) < 4:
-        continue
-    status = raw_line[:2]
-    path = raw_line[3:]
-    if " -> " in path:
-        path = path.rsplit(" -> ", 1)[1]
-    file_path = root / path
-    hash_obj.update(status.encode("utf-8"))
-    hash_obj.update(b"\0")
-    hash_obj.update(path.encode("utf-8"))
-    hash_obj.update(b"\0")
-    if file_path.exists():
-        stat = file_path.stat()
-        hash_obj.update(oct(stat.st_mode).encode("utf-8"))
-        hash_obj.update(b"\0")
-        with file_path.open("rb") as handle:
-            while True:
-                chunk = handle.read(1024 * 1024)
-                if not chunk:
-                    break
-                hash_obj.update(chunk)
-
-print("git-dirty:" + hash_obj.hexdigest())
-"#,
-        )
-        .arg(root.as_os_str())
-        .arg(head)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
-        .spawn()
-        .map_err(|err| {
-            ValidationError::new(format!(
-                "failed to launch python3 for dirty git workspace sync key: {err}"
-            ))
-        })?;
-
-    {
-        let stdin = child.stdin.as_mut().ok_or_else(|| {
-            ValidationError::new("failed to open python3 stdin for dirty git workspace sync key")
-        })?;
-        stdin
-            .write_all(relevant_changes.join("\n").as_bytes())
-            .map_err(|err| {
-                ValidationError::new(format!(
-                    "failed to write dirty git workspace changes to python3: {err}"
-                ))
-            })?;
-    }
-
-    let output = child.wait_with_output().map_err(|err| {
-        ValidationError::new(format!(
-            "failed to read dirty git workspace sync key output: {err}"
-        ))
-    })?;
-    if !output.status.success() {
-        return Err(ValidationError::new(format!(
-            "dirty git workspace sync key computation failed with status {}",
-            output.status
-        )));
-    }
-    validate_remote_workspace_sync_key(String::from_utf8_lossy(&output.stdout).trim())
+    Ok(workspace_digest::dirty_key(root, head, relevant_changes)?)
 }
 
 fn parse_git_status_path(line: &str) -> Option<&str> {
@@ -3315,7 +3171,7 @@ fn collect_remote_preflight(
         "sudo",
     ];
     if build_packages {
-        required.extend(["cargo", "cargo-clippy", "rustc", "python3", "rpmbuild"]);
+        required.extend(["cargo", "cargo-clippy", "rustc", "rpmbuild"]);
     }
 
     let commands = required.join(" ");

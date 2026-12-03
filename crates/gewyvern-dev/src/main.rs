@@ -11,6 +11,8 @@ use std::time::{Instant, SystemTime};
 use ring::digest::{Context, SHA256, digest};
 
 mod leselang_check;
+#[cfg(unix)]
+mod package_tool;
 mod version;
 
 const CONTROL_BUNDLE_RID: &str = "linux-x64";
@@ -44,6 +46,14 @@ uses the checked package, bundle, and atomic installer boundaries."#;
 
 fn main() {
     let arguments = env::args().skip(1).collect::<Vec<_>>();
+    #[cfg(unix)]
+    if arguments.first().is_some_and(|arg| arg == "__package-tool") {
+        if let Err(error) = package_tool::run(&arguments[1..]) {
+            eprintln!("package tooling: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
     if arguments.is_empty()
         || arguments
             .iter()
@@ -529,6 +539,7 @@ struct ProcessSpec {
     program: OsString,
     arguments: Vec<OsString>,
     current_dir: PathBuf,
+    package_tool: Option<PathBuf>,
     dotnet_restore_outputs: Vec<PathBuf>,
 }
 
@@ -544,6 +555,7 @@ impl ProcessSpec {
             program: program.into(),
             arguments: arguments.into_iter().map(Into::into).collect(),
             current_dir: current_dir.to_path_buf(),
+            package_tool: None,
             dotnet_restore_outputs: Vec::new(),
         }
     }
@@ -569,6 +581,9 @@ impl ProcessSpec {
 
     fn command(&self) -> Command {
         let mut command = Command::new(&self.program);
+        if let Some(tool) = &self.package_tool {
+            command.env("GEWY_PACKAGE_TOOL", tool);
+        }
         command
             .args(&self.arguments)
             .current_dir(&self.current_dir)
@@ -914,10 +929,9 @@ fn package_linux(root: &Path, options: &LinuxPackageOptions) -> Result<PathBuf, 
         arguments.push(OsString::from("--out-dir"));
         arguments.push(out_dir.as_os_str().to_owned());
     }
-    run_one(
-        ProcessSpec::new("linux-package", "bash", arguments, root),
-        options.dry_run,
-    )?;
+    let mut stage = ProcessSpec::new("linux-package", "bash", arguments, root);
+    stage.package_tool = Some(env::current_exe().map_err(|e| format!("locate package tool: {e}"))?);
+    run_one(stage, options.dry_run)?;
     Ok(resolve_from_root(
         root,
         options

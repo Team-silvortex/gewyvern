@@ -9,6 +9,9 @@ publish = false
 ring = "0.17"
 serde_json.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [[bin]]
 name = "gewyvern-dev"
 path = "src/main.rs"

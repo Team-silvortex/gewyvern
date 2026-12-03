@@ -2,6 +2,8 @@ use super::http_status::{start_observer, start_observer_with, until};
 use super::*;
 #[path = "http2_client_wire.rs"]
 mod client_wire;
+#[path = "http2_credit_steps.rs"]
+mod credit_steps;
 #[path = "http2_halfclose.rs"]
 mod halfclose;
 #[path = "http2_initial_window.rs"]
@@ -38,15 +40,12 @@ fn peer(role: &str) -> Command {
         };
     }
     let script = match role {
-        "window-server" | "window-client" => Some(include_str!("http2_window_peer.py")),
+        "window-server" | "window-client" => Some(flow_peer!("http2_window_peer.py")),
+        "priority-client" => Some(flow_peer!("http2_priority_peer.py")),
+        "push-client" => Some(flow_peer!("http2_push_peer.py")),
         "multi-server" | "multi-client" => Some(flow_peer!("http2_multistream_peer.py")),
         "conn-server" | "conn-client" => Some(flow_peer!("http2_connection_peer.py")),
-        "initial-server" | "initial-client" => Some(flow_peer!("http2_initial_window_peer.py")),
-        "regrow-server" | "regrow-client" => Some(flow_peer!("http2_regrow_peer.py")),
         "halfclose-server" | "halfclose-client" => Some(flow_peer!("http2_halfclose_peer.py")),
-        "empty-end-server" | "empty-end-client" => Some(flow_peer!("http2_empty_end_peer.py")),
-        "pad-credit-server" | "pad-credit-client" => Some(flow_peer!("http2_pad_credit_peer.py")),
-        "pad-conn-server" | "pad-conn-client" => Some(flow_peer!("http2_pad_conn_peer.py")),
         "gap-server" | "gap-client" => Some(flow_peer!("http2_gap_peer.py")),
         "abort-pair-server" | "between-abort-pair-client" | "partial-abort-pair-client" => {
             cmd.env("GEWY_TEST_SO_COOKIE", libc::SO_COOKIE.to_string());
@@ -68,21 +67,13 @@ fn peer(role: &str) -> Command {
         "request-end-server" | "request-end-client" => {
             Some(flow_peer!("http2_request_end_peer.py"))
         }
-        _ => None,
+        _ => credit_steps::plan(role).map(|plan| {
+            cmd.env("GEWY_TEST_H2_CREDIT_STEPS", plan);
+            flow_peer!("http2_credit_peer.py")
+        }),
     };
     if let Some(script) = script {
         cmd.args(["/usr/bin/python3", "-I", "-c", script, role]);
-    } else if matches!(role, "priority-client" | "push-client") {
-        cmd.args([
-            "/usr/bin/python3",
-            "-I",
-            "-c",
-            if role == "push-client" {
-                include_str!("http2_push_peer.py")
-            } else {
-                include_str!("http2_priority_peer.py")
-            },
-        ]);
     } else if role == "push-server" {
         cmd.args(["/usr/bin/node", "-e", include_str!("http2_push_server.cjs")]);
     } else {

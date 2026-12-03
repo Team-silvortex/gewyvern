@@ -846,6 +846,7 @@ dependencies = [
 name = "gewyvern-dev"
 version = "2.7.0"
 dependencies = [
+ "libc",
  "ring",
  "serde_json",
 ]

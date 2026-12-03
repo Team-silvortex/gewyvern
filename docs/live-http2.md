@@ -83,6 +83,25 @@ distinct fresh directories and pass
 binary. These checks need Node, python3-h2, `ip`, `tc netem` and permission to create a network namespace;
 only the fresh namespace's loopback is configured.
 
+Python/hyper-h2 is an independent test peer, not a CLI dependency. The Rust
+harness selects the scenario, starts the unprivileged peer and compares its
+measurements to the CLI report. Extend existing scenarios using the shared
+peer entry point rather than adding another interpreter launch or socket setup.
+
+For empty DATA, padding and dynamic initial-window tests, edit the
+[Rust peer steps](../tests/production_capture_linux_tdd/http2_credit_steps.rs)
+and the corresponding [DATA/padding](../tests/production_capture_linux_tdd/http2_window.rs)
+or [window-resize assertions](../tests/production_capture_linux_tdd/http2_initial_window.rs).
+The shared hyper-h2 adapter executes the steps; it does not calculate expected
+window sizes. The server records each actual send or refusal with its
+pre-write connection, stream and effective credit and its post-write
+connection credit. For a resize, the server also samples each open stream's
+effective credit after receiving the relevant SETTINGS or WINDOW_UPDATE.
+The client records stream ID, body and flow-controlled lengths, END_STREAM
+and PING acknowledgements from actual received events. Compare both to the
+CLI: a locally refused write is **not** a wire event, and a grant to one
+stream is not a change to the initial window for all streams.
+
 ### Did either peer advertise more receive credit?
 
 Look for `window_updates` on a framed direction. The default observer sees

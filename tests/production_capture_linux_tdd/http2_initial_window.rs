@@ -4,6 +4,34 @@ pub(super) fn setting(size: u32, delta: i64) -> Value {
     json!({"type":"settings_initial_window_size","initial_window_octets":size,"delta_octets":delta})
 }
 
+fn assert_resize_attempts(sender: &Value, receiver: &Value) {
+    let mut refused = vec![];
+    let mut accepted = vec![];
+    for write in sender["attempts"].as_array().unwrap() {
+        let before = &write[2];
+        match write[0].as_str().unwrap() {
+            "refused" => {
+                assert_eq!(write[1], 1);
+                assert_eq!(before[0], write[3]);
+                refused.push(&before[2]);
+            }
+            "sent" => {
+                let cost = before[0].as_u64().unwrap() - write[3].as_u64().unwrap();
+                accepted.push(json!([write[1], cost]));
+            }
+            other => panic!("unexpected send outcome: {other}"),
+        }
+    }
+    assert_eq!(json!(refused), json!([-14, -1, 0]));
+    let received: Vec<_> = receiver["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|frame| json!([frame[0], frame[2]]))
+        .collect();
+    assert_eq!(accepted, received);
+}
+
 #[test]
 #[ignore = "Linux root/BPF and python3-h2; GEWY_H2_INITIAL_OUT=new-directory"]
 fn shrink_active_stream_below_zero() {
@@ -19,15 +47,19 @@ fn shrink_active_stream_below_zero() {
     );
     let sender = multistream::server_oracle(&path);
     assert_eq!(
-        sender,
-        json!({"windows":{"before":[65511,8,32],"after":[65511,-14,10],
-        "1":[65504,-1,3],"2":[65504,0,3],"3":[65504,1,3]},
-        "refused_at":[-14,-1,0],"grants":[13,1,1]})
+        sender["windows"],
+        json!({"opened":[65535,32,32],"before_shrink":[65511,8,32],"10":[65511,-14,10],
+        "spent_3":[65504,-14,3],"grant_13":[65504,-1,3],"grant_14":[65504,0,3],"grant_15":[65504,1,3]})
     );
+    assert_eq!(sender["grants"], json!([[1, 13], [1, 1], [1, 1]]));
+    assert_eq!(sender["sizes"], json!([65535, 32, 10]));
+    assert_eq!(sender["final_connection"], 65500);
     assert_eq!(
         receiver,
-        json!({"data":[[1,24],[3,7],[1,1],[3,3]],"ended":[1,3]})
+        json!({"data":[[1,24,24,false],[3,7,7,false],[1,1,1,true],[3,3,3,true]],
+            "ended":[1,3],"acks":["all-done"]})
     );
+    assert_resize_attempts(&sender, &receiver);
     assert_eq!(report["kind"], "http2_stream_flow");
     let row = &report["connections"][0];
     let update = |n| json!({"type":"window_update","stream_id":1,"increment_octets":n});
@@ -42,25 +74,15 @@ fn shrink_active_stream_below_zero() {
             update(1)
         ])
     );
-    let data = |id, n, end| json!({"type":"data","stream_id":id,"data_octets":n,"flow_controlled_octets":n,"end_stream":end});
-    assert_eq!(
-        row["server"]["events"],
-        json!([
-            setting(65535, 0),
-            data(1, 24, false),
-            data(3, 7, false),
-            data(1, 1, true),
-            data(3, 3, true)
-        ])
-    );
     assert_eq!(
         row["client"]["window_updates"],
         json!({"streams":{"frames":3,"increment_octets":"15"}})
     );
-    assert_eq!(
-        row["server"]["data_accounting"],
+    window::assert_response_data(
+        row,
+        &receiver,
         json!({"frames":4,"flow_controlled_octets":"35",
-        "data_octets":"35","padding_overhead_octets":"0"})
+        "data_octets":"35","padding_overhead_octets":"0"}),
     );
     wire(&dir.join("wire"));
 }
@@ -74,18 +96,20 @@ fn settings_alone_restore_old_streams_and_initialize_a_new_one() {
     assert_eq!(
         sender["windows"],
         json!({
-            "before_shrink":[65511,8,32], "10":[65511,-14,10], "spent_3":[65504,-14,3],
+            "opened":[65535,32,32], "before_shrink":[65511,8,32], "10":[65511,-14,10], "spent_3":[65504,-14,3],
             "23":[65504,-1,16], "open_5":[65504,-1,16,23], "spent_5":[65502,-1,16,21],
             "24":[65502,0,17,22], "25":[65502,1,18,23]
         })
     );
     assert_eq!(sender["final_connection"], 65460);
-    assert_eq!(sender["refused_at"], json!([-14, -1, 0]));
+    assert_eq!(sender["grants"], json!([]));
     assert_eq!(sender["sizes"], json!([65535, 32, 10, 23, 24, 25]));
     assert_eq!(
         receiver,
-        json!({"data":[[1,24],[3,7],[5,2],[1,1],[3,18],[5,23]],"ended":[1,3,5]})
+        json!({"data":[[1,24,24,false],[3,7,7,false],[5,2,2,false],[1,1,1,true],
+            [3,18,18,true],[5,23,23,true]],"ended":[1,3,5],"acks":["all-done"]})
     );
+    assert_resize_attempts(&sender, &receiver);
 
     assert_eq!(report["kind"], "http2_stream_flow");
     let row = &report["connections"][0];
@@ -104,18 +128,11 @@ fn settings_alone_restore_old_streams_and_initialize_a_new_one() {
             setting(25, 1)
         ])
     );
-    let mut expected = vec![setting(65535, 0)];
-    for (i, f) in receiver["data"].as_array().unwrap().iter().enumerate() {
-        expected.push(
-            json!({"type":"data","stream_id":f[0],"flow_controlled_octets":f[1],
-            "data_octets":f[1],"end_stream":i>=3}),
-        );
-    }
-    assert_eq!(row["server"]["events"], json!(expected));
-    assert_eq!(
-        row["server"]["data_accounting"],
+    window::assert_response_data(
+        row,
+        &receiver,
         json!({"frames":6,"flow_controlled_octets":"75",
-        "data_octets":"75","padding_overhead_octets":"0"})
+        "data_octets":"75","padding_overhead_octets":"0"}),
     );
 }
 

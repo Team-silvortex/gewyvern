@@ -283,6 +283,15 @@ cargo dev package linux --format layout --skip-build
 regular, non-symlink, executable file. It is intended for a known build output,
 not for downloading or trusting an arbitrary `target/release` tree.
 
+Building the layout or DEB/RPM does not require Python. The Rust
+`gewyvern-dev` build-host tool renders templates, normalizes modes and
+timestamps, and fingerprints inputs. It is not installed in the package.
+Calling the shell wrapper directly locates the tool through Cargo once;
+for a host with prebuilt binaries and no Cargo, set `GEWY_PACKAGE_TOOL`
+to the absolute path of the matching trusted `gewyvern-dev` executable.
+The new cache key includes the helper source, architecture and resolved
+`SOURCE_DATE_EPOCH`; an old package cache therefore misses once.
+
 It does not require `dpkg-deb` or `rpmbuild`.
 
 When `--layout-only` is used, the staged tree is kept under:
