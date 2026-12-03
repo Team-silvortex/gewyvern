@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "platform": "Linux x86_64 7.0.0-44-generic",
+  "cli_sha256": "11f273ab6b4d04869dada3ee2a99771ee7188e541da9fcd112e9482e96cf60f6",
+  "command": "capture-http2 --stream-flow",
+  "peers": "Two unprivileged hyper-h2 4.3.0 peers; one prior-knowledge h2c POST on stream 1 over IPv4 loopback",
+  "client_oracle": {
+    "upload_after_first_24": 8,
+    "one_byte_upload_refused_after_shrink_and_after_response_end": [-14,-14],
+    "upload_after_stream_grant": 1,
+    "received_response_flow_octets": [12,12],
+    "final_connection_send_credit": 65510
+  },
+  "server_oracle": {
+    "response_after_own_settings_shrink": 16,
+    "response_after_first_12": 4,
+    "response_after_peer_settings_growth": 12,
+    "response_after_end_stream": 0,
+    "received_request_flow_octets": [24,1],
+    "final_connection_send_credit": 65511
+  },
+  "peer_and_cli_agreement": {
+    "client_settings_initial_window": [65535,16,24],
+    "server_settings_initial_window": [65535,32,10],
+    "client_data_octets_and_end_stream": [[24,false],[1,true]],
+    "server_data_octets_and_end_stream": [[12,false],[12,true]],
+    "server_stream_1_grant_after_server_end_stream": 15,
+    "connection_grants": 0,
+    "incomplete": false,
+    "all_capture_counters_zero": true
+  },
+  "report_sha256": {
+    "A": "f9d43e2516263bba017ecd9700354314e5758fa947e19dc13c3940cbf39ead10",
+    "B": "1a9f5f23e24e75486de5565ba70a617cf951e5507cdfe0c72e78a49c12ffa30b"
+  },
+  "client_oracle_sha256_both_runs": "4a16f1fefe3baea0f252bd834c3a29e5c54985d8dcf669e36546ce0b7f972e2c",
+  "regression": "All 13 HTTP/2 integration tests passed in each of two independent runs.",
+  "limits": "Cleartext loopback. The CLI shows per-direction frame order; it does not observe refused local writes or infer a global event timeline. A peer PING after the second refusal gates the server's grant."
+}

@@ -56,7 +56,11 @@ if (process.argv[1] === "server") {
         else completeSibling();
       }
     });
-    session.once("ping", () => session.goaway(NGHTTP2_NO_ERROR, 3, debug));
+    session.once("ping", () => {
+      session.goaway(NGHTTP2_NO_ERROR, 3, debug);
+      session.close();
+    });
+    session.once("close", () => { clearTimeout(timeout); server.close(); });
   });
   server.listen(0, "127.0.0.1", () => console.log(server.address().port));
 } else if (process.argv[1] === "send-wire") {
@@ -122,8 +126,10 @@ if (process.argv[1] === "server") {
       assert.deepEqual(data, debug);
       console.log(JSON.stringify({ reset: 1, reset_code: reset.rstCode, ended: 3, goaway_last: last, goaway_code: code, ...((continued || padded) && { verified_response: verifiedResponse }),
         ...(padded && { upload_bytes: upload.length, response_bytes: Buffer.concat(chunks).length }) }));
-      clearTimeout(timeout);
-      session.destroy();
+      // The HTTP/2 oracle is complete. Let Node drain the connection rather
+      // than aborting the socket while the peer is finishing its GOAWAY.
+      session.once("close", () => clearTimeout(timeout));
+      session.close();
     });
     done.then(() => session.ping(() => {}));
     reset.resume();

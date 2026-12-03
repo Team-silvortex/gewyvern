@@ -2,6 +2,12 @@ use super::http_status::{start_observer, start_observer_with, until};
 use super::*;
 #[path = "http2_client_wire.rs"]
 mod client_wire;
+#[path = "http2_halfclose.rs"]
+mod halfclose;
+#[path = "http2_initial_window.rs"]
+mod initial_window;
+#[path = "http2_multistream.rs"]
+mod multistream;
 #[path = "http2_padding_wire.rs"]
 mod padding_wire;
 #[path = "http2_priority_wire.rs"]
@@ -10,6 +16,8 @@ mod priority_wire;
 mod push;
 #[path = "http2_push_settings.rs"]
 mod push_settings;
+#[path = "http2_window.rs"]
+mod window;
 
 type WireCase = (Vec<u8>, &'static str, Value, Value);
 
@@ -21,7 +29,50 @@ fn peer(role: &str) -> Command {
         "--clear-groups",
         "--no-new-privs",
     ]);
-    if matches!(role, "priority-client" | "push-client") {
+    macro_rules! flow_peer {
+        ($($file:literal),+) => {
+            concat!(
+                $(include_str!($file), "\n",)+
+                include_str!("http2_flow_peer_main.py")
+            )
+        };
+    }
+    let script = match role {
+        "window-server" | "window-client" => Some(include_str!("http2_window_peer.py")),
+        "multi-server" | "multi-client" => Some(flow_peer!("http2_multistream_peer.py")),
+        "conn-server" | "conn-client" => Some(flow_peer!("http2_connection_peer.py")),
+        "initial-server" | "initial-client" => Some(flow_peer!("http2_initial_window_peer.py")),
+        "regrow-server" | "regrow-client" => Some(flow_peer!("http2_regrow_peer.py")),
+        "halfclose-server" | "halfclose-client" => Some(flow_peer!("http2_halfclose_peer.py")),
+        "empty-end-server" | "empty-end-client" => Some(flow_peer!("http2_empty_end_peer.py")),
+        "pad-credit-server" | "pad-credit-client" => Some(flow_peer!("http2_pad_credit_peer.py")),
+        "pad-conn-server" | "pad-conn-client" => Some(flow_peer!("http2_pad_conn_peer.py")),
+        "gap-server" | "gap-client" => Some(flow_peer!("http2_gap_peer.py")),
+        "abort-pair-server" | "between-abort-pair-client" | "partial-abort-pair-client" => {
+            cmd.env("GEWY_TEST_SO_COOKIE", libc::SO_COOKIE.to_string());
+            Some(flow_peer!(
+                "http2_gap_peer.py",
+                "http2_gap_pair.py",
+                "http2_abort_peer.py"
+            ))
+        }
+        "gap-pair-server"
+        | "first-pair-client"
+        | "last-pair-client"
+        | "reuse-pair-server"
+        | "first-reuse-pair-client"
+        | "last-reuse-pair-client" => {
+            cmd.env("GEWY_TEST_SO_COOKIE", libc::SO_COOKIE.to_string());
+            Some(flow_peer!("http2_gap_peer.py", "http2_gap_pair.py"))
+        }
+        "request-end-server" | "request-end-client" => {
+            Some(flow_peer!("http2_request_end_peer.py"))
+        }
+        _ => None,
+    };
+    if let Some(script) = script {
+        cmd.args(["/usr/bin/python3", "-I", "-c", script, role]);
+    } else if matches!(role, "priority-client" | "push-client") {
         cmd.args([
             "/usr/bin/python3",
             "-I",
@@ -81,6 +132,21 @@ fn exchange(
     server_role: &str,
     client_role: &str,
 ) -> (Value, Value) {
+    let (status, report, client) =
+        observe_exchange(dir, duplex, scenario, server_role, client_role, 1);
+    assert_eq!(status.code(), Some(0), "HTTP/2 capture: {report}");
+    assert_eq!(report["incomplete"], false);
+    (report, client)
+}
+
+pub(super) fn observe_exchange(
+    dir: &Path,
+    duplex: bool,
+    scenario: &str,
+    server_role: &str,
+    client_role: &str,
+    expected_connections: usize,
+) -> (std::process::ExitStatus, Value, Value) {
     fs::create_dir(dir).unwrap();
     let scope = Scope(
         format!(
@@ -114,7 +180,9 @@ fn exchange(
         dir,
         &scope,
         port,
-        if scenario == "push-settings" {
+        if scenario == "stream-flow" {
+            &["--stream-flow"]
+        } else if scenario == "push-settings" {
             &["--push-settings"]
         } else if duplex {
             &["--client-resets"]
@@ -134,14 +202,36 @@ fn exchange(
     );
     release_client(&scope, &mut client);
     assert!(wait(&mut client, 20).success());
+    if matches!(
+        server_role,
+        "server"
+            | "window-server"
+            | "multi-server"
+            | "conn-server"
+            | "initial-server"
+            | "regrow-server"
+            | "halfclose-server"
+            | "request-end-server"
+            | "empty-end-server"
+            | "pad-credit-server"
+            | "pad-conn-server"
+            | "gap-server"
+            | "gap-pair-server"
+            | "reuse-pair-server"
+            | "abort-pair-server"
+    ) {
+        assert!(
+            wait(&mut server, 5).success(),
+            "server oracle did not close cleanly"
+        );
+    }
     signal(&capture, libc::SIGTERM);
-    assert_eq!(wait(&mut capture, 10).code(), Some(0));
+    let status = wait(&mut capture, 10);
     detached(&scope);
     let client: Value = serde_json::from_slice(&fs::read(oracle).unwrap()).unwrap();
     let raw = fs::read_to_string(dir.join("report.json")).unwrap();
     assert!(!raw.contains("private-h2-"));
     let report: Value = serde_json::from_str(&raw).unwrap();
-    assert_eq!(report["incomplete"], false);
     assert!(
         report["counters"]
             .as_object()
@@ -150,8 +240,8 @@ fn exchange(
             .all(|v| v == 0)
     );
     let rows = report["connections"].as_array().unwrap();
-    assert_eq!(rows.len(), 1);
-    (report, client)
+    assert_eq!(rows.len(), expected_connections, "{report}");
+    (status, report, client)
 }
 
 fn multiplex(dir: PathBuf, duplex: bool, scenario: &str) {
@@ -354,6 +444,7 @@ fn controlled_frame_boundaries() {
     cases.extend(padding_wire::cases());
     cases.extend(priority_wire::cases());
     cases.extend(push::cases());
+    cases.extend(window::cases());
     let mut client = Process(
         peer("wire")
             .args([port.to_string(), cases.len().to_string()])
@@ -397,8 +488,12 @@ fn controlled_frame_boundaries() {
             "padded_frames",
             "continued_header_blocks",
             "priority_headers",
+            "window_updates",
         ] {
             assert_eq!(row.get(field), metadata.get(field), "{field} in {row}");
+        }
+        if *outcome != "framed" || metadata.get("data_accounting").is_some() {
+            assert_eq!(row.get("data_accounting"), metadata.get("data_accounting"));
         }
         if *outcome == "framed" {
             assert_eq!(row["server_payload_segments"], bytes.len());

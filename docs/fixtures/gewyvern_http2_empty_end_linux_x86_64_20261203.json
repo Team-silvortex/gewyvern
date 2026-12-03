@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "platform": "Linux x86_64 7.0.0-44-generic",
+  "cli_sha256": "e50502c13ae4c56ff7f30e8326cb011f896ac0997db8159474ec1a7fcce67b5f",
+  "command": "capture-http2 --stream-flow",
+  "peers": "Two unprivileged hyper-h2 4.3.0 endpoints; one h2c GET on stream 1 over IPv4 loopback per run",
+  "server_oracle": {
+    "stream_credit_at_one_octet_refusal": 0,
+    "connection_credit_before_and_after_empty_data": [65519,65519]
+  },
+  "client_oracle": {
+    "data_octets_flow_controlled_octets_end_stream": [[16,16,false],[0,0,true]],
+    "ended_stream_ids": [1],
+    "post_end_ping_ack": true
+  },
+  "peer_and_cli_agreement": {
+    "cli_server_data_frames": 2,
+    "cli_data_octets": 16,
+    "cli_flow_controlled_octets": 16,
+    "cli_padding_overhead_octets": 0,
+    "window_update_frames_either_direction": 0,
+    "incomplete": false,
+    "all_capture_counters_zero": true
+  },
+  "report_sha256": {
+    "A": "a1f89dbd0769c608292b26c1a4c7b3ab6558a96ac281d7a6bd76cf0012d94624",
+    "B": "2470bda951a3a0be3b6f83a225d50c335bff0d37760026a6c05310fbfc56cb42"
+  },
+  "client_oracle_sha256_both_runs": "730363fb985627c76f4eb8f9bc121cbfdb99639214eeb9ba6f7ac6965e3f8708",
+  "regression": "All 15 HTTP/2 integration tests passed in each of two independent runs.",
+  "limits": "Unpadded DATA at exactly zero stream credit with positive connection credit. Only the sender observes the refused write; only the receiver confirms stream completion independent of EOF."
+}

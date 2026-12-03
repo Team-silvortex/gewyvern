@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "platform": "Linux x86_64 7.0.0-44-generic",
+  "cli_sha256": "c5c88bd728af4ce42f9072f0f2b3871b2ca67be476c7e657c1836540b99aa1f3",
+  "command": "capture-http2 --stream-flow",
+  "peers": "Two unprivileged hyper-h2 4.3.0 endpoints; one h2c GET on IPv4 loopback per run",
+  "server_oracle": {
+    "columns": ["connection_credit", "raw_stream_1_credit", "effective_credit"],
+    "refused_before_and_after_stream_only_grant": [[255,4720,255],[255,4737,255]],
+    "after_connection_grant": [256,4737,256],
+    "final_connection_credit": 0
+  },
+  "client_oracle": {
+    "data_octets_flow_controlled_octets_end_stream": [[16384,16384,false],[16384,16384,false],[16384,16384,false],[16128,16128,false],[0,256,true]],
+    "ended_stream_ids": [1],
+    "post_end_ping_ack": true
+  },
+  "peer_and_cli_agreement": {
+    "window_update_stream_id_and_increment": [[1,17],[0,1]],
+    "data_frames": 5,
+    "padded_data_frames": 1,
+    "data_octets": 65280,
+    "flow_controlled_octets": 65536,
+    "padding_overhead_octets": 256,
+    "incomplete": false,
+    "all_capture_counters_zero": true
+  },
+  "report_sha256": {
+    "A": "3ce0e03cbc451589b67ca169a3ba2e4ad2d518e7c4426dabda5711f2cbf396bf",
+    "B": "8b251c4f9be5d7fe96f094230f50769c95069a0d33dc0bc0dacd9e729892cda2",
+    "C": "6625ec5dc4bff6f1998a48380595cbda46ddb6a94ec0bde96e6a13ed3e2ae335"
+  },
+  "client_oracle_sha256_all_runs": "1aa67117c78dabb72b25f2d10917a920b1fc2cb762d59cfea7d12984c951ca98",
+  "regression": {
+    "full_suite_passed_of_17": {"A":17,"B":16,"C":17},
+    "padding_connection_case_passed_all_three_runs": true,
+    "run_B_separate_failure": "The ingress-only Node production_cli_http2 baseline exited 3 with sequence_discontinuity, 3 server payload segments, no published events, incomplete=true and zero capture counters; the application peer completed.",
+    "run_B_failed_baseline_report_sha256": "ad9a4d428a12dcd15d867701651eb35006bdf382ca7c72de05eee5acbde360e9",
+    "follow_up": "24 of 24 isolated network namespace repeats of the Node baseline passed. The original failure has no independent packet trace; cause unresolved. No sequence checks relaxed."
+  },
+  "limits": "Per-direction frame order on cleartext loopback. The two local send refusals are sender evidence, not CLI events."
+}

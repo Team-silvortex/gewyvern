@@ -12,17 +12,38 @@ struct h2_flow {
     __u16 left;
     __u8 pos, block_result;
     __u8 type, flags, preface, magic;
-    __u32 count, segments;
+    /* Bounded by 24 event slots, 16 SETTINGS rounds, and three change states. */
+    __u8 count, settings_frames, settings_acks, frame_change;
+    __u32 segments;
     __u16 closed, max_batch;
     __u32 block_stream, continued, padded_headers, padded_data, priority_headers;
     __u32 promised, padded_promises;
-    __u32 settings_frames, settings_changes, settings_acks, frame_change;
+    __u32 settings_changes;
     /* Separate tags avoid padding each event; the SYN anchor is stack-initialized. */
     __u8 tags[24];
     struct h2_item items[24];
+    __u32 data_frames;
+    __u64 window_octets[2];
+    __u32 window_frames[2];
+    __u64 data_flow_octets, data_padding_overhead;
 };
-_Static_assert(sizeof(struct h2_flow)==328, "HTTP/2 map ABI");
+_Static_assert(sizeof(struct h2_flow)==360, "HTTP/2 map ABI");
+_Static_assert(__builtin_offsetof(struct h2_flow,data_frames)==316, "HTTP/2 DATA counter offset");
 struct cursor { struct __sk_buff *skb; struct h2_flow *r; __u32 at, end, outbound; };
+
+#ifdef H2_PUSH_SETTINGS
+#define OBSERVED_SETTING 2
+#elif defined(H2_STREAM_FLOW)
+#define OBSERVED_SETTING 4
+#endif
+
+static __always_inline void record(struct h2_flow *r, __u8 tag, __u32 stream, __u32 detail) {
+    __u32 i=r->count;
+    if (i>=24) { r->fault=LIMIT; return; }
+    r->tags[i]=tag;
+    r->items[i]=(struct h2_item){stream, detail};
+    r->count=i+1;
+}
 
 static __always_inline __u32 priority_bytes(__u32 type, __u32 flags) {
     return type==1 && (flags&32) ? 5 : 0;
@@ -53,6 +74,19 @@ static __always_inline void start_frame(struct h2_flow *r, __u32 outbound) {
 
 static __always_inline void finish(struct h2_flow *r, __u32 outbound) {
     __u32 t=r->type, ends=r->flags&1;
+    if (t==0) {
+        if (r->data_frames==0xffffffffU) { r->fault=LIMIT; return; }
+        r->data_frames++;
+        r->data_flow_octets+=r->length;
+        r->data_padding_overhead+=r->last;
+    }
+    if (t==8) {
+        __u32 delta=r->error&0x7fffffff, scope=r->stream!=0;
+        if (!delta) { r->fault=MALFORMED; return; }
+        if (r->window_frames[scope]==0xffffffffU) { r->fault=LIMIT; return; }
+        r->window_frames[scope]++;
+        r->window_octets[scope]+=delta;
+    }
     if (t==5) {
         __u32 id=r->last&0x7fffffff;
         if ((id&1) || id<=r->promised) { r->fault=MALFORMED; return; }
@@ -69,7 +103,7 @@ static __always_inline void finish(struct h2_flow *r, __u32 outbound) {
         if (outbound && !ends) {
             __u32 round=r->settings_frames;
             if (round>=16) { r->fault=LIMIT; return; }
-            r->settings_changes |= r->frame_change << (round*2);
+            r->settings_changes |= (__u32)r->frame_change << (round*2);
             r->settings_frames=round+1;
         } else if (!outbound && ends) {
             if (r->settings_acks>=16) { r->fault=LIMIT; return; }
@@ -90,16 +124,28 @@ static __always_inline void finish(struct h2_flow *r, __u32 outbound) {
         r->block_stream=r->block_result=0;
         if (r->continued!=0xffffffffU) r->continued++;
     }
-    if (t==3 || (!outbound && ((t<2 && ends) || t==5 || t==7))) {
-        __u32 i=r->count;
-        if (i>=24) { r->fault=LIMIT; return; }
-        r->tags[i]=t;
+    int retain=t==3 || (!outbound && ((t<2 && ends) || t==5 || t==7));
+#ifdef H2_STREAM_FLOW
+    retain |= t==0 || t==8;
+#endif
+    if (retain) {
+        __u8 tag=t;
+        __u32 detail=t==5 ? r->promised : r->error;
 #ifdef H2_PUSH_SETTINGS
         /* No SETTINGS ACK can interleave a promise's continuation frames. */
-        if (t==5) r->tags[i] |= r->settings_acks << 3;
+        if (t==5) tag |= r->settings_acks << 3;
 #endif
-        r->items[i]=(struct h2_item){t==7 ? r->last&0x7fffffff : r->stream, t==5 ? r->promised : r->error};
-        r->count=i+1;
+#ifdef H2_STREAM_FLOW
+        if (t==0) {
+            /* One slot even for END_STREAM. Only frame length and padding cost. */
+            tag=16+ends;
+            detail=(r->last<<16)|r->length;
+        } else if (t==8) {
+            tag=18;
+            detail=r->error&0x7fffffff;
+        }
+#endif
+        record(r,tag,t==7 ? r->last&0x7fffffff : r->stream,detail);
     }
     r->pos=0;
 }
@@ -121,15 +167,15 @@ static long step(__u32 index, void *data) {
     int pad_length=pos==9 && (r->type<=1 || r->type==5) && pad && !off;
     int promise_id=pos==9 && r->type==5 && off>=pad && off<pad+4;
     int setting_byte=0;
-#ifdef H2_PUSH_SETTINGS
+#ifdef OBSERVED_SETTING
     int settings=pos==9 && r->type==4;
     __u32 digit=off%6;
-    setting_byte=settings && (digit<2 || r->last==2);
+    setting_byte=settings && (digit<2 || r->last==OBSERVED_SETTING);
 #endif
-    if (pos==9 && !setting_byte && !pad_length && !promise_id && !(r->type==3 || (!c->outbound && r->type==7 && off<8))) {
+    if (pos==9 && !setting_byte && !pad_length && !promise_id && !(r->type==3 || r->type==8 || (!c->outbound && r->type==7 && off<8))) {
         __u32 n=c->end-c->at;
         if (n>r->left) n=r->left;
-#ifdef H2_PUSH_SETTINGS
+#ifdef OBSERVED_SETTING
         if (settings && n>6-digit) n=6-digit;
 #endif
         c->at+=n; r->left-=n;
@@ -149,17 +195,23 @@ static long step(__u32 index, void *data) {
             start_frame(r,c->outbound);
             if (r->fault) return 1;
         } else {
-#ifdef H2_PUSH_SETTINGS
+#ifdef OBSERVED_SETTING
             if (setting_byte) {
                 if (!digit) { r->last=ch; r->error=0; }
                 else if (digit==1) r->last=(r->last<<8)|ch;
                 else {
                     r->error=(r->error<<8)|ch;
                     if (digit==5) {
+#ifdef H2_STREAM_FLOW
+                        if (r->error>0x7fffffff) { r->fault=MALFORMED; return 1; }
+                        record(r,19,0,r->error);
+                        if (r->fault) return 1;
+#else
                         if (r->error>1 || (!c->outbound && r->error)) {
                             r->fault=MALFORMED; return 1;
                         }
                         r->frame_change=1+r->error;
+#endif
                     }
                 }
             } else
@@ -169,6 +221,7 @@ static long step(__u32 index, void *data) {
                 if (1U+ch+prefix_bytes(r->type,r->flags)>r->length) {
                     r->fault=MALFORMED; return 1;
                 }
+                if (r->type==0) r->last=1U+ch;
             } else if (promise_id || (r->type==7 && off<4)) r->last=(r->last<<8)|ch;
             else r->error=(r->error<<8)|ch;
             r->left--;
@@ -178,6 +231,13 @@ static long step(__u32 index, void *data) {
     return 0;
 }
 #define STREAM_ROW h2_flow
+/* Once SEQUENCE is latched the frame scratch is dead and no events are exported. */
+#define STREAM_SEQUENCE_CONTEXT(row, delta, len, flags) do { \
+    (row)->last = (delta); \
+    (row)->error = (len) | ((flags) << 16) | ((__u32)(row)->closed << 24); \
+} while (0)
+/* Do not keep the SYN's large initial row on the stack during bpf_loop callbacks. */
+#define STREAM_INSERT_ATTR __noinline
 #define STREAM_INGRESS h2_frames_in
 #define STREAM_PORT HTTP2_PORT
 #ifdef H2_CLIENT_RESETS

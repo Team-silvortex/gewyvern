@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "platform": "Linux x86_64 7.0.0-44-generic",
+  "cli_sha256": "1d72555f22f92e1f06a93b2bfad8e7f886e7681277de080311c02a27c7e8b2a9",
+  "command": "capture-http2 --stream-flow",
+  "setup": "Two sequential hyper-h2 4.3.0 POSTs on stream 1 in a private IPv4 loopback namespace. One capture, listener and selected client cgroup per case. The server sends FIN first; the client waits for EOF before closing and binding the next socket to the same port with SO_REUSEADDR. No port fallback or TCP sysctl changes.",
+  "identity_check": "Both peers report both endpoints. The server identifies each request by its actual path; the client reads SO_COOKIE from each connected socket. Require identical TCP tuples, different cookies and exactly two CLI rows matched by cookie, never by row order.",
+  "example_C_gap_first": {
+    "client_endpoint": ["127.0.0.1",46603],
+    "server_endpoint": ["127.0.0.1",53029],
+    "gap_cookie": "4780",
+    "healthy_cookie": "25116"
+  },
+  "all_six_captures": {
+    "exit_code": 3,
+    "incomplete": true,
+    "marked_queue_packets": 1,
+    "marked_queue_drops": 0,
+    "all_capture_counters_zero": true,
+    "gap_lifetime": {
+      "cli_request_data_octets_and_end": [13,true],
+      "server_outcome": "sequence_discontinuity",
+      "server_sequence_delta_and_payload_octets": [25,21],
+      "server_events": [],
+      "server_accounting_present": false,
+      "real_response_data_octets_and_end": [[16,false],[12,true]]
+    },
+    "healthy_lifetime": {
+      "cli_request_data_octets_and_end": [16,true],
+      "server_outcome": "framed",
+      "peer_and_cli_response_data_octets_and_end": [[19,false],[15,true]],
+      "server_data_octets": 34,
+      "sequence_context_present": false
+    },
+    "both_clients_completed_stream_and_received_ping_ack": true
+  },
+  "report_sha256_gap_first_then_last": {
+    "A": ["5bd019868ba962c494e392d2be2fd2c011696fdd58e8462c37e2423bce4e7e2c","a2143d92501fce44c68b8ebb60e931f498a396b621b644f6697e3c91303c9b2d"],
+    "B": ["1093d2c21b02108dc9ccec61b6cb97aae500e26b3d818de524ddd11235340d5d","dfc234b2a084dfad129e06dacec4ade6d9b0318ab95291f8d314bf7bd47ce200"],
+    "C": ["cc49dc17129805f08ed7069253b0b8a1aca32588a6ce71881a782f1b4171372a","90316064f1e19d577346a240c5b147adb7a416fee2cb016b82a248a17b601496"]
+  },
+  "regression": "All four transport tests passed in each of three independent rounds. Both ordinary HTTP/2 suites passed 17/17.",
+  "limits": "Graceful IPv4 h2c reconnect within one observer lifetime; not abortive close, persistent cookie identity across hosts or boots, or collector restart."
+}

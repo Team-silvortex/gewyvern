@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "platform": "Linux x86_64 7.0.0-44-generic",
+  "cli_sha256": "79d3750c9dfe39610c301a657f787988dace7d1f21dada281971262f96d8d663",
+  "command": "capture-http2 --stream-flow",
+  "setup": "Two sequential hyper-h2 4.3.0 POSTs on stream 1 in a private IPv4 loopback namespace. Same listener, observer, client cgroup and TCP tuple, distinct client SO_COOKIE. Only the first accepted socket uses zero SO_LINGER. The server waits for the client to confirm delivery at the cut point before closing.",
+  "common": {
+    "client_transport_error": "ECONNRESET",
+    "client_first_response_data_octets_and_end": [[16,false]],
+    "client_first_response_ended_streams": [],
+    "first_request_data_octets_and_end": [13,true],
+    "healthy_request_data_octets_and_end": [16,true],
+    "healthy_response_data_octets_and_end": [[19,false],[15,true]],
+    "healthy_completed_and_received_ping_ack": true,
+    "cli_connections_per_capture": 2,
+    "all_capture_counters_zero": true
+  },
+  "between": {
+    "final_data_wire_prefix_octets": 0,
+    "cli_exit": 0,
+    "incomplete": false,
+    "old_response_outcome": "framed",
+    "old_response_data_octets_and_end": [[16,false]]
+  },
+  "partial": {
+    "final_data_declared_payload_octets": 12,
+    "final_data_wire_prefix_octets": 12,
+    "final_data_received_payload_octets": 3,
+    "cli_exit": 3,
+    "incomplete": true,
+    "old_response_outcome": "partial_frame",
+    "old_response_events": [],
+    "old_response_accounting_present": false
+  },
+  "report_sha256_between_then_partial": {
+    "A": ["17d19805f8be8fd4040ed89ec40646a88476b77c91881d322f707059c3f66fea","cbd01b2aeb280c50e9bbf333b6b9e90546bb8b0a78577a5bc449f37d907ff16f"],
+    "B": ["a76ac1cbd743dfa44935491b0793113bbedf03e3e0401557105235324d43b363","f0764404f2688f0ab83d85233e3f85bfac41afc47778f6f16cd35aa076b10a7e"],
+    "C": ["1e57430d6640f8f181dcaead09732f6ebd415a71af5c1ef6ca11d7a6d9e75f09","e38f009ba121c6cbe974fd878ffaa29ae2f94a14bf592e1754c1e31b82e268cb"]
+  },
+  "regression": "All five transport tests passed in each of three independent rounds. Both ordinary HTTP/2 suites passed 17/17.",
+  "limits": "Server-side TCP abort on loopback h2c during one capture. Framing is not proof of application completion; the independent client, not the CLI report, established the transport error. Not TLS, collector restart, or client-originated abort."
+}

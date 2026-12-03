@@ -14,7 +14,7 @@ pub(super) enum Mode {
     Mysql,
     Mqtt,
 }
-pub(super) const HTTP2_HELP: &str = "gewyvern capture-http2 --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--client-resets] [--push-settings] [--json]\n  Linux IPv4 loopback, plaintext prior-knowledge HTTP/2. Server END_STREAM, RST_STREAM, PUSH_PROMISE and GOAWAY; --client-resets adds client RST_STREAM. --push-settings includes both directions and correlates promises with acknowledged ENABLE_PUSH settings (16 client SETTINGS frames). No header fields or content. 24 events/direction; exit 3 means incomplete.";
+pub(super) const HTTP2_HELP: &str = "gewyvern capture-http2 --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--client-resets] [--push-settings | --stream-flow] [--json]\n  Linux IPv4 loopback, plaintext prior-knowledge HTTP/2. Server END_STREAM, RST_STREAM, PUSH_PROMISE and GOAWAY. WINDOW_UPDATE counts and credit increments are separate for connection and streams. DATA totals distinguish body bytes from padding overhead. --client-resets adds client resets, credit and DATA totals; --push-settings also correlates promises with acknowledged ENABLE_PUSH settings (16 client SETTINGS frames). --stream-flow traces bidirectional DATA and WINDOW_UPDATE by stream ID in wire order per direction (0 = connection credit); DATA end_stream is inline. It also reports SETTINGS_INITIAL_WINDOW_SIZE advertisements and their signed changes, not connection grants. No window balances, header fields or content. 24 events/direction; exit 3 means incomplete.";
 pub(super) const MQTT_HELP: &str = "gewyvern capture-mqtt --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--json]\n  Linux IPv4 loopback, plaintext MQTT 3.1.1 broker frames. JSON: session-present, QoS acknowledgements, packet IDs and publish lengths; no topics or payloads. 32 events/socket; exit 3 means incomplete.";
 pub(super) const MYSQL_HELP: &str = "gewyvern capture-mysql --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--json]\n  Linux IPv4 loopback, plaintext direct-auth classic MySQL: one-column text rows and legacy EOF. Reports error phase, number and SQLSTATE bucket; no SQL or values. 32 events per socket; exit 3 means incomplete.";
 pub(super) const MC_HELP: &str = "gewyvern capture-memcached --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--json]\n  Linux IPv4 loopback, classic binary replies only. JSON: operation, status and hit length; no keys or values. 64 connections, 32 replies each; exit 3 means incomplete.";
@@ -38,6 +38,7 @@ enum Http2Detail {
     Server,
     Resets,
     PushSettings,
+    StreamFlow,
 }
 
 fn options(mode: Mode, args: &[String]) -> Result<(PathBuf, u16, u32, Http2Detail), MachineError> {
@@ -62,6 +63,7 @@ fn options(mode: Mode, args: &[String]) -> Result<(PathBuf, u16, u32, Http2Detai
     let mut iter = args.iter();
     let mut client_resets = false;
     let mut push_settings = false;
+    let mut stream_flow = false;
     while let Some(arg) = iter.next() {
         match arg.as_str() {
             "--capture-cgroup" if scope.is_none() => {
@@ -87,8 +89,11 @@ fn options(mode: Mode, args: &[String]) -> Result<(PathBuf, u16, u32, Http2Detai
             "--client-resets" if matches!(mode, Mode::Http2) && !client_resets => {
                 client_resets = true
             }
-            "--push-settings" if matches!(mode, Mode::Http2) && !push_settings => {
+            "--push-settings" if matches!(mode, Mode::Http2) && !push_settings && !stream_flow => {
                 push_settings = true
+            }
+            "--stream-flow" if matches!(mode, Mode::Http2) && !stream_flow && !push_settings => {
+                stream_flow = true
             }
             _ => return Err(invalid()),
         }
@@ -97,7 +102,9 @@ fn options(mode: Mode, args: &[String]) -> Result<(PathBuf, u16, u32, Http2Detai
         scope.filter(|v| v.is_absolute()).ok_or_else(invalid)?,
         port.ok_or_else(invalid)?,
         seconds.ok_or_else(invalid)?,
-        if push_settings {
+        if stream_flow {
+            Http2Detail::StreamFlow
+        } else if push_settings {
             Http2Detail::PushSettings
         } else if client_resets {
             Http2Detail::Resets
@@ -133,6 +140,15 @@ pub(super) fn run(mode: Mode, args: &[String]) -> Result<i32, MachineError> {
             }
             use gewyvern::live_capture::{observe_http_status, observe_redis_resp};
             let (report, incomplete) = match mode {
+                Mode::Http2 if opts.3 == Http2Detail::StreamFlow => {
+                    gewyvern::live_capture::observe_http2_stream_flow(
+                        &opts.0,
+                        opts.1,
+                        opts.2,
+                        &stop,
+                        || eprintln!("capture-http2: ready"),
+                    )
+                }
                 Mode::Http2 if opts.3 == Http2Detail::PushSettings => {
                     gewyvern::live_capture::observe_http2_push_settings(
                         &opts.0,
@@ -220,6 +236,18 @@ mod tests {
                 .map(str::to_owned)
                 .collect();
         assert_eq!(options(Mode::Http2, &args).unwrap().3, Http2Detail::Server);
+        let mut flow = args.clone();
+        flow.push("--stream-flow".into());
+        assert_eq!(
+            options(Mode::Http2, &flow).unwrap().3,
+            Http2Detail::StreamFlow
+        );
+        assert!(options(Mode::Redis, &flow).is_err());
+        for other in ["--stream-flow", "--push-settings"] {
+            let mut invalid = flow.clone();
+            invalid.push(other.into());
+            assert!(options(Mode::Http2, &invalid).is_err());
+        }
         let mut settings = args.clone();
         settings.push("--push-settings".into());
         assert_eq!(

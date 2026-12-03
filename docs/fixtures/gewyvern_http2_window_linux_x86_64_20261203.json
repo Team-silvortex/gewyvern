@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "platform": "Linux x86_64 7.0.0-44-generic",
+  "cli_sha256": "32e15201d92df9128fb4c8ab937b2744aef3d87db4a2ba41907de0ea6d6e9da0",
+  "real_peers": {
+    "command": "capture-http2 --client-resets",
+    "client_and_server": "hyper-h2 4.3.0; unprivileged IPv4 loopback peers",
+    "final_runs": 3,
+    "transfer_stream_id": 1,
+    "peer_initial_stream_window_octets": 16,
+    "peer_remaining_stream_credit_at_connection_only_ping": 0,
+    "client_connection_grants": [1000],
+    "client_stream_grants": [7, 11],
+    "server_connection_grants": [211],
+    "server_stream_grants": [17],
+    "peer_verified_body_octets": 34,
+    "server_events": ["end_stream:data:1"],
+    "client_events": [],
+    "exit_code": 0,
+    "all_capture_counters_zero": true,
+    "raw_report_sha256": [
+      "78f1ae99980b7c2e4395e179cae6b5630b82fc69d1e0ec061db53284148b938e",
+      "58d7de24a0491ebc566836c788b00c0bc5884f85824bac4b0429c328b0099665",
+      "85341827ca30a4769ce7966fbf28da8dbd1065c037a7cf4af62a48356034092d"
+    ],
+    "client_oracle_sha256": "eabec680bec53dabc7c4004d54eb01fa021424e8d013b46cc0993c4e0d74ecf9"
+  },
+  "controlled_server_wire": {
+    "command": "capture-http2",
+    "connections": 57,
+    "new_window_cases": 5,
+    "checks": ["byte-split increment", "ignored reserved bit", "25 connection grants do not consume event slots", "three stream increments total 6442450941 octets", "WINDOW_UPDATE-shaped DATA does not count", "zero increment at either scope", "wrong size", "truncation withholds previous grants"],
+    "exit_code": 3,
+    "all_capture_counters_zero": true,
+    "last_raw_report_sha256": "44cd0559890916174206d16f83a88419d70fcbfbf7baa2d91e955a68ede07f00"
+  },
+  "regression": {
+    "final_http2_tests_passed_per_run": [7, 7, 7],
+    "earlier_server_reset_fixture": "One pre-drain run reported server sequence_discontinuity and client framed with zero capture counters. Exact transport cause not established; production sequence checks unchanged. Final Node reset fixture drains both peers and requires successful exits.",
+    "earlier_incomplete_report_sha256": "6f55f6ed456617f1595eacdd49122d73119242466d6a4f5b2e553933de013b2f"
+  },
+  "limits": "Wire grants only. Stream totals aggregate all nonzero IDs. No current window, per-stream balance, measured stall duration, TLS or payload export."
+}

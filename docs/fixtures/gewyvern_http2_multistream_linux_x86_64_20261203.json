@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "platform": "Linux x86_64 7.0.0-44-generic",
+  "cli_sha256": "c25212a6dc73bb3a3f1d448ef9ba9ad73e966edcdc8616a809a0393f733d34dd",
+  "real_peers": {
+    "implementation": "hyper-h2 4.3.0 at both endpoints, unprivileged IPv4 loopback, streams 1 and 3 on one socket per capture",
+    "modes": ["capture-http2 --client-resets", "capture-http2 --stream-flow"],
+    "initial_stream_credit": 16,
+    "sender_effective_windows_stream_1_then_3": [[0,16],[0,15]],
+    "barriers": "After stream 1 exhausted 16 octets and stream 3 sent its first DATA, the client granted connection and stream 3 credit and sent a PING. The server checked both windows before finishing stream 3. The client awaited stream 3 END_STREAM before granting stream 1 credit.",
+    "client_grants_stream_id_and_increment": [[0,37],[3,5],[1,9]],
+    "receiver_data_stream_id_body_flow_octets": [[1,16,16],[3,4,6],[3,15,15],[1,9,9]],
+    "end_stream_order": [3,1],
+    "aggregate_comparison": "Both modes report 46 flow-controlled octets, 44 body octets, and 14 octets of stream grants. Only stream-flow attributes the two increments and all four DATA frames to their stream IDs.",
+    "all_capture_counters_zero": true,
+    "exit_code": 0,
+    "stream_flow_report_sha256": [
+      "76e48ca066afb0a8c2f9208598e4fc1b19d68e722f27bc4aaff52bf7dd8c686e",
+      "47c0b92a2e2114a7133178a4d350d2ffa9ffea0e10c38cd8d01f3dff2b4630a1"
+    ],
+    "client_oracle_sha256": "09d23897c6a78ef7bf75e564de5f16d9ce9eed8a7c3ffcc15e831a07b847e9a1",
+    "last_aggregate_report_sha256": "920e54df5fc1c473fef0ef59d38ddfbfd86248675432bb3814c00b8322aef671"
+  },
+  "controlled_wire": {
+    "connections": 3,
+    "client_outcomes": ["framed", "limit_reached", "partial_frame"],
+    "checks": "Byte-split grants with reserved bit ignored; empty terminal DATA in slot 24; slot 25 or a truncated grant withholds the entire affected trace but not the peer's connection grant.",
+    "all_capture_counters_zero": true,
+    "exit_code": 3,
+    "last_report_sha256": "a63e5b231ef07dc3444e5b9e8cabd5d66c3136203064e29c1e412800745ca7cd"
+  },
+  "http2_integration_tests_passed_per_run": [9,9],
+  "limits": "Wire order within each direction; no cross-direction clock or window-balance inference. Only the peers verified available windows and application content."
+}

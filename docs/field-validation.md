@@ -202,6 +202,100 @@ Run again with `--push-settings`: have the client await each ACK while disabling
 and re-enabling push, with an unrelated SETTINGS round in between. Compare both
 peers' observed settings with the [CLI qualification](fixtures/gewyvern_http2_push_settings_linux_x86_64_20261203.json).
 Check promises on either side of a disable ACK using separate controlled frames.
+For [HTTP/2 flow control](fixtures/gewyvern_http2_window_linux_x86_64_20261203.json),
+compare per-direction connection and stream credit with live peer observations.
+Use a PING barrier at zero stream credit, not a timed pause, to separate
+connection-only credit from the stream increments needed to finish the body.
+For [DATA accounting](fixtures/gewyvern_http2_data_linux_x86_64_20261203.json),
+compare each receiver's application length and flow-controlled length with
+the CLI totals in the sender's direction. Include padding-only DATA, a zero
+pad length and an unpadded empty frame; do not infer a remaining window.
+For [multiplexed flow control](fixtures/gewyvern_http2_multistream_linux_x86_64_20261203.json),
+run the same two-stream transfer in aggregate mode and with `--stream-flow`.
+Check the sender's window at a PING barrier, let the sibling finish, then grant
+only the exhausted stream more credit. Compare each direction's wire order
+with its peer oracle, not a synthetic timeline across both directions.
+For the [connection-window case](fixtures/gewyvern_http2_connection_window_linux_x86_64_20261203.json),
+drain the connection with DATA on two streams, without automatic receive-credit
+updates. Record each raw stream window as well as the effective send window.
+After a stream-only grant, require a positive-length send on each stream to
+fail locally. Only then signal the receiver to grant connection credit. Require
+the resulting two DATA lengths to sum to that single grant, not to twice it.
+For [dynamic initial-window changes](fixtures/gewyvern_http2_initial_window_linux_x86_64_20261203.json),
+shrink only after receiving DATA on an active stream. Verify unchanged
+connection credit, a negative stream window, and progress on the other open
+stream. Test a positive-length write at negative, zero and positive credit.
+Compare SETTINGS advertisements separately from stream grants; neither is
+evidence of a local send failure without a sender-side check.
+For [SETTINGS-only recovery](fixtures/gewyvern_http2_settings_regrow_linux_x86_64_20261203.json),
+forbid WINDOW_UPDATE in both directions. Spend different amounts on two old
+streams, then open a third after the sender confirms the first increase.
+Compare its full starting credit with the old streams' remaining credit and
+check the next adjustment on all three. Confirm zero vs. positive credit by
+attempting nonempty DATA, not by timing a pause.
+For the [half-closed POST](fixtures/gewyvern_http2_halfclose_linux_x86_64_20261203.json),
+send an early response while the request body is still open. With the upload
+window negative, grow only the response window. On receipt of its END_STREAM,
+try a one-byte upload before signalling the server to grant stream credit.
+Require a local refusal, then success after the grant, with both peers verifying
+the actual bodies. The CLI should show the grant after the final response DATA
+on the server side and the final request DATA on the client side.
+For the [reverse case](fixtures/gewyvern_http2_request_end_linux_x86_64_20261203.json),
+spend the whole response window before completing the request. Have the server
+try a one-byte write both before and after receiving request END_STREAM and
+record its connection credit at both refusals. Only then signal the client to
+issue a stream-only grant. Require final response DATA of exactly that size
+and no connection grant; local refusals are peer evidence, not CLI events.
+For the [empty DATA case](fixtures/gewyvern_http2_empty_end_linux_x86_64_20261203.json),
+let the client confirm receipt of the entire window without refunding credit.
+Require the sender to try one byte, then send unpadded empty DATA with END_STREAM
+at zero credit. Compare each DATA length, flow-controlled length and end flag
+with the receiver. A post-end PING/ACK distinguishes stream completion from
+socket closure. Check frame count separately from total bytes; no grant or
+second end event should appear.
+For the [padding-only credit boundary](fixtures/gewyvern_http2_pad_credit_linux_x86_64_20261203.json),
+start stream 1 at zero credit. Compare Pad Length 0 at windows 0 and 1,
+then Pad Length 255 at windows 255 and 256. Have the sender signal each
+refusal before the client grants the missing byte. Check that the peer and
+CLI agree on two DATA frames, zero body bytes and 257 flow-controlled bytes;
+the final grant is stream-only, and only the second DATA ends the response.
+For the [connection-credit counterpart](fixtures/gewyvern_http2_pad_conn_linux_x86_64_20261203.json),
+keep stream credit above 256 and leave connection credit at 255. Attempt the
+same final padded DATA before and after a stream-only grant. Require both
+attempts to fail without spending credit, then grant one connection byte.
+Compare raw connection and stream balances with the sender's effective window;
+the receiver must complete on that final DATA and still receive a PING ACK.
+For the [TCP sequence diagnostic](fixtures/gewyvern_http2_sequence_context_linux_x86_64_20261203.json),
+keep natural and deliberately duplicated traffic in separate runs. Correlate
+the first failure with a header-only trace of the same socket and direction,
+not with the application outcome alone. A controlled duplicate must leave the
+application response intact but the capture incomplete, with no frame events.
+Do not count it as a pass of the ordinary complete-capture baseline.
+For the [positive-offset counterpart](fixtures/gewyvern_http2_forward_gap_linux_x86_64_20261203.json),
+compare identical HTTP/2 requests with and without delaying just the first
+response DATA write. Match the reported delta and rejected segment length to
+the two independently serialized frame sizes, including headers. Check the
+marked queue's packet and drop counts, complete delivery to the client, and
+an intact request-direction event list and byte count in both reports.
+For [connection isolation](fixtures/gewyvern_http2_socket_isolation_linux_x86_64_20261203.json),
+keep two POSTs open on the same server port and stream ID, then delay only
+one response. Reverse socket creation order in a fresh run. Match rows to
+the clients' Linux SO_COOKIE and local port; compare request lengths to the
+server and response frames to each client. Require exactly one incomplete
+direction, two completed application exchanges and an incomplete global report.
+For [sequential tuple reuse](fixtures/gewyvern_http2_tuple_reuse_linux_x86_64_20261203.json),
+keep the listener and collector running, let the server close the first TCP
+connection gracefully, then bind the new client socket to the original port.
+Fail rather than falling back to a different port. Have both peers record
+their endpoints and the client read both socket cookies. Repeat with the gap
+first and last. Use the server-observed request path to match its independent
+measurements: the port no longer distinguishes the two accepted sockets.
+For [abortive reuse](fixtures/gewyvern_http2_abort_reuse_linux_x86_64_20261203.json),
+reset the first accepted socket only after the client confirms the cut point:
+between complete frames, or after a full terminal DATA header but only three
+of its twelve payload octets. Require ECONNRESET rather than EOF and no
+completed stream at the client. Compare the two CLI outcomes, the intact
+request, and the new socket's completed response and post-response PING ACK.
 
 ### Breadth Acceptance
 

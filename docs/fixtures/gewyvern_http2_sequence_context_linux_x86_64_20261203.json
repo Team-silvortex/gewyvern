@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "platform": "Linux x86_64 7.0.0-44-generic",
+  "final_cli_sha256": "255309075fd52905cb7c7df04052dca1f27f420e7c256adc4232ff00a34faff3",
+  "command": "capture-http2 (default, client ingress)",
+  "natural_baseline": {
+    "setup": "Node nghttp2 peers on fresh network namespace loopback; tcpdump header summary, no netem",
+    "prior_consecutive_passes": 20,
+    "first_failure_attempt": 21,
+    "peer": {"reset":1,"reset_code":8,"ended":3,"goaway_last":3,"goaway_code":0},
+    "outcome": "sequence_discontinuity",
+    "exit_code": 3,
+    "incomplete": true,
+    "events": [],
+    "first_rejected_segment": {"delta_from_expected":-13,"payload_octets":13,"previous_close_flags":0,"tcp_flags":24},
+    "server_payload_intervals_relative_to_first_payload": [[0,9],[9,100],[100,113],[100,113],[113,180],[180,197]],
+    "capture_tool_kernel_drops": 0,
+    "report_sha256": "aa43e2d76c604f39d61e0e6e99522ac940a0ecd1d58d4348f794e812c34bf353",
+    "tcp_summary_sha256_including_separate_controls": "68f98e87596ff0bdf153e2b71ba9a5335bfa8274bbc6ebb28dc6a6df66ebbbcf"
+  },
+  "controlled_regression": {
+    "setup": "100% netem duplication on a private lo, three separate namespace lifetimes; no host interface changes",
+    "expected": "Peer completes, collector exits 3, repeated positive-length range, no HTTP/2 events or DATA totals",
+    "passed": 3,
+    "report_sha256": ["a34a3b5525cb67d9155de5c67665a272b30c68612cdc7680dfef5bfa06238a6c","6cffe5f01d99744c9096740cac6319c74e841cd862a5f246391a9bbc6bf8f07c","574938f03baf16bc7341764c08222ceacf51273a63cc2a62394e5b407519c112"]
+  },
+  "normal_regression": "Both final HTTP/2 suites passed 17/17; HTTP/2 library tests passed 10/10.",
+  "limits": "The natural trace confirms a repeated sequence range, not byte-for-byte payload identity or why the stack sent it again. It does not retroactively identify the cause of a previous untraced failure."
+}

@@ -168,7 +168,7 @@ impl<T: Copy> EventStream<'_, T> {
     pub fn render(
         &self,
         cookie: u64,
-        decode: impl Fn(T) -> Option<serde_json::Value>,
+        decode: impl FnMut(T) -> Option<serde_json::Value>,
     ) -> (serde_json::Value, bool) {
         use serde_json::json;
         let mut outcome = match self.fault {

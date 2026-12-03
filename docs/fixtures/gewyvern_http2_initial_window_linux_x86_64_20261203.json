@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "platform": "Linux x86_64 7.0.0-44-generic",
+  "cli_sha256": "712d3bc32d2d7b0309ff4bf4425edd3bf90a1ac6c0f48309875f741cd07670f6",
+  "command": "capture-http2 --stream-flow",
+  "peers": "hyper-h2 4.3.0, unprivileged IPv4 loopback client and server, one h2c socket per run",
+  "sender_oracle": {
+    "window_columns": ["connection","stream_1_effective","stream_3_effective"],
+    "after_stream_1_sent_24": [65511,8,32],
+    "after_initial_window_32_to_10": [65511,-14,10],
+    "after_sibling_sent_7_and_stream_1_received_13": [65504,-1,3],
+    "after_next_stream_1_grant_of_1": [65504,0,3],
+    "after_final_stream_1_grant_of_1": [65504,1,3],
+    "one_octet_writes_refused_at": [-14,-1,0],
+    "ordering": "The receiver shrank only after receiving the first DATA. It waited for sibling DATA before granting 13, then waited for the sender's PING after each failed write before granting the next octet."
+  },
+  "cli_and_receiver": {
+    "advertised_client_initial_window_and_delta": [[65535,0],[32,-65503],[10,-22]],
+    "stream_1_grants_in_order": [13,1,1],
+    "connection_grants": 0,
+    "data_stream_id_and_flow_octets": [[1,24],[3,7],[1,1],[3,3]],
+    "end_stream_order": [1,3],
+    "exit_code": 0,
+    "all_capture_counters_zero": true,
+    "raw_report_sha256": [
+      "cf8adbe51ab6bf2ac7f068171db029d38686ca5a76c9d16a3a66b9a05b3c9953",
+      "a9c057c30ad12cfdd260825c60f0f25fefb220d91a3924151019fa24271e3eb1"
+    ],
+    "receiver_oracle_sha256": "50499634c97c8b24fbbd5d7346f238c88d9b59b2e5803be52cba38619b905945"
+  },
+  "controlled_wire": {
+    "connections": 4,
+    "client_outcomes": ["framed","partial_frame","malformed_frame","limit_reached"],
+    "checks": "Bytewise repeated parameter IDs in one SETTINGS frame; zero and maximum values; skip unknown setting and empty ACK; reject oversized value, truncated trailing entry or excess observations without publishing a prefix. Opposite direction stays independently framed.",
+    "exit_code": 3,
+    "all_capture_counters_zero": true,
+    "last_report_sha256": "5a4d5c0189db46d5d750bac01a17c8a7255bef18b50b64945c1a22c8386cff24"
+  },
+  "http2_integration_tests_passed_per_run": [11,11],
+  "limits": "The observer reports wire advertisements and ordered DATA/grants per direction; negative balances, refusal of local writes and application timing are peer evidence, not CLI events."
+}

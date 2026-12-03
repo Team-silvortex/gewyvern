@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "platform": "Linux x86_64 7.0.0-44-generic",
+  "cli_sha256": "80a9ae4d9cb01981570553b60517f710b7d7f40c4232091c5e9bd7b35182ab95",
+  "real_peers": {
+    "command": "capture-http2 --client-resets",
+    "client_and_server": "hyper-h2 4.3.0; unprivileged IPv4 loopback peers",
+    "server_data_observed_by_client": [
+      {"data_octets": 16, "flow_controlled_octets": 22},
+      {"data_octets": 0, "flow_controlled_octets": 8},
+      {"data_octets": 18, "flow_controlled_octets": 19}
+    ],
+    "server_data_accounting": {"frames":3,"flow_controlled_octets":"49","data_octets":"34","padding_overhead_octets":"15"},
+    "client_data_accounting": {"frames":1,"flow_controlled_octets":"21","data_octets":"17","padding_overhead_octets":"4"},
+    "plain_comparison": "Unpadded response: two frames, 34 DATA octets, no overhead. Empty request DATA: one frame, all totals zero.",
+    "exit_code": 0,
+    "all_capture_counters_zero": true,
+    "raw_report_sha256": [
+      "55c9429e1a32a09403e438838dc637cf12bea457a33c0ea86ee15acdb08c7a25",
+      "946c6f1f61a25f1da24b5cb9114cd481aaefcf000dcbf03419c7b732f0dde10f"
+    ],
+    "client_oracle_sha256": "ff97f6c13fbfc60ebf93863ad217ac0479fb61e5e93a89c9e7d0d162a8d63444"
+  },
+  "controlled_server_wire": {
+    "connections": 59,
+    "new_cases": ["25 empty DATA, zero pad length, maximum pad length: 27 frames, 258 flow octets, one data octet", "truncated padding after complete DATA withholds earlier totals"],
+    "exit_code": 3,
+    "all_capture_counters_zero": true,
+    "last_raw_report_sha256": "626321be8aec484ce04550e1180e61d3deefd2b670f0ca5e7fc8294ed03fc66b"
+  },
+  "regression": {
+    "http2_integration_tests_passed_per_final_run": [8, 8],
+    "prior_failure": "The first build passed both DATA interop cases but could not load push-settings: combined BPF stack was 528 bytes. Isolating SYN map insertion from the parsing callback fixed the verifier failure without reducing limits."
+  },
+  "limits": "Directional aggregates across streams, not individual stream balances, TLS traffic, or delivered application goodput. No payload export."
+}

@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "platform": "Linux x86_64 7.0.0-44-generic",
+  "cli_sha256": "96b1b935f13a74888711a36263580be60d9dddc64e3d00a0cb5561da70cb9ff1",
+  "command": "capture-http2 --stream-flow",
+  "setup": "Two unprivileged hyper-h2 4.3.0 peers, one h2c stream in each fresh private IPv4 loopback namespace. Only the first response DATA write used IP_TOS 0x28; a dedicated netem queue delayed it by 0 or 80 ms.",
+  "peer_oracle_both_conditions": {
+    "received_request_octets": 13,
+    "server_serialized_data_frame_octets": [25,21],
+    "client_received_response_data_octets_and_end": [[16,false],[12,true]],
+    "ended_stream_ids": [1],
+    "post_end_ping_ack": true
+  },
+  "both_conditions": {
+    "marked_queue_packets_per_run": 1,
+    "marked_queue_drops_per_run": 0,
+    "client_capture_outcome": "framed",
+    "client_data_octets": 13,
+    "client_end_stream": true,
+    "all_capture_counters_zero": true
+  },
+  "control": {"exit_code":0,"incomplete":false,"server_outcome":"framed","server_data_frames":2,"server_data_octets":28},
+  "delayed": {
+    "exit_code": 3,
+    "incomplete": true,
+    "server_outcome": "sequence_discontinuity",
+    "server_sequence_context": {"delta_from_expected":25,"payload_octets":21,"previous_close_flags":0,"tcp_flags":24},
+    "server_events": [],
+    "server_data_accounting_present": false
+  },
+  "report_sha256_control_then_delayed": {
+    "A": ["5e565024cd0bcf76c6c82542a32f71f2801d6a43c98b51104d97160ca3041b6e","8510a22f5e02ca107a6e75266664420cec698af323d7f044b08fcff8a249753e"],
+    "B": ["8a303b0c0506a3782b832b859dc4eec3314f8733b838376af3533e95db94bf52","1685ced0c155714b1308c6c844a33fececd88a85e91c63352d8d06e8b258f7f2"],
+    "C": ["fa9d9d029568f827a33e3a378902ae76a4c0dbaf04920ea7118bc9b514848c32","478e17596125fdbcb272c54117efc87ee1c430867aaae29326d26f6e1244354f"]
+  },
+  "regression": "Three positive-gap/control pairs and three duplicate-segment regressions passed. Both ordinary HTTP/2 suites passed 17/17.",
+  "limits": "A positive delta proves only that the observed segment started ahead. The controlled delay and the application oracle establish reordering in this test, not the cause of an arbitrary production gap."
+}

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "platform": "Linux x86_64 7.0.0-44-generic",
+  "cli_sha256": "84a0732b992ebb69b17c72090f6bc9462537db1b51ab49b451e6e1d22fd6e299",
+  "command": "capture-http2 --stream-flow",
+  "peers": "hyper-h2 4.3.0, unprivileged client and server, one new prior-knowledge h2c IPv4 loopback connection per run",
+  "sender_oracle": {
+    "stream_order": [1, 3],
+    "initial_connection_credit": 65535,
+    "windows": {
+      "exhausted": {"connection":0,"streams":[32767,32768],"usable":[0,0]},
+      "stream_only": {"connection":0,"streams":[32786,32768],"usable":[0,0]},
+      "connection_grant": {"connection":13,"streams":[32786,32768],"usable":[13,13]}
+    },
+    "stream_only_one_octet_writes_refused_with_FlowControlError": [1, 3],
+    "barrier": "After both writes failed and the windows were checked unchanged, the server sent a PING. Only on receipt of that PING did the client grant connection credit.",
+    "connection_credit_after_both_tails": 0
+  },
+  "peer_and_cli_agreement": {
+    "grants_in_client_wire_order_stream_id_increment": [[1,19],[0,13]],
+    "data_in_server_wire_order_stream_id_length": [[1,16384],[3,16384],[1,16384],[3,16383],[1,5],[3,8]],
+    "end_stream_order": [1,3],
+    "data_frames": 6,
+    "flow_controlled_octets": "65548",
+    "padding_overhead_octets": "0",
+    "exit_code": 0,
+    "incomplete": false,
+    "all_capture_counters_zero": true
+  },
+  "raw_report_sha256": [
+    "d94ed3b8b2b81ad290ae640877773003237a639a49dd6557e0e019f54acaaeb0",
+    "888ef02140a95748b73a2a6e519c1a40da54e6108557466fa4f808f344d29c33"
+  ],
+  "receiver_oracle_sha256": "6a238aa0a7408d5f346abd859bdc81ac19969507f76275f5da4b836cd5290159",
+  "http2_integration_tests_passed_per_run": [10,10],
+  "limits": "The CLI records directional wire events, not live windows or local send refusals. The 13 usable octets shown for each stream are the same shared connection credit, not 26 octets."
+}

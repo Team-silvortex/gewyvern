@@ -22,6 +22,14 @@ struct {
 static __always_inline __u16 be16(const __u8 *p) { return ((__u16)p[0] << 8) | p[1]; }
 static __always_inline __u32 be32(const __u8 *p) { return ((__u32)be16(p) << 16) | be16(p + 2); }
 
+#ifndef STREAM_INSERT_ATTR
+#define STREAM_INSERT_ATTR __always_inline
+#endif
+static STREAM_INSERT_ATTR long insert_anchor(void *map, __u64 cookie, __u32 origin, __u16 port) {
+    struct STREAM_ROW start = {.origin = origin, .next = origin, .port = port};
+    return bpf_map_update_elem(map, &cookie, &start, BPF_NOEXIST);
+}
+
 static __always_inline int stream_packets(struct __sk_buff *ctx, __u32 outbound) {
     __u8 ip[20], tcp[20];
     if (ctx->ifindex != 1 || bpf_skb_load_bytes(ctx, 0, ip, 20) || ip[0] >> 4 != 4 ||
@@ -47,8 +55,7 @@ static __always_inline int stream_packets(struct __sk_buff *ctx, __u32 outbound)
     if (anchor) {
         if (len) goto invalid;
         if (!r) {
-            struct STREAM_ROW start = {.origin = seq+1, .next = seq+1, .port = be16(outbound ? tcp : tcp+2)};
-            if (!bpf_map_update_elem(map, &cookie, &start, BPF_NOEXIST)) return 1;
+            if (!insert_anchor(map, cookie, seq+1, be16(outbound ? tcp : tcp+2))) return 1;
             r = bpf_map_lookup_elem(map, &cookie);
             if (!r) { __sync_fetch_and_add(&stats->capacity, 1); return 1; }
         }
@@ -63,7 +70,13 @@ static __always_inline int stream_packets(struct __sk_buff *ctx, __u32 outbound)
     /* A retransmitted empty FIN carries no stream bytes. next excludes the FIN. */
     int repeated_fin = outbound && r->closed == 1 && flags == 0x11 && !len && seq == r->next;
     if (!r->fault && !repeated_fin && (len || (flags & 1))) {
-        if (r->closed || r->next != seq || (flags & 0x26) || !(flags & 0x10)) r->fault = SEQUENCE;
+        if (r->closed || r->next != seq || (flags & 0x26) || !(flags & 0x10)) {
+#ifdef STREAM_SEQUENCE_CONTEXT
+            /* Snapshot the first rejected segment before closed/next can change. */
+            STREAM_SEQUENCE_CONTEXT(r, seq - r->next, len, flags);
+#endif
+            r->fault = SEQUENCE;
+        }
         else if (len) {
             struct cursor c = {.skb = ctx, .r = r, .at = header, .end = total};
 #ifdef STREAM_EGRESS

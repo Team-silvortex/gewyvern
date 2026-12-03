@@ -5,6 +5,8 @@
 mod boundaries;
 #[path = "production_capture_linux_tdd/http2.rs"]
 mod http2;
+#[path = "production_capture_linux_tdd/http2_transport.rs"]
+mod http2_transport;
 #[path = "production_capture_linux_tdd/http_status.rs"]
 mod http_status;
 #[path = "production_capture_linux_tdd/installed.rs"]

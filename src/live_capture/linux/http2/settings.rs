@@ -34,7 +34,7 @@ pub(super) fn join(server: &Flow, client: &Flow) -> Result<Value, &'static str> 
         if tag & 7 != 5 {
             continue;
         }
-        let round = u32::from(tag >> 3);
+        let round = tag >> 3;
         if round < previous || round > acks {
             return Err("invalid_map_record");
         }
@@ -61,7 +61,7 @@ mod tests {
     use super::*;
     use crate::live_capture::linux::http2::{Item, pair_settings};
 
-    fn client(sent: u32, changes: u32) -> Flow {
+    fn client(sent: u8, changes: u32) -> Flow {
         Flow {
             port: 80,
             preface: 1,
@@ -71,12 +71,12 @@ mod tests {
             ..Flow::default()
         }
     }
-    fn server(acks: u32, rounds: &[u8]) -> Flow {
+    fn server(acks: u8, rounds: &[u8]) -> Flow {
         let mut s = Flow {
             port: 80,
             preface: 1,
             settings_acks: acks,
-            count: rounds.len() as u32,
+            count: rounds.len().try_into().unwrap(),
             ..Flow::default()
         };
         for (i, round) in rounds.iter().enumerate() {

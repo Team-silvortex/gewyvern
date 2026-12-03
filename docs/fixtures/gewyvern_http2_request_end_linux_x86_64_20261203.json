@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "platform": "Linux x86_64 7.0.0-44-generic",
+  "cli_sha256": "6f9fa25d06e360cd797a6477b3c73704a30263c3120a0234b472c0d62039e665",
+  "command": "capture-http2 --stream-flow",
+  "peers": "Two unprivileged hyper-h2 4.3.0 peers; one h2c POST on stream 1 over IPv4 loopback per run",
+  "server_oracle": {
+    "received_upload_flow_octets": [16,5],
+    "one_byte_response_refused_at_stream_credit_before_and_after_request_end": [0,0],
+    "connection_send_credit_at_refusals": [65519,65519],
+    "response_credit_after_stream_grant": 7,
+    "final_connection_send_credit": 65512
+  },
+  "client_oracle": {
+    "received_response_flow_octets": [16,7],
+    "final_connection_send_credit": 65514
+  },
+  "peer_and_cli_agreement": {
+    "client_initial_window_octets": [65535,16],
+    "client_data_octets_and_end_stream": [[16,false],[5,true]],
+    "client_stream_1_grant_after_request_end": 7,
+    "server_data_octets_and_end_stream": [[16,false],[7,true]],
+    "connection_grants": 0,
+    "incomplete": false,
+    "all_capture_counters_zero": true
+  },
+  "report_sha256": {
+    "A": "0fd68ea4e6e2112886eef9f20cefb575fe1e21e6d5ad89e7b578a9b980dbf211",
+    "B": "3b2cb69995ba0a86b0c7f3ad9867d769c83bf69233aff18acbe5bae082ca78e1"
+  },
+  "client_oracle_sha256_both_runs": "b7e885f86ebf583b9bb168758ce35381132f5cd87b5bb32e2166ac2e00650943",
+  "regression": "All 14 HTTP/2 integration tests passed in each of two independent runs.",
+  "limits": "Cleartext loopback. The CLI reports per-direction wire frames, not local write failures. The server signals the client with PING only after the second refusal; the grant cannot precede it."
+}

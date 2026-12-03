@@ -28,7 +28,10 @@ mod redis_resp;
 mod tcp_observer;
 use api::Api;
 pub use http_status::observe_http_status;
-pub use http2::{observe_http2, observe_http2_push_settings, observe_http2_with_client_resets};
+pub use http2::{
+    observe_http2, observe_http2_push_settings, observe_http2_stream_flow,
+    observe_http2_with_client_resets,
+};
 pub use memcached::observe_memcached;
 pub use mqtt::observe_mqtt;
 pub use mysql::observe_mysql;

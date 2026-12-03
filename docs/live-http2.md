@@ -28,6 +28,134 @@ outgoing RST_STREAM frames. Error code 8 means CANCEL. An empty list is not
 evidence that the client did nothing, and an ordinary TCP close is never an
 HTTP/2 cancellation. Ordering is meaningful within, not across, the two lists.
 
+### Why did a successful request produce an incomplete report?
+
+TCP may deliver the application a complete response even if the observer sees a
+repeated byte range. This observer does not reassemble overlaps: exit 3 and
+`sequence_discontinuity` withhold the affected direction's events and totals.
+`sequence_context` describes the **first** rejected TCP segment: signed
+`delta_from_expected` (segment start minus next expected sequence, modulo
+2^32 interpreted as signed), `payload_octets`, numeric `tcp_flags`, and the
+previously observed `previous_close_flags` (FIN/RST bits, zero if neither).
+It contains neither payload nor absolute sequence numbers. A negative delta
+alone does not prove retransmission or its cause.
+
+In the [Linux baseline reproduction](fixtures/gewyvern_http2_sequence_context_linux_x86_64_20261203.json)
+the CLI reported -13 with 13 payload octets; an independent TCP header trace
+showed the same 13-byte range twice before FIN. The earlier baseline failure
+had no such trace. In the [controlled forward-gap check](fixtures/gewyvern_http2_forward_gap_linux_x86_64_20261203.json),
+only the first server DATA write was delayed. The next segment started 25
+bytes ahead of the expected sequence. The client still received the whole
+response; the CLI withheld server frames but retained the client's 13-byte
+request DATA and END_STREAM. A positive delta describes a gap **at observation
+time**, not proof of permanent packet loss.
+
+In the [two-socket qualification](fixtures/gewyvern_http2_socket_isolation_linux_x86_64_20261203.json),
+both simultaneous connections used the same server port and stream ID 1. A
+gap on one response made the **report** incomplete, not every direction:
+its request and both directions on the other socket remained framed. Match
+the socket cookie first, then inspect each direction's `outcome`. Do not use
+the stream ID alone across connections or discard all rows on exit 3.
+
+The [tuple-reuse check](fixtures/gewyvern_http2_tuple_reuse_linux_x86_64_20261203.json)
+goes one step further: after a graceful close the next connection uses **both
+of the same endpoints** and stream ID 1. The two socket cookies still identify
+different lifetimes within one capture. The healthy row remains complete
+whether the earlier or later connection had the gap. Do not merge rows by
+address, port and stream ID, or assume their output order is chronological.
+
+The [abortive-close check](fixtures/gewyvern_http2_abort_reuse_linux_x86_64_20261203.json)
+shows why `framed` and exit 0 do **not** mean the response completed. When
+TCP reset between frames, the client received 16 DATA octets but no END_STREAM;
+the CLI reported exactly that DATA, without inventing an HTTP/2 RST_STREAM.
+When reset interrupted the next DATA after its header and three payload
+octets, the CLI reported `partial_frame` and exit 3. It withheld **all**
+events and accounting in that direction, including the earlier complete DATA.
+Neither case affected the reconnect on the same tuple. The client socket,
+not the CLI outcome, established that the close was a TCP reset.
+
+To run the transport regressions, set `GEWY_H2_SEQ_OUT` (duplicate),
+`GEWY_H2_GAP_OUT` (single-socket controls), `GEWY_H2_PAIR_OUT`
+(simultaneous sockets), `GEWY_H2_TUPLE_OUT` (graceful reuse), and
+`GEWY_H2_ABORT_OUT` (reset followed by reuse) to
+distinct fresh directories and pass
+`http2_transport:: --ignored --test-threads=1` to the privileged Linux test
+binary. These checks need Node, python3-h2, `ip`, `tc netem` and permission to create a network namespace;
+only the fresh namespace's loopback is configured.
+
+### Did either peer advertise more receive credit?
+
+Look for `window_updates` on a framed direction. The default observer sees
+server grants (credit for the client to send); add `--client-resets` to see
+client grants as well. `connection` counts stream ID zero; `streams` aggregates
+all nonzero IDs, **not** a particular stream. Each observed scope reports
+`frames` and `increment_octets` (an exact decimal string). An unobserved
+scope is omitted. Outside `--stream-flow`, grants do not consume event slots.
+
+For example, `client.window_updates.streams = {"frames":2,"increment_octets":"18"}`
+means the client advertised 18 more octets of stream credit in two frames.
+It does **not** mean that 18 bytes arrived or remain available. The two scopes
+are independent and must not be added together. The observer does not track
+per-stream balances, stall duration, or its cause. Initial-window advertisements
+are available separately in `--stream-flow`.
+See [HTTP/2 flow control](https://www.rfc-editor.org/rfc/rfc9113.html#section-6.9).
+A zero increment is malformed; an incomplete update withholds that direction's
+summary and events rather than reporting a trusted prefix.
+
+### How much credit did DATA consume?
+
+On a framed direction, `data_accounting` counts complete DATA frames sent in
+**that** direction, across streams. For example:
+
+```json
+{"frames":3,"flow_controlled_octets":"49","data_octets":"34","padding_overhead_octets":"15"}
+```
+
+The flow-controlled total is the DATA payload length, not TCP bytes: it
+excludes the nine-byte frame header. Padding overhead includes the Pad Length
+byte even if its value is zero. The remainder is the length of application
+data; the observer never reads that data. Byte totals are exact decimal
+strings. No DATA means the field is absent; a complete empty DATA counts as
+one frame, even if all byte totals are zero. A truncated or otherwise
+incomplete direction exports no DATA totals. Outside `--stream-flow`,
+nonterminal DATA does not use an event slot. Like grants, these totals do not establish a stream's
+remaining credit or why a sender paused. See [DATA framing](https://www.rfc-editor.org/rfc/rfc9113.html#section-6.1).
+
+### Which stream made progress?
+
+For a short reproduction on a multiplexed connection, add `--stream-flow`
+to the command above. The `http2_stream_flow` report contains two ordered
+event lists per socket. In this mode:
+
+| Event | What to compare |
+| --- | --- |
+| `server.events: data` | The stream ID, application length, flow-controlled length (including padding), and END_STREAM flag of a server frame. Client DATA uses the same fields in `client.events`. |
+| `client.events: window_update` | Credit the client granted the **server**: stream ID 0 is connection credit; a nonzero ID grants credit only to that stream. Server grants work in reverse. |
+| `client.events: settings_initial_window_size` | The client advertised a new initial **stream** window for the server. `initial_window_octets` is the absolute setting; `delta_octets` is the signed difference from the preceding advertisement in this direction (default 65,535). Server advertisements are independent. |
+
+For example, lowering the setting from 32 to 10 yields a delta of -22.
+A stream with 8 bytes left then has -14; a grant of 14 only gets it to zero,
+while a grant of 15 lets it send one byte if the connection also has credit.
+The setting does not change connection credit or increment `window_updates`.
+Every occurrence takes one slot, even a repeated value (delta zero).
+An ACK is not another advertisement. Neither an advertisement nor a delta
+proves when the peer applied it. See [changes to active stream windows](https://www.rfc-editor.org/rfc/rfc9113.html#section-6.9.2).
+
+A DATA frame ending a stream has `end_stream: true` **on the same event**.
+Per-frame lengths and increments are integers; aggregate byte totals remain
+decimal strings. All retained events share the 24-slot limit per direction.
+The 25th event yields `limit_reached` and exit 3; incomplete directions do
+not publish their first 24 events as a complete trace. Use aggregate mode
+for longer captures. This diagnostic is bidirectional and cannot be combined
+with `--push-settings`.
+
+The two directions have no shared event clock. To prove one flow was actually
+blocked, check the sender's available window and order the grant with a peer
+acknowledgement. A gap between two DATA events alone is not proof of a stall.
+See [HTTP/2 stream and connection windows](https://www.rfc-editor.org/rfc/rfc9113.html#section-6.9.1).
+
+### Frame validation
+
 The observer checks for initial SETTINGS in each enabled direction and
 also checks the client's fixed 24-byte preface when capturing outbound.
 It does not decode HPACK, copy DATA, or read GOAWAY debug bytes.
@@ -101,15 +229,23 @@ A framed connection with no terminal event is not evidence of failure.
 ## Linux qualification
 
 The opt-in integration target requires cgroup v2, eBPF privileges, node and
-setpriv. For priority, push and push-settings interop, the test client additionally needs
+setpriv. Priority, push, push-settings and flow-control interop additionally need
 the system Python 3 with hyper-h2 and hyperframe. None of these peers is a
-product dependency. Build
-`cargo test --locked --all-features -p gewyvern --test production_capture_linux_tdd --no-run`,
-then run the emitted test binary with eBPF privileges, passing
+product dependency. In the source checkout, set `CARGO_TARGET_DIR` to this
+run's dedicated build directory and use `cargo protocol-qualify-build`.
+This builds only the requested integration target and its CLI using the
+locked, non-incremental `lean` profile. Run **the exact test executable Cargo
+prints** with eBPF privileges, passing
 `http2:: --ignored --test-threads=1` and setting `GEWY_H2_OUT`,
-`GEWY_H2_DUPLEX_OUT`, `GEWY_H2_PRIORITY_OUT`, `GEWY_H2_PUSH_OUT`, `GEWY_H2_SETTINGS_OUT` and `GEWY_H2_BOUNDARY_OUT` to distinct, not-yet-existing
+`GEWY_H2_DUPLEX_OUT`, `GEWY_H2_PRIORITY_OUT`, `GEWY_H2_PUSH_OUT`, `GEWY_H2_SETTINGS_OUT`,
+`GEWY_H2_WINDOW_OUT`, `GEWY_H2_DATA_OUT`, `GEWY_H2_MULTI_OUT`, `GEWY_H2_CONN_OUT`,
+`GEWY_H2_INITIAL_OUT`, `GEWY_H2_REGROW_OUT`, `GEWY_H2_HALFCLOSE_OUT`, `GEWY_H2_REQUEST_END_OUT`,
+`GEWY_H2_EMPTY_END_OUT`, `GEWY_H2_PAD_CREDIT_OUT`, `GEWY_H2_PAD_CONN_OUT`
+and `GEWY_H2_BOUNDARY_OUT` to distinct, not-yet-existing
 output directories.
 Both real peers run unprivileged; only the client enters the capture cgroup.
+After verifying the reports, follow the [qualification retention steps](development.md#linux-qualification-storage)
+before starting a fresh run.
 
 The [qualification record](fixtures/gewyvern_http2_linux_x86_64_20261203.json)
 separates real nghttp2 multiplexing from controlled wire fixtures for split
@@ -140,3 +276,64 @@ The [push-settings qualification](fixtures/gewyvern_http2_push_settings_linux_x8
 checks disable, an unrelated SETTINGS frame, then re-enable with both real peers.
 Byte-transport fixtures separately check promises either side of an ACK,
 unmatched ACKs, split settings, invalid values and the 16-round bound.
+The [flow-control qualification](fixtures/gewyvern_http2_window_linux_x86_64_20261203.json)
+exhausts a 16-octet stream window, confirms via a PING round trip that
+connection-only credit does not reopen the stream, then verifies an exact
+18-octet continuation after two stream grants. Only the peers check the body.
+The [DATA accounting qualification](fixtures/gewyvern_http2_data_linux_x86_64_20261203.json)
+compares the CLI with the peer's flow-controlled length for a padded upload
+and a response containing padding-only DATA and a zero pad length.
+The [two-stream qualification](fixtures/gewyvern_http2_multistream_linux_x86_64_20261203.json)
+runs the same exchange in both report modes. Stream 3 finishes while stream 1
+has zero credit; only after that does the client grant stream 1 enough credit
+to finish. Both peers check progress independently of the collector.
+The [connection-window qualification](fixtures/gewyvern_http2_connection_window_linux_x86_64_20261203.json)
+reverses the bottleneck. Streams 1 and 3 consume the initial 65,535 bytes
+between them, leaving both stream windows positive. A stream-1 grant of 19
+cannot unblock either sender; a later connection grant of 13 is shared
+between the two streams (5 and 8 bytes). The CLI sees both grants and six DATA
+frames. Only the sender can attest to its two locally refused writes.
+The [dynamic initial-window qualification](fixtures/gewyvern_http2_initial_window_linux_x86_64_20261203.json)
+lowers the setting with both streams open and verifies refusals at -14, -1
+and zero, sibling progress, and a successful one-byte send at +1.
+Earlier flow fixtures predate the explicit SETTINGS events; their DATA and
+grant expectations remain covered by the regression tests.
+The [SETTINGS-only regrowth qualification](fixtures/gewyvern_http2_settings_regrow_linux_x86_64_20261203.json)
+raises the initial size from 10 to 23, 24 and 25 without a WINDOW_UPDATE.
+Stream 1, which already spent 24 bytes, resumes only at 25. When stream 5
+opens at 23 it starts with all 23 bytes, while stream 3, which already spent
+7, has 16 left. The CLI records the adjustments and subsequent DATA; the
+sender independently verifies each balance.
+The [half-closed POST qualification](fixtures/gewyvern_http2_halfclose_linux_x86_64_20261203.json)
+keeps both directions of stream 1 active. After the server shrinks the upload
+window to -14, the client grows the response window and receives the complete
+24-byte response. Its upload is still blocked after the response END_STREAM.
+Only a later server stream grant of 15 permits the final upload byte. Read each
+END_STREAM as closing the sender's half, not both halves. The report shows the
+frames; the two refused sends are known only from the client.
+The [reverse half-close qualification](fixtures/gewyvern_http2_request_end_linux_x86_64_20261203.json)
+exhausts the 16-byte response window first. Even after receiving the final
+request DATA, the server cannot send one more byte: stream credit is zero,
+while connection credit remains 65,519. The CLI shows the client ending the
+request and then granting 7 bytes to stream 1, not to the connection. The
+server sends exactly those 7 bytes and ends the response. This is the
+half-closed stream behavior described in [RFC 9113, Section 5.1](https://www.rfc-editor.org/rfc/rfc9113.html#section-5.1).
+The [empty DATA qualification](fixtures/gewyvern_http2_empty_end_linux_x86_64_20261203.json)
+spends all 16 bytes of response stream credit. A one-byte send fails locally,
+but unpadded empty DATA ends the response without a grant. The client observes
+one end and the connection still answers PING. The CLI counts **two DATA frames
+but only 16 body and flow-controlled bytes**: the last frame adds one frame
+and zero bytes, not the size of its wire header.
+In the [padding-only qualification](fixtures/gewyvern_http2_pad_credit_linux_x86_64_20261203.json),
+both response DATA frames have **zero body bytes**. With the PADDED flag set,
+Pad Length 0 needs one byte of credit; Pad Length 255 needs 256. The real
+sender refuses each frame when one byte short. The CLI records flow lengths
+1 and 256, with END_STREAM only on the second: 257 bytes of padding overhead,
+none of it response content. This includes the one-byte Pad Length field in
+each frame as required by [RFC 9113, Section 6.1](https://www.rfc-editor.org/rfc/rfc9113.html#section-6.1).
+The [connection-credit counterpart](fixtures/gewyvern_http2_pad_conn_linux_x86_64_20261203.json)
+leaves 255 connection bytes but 4,720 stream bytes. A stream grant of 17
+does not admit the final 256-byte, padding-only DATA; a connection grant of
+just one byte does. The CLI distinguishes the two grants by stream ID (1 vs. 0)
+and reports five DATA frames: 65,280 body bytes and 256 bytes of padding
+overhead. Only the sender can attest to the two refused writes.

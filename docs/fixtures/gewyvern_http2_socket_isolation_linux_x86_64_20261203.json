@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-03",
+  "platform": "Linux x86_64 7.0.0-44-generic",
+  "cli_sha256": "1d650c75bbd6862f220db1c0f039f4bff2ea5f0e14471527208b725df2e45cc3",
+  "command": "capture-http2 --stream-flow",
+  "setup": "Two concurrent unprivileged hyper-h2 4.3.0 POSTs from one selected cgroup to the same loopback port. Both use stream 1. Both uploads finish before either response DATA write. Only the gap socket marks its first response DATA for an 80 ms delay; the healthy response starts after both gap writes, and its PING is acknowledged before the gap PING.",
+  "identity_oracle": "Clients read SO_COOKIE and getsockname on the live socket. Servers independently record the accepted peer port. Match rows by cookie and cross-check port, not array position.",
+  "report": {"exit_code":3,"incomplete":true,"connections":2,"marked_packets_each_run":1,"marked_queue_drops_each_run":0,"all_capture_counters_zero":true},
+  "gap_socket": {
+    "request_data_octets": 13, "request_end_stream": true,
+    "server_outcome": "sequence_discontinuity",
+    "sequence_context": {"delta_from_expected":25,"payload_octets":21,"previous_close_flags":0,"tcp_flags":24},
+    "reported_server_events": [], "server_accounting_present": false,
+    "real_client_response_data_octets_and_end": [[16,false],[12,true]],
+    "post_end_ping_ack": true
+  },
+  "healthy_socket": {
+    "request_data_octets": 16, "request_end_stream": true,
+    "server_outcome": "framed",
+    "peer_and_cli_response_data_octets_and_end": [[19,false],[15,true]],
+    "response_accounting": {"frames":2,"data_octets":34,"flow_controlled_octets":34,"padding_overhead_octets":0},
+    "post_end_ping_ack": true
+  },
+  "report_sha256_gap_socket_opened_first_then_last": {
+    "A": ["087e7b4fa8e3b07738dcea0db49d321d567930492615da3f5c9904c1496bbbf9","4b360a81d2fd151a41cee3fe91309bbe6016ca89bb0916a512ceb0d2879f6fae"],
+    "B": ["24b14529f5cf524e5b7cfb507a72a2a4e9558809e0687a5291b801e79d4e0f95","ca398e33446e15579c724026f00b1e3579ca3100c3e66bbf9959758188264ad4"],
+    "C": ["682b082994d0c11cfe7088fc3744772cd73be548d408b8f2d6cf8dc9ff6ee66c","cf2c1b4a1257f8054a2179546fe0ce5f41e2b2c61c15eb67036d4bc9957b0bce"]
+  },
+  "regression": {
+    "transport": "All three transport tests passed in each of three independent runs, including six paired captures.",
+    "ordinary_http2_passed_of_17": {"A":16,"B":17},
+    "ordinary_A_failure": "Separate ingress-only Node baseline: exit 3, delta -13, 13 payload octets, flags 24, previous close 0. Application completed. No independent TCP trace in this run; no retry counted as a pass of A.",
+    "ordinary_A_failure_report_sha256": "31d2ebd4d3485f20173b16d733ec280281011d39ef6b906ba072176ec0c14b4d"
+  },
+  "limits": "Two concurrent IPv4 h2c sockets in a private network namespace. Not a capacity, TLS or packet-reassembly qualification."
+}

@@ -534,6 +534,40 @@ supported. Consolidate duplicated test compilation rather than deleting that
 coverage. Remove an implementation only after checking callers, native
 replacements, release tooling, and status-tensor evidence paths together.
 
+### Linux Qualification Storage
+
+For protocol validation, keep source, build cache, and evidence as siblings
+in a distinct run directory: `src/`, `target/`, and one report directory per
+test invocation. From the source checkout:
+
+```bash
+: "${run_dir:?set run_dir to the absolute directory of this qualification}"
+export CARGO_TARGET_DIR="$run_dir/target"
+cargo protocol-qualify-build
+```
+
+Reuse the emitted binary for repeats; allocate a fresh **report directory**,
+not a fresh compiler target, for each one. For a routine catalog check use
+`cargo status-validate`; it uses the same low-disk profile. Neither alias
+changes normal developer, CI, or release build defaults.
+
+When all tests have exited, record the CLI hash and test outcome and verify
+the saved reports. From that same checkout, preview
+`cargo clean --locked --offline --profile lean --target-dir "$run_dir/target" --dry-run`,
+then omit `--dry-run` to remove that build profile. For older runs built
+under `debug/`, select `--profile dev` instead. Never clean the run directory
+as a whole or apply this to another project's target. After an interruption,
+check for live tests, collectors, and occupied cgroups before cleanup.
+
+If the source included uncommitted changes, a commit ID alone cannot
+reproduce it. For a finished, idle run, archive the **actual** source tree.
+Use a fresh archive name; on Linux, compare with GNU tar
+(`tar -dzf src.tar.gz src` from the run directory), record a SHA-256,
+and only then remove the expanded copy. Keep raw reports, peer observations,
+and release/package artifacts in place. To restore, verify the digest and
+extract into a new directory. Do not purge the Docker builder or shared
+Cargo/NuGet stores as part of a qualification cleanup.
+
 ## Linux Bring-Up
 
 When work touches real eBPF probe/attach behavior, switch to the headless Linux
