@@ -8,9 +8,9 @@ and the current Leselang extraction boundary.
 
 This page complements:
 
-- [docs/architecture-blueprint.md](docs/architecture-blueprint.md)
-- [docs/system.md](docs/system.md)
-- [docs/module-boundaries.md](docs/module-boundaries.md)
+- [System architecture](architecture-blueprint.md)
+- [System overview](system.md)
+- [Module boundaries](module-boundaries.md)
 
 Its job is to show:
 
@@ -30,9 +30,9 @@ Use it when you want:
 
 Then continue with:
 
-- [docs/module-boundaries.md](docs/module-boundaries.md)
+- [Module boundaries](module-boundaries.md)
   for concrete file ownership rules
-- [docs/architecture.md](docs/architecture.md)
+- [Runtime architecture](architecture.md)
   for runtime-pipeline internals
 
 ## Module Blueprint
@@ -46,7 +46,9 @@ flowchart TD
     COMP --> REG["fragment / protocol_profiles"]
     REG --> CORE
     REPORT --> CORE
-    CORE --> EXPORT["export / ledger / socket_input / http"]
+    CAPTURE["live_capture / packet_capture"] --> FACT["ledger: packet facts"]
+    CORE --> FACT
+    CORE --> EXPORT["export: protocol inference / bundle codecs"]
     REPORT --> DIAG
     REPORT --> EXPORT
     VALIDATE["validation_harness: catalog / target / evidence"] --> CORE
@@ -191,6 +193,18 @@ Responsibilities:
 
 These files should stay deterministic and machine-legible.
 
+For a concrete example, follow a DHCPv6 Renew through three boundaries:
+
+| Owner | Input and output | What stays outside |
+| --- | --- | --- |
+| [Linux UDP collector](../src/live_capture/linux.rs) | Emits packet facts with delivery direction, cookie and a capture-local client endpoint tag where available. | Does not decide which Renew a Reply satisfies. |
+| [Protocol inference](../src/export/protocol_ir.rs) | Uses the retained facts to annotate program stages **before** qualifying operations. [Renew attribution](../src/export/protocol_ir/dhcpv6/renew.rs) checks overlapping sends across cookies; the [exchange matcher](../src/export/protocol_ir/dhcpv6.rs) checks phases and XID on one transport. | Neither phase reads a lease database or decides that a lease was extended. An operation label is not a transaction counter. |
+| [Linux qualification](live-dhcpv6-qualification.md) | Independently checks the actual client sends/receives, peer state and formal CLI exports. | Gates and private peer records belong to the test, not to production inference. |
+
+Runtime callers select a retained window and optionally a protocol catalog
+snapshot. They do not call individual protocol matchers. JSON codecs preserve
+packet facts and stage annotations; they do not recompute attribution.
+
 ## Dependency Rules
 
 The intended direction is:
@@ -207,7 +221,8 @@ When extending the system:
 - add protocol families in `protocol_profiles/` and `protocols/`
 - add generic language/compiler behavior in `crates/gewylang-*`, and only
   Gewyvern-specific semantic/materialization behavior in `src/dsl/` and `src/gewyc/`
-- add runtime evidence semantics in `runtime.rs`, `flow.rs`, `program.rs`, or `reason.rs`
+- add generic runtime semantics in `runtime.rs`, `flow.rs`, `program.rs`, or `reason.rs`;
+  keep protocol-specific exchange qualification under `src/export/protocol_ir`
 - add operator rendering in `report_runtime.rs`
 - add API output shaping in `data_api.rs`
 

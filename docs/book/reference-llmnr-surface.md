@@ -26,18 +26,22 @@ Default entry: `query`
 
 Operator notes:
 
-- The stable subset uses DNS-like header bits only: QR `0` for query, QR `1`
-  for response, and QR `1` plus non-zero rcode for error.
-- Treat this as local-link discovery, not general resolver health. If both
-  DNS and LLMNR are present, read DNS first and LLMNR as fallback behavior.
+- The [fixture IR tests](../../tests/protocol_runtime_cases/llmnr_protocol_runtime_ir_tdd.rs)
+  exercise client-side UDP with remote port 5355. Outbound QR=0 qualifies
+  `query`; inbound QR=1 qualifies `response` even when the response is an error.
+  The separate `error` entry requires QR=1 and low-nibble RCODE 1 (FORMERR),
+  2 (SERVFAIL), or 3 (NXDOMAIN). Other codes or an unobserved RCODE do not
+  qualify that entry.
+- These are individual header observations, not matched transactions. They
+  do not prove DNS fallback, successful resolution or real-peer capture.
 - Payload name parsing is intentionally deferred until the IR can represent
   queried names without mixing them into generic packet predicates.
 
 Read in this order:
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-2. [docs/book/reference-llmnr-surface.md](docs/book/reference-llmnr-surface.md)
-3. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+1. [Protocol surface](reference-protocol-surface.md)
+2. [Protocol capability map](../protocol-capability-map.md)
+3. [IR lowering](reference-ir-lowering.md)
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

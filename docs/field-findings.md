@@ -1144,7 +1144,7 @@ A generic Response PDU can contain errors or exception values and is not
 operation-success proof. Default sparse collectors retain unsupported-offset
 diagnostics; the real campaign explicitly supplies complete bounded samples.
 
-This note records the highest-signal findings inherited by the active `2.7.x` line
+This note records the highest-signal findings inherited by the active `2.8.x` line
 while preserving a shorter historical tail from the earlier `0.15.x`
 field-validation phase.
 
@@ -2617,7 +2617,7 @@ it described the attempted run.
 
 ## Practical Read Of The Current Line
 
-The current `2.7.x` line inherits strength in these areas:
+The current `2.8.x` line inherits strength in these areas:
 
 - protocol/package shelf is stable
 - current tree-native artifacts are the ones being exercised

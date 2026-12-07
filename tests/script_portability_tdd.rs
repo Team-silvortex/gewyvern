@@ -363,6 +363,7 @@ fn protocol_runtime_ir_cases_share_one_cargo_integration_target() {
     assert_eq!(targets, ["protocol_runtime_ir_tdd.rs"]);
 
     let harness = read_repo_file("tests/protocol_runtime_ir_tdd.rs");
+    assert!(harness.contains("mod support;"));
     let cases = tests.join("protocol_runtime_cases");
     let mut case_count = 0;
     for entry in fs::read_dir(cases).unwrap() {
@@ -370,12 +371,20 @@ fn protocol_runtime_ir_cases_share_one_cargo_integration_target() {
         if path.extension().and_then(|extension| extension.to_str()) != Some("rs") {
             continue;
         }
-        case_count += 1;
         let stem = path.file_stem().unwrap().to_str().unwrap();
         let source = fs::read_to_string(&path).unwrap();
-        assert!(harness.contains(&format!("mod {stem};")));
-        assert!(source.contains("use crate::support;"));
-        assert!(!source.contains("mod support;"));
+        assert!(
+            harness.contains(&format!("mod {stem};")),
+            "{stem} is not registered"
+        );
+        assert!(
+            !source.contains("mod support;"),
+            "{stem} declares a separate support module"
+        );
+        if stem.ends_with("_protocol_runtime_ir_tdd") {
+            assert!(source.contains("#[test]"), "{stem} has no tests");
+            case_count += 1;
+        }
     }
     assert!(
         case_count >= 24,

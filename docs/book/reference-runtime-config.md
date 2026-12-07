@@ -160,7 +160,7 @@ And it now publishes the runtime-managed certificate state shelf at:
 
 - `/v1/runtime/certificate-state.json`
 
-This policy surface is intentionally conservative. In the active `2.7.x`
+This policy surface is intentionally conservative. In the active `2.8.x`
 line it highlights:
 
 - explicit remote trust without any trust anchors
@@ -358,6 +358,6 @@ It is not yet the home for every CLI mode or every future persistence feature.
 That broader surface can grow later on top of the now-explicit path and config
 contract.
 
-The current `2.7.x` startup behavior now pairs this config contract with a
+The current `2.8.x` startup behavior now pairs this config contract with a
 standard state root, so `--serve` can mirror the latest API snapshot to disk
 without inventing ad-hoc paths.

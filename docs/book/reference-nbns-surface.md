@@ -32,8 +32,13 @@ Operator notes:
 - Treat NBNS as legacy local-name discovery. It is especially useful when a
   Windows-style service path works by host name on one segment but fails across
   routed or hardened environments.
-- The stable subset uses header bits only: QR `0` for query, QR `1` for
-  response, and QR `1` plus rcode `3` or `5` for negative answers.
+- The [fixture IR tests](../../tests/protocol_runtime_cases/nbns_protocol_runtime_ir_tdd.rs)
+  exercise client-side UDP with remote port 137. Outbound QR=0 qualifies
+  `query`; inbound QR=1 qualifies `response` even for a negative answer.
+  The separate `negative` entry requires QR=1 and low-nibble RCODE 3
+  (name error) or 5 (refused); an absent or different code does not qualify.
+  These header signals do not validate the opcode, pair a reply with a query,
+  prove a successful lookup or establish real-peer capture.
 - Prefer DNS, mDNS, and LLMNR surfaces when they are present; use NBNS to
   explain older fallback behavior or unexpected local broadcast chatter.
 - Payload name decoding is intentionally deferred until the protocol IR can
@@ -41,9 +46,9 @@ Operator notes:
 
 Read in this order:
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-2. [docs/book/reference-nbns-surface.md](docs/book/reference-nbns-surface.md)
-3. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+1. [Protocol surface](reference-protocol-surface.md)
+2. [Protocol capability map](../protocol-capability-map.md)
+3. [IR lowering](reference-ir-lowering.md)
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

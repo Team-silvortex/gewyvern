@@ -68,49 +68,81 @@ impl Case {
         )
     }
 
+    const WORKERS: &[(Self, &'static str, u8)] = &[
+        (Self::Adopt, "handoff-accept", 18),
+        (Self::Decline, "handoff-decline", 19),
+        (Self::ReturnSelectB, "handoff-return-select-b", 20),
+        (Self::ReturnSelectA, "handoff-return-select-a", 21),
+        (Self::BothRebind, "handoff-return-both-rebind", 22),
+        (
+            Self::BothThenRenew(Peer::A),
+            "handoff-both-then-renew-a",
+            23,
+        ),
+        (
+            Self::BothThenRenew(Peer::B),
+            "handoff-both-then-renew-b",
+            24,
+        ),
+        (Self::HeldRenew(Held::Once), "handoff-late-reply-b", 25),
+        (Self::HeldRenew(Held::Retry), "handoff-renew-retry-b", 26),
+        (
+            Self::HeldRenew(Held::NextRenew(ReplyOrder::OldFirst)),
+            "handoff-next-renew-b",
+            27,
+        ),
+        (
+            Self::HeldRenew(Held::NextRenew(ReplyOrder::NewFirst)),
+            "handoff-new-first-b",
+            28,
+        ),
+        (
+            Self::HeldRenew(Held::Sockets(SocketCase::Concurrent)),
+            "handoff-socket-collision",
+            29,
+        ),
+        (
+            Self::HeldRenew(Held::Sockets(SocketCase::ReopenSameXid)),
+            "handoff-reopen-same-xid",
+            30,
+        ),
+        (
+            Self::HeldRenew(Held::Sockets(SocketCase::ReopenFreshXid)),
+            "handoff-reopen-fresh-xid",
+            31,
+        ),
+        (
+            Self::HeldRenew(Held::Sockets(SocketCase::ReopenSettled)),
+            "handoff-reopen-settled",
+            32,
+        ),
+    ];
+
     fn worker_name(self) -> &'static str {
-        match self {
-            Self::Adopt => "handoff-accept",
-            Self::Decline => "handoff-decline",
-            Self::ReturnSelectB => "handoff-return-select-b",
-            Self::ReturnSelectA => "handoff-return-select-a",
-            Self::BothRebind => "handoff-return-both-rebind",
-            Self::BothThenRenew(Peer::A) => "handoff-both-then-renew-a",
-            Self::BothThenRenew(Peer::B) => "handoff-both-then-renew-b",
-            Self::HeldRenew(Held::Once) => "handoff-late-reply-b",
-            Self::HeldRenew(Held::Retry) => "handoff-renew-retry-b",
-            Self::HeldRenew(Held::NextRenew(ReplyOrder::OldFirst)) => "handoff-next-renew-b",
-            Self::HeldRenew(Held::NextRenew(ReplyOrder::NewFirst)) => "handoff-new-first-b",
-            Self::HeldRenew(Held::Sockets(SocketCase::Concurrent)) => "handoff-socket-collision",
-            Self::HeldRenew(Held::Sockets(SocketCase::ReopenSameXid)) => "handoff-reopen-same-xid",
-            Self::HeldRenew(Held::Sockets(SocketCase::ReopenFreshXid)) => {
-                "handoff-reopen-fresh-xid"
-            }
-            Self::HeldRenew(Held::Sockets(SocketCase::ReopenSettled)) => "handoff-reopen-settled",
-        }
+        Self::WORKERS
+            .iter()
+            .find(|(case, _, _)| *case == self)
+            .expect("unregistered handoff case")
+            .1
     }
 
-    pub(super) fn from_worker(name: &str) -> Option<Self> {
-        [
-            Self::Adopt,
-            Self::Decline,
-            Self::ReturnSelectB,
-            Self::ReturnSelectA,
-            Self::BothRebind,
-            Self::BothThenRenew(Peer::A),
-            Self::BothThenRenew(Peer::B),
-            Self::HeldRenew(Held::Once),
-            Self::HeldRenew(Held::Retry),
-            Self::HeldRenew(Held::NextRenew(ReplyOrder::OldFirst)),
-            Self::HeldRenew(Held::NextRenew(ReplyOrder::NewFirst)),
-            Self::HeldRenew(Held::Sockets(SocketCase::Concurrent)),
-            Self::HeldRenew(Held::Sockets(SocketCase::ReopenSameXid)),
-            Self::HeldRenew(Held::Sockets(SocketCase::ReopenFreshXid)),
-            Self::HeldRenew(Held::Sockets(SocketCase::ReopenSettled)),
-        ]
-        .into_iter()
-        .find(|c| c.worker_name() == name)
+    pub(super) fn from_worker(name: &str) -> Option<(Self, u8)> {
+        Self::WORKERS
+            .iter()
+            .find(|(_, n, _)| *n == name)
+            .map(|&(case, _, tag)| (case, tag))
     }
+}
+
+#[test]
+fn handoff_worker_identities_round_trip() {
+    let mut tags = BTreeSet::new();
+    for &(case, name, tag) in Case::WORKERS {
+        assert!(tag > 17 && tags.insert(tag));
+        assert_eq!(case.worker_name(), name);
+        assert!(Case::from_worker(name) == Some((case, tag)));
+    }
+    assert!(Case::from_worker("unknown").is_none());
 }
 
 pub(super) fn exercise(

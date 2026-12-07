@@ -179,9 +179,14 @@ pub(super) fn markdown_book_links(content: &str) -> BTreeSet<String> {
         let Some(end) = candidate.find(')') else {
             break;
         };
-        let link = &candidate[..end];
+        let link = candidate[..end].split('#').next().unwrap_or_default();
         if let Some(relative) = normalize_repo_link(link) {
             links.insert(relative.to_string());
+        } else {
+            let sibling = link.strip_prefix("./").unwrap_or(link);
+            if sibling.ends_with(".md") && !sibling.contains(['/', ':', '\\']) {
+                links.insert(format!("docs/book/{sibling}"));
+            }
         }
         rest = &candidate[end + 1..];
     }

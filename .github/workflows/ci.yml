@@ -384,6 +384,19 @@ jobs:
       - name: Select Rust toolchain
         run: rustup default 1.98.0
 
+      - name: Check shared version and version-only commit titles
+        run: |
+          cargo dev version check
+          subject=$(git log -1 --format=%s)
+          if [[ "$subject" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            expected=${BASH_REMATCH[1]}
+            actual=$(cargo metadata --locked --no-deps --format-version 1 | jq -er '.packages[] | select(.name == "gewyvern") | .version')
+            if [[ "$actual" != "$expected" ]]; then
+              echo "::error::Commit names $expected but the workspace builds $actual. Run cargo dev version set $expected."
+              exit 1
+            fi
+          fi
+
       # Host builds omit cross-platform packages needed by offline metadata.
       - name: Fetch complete locked dependency graph
         run: |
@@ -418,6 +431,8 @@ jobs:
         run: cargo build --workspace --all-targets --all-features --locked
 
       - name: Test workspace
+        env:
+          GEWY_SHARE_ROOT: ${{ github.workspace }}
         run: cargo test --workspace --all-features --locked
 
   product-surfaces:

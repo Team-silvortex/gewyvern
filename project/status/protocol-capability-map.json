@@ -149,6 +149,22 @@
       "evidence": ["tests/protocol_runtime_cases/dhcpv6_protocol_runtime_ir_tdd.rs"]
     },
     {
+      "families": ["llmnr"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared client-side IPv4 UDP facts on remote port 5355: an outbound QR=0 query, an inbound QR=1 response (including an error response), and separate error stages for low-nibble RCODE 1, 2 or 3. Negative controls include the NBNS port and missing flag bytes.",
+      "limit": "Direction, port and selected header bits only. No name or answer decoding, query/response correlation, proof of DNS fallback, or real-peer qualification.",
+      "evidence": ["tests/protocol_runtime_cases/llmnr_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["nbns"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared client-side IPv4 UDP facts on remote port 137: an outbound QR=0 query, an inbound QR=1 response (including an error response), and separate negative stages for low-nibble RCODE 3 or 5. Negative controls include the LLMNR port and missing flag bytes.",
+      "limit": "Direction, port and selected header bits only. No opcode or NetBIOS name decoding, verified answer, query/response correlation, or real-peer qualification.",
+      "evidence": ["tests/protocol_runtime_cases/nbns_protocol_runtime_ir_tdd.rs"]
+    },
+    {
       "families": ["tls"],
       "route": "fixture_ir",
       "surface": null,
@@ -178,8 +194,8 @@
     "elasticsearch", "etcd", "geneve", "graphql",
     "gre", "grpc", "gtpu", "http3", "https", "hy2",
     "icmp", "icmpv6", "imap", "ipsec", "jaeger", "kafka",
-    "kerberos", "l2tp", "llmnr", "loki", "mdns", "mongodb",
-    "mssql", "nbns", "ndp", "ospf", "otlp", "pptp",
+    "kerberos", "l2tp", "loki", "mdns", "mongodb",
+    "mssql", "ndp", "ospf", "otlp", "pptp",
     "prometheus", "radius", "rdp", "rip", "s3", "sip",
     "smb", "socks5", "ssdp", "syslog", "tftp", "vxlan",
     "websocket", "wireguard", "zookeeper"

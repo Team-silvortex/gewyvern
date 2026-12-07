@@ -4,6 +4,11 @@ use std::fs::{self, OpenOptions, Permissions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+const PRODUCT_LOCKFILES: &[&str] = &[
+    "Cargo.lock",
+    "tests/fixtures/leselang-product-hir-boundary/Cargo.lock",
+];
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum VersionAction {
     Check,
@@ -289,7 +294,9 @@ fn check_surfaces(root: &Path, version: &ProductVersion) -> Result<(), String> {
         check_contains(root, path, &expected, &mut errors);
     }
 
-    check_lockfile(root, version, &mut errors);
+    for lockfile in PRODUCT_LOCKFILES {
+        check_lockfile(root, lockfile, version, &mut errors);
+    }
     for path in [
         "apps/leserpent-avalonia/src/Leserpent.Avalonia/packages.development.lock.json",
         "apps/leserpent-avalonia/src/Leserpent.Avalonia/packages.lock.json",
@@ -362,8 +369,8 @@ fn check_contains(root: &Path, relative: &str, expected: &str, errors: &mut Vec<
     }
 }
 
-fn check_lockfile(root: &Path, expected: &ProductVersion, errors: &mut Vec<String>) {
-    let lockfile = match read_regular_file(&root.join("Cargo.lock")) {
+fn check_lockfile(root: &Path, path: &str, expected: &ProductVersion, errors: &mut Vec<String>) {
+    let lockfile = match read_regular_file(&root.join(path)) {
         Ok(lockfile) => lockfile,
         Err(error) => {
             errors.push(error);
@@ -383,20 +390,20 @@ fn check_lockfile(root: &Path, expected: &ProductVersion, errors: &mut Vec<Strin
         match quoted_assignment(block, "version") {
             Ok(version) if version == expected_version => {}
             Ok(version) => errors.push(format!(
-                "Cargo.lock local package {name} has version {version}, expected {expected_version}"
+                "{path} local package {name} has version {version}, expected {expected_version}"
             )),
-            Err(error) => errors.push(format!("Cargo.lock local package {name}: {error}")),
+            Err(error) => errors.push(format!("{path} local package {name}: {error}")),
         }
     }
     if local == 0 {
-        errors.push("Cargo.lock contains no local workspace packages".to_string());
+        errors.push(format!("{path} contains no local workspace packages"));
     }
 }
 
-// Temporary third-party backports retain their upstream identity and must not
-// be silently relabeled by a product release. Unknown local crates stay strict.
+// Backports and the standalone consumer fixture do not inherit the product version.
 fn independent_local_version(name: &str) -> Option<&'static str> {
     match name {
+        "leselang-product-hir-boundary" => Some("0.0.0"),
         "russh-sftp" => Some("2.3.0"),
         "russh-util" => Some("0.52.0"),
         _ => None,
@@ -606,9 +613,11 @@ fn plan_update(
             &format!("\"Leserpent.RendererCore\": \"[{target}, )\""),
         )?;
     }
-    updates.transform("Cargo.lock", |document| {
-        update_local_lock_versions(document, &current.raw, &target.raw)
-    })?;
+    for lockfile in PRODUCT_LOCKFILES {
+        updates.transform(lockfile, |document| {
+            update_local_lock_versions(document, &current.raw, &target.raw)
+        })?;
+    }
 
     if current.active_line() != target.active_line() {
         let old_line = current.active_line();
@@ -1169,6 +1178,36 @@ mod tests {
                 !path.starts_with("docs/history"),
                 "history rewritten: {}",
                 path.display()
+            );
+        }
+    }
+
+    #[test]
+    fn release_alignment_updates_product_dependencies_in_the_standalone_fixture() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap();
+        let current = root_version(root).unwrap();
+        let target =
+            ProductVersion::parse(&format!("{}.{}.0", current.major, current.minor + 1)).unwrap();
+        let updates = plan_update(root, &current, &target).unwrap();
+        let fixture = &updates.changes
+            [&root.join("tests/fixtures/leselang-product-hir-boundary/Cargo.lock")]
+            .updated;
+        for (name, expected) in [
+            ("leselang-product-hir-boundary", "0.0.0"),
+            ("leserpent-hir", target.raw.as_str()),
+        ] {
+            let package = fixture
+                .split("\n\n")
+                .find(|block| quoted_assignment(block, "name") == Ok(name))
+                .unwrap();
+            assert_eq!(
+                quoted_assignment(package, "version").unwrap(),
+                expected,
+                "{name}"
             );
         }
     }

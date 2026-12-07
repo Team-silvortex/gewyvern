@@ -136,19 +136,21 @@ Before cutting a release, use `cargo dev version check` to verify that Cargo,
 product version. Preview a deliberate version change before applying it:
 
 ```bash
-cargo dev version set 2.7.0 --dry-run
+cargo dev version set 2.8.1 --dry-run
 ```
 
-Removing `--dry-run` applies the update transactionally. It does not create a
-Git tag or rewrite retained historical evidence.
+Removing `--dry-run` applies the update transactionally. CI also compares a
+`MAJOR.MINOR.PATCH` commit title (with or without a leading `v`) to the actual
+workspace version. A commit title alone does not set the version.
+The command does not create a Git tag or rewrite retained historical evidence.
 In particular, a retained macOS preflight report keeps its recorded product
 version and binary hashes. Current-version gate tests use temporary synthetic
 inputs; release validation still requires a fresh report for the actual bundle.
 
 For a new minor line, add its maintenance note and select it as the only
-active row in the [release history](history/index.md). The isolated Leselang
-consumer has its own lockfile: update its local product-package entries
-without changing the upstream pin. Verify both the consumer and the public
+active row in the [release history](history/index.md). The version tool updates
+local product dependencies in the isolated Leselang consumer's lockfile, but
+preserves the consumer's own version and the upstream pin. Verify both the consumer and the public
 version surfaces before packaging:
 
 ```bash
@@ -156,6 +158,11 @@ cargo metadata --manifest-path tests/fixtures/leselang-product-hir-boundary/Carg
 cargo dev version check
 cargo test --locked -p gewyvern --test version_posture_tdd
 ```
+
+When testing on a Linux host that already has Gewyvern installed, run
+`GEWY_SHARE_ROOT="$PWD" cargo test --workspace --all-features --locked`
+from the checkout root, as CI does. Otherwise a test may read older protocol
+packages under the system share directory instead of the ones being tested.
 
 Type-check the Rust workspace without code generation while incrementally
 building the managed stacks in parallel:

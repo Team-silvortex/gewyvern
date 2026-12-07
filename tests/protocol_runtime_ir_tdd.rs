@@ -18,6 +18,8 @@ mod document_store_protocol_runtime_ir_tdd;
 mod identity_access_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/llmnr_protocol_runtime_ir_tdd.rs"]
 mod llmnr_protocol_runtime_ir_tdd;
+#[path = "protocol_runtime_cases/local_name_fixture.rs"]
+mod local_name_fixture;
 #[path = "protocol_runtime_cases/mail_protocol_runtime_ir_tdd.rs"]
 mod mail_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/mailbox_auth_protocol_runtime_ir_tdd.rs"]

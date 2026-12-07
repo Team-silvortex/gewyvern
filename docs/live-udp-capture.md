@@ -8,6 +8,8 @@ runtime API. Capture is explicit, never enabled by installing the program.
 ## Prerequisites And Scope
 
 For DNS, see [UDP truncation versus a real TCP retry](live-dns-tcp.md).
+For DHCPv6, see [client capture and Reply attribution](book/reference-dhcpv6-surface.md)
+or the [Linux qualification runbook](live-dhcpv6-qualification.md).
 
 - Linux with cgroup v2, BPF ring buffers, cgroup BPF links and the required
   socket/netns-cookie helpers. The dated x86_64 proofs include 7.0.0-42 and

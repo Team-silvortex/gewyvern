@@ -114,7 +114,7 @@ artifact. It records:
 
 The current policy values are intentionally conservative:
 
-- `release_line` matches the configured active minor line (`v2.7.x`)
+- `release_line` matches the configured active minor line (`v2.8.x`)
 - `schema_version = 2` for this package marker
 - `layout_version = 2`
 - `config_schema_version = 1`

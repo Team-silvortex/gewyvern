@@ -182,6 +182,7 @@ fn client() {
     let (socket, cookie) = client_socket(local);
     let mut expected = Vec::new();
     let mut fanout = None;
+    let worker = handoff::Case::from_worker(&case);
     let tag = match case.as_str() {
         "solicit" => 1,
         "request" => 2,
@@ -200,22 +201,11 @@ fn client() {
         "rebind-after-release" => 15,
         "renew-only-under-rebind" => 16,
         "rebind-with-server-id-then-info" => 17,
-        "handoff-accept" => 18,
-        "handoff-decline" => 19,
-        "handoff-return-select-b" => 20,
-        "handoff-return-select-a" => 21,
-        "handoff-return-both-rebind" => 22,
-        "handoff-both-then-renew-a" => 23,
-        "handoff-both-then-renew-b" => 24,
-        "handoff-late-reply-b" => 25,
-        "handoff-renew-retry-b" => 26,
-        "handoff-next-renew-b" => 27,
-        "handoff-new-first-b" => 28,
-        "handoff-socket-collision" => 29,
-        "handoff-reopen-same-xid" => 30,
-        "handoff-reopen-fresh-xid" => 31,
-        "handoff-reopen-settled" => 32,
-        _ => panic!("unregistered DHCPv6 client fixture: {case}"),
+        _ => {
+            worker
+                .unwrap_or_else(|| panic!("unregistered DHCPv6 client fixture: {case}"))
+                .1
+        }
     };
     let duid = [0, 3, 0, 1, 2, 0, 0, 0, 0, tag];
     let mut exchange = |kind: u8, serial: u8, reply: Option<u8>, options: &[u8]| {
@@ -235,7 +225,7 @@ fn client() {
         let mut buf = [0; 2048];
         let (n, peer) = socket.recv_from(&mut buf).unwrap();
         assert!(peer.is_ipv6() && peer.port() == 547 && n < buf.len());
-        if case.starts_with("handoff-") {
+        if worker.is_some() {
             let source =
                 if matches!(kind, 1 | 3) || (kind == 5 && case == "handoff-return-select-a") {
                     "fe80::2"
@@ -305,17 +295,12 @@ fn client() {
                 let reply = exchange(3, 3, Some(7), &request(server));
                 assert_eq!(option(&reply, 2), Some(server));
                 assert_eq!(address(&reply).0, offered);
-                match case.as_str() {
-                    name if name.starts_with("handoff-") => {
-                        fanout = handoff::exercise(
-                            handoff::Case::from_worker(name).unwrap(),
-                            &duid,
-                            offered,
-                            server,
-                            &mut exchange,
-                        );
+                match (worker, case.as_str()) {
+                    (Some((handoff_case, _)), _) => {
+                        fanout =
+                            handoff::exercise(handoff_case, &duid, offered, server, &mut exchange);
                     }
-                    "renew-valid" | "rebind-valid" | "renew-only-under-rebind" => {
+                    (_, "renew-valid" | "rebind-valid" | "renew-only-under-rebind") => {
                         let before = wait_binding(&duid, offered, |t| t.is_some()).unwrap();
                         // dnsmasq persists whole-second expiry times.
                         std::thread::sleep(Duration::from_millis(1200));
@@ -328,7 +313,7 @@ fn client() {
                         assert_eq!(address(&answer).0, offered);
                         wait_binding(&duid, offered, |t| t.is_some_and(|end| end > before));
                     }
-                    "renew-after-release" | "rebind-after-release" => {
+                    (_, "renew-after-release" | "rebind-after-release") => {
                         check_binding(&duid, offered, true);
                         check_release_reply(
                             &exchange(8, 8, Some(7), &binding_options(server, offered)),
@@ -361,13 +346,13 @@ fn client() {
                         }
                         check_binding(&duid, offered, false);
                     }
-                    "renew-absent-then-info" => {
+                    (_, "renew-absent-then-info") => {
                         let absent = [0, 3, 0, 1, 2, 0xff, 0, 0, 0, 1];
                         assert_ne!(server, &absent);
                         exchange(5, 5, None, &binding_options(&absent, offered));
                         check_info(&exchange(11, 11, Some(7), &[]));
                     }
-                    "rebind-with-server-id-then-info" => {
+                    (_, "rebind-with-server-id-then-info") => {
                         // Unlike Renew, a Rebind selecting a server is invalid.
                         exchange(6, 6, None, &binding_options(server, offered));
                         check_info(&exchange(11, 11, Some(7), &[]));

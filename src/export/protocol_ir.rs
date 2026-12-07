@@ -7,7 +7,6 @@ use crate::protocol_profiles::{
 use std::collections::{BTreeMap, BTreeSet};
 
 mod dhcpv6;
-pub(crate) use dhcpv6::mark_uncertain_renew_replies;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProtocolIr {
@@ -27,27 +26,21 @@ pub struct ProtocolIr {
 }
 
 pub(crate) fn infer_protocol_ir(
-    program_flows: &[ProgramFlow],
+    program_flows: &mut [ProgramFlow],
     transports: &[FlowSnapshot],
     facts: &[FactEnvelope],
+    summaries: Option<&[ProtocolSummary]>,
 ) -> Vec<ProtocolIr> {
+    // Stage annotations and operation qualification must use the same retained window.
+    dhcpv6::mark_uncertain_renew_replies(program_flows, facts);
     let operations = protocol_operations(program_flows, transports, facts);
     if operations.is_empty() {
         return Vec::new();
     }
-    infer_operations(operations, &protocol_summaries())
-}
-
-pub(crate) fn infer_protocol_ir_with_summaries(
-    program_flows: &[ProgramFlow],
-    summaries: &[ProtocolSummary],
-    transports: &[FlowSnapshot],
-    facts: &[FactEnvelope],
-) -> Vec<ProtocolIr> {
-    infer_operations(
-        protocol_operations(program_flows, transports, facts),
-        summaries,
-    )
+    match summaries {
+        Some(snapshot) => infer_operations(operations, snapshot),
+        None => infer_operations(operations, &protocol_summaries()),
+    }
 }
 
 fn protocol_operations<'a>(

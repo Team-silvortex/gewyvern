@@ -179,7 +179,7 @@ contracts, also keep nearby:
 
 ## Future Shape
 
-As the active `2.7.x` line preserves its sealed post-1.0 contract, new
+As the active `2.8.x` line preserves its sealed post-1.0 contract, new
 exact-lookup material should prefer this shelf instead of adding more ad hoc
 “format note” pages at the top level.
 

@@ -457,7 +457,12 @@ impl RuntimeSession {
         let fact_index = FactIndex::new(&self.facts);
         let mut program_flows =
             build_program_flows_indexed(&self.program_model, &flows, &fact_index);
-        crate::export::mark_uncertain_renew_replies(&mut program_flows, &self.facts);
+        let protocol_ir = crate::export::infer_protocol_ir(
+            &mut program_flows,
+            &flows,
+            &self.facts,
+            context.map(|ctx| ctx.protocol_summaries.as_slice()),
+        );
         let reasons = build_reason_chains_indexed(&self.reason_profile, &flows, &fact_index);
         let program_findings = build_program_findings(
             &self.program_model,
@@ -469,15 +474,6 @@ impl RuntimeSession {
         let module_findings = summarize_module_findings(&program_findings);
         let attach_failure_summary = summarize_attach_failures(&self.attach_report);
         let rejected_fact_summary = summarize_rejected_facts(&self.rejected_facts);
-        let protocol_ir = match context {
-            Some(context) => crate::export::infer_protocol_ir_with_summaries(
-                &program_flows,
-                &context.protocol_summaries,
-                &flows,
-                &self.facts,
-            ),
-            None => crate::export::infer_protocol_ir(&program_flows, &flows, &self.facts),
-        };
 
         ExportAnalysis {
             attach_failure_summary,

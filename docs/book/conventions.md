@@ -145,7 +145,7 @@ Avoid:
 
 ## Release-Line Discipline
 
-During the active `2.7.x` line, documentation changes should bias toward:
+During the active `2.8.x` line, documentation changes should bias toward:
 
 - clarifying current behavior
 - reducing contradiction
@@ -189,7 +189,7 @@ For this project, the middle numeric version component is the minor line:
 
 - `v0.13.x`
 - `v0.15.x`
-- the [current maintenance line](../history/v2.7.x.md), plus future lines when they begin
+- the [current maintenance line](../history/v2.8.x.md), plus future lines when they begin
 
 When a new minor line begins:
 

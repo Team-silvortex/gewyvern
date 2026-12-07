@@ -1,4 +1,4 @@
-# gewyvern v2.7.x
+# gewyvern v2.8.x
 
 [![CI](https://github.com/Team-silvortex/gewyvern/actions/workflows/ci.yml/badge.svg)](https://github.com/Team-silvortex/gewyvern/actions/workflows/ci.yml)
 
@@ -118,7 +118,7 @@ session data.
 
 ## Status
 
-- project version: `2.7.x`
+- project version: `2.8.x`
 - stage: stable community release, with the Gewyvern debugger core and
   Rust Leserpent/Leselang control plane shipped as one protocolized system
 - protocol analysis: TCP and UDP from supplied facts; live UDP capture plus
@@ -175,7 +175,7 @@ is [project/product/open-source-core.json](project/product/open-source-core.json
 `gewyvern` is no longer just a convergence story. The current line is:
 
 - historical validation baseline: `v0.10.0`
-- current release line: `v2.7.x`, with `v2.7.0` as the current shared release
+- current release line: `v2.8.x`, with `v2.8.1` as the current shared release
 - completed seal: the ten-slot `v1.20.0` through `v1.20.9` stabilization window
 - current focus: make Linux capture loss and shutdown visible and preserve
   committed history across interruptions. See the [field results](docs/field-findings.md)
@@ -195,7 +195,7 @@ Leserpent/Leselang architecture.
 Primary release-line shelves:
 
 - [ROADMAP.md](ROADMAP.md)
-- [Current maintenance notes](docs/history/v2.7.x.md)
+- [Current maintenance notes](docs/history/v2.8.x.md)
 - [docs/history/v2.0.0-release-notes.md](docs/history/v2.0.0-release-notes.md)
 - [project/release/leserpent-2-patch-seal.json](project/release/leserpent-2-patch-seal.json)
 - [docs/history/v1.0.0-release-notes.md](docs/history/v1.0.0-release-notes.md)

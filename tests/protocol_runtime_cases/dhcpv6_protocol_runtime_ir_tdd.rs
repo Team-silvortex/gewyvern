@@ -285,6 +285,7 @@ fn renew_reply_attribution_requires_visible_overlapping_endpoint_reuse() {
     let other = (5, 12, Some(9), 1);
     let next = (5, 12, Some(8), 2);
     let next_reply = (7, 12, Some(8), 2);
+    let context = gewyvern::runtime::RuntimeExportContext::discover();
     let check = |wire: &[(u8, u64, Option<u64>, u8)], marked: &[u64], matched: bool| {
         let mut session = RuntimeSession::start(config.clone()).unwrap();
         for (idx, &(kind, cookie, tag, xid)) in wire.iter().enumerate() {
@@ -307,6 +308,9 @@ fn renew_reply_attribution_requires_visible_overlapping_endpoint_reuse() {
         }
         session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(100));
         let export = session.export_bundle();
+        let cached = session.into_export_bundle_with_context(&context);
+        assert_eq!(cached.protocol_ir, export.protocol_ir);
+        assert_eq!(cached.program_flows, export.program_flows);
         let mut uncertain: Vec<_> = export
             .program_flows
             .iter()

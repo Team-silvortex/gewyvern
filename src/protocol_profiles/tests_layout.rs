@@ -83,6 +83,7 @@ fn explicit_protocol_registry_root_stays_highest_priority() {
 fn protocol_registry_root_rejects_invalid_env_path() {
     let _lock = super::tests_env::lock();
     let _registry = EnvGuard::set("GEWY_PROTOCOL_REGISTRY_ROOT", "/tmp/custom-registry\n");
+    let _share = EnvGuard::remove("GEWY_SHARE_ROOT");
     let _data = EnvGuard::set("GEWY_DATA_HOME", "/tmp/gewy-data");
     let _home = EnvGuard::set("HOME", "/tmp/gewy-home");
 

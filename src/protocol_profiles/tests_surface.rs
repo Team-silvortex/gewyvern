@@ -2,6 +2,7 @@ use super::{protocol_summaries, protocol_surface, protocol_surface_from_summarie
 
 #[test]
 fn shared_protocol_summaries_preserve_surface_resolution() {
+    let _lock = super::tests_env::lock();
     let summaries = protocol_summaries();
     for (protocol, entry) in [("http", "request"), ("https", "request"), ("redis", "auth")] {
         assert_eq!(
@@ -14,6 +15,7 @@ fn shared_protocol_summaries_preserve_surface_resolution() {
 
 #[test]
 fn every_built_in_protocol_family_has_a_family_hub_page() {
+    let _lock = super::tests_env::lock();
     for summary in protocol_summaries() {
         let hub_page = format!("docs/book/reference-{}-surface.md", summary.protocol);
         assert!(
@@ -27,6 +29,7 @@ fn every_built_in_protocol_family_has_a_family_hub_page() {
 
 #[test]
 fn every_built_in_protocol_entry_exposes_a_surface_and_shelf() {
+    let _lock = super::tests_env::lock();
     for summary in protocol_summaries() {
         let cluster_hint = summary
             .cluster_hint
@@ -94,6 +97,7 @@ fn every_built_in_protocol_entry_exposes_a_surface_and_shelf() {
 
 #[test]
 fn every_surface_shelf_only_references_known_sibling_entries() {
+    let _lock = super::tests_env::lock();
     for summary in protocol_summaries() {
         let canonical_entries = summary
             .entries

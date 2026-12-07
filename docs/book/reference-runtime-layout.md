@@ -82,7 +82,7 @@ and one packaged share root:
 
 ## Config File Name
 
-The standard config file name for the active `2.7.x` line is:
+The standard config file name for the active `2.8.x` line is:
 
 - `gewyvern.toml`
 
@@ -92,7 +92,7 @@ For the exact search order, fallback names, and supported sections, use:
 
 ## Current Asset Expectations
 
-The current `2.7.x` expectation is:
+The current `2.8.x` expectation is:
 
 - protocol registry packages live under `data/protocols/`
 - built-in DSL helpers can live under `data/dsl/`
@@ -116,7 +116,7 @@ Removing a trust anchor from the selected shelf is not undone on restart.
 - archived API snapshot artifacts live under `state/history/api/`
 - packaged read-only assets still live under `/usr/share/gewyvern/` on Linux
 
-The current `2.7.x` history retention rule is intentionally simple:
+The current `2.8.x` history retention rule is intentionally simple:
 
 - keep the most recent 32 archived API snapshots by default; continuous UDP
   capture publishes running windows but writes history at terminal publication
@@ -265,7 +265,7 @@ Watch these files when validating control-plane consumers:
 - `latest/api/v1/latest/targets/<path-segment>/protocol-surface.json`
 - `latest/api/v1/latest/protocols/<protocol>/entries/<entry>/surface.json`
 
-In the current `2.7.x` line those JSON artifacts may include:
+In the current `2.8.x` line those JSON artifacts may include:
 
 - `selected_overlay`
 - `overlays`
