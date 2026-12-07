@@ -25,6 +25,8 @@ mod postgres;
 mod private_peer;
 #[path = "production_capture_linux_tdd/redis_resp.rs"]
 mod redis_resp;
+#[path = "production_capture_linux_tdd/tcp_campaign.rs"]
+mod tcp_campaign;
 use gewyvern::export::ExportBundle;
 use gewyvern::ledger::FactKind;
 use gewyvern::live_capture::{CaptureSnapshot, CaptureState};

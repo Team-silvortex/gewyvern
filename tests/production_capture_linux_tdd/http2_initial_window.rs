@@ -4,32 +4,18 @@ pub(super) fn setting(size: u32, delta: i64) -> Value {
     json!({"type":"settings_initial_window_size","initial_window_octets":size,"delta_octets":delta})
 }
 
-fn assert_resize_attempts(sender: &Value, receiver: &Value) {
-    let mut refused = vec![];
-    let mut accepted = vec![];
-    for write in sender["attempts"].as_array().unwrap() {
-        let before = &write[2];
-        match write[0].as_str().unwrap() {
-            "refused" => {
-                assert_eq!(write[1], 1);
-                assert_eq!(before[0], write[3]);
-                refused.push(&before[2]);
-            }
-            "sent" => {
-                let cost = before[0].as_u64().unwrap() - write[3].as_u64().unwrap();
-                accepted.push(json!([write[1], cost]));
-            }
-            other => panic!("unexpected send outcome: {other}"),
-        }
+fn assert_unclipped_windows(sender: &Value, expected: Value) {
+    let samples = sender["windows"].as_object().unwrap();
+    let expected = expected.as_object().unwrap();
+    assert_eq!(samples.len(), expected.len());
+    for (phase, values) in expected {
+        let (connection, streams) = values.as_array().unwrap().split_first().unwrap();
+        assert_eq!(
+            samples[phase],
+            json!({"connection":connection,"streams":streams,"usable":streams}),
+            "{phase}"
+        );
     }
-    assert_eq!(json!(refused), json!([-14, -1, 0]));
-    let received: Vec<_> = receiver["data"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|frame| json!([frame[0], frame[2]]))
-        .collect();
-    assert_eq!(accepted, received);
 }
 
 #[test]
@@ -46,20 +32,20 @@ fn shrink_active_stream_below_zero() {
         "initial-client",
     );
     let sender = multistream::server_oracle(&path);
-    assert_eq!(
-        sender["windows"],
+    assert_unclipped_windows(
+        &sender,
         json!({"opened":[65535,32,32],"before_shrink":[65511,8,32],"10":[65511,-14,10],
-        "spent_3":[65504,-14,3],"grant_13":[65504,-1,3],"grant_14":[65504,0,3],"grant_15":[65504,1,3]})
+        "spent_3":[65504,-14,3],"grant_13":[65504,-1,3],"grant_14":[65504,0,3],"grant_15":[65504,1,3]}),
     );
     assert_eq!(sender["grants"], json!([[1, 13], [1, 1], [1, 1]]));
     assert_eq!(sender["sizes"], json!([65535, 32, 10]));
     assert_eq!(sender["final_connection"], 65500);
     assert_eq!(
-        receiver,
+        window::delivery(&receiver),
         json!({"data":[[1,24,24,false],[3,7,7,false],[1,1,1,true],[3,3,3,true]],
             "ended":[1,3],"acks":["all-done"]})
     );
-    assert_resize_attempts(&sender, &receiver);
+    window::assert_attempts(&sender, &receiver, json!([[1, -14], [1, -1], [1, 0]]));
     assert_eq!(report["kind"], "http2_stream_flow");
     let row = &report["connections"][0];
     let update = |n| json!({"type":"window_update","stream_id":1,"increment_octets":n});
@@ -93,23 +79,23 @@ fn settings_alone_restore_old_streams_and_initialize_a_new_one() {
     let dir = PathBuf::from(std::env::var_os("GEWY_H2_REGROW_OUT").unwrap());
     let (report, receiver) = exchange(&dir, true, "stream-flow", "regrow-server", "regrow-client");
     let sender = multistream::server_oracle(&dir);
-    assert_eq!(
-        sender["windows"],
+    assert_unclipped_windows(
+        &sender,
         json!({
             "opened":[65535,32,32], "before_shrink":[65511,8,32], "10":[65511,-14,10], "spent_3":[65504,-14,3],
             "23":[65504,-1,16], "open_5":[65504,-1,16,23], "spent_5":[65502,-1,16,21],
             "24":[65502,0,17,22], "25":[65502,1,18,23]
-        })
+        }),
     );
     assert_eq!(sender["final_connection"], 65460);
     assert_eq!(sender["grants"], json!([]));
     assert_eq!(sender["sizes"], json!([65535, 32, 10, 23, 24, 25]));
     assert_eq!(
-        receiver,
+        window::delivery(&receiver),
         json!({"data":[[1,24,24,false],[3,7,7,false],[5,2,2,false],[1,1,1,true],
             [3,18,18,true],[5,23,23,true]],"ended":[1,3,5],"acks":["all-done"]})
     );
-    assert_resize_attempts(&sender, &receiver);
+    window::assert_attempts(&sender, &receiver, json!([[1, -14], [1, -1], [1, 0]]));
 
     assert_eq!(report["kind"], "http2_stream_flow");
     let row = &report["connections"][0];

@@ -2,22 +2,6 @@
 import socket
 import sys
 
-from h2.exceptions import FlowControlError
-
-
-def open_get(conn, sid):
-    conn.send_headers(sid, [(":method", "GET"), (":scheme", "http"),
-                      (":authority", "localhost"), (":path", "/")], end_stream=True)
-
-
-def refused_one_octet(conn, sid):
-    try:
-        conn.send_data(sid, b"x")
-    except FlowControlError:
-        return conn.local_flow_control_window(sid)
-    raise AssertionError(f"stream {sid} sent positive-length DATA without credit")
-
-
 def events(conn, sock):
     chunk = sock.recv(16384)
     assert chunk, "connection closed before the final acknowledgement"

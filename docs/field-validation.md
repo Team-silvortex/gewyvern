@@ -28,6 +28,43 @@ recovery. The [expired-writer check](field-findings.md#only-expired-terminals-ar
 verifies cleanup without any newer terminal commit. Power loss and
 independent-host qualification remain open.
 
+## Repeat The Seven TCP Peers
+
+For a comparable baseline, use the same checkout on both physical Linux hosts.
+Build as an ordinary user on each host:
+
+```sh
+cargo test --locked --profile lean -p gewyvern --test production_capture_linux_tdd --no-run
+```
+
+On an authorized isolated lab host with cgroup v2 and BPF, use the **exact test
+executable path** printed by Cargo, not a wildcard over old binaries. Keep the
+build paths available: the tests run the CLI built by Cargo and use peer fixtures
+from the checkout. The seven base cases need Caddy, Node, Redis, PostgreSQL
+(16 by default), bpftool, and the pinned local Memcached, MySQL and Mosquitto
+images used by the individual tests. Do not enable network image pulls or change
+sudo policy for this check.
+
+```sh
+sudo GEWY_TCP_CAMPAIGN_OUT=/absolute/private/lab/new-run /exact/path/to/test-executable \
+  --ignored --exact tcp_campaign::seven_real_peers --nocapture
+```
+
+The parent directory must exist and be trusted; the run directory **must not
+exist**. The runner executes the seven base tests serially, including their
+own client assertions and cleanup checks. Only a successful full run publishes
+`summary.json`: kernel, architecture, hashed machine ID, CLI and harness
+SHA-256, exact passing tests and one representative real-peer report hash per
+CLI. Case directories retain the other raw reports. On failure, inspect the
+private per-command log and repeat in a **new** directory. Do not share the raw
+logs or use a missing summary as a pass.
+
+This is one host's evidence, not a certification or the entire per-protocol
+suite. Compare report semantics rather than expecting identical hashes across
+runs (ports and socket identities vary). Confirm physical hosts independently
+and require different kernel releases: an SSH alias, a VM, a container or a
+machine-ID hash by itself does not establish physical independence.
+
 Use the following layers to repeat or extend a campaign. A harness check is
 not evidence for the formal CLI unless that check actually runs the product.
 

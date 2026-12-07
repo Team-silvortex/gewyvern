@@ -85,7 +85,7 @@ fn empty_end_stream_with_zero_response_credit() {
         ])
     );
     assert_eq!(
-        client,
+        delivery(&client),
         json!({"data":[[1,16,16,false],[1,0,0,true]],"ended":[1],"acks":["consumed","finished"]})
     );
 
@@ -103,13 +103,46 @@ fn empty_end_stream_with_zero_response_credit() {
     assert_response_data(row, &client, data(2, 16, 16, 0));
 }
 
+pub(super) fn delivery(peer: &Value) -> Value {
+    json!({"data":peer["data"], "ended":peer["ended"], "acks":peer["acks"]})
+}
+
+pub(super) fn assert_attempts(sender: &Value, receiver: &Value, expected_refusals: Value) {
+    let mut refused = vec![];
+    let mut accepted = vec![];
+    for write in sender["attempts"].as_array().unwrap() {
+        let before = &write[2];
+        match write[0].as_str().unwrap() {
+            "refused" => {
+                assert_eq!(before[0], write[3]);
+                refused.push(json!([write[1], before[2]]));
+            }
+            "sent" => {
+                let cost = before[0].as_u64().unwrap() - write[3].as_u64().unwrap();
+                accepted.push(json!([write[1], cost]));
+            }
+            other => panic!("unexpected send outcome: {other}"),
+        }
+    }
+    assert_eq!(json!(refused), expected_refusals);
+    let received: Vec<_> = receiver["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|frame| json!([frame[0], frame[2]]))
+        .collect();
+    assert_eq!(accepted, received);
+}
+
+pub(super) fn data_event(frame: &Value) -> Value {
+    json!({"type":"data","stream_id":frame[0],"data_octets":frame[1],
+        "flow_controlled_octets":frame[2],"end_stream":frame[3]})
+}
+
 pub(super) fn assert_response_data(row: &Value, client: &Value, totals: Value) {
     let mut expected = vec![setting(65535, 0)];
     for frame in client["data"].as_array().unwrap() {
-        expected.push(
-            json!({"type":"data","stream_id":frame[0],"data_octets":frame[1],
-            "flow_controlled_octets":frame[2],"end_stream":frame[3]}),
-        );
+        expected.push(data_event(frame));
     }
     assert_eq!(row["server"]["events"], json!(expected));
     assert_eq!(row["server"]["data_accounting"], totals);
@@ -136,7 +169,7 @@ fn padding_only_data_requires_exact_credit() {
         ])
     );
     assert_eq!(
-        client,
+        delivery(&client),
         json!({"data":[[1,0,1,false],[1,0,256,true]],"ended":[1],"acks":["finished"]})
     );
     assert_eq!(report["kind"], "http2_stream_flow");
@@ -189,7 +222,7 @@ fn stream_grant_cannot_pay_for_connection_padding() {
         ])
     );
     assert_eq!(
-        client,
+        delivery(&client),
         json!({"data":[[1,16384,16384,false],[1,16384,16384,false],
         [1,16384,16384,false],[1,16128,16128,false],[1,0,256,true]],"ended":[1],"acks":["finished"]})
     );

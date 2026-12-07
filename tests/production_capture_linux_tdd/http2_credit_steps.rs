@@ -1,12 +1,35 @@
 //! Fixed interop transcripts for HTTP/2 flow control. Only the real h2 peer
 //! decides whether a DATA write succeeds and what the receiver observes.
 use serde::Serialize;
+#[path = "http2_credit_duplex_steps.rs"]
+mod duplex;
+#[path = "http2_credit_pair_steps.rs"]
+mod pair;
 
 #[derive(Serialize)]
 #[serde(untagged)]
 enum Body {
-    Pattern(u16),
+    Repeat { pattern: &'static str, octets: u16 },
     Text(&'static str),
+}
+
+fn padding_body(n: u16) -> Body {
+    match n {
+        0 => Body::Text(""),
+        1 => Body::Text("x"),
+        16 => Body::Text("private-h2-chunk"),
+        octets => Body::Repeat {
+            pattern: "private-h2-drain|",
+            octets,
+        },
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "UPPERCASE")]
+enum Method {
+    Get,
+    Post,
 }
 
 #[derive(Serialize)]
@@ -14,8 +37,8 @@ enum Body {
 enum Step {
     Settings(u32),
     WaitSettings(u32),
-    Open(u32),
-    Request(u32),
+    Open(u32, Method),
+    Request(u32, Method),
     Headers(u32, Option<u32>),
     Response(u32),
     Send(u32, Body, Option<u8>, bool),
@@ -33,33 +56,54 @@ use Step::*;
 
 pub(super) fn plan(role: &str) -> Option<String> {
     let (case, side) = role.rsplit_once('-')?;
-    let initial = match case {
-        "empty-end" => 16,
-        "pad-credit" => 0,
-        "pad-conn" => 70000,
-        "initial" | "regrow" => 32,
+    let steps = match case {
+        "halfclose" | "request-end" => duplex::steps(case, side)?,
+        _ => get_steps(case, side)?,
+    };
+    Some(serde_json::to_string(&steps).unwrap())
+}
+
+fn get_steps(case: &str, side: &str) -> Option<Vec<Step>> {
+    let (initial, two_streams) = match case {
+        "empty-end" => (Some(16), false),
+        "pad-credit" => (Some(0), false),
+        "pad-conn" => (Some(70000), false),
+        "initial" | "regrow" => (Some(32), true),
+        "multi" => (Some(16), true),
+        "conn" => (None, true),
         _ => return None,
     };
-    let resizing = matches!(case, "initial" | "regrow");
     let mut steps = match side {
         "client" => {
-            let mut v = vec![Settings(initial), Open(1)];
-            if resizing {
-                v.push(Open(3));
+            let mut v: Vec<_> = initial.into_iter().map(Settings).collect();
+            v.push(Open(1, Method::Get));
+            if two_streams {
+                v.push(Open(3, Method::Get));
             }
             v.extend([WaitSettings(65535), Response(1)]);
+            if two_streams {
+                v.push(Response(3));
+            }
             v
         }
-        "server" => vec![
-            WaitSettings(65535),
-            WaitSettings(initial),
-            Request(1),
-            End(1),
-        ],
+        "server" => {
+            let mut v = vec![WaitSettings(65535)];
+            v.extend(initial.map(WaitSettings));
+            v.extend([Request(1, Method::Get), End(1)]);
+            if two_streams {
+                v.extend([
+                    Headers(1, None),
+                    Request(3, Method::Get),
+                    End(3),
+                    Headers(3, None),
+                ]);
+            }
+            v
+        }
         _ => return None,
     };
-    let send = |n, pad, end| Send(1, Body::Pattern(n), pad, end);
-    let receive = |n| Receive(1, Body::Pattern(n));
+    let send = |n, pad, end| Send(1, padding_body(n), pad, end);
+    let receive = |n| Receive(1, padding_body(n));
     steps.extend(match (case, side) {
         ("empty-end", "server") => vec![
             Headers(1, None),
@@ -125,18 +169,20 @@ pub(super) fn plan(role: &str) -> Option<String> {
             receive(0),
         ],
         ("initial" | "regrow", _) => resizing_steps(case == "regrow", side == "client"),
+        ("multi", _) => pair::stream_credit(side == "client"),
+        ("conn", _) => pair::connection_credit(side == "client"),
         _ => unreachable!(),
     });
-    let done = if resizing { "all-done" } else { "finished" };
+    let done = if two_streams { "all-done" } else { "finished" };
     if side == "client" {
-        if !resizing {
+        if !two_streams {
             steps.push(End(1));
         }
         steps.extend([Ping(done), WaitAck(done)]);
     } else {
         steps.push(WaitPing(done));
     }
-    Some(serde_json::to_string(&steps).unwrap())
+    Some(steps)
 }
 
 fn resizing_steps(regrow: bool, client: bool) -> Vec<Step> {
@@ -144,17 +190,12 @@ fn resizing_steps(regrow: bool, client: bool) -> Vec<Step> {
     let send = |id, body, end| Send(id, Body::Text(body), None, end);
     let recv = |id, body| Receive(id, Body::Text(body));
     if client {
-        let mut steps = vec![
-            Response(3),
-            recv(1, FIRST),
-            Settings(10),
-            recv(3, "sibling"),
-        ];
+        let mut steps = vec![recv(1, FIRST), Settings(10), recv(3, "sibling")];
         if regrow {
             steps.extend([
                 Settings(23),
                 WaitPing("openfive"),
-                Open(5),
+                Open(5, Method::Get),
                 Response(5),
                 recv(5, "hi"),
                 Settings(24),
@@ -186,10 +227,6 @@ fn resizing_steps(regrow: bool, client: bool) -> Vec<Step> {
 
     let probe = || send(1, "x", false);
     let mut steps = vec![
-        Headers(1, None),
-        Request(3),
-        End(3),
-        Headers(3, None),
         Sample("opened"),
         send(1, FIRST, false),
         Sample("before_shrink"),
@@ -206,7 +243,7 @@ fn resizing_steps(regrow: bool, client: bool) -> Vec<Step> {
             probe(),
             Ping("openfive"),
             WaitAck("openfive"),
-            Request(5),
+            Request(5, Method::Get),
             End(5),
             Headers(5, None),
             Sample("open_5"),

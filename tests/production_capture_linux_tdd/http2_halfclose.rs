@@ -1,7 +1,20 @@
-use super::{initial_window::setting, *};
+use super::{
+    initial_window::setting,
+    window::{assert_attempts, data_event, delivery},
+    *,
+};
 
-fn data(len: &Value, end: bool) -> Value {
-    json!({"type":"data","stream_id":1,"data_octets":len,"flow_controlled_octets":len,"end_stream":end})
+fn assert_windows(peer: &Value, expected: &[(&str, u64, i64)]) {
+    let samples = peer["windows"].as_object().unwrap();
+    assert_eq!(samples.len(), expected.len());
+    for &(phase, connection, stream) in expected {
+        assert_eq!(
+            samples[phase],
+            json!({"connection":connection, "streams":[stream],
+            "usable":[stream]}),
+            "{phase}"
+        );
+    }
 }
 
 #[test]
@@ -17,33 +30,50 @@ fn response_ends_while_upload_remains_blocked() {
     );
     let server = multistream::server_oracle(&dir);
     assert_eq!(
-        server,
-        json!({"upload":[24,1],"download_windows":{
-        "own_shrink":16,"after_first":4,"peer_grow":12,"response_ended":0},"final_connection":65511})
+        delivery(&server),
+        json!({"data":[[1,24,24,false],[1,1,1,true]],"ended":[1],"acks":["uploaded"]})
     );
     assert_eq!(
-        client,
-        json!({"download":[12,12],"upload_refused_at":[-14,-14],
-        "upload_windows":{"after_first":8,"after_grant":1},"final_connection":65510})
+        delivery(&client),
+        json!({"data":[[1,12,12,false],[1,12,12,true]],"ended":[1],"acks":["afterend"]})
     );
+    assert_attempts(&client, &server, json!([[1, -14], [1, -14]]));
+    assert_attempts(&server, &client, json!([]));
+    assert_windows(
+        &server,
+        &[
+            ("own_shrink", 65535, 16),
+            ("after_first", 65523, 4),
+            ("peer_grow", 65523, 12),
+            ("response_ended", 65511, 0),
+        ],
+    );
+    assert_windows(
+        &client,
+        &[("after_first", 65511, 8), ("after_grant", 65511, 1)],
+    );
+    assert_eq!(server["final_connection"], 65511);
+    assert_eq!(client["final_connection"], 65510);
+    assert_eq!(server["grants"], json!([]));
+    assert_eq!(client["grants"], json!([[1, 15]]));
     assert_eq!(report["kind"], "http2_stream_flow");
     let row = &report["connections"][0];
-    let upload = &server["upload"];
-    let download = &client["download"];
+    let upload = &server["data"];
+    let download = &client["data"];
     assert_eq!(
         row["client"]["events"],
         json!([
             setting(65535, 0),
             setting(16, 16 - 65535),
-            data(&upload[0], false),
+            data_event(&upload[0]),
             setting(24, 8),
-            data(&upload[1], true)
+            data_event(&upload[1])
         ])
     );
     assert_eq!(
         row["server"]["events"],
         json!([
-            setting(65535,0),setting(32,32-65535),setting(10,-22),data(&download[0],false),data(&download[1],true),
+            setting(65535,0),setting(32,32-65535),setting(10,-22),data_event(&download[0]),data_event(&download[1]),
             {"type":"window_update","stream_id":1,"increment_octets":15}
         ])
     );
@@ -75,20 +105,36 @@ fn request_ends_while_response_remains_blocked() {
     );
     let server = multistream::server_oracle(&dir);
     assert_eq!(
-        server,
-        json!({"upload":[16,5],"refused":[0,0],"connection":[65519,65519],
-        "grant":7,"final_connection":65512})
+        delivery(&server),
+        json!({"data":[[1,16,16,false],[1,5,5,true]],"ended":[1],"acks":["blocked!"]})
     );
-    assert_eq!(client, json!({"download":[16,7],"final_connection":65514}));
+    assert_eq!(
+        delivery(&client),
+        json!({"data":[[1,16,16,false],[1,7,7,true]],"ended":[1],"acks":["received"]})
+    );
+    assert_attempts(&client, &server, json!([]));
+    assert_attempts(&server, &client, json!([[1, 0], [1, 0]]));
+    assert_windows(
+        &server,
+        &[
+            ("before_end", 65519, 0),
+            ("after_end", 65519, 0),
+            ("after_grant", 65519, 7),
+        ],
+    );
+    assert_eq!(server["final_connection"], 65512);
+    assert_eq!(client["final_connection"], 65514);
+    assert_eq!(server["grants"], json!([[1, 7]]));
+    assert_eq!(client["grants"], json!([]));
 
     assert_eq!(report["kind"], "http2_stream_flow");
     let row = &report["connections"][0];
-    let upload = &server["upload"];
-    let download = &client["download"];
+    let upload = &server["data"];
+    let download = &client["data"];
     assert_eq!(
         row["client"]["events"],
         json!([
-            setting(65535,0), setting(16,16-65535), data(&upload[0],false), data(&upload[1],true),
+            setting(65535,0), setting(16,16-65535), data_event(&upload[0]), data_event(&upload[1]),
             {"type":"window_update","stream_id":1,"increment_octets":7}
         ])
     );
@@ -96,8 +142,8 @@ fn request_ends_while_response_remains_blocked() {
         row["server"]["events"],
         json!([
             setting(65535, 0),
-            data(&download[0], false),
-            data(&download[1], true)
+            data_event(&download[0]),
+            data_event(&download[1])
         ])
     );
     assert_eq!(

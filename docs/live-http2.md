@@ -92,12 +92,22 @@ For empty DATA, padding and dynamic initial-window tests, edit the
 [Rust peer steps](../tests/production_capture_linux_tdd/http2_credit_steps.rs)
 and the corresponding [DATA/padding](../tests/production_capture_linux_tdd/http2_window.rs)
 or [window-resize assertions](../tests/production_capture_linux_tdd/http2_initial_window.rs).
+The [two-stream steps](../tests/production_capture_linux_tdd/http2_credit_pair_steps.rs)
+and their [CLI checks](../tests/production_capture_linux_tdd/http2_multistream.rs)
+contrast exhausting one stream with exhausting their shared connection.
+The [POST half-close steps](../tests/production_capture_linux_tdd/http2_credit_duplex_steps.rs)
+leave the request open at HEADERS. Their [duplex checks](../tests/production_capture_linux_tdd/http2_halfclose.rs)
+compare client sends to server receipts and server sends to client receipts.
+A sender tries one byte before and after the opposite direction ends; only
+the subsequent grant lets it finish.
 The shared hyper-h2 adapter executes the steps; it does not calculate expected
-window sizes. The server records each actual send or refusal with its
+window sizes. Each peer records its own sends or refusals with its
 pre-write connection, stream and effective credit and its post-write
-connection credit. For a resize, the server also samples each open stream's
-effective credit after receiving the relevant SETTINGS or WINDOW_UPDATE.
-The client records stream ID, body and flow-controlled lengths, END_STREAM
+connection credit. At the selected steps the sender samples the connection,
+each stream's own credit, and the credit it can actually use. For example, a
+stream grant can increase the second reading while the third stays at zero
+because the connection is exhausted.
+The receiver records stream ID, body and flow-controlled lengths, END_STREAM
 and PING acknowledgements from actual received events. Compare both to the
 CLI: a locally refused write is **not** a wire event, and a grant to one
 stream is not a change to the initial window for all streams.

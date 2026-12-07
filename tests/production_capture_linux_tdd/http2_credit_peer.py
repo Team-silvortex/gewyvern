@@ -8,17 +8,15 @@ from h2.connection import H2Connection
 from h2.events import (DataReceived, PingAckReceived, PingReceived, RemoteSettingsChanged,
                        RequestReceived, ResponseReceived, SettingsAcknowledged, StreamEnded,
                        WindowUpdated)
+from h2.exceptions import FlowControlError
 from h2.settings import SettingCodes
 
 
-def payload(n):
-    if isinstance(n, str):
-        return n.encode("ascii")
-    if n == 1:
-        return b"x"
-    if n == 16:
-        return b"private-h2-chunk"
-    return (b"private-h2-drain|" * ((n + 16) // 17))[:n]
+def payload(body):
+    if isinstance(body, str):
+        return body.encode("ascii")
+    pattern, n = body["pattern"].encode("ascii"), body["octets"]
+    return (pattern * ((n + len(pattern) - 1) // len(pattern)))[:n]
 
 
 def run_credit(sock, client_side):
@@ -55,11 +53,16 @@ def run_credit(sock, client_side):
             assert change.new_value == arg and (not sizes or change.original_value == sizes[-1])
             sizes.append(change.new_value)
         elif op == "open":
-            open_get(conn, arg)
-        elif op == "request":
-            sid = take(RequestReceived).stream_id
-            assert sid == arg
+            sid, method = arg
+            conn.send_headers(sid, [(":method", method), (":scheme", "http"),
+                              (":authority", "localhost"), (":path", "/")], end_stream=(method == "GET"))
             opened.append(sid)
+        elif op == "request":
+            sid, method = arg
+            e = take(RequestReceived)
+            assert e.stream_id == sid and dict(e.headers)[b":method"] == method.encode("ascii")
+            assert (e.stream_ended is not None) == (method == "GET")
+            opened.append(e.stream_id)
         elif op == "headers":
             sid, length = arg
             headers = [(":status", "200")]
@@ -71,11 +74,9 @@ def run_credit(sock, client_side):
             assert e.stream_id == arg and (b":status", b"200") in e.headers
         elif op == "sample":
             assert arg not in windows
-            windows[arg] = [conn.outbound_flow_control_window]
-            for sid in opened:
-                credit, raw, effective = balance(sid)
-                assert min(credit, raw) == effective
-                windows[arg].append(effective)
+            windows[arg] = dict(connection=conn.outbound_flow_control_window,
+                                streams=[conn.streams[s].outbound_flow_control_window for s in opened],
+                                usable=[conn.local_flow_control_window(s) for s in opened])
         elif op == "send":
             sid, n, pad, end = arg
             before = balance(sid)
@@ -114,9 +115,9 @@ def run_credit(sock, client_side):
             raise ValueError(f"unknown credit step: {op}")
     assert not pending, f"unconsumed events: {pending!r}"
     sock.sendall(conn.data_to_send())
-    print(json.dumps(dict(data=frames, ended=ended, acks=acks) if client_side
-                     else dict(attempts=attempts, sizes=sizes, grants=grants, windows=windows,
-                               final_connection=conn.outbound_flow_control_window)), flush=True)
+    print(json.dumps(dict(data=frames, ended=ended, acks=acks, attempts=attempts, sizes=sizes,
+                          grants=grants, windows=windows,
+                          final_connection=conn.outbound_flow_control_window)), flush=True)
 
 
 def server(sock):

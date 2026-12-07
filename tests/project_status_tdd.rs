@@ -9366,7 +9366,7 @@ fn project_status_catalog_is_protocolized_and_valid() {
     let catalog = StatusCatalog::load(default_catalog_path()).expect("catalog must decode");
     catalog.validate(&root).expect("catalog must validate");
     assert_eq!(catalog.calibration.model, STATUS_CALIBRATION_MODEL);
-    assert_eq!(catalog.calibration.as_of, "2026-11-27");
+    assert_eq!(catalog.calibration.as_of, "2026-12-07");
     assert!(catalog.dimensions.architectures.len() >= 7);
     assert!(catalog.dimensions.modules.len() >= 24);
     assert!(catalog.dimensions.features.len() >= 26);
@@ -11123,6 +11123,71 @@ fn field_recovery_and_repository_handoff_have_separate_scoring_boundaries() {
                 .any(|e| Some(e.path.as_str()) == state[key].as_str()
                     && e.kind == EvidenceKind::Test
                     && e.state == EvidenceState::Present)
+        );
+    }
+}
+
+#[test]
+fn each_scoped_tcp_cli_owns_its_linux_peer_proof_separately_from_attach() {
+    let catalog = StatusCatalog::load(default_catalog_path()).unwrap();
+    let cell = |id: &str| catalog.cells.iter().find(|c| c.id == id).unwrap();
+    let observers = cell("gewyvern-core/linux-ebpf/scoped-tcp-observers");
+    let attach = cell("gewyvern-core/linux-ebpf/linux-attach");
+    let shelf = catalog
+        .coverage_requirements
+        .iter()
+        .find(|r| r.id == "proof-gewyvern-scoped-tcp-observers")
+        .unwrap();
+    assert_eq!(shelf.cells.as_slice(), std::slice::from_ref(&observers.id));
+    assert_eq!(
+        shelf.kind,
+        gewyvern::project_status::CoverageKind::ProofShelf
+    );
+    assert_eq!(
+        observers.depends_on.as_slice(),
+        std::slice::from_ref(&attach.id)
+    );
+    assert_eq!(observers.maturity, Maturity::Stabilizing);
+    assert_eq!(observers.completion, 75);
+    let peers = [
+        (
+            "capture-http-status",
+            "http_status_cli_linux_x86_64_20261127",
+        ),
+        ("capture-http2", "http2_linux_x86_64_20261203"),
+        ("capture-redis-resp", "redis_resp_cli_linux_x86_64_20261127"),
+        ("capture-postgres", "postgres_cli_linux_x86_64_20261127"),
+        ("capture-memcached", "memcached_cli_linux_x86_64_20261127"),
+        ("capture-mysql", "mysql_cli_linux_x86_64_20261127"),
+        ("capture-mqtt", "mqtt_cli_linux_x86_64_20261127"),
+    ];
+    assert_eq!(observers.contract.surfaces.len(), peers.len());
+    for (command, fixture) in peers {
+        assert!(observers.contract.surfaces.iter().any(|s| s == command));
+        let help = Command::new(env!("CARGO_BIN_EXE_gewyvern"))
+            .args([command, "--help"])
+            .output()
+            .unwrap();
+        assert!(help.status.success(), "{command}");
+        assert!(
+            String::from_utf8_lossy(&help.stdout)
+                .contains(&format!("gewyvern {command} --capture-cgroup")),
+            "{command}"
+        );
+        let path = format!("docs/fixtures/gewyvern_{fixture}.json");
+        assert!(
+            observers.evidence.iter().any(|e| e.path == path
+                && e.kind == EvidenceKind::Test
+                && e.state == EvidenceState::Present),
+            "{command}"
+        );
+        assert!(!attach.evidence.iter().any(|e| e.path == path), "{command}");
+        let report: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(repository_root().join(path)).unwrap()).unwrap();
+        assert_eq!(report["schema_version"], 1, "{command}");
+        assert!(
+            report["scope"].as_str().is_some_and(|s| !s.is_empty()),
+            "{command}"
         );
     }
 }
@@ -21325,11 +21390,11 @@ fn native_status_cli_exposes_human_and_machine_views() {
     assert_eq!(payload["deferred_cell_count"], 2);
     assert!(payload["overall_score"].is_u64());
     assert!(payload["portfolio_score"].is_u64());
-    assert_eq!(payload["coverage"]["requirement_count"], 39);
+    assert_eq!(payload["coverage"]["requirement_count"], 40);
     assert_eq!(payload["coverage"]["architecture_count"], 8);
     assert_eq!(payload["coverage"]["ownership_boundary_count"], 28);
     assert_eq!(payload["coverage"]["roadmap_gate_count"], 7);
-    assert_eq!(payload["coverage"]["proof_shelf_count"], 4);
+    assert_eq!(payload["coverage"]["proof_shelf_count"], 5);
     assert_eq!(payload["weakest"].as_array().unwrap().len(), 3);
     assert!(payload["lifecycles"].as_array().unwrap().len() >= 3);
     assert!(payload["architectures"].as_array().unwrap().len() >= 6);

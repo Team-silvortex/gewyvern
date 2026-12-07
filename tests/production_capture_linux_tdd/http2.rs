@@ -43,9 +43,6 @@ fn peer(role: &str) -> Command {
         "window-server" | "window-client" => Some(flow_peer!("http2_window_peer.py")),
         "priority-client" => Some(flow_peer!("http2_priority_peer.py")),
         "push-client" => Some(flow_peer!("http2_push_peer.py")),
-        "multi-server" | "multi-client" => Some(flow_peer!("http2_multistream_peer.py")),
-        "conn-server" | "conn-client" => Some(flow_peer!("http2_connection_peer.py")),
-        "halfclose-server" | "halfclose-client" => Some(flow_peer!("http2_halfclose_peer.py")),
         "gap-server" | "gap-client" => Some(flow_peer!("http2_gap_peer.py")),
         "abort-pair-server" | "between-abort-pair-client" | "partial-abort-pair-client" => {
             cmd.env("GEWY_TEST_SO_COOKIE", libc::SO_COOKIE.to_string());
@@ -63,9 +60,6 @@ fn peer(role: &str) -> Command {
         | "last-reuse-pair-client" => {
             cmd.env("GEWY_TEST_SO_COOKIE", libc::SO_COOKIE.to_string());
             Some(flow_peer!("http2_gap_peer.py", "http2_gap_pair.py"))
-        }
-        "request-end-server" | "request-end-client" => {
-            Some(flow_peer!("http2_request_end_peer.py"))
         }
         _ => credit_steps::plan(role).map(|plan| {
             cmd.env("GEWY_TEST_H2_CREDIT_STEPS", plan);

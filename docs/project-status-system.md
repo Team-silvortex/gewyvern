@@ -189,6 +189,29 @@ declared-language and host-neutral durable recovery acceptance do not. Mature
 Leserpent VM integration cannot substitute for the [embedding contract](leselang-embedding.md).
 The distant nuis OS / sirius kernel shell remains a deferred direction.
 
+## December 7 Calibration
+
+Successful Linux attachment is a prerequisite, not proof that a protocol was
+parsed correctly. The new `gewyvern-core/linux-ebpf/scoped-tcp-observers`
+cell owns the formal CLI evidence for HTTP/1.1 status, HTTP/2, Redis RESP2,
+PostgreSQL, binary Memcached, MySQL and MQTT. The
+[field qualification guide](field-validation.md) distinguishes real peer
+results from controlled framing tests. Neither substitutes for the other.
+
+Completion counts four equally weighted gates for this cell: shipped CLI
+entry points for all seven, comparison with independent real peers on Linux,
+controlled boundary cases that distinguish incomplete from trusted results,
+and repetition of the seven real-peer checks on a second host with a different
+kernel. Evidence closes the first three, not the fourth. Confidence is high
+**within the declared scope**: plaintext IPv4 loopback, with direction and
+event limits specific to each observer. For example, the [HTTP/2
+record](live-http2.md) distinguishes client and server flow-control events;
+it does not certify arbitrary TCP reassembly or decryption.
+
+The attach and UDP recovery cells retain their previous judgments. Protocol
+fixtures and test-driver rewrites do not advance GUI, language embedding or
+packaging maturity. The release checkpoint and scoring weights are unchanged.
+
 ## November 27 Calibration
 
 The release checkpoint and scoring model are unchanged. Two capabilities
@@ -223,7 +246,7 @@ previously buried in wider cells are now independently judged:
   repository handoff. They do not change the separate embedding judgment.
 
 The remaining cells keep their prior judgments. In particular, protocol-package
-breadth does not imply general production TCP capture; the four recovery
+breadth does not imply general production TCP capture; the five recovery
 fixtures are not new GewyLang, Leserpent GUI, shared I/O or release proofs.
 Etragon and the desktop account proof remain deferred. For current scores and
 rankings use the native summary rather than adding percentages across cells.

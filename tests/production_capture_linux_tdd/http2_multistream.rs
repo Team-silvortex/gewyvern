@@ -16,23 +16,20 @@ fn connection_credit_blocks_both_open_streams() {
         json!({
             "exhausted":{"connection":0,"streams":[32767,32768],"usable":[0,0]},
             "stream_only":{"connection":0,"streams":[32786,32768],"usable":[0,0]},
+            "refused":{"connection":0,"streams":[32786,32768],"usable":[0,0]},
             "connection_grant":{"connection":13,"streams":[32786,32768],"usable":[13,13]}
         })
     );
-    assert_eq!(sender["rejected"], json!([1, 3]));
+    assert_eq!(sender["sizes"], json!([65535]));
+    assert_eq!(sender["final_connection"], 0);
     assert_eq!(sender["grants"], json!([[1, 19], [0, 13]]));
     assert_eq!(
-        receiver["data"],
-        json!([
-            [1, 16384],
-            [3, 16384],
-            [1, 16384],
-            [3, 16383],
-            [1, 5],
-            [3, 8]
-        ])
+        window::delivery(&receiver),
+        json!({"data":[[1,16384,16384,false],[3,16384,16384,false],
+            [1,16384,16384,false],[3,16383,16383,false],[1,5,5,true],[3,8,8,true]],
+            "ended":[1,3],"acks":["all-done"]})
     );
-    assert_eq!(receiver["ended"], json!([1, 3]));
+    window::assert_attempts(&sender, &receiver, json!([[1, 0], [3, 0]]));
     assert_eq!(report["kind"], "http2_stream_flow");
     let row = &report["connections"][0];
     let mut updates: Vec<_> = sender["grants"]
@@ -43,14 +40,11 @@ fn connection_credit_blocks_both_open_streams() {
         .collect();
     updates.insert(0, initial_window::setting(65535, 0));
     assert_eq!(row["client"]["events"], json!(updates));
-    let mut data: Vec<_> = receiver["data"].as_array().unwrap().iter().enumerate().map(|(i, f)|
-        json!({"type":"data","stream_id":f[0],"data_octets":f[1],"flow_controlled_octets":f[1],"end_stream":i>=4})).collect();
-    data.insert(0, initial_window::setting(65535, 0));
-    assert_eq!(row["server"]["events"], json!(data));
-    assert_eq!(
-        row["server"]["data_accounting"],
+    window::assert_response_data(
+        row,
+        &receiver,
         json!({"frames":6,"data_octets":"65548",
-        "flow_controlled_octets":"65548","padding_overhead_octets":"0"})
+        "flow_controlled_octets":"65548","padding_overhead_octets":"0"}),
     );
     assert_eq!(
         row["client"]["window_updates"],
@@ -69,19 +63,22 @@ fn one_stream_stalls_while_its_sibling_finishes() {
         let (report, peer) = exchange(&path, true, mode, "multi-server", "multi-client");
         let server = server_oracle(&path);
         assert_eq!(
-            server,
-            json!({"windows":[[0,16],[0,15]],"grants":[[0,37],[3,5],[1,9]]})
+            server["windows"],
+            json!({"stalled":{"connection":65519,"streams":[0,16],"usable":[0,16]},
+                "sibling_granted":{"connection":65550,"streams":[0,15],"usable":[0,15]}})
         );
+        assert_eq!(server["sizes"], json!([65535, 16]));
+        assert_eq!(server["grants"], json!([[0, 37], [3, 5], [1, 9]]));
+        assert_eq!(server["final_connection"], 65526);
         assert_eq!(
-            peer,
-            json!({"data":[[1,16,16],[3,4,6],[3,15,15],[1,9,9]],"ended":[3,1]})
+            window::delivery(&peer),
+            json!({"data":[[1,16,16,false],[3,4,6,false],[3,15,15,true],[1,9,9,true]],
+                "ended":[3,1],"acks":["sideonly","all-done"]})
         );
+        window::assert_attempts(&server, &peer, json!([[1, 0], [1, 0]]));
         let row = &report["connections"][0];
-        assert_eq!(
-            row["server"]["data_accounting"],
-            json!({"frames":4,"data_octets":"44",
-            "flow_controlled_octets":"46","padding_overhead_octets":"2"})
-        );
+        let totals = json!({"frames":4,"data_octets":"44",
+            "flow_controlled_octets":"46","padding_overhead_octets":"2"});
         assert_eq!(
             row["client"]["window_updates"],
             json!({"connection":{"frames":1,"increment_octets":"37"},
@@ -89,20 +86,7 @@ fn one_stream_stalls_while_its_sibling_finishes() {
         );
         if mode == "stream-flow" {
             assert_eq!(report["kind"], "http2_stream_flow");
-            let data = |id, body, flow, end| {
-                json!({"type":"data","stream_id":id,"data_octets":body,
-                "flow_controlled_octets":flow,"end_stream":end})
-            };
-            assert_eq!(
-                row["server"]["events"],
-                json!([
-                    initial_window::setting(65535, 0),
-                    data(1, 16, 16, false),
-                    data(3, 4, 6, false),
-                    data(3, 15, 15, true),
-                    data(1, 9, 9, true)
-                ])
-            );
+            window::assert_response_data(row, &peer, totals);
             let update = |id, increment| json!({"type":"window_update","stream_id":id,"increment_octets":increment});
             assert_eq!(
                 row["client"]["events"],
@@ -115,6 +99,7 @@ fn one_stream_stalls_while_its_sibling_finishes() {
                 ])
             );
         } else {
+            assert_eq!(row["server"]["data_accounting"], totals);
             assert_eq!(report["kind"], "http2_stream_directions");
             assert_eq!(row["client"]["events"], json!([]));
             assert_eq!(
