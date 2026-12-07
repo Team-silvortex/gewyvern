@@ -134,6 +134,12 @@ fn run_main(args: Vec<String>, locale: UiLocale) -> Result<i32, MachineError> {
     if args.first().is_some_and(|arg| arg == "capture-mysql") {
         return http_status_cli::run(http_status_cli::Mode::Mysql, &args[1..]);
     }
+    if args.first().is_some_and(|arg| arg == "capture-dns-tcp") {
+        return http_status_cli::run(http_status_cli::Mode::DnsTcp, &args[1..]);
+    }
+    if args.first().is_some_and(|arg| arg == "capture-nats") {
+        return http_status_cli::run(http_status_cli::Mode::Nats, &args[1..]);
+    }
     if args.first().is_some_and(|arg| arg == "capture-mqtt") {
         return http_status_cli::run(http_status_cli::Mode::Mqtt, &args[1..]);
     }
@@ -180,6 +186,8 @@ fn run_main(args: Vec<String>, locale: UiLocale) -> Result<i32, MachineError> {
         println!("\n{}", http_status_cli::MC_HELP);
         println!("\n{}", http_status_cli::MYSQL_HELP);
         println!("\n{}", http_status_cli::MQTT_HELP);
+        println!("\n{}", http_status_cli::NATS_HELP);
+        println!("\n{}", http_status_cli::DNS_TCP_HELP);
         println!("\n{}", http_status_cli::HTTP2_HELP);
         return Ok(0);
     }

@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 use std::{fs, io::Read, path::Path};
 
 // CLI, exact libtest case, output variable, representative real-peer report and wire kind.
-const CASES: [(&str, &str, &str, &str, &str); 7] = [
+const CASES: [(&str, &str, &str, &str, &str); 9] = [
     (
         "capture-http-status",
         "http_status::caddy::production_cli_caddy",
@@ -52,6 +52,20 @@ const CASES: [(&str, &str, &str, &str, &str); 7] = [
         "GEWY_MQ_OUT",
         "resume/report.json",
         "mqtt311_broker_frames",
+    ),
+    (
+        "capture-nats",
+        "nats::production_cli_nats",
+        "GEWY_NATS_OUT",
+        "broker/report.json",
+        "nats_core_messages",
+    ),
+    (
+        "capture-dns-tcp",
+        "dns_fallback::production_cli_dns_fallback",
+        "GEWY_DNS_FALLBACK_OUT",
+        "fallback/report.json",
+        "dns_tcp_frames",
     ),
 ];
 
@@ -113,8 +127,8 @@ fn campaign_cases_are_registered_as_ignored_linux_tests() {
 
 #[cfg(target_os = "linux")]
 #[test]
-#[ignore = "seven real Linux peers; root/BPF and pinned local images; GEWY_TCP_CAMPAIGN_OUT=fresh-directory"]
-fn seven_real_peers() {
+#[ignore = "real Linux peers; root/BPF and pinned local images; GEWY_TCP_CAMPAIGN_OUT=fresh-directory"]
+fn real_peers() {
     use std::{os::unix::fs::DirBuilderExt, path::PathBuf, process::Command};
     assert_eq!(
         unsafe { libc::geteuid() },

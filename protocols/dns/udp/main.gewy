@@ -12,6 +12,7 @@ fn dns_udp_process_rules() =
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: $route_narrative, dedupe: true, mod: $module_name, phase: :resolve
   |> program_rule pred: "datagram_observed:udp:local_to_remote", stage: :datagram_observed, narr: :udp_datagram_sent, dedupe: true, mod: $module_name, phase: :send_request
   |> program_rule pred: "datagram_observed:udp:remote_to_local", stage: :datagram_observed, narr: :udp_datagram_received, dedupe: true, mod: $module_name, phase: :receive_reply
+  |> reason_rule pred: "datagram_observed:udp:remote:53:remote_to_local:byte_at:2:0x82:0x82:byte_at:11:0x00:0x00", event: :none, narr: "static:observed the DNS truncated-response flag, not a TCP retry", dedupe: false, mod: $module_name, phase: :receive_truncated
   |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve
   |> reason_rule pred: "datagram_observed:udp:local_to_remote", event: :udp_datagram_seen, narr: :udp_datagram_sent, dedupe: true, mod: $module_name, phase: :send_request
@@ -20,4 +21,5 @@ fn dns_udp_process_rules() =
 template :dns_udp_process
 |> window(duration_ms: 5000, lateness_ms: 200)
 |> use :dns_udp_process_rules
+|> param :udp_packet_meta_fragment.sample_payload_offsets, "2,11"
 |> param :sock_lineage_fragment.capture_comm, true

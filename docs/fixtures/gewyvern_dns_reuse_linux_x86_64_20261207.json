@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "source_base_revision": "e912eba8",
+  "release_artifact": false,
+  "scope": "One Linux host, IPv4 loopback. Scoped production CLI and a single native client connection per case. CoreDNS generated both replies; only the test relay controlled delivery order and EOF. No claim about natural server reordering, cross-direction correlation, remote capture or encrypted DNS.",
+  "host": "7.0.0-44-generic x86_64",
+  "server_image": "coredns/coredns@sha256:0a9d8c8ddf34347eb59aad9a8784f0710de88d6d112726d11d271f9bc6daca26",
+  "raw_campaign": "dns-reuse-OwjiVjcY",
+  "suite": "dns_fallback::production_cli_dns_fallback",
+  "trials": 3,
+  "new_cases_per_trial": 4,
+  "original_dig_controls_per_trial": 3,
+  "checks": [
+    "Native client sent two queries on one socket before reading either reply. Verified echoed questions, IDs, answer count, TXT data or NXDOMAIN and compared complete frames against CLI metadata in observed order.",
+    "Separate positive control connected directly to CoreDNS; relay cases read and checked both actual upstream answers before reordering them. Truncation withheld all but one length-prefix byte or all but the final message byte, never altered CoreDNS itself.",
+    "Exactly one captured socket with the client's local port; all TCP counters zero. Partial response direction suppressed all frames, while the two complete query frames remained available. No test DNS name or TXT content in CLI report.",
+    "All original UDP-only, direct TCP and automatic fallback controls passed each trial. Owned cgroup links detached, containers and cgroups absent after runs."
+  ],
+  "cases": {
+    "reuse-direct": {
+      "queries_id_length": [
+        [29713, 37],
+        [12802, 39]
+      ],
+      "complete_client_responses_id_length_rcode": [
+        [29713, 714, 0],
+        [12802, 128, 3]
+      ],
+      "partial_wire_bytes_at_client": 0,
+      "observer_exit": 0,
+      "observer_query_outcome": "framed",
+      "observer_response_outcome": "framed",
+      "observer_response_ids": [29713, 12802]
+    },
+    "reuse-reverse": {
+      "queries_id_length": [
+        [29713, 37],
+        [12802, 39]
+      ],
+      "complete_client_responses_id_length_rcode": [
+        [12802, 128, 3],
+        [29713, 714, 0]
+      ],
+      "partial_wire_bytes_at_client": 0,
+      "observer_exit": 0,
+      "observer_query_outcome": "framed",
+      "observer_response_outcome": "framed",
+      "observer_response_ids": [12802, 29713]
+    },
+    "reuse-short-body": {
+      "queries_id_length": [
+        [29713, 37],
+        [12802, 39]
+      ],
+      "complete_client_responses_id_length_rcode": [
+        [12802, 128, 3]
+      ],
+      "partial_wire_bytes_at_client": 715,
+      "observer_exit": 3,
+      "observer_query_outcome": "framed",
+      "observer_response_outcome": "partial_frame",
+      "observer_response_ids": []
+    },
+    "reuse-short-prefix": {
+      "queries_id_length": [
+        [29713, 37],
+        [12802, 39]
+      ],
+      "complete_client_responses_id_length_rcode": [
+        [12802, 128, 3]
+      ],
+      "partial_wire_bytes_at_client": 1,
+      "observer_exit": 3,
+      "observer_query_outcome": "framed",
+      "observer_response_outcome": "partial_frame",
+      "observer_response_ids": []
+    }
+  },
+  "artifact_sha256": {
+    "target/lean/gewyvern": "c2b4d5a36e0ac26e3b5bb6e7e90693b0a02083addf9c30f06fb9956cb78794aa",
+    "target/lean/deps/production_capture_linux_tdd-ece67fdeaf416555": "1163928f063a474303f4a55ca842df89119633cb67499b7df4a6bd6dcaaf3558",
+    "src/ebpf/production/dns_tcp.bpf.c": "59cc8c7d9dfe400657ef375b7af276e2c2a65507289b9bff585af0202fe1c0ea",
+    "src/tests/production_capture_linux_tdd/dns_fallback.rs": "c29e4506ca7ba07273b30e079b2228cebf883615f43f5feaf141ebed28830639",
+    "src/tests/production_capture_linux_tdd/dns_reuse.rs": "7f16833cdd1e0e4ba5c49f3bcf29ab7a6532756b1c3c5befcfdc11633144a52b"
+  },
+  "report_and_oracle_sha256": {
+    "run-1/reuse-direct/client.json": "86594ac242af9643cac2e3237badc2d194b9d2bad87f19d23313c7cf19724d5a",
+    "run-1/reuse-reverse/client.json": "e2fd8bf097b137c218cadcb9f5ba9281df7f3ea36def98df3e204187e6ebc322",
+    "run-1/reuse-short-body/client.json": "9522dc36655dfc7f2ebe8c9564b636636c6ebb67a1d38d9478bf9657c444e1a9",
+    "run-1/reuse-short-prefix/client.json": "bb9c956591659edd75384e89d05801dac5a9c721aafed4798b595b3572437e17",
+    "run-1/reuse-direct/report.json": "b444a75eccdd7e6fd23625673026544f42acb6f37eebde4fb098dff9a4aad556",
+    "run-1/reuse-reverse/report.json": "9a843ec6c62e0e44a98ef47aeb897cbe234db8d0b4cc875983d1b240de78c2e8",
+    "run-1/reuse-short-body/report.json": "ab607c8911b704cf678503baadc314d7f7235d591c8fe14bc2bc70fe09ee96c0",
+    "run-1/reuse-short-prefix/report.json": "8f157e0c26af2dcdee326c9275e8b07341006912c79db70ae098251009bed092",
+    "run-2/reuse-direct/client.json": "0f56103dffcf0c6902d7696981dc3280fbc3c746ae3eec4369dda71066ff1cd3",
+    "run-2/reuse-reverse/client.json": "5ccafd9312ccf5f98aad2dbde908eb0b2e541bc3789029456c60e0ffadf4d5cb",
+    "run-2/reuse-short-body/client.json": "b89a1fa85e9056b3810e4f3a60d59ba7ac597339f7c73a6841a4449c5d9d9964",
+    "run-2/reuse-short-prefix/client.json": "ef02bd05b507e2f3bc04317eaf17a6df510b8c69a4a50eef5de230c3c0c2c569",
+    "run-2/reuse-direct/report.json": "5734d3866cce3904f38e265666361e81364547564d10a535719cb7361d56b464",
+    "run-2/reuse-reverse/report.json": "324c9fde8b109709bdbf09f127da94ebf7b9ead1241e340ff88a60abbbc7a343",
+    "run-2/reuse-short-body/report.json": "e60cecb2479d0584085177900b45983464c24126855a7f3f7dd58d91393c0f84",
+    "run-2/reuse-short-prefix/report.json": "7fd464c4e1812055e476716d131086059d441205bfd379053a0227ed364f1a1d",
+    "run-3/reuse-direct/client.json": "0dcbf988a5987b4131a3599f0f36d9b370f5398de42cb1643a5cfdef0af4a0bc",
+    "run-3/reuse-reverse/client.json": "db88b626533cc2b32a111a7103e23454551d8e09aeba68d8666e84d8ddbdb871",
+    "run-3/reuse-short-body/client.json": "54e8b9b1a8b50f06cffe0c69dce2101a73a05339d62a5556db52e3b0a53ffab0",
+    "run-3/reuse-short-prefix/client.json": "ea96310e7677f50c8cfa9a18dd3f90dfb2cfcfe282254baf70399abd6eab444a",
+    "run-3/reuse-direct/report.json": "8a79f32c4091d56a8f568d5f497f4fbedf6e6c172c3fb68d769fba2b39c18171",
+    "run-3/reuse-reverse/report.json": "4627f31b23a43619a41191a14eb5185a3f9bbd738044f2176488c546b6529713",
+    "run-3/reuse-short-body/report.json": "2daabdec82a5aefd397e2be3dcc1b867008a7573174b597435f69d43cf736830",
+    "run-3/reuse-short-prefix/report.json": "8cf12ec15af77fb9c9bd6d70ee73be58a88b8588d223179f4331dd539f3ad24f"
+  }
+}

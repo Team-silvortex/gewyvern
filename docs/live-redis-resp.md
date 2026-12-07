@@ -63,6 +63,52 @@ before using durations. Omit the flag to keep the ingress-only report unchanged.
 The [Linux request-timing trials](fixtures/gewyvern_redis_request_timing_linux_x86_64_20261207.json)
 include both client and capture timings and five cases where samples were withheld.
 
+**Read a mixed-connection report.** Check the exit code, the global counters,
+then each socket's `outcome` and `timing`. Exit 3 alone does **not** invalidate
+every socket's samples. These distinctions were checked against three live
+connections to the same Redis server in the
+[Linux isolation trials](fixtures/gewyvern_redis_timing_isolation_linux_x86_64_20261207.json):
+
+| What happened | CLI exit | What remains usable |
+| --- | --- | --- |
+| One socket pipelined two PINGs in one payload | 0 | All framed replies; both serial sockets' timings. No samples on the pipeline. |
+| One socket exceeded 32 top-level replies | 3 | The two serial sockets' replies and timings. No partial reply list or samples on the overflowing socket. |
+| A fourth socket, connected before capture, sent a request after the other exchanges finished | 3 | The three tracked reply lists. No timing samples on any socket (`capture_loss`) and no invented row for the fourth. |
+
+**Stopping with a request in flight.** Exit 0 means the observed reply frames
+were complete, not that Redis finished every request. In the
+[Linux stop-boundary trials](fixtures/gewyvern_redis_pending_stop_linux_x86_64_20261207.json),
+Redis confirmed a client was blocked in `BLPOP`. On SIGTERM and on expiry of
+`--capture-seconds`, that socket kept its two earlier replies but had
+`timing.reason: "unmatched_frames"` and no samples. The other socket kept its
+timings. When the client received the pop reply **before** stopping, the report
+instead included the two-element array and its `BLPOP` timing. Detaching the
+observer did not cancel the pending request: the writer could still wake it
+and both original sockets could still `PING`. Later traffic never amended
+the finished report. Do not interpret `unmatched_frames` as a Redis timeout.
+
+**Stopping halfway through a reply is different.** In the
+[1 MiB binary GET trials](fixtures/gewyvern_redis_bulk_stop_linux_x86_64_20261207.json),
+the client read the RESP2 length header and half the body. Its bounded socket
+receive queue still lacked the rest when the observer detached. The CLI exited
+3 with `partial_frame`: it withheld that socket's whole reply list and timing,
+not just the unfinished GET. An independent socket kept its replies and timings.
+By contrast, when the client read the body and left just the final CRLF queued
+(verified by peeking without consuming it), the CLI exited 0 and reported a
+1,048,576-byte bulk string and a GET duration, just as when the application
+had already consumed the CRLF. Timing ends at **frame completion at the
+capture hook**, not at the application's last read.
+
+The bulk length counts **body bytes only**. Even a zero-length bulk string
+needs both bytes of the trailing CRLF. In the [terminator trials](fixtures/gewyvern_redis_terminator_linux_x86_64_20261207.json),
+a loopback test relay forwarded actual Redis replies without changing their
+bytes. It held back both trailer bytes on one socket and only LF on another;
+both reported `partial_frame`, with no replies or timings. On a third socket
+it released CR and LF separately. Only that socket reported the bulk length
+(40 or 0 bytes), timed the GET, and then timed the next PING independently.
+These are controlled delivery boundaries, not a claim about native Redis
+packetization.
+
 **Reproduce.** Build the Linux `production_capture_linux_tdd` test binary with
 all features. As root, run its ignored `redis_resp::production_cli_redis_resp`
 test with `GEWY_REDIS_RESP_OUT` set to a fresh absolute directory. It starts a

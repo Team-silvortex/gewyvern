@@ -6,6 +6,9 @@ use gewyvern::project_status::{
 };
 use serde_json::{Value, json};
 
+#[path = "project_status_inventory/protocol_capability_map.rs"]
+mod protocol_capability_map;
+
 struct Scratch(PathBuf);
 
 impl Scratch {

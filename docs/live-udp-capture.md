@@ -7,6 +7,8 @@ runtime API. Capture is explicit, never enabled by installing the program.
 
 ## Prerequisites And Scope
 
+For DNS, see [UDP truncation versus a real TCP retry](live-dns-tcp.md).
+
 - Linux with cgroup v2, BPF ring buffers, cgroup BPF links and the required
   socket/netns-cookie helpers. The dated x86_64 proofs include 7.0.0-42 and
   7.0.0-43; the [archive recovery checks](production-udp-offload-service.md#changing-retention-between-evictions)

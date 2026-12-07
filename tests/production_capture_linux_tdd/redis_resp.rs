@@ -1,10 +1,18 @@
-use super::http_status::{start_observer_with, until};
+use super::http_status::{start_observer_for, until};
 use super::*;
 use std::net::Ipv4Addr;
 #[path = "redis_blocking_list.rs"]
 mod blocking_list;
+#[path = "redis_bulk_stop.rs"]
+mod bulk_stop;
+#[path = "redis_timing_isolation.rs"]
+mod isolation;
+#[path = "redis_timing_stop.rs"]
+mod pending;
 #[path = "redis_pubsub.rs"]
 mod pubsub;
+#[path = "redis_terminator.rs"]
+mod terminator;
 #[path = "redis_timing.rs"]
 mod timing;
 #[path = "redis_transactions.rs"]
@@ -46,9 +54,22 @@ fn client() {
     let case = std::env::var("GEWY_REDIS_CASE").unwrap();
     let dir = PathBuf::from(std::env::var_os("GEWY_REDIS_DIR").unwrap());
     let connect = || TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
-    let pre = (case == "preexisting").then(connect);
+    let multi = isolation::Case::named(&case);
+    let pre = (case == "preexisting" || multi == Some(isolation::Case::Loss)).then(connect);
     fs::write(dir.join("ready"), []).unwrap();
     until(|| dir.join("go").is_file());
+    if let Some(value) = terminator::Fixture::named(&case) {
+        return value.client(connect, &dir);
+    }
+    if let Some(cut) = bulk_stop::Cut::named(&case) {
+        return cut.client(port, &token, &dir);
+    }
+    if pending::Case::named(&case).is_some() {
+        return pending::client(connect, &token, &dir);
+    }
+    if let Some(scenario) = multi {
+        return scenario.client(connect, pre, &token, &dir);
+    }
     let mut sock = pre.unwrap_or_else(connect);
     sock.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
     sock.set_write_timeout(Some(Duration::from_secs(5)))
@@ -118,6 +139,22 @@ fn client() {
     tx::exchange(&mut sock, &req, &expected);
 }
 
+fn start_client(scope: &Scope, port: u16, token: &str, case: &str, dir: &Path) -> Process {
+    let worker = Process(
+        Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "redis_resp::client", "--ignored", "--nocapture"])
+            .env("GEWY_REDIS_SCOPE", &scope.0)
+            .env("GEWY_REDIS_PORT", port.to_string())
+            .env("GEWY_REDIS_TOKEN", token)
+            .env("GEWY_REDIS_CASE", case)
+            .env("GEWY_REDIS_DIR", dir)
+            .spawn()
+            .unwrap(),
+    );
+    until(|| dir.join("ready").is_file());
+    worker
+}
+
 #[test]
 #[ignore = "Linux root/BPF and redis-server; GEWY_REDIS_RESP_OUT=new-directory"]
 fn production_cli_redis_resp() {
@@ -172,30 +209,40 @@ fn production_cli_redis_resp() {
         "timing_split",
         "timing_limit",
         "timing_pubsub",
+        "timing_isolated_pipeline",
+        "timing_isolated_limit",
+        "timing_unanchored_loss",
+        "timing_pending_signal",
+        "timing_pending_deadline",
+        "timing_replied_before_signal",
+        "timing_bulk_mid_body",
+        "timing_bulk_trailer_queued",
+        "timing_bulk_consumed",
+        "timing_terminator_binary",
+        "timing_terminator_empty",
         "depth",
         "preexisting",
     ] {
         let dir = out.join(case);
         fs::create_dir(&dir).unwrap();
-        let mut worker = Process(
-            Command::new(std::env::current_exe().unwrap())
-                .args(["--exact", "redis_resp::client", "--ignored", "--nocapture"])
-                .env("GEWY_REDIS_SCOPE", &scope.0)
-                .env("GEWY_REDIS_PORT", addr.port().to_string())
-                .env("GEWY_REDIS_TOKEN", token)
-                .env("GEWY_REDIS_CASE", case)
-                .env("GEWY_REDIS_DIR", &dir)
-                .spawn()
-                .unwrap(),
-        );
-        until(|| dir.join("ready").is_file());
+        if let Some(value) = terminator::Fixture::named(case) {
+            value.run(&dir, &scope, addr, token, case);
+            continue;
+        }
+        let mut worker = start_client(&scope, addr.port(), token, case, &dir);
         let timed = case.starts_with("timing_");
-        let mut capture = start_observer_with(
+        let boundary = pending::Case::named(case);
+        let mut capture = start_observer_for(
             "capture-redis-resp",
             &dir,
             &scope,
             addr.port(),
             if timed { &["--request-timing"] } else { &[] },
+            if boundary == Some(pending::Case::Deadline) {
+                3
+            } else {
+                30
+            },
         );
         // A real refusal outside the selected cgroup must not add a row or an error.
         let mut outside = TcpStream::connect(addr).unwrap();
@@ -207,8 +254,21 @@ fn production_cli_redis_resp() {
         let mut got = vec![0; refusal.len()];
         outside.read_exact(&mut got).unwrap();
         assert_eq!(got, refusal);
+        let cut = bulk_stop::Cut::named(case);
+        if cut.is_some() {
+            bulk_stop::seed(&mut outside, token);
+        }
         fs::write(dir.join("go"), []).unwrap();
-        if case == "timing_overlap" {
+        if let Some(cut) = cut {
+            cut.finish(&dir, &scope, &mut capture, &mut worker, token);
+            continue;
+        }
+        if let Some(boundary) = boundary {
+            boundary.finish(&dir, &scope, &mut capture, &mut worker, &mut outside, token);
+            continue;
+        }
+        let multi = isolation::Case::named(case);
+        if case == "timing_overlap" || multi.is_some() {
             timing::release(&mut outside, token, &dir);
         }
         let pubsub = pubsub::Route::for_case(case);
@@ -229,6 +289,11 @@ fn production_cli_redis_resp() {
         let status = wait(&mut capture, 10);
         detached(&scope);
         let r: Value = serde_json::from_slice(&fs::read(dir.join("report.json")).unwrap()).unwrap();
+        if let Some(scenario) = multi {
+            scenario.check(&dir, &r, status.code());
+            assert!(!r.to_string().contains(token));
+            continue;
+        }
         let complete = timed
             || list.is_some()
             || pubsub.is_some()

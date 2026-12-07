@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "base_revision": "e912eba8",
+  "release_artifact": false,
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "server": "Redis server v=8.0.5",
+  "raw_campaign": "redis-pending-stop-H2tpHD36",
+  "test": "redis_resp::production_cli_redis_resp",
+  "qualification": {
+    "runs": 3,
+    "cases_per_run": 22,
+    "focused_cases_per_run": 3
+  },
+  "binary_sha256": {
+    "cli": "9ebbc270da7b62e1a84113004e485f3b376ceda49a32502d7ff138abc8303d48",
+    "test": "6c336771afa1003a885359198e0f0711357aa6206c014b06c00b5c4c92a47479"
+  },
+  "oracle": "The out-of-scope writer checked the blocked flag and BLPOP command on the waiter's exact Redis client address before stopping or waking it. The deadline case used --capture-seconds 3 without sending a signal. In both pending cases the writer confirmed the same client was still blocked after CLI exit and BPF detach, then used RPUSH. The control released it before SIGTERM and waited for the client's byte-verified reply.",
+  "common": {
+    "cli_exit": 0,
+    "incomplete": false,
+    "all_capture_counters_zero": true,
+    "sibling_replies": [
+      "simple_string",
+      "null_bulk"
+    ],
+    "sibling_sample_commands": [
+      "AUTH",
+      "GET"
+    ],
+    "after_detach": "Both original client sockets completed a new PING/PONG. The previous report remained byte-identical."
+  },
+  "cases": {
+    "timing_pending_signal": {
+      "waiter_replies": [
+        "simple_string",
+        "simple_string"
+      ],
+      "waiter_timing": "unmatched_frames",
+      "waiter_sample_commands": [],
+      "report_sha256": {
+        "first": "5bf6f3facdb685db203cf422458f9d79e5d84001202cf3d2af5692df8bb04e18",
+        "second": "48b311b3e4fbf58cf991ab7b961efaeba99741b974003d11732c4d84d95e035f",
+        "third": "9c49214b404f58bd26f221ca9c0fc3ec84ee544125a1841036ae99594d977188"
+      }
+    },
+    "timing_pending_deadline": {
+      "waiter_replies": [
+        "simple_string",
+        "simple_string"
+      ],
+      "waiter_timing": "unmatched_frames",
+      "waiter_sample_commands": [],
+      "report_sha256": {
+        "first": "10661ff232fbb303d3267bcecd9156246b2623e999ec7f7f4756184566d92823",
+        "second": "4f8ccb0bee2feeea3d9a239cf1cb585ffafbb8e1eb83eb74921c1c57f972222a",
+        "third": "9e6896d74749c7513353d8b7fa4676ffea4a9ec4955f1b51acbd355597087621"
+      }
+    },
+    "timing_replied_before_signal": {
+      "waiter_replies": [
+        "simple_string",
+        "simple_string",
+        "array"
+      ],
+      "waiter_timing": "measured",
+      "waiter_sample_commands": [
+        "AUTH",
+        "PING",
+        "BLPOP"
+      ],
+      "report_sha256": {
+        "first": "5f03e22ac791f7dc272ecf5ef33db5a92dc931f51b9a410e5e9912ec06f66b87",
+        "second": "188cb6dbe223b7e10dda8596ec8e07d94f6b0a3430f3e7dfb7f1ab2c721ee818",
+        "third": "fdbee1e61a446f4e6c1cc3d5b58a73cad1f8adbb997c92f6783338318a46947d"
+      }
+    }
+  }
+}

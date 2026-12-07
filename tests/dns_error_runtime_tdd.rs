@@ -17,7 +17,13 @@ const ERROR_CASES: [(u8, &str); 4] = [
 ];
 
 fn packet_only_config() -> SessionConfig {
-    let package = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("protocols/dns/error");
+    packet_only_entry("error")
+}
+
+fn packet_only_entry(entry: &str) -> SessionConfig {
+    let package = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("protocols/dns")
+        .join(entry);
     let binding = compile_file(package.to_str().unwrap()).unwrap();
     let mut config = SessionConfig::for_binding(binding).unwrap();
     for id in ["route_meta_fragment", "sock_lineage_fragment"] {
@@ -40,6 +46,54 @@ fn packet_only_config() -> SessionConfig {
 
 fn response_header(rcode: u8) -> [u8; 12] {
     [0x12, 0x34, 0x80, rcode, 0, 0, 0, 0, 0, 0, 0, 0]
+}
+
+#[test]
+fn truncated_reply_is_optional_and_needs_a_header_on_the_resolver_path() {
+    let notice = |fact| {
+        let export = run(packet_only_entry("udp"), fact);
+        assert!(
+            !export
+                .program_findings
+                .iter()
+                .any(|f| f.phase.as_deref() == Some("receive_truncated"))
+        );
+        export
+            .reasons
+            .iter()
+            .flat_map(|r| &r.l3.narrative)
+            .filter(|n| n.text.contains("DNS truncated-response flag"))
+            .map(|n| n.at)
+            .collect::<Vec<_>>()
+    };
+    for (flags, len, expected) in [
+        (0x82, 12, true),
+        (0x80, 12, false),
+        (0x02, 12, false),
+        (0x82, 11, false),
+    ] {
+        let mut header = response_header(0);
+        header[2] = flags;
+        assert_eq!(
+            notice(packet_fact(&header[..len])),
+            if expected { vec![FactId(1)] } else { vec![] }
+        );
+    }
+    let mut header = response_header(0);
+    header[2] = 0x82;
+    for change in [
+        (|p: &mut PacketMetaFact| p.dir = PacketDir::Egress) as fn(&mut PacketMetaFact),
+        |p| p.remote_port = Some(54),
+        |p| {
+            p.payload_bytes.remove(&11);
+        },
+    ] {
+        let mut fact = packet_fact(&header);
+        if let FactKind::PacketMeta(p) = &mut fact.kind {
+            change(p);
+        }
+        assert!(notice(fact).is_empty());
+    }
 }
 
 fn packet_fact(payload: &[u8]) -> FactEnvelope {

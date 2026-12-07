@@ -1,6 +1,8 @@
 use super::http_status::{start_observer, until};
 use super::*;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, chown};
+#[path = "postgres_cancel.rs"]
+mod cancel;
 #[path = "postgres_deferred_notify.rs"]
 mod deferred_notify;
 #[path = "postgres_notify.rs"]
@@ -174,6 +176,7 @@ fn client() {
     match case.as_str() {
         "denied" => denied(port),
         "row_lock" => row_lock::client(port, &pw),
+        "cancel_timeout" | "cancel_requested" => cancel::client(port, &pw, &case),
         "notify" => notify::client(port, &pw),
         "integrity" => {
             let sql = r#"CREATE TEMP TABLE private_guard(id int PRIMARY KEY, parent int REFERENCES private_guard(id) DEFERRABLE INITIALLY IMMEDIATE, n int NOT NULL CHECK (n > 0));
@@ -258,6 +261,32 @@ fn check(case: &str, r: &Value) {
     let d = json!({"type":"data_row"});
     let after = "after_first_ready";
     let (outcome, events) = match case {
+        "cancel_timeout" | "cancel_requested" => (
+            "framed",
+            json!([
+                ready("I"),
+                ready("I"),
+                ready("I"),
+                ready("T"),
+                ready("T"),
+                ready("T"),
+                ready("T"),
+                err(after, "57014"),
+                ready("E"),
+                err(after, "25P02"),
+                ready("E"),
+                ready("T"),
+                ready("T"),
+                ready("I"),
+                d,
+                ready("I"),
+                ready("I"),
+                err(after, "other"),
+                ready("I"),
+                d,
+                ready("I")
+            ]),
+        ),
         "notify" => {
             let a = json!({"type":"notification_response"});
             (
@@ -396,6 +425,8 @@ fn production_cli_postgres() {
         "transaction",
         "integrity",
         "row_lock",
+        "cancel_timeout",
+        "cancel_requested",
         "notify",
         "notify_listener_commit",
         "notify_listener_rollback",
@@ -421,6 +452,9 @@ fn production_cli_postgres() {
             cmd.stdin(Stdio::piped());
         }
         let mut worker = Process(cmd.spawn().unwrap());
+        if case == "cancel_requested" {
+            cancel::request(port, password.trim(), &mut worker);
+        }
         if let Some(trial) = trial {
             deferred_notify::publish(port, password.trim(), &mut worker, trial);
         }
@@ -433,6 +467,22 @@ fn production_cli_postgres() {
         let status = wait(&mut capture, 10);
         detached(&scope);
         let r: Value = serde_json::from_slice(&fs::read(dst.join("report.json")).unwrap()).unwrap();
+        if matches!(case, "cancel_timeout" | "cancel_requested") {
+            let text = r.to_string();
+            for private in [
+                "private_cancel",
+                "57015",
+                "pg_sleep",
+                "statement timeout",
+                "user request",
+                password.trim(),
+            ] {
+                assert!(
+                    !text.contains(private),
+                    "private cancellation field in report"
+                );
+            }
+        }
         if case == "notify" || trial.is_some() {
             let text = r.to_string();
             for private in ["private_pg_", "old_1", "new_1", "new_2", "sentinel"] {

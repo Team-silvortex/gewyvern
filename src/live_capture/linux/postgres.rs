@@ -36,8 +36,8 @@ fn event(n: u32) -> Option<Value> {
         1 => json!({"type":"data_row"}),
         2..=4 => json!({"type":"ready","state":(["I","T","E"][(n-2) as usize])}),
         5 => json!({"type":"notification_response"}),
-        n if matches!(n >> 8, 1 | 2) => {
-            let code = match n & 0xff {
+        n if matches!(n >> 16, 1 | 2) => {
+            let code = match n & 0xffff {
                 0 => "other",
                 1 => "28P01",
                 2 => "22012",
@@ -47,9 +47,10 @@ fn event(n: u32) -> Option<Value> {
                 32 => "23505",
                 64 => "23514",
                 128 => "55P03",
+                256 => "57014",
                 _ => return None,
             };
-            json!({"type":"error_response","phase":if n >> 8 == 1 {"before_first_ready"} else {"after_first_ready"},
+            json!({"type":"error_response","phase":if n >> 16 == 1 {"before_first_ready"} else {"after_first_ready"},
             "sqlstate_bucket":code})
         }
         _ => return None,
@@ -103,9 +104,12 @@ mod tests {
             (32, "23505"),
             (64, "23514"),
             (128, "55P03"),
+            (256, "57014"),
         ] {
-            for (phase_bits, phase) in [(0x100, "before_first_ready"), (0x200, "after_first_ready")]
-            {
+            for (phase_bits, phase) in [
+                (1 << 16, "before_first_ready"),
+                (2 << 16, "after_first_ready"),
+            ] {
                 assert_eq!(
                     event(phase_bits | mask),
                     Some(json!({
@@ -114,7 +118,7 @@ mod tests {
                 );
             }
         }
-        for invalid in [0x203, 0x181, 0x308, 0x10220] {
+        for invalid in [0x100, 0x203, 0x2_0003, 0x1_0101, 0x3_0008, 0x1_0200] {
             assert!(event(invalid).is_none());
         }
     }
@@ -142,7 +146,7 @@ mod tests {
                 ..Default::default()
             },
         ] {
-            r.items[0] = 0x101;
+            r.items[0] = (1 << 16) | 1;
             r.count = r.count.max(1);
             let (v, incomplete) = render(7, r);
             assert!(incomplete);

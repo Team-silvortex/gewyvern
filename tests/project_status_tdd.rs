@@ -11160,6 +11160,8 @@ fn each_scoped_tcp_cli_owns_its_linux_peer_proof_separately_from_attach() {
         ("capture-memcached", "memcached_cli_linux_x86_64_20261127"),
         ("capture-mysql", "mysql_cli_linux_x86_64_20261127"),
         ("capture-mqtt", "mqtt_cli_linux_x86_64_20261127"),
+        ("capture-nats", "nats_cli_linux_x86_64_20261207"),
+        ("capture-dns-tcp", "dns_fallback_linux_x86_64_20261207"),
     ];
     assert_eq!(observers.contract.surfaces.len(), peers.len());
     for (command, fixture) in peers {

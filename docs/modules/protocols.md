@@ -5,9 +5,10 @@ package validation.
 
 ## Start
 
-1. [Protocol volume](../book/reference-protocol-volume.md)
-2. [Protocol surface](../book/reference-protocol-surface.md)
-3. [Family shelves](../book/reference-protocol-family-shelves.md)
+1. [Capability map: what the CLI and real peers actually demonstrated](../protocol-capability-map.md)
+2. [Protocol volume](../book/reference-protocol-volume.md)
+3. [Protocol surface](../book/reference-protocol-surface.md)
+4. [Family shelves](../book/reference-protocol-family-shelves.md)
 
 ## Build And Debug
 

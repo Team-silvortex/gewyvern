@@ -1,10 +1,10 @@
 use super::*;
 
-const KEY: &[u8] = b"private-timing-key";
+pub(super) const KEY: &[u8] = b"private-timing-key";
 
 pub(super) fn release(sock: &mut TcpStream, token: &str, dir: &Path) {
     tx::exchange(sock, &command(&[b"AUTH", token.as_bytes()]), b"+OK\r\n");
-    until(|| dir.join("ping-sent").is_file());
+    until(|| dir.join("release-ready").is_file());
     tx::exchange(sock, &command(&[b"RPUSH", KEY, b"value"]), b":1\r\n");
 }
 
@@ -31,7 +31,7 @@ pub(super) fn client(case: &str, sock: &mut TcpStream, dir: &Path) {
         "timing_overlap" => {
             sock.write_all(&command(&[b"BLPOP", KEY, b"4"])).unwrap();
             sock.write_all(&ping).unwrap();
-            fs::write(dir.join("ping-sent"), []).unwrap();
+            fs::write(dir.join("release-ready"), []).unwrap();
             let mut expected = command(&[KEY, b"value"]);
             expected.extend(b"+PONG\r\n");
             tx::exchange(sock, &[], &expected);
@@ -50,19 +50,24 @@ pub(super) fn client(case: &str, sock: &mut TcpStream, dir: &Path) {
     }
 }
 
+pub(super) fn check_samples<'a>(row: &'a Value, verbs: &[&str]) -> &'a [Value] {
+    assert_eq!(row["timing"]["status"], "measured", "{row}");
+    let samples = row["timing"]["samples"].as_array().unwrap();
+    assert_eq!(samples.len(), verbs.len());
+    for (i, verb) in verbs.iter().enumerate() {
+        assert_eq!(samples[i]["command"], *verb);
+        assert_eq!(samples[i]["reply_index"], i);
+        assert!(samples[i]["elapsed_ns"].as_u64().unwrap() > 0);
+    }
+    samples
+}
+
 pub(super) fn check(case: &str, row: &Value, dir: &Path) {
     let timing = &row["timing"];
     assert_eq!(row["outcome"], "framed");
     assert!(!row.to_string().contains("private-"));
     if case == "timing_serial" {
-        assert_eq!(timing["status"], "measured", "{row}");
-        let samples = timing["samples"].as_array().unwrap();
-        assert_eq!(samples.len(), 5);
-        for (i, command) in ["AUTH", "GET", "BLPOP", "BRPOP", "PING"].iter().enumerate() {
-            assert_eq!(samples[i]["command"], *command);
-            assert_eq!(samples[i]["reply_index"], i);
-            assert!(samples[i]["elapsed_ns"].as_u64().unwrap() > 0);
-        }
+        let samples = check_samples(row, &["AUTH", "GET", "BLPOP", "BRPOP", "PING"]);
         for (i, min, file) in [(2, 100_000_000, "short_ns"), (3, 700_000_000, "long_ns")] {
             let ns: u64 = fs::read_to_string(dir.join(file)).unwrap().parse().unwrap();
             let wait = samples[i]["elapsed_ns"].as_u64().unwrap();

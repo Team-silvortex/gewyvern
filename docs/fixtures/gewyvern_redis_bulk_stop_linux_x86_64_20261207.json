@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "base_revision": "e912eba8",
+  "release_artifact": false,
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "server": "Redis server v=8.0.5",
+  "raw_campaign": "redis-bulk-stop-P9ZX8zQL",
+  "test": "redis_resp::production_cli_redis_resp",
+  "binary_sha256": {
+    "cli": "7426fc2133b66a96b525dc386ae5edae35b5fe0a4a0acfe6f1029e6481dfb1b2",
+    "test": "6ae2170e016f9f7307837bc1df9363634477e7ec0eec4b2b99d8ea69dd432766"
+  },
+  "qualification": {
+    "runs": 3,
+    "cases_per_run": 25,
+    "focused_cases_per_run": 3
+  },
+  "oracle": "An out-of-scope client seeded a 1048576-byte binary value. The scoped reader set SO_RCVBUF before connecting, verified the bulk header and body prefix, then did not consume any data between the queue measurements at pause and after BPF detach. In the trailer-queued control MSG_PEEK independently verified the final two octets as CRLF. In all cases the client verified the entire value and trailer and both original sockets completed a subsequent PING. The finished report was byte-identical after those exchanges.",
+  "common": {
+    "sibling_sample_commands": [
+      "AUTH",
+      "PING"
+    ],
+    "capture_counters_all_zero": true,
+    "mid_body_cli_exit": 3,
+    "complete_cli_exit": 0
+  },
+  "cases": {
+    "timing_bulk_consumed": {
+      "body_read_before_stop": 1048576,
+      "receive_buffer_bytes": 16384,
+      "queued_at_pause": 0,
+      "queued_after_detach": 0,
+      "incomplete": false,
+      "reader_outcome": "framed",
+      "reader_payload_segments": 130,
+      "reader_timing": "measured",
+      "reader_replies": [
+        {
+          "type": "simple_string"
+        },
+        {
+          "bytes": 1048576,
+          "type": "bulk_string"
+        }
+      ],
+      "report_sha256": {
+        "first": "31c4b886618a06d9f44f7ff58ee46793781a8e966f8eb3c88c3440fca17dbe05",
+        "second": "899383c6fa6dcb2ec3532402c65fee64aff8a58d7497e7aa76c36b6045fad4a6",
+        "third": "fe469edccb16212e69200daf424cdfb27e0874ad788060dddeae9817c1e3fcae"
+      }
+    },
+    "timing_bulk_mid_body": {
+      "body_read_before_stop": 524288,
+      "receive_buffer_bytes": 16384,
+      "queued_at_pause": 7862,
+      "queued_after_detach": 7862,
+      "incomplete": true,
+      "reader_outcome": "partial_frame",
+      "reader_payload_segments": 67,
+      "reader_timing": "uncertain_stream",
+      "reader_replies": [],
+      "report_sha256": {
+        "first": "cb1ff5d503f1fb0ed0affc991140797605d1e9817128e4a847cf1591961cf891",
+        "second": "1dd769dceb4734e0f044da828c6876bb66ae7e63e9656021379981085d973f57",
+        "third": "c7d74c4851d57eb2c9e70fb6cf51ed2413aaf618b978a29abb0574c98477a583"
+      }
+    },
+    "timing_bulk_trailer_queued": {
+      "body_read_before_stop": 1048576,
+      "receive_buffer_bytes": 16384,
+      "queued_at_pause": 2,
+      "queued_after_detach": 2,
+      "incomplete": false,
+      "reader_outcome": "framed",
+      "reader_payload_segments": 130,
+      "reader_timing": "measured",
+      "reader_replies": [
+        {
+          "type": "simple_string"
+        },
+        {
+          "bytes": 1048576,
+          "type": "bulk_string"
+        }
+      ],
+      "report_sha256": {
+        "first": "e95735949c119b4ed5aaf0a0dcef37788ede2ffef344bffc84d2219a71b2ffd0",
+        "second": "b53b788e87d3babc94c88c29d2f9a7bfac963c8b0d531a0d1cd0665de4ca2b61",
+        "third": "a96bb9aa5eeb24c496179c4c1dcd4fd68cd0adb9a88a98dc4da831227929715c"
+      }
+    }
+  }
+}

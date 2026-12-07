@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "source_base_revision": "e912eba8",
+  "release_artifact": false,
+  "scope": "Single-host IPv4 loopback, one client in a child cgroup, concurrent formal CLI UDP (parent) and DNS/TCP (child). DNS truncation and TCP frames are independent observations. No automatic link across transports.",
+  "host": "7.0.0-44-generic x86_64",
+  "client": "DiG 9.20.24-1ubuntu0.5-Ubuntu",
+  "server": "CoreDNS-1.15.0",
+  "image": "coredns/coredns@sha256:0a9d8c8ddf34347eb59aad9a8784f0710de88d6d112726d11d271f9bc6daca26",
+  "raw_campaign": "dns-fallback-7GrBNkLu",
+  "test": "dns_fallback::production_cli_dns_fallback",
+  "cli_sha256": "e4ca63380b3bf286db4edcb5c6fd4761e1734b2676841cd1778ed10d77e50b2b",
+  "harness_sha256": "581481397b4757f2c7bc436f9f1f4dddc550bbdd36b55cc5fbd26a0e6b43585d",
+  "trials": 3,
+  "cases_per_trial": 3,
+  "pilots_excluded": [
+    "CoreDNS image could not start without its low-port file capability",
+    "Two formal CLIs on the same cgroup correctly refused concurrent ownership"
+  ],
+  "cases": {
+    "fallback": {
+      "udp_facts": 2,
+      "truncated_reply_notices": 1,
+      "client_retried": true,
+      "tcp_query_bytes": 37,
+      "tcp_response_bytes": 714,
+      "full_txt_answer": true
+    },
+    "tc-only": {
+      "udp_facts": 2,
+      "truncated_reply_notices": 1,
+      "client_retried": false,
+      "tcp_connections": 0,
+      "full_txt_answer": false
+    },
+    "direct": {
+      "udp_facts": 0,
+      "truncated_reply_notices": 0,
+      "client_retried": false,
+      "tcp_query_bytes": 37,
+      "tcp_response_bytes": 714,
+      "full_txt_answer": true
+    }
+  },
+  "checks": [
+    "Dig with EDNS disabled independently checked retry notice, reply flags and all three TXT strings.",
+    "The UDP notice referenced the actual ingress fact; TC-only and direct TCP were not represented as fallback.",
+    "Both TCP directions framed completely. The final message ID and exact DNS response size matched dig on each transport; no cross-transport ID equality required. No DNS name or TXT answer in the TCP report.",
+    "All TCP counters zero, UDP capture accounted and loss-free. Both scopes detached; test containers and cgroups absent at end."
+  ],
+  "report_sha256": {
+    "verified-1/direct/dig.txt": "5904ce0571f599c242860445c2ff8c52fe6841a98dd9e3fa034cd389a4004808",
+    "verified-1/direct/report.json": "e7758c917edd17e3271452055f7f6ad694766ad15c6571199346bee3d4d841a4",
+    "verified-1/direct/udp/export.json": "be4fd6b4aa4fffbc0e5e899c605bfaa96e70edd8400f14774803b8c06d0af06f",
+    "verified-1/fallback/dig.txt": "39554e5ef19de584bb5aabeb8ceefdbf4b22ed34adb219234ba21898cbb34684",
+    "verified-1/fallback/report.json": "370952d06df0c10ef37ceca19408e767b5629a3e682beb8da0bf2474c24a78ab",
+    "verified-1/fallback/udp/export.json": "ede6aa73fff89b814bd256d02ded3a9e9395ca4eb3add2c82e8f1f975a5c27d4",
+    "verified-1/tc-only/dig.txt": "32fd7622d317298f382f25613ce6abdd7b7d58fd4a6086367675fcd670516cde",
+    "verified-1/tc-only/report.json": "da6795b612e2e0b3b5fd014d4f08fa81c7d199ffaf459d38b3c33ab19ec42c8a",
+    "verified-1/tc-only/udp/export.json": "19a1e18b85ddc05d3aab8d8f6e449d0ad931a1ccb3522dea52ba4925d0dc0e7f",
+    "verified-2/direct/dig.txt": "c2ed607e6c981418e5f1fc9a0aa76ff3128f7d9dfc5b4ce7c512ec3451a7a662",
+    "verified-2/direct/report.json": "509dd765008258b611f06b7b02bebb2aec93a6ffb795fdf5e88da455158dcba0",
+    "verified-2/direct/udp/export.json": "b002da3742b9438888d4d964d5479bccbb2a2a0ff007b45ecac0fc6506083752",
+    "verified-2/fallback/dig.txt": "e693435f467d7f7c9bd1716f933f5ce33505e0c4c3c4ec0cf838b037442e8789",
+    "verified-2/fallback/report.json": "39bc63e40b1b1957d993afc8cac71b1a8f0970fcda12c7d7d6ddeb2a1b036b4e",
+    "verified-2/fallback/udp/export.json": "ba327799316eefce7e5be25bc541e68a3c73213530338a561fddc3d4809b65f5",
+    "verified-2/tc-only/dig.txt": "3b5aec38a593827276eefd0e2439e0eef3c94c4b96a67ab8810458c81a239a63",
+    "verified-2/tc-only/report.json": "ac9321f65f36dec2e95075509138b34b25e1fcdace3a03c2f3709a178eb16921",
+    "verified-2/tc-only/udp/export.json": "51a07cbd00fa3903b342f9d18f42a31ffd7d2725aba798a826ff19053c4fdc92",
+    "verified-3/direct/dig.txt": "dbf7949c82efc5307750fe432d5a2f8cd994436ec66e275fa374d14c365d4569",
+    "verified-3/direct/report.json": "c312bd689584b6a17486c11fd402c73d2fd0d2d8fc3fb63dc1573b1b9ce380ef",
+    "verified-3/direct/udp/export.json": "ea67e59ce35f49f5721c0ca31d6c45c8aedac064ad65df58a13f48ccd2fe65b0",
+    "verified-3/fallback/dig.txt": "a67b2c5d3a8073a436649f6b47950435013916b54cea5691dfdfb668e39effe6",
+    "verified-3/fallback/report.json": "cba122763b981bd7678e33e70d3f4defebb8ada1da93cf40857ae4b0ffae4467",
+    "verified-3/fallback/udp/export.json": "91d272ceaba7a03bf1dd57c6a548ac435504e930fb3e9bd43eda8b7619a006c0",
+    "verified-3/tc-only/dig.txt": "943268e0bb55ed65ab9e017ae268a9815a82d8f67c1c73e10c1ffa679da00285",
+    "verified-3/tc-only/report.json": "4af3a9340cf8556b5481c2d79a0e718eb06adcfb58d18458d34bc7560c25a266",
+    "verified-3/tc-only/udp/export.json": "9ad2239536eb76c664db35ce7ec4f79e14ad271fe245ea3708842053c0b1b861"
+  }
+}

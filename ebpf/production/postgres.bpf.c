@@ -5,8 +5,8 @@
 enum { TAG, LENGTH, SKIP, READY, ERROR_FIELDS, NOTIFY_PID, NOTIFY_CHANNEL, NOTIFY_PAYLOAD };
 enum { SEQUENCE = 1, MALFORMED, UNSUPPORTED, LIMIT, BUDGET, READ_FAILURE };
 enum { FIELD, OTHER_VALUE, CODE_VALUE };
-/* Low byte is an exact-match candidate bit, zero for an unlisted SQLSTATE. */
-enum { BEFORE_READY = 0x100, AFTER_READY = 0x200, ALL_CODES = 0xff };
+/* Error events: phase in the high half, one exact-match bit (or zero) in the low half. */
+enum { BEFORE_READY = 1U << 16, AFTER_READY = 2U << 16, ALL_CODES = (1U << 9) - 1 };
 struct pg_flow {
     __u64 busy, raced;
     __u32 origin, next, port, fault;
@@ -52,6 +52,7 @@ static __always_inline void pg_error_byte(struct pg_flow *r, __u8 ch) {
             if (ch != "23505"[i]) r->mask &= ~32U;
             if (ch != "23514"[i]) r->mask &= ~64U;
             if (ch != "55P03"[i]) r->mask &= ~128U;
+            if (ch != "57014"[i]) r->mask &= ~256U;
             r->pos = i + 1;
         } else r->fault = MALFORMED;
     }

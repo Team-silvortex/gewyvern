@@ -13,7 +13,11 @@ pub(super) enum Mode {
     Memcached,
     Mysql,
     Mqtt,
+    Nats,
+    DnsTcp,
 }
+pub(super) const DNS_TCP_HELP: &str = "gewyvern capture-dns-tcp --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--json]\n  Linux IPv4 loopback, plaintext single-question DNS/TCP frames per direction. ID, length, TC and header RCODE only; no names, answers or inferred UDP fallback. 24 frames/direction; exit 3 means incomplete.";
+pub(super) const NATS_HELP: &str = "gewyvern capture-nats --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--json]\n  Linux IPv4 loopback, plaintext core NATS server MSG deliveries. JSON: lengths only, no subjects, subscription IDs or payloads. No HMSG; 32 messages/socket; incomplete observations exit 3.";
 pub(super) const HTTP2_HELP: &str = "gewyvern capture-http2 --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--client-resets] [--push-settings | --stream-flow] [--json]\n  Linux IPv4 loopback, plaintext prior-knowledge HTTP/2. Server END_STREAM, RST_STREAM, PUSH_PROMISE and GOAWAY. WINDOW_UPDATE counts and credit increments are separate for connection and streams. DATA totals distinguish body bytes from padding overhead. --client-resets adds client resets, credit and DATA totals; --push-settings also correlates promises with acknowledged ENABLE_PUSH settings (16 client SETTINGS frames). --stream-flow traces bidirectional DATA and WINDOW_UPDATE by stream ID in wire order per direction (0 = connection credit); DATA end_stream is inline. It also reports SETTINGS_INITIAL_WINDOW_SIZE advertisements and their signed changes, not connection grants. No window balances, header fields or content. 24 events/direction; exit 3 means incomplete.";
 pub(super) const MQTT_HELP: &str = "gewyvern capture-mqtt --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--json]\n  Linux IPv4 loopback, plaintext MQTT 3.1.1 broker frames. JSON: session-present, QoS acknowledgements, packet IDs and publish lengths; no topics or payloads. 32 events/socket; exit 3 means incomplete.";
 pub(super) const MYSQL_HELP: &str = "gewyvern capture-mysql --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--json]\n  Linux IPv4 loopback, plaintext direct-auth classic MySQL: one-column text rows and legacy EOF. Reports error phase, number and SQLSTATE bucket; no SQL or values. 32 events per socket; exit 3 means incomplete.";
@@ -29,6 +33,8 @@ impl Mode {
             Self::Memcached => MC_HELP,
             Self::Mysql => MYSQL_HELP,
             Self::Mqtt => MQTT_HELP,
+            Self::Nats => NATS_HELP,
+            Self::DnsTcp => DNS_TCP_HELP,
         }
     }
 }
@@ -53,6 +59,8 @@ fn options(mode: Mode, args: &[String]) -> Result<(PathBuf, u16, u32, Detail), M
                 Mode::Memcached => "memcached_options_invalid",
                 Mode::Mysql => "mysql_options_invalid",
                 Mode::Mqtt => "mqtt_options_invalid",
+                Mode::Nats => "nats_options_invalid",
+                Mode::DnsTcp => "dns_tcp_options_invalid",
             },
             ErrorCategory::Input,
             mode.help(),
@@ -177,6 +185,16 @@ pub(super) fn run(mode: Mode, args: &[String]) -> Result<i32, MachineError> {
                 Mode::Http2 => {
                     gewyvern::live_capture::observe_http2(&opts.0, opts.1, opts.2, &stop, || {
                         eprintln!("capture-http2: ready")
+                    })
+                }
+                Mode::DnsTcp => {
+                    gewyvern::live_capture::observe_dns_tcp(&opts.0, opts.1, opts.2, &stop, || {
+                        eprintln!("capture-dns-tcp: ready")
+                    })
+                }
+                Mode::Nats => {
+                    gewyvern::live_capture::observe_nats(&opts.0, opts.1, opts.2, &stop, || {
+                        eprintln!("capture-nats: ready")
                     })
                 }
                 Mode::Mqtt => {

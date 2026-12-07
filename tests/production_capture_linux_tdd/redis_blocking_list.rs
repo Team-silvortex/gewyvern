@@ -72,7 +72,8 @@ impl End {
             b"+OK\r\n",
         );
         until(|| dir.join("wake-request").is_file());
-        until(|| listed_as_blocked(sock, self.verb()));
+        let identity = format!("name={NAME}");
+        until(|| listed_as_blocked(sock, self.verb(), &identity));
         exchange(sock, &command(&[b"RPUSH", TARGET, VALUE, b""]), b":2\r\n");
     }
 
@@ -98,7 +99,7 @@ impl End {
 }
 
 // Only the out-of-scope writer reads CLIENT LIST; no client records are retained.
-fn listed_as_blocked(sock: &mut TcpStream, verb: &str) -> bool {
+pub(super) fn listed_as_blocked(sock: &mut TcpStream, verb: &str, identity: &str) -> bool {
     sock.write_all(&command(&[b"CLIENT", b"LIST"])).unwrap();
     let mut r = BufReader::new(sock);
     let mut header = String::new();
@@ -117,7 +118,7 @@ fn listed_as_blocked(sock: &mut TcpStream, verb: &str) -> bool {
     assert_eq!(end, *b"\r\n");
     std::str::from_utf8(&body).unwrap().lines().any(|client| {
         let fields = || client.split_ascii_whitespace();
-        fields().any(|s| s.strip_prefix("name=") == Some(NAME))
+        fields().any(|s| s == identity)
             && fields().any(|s| s.strip_prefix("cmd=") == Some(verb))
             && fields().any(|s| s.strip_prefix("flags=").is_some_and(|f| f.contains('b')))
     })

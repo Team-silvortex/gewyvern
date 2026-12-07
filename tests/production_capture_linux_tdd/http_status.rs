@@ -163,6 +163,17 @@ pub(super) fn start_observer_with(
     port: u16,
     flags: &[&str],
 ) -> Process {
+    start_observer_for(command, dir, scope, port, flags, 30)
+}
+
+pub(super) fn start_observer_for(
+    command: &str,
+    dir: &Path,
+    scope: &Scope,
+    port: u16,
+    flags: &[&str],
+    seconds: u32,
+) -> Process {
     let log = dir.join("stderr");
     let mut capture = Process(
         Command::new(env!("CARGO_BIN_EXE_gewyvern"))
@@ -173,7 +184,7 @@ pub(super) fn start_observer_with(
                 "--capture-tcp-port",
                 &port.to_string(),
                 "--capture-seconds",
-                "30",
+                &seconds.to_string(),
                 "--json",
             ])
             .stderr(fs::File::create(&log).unwrap())

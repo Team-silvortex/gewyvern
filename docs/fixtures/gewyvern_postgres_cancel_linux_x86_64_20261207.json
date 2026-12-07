@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "base_revision": "e912eba8",
+  "release_artifact": false,
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "servers": [
+    "postgres (PostgreSQL) 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+    "postgres (PostgreSQL) 18.6 (Ubuntu 18.6-0ubuntu0.26.04.1)"
+  ],
+  "raw_campaign": "pg-cancel-y1af8JqP",
+  "test": "postgres::production_cli_postgres",
+  "qualification": {
+    "baseline_suites": {
+      "postgres16": 1
+    },
+    "updated_suites": {
+      "postgres16": 3,
+      "postgres18": 3
+    },
+    "cases_per_suite": 13,
+    "focused_reports": {
+      "baseline": 2,
+      "updated": 12
+    }
+  },
+  "binary_sha256": {
+    "baseline_cli": "1bc2284a4d45d40c496e57a17cf74c10f09f297c71a6d06315b433f312488724",
+    "updated_cli": "07eae0326cb467d5ed87a0bef15f3cd2bf1e627a4efa1808e421fdc7124ff307",
+    "updated_test": "b408c348812ae705619a932a6171dc9a5b25b084fbaed5d55602fcc84653bd49"
+  },
+  "oracle": "One isolated psql session per trial. A 100 ms SET LOCAL statement_timeout or an out-of-scope pg_cancel_backend call against the named test client in PgSleep interrupted the same statement. Verbose client stderr distinguished statement timeout from user request and both SQLSTATEs were 57014. Current transaction then rejected a query with 25P02. ROLLBACK TO restored the savepoint; COMMIT and a readback of 42 + 3 verified both writes. NOTICE with code 57014, row text containing 57014, and a different exception (57015) mentioning 57014 did not produce another 57014 error.",
+  "common": {
+    "cli_exit": 0,
+    "incomplete": false,
+    "zero_global_counters": true,
+    "connections": 1,
+    "framed_events": 21,
+    "updated_event_sequence": [
+      "I",
+      "I",
+      "I",
+      "T",
+      "T",
+      "T",
+      "T",
+      "after_first_ready:57014",
+      "E",
+      "after_first_ready:25P02",
+      "E",
+      "T",
+      "T",
+      "I",
+      "data_row",
+      "I",
+      "I",
+      "after_first_ready:other",
+      "I",
+      "data_row",
+      "I"
+    ],
+    "baseline_difference": "Only the first error bucket was other instead of 57014. The final other corresponds to the deliberately unlisted 57015."
+  },
+  "report_sha256": {
+    "baseline16/cancel_requested/report.json": "ee5779795adbfcd57805dcc9ee4a5ee81623ec84b20195a8ba2a08e9ce38d371",
+    "baseline16/cancel_timeout/report.json": "9385232fe06a56796e6499edbd8118be2179011d2439304fdc3245c9986c3f91",
+    "pg16-1/cancel_requested/report.json": "2b65db55a64d083d90ea71ef12323f73bd465bb36306e2826c1049fb6bfaa755",
+    "pg16-1/cancel_timeout/report.json": "bc325725adc8971c81193a38503338e81dec30ee2d6e1c72541dd22145e14061",
+    "pg16-2/cancel_requested/report.json": "65e95461ae26a603201f5b9f90abd75cd54923c40e776da283eb2e49501d13c5",
+    "pg16-2/cancel_timeout/report.json": "4d9761b6f264d5c69629d57aaac89483d03c6a35f377352a78827503d6bf88a6",
+    "pg16-3/cancel_requested/report.json": "28c7108ca93748678800d5ad7467a26d326fa01bce5122a292f4bfc67a2152bd",
+    "pg16-3/cancel_timeout/report.json": "b4e295160e9c22a0afaef193b6f14ae667b1a812ba8085ec2c041f2a2a019b7c",
+    "pg18-1/cancel_requested/report.json": "b7b7d9dcda0e2f8d0512c38a61692e699a300c3b4a48801cc22103ecba745bb1",
+    "pg18-1/cancel_timeout/report.json": "48193ae7dc0b2a0898de3c86eed1dfdaf088e0b7feedd6e5f5d3333a13baa316",
+    "pg18-2/cancel_requested/report.json": "912ee9fc917e7c558cd530b7c6cfb25355c5577cec59e3a95c088ba0f6c0f70c",
+    "pg18-2/cancel_timeout/report.json": "170fef3017d84b27480af41154c70f538bc060a87f82e2e99639b21f9992cf33",
+    "pg18-3/cancel_requested/report.json": "362726b4853b2c91fbfb7311b9ceb8c8aec308a203d7e8fb03640773bd250991",
+    "pg18-3/cancel_timeout/report.json": "6ce212527ef70cdc9b91949a21b6935846564698b3c33bb2a5de822f9f3eb395"
+  }
+}

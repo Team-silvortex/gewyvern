@@ -3,6 +3,8 @@
 #![cfg(target_os = "linux")]
 #[path = "production_capture_linux_tdd/boundaries.rs"]
 mod boundaries;
+#[path = "production_capture_linux_tdd/dns_fallback.rs"]
+mod dns_fallback;
 #[path = "production_capture_linux_tdd/http2.rs"]
 mod http2;
 #[path = "production_capture_linux_tdd/http2_transport.rs"]
@@ -17,6 +19,8 @@ mod memcached;
 mod mqtt;
 #[path = "production_capture_linux_tdd/mysql.rs"]
 mod mysql;
+#[path = "production_capture_linux_tdd/nats.rs"]
+mod nats;
 #[path = "production_capture_linux_tdd/network.rs"]
 mod network;
 #[path = "production_capture_linux_tdd/postgres.rs"]
@@ -232,6 +236,9 @@ fn detached(scope: &Scope) {
     );
 }
 fn start(scope: &Scope, peers: &Peers, directory: &Path, args: &[&str]) -> Process {
+    start_udp_port(scope, peers.port, directory, args)
+}
+fn start_udp_port(scope: &Scope, port: u16, directory: &Path, args: &[&str]) -> Process {
     fs::create_dir(directory).unwrap();
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     Process(
@@ -254,7 +261,7 @@ fn start(scope: &Scope, peers: &Peers, directory: &Path, args: &[&str]) -> Proce
             ])
             .arg(&scope.0)
             .args(["--capture-udp-port"])
-            .arg(peers.port.to_string())
+            .arg(port.to_string())
             .args(["--capture-status"])
             .arg(directory.join("status.json"))
             .args(["--out"])

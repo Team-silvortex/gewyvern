@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "base_revision": "e912eba8",
+  "release_artifact": false,
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "server": "Redis 8.0.5, isolated loopback instance, persistence disabled",
+  "raw_campaign": "redis-timing-isolation-eraQGT8X",
+  "test": "redis_resp::production_cli_redis_resp",
+  "binary_sha256": {
+    "cli": "a9fadc519ccda186a2a0eccf915bdf6bad18c03daabc7ee87b2ade932e7f51c2",
+    "test": "caedb4c13deacad53ee94dfd67788c51834cf68f28aef6fd54a500a9f12681bb"
+  },
+  "qualification": {"checked_runs":3,"cases_per_run":19,"focused_reports":9},
+  "oracle": "Three simultaneously open client sockets were matched by independently recorded local ports, with three distinct nonzero capture cookies. The blocking socket waited for an out-of-scope writer until the pipeline and reader completed. Clients checked exact RESP2 reply bytes. Where measurable, the three serial reader intervals together fit inside the BLPOP interval, which fit inside the client's monotonic write/read interval.",
+  "cases": {
+    "timing_isolated_pipeline": "Exit 0. Three frames on each socket. Only the coalesced two-PING pipeline withheld timing (request_not_isolated).",
+    "timing_isolated_limit": "Exit 3. AUTH plus 32 pipelined PING replies exceeded the 32-reply limit only on that socket; limit_reached, empty replies and no samples. Other sockets retained six replies and six samples.",
+    "timing_unanchored_loss": "Exit 3. After three anchored sockets completed, a fourth socket opened before capture exchanged PING/NOAUTH. Two unanchored payload packets, no fourth row, all nine anchored replies retained, zero timing samples (capture_loss)."
+  },
+  "reports": [
+    {"report":"checked-1/timing_isolated_limit/report.json","sha256":"0a4e909beb8146e3f7276a698cd62e5620312c6d0fca3672ed9c09dd4355e57a","measured_sockets":2,"retained_replies":6,"unanchored_payload_packets":0,"reader_sum_ns":74361,"blpop_ns":2768829,"client_wait_ns":2783189},
+    {"report":"checked-1/timing_isolated_pipeline/report.json","sha256":"c667089c079458fb065b77dd396e43928d3792b4a91103df477b59eed9293c7d","measured_sockets":2,"retained_replies":9,"unanchored_payload_packets":0,"reader_sum_ns":68117,"blpop_ns":1076045,"client_wait_ns":1096158},
+    {"report":"checked-2/timing_isolated_limit/report.json","sha256":"ae9619b813555c7f1bb6be366f240ebca70884865bea41c0366832bd45ef204f","measured_sockets":2,"retained_replies":6,"unanchored_payload_packets":0,"reader_sum_ns":72437,"blpop_ns":5158044,"client_wait_ns":5200155},
+    {"report":"checked-2/timing_isolated_pipeline/report.json","sha256":"076b5ca574048f434c541432adfc68022b3c1d4b5948385ab8d4b559c33a6d29","measured_sockets":2,"retained_replies":9,"unanchored_payload_packets":0,"reader_sum_ns":89132,"blpop_ns":645491,"client_wait_ns":661716},
+    {"report":"checked-3/timing_isolated_limit/report.json","sha256":"24df1cbe2910a547fa2057dffa20cbb007d755111cd0583aa4e22e4599deecac","measured_sockets":2,"retained_replies":6,"unanchored_payload_packets":0,"reader_sum_ns":83551,"blpop_ns":4657317,"client_wait_ns":4685639},
+    {"report":"checked-3/timing_isolated_pipeline/report.json","sha256":"c06a9112f1bace44554f685146eba7ac730a3f791e01d5749974ba171ea92cc8","measured_sockets":2,"retained_replies":9,"unanchored_payload_packets":0,"reader_sum_ns":77067,"blpop_ns":649379,"client_wait_ns":669223},
+    {"report":"checked-1/timing_unanchored_loss/report.json","sha256":"04c520a1b49e597c75e449ea798b3260d333f100691fcbee77669bb9ef5d9d2b","measured_sockets":0,"retained_replies":9,"unanchored_payload_packets":2},
+    {"report":"checked-2/timing_unanchored_loss/report.json","sha256":"a6851f93909bc43a4dcaa1acf84085b5fd05a71fa422e99985405b3e5cd230e3","measured_sockets":0,"retained_replies":9,"unanchored_payload_packets":2},
+    {"report":"checked-3/timing_unanchored_loss/report.json","sha256":"532331208ae25f30bd0f7ad6888feb3b4d3275c0d5365e0eb1f737b1315a0720","measured_sockets":0,"retained_replies":9,"unanchored_payload_packets":2}
+  ]
+}

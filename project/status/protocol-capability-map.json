@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "baseline": "2.7.8",
+  "review_at": "2.10.0",
+  "registry_entries": 361,
+  "records": [
+    {
+      "families": ["http"],
+      "route": "scoped_tcp",
+      "surface": "capture-http-status",
+      "observed": "First HTTP/1.1 response status prefix on a new socket.",
+      "limit": "Not complete HTTP transactions or later keep-alive responses.",
+      "evidence": ["docs/fixtures/gewyvern_http_status_cli_linux_x86_64_20261127.json"]
+    },
+    {
+      "families": ["http"],
+      "route": "scoped_tcp",
+      "surface": "capture-http2",
+      "observed": "Plaintext HTTP/2 frames and opt-in stream/connection window observations.",
+      "limit": "Prior knowledge only; no TLS or HPACK decoding.",
+      "evidence": ["docs/fixtures/gewyvern_http2_linux_x86_64_20261203.json", "docs/fixtures/gewyvern_http2_connection_window_linux_x86_64_20261203.json"]
+    },
+    {
+      "families": ["redis"],
+      "route": "scoped_tcp",
+      "surface": "capture-redis-resp",
+      "observed": "RESP2 pipelined replies, including binary bulk versus error replies.",
+      "limit": "Not RESP3 or request attribution.",
+      "evidence": ["docs/fixtures/gewyvern_redis_resp_cli_linux_x86_64_20261127.json"]
+    },
+    {
+      "families": ["postgres"],
+      "route": "scoped_tcp",
+      "surface": "capture-postgres",
+      "observed": "PostgreSQL v3 backend replies, including cancellation SQLSTATE 57014.",
+      "limit": "No SQL text or request correlation.",
+      "evidence": ["docs/fixtures/gewyvern_postgres_cli_linux_x86_64_20261127.json", "docs/fixtures/gewyvern_postgres_cancel_linux_x86_64_20261207.json"]
+    },
+    {
+      "families": ["memcached"],
+      "route": "scoped_tcp",
+      "surface": "capture-memcached",
+      "observed": "Binary replies and quiet mutation failures.",
+      "limit": "No ASCII protocol; an absent quiet success is not an observed operation.",
+      "evidence": ["docs/fixtures/gewyvern_memcached_cli_linux_x86_64_20261127.json", "docs/fixtures/gewyvern_memcached_quiet_mutations_linux_x86_64_20261202.json"]
+    },
+    {
+      "families": ["mysql"],
+      "route": "scoped_tcp",
+      "surface": "capture-mysql",
+      "observed": "Classic plaintext greeting, error and bounded single-column text result replies.",
+      "limit": "Not arbitrary result sets, compression or encrypted sessions.",
+      "evidence": ["docs/fixtures/gewyvern_mysql_cli_linux_x86_64_20261127.json"]
+    },
+    {
+      "families": ["mqtt"],
+      "route": "scoped_tcp",
+      "surface": "capture-mqtt",
+      "observed": "MQTT 3.1.1 session and QoS acknowledgement events.",
+      "limit": "Not MQTT 5 or broker-side persistence inspection.",
+      "evidence": ["docs/fixtures/gewyvern_mqtt_cli_linux_x86_64_20261127.json"]
+    },
+    {
+      "families": ["dns"],
+      "route": "product_udp",
+      "surface": "--capture-udp-port",
+      "observed": "Small DNS A exchanges over direct IPv4 and IPv6 UDP; port-53 truncated-response notice checked independently from the TCP retry on IPv4.",
+      "limit": "Bounded packet observations; TC alone does not prove a retry or match a TCP transaction.",
+      "evidence": ["docs/fixtures/gewyvern_product_dns_linux_x86_64_20261113.json", "docs/fixtures/gewyvern_dns_fallback_linux_x86_64_20261207.json"]
+    },
+    {
+      "families": ["dns"],
+      "route": "scoped_tcp",
+      "surface": "capture-dns-tcp",
+      "observed": "Automatic retry versus direct TCP and TC-only controls. Pipelined queries on a reused socket preserve per-direction order even when complete replies arrive reversed.",
+      "limit": "New IPv4 loopback sockets, standard single-question messages. A partial final frame suppresses that direction's entire list. No answer decoding or automatic request/reply or UDP/TCP correlation.",
+      "evidence": ["docs/fixtures/gewyvern_dns_fallback_linux_x86_64_20261207.json", "docs/fixtures/gewyvern_dns_reuse_linux_x86_64_20261207.json"]
+    },
+    {
+      "families": ["ntp", "snmp", "stun"],
+      "route": "product_udp",
+      "surface": "--capture-udp-port",
+      "observed": "Small direct IPv4 datagrams checked against independent NTP, SNMP and STUN clients.",
+      "limit": "Not IPv6 proof for these families; no NTS, SNMPv3 or TURN/ICE claim.",
+      "evidence": ["docs/fixtures/gewyvern_product_management_udp_linux_x86_64_20261113.json"]
+    },
+    {
+      "families": ["ftp", "ldap"],
+      "route": "validation_peer",
+      "surface": null,
+      "observed": "Plaintext FTP and LDAP authentication exchanges with real peers.",
+      "limit": "Validation collector, not a shipped authentication observer.",
+      "evidence": ["docs/fixtures/gewyvern_auth_breadth_linux_x86_64_20261113.json"]
+    },
+    {
+      "families": ["nats"],
+      "route": "scoped_tcp",
+      "surface": "capture-nats",
+      "observed": "Core NATS MSG deliveries, including empty and binary bodies; complete lengths only.",
+      "limit": "New plaintext IPv4 loopback subscriber sockets only; no HMSG, TLS or delivery acknowledgement.",
+      "evidence": ["docs/fixtures/gewyvern_nats_cli_linux_x86_64_20261207.json"]
+    },
+    {
+      "families": ["smtp"],
+      "route": "validation_peer",
+      "surface": null,
+      "observed": "Real SMTP commands and message boundaries.",
+      "limit": "Validation collector, not a shipped SMTP observer.",
+      "evidence": ["docs/fixtures/gewyvern_smtp_linux_x86_64_20261113.json"]
+    },
+    {
+      "families": ["pop3"],
+      "route": "validation_peer",
+      "surface": null,
+      "observed": "Real POP3 mailbox retrieval and reset.",
+      "limit": "Validation collector, not a shipped POP3 observer.",
+      "evidence": ["docs/fixtures/gewyvern_pop3_linux_x86_64_20261113.json"]
+    },
+    {
+      "families": ["rtsp"],
+      "route": "validation_peer",
+      "surface": null,
+      "observed": "Real RTSP control exchanges and session recovery.",
+      "limit": "Validation collector, not a shipped RTSP observer.",
+      "evidence": ["docs/fixtures/gewyvern_rtsp_linux_x86_64_20261113.json"]
+    },
+    {
+      "families": ["tls"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared TLS ClientHello and Alert inputs produce their respective IR; nonmatching records do not.",
+      "limit": "Does not establish live handshake detection or decryption.",
+      "evidence": ["tests/protocol_runtime_cases/transport_web_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["quic"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared QUIC Retry and Close inputs produce the corresponding IR; control inputs do not.",
+      "limit": "Not a live QUIC connection observer or proof of HTTP/3 decoding.",
+      "evidence": ["tests/protocol_runtime_cases/quic_http3_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["ssh"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared SSH channel and authentication inputs distinguish denial from success in IR.",
+      "limit": "Does not expose channel or authentication outcomes from encrypted SSH traffic.",
+      "evidence": ["tests/protocol_runtime_cases/identity_access_protocol_runtime_ir_tdd.rs"]
+    }
+  ],
+  "needs_audit": [
+    "amqp", "arp", "bgp", "cassandra", "coap", "consul",
+    "dhcp", "dhcpv6", "elasticsearch", "etcd", "geneve", "graphql",
+    "gre", "grpc", "gtpu", "http3", "https", "hy2",
+    "icmp", "icmpv6", "imap", "ipsec", "jaeger", "kafka",
+    "kerberos", "l2tp", "llmnr", "loki", "mdns", "mongodb",
+    "mssql", "nbns", "ndp", "ospf", "otlp", "pptp",
+    "prometheus", "radius", "rdp", "rip", "s3", "sip",
+    "smb", "socks5", "ssdp", "syslog", "tftp", "vxlan",
+    "websocket", "wireguard", "zookeeper"
+  ]
+}

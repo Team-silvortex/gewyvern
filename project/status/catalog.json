@@ -200,7 +200,7 @@
       {
         "id": "scoped-tcp-observers",
         "label": "Scoped TCP Observers",
-        "summary": "Formal CLI observers for seven bounded plaintext TCP protocol surfaces on Linux IPv4 loopback."
+        "summary": "Formal CLI observers for bounded plaintext TCP protocol surfaces on Linux IPv4 loopback."
       },
       {
         "id": "udp-publication-recovery",
@@ -1203,7 +1203,7 @@
         { "kind": "test", "path": "tests/packaging_compat_tdd.rs", "state": "present" },
         { "kind": "documentation", "path": "docs/remote-docker.md", "state": "present" }
       ],
-      "next_gate": "Preserve owned-resource cleanup, explicit loss accounting and recovery under bounded Linux pressure. Keep installed helpers independent of mutable build workspaces and verify both sudo implementations without broadening command authority. The hour-scale audited soak has identical report-free clean Rust counters across three twenty-minute phases. No-traffic cache controls and a separate fifteen-minute cache-disabled capture support allocator retention, with flat warmed nonfree estimates; they do not certify every C allocation or ordinary-build performance. The formal CLI and --serve explicitly attach a product-owned cgroup IPv4/direct-IPv6 UDP collector, with bounded independent windows, runtime API exports, exact final kernel/user loss reconciliation and unpinned-link detachment/restart checks. The installed TLS service accepts an opt-in immutable capture plan, isolates runtime state, attaches before opening TLS and binds readiness to the selected live scope/port. Real host systemd now executes unchanged generated units and verifies SIGKILL automatic restart, TLS/output/cgroup repair, bounded persistent failure with operator reset, and accounted-loss stop. This uses test-profile installations and temporary /run units, not native activation or boot enablement. LinuxProbeLoader remains only an availability probe. The separate scoped-tcp-observers cell owns the seven bounded TCP CLI contracts and their peer evidence. General TCP/extensions capture, cross-batch transaction continuity, Leserpent UI/remote-plan selection, native service activation and reboot/host-crash recovery, least-privilege deployment, precompiled BPF packaging, longer-duration production RSS and independent physical-host/kernel breadth remain open."
+      "next_gate": "Preserve owned-resource cleanup, explicit loss accounting and recovery under bounded Linux pressure. Keep installed helpers independent of mutable build workspaces and verify both sudo implementations without broadening command authority. The hour-scale audited soak has identical report-free clean Rust counters across three twenty-minute phases. No-traffic cache controls and a separate fifteen-minute cache-disabled capture support allocator retention, with flat warmed nonfree estimates; they do not certify every C allocation or ordinary-build performance. The formal CLI and --serve explicitly attach a product-owned cgroup IPv4/direct-IPv6 UDP collector, with bounded independent windows, runtime API exports, exact final kernel/user loss reconciliation and unpinned-link detachment/restart checks. The installed TLS service accepts an opt-in immutable capture plan, isolates runtime state, attaches before opening TLS and binds readiness to the selected live scope/port. Real host systemd now executes unchanged generated units and verifies SIGKILL automatic restart, TLS/output/cgroup repair, bounded persistent failure with operator reset, and accounted-loss stop. This uses test-profile installations and temporary /run units, not native activation or boot enablement. LinuxProbeLoader remains only an availability probe. The separate scoped-tcp-observers cell owns the bounded TCP CLI contracts and their peer evidence. General TCP/extensions capture, cross-batch transaction continuity, Leserpent UI/remote-plan selection, native service activation and reboot/host-crash recovery, least-privilege deployment, precompiled BPF packaging, longer-duration production RSS and independent physical-host/kernel breadth remain open."
     },
     {
       "id": "gewyvern-core/linux-ebpf/scoped-tcp-observers",
@@ -1222,7 +1222,7 @@
         "stability": "evolving",
         "surfaces": [
           "capture-http-status", "capture-http2", "capture-redis-resp",
-          "capture-postgres", "capture-memcached", "capture-mysql", "capture-mqtt"
+          "capture-postgres", "capture-memcached", "capture-mysql", "capture-mqtt", "capture-nats", "capture-dns-tcp"
         ]
       },
       "depends_on": ["gewyvern-core/linux-ebpf/linux-attach"],
@@ -1230,6 +1230,18 @@
       "consumers": ["operators"],
       "evidence": [
         { "kind": "source", "path": "src/main/http_status_cli.rs", "state": "present" },
+        { "kind": "source", "path": "ebpf/production/nats.bpf.c", "state": "present" },
+        { "kind": "source", "path": "ebpf/production/dns_tcp.bpf.c", "state": "present" },
+        { "kind": "source", "path": "src/live_capture/linux/dns_tcp.rs", "state": "present" },
+        { "kind": "test", "path": "tests/production_capture_linux_tdd/dns_fallback.rs", "state": "present" },
+        { "kind": "test", "path": "docs/fixtures/gewyvern_dns_fallback_linux_x86_64_20261207.json", "state": "present" },
+        { "kind": "test", "path": "tests/production_capture_linux_tdd/dns_reuse.rs", "state": "present" },
+        { "kind": "test", "path": "docs/fixtures/gewyvern_dns_reuse_linux_x86_64_20261207.json", "state": "present" },
+        { "kind": "documentation", "path": "docs/live-dns-tcp.md", "state": "present" },
+        { "kind": "source", "path": "src/live_capture/linux/nats.rs", "state": "present" },
+        { "kind": "test", "path": "tests/production_capture_linux_tdd/nats.rs", "state": "present" },
+        { "kind": "test", "path": "docs/fixtures/gewyvern_nats_cli_linux_x86_64_20261207.json", "state": "present" },
+        { "kind": "documentation", "path": "docs/live-nats.md", "state": "present" },
         { "kind": "test", "path": "tests/production_capture_linux_tdd/tcp_campaign.rs", "state": "present" },
         { "kind": "source", "path": "ebpf/production/http_status.bpf.c", "state": "present" },
         { "kind": "source", "path": "src/live_capture/linux/http_status.rs", "state": "present" },
@@ -1297,6 +1309,14 @@
         { "kind": "source", "path": "src/live_capture/linux/redis_resp/timing.rs", "state": "present" },
         { "kind": "source", "path": "ebpf/production/redis_request_timing.inc.c", "state": "present" },
         { "kind": "test", "path": "tests/production_capture_linux_tdd/redis_timing.rs", "state": "present" },
+        { "kind": "test", "path": "tests/production_capture_linux_tdd/redis_timing_isolation.rs", "state": "present" },
+        { "kind": "test", "path": "tests/production_capture_linux_tdd/redis_timing_stop.rs", "state": "present" },
+        { "kind": "test", "path": "tests/production_capture_linux_tdd/redis_bulk_stop.rs", "state": "present" },
+        { "kind": "test", "path": "tests/production_capture_linux_tdd/redis_terminator.rs", "state": "present" },
+        { "kind": "test", "path": "docs/fixtures/gewyvern_redis_terminator_linux_x86_64_20261207.json", "state": "present" },
+        { "kind": "test", "path": "docs/fixtures/gewyvern_redis_bulk_stop_linux_x86_64_20261207.json", "state": "present" },
+        { "kind": "test", "path": "docs/fixtures/gewyvern_redis_pending_stop_linux_x86_64_20261207.json", "state": "present" },
+        { "kind": "test", "path": "docs/fixtures/gewyvern_redis_timing_isolation_linux_x86_64_20261207.json", "state": "present" },
         { "kind": "test", "path": "docs/fixtures/gewyvern_redis_request_timing_linux_x86_64_20261207.json", "state": "present" },
         { "kind": "test", "path": "tests/production_capture_linux_tdd/redis_resp.rs", "state": "present" },
         { "kind": "test", "path": "tests/production_capture_linux_tdd/redis_transactions.rs", "state": "present" },
@@ -1312,6 +1332,8 @@
         { "kind": "source", "path": "src/live_capture/linux/postgres.rs", "state": "present" },
         { "kind": "test", "path": "tests/production_capture_linux_tdd/postgres.rs", "state": "present" },
         { "kind": "test", "path": "tests/production_capture_linux_tdd/postgres_row_lock.rs", "state": "present" },
+        { "kind": "test", "path": "tests/production_capture_linux_tdd/postgres_cancel.rs", "state": "present" },
+        { "kind": "test", "path": "docs/fixtures/gewyvern_postgres_cancel_linux_x86_64_20261207.json", "state": "present" },
         { "kind": "test", "path": "tests/production_capture_linux_tdd/postgres_notify.rs", "state": "present" },
         { "kind": "test", "path": "tests/production_capture_linux_tdd/postgres_deferred_notify.rs", "state": "present" },
         { "kind": "test", "path": "docs/fixtures/gewyvern_postgres_deferred_notify_linux_x86_64_20261207.json", "state": "present" },
@@ -1365,7 +1387,7 @@
         { "kind": "test", "path": "docs/fixtures/gewyvern_memcached_stat_linux_x86_64_20261202.json", "state": "present" },
         { "kind": "test", "path": "docs/fixtures/gewyvern_memcached_quit_linux_x86_64_20261203.json", "state": "present" }
       ],
-      "next_gate": "Repeat the seven bounded CLI-to-peer checks on an independent Linux host with a different kernel; retain CLI identity, kernel, peer outcome and report for each. Single-host plaintext IPv4 loopback proof does not qualify general TCP reassembly, TLS, IPv6 TCP or installed-service capture."
+      "next_gate": "Repeat the bounded CLI-to-peer checks on an independent Linux host with a different kernel; retain CLI identity, kernel, peer outcome and report for each. Single-host plaintext IPv4 loopback proof does not qualify general TCP reassembly, TLS, IPv6 TCP or installed-service capture."
     },
     {
       "id": "gewyvern-core/linux-ebpf/udp-publication-recovery",
@@ -1789,6 +1811,9 @@
       "consumers": ["gewyvern-runtime", "gewyc", "external-package-authors"],
       "evidence": [
         { "kind": "source", "path": "protocols", "state": "present" },
+        { "kind": "source", "path": "project/status/protocol-capability-map.json", "state": "present" },
+        { "kind": "documentation", "path": "docs/protocol-capability-map.md", "state": "present" },
+        { "kind": "test", "path": "tests/project_status_inventory/protocol_capability_map.rs", "state": "present" },
         { "kind": "source", "path": "src/protocol_profiles.rs", "state": "present" },
         { "kind": "source", "path": "src/protocol_profiles/registry.rs", "state": "present" },
         { "kind": "test", "path": "tests/protocol_registry_tdd.rs", "state": "present" },

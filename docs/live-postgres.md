@@ -29,6 +29,7 @@ cause. Only the five bytes of the ErrorResponse `C` field select the bucket:
 | `23505` | Unique constraint violation |
 | `23514` | CHECK constraint violation |
 | `55P03` | Lock not available (including a conflicting `NOWAIT` or an expired `lock_timeout`) |
+| `57014` | Query canceled (including a statement timeout or an explicit cancellation) |
 | `other` | Any other well-formed SQLSTATE, including other class 23 codes |
 
 These are server-reported codes, not inferred causes. In particular, a
@@ -37,6 +38,9 @@ the observer cannot identify the statement, table, constraint or value.
 Likewise, `55P03` cannot identify the lock holder or distinguish a no-wait
 request from a wait that timed out. Use the client to make that distinction;
 older collector builds reported this code as `other`.
+Similarly, `57014` alone cannot distinguish a statement timeout from an
+explicit cancel, or identify who requested it. Older reports may bucket it as
+`other`; that bucket cannot be reclassified from the report alone.
 Notices, row values and human-readable error text are not searched. See the
 [SQLSTATE reference](https://www.postgresql.org/docs/16/errcodes-appendix.html),
 PostgreSQL's
@@ -81,6 +85,16 @@ Between failures the client recovered with `ROLLBACK TO`; after the second
 failure it locked another row and committed on the original connection.
 A NOTICE carrying `55P03` and a row containing code-like text added no errors.
 This case runs as part of the same test, using a separate, unobserved lock holder.
+
+The [query cancellation trials](fixtures/gewyvern_postgres_cancel_linux_x86_64_20261207.json)
+compare a session-local statement timeout with an explicit cancel sent by a
+separate connection after the target entered its sleep. In both cases the
+observer should see `57014` and failed transaction state `E`, then `25P02`
+when the client tries another query. Rolling back to the savepoint restores
+state `T`; committing restores `I`. The client checks the distinct server
+messages and reads back writes from both sides of the savepoint on the same
+connection. A NOTICE and a row mentioning `57014` must not emit an error; a
+different SQLSTATE carrying `57014` in its message must remain `other`.
 
 The [notification trials](fixtures/gewyvern_postgres_notify_linux_x86_64_20261207.json)
 use one real psql session that listens on its own channel. Both versions

@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "base_revision": "e912eba8",
+  "release_artifact": false,
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "server": "Redis server v=8.0.5",
+  "raw_campaign": "redis-terminator-ZQNjXjLU",
+  "test": "redis_resp::production_cli_redis_resp",
+  "binary_sha256": {
+    "cli": "2cb5382bd95faad54325bfdaba22d43ea6952c7bc59d3c2890a2d173d8a074e7",
+    "test": "8f61e2d95cb6fd04f4013de8993d5cc39c8338ea44d8666eeebfa839c9aaebb3"
+  },
+  "qualification": {
+    "runs": 3,
+    "cases_per_run": 27,
+    "focused_reports": 6,
+    "sockets_per_focused_report": 3
+  },
+  "scope": "Production CLI on the downstream loopback leg of a test-only relay. Fixed client GET/PING requests and their live, byte-verified Redis replies were forwarded unchanged; Redis backend authentication was outside the observed cgroup. This tests framing, not natural direct-Redis packetization or server latency.",
+  "oracle": "The relay consumed the whole Redis reply before pacing delivery. Only after client acknowledgement of header and body did it release CR; only after separate CR acknowledgement could it release LF. At SIGTERM the three sockets had seen 0, 1 and 2 trailer octets, with a subsequent confirmed PONG on the completed socket. Withheld suffixes were released only after CLI exit and verified BPF detach. All three original connections finished a further PING/PONG exchange without changing the report.",
+  "common": {
+    "cli_exit": 3,
+    "incomplete": true,
+    "global_capture_counters_zero": true,
+    "cuts": [
+      {
+        "trailer_octets": 0,
+        "outcome": "partial_frame",
+        "replies": [],
+        "unavailable": "uncertain_stream"
+      },
+      {
+        "trailer_octets": 1,
+        "outcome": "partial_frame",
+        "replies": [],
+        "unavailable": "uncertain_stream"
+      },
+      {
+        "trailer_octets": 2,
+        "outcome": "framed",
+        "reply_types": [
+          "bulk_string",
+          "simple_string"
+        ],
+        "measured_commands": [
+          "GET",
+          "PING"
+        ]
+      }
+    ]
+  },
+  "cases": {
+    "timing_terminator_binary": {
+      "body_octets": 40,
+      "report_sha256": {
+        "first": "fe10ab8f58da6df46e47f619015bd1a91c49610eec2eedf17b451f3212a6925a",
+        "second": "37d494a38df26c98375825e9a3688b5fc406d1564b5f9293f47706ad0414866b",
+        "third": "288d1bdbcde42c15b7c9e6aaad55603c61e0dbfe2950e864fcca823750969bf6"
+      }
+    },
+    "timing_terminator_empty": {
+      "body_octets": 0,
+      "report_sha256": {
+        "first": "f260f6dc0e5ea7b22e598b3528794fe0e6e340af17f4bfbd97a60c638a7cbf6a",
+        "second": "1f81f8281c49a73a676624f3955590c937ba7fc965fa844f6f3d8be0f831e24c",
+        "third": "0bfc9e74d32c0b82f6e700dc5649b07637807f11a6842627c49d90434ffa59e2"
+      }
+    }
+  }
+}

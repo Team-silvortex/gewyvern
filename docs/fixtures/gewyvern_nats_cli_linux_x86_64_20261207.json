@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "source_base_revision": "e912eba8",
+  "release_artifact": false,
+  "host": "7.0.0-44-generic x86_64",
+  "broker": "nats-server: v2.15.3",
+  "image": "nats@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a",
+  "scope": "Formal CLI, new plaintext IPv4 loopback client sockets on one Linux host. The broker ran in an offline network namespace. No generic NATS, TLS, HMSG, service or second-host qualification.",
+  "raw_campaign": "nats-msg-sYwR4nTz",
+  "test": "nats::production_cli_nats",
+  "cli_sha256": "6b481d2ae1542d92fa61e0a2a660ef97efb4dec731608de7beafc89aacc895cb",
+  "test_binary_sha256": "20bbb23bdc254cbe67a6f7833107b3ce5d156efc2120c6b6d46c828e0d4e62a4",
+  "qualification": "Three fresh isolated broker runs (run-2 through run-4); the initial six-case pilot is excluded.",
+  "cases_per_trial": 9,
+  "checks": {
+    "broker": "Independent subscriber checked subject, alphanumeric SID, optional reply, exact binary bytes, zero-length delivery and final PONG. Repeated outside the cgroup: exactly one connection reported.",
+    "expected_broker_events": [
+      {
+        "payload_bytes": 25,
+        "type": "message"
+      },
+      {
+        "payload_bytes": 0,
+        "type": "message"
+      }
+    ],
+    "split": "Acknowledged writes split INFO, MSG headers, binary body and final CRLF; lengths 5 and 0. Control lines and an asynchronous INFO did not create message events.",
+    "partial_frame": [
+      "partial-body",
+      "partial-lf",
+      "partial-after-valid"
+    ],
+    "malformed_frame": [
+      "bad-tail",
+      "bad-size"
+    ],
+    "limit_reached": [
+      "limit"
+    ],
+    "unsupported_type": [
+      "headers"
+    ],
+    "exit": "All framed cases exited 0; incomplete cases exited 3 with no events on the affected connection. All capture counters zero.",
+    "privacy": "Event objects matched an exact two-field allowlist. No test subject, reply subject, subscription ID, message content, error marker or INFO server ID in JSON.",
+    "cleanup": "Owned NATS containers and test cgroups absent after the runs."
+  },
+  "report_sha256": {
+    "run-2/bad-size/report.json": "798bdb45a7fc840941a2723560b1e904c50bb7472c38c0843ab8249d056e1c29",
+    "run-2/bad-tail/report.json": "01b296efc58d125df2dd65ae88f5e4aa9654f59236a0ec401a86d5dcd029b028",
+    "run-2/broker/report.json": "7f8a69eba1786f29e7292b95aa01d088ce348c84c7361f0f38e716fe2f843d11",
+    "run-2/headers/report.json": "61b589663ee173b6a9bd88c873fd4ae20f89137eef7ae316d6a6c8693b929a1d",
+    "run-2/limit/report.json": "8636a905bda3e7fafcf88b1977440c367a0bd19ec2baaffc5577f2ef17c52a4e",
+    "run-2/partial-after-valid/report.json": "a57b3dbb79e2bdf68e7c5770d0f6cefb0ac0fc698ff6348d15192a081f416f83",
+    "run-2/partial-body/report.json": "67a9dfddb757edc4543b539fee32a276d644d66dd2181a5a0d97144ab9be83dc",
+    "run-2/partial-lf/report.json": "c62d69653877756259d2e6a5d3d02183e88ba25b0919d181a71fb8b45927b526",
+    "run-2/split/report.json": "aea4da7b8f0d95f4c2dc74c193a79d4ce8d425c8b007930d2c4f8a03b24e8de9",
+    "run-3/bad-size/report.json": "b3b44c6f21b2e8eb74d4fdc4e61e6ca3253a130eaf338f8b108d08032e8a1bb3",
+    "run-3/bad-tail/report.json": "4e84ecfda720f00c84f38744115de48361bd99578bee1fb7acad578e1c419cd1",
+    "run-3/broker/report.json": "433e44d8279f59ea467c688835162b67cb33f96ce29427220f5d1d4d1226240a",
+    "run-3/headers/report.json": "f9f029b370a33cff81412bbfb17b17284de241b33f935649f8f4603c139a4757",
+    "run-3/limit/report.json": "bc8c4d010ba53b968855aceca53656ad80b99b06daed86571865b4b0ea0f0f88",
+    "run-3/partial-after-valid/report.json": "3416d28150d5394be80001c87319ca32d5f2557acdf10a8546439d5d2dafb95e",
+    "run-3/partial-body/report.json": "a9864a334ecb449760a921e415b41fea3c92f8001abadeecf1f07fc7c7db3e4c",
+    "run-3/partial-lf/report.json": "2cb19157fba65cf464fd7a8e94fc67786dc0a6831caa1607080de5f314939e1c",
+    "run-3/split/report.json": "488fbb68986c507088328e816ca82a92a2a00e6df91825c023bd6d9303e28b12",
+    "run-4/bad-size/report.json": "e3f3d9ea43e59e23ad753fb79bfd663e4f9b2da4daa50fb6147c59779d40dd5c",
+    "run-4/bad-tail/report.json": "b7497cb7cf4dc94f7b01d8d5cc10b22ec184100872dfb3efa430ec836c1233cb",
+    "run-4/broker/report.json": "50201fa9fbbaa6cc76b61c8ddd735645ce03b18b54f107e72bf8a15689d1aa4a",
+    "run-4/headers/report.json": "5c61a508ff478711b7abfdf4290c663856a9228a5c37764e0f959e3ebc6d7122",
+    "run-4/limit/report.json": "1e7e1cf314aae562da6801a868a4ebbead0879d494cf22151208dfc569728f82",
+    "run-4/partial-after-valid/report.json": "043668676b75c7dd50477b1401f0f475e9e5c68363668127f4be57d30c1a2423",
+    "run-4/partial-body/report.json": "a3ea30096a0295b6490ac77b515e91fff0e1210ffeea2200be048cf302e2b7d9",
+    "run-4/partial-lf/report.json": "7985be4835d7f6457a76458f30d1ed6212e4ad6ec97a95f7b001741f3c36a954",
+    "run-4/split/report.json": "4c15db8148b8431b170b68feb0ef0caaaf1765764bae0372cd6912cf3f82e79b"
+  }
+}

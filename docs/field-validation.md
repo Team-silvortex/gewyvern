@@ -3,6 +3,9 @@
 This note defines the practical field-validation phase for the active
 `2.7.x` line.
 
+Use the [protocol capability map](protocol-capability-map.md) to distinguish
+formal CLI observations from validation-only peer results and registry entries.
+
 The goal is simple:
 
 - stop judging readiness only from architecture and contract cleanup
@@ -28,7 +31,7 @@ recovery. The [expired-writer check](field-findings.md#only-expired-terminals-ar
 verifies cleanup without any newer terminal commit. Power loss and
 independent-host qualification remain open.
 
-## Repeat The Seven TCP Peers
+## Repeat The TCP Peers
 
 For a comparable baseline, use the same checkout on both physical Linux hosts.
 Build as an ordinary user on each host:
@@ -40,18 +43,18 @@ cargo test --locked --profile lean -p gewyvern --test production_capture_linux_t
 On an authorized isolated lab host with cgroup v2 and BPF, use the **exact test
 executable path** printed by Cargo, not a wildcard over old binaries. Keep the
 build paths available: the tests run the CLI built by Cargo and use peer fixtures
-from the checkout. The seven base cases need Caddy, Node, Redis, PostgreSQL
-(16 by default), bpftool, and the pinned local Memcached, MySQL and Mosquitto
+from the checkout. The nine base cases need Caddy, Node, Redis, PostgreSQL
+(16 by default), dig, bpftool, and the pinned local CoreDNS, Memcached, MySQL, Mosquitto and NATS
 images used by the individual tests. Do not enable network image pulls or change
 sudo policy for this check.
 
 ```sh
 sudo GEWY_TCP_CAMPAIGN_OUT=/absolute/private/lab/new-run /exact/path/to/test-executable \
-  --ignored --exact tcp_campaign::seven_real_peers --nocapture
+  --ignored --exact tcp_campaign::real_peers --nocapture
 ```
 
 The parent directory must exist and be trusted; the run directory **must not
-exist**. The runner executes the seven base tests serially, including their
+exist**. The runner executes the base tests serially, including their
 own client assertions and cleanup checks. Only a successful full run publishes
 `summary.json`: kernel, architecture, hashed machine ID, CLI and harness
 SHA-256, exact passing tests and one representative real-peer report hash per
