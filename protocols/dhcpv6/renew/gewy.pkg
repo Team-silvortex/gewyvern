@@ -1,0 +1,8 @@
+name=dhcpv6_renew
+version=0.19.0
+entry=main.gewy
+register.protocol=dhcpv6
+register.entry=renew
+register.default=false
+register.aliases=dhcpv6-renew,dhcpv6_renew,dhcp6-renew,dhcp6_renew
+register.entry_aliases=lease-renew

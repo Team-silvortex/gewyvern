@@ -13,14 +13,14 @@ struct Flow {
     fault: u32,
     state: u32,
     greeted: u32,
-    parser: [u32; 10],
+    parser: [u32; 13],
     count: u32,
     closed: u32,
     segments: u32,
     max_batch: u32,
     items: [u32; 32],
 }
-const _: () = assert!(size_of::<Flow>() == 224);
+const _: () = assert!(size_of::<Flow>() == 240);
 
 fn render(cookie: u64, row: Flow) -> (Value, bool) {
     tcp_observer::EventStream {
@@ -32,8 +32,19 @@ fn render(cookie: u64, row: Flow) -> (Value, bool) {
         count: row.count,
         items: &row.items,
     }
-    .render(cookie, |n| {
-        (n <= 1024 * 1024).then(|| json!({"type":"message","payload_bytes":n}))
+    .render(cookie, |packed| {
+        let header = packed >> 21;
+        let total = packed & ((1 << 21) - 1);
+        if total > 1024 * 1024 || header > total {
+            return None;
+        }
+        match header {
+            0 => Some(json!({"type":"message","payload_bytes":total})),
+            12.. => Some(
+                json!({"type":"header_message","header_bytes":header,"payload_bytes":total-header}),
+            ),
+            _ => None,
+        }
     })
 }
 

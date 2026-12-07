@@ -129,7 +129,7 @@ session data.
   [MySQL classic replies](docs/live-mysql.md) and
   [MQTT 3.1.1 broker frames](docs/live-mqtt.md) on Linux IPv4 loopback.
   These TCP commands emit metadata, not arbitrary streams.
-- protocol registry coverage: 70 protocol families and 361 package entries
+- protocol registry coverage: 70 protocol families and 363 package entries
   under `protocols/`
 - input modes: demo facts, Unix/TCP fact sockets, and opt-in
   [Linux eBPF UDP capture](docs/live-udp-capture.md) for a workload cgroup and port

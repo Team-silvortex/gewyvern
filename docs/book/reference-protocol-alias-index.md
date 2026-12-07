@@ -82,11 +82,13 @@ Entry aliases:
 ## `dhcpv6`
 
 Default entry: `solicit`
-Protocol aliases: `dhcp6-release`, `dhcp6-request`, `dhcp6-solicit`, `dhcp6_release`, `dhcp6_request`, `dhcp6_solicit`, `dhcpv6-release`, `dhcpv6-request`, `dhcpv6-solicit`, `dhcpv6_release`, `dhcpv6_request`, `dhcpv6_solicit`
+Protocol aliases: `dhcp6-rebind`, `dhcp6-release`, `dhcp6-renew`, `dhcp6-request`, `dhcp6-solicit`, `dhcp6_rebind`, `dhcp6_release`, `dhcp6_renew`, `dhcp6_request`, `dhcp6_solicit`, `dhcpv6-rebind`, `dhcpv6-release`, `dhcpv6-renew`, `dhcpv6-request`, `dhcpv6-solicit`, `dhcpv6_rebind`, `dhcpv6_release`, `dhcpv6_renew`, `dhcpv6_request`, `dhcpv6_solicit`
 Entry aliases:
 - `solicit` (default): `advertise-probe`, `dhcp6-solicit`, `dhcp6_solicit`, `dhcpv6-solicit`, `dhcpv6_solicit`, `lease-solicit`
+- `rebind`: `dhcp6-rebind`, `dhcp6_rebind`, `dhcpv6-rebind`, `dhcpv6_rebind`, `lease-rebind`
 - `release`: `dhcp6-release`, `dhcp6_release`, `dhcpv6-release`, `dhcpv6_release`, `lease-release`, `release-lease`
-- `request`: `dhcp6-request`, `dhcp6_request`, `dhcpv6-request`, `dhcpv6_request`, `lease-request`, `renew`, `reply`
+- `renew`: `dhcp6-renew`, `dhcp6_renew`, `dhcpv6-renew`, `dhcpv6_renew`, `lease-renew`
+- `request`: `dhcp6-request`, `dhcp6_request`, `dhcpv6-request`, `dhcpv6_request`, `lease-request`, `reply`
 
 ## `dns`
 

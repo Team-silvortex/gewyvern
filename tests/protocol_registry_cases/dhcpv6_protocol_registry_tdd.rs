@@ -39,6 +39,16 @@ fn dhcpv6_registry_entries_and_aliases_resolve_to_packaged_paths() {
         Some(protocol_fixture_path("dhcpv6/request"))
     );
     assert_eq!(
+        protocol_dsl_path("dhcpv6", Some("renew")),
+        Some(protocol_fixture_path("dhcpv6/renew"))
+    );
+    for (family, entry) in [("dhcpv6", Some("lease-rebind")), ("dhcp6_rebind", None)] {
+        assert_eq!(
+            protocol_dsl_path(family, entry),
+            Some(protocol_fixture_path("dhcpv6/rebind"))
+        );
+    }
+    assert_eq!(
         protocol_dsl_path("dhcpv6", Some("lease-release")),
         Some(protocol_fixture_path("dhcpv6/release"))
     );
@@ -55,11 +65,16 @@ fn dhcpv6_surface_exposes_ipv6_lease_shelves_and_semantics() {
         Some("solicit".to_string())
     );
     let entries = protocol_entries("dhcpv6").expect("dhcpv6 entries should resolve");
-    assert_eq!(entries, ["release", "request", "solicit"]);
+    assert_eq!(
+        entries,
+        ["rebind", "release", "renew", "request", "solicit"]
+    );
 
     for (entry, shelf, category) in [
         ("solicit", "lease", "ipv6-lease-discovery-path"),
         ("request", "lease", "ipv6-lease-request-path"),
+        ("renew", "lifecycle", "ipv6-lease-renew-path"),
+        ("rebind", "lifecycle", "ipv6-lease-rebind-path"),
         ("release", "lifecycle", "ipv6-lease-release-path"),
     ] {
         let surface = protocol_surface("dhcpv6", entry).expect("dhcpv6 surface should exist");
@@ -96,6 +111,16 @@ fn dhcpv6_stable_subset_dsl_files_compile() {
             "dhcpv6_request_path.gewy",
             "dhcpv6_request_path",
             "dhcpv6_request",
+        ),
+        (
+            "dhcpv6_rebind_path.gewy",
+            "dhcpv6_rebind_path",
+            "dhcpv6_rebind",
+        ),
+        (
+            "dhcpv6_renew_path.gewy",
+            "dhcpv6_renew_path",
+            "dhcpv6_renew",
         ),
         (
             "dhcpv6_release_path.gewy",

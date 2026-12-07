@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "scope": "Source-built formal capture-dns-tcp CLI on new IPv4 loopback client sockets on a single isolated Linux host. The concurrent UDP fallback control remains separate. No answer decoding, IPv6 TCP, cross-transport pairing or installed-release claim.",
+  "source_base_revision": "03c0c9d3",
+  "release_artifact": false,
+  "host": "7.0.0-44-generic x86_64",
+  "image": "coredns/coredns@sha256:0a9d8c8ddf34347eb59aad9a8784f0710de88d6d112726d11d271f9bc6daca26",
+  "raw_campaign": "dns-question-Id6m95QI",
+  "test": "dns_fallback::production_cli_dns_fallback",
+  "trials": 3,
+  "cases_per_trial": 10,
+  "checks": {
+    "real_peer": "The client pipelined A and AAAA queries for the same name. It checked the A/IN RR type, class, length and expected IPv4 address, and independently verified zero answers for AAAA. Both had header RCODE 0. The CLI emits question fields, not RR counts or RDATA.",
+    "real_peer_oracles": [
+      {
+        "counts": [
+          1,
+          0
+        ],
+        "question_types": [
+          1,
+          28
+        ],
+        "header_rcodes": [
+          0,
+          0
+        ]
+      },
+      {
+        "counts": [
+          1,
+          0
+        ],
+        "question_types": [
+          1,
+          28
+        ],
+        "header_rcodes": [
+          0,
+          0
+        ]
+      },
+      {
+        "counts": [
+          1,
+          0
+        ],
+        "question_types": [
+          1,
+          28
+        ],
+        "header_rcodes": [
+          0,
+          0
+        ]
+      }
+    ],
+    "controlled_peer": "Private-use codes and root/non-root names tested only against a controlled peer, not CoreDNS. File barriers force separate TCP writes between each field's high and low bytes. Cutting off the low QCLASS byte on the last response retained both queries but suppressed the response list.",
+    "split_response_frames": [
+      {
+        "header_rcode": 0,
+        "message_bytes": 38,
+        "message_id": 10256,
+        "question_class": 65312,
+        "question_type": 65285,
+        "tc": false
+      },
+      {
+        "header_rcode": 0,
+        "message_bytes": 17,
+        "message_id": 10257,
+        "question_class": 65286,
+        "question_type": 65328,
+        "tc": false
+      }
+    ],
+    "cut_response": {
+      "frames": [],
+      "outcome": "partial_frame"
+    },
+    "regression": "Each trial also passed fallback, direct TCP, TC-only, direct/reversed pipelining, short-prefix and short-body regressions. Complete runs exited 0; incomplete direction controls exited 3. No out-of-scope payload markers in the semantic reports.",
+    "pilot": "Excluded: an initial independent-client assertion expected A RDATA at the end of the entire DNS message. The revised oracle parses the first answer after the echoed question instead.",
+    "cleanup": "Collector detach checked per case; no trial-owned containers or DNS test cgroups left at final inspection."
+  },
+  "sha256": {
+    "target/lean/gewyvern": "070ae116b7b4fea8dc20a9c3037c9faecfef88696987b8bd0b424c6ea5a3ca79",
+    "target/lean/deps/production_capture_linux_tdd-ece67fdeaf416555": "ac8b9487e82a9c0dfda7aafc384862c7e0715afb94cf3693d4224bb27a9a5fba",
+    "src/ebpf/production/dns_tcp.bpf.c": "a71db301022837ce40bade05636363852fced472dd61211596b1b08ced964ce2",
+    "src/src/live_capture/linux/dns_tcp.rs": "ae27b436f03b414d8eb068da51485b32db6d8b5bc639499e40f2557dc20d9e32",
+    "src/tests/production_capture_linux_tdd/dns_fallback.rs": "f3294419d2d0239fdcc9d8cfec11ad650071c97e16cedbe365c57294e9d1ad9d",
+    "src/tests/production_capture_linux_tdd/dns_reuse.rs": "af6bf62a94b2e7e624408dc30e5e4a0533b0a6744e93d71482c057cf26e79671",
+    "verified-1/direct/report.json": "2e05e5cb1c863d9f0278610de78d91b0cbb3d8af0716dfe44264f38fa5d937bd",
+    "verified-1/fallback/report.json": "a577309e8b2ac9e327158d25ec13ee0bb0d9e59b9e2f40bfc0ed04328d8304fc",
+    "verified-1/reuse-address-types/report.json": "f42167023d73a314bc9dfccb2078ac95b7cc60d106ed10a828c17d341b1dad0e",
+    "verified-1/reuse-class-cut/report.json": "1fce51fe4d54bcbf5fcea144a0da24e707c2bfd1c9935c8bda9b7eff626241bb",
+    "verified-1/reuse-direct/report.json": "7b017c26dd5e79099be216c94ea90d356768e86974deb0eae88307cd9301a73b",
+    "verified-1/reuse-private-codes/report.json": "3751e6c7c5b83af640a893a465f45238101d0670d355c0091e0dabcb5099d5e6",
+    "verified-1/reuse-reverse/report.json": "5efcf64d4c6de79281c6433f0cd4c5f863c84ec9deef4b1498d3d1fda7504d55",
+    "verified-1/reuse-short-body/report.json": "fc641b811ea3ef99d4f153cb3f187dd8586a9b492c25547cc784310ac09abf6f",
+    "verified-1/reuse-short-prefix/report.json": "92e44e8cde5ffd382e4e32ed4ba7c4715405ee354b486a8c6d285b733a84d9a4",
+    "verified-1/tc-only/report.json": "5260a24b57afaa616ab6b11a6699bffd2c29f3e7640ada425eb8e371cc851676",
+    "verified-2/direct/report.json": "b5620038af4a92386ecdac17ddcb40e46ce23b2143ba808fb54276715c9fea56",
+    "verified-2/fallback/report.json": "9386e794e53236641cf14b6782657ffc159b02d21ccac13c6f247cc57724e754",
+    "verified-2/reuse-address-types/report.json": "a1161f4f1af80f0041dcbe71db70de8e6d9424851a58e4ac15c8515cb1ddd526",
+    "verified-2/reuse-class-cut/report.json": "2ee4125328fbc920c8cb3bfc102feff7ce046db9bb8cb78f9ab08ca166694001",
+    "verified-2/reuse-direct/report.json": "421bc920e5b662e6d6c82708231accb349d993f4c8a038678340dc74e7c42429",
+    "verified-2/reuse-private-codes/report.json": "06020037539401850825d0387b0aff2371300607883fd7d3be2af99f2b8592ea",
+    "verified-2/reuse-reverse/report.json": "f4dd0c3279d9e8d56d5c17bc0c26e75705bb99f975ae2a00ccc50af9d016fd25",
+    "verified-2/reuse-short-body/report.json": "dabb6344fe75b5e53348f247a06c8f6a0cc85e7bb3c5c356a813fd7ab25da748",
+    "verified-2/reuse-short-prefix/report.json": "24eded0c03c2853ad4aebec98082e669d75bd000bf818110f07f890d864dbb37",
+    "verified-2/tc-only/report.json": "d727669b04f845c75ac1b0884faeade615a55d46d10464144b8c0acb32e6900c",
+    "verified-3/direct/report.json": "05d77d8e69ae1a1f98a2b1e3f5eddc07ca508d6542cc467342252be8d5e0877f",
+    "verified-3/fallback/report.json": "95e05765ad12a91661265274fae0961a2f1544179f5bbb7a8685631ee297d301",
+    "verified-3/reuse-address-types/report.json": "b52bd1fb236e3225dc3d7c04517aa3e21ec40ce435e2f437949a172185c36c97",
+    "verified-3/reuse-class-cut/report.json": "04f62dc1e3e9fd74f3456f67b98531b6663bc643c6abb5074195f3d6d07e7e48",
+    "verified-3/reuse-direct/report.json": "7ac72a7022578541b4b531cc856a8f456ef5eba6b81b4e23120db7e63117b606",
+    "verified-3/reuse-private-codes/report.json": "d1285eec0bd8218151a47f0d091caf16d9772b4bbdb366e128617689f6a8dc48",
+    "verified-3/reuse-reverse/report.json": "9984eee37c9c2842ea1175cd40ef9d5fa545858716f2dac8fc927c0b982f8b20",
+    "verified-3/reuse-short-body/report.json": "c2bf00dda282a91a52d263b92939f711784a24cbb54df373cdbdd587bc7a82fe",
+    "verified-3/reuse-short-prefix/report.json": "c88364be9bd1ca19345828cce26c93c61c37f4df4370876973f796d98a810507",
+    "verified-3/tc-only/report.json": "38720eeebcffe7fe2cf8bbcacc25cf5154ba45b0c99df5f1cece36c1684d42c0",
+    "verified-1/reuse-address-types/client.json": "0c4c9cef649152fd14e10b76e8e0638583239eec964d8e74619b5f1431ce3e9c",
+    "verified-1/reuse-class-cut/client.json": "70911010f0633d817be6a45d960774484b9da865e0e7ed72750695810ceac297",
+    "verified-1/reuse-private-codes/client.json": "69797f2f8b90152be94bf7b6a965ac8a46ecfe1eb63b6015da5d7dbb1310609b",
+    "verified-2/reuse-address-types/client.json": "094c0f42113b619b7d751ef956190cfc02ec46cc3d24427cdf8dff40c296c58a",
+    "verified-2/reuse-class-cut/client.json": "8669e4745c70d5d487f6604d54d61e32d2c53952748f46985f6b9754371c66e4",
+    "verified-2/reuse-private-codes/client.json": "147653b37445c68df0565ed24013be481eaa032efc6fa9ba4fc20f77483e22ac",
+    "verified-3/reuse-address-types/client.json": "3e5e09ae6f2863ac911d96a5d5e01c840d1b7a513ffbf56f5b44218714c24b56",
+    "verified-3/reuse-class-cut/client.json": "86b1b04ff9e934d0e12384aef9f810148ac1f888d784252d2b2a669bfb85c0a3",
+    "verified-3/reuse-private-codes/client.json": "f15e0e23f52bd2d513ddedf9b012ab5182e8b005a803cf0330e0911a44d0b297"
+  }
+}

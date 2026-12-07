@@ -29,6 +29,8 @@ mod postgres;
 mod private_peer;
 #[path = "production_capture_linux_tdd/redis_resp.rs"]
 mod redis_resp;
+#[path = "production_capture_linux_tdd/smtp.rs"]
+mod smtp;
 #[path = "production_capture_linux_tdd/tcp_campaign.rs"]
 mod tcp_campaign;
 use gewyvern::export::ExportBundle;
@@ -239,6 +241,16 @@ fn start(scope: &Scope, peers: &Peers, directory: &Path, args: &[&str]) -> Proce
     start_udp_port(scope, peers.port, directory, args)
 }
 fn start_udp_port(scope: &Scope, port: u16, directory: &Path, args: &[&str]) -> Process {
+    start_udp_entry(scope, port, directory, "dns", "udp", args)
+}
+fn start_udp_entry(
+    scope: &Scope,
+    port: u16,
+    directory: &Path,
+    protocol: &str,
+    entry: &str,
+    args: &[&str],
+) -> Process {
     fs::create_dir(directory).unwrap();
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     Process(
@@ -253,9 +265,9 @@ fn start_udp_port(scope: &Scope, port: u16, directory: &Path, args: &[&str]) -> 
             .current_dir(directory)
             .args([
                 "--protocol",
-                "dns",
+                protocol,
                 "--entry",
-                "udp",
+                entry,
                 "--json",
                 "--capture-cgroup",
             ])

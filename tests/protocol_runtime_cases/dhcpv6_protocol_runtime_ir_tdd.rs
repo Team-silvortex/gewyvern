@@ -87,6 +87,141 @@ fn dhcpv6_request_runtime_ir_does_not_materialize_for_advertise() {
 }
 
 #[test]
+fn dhcpv6_request_ir_requires_a_request_before_the_reply() {
+    use PacketDir::{Egress, Ingress};
+    for packets in [
+        &[(Egress, 11), (Ingress, 7)][..],
+        &[(Ingress, 7), (Egress, 3)],
+    ] {
+        let export = run_dhcpv6_path("dhcpv6_request_path.gewy", 0xd605, packets);
+        assert_stage(&export, "receive_reply");
+        assert_no_protocol_ir(&export, "dhcpv6_request");
+        assert_json_replay(&export);
+    }
+    let recovered = run_dhcpv6_path(
+        "dhcpv6_request_path.gewy",
+        0xd605,
+        &[(Egress, 11), (Ingress, 7), (Egress, 3), (Ingress, 7)],
+    );
+    protocol_ir(&recovered, "dhcpv6_request");
+}
+
+#[test]
+fn request_ir_tracks_wire_xids_not_adjacent_stages() {
+    check_xids(
+        "dhcpv6_request_path.gewy",
+        "dhcpv6_request",
+        "send_request",
+        3,
+    );
+}
+
+#[test]
+fn renew_ir_tracks_wire_xids_not_adjacent_stages() {
+    check_xids("dhcpv6_renew_path.gewy", "dhcpv6_renew", "send_renew", 5);
+}
+
+#[test]
+fn rebind_ir_tracks_wire_xids_not_adjacent_stages() {
+    check_xids("dhcpv6_rebind_path.gewy", "dhcpv6_rebind", "send_rebind", 6);
+}
+
+fn check_xids(fixture: &str, operation: &str, phase: &str, msg: u8) {
+    let binding = compile_file(&dsl_fixture_path(fixture)).unwrap();
+    let config = SessionConfig::for_binding(binding).unwrap();
+    let run = |turns: &[(u8, Option<u32>)]| {
+        let mut session = RuntimeSession::start(config.clone()).unwrap();
+        for (idx, &(kind, xid)) in turns.iter().enumerate() {
+            let mut f = udp_payload_fact(
+                idx as u64 + 1,
+                23,
+                if kind == 7 {
+                    PacketDir::Ingress
+                } else {
+                    PacketDir::Egress
+                },
+                kind,
+            );
+            if let FactKind::PacketMeta(p) = &mut f.kind {
+                p.payload_bytes.retain(|i, _| *i == 0);
+                if let Some(xid) = xid {
+                    for (i, b) in xid.to_be_bytes()[1..].iter().enumerate() {
+                        p.payload_bytes.insert(i as u16 + 1, *b);
+                    }
+                }
+            }
+            session.ingest(f);
+        }
+        session.freeze(SystemTime::UNIX_EPOCH + Duration::from_secs(1));
+        session.export_bundle()
+    };
+    let (a, b) = (Some(0x123456), Some(0x123457));
+    for other in [3, 5, 6].into_iter().filter(|kind| *kind != msg) {
+        assert_no_protocol_ir(&run(&[(other, a), (7, a)]), operation);
+        assert_no_protocol_ir(&run(&[(msg, a), (other, a), (7, a)]), operation);
+    }
+    for turns in [
+        &[(msg, a), (11, b), (7, b)][..],
+        &[(msg, a), (7, None)],
+        &[(msg, None), (7, a)],
+        &[(msg, a), (11, a), (7, a)],
+        &[(11, a), (msg, a), (7, a)],
+        &[(7, a), (msg, a), (7, b)],
+    ] {
+        let export = run(turns);
+        assert_stage(&export, phase);
+        assert_stage(&export, "receive_reply");
+        assert_no_protocol_ir(&export, operation);
+    }
+    for turns in [
+        &[(msg, a), (11, b), (7, b), (7, a)][..],
+        &[(msg, a), (msg, b), (7, b)],
+        &[(msg, a), (msg, a), (7, a)],
+    ] {
+        let export = run(turns);
+        protocol_ir(&export, operation);
+        assert_json_replay(&export);
+    }
+    for (count, matched) in [(64, true), (65, false)] {
+        let mut turns: Vec<_> = (0..count).map(|id| (msg, Some(id))).collect();
+        turns.push((7, Some(count - 1)));
+        assert_eq!(
+            run(&turns)
+                .protocol_ir
+                .iter()
+                .any(|ir| ir.operation == operation),
+            matched
+        );
+    }
+}
+
+#[test]
+fn request_ir_does_not_join_foreign_or_inconsistent_evidence() {
+    let config = SessionConfig::for_binding(
+        compile_file(&dsl_fixture_path("dhcpv6_request_path.gewy")).unwrap(),
+    )
+    .unwrap();
+    let edits: &[fn(&mut PacketMetaFact)] = &[
+        |p| p.netns += 1,
+        |p| p.sk_cookie = Some(24),
+        |p| p.payload_prefix4 = Some(0x07abcd00),
+        |p| p.tot_len = 51,
+    ];
+    for edit in edits {
+        let mut session = RuntimeSession::start(config.clone()).unwrap();
+        session.ingest(udp_payload_fact(1, 23, PacketDir::Egress, 3));
+        let mut reply = udp_payload_fact(2, 23, PacketDir::Ingress, 7);
+        let FactKind::PacketMeta(p) = &mut reply.kind else {
+            unreachable!()
+        };
+        edit(p);
+        session.ingest(reply);
+        session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(100));
+        assert_no_protocol_ir(&session.export_bundle(), "dhcpv6_request");
+    }
+}
+
+#[test]
 fn dhcpv6_release_runtime_path_materializes_lifecycle_ir() {
     let export = run_dhcpv6_path(
         "dhcpv6_release_path.gewy",
@@ -110,6 +245,32 @@ fn dhcpv6_release_runtime_path_materializes_lifecycle_ir() {
         Some("ipv6-lease-release-path")
     );
     assert_json_replay(&export);
+}
+
+#[test]
+fn release_attempts_are_not_deduplicated_or_inferred_from_replies() {
+    use PacketDir::{Egress, Ingress};
+    for (packets, sends) in [
+        (&[(Egress, 3), (Ingress, 7)][..], 0),
+        (&[(Egress, 8), (Ingress, 7), (Egress, 8), (Ingress, 7)], 2),
+    ] {
+        let export = run_dhcpv6_path("dhcpv6_release_path.gewy", 0xd608, packets);
+        let phases = export
+            .program_flows
+            .iter()
+            .flat_map(|f| &f.stages)
+            .filter_map(|s| s.phase.as_deref())
+            .filter(|p| !matches!(*p, "bind" | "resolve_upstream"))
+            .collect::<Vec<_>>();
+        assert_eq!(phases, vec!["send_release"; sends]);
+        assert_eq!(
+            export
+                .protocol_ir
+                .iter()
+                .any(|ir| ir.operation == "dhcpv6_release"),
+            sends > 0
+        );
+    }
 }
 
 fn run_dhcpv6_path(fixture: &str, cookie: u64, packets: &[(PacketDir, u8)]) -> ExportBundle {
@@ -149,7 +310,12 @@ fn udp_payload_fact(id: u64, cookie: u64, dir: PacketDir, byte0: u8) -> FactEnve
             payload_byte9: None,
             payload_byte10: None,
             payload_byte13: None,
-            payload_bytes: BTreeMap::from([(0, byte0)]),
+            payload_bytes: BTreeMap::from([
+                (0, byte0),
+                (1, 0xab),
+                (2, 0xcd),
+                (3, if byte0 == 11 { 0x10 } else { 0xef }),
+            ]),
             l3_proto: 0x86dd,
             l4_proto: 17,
             tot_len: 180,

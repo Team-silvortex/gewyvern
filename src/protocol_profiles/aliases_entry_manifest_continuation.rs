@@ -217,9 +217,14 @@ pub(crate) const PROTOCOL_ENTRY_ALIASES_MANIFEST_CONTINUATION: &[ProtocolAlias] 
         entry: Some("request"),
     },
     ProtocolAlias {
-        alias: "renew",
+        alias: "lease-renew",
         protocol: "dhcpv6",
-        entry: Some("request"),
+        entry: Some("renew"),
+    },
+    ProtocolAlias {
+        alias: "lease-rebind",
+        protocol: "dhcpv6",
+        entry: Some("rebind"),
     },
     ProtocolAlias {
         alias: "lease-release",

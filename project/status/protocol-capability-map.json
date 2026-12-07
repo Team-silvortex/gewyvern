@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "baseline": "2.7.8",
+  "baseline": "2.7.9",
   "review_at": "2.10.0",
-  "registry_entries": 361,
+  "registry_entries": 363,
   "records": [
     {
       "families": ["http"],
@@ -72,9 +72,9 @@
       "families": ["dns"],
       "route": "scoped_tcp",
       "surface": "capture-dns-tcp",
-      "observed": "Automatic retry versus direct TCP and TC-only controls. Pipelined queries on a reused socket preserve per-direction order even when complete replies arrive reversed.",
+      "observed": "Automatic retry versus direct TCP and TC-only controls. Reused sockets preserve per-direction order and numeric question type/class, including A and AAAA queries for the same name with different answer counts verified independently.",
       "limit": "New IPv4 loopback sockets, standard single-question messages. A partial final frame suppresses that direction's entire list. No answer decoding or automatic request/reply or UDP/TCP correlation.",
-      "evidence": ["docs/fixtures/gewyvern_dns_fallback_linux_x86_64_20261207.json", "docs/fixtures/gewyvern_dns_reuse_linux_x86_64_20261207.json"]
+      "evidence": ["docs/fixtures/gewyvern_dns_fallback_linux_x86_64_20261207.json", "docs/fixtures/gewyvern_dns_reuse_linux_x86_64_20261207.json", "docs/fixtures/gewyvern_dns_question_linux_x86_64_20261207.json"]
     },
     {
       "families": ["ntp", "snmp", "stun"],
@@ -96,17 +96,17 @@
       "families": ["nats"],
       "route": "scoped_tcp",
       "surface": "capture-nats",
-      "observed": "Core NATS MSG deliveries, including empty and binary bodies; complete lengths only.",
-      "limit": "New plaintext IPv4 loopback subscriber sockets only; no HMSG, TLS or delivery acknowledgement.",
-      "evidence": ["docs/fixtures/gewyvern_nats_cli_linux_x86_64_20261207.json"]
+      "observed": "Core NATS MSG and HMSG on a reused subscriber socket, including header-only and binary messages. Reports separate header and payload lengths after complete framing.",
+      "limit": "New plaintext IPv4 loopback sockets only. No header contents, status interpretation, TLS, JetStream semantics or delivery acknowledgement.",
+      "evidence": ["docs/fixtures/gewyvern_nats_cli_linux_x86_64_20261207.json", "docs/fixtures/gewyvern_nats_hmsg_linux_x86_64_20261207.json"]
     },
     {
       "families": ["smtp"],
-      "route": "validation_peer",
-      "surface": null,
-      "observed": "Real SMTP commands and message boundaries.",
-      "limit": "Validation collector, not a shipped SMTP observer.",
-      "evidence": ["docs/fixtures/gewyvern_smtp_linux_x86_64_20261113.json"]
+      "route": "scoped_tcp",
+      "surface": "capture-smtp",
+      "observed": "Separates permission to send DATA from the post-dot acceptance by a real Mailpit server. Controlled peers distinguish rejection before or after the body and incomplete or ambiguous turns.",
+      "limit": "Short serial plaintext IPv4 loopback exchanges on new client sockets only; no general SMTP, encrypted traffic, message contents or final delivery proof.",
+      "evidence": ["docs/fixtures/gewyvern_smtp_cli_linux_x86_64_20261207.json"]
     },
     {
       "families": ["pop3"],
@@ -123,6 +123,30 @@
       "observed": "Real RTSP control exchanges and session recovery.",
       "limit": "Validation collector, not a shipped RTSP observer.",
       "evidence": ["docs/fixtures/gewyvern_rtsp_linux_x86_64_20261113.json"]
+    },
+    {
+      "families": ["dhcp"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared DHCPv4 DISCOVER/OFFER, REQUEST/ACK and REQUEST/NAK facts produce lease-stage IR when the BOOTP direction, cookie and leading one-byte option 53 agree.",
+      "limit": "Fixed layout only; not a general options parser or proof of transaction identity, address assignment or live capture. The 128-byte UDP prefix cannot supply bytes 236 through 242. The generic client entry is not lease-type evidence.",
+      "evidence": ["tests/protocol_runtime_cases/udp_control_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["dhcpv6"],
+      "route": "product_udp",
+      "surface": "--capture-udp-port",
+      "observed": "Direct IPv6 SOLICIT/ADVERTISE, REQUEST/REPLY, RENEW/REPLY, REBIND/REPLY and outbound RELEASE with real dnsmasq. Request, Renew and Rebind are distinct same-socket XID-matched exchanges; unrelated configuration replies do not match. Renew/Rebind matched both verified extensions and negative replies after Release (respectively IA NoBinding and top-level NoAddrsAvail on this peer). A valid Renew alone did not qualify as Rebind. After A stopped, both adoption and rejection by B produced Rebind exchange IR; only the independent lease database and directed Renew distinguished the outcomes. RELEASE records each outbound attempt, including ignored and repeated Release.",
+      "limit": "Only REQUEST, RENEW and REBIND have XID matching (64 keys per flow). Lease outcomes were checked independently, not decoded by the CLI. No CLI DUID, option/status or lease-decision verification, product-side takeover determination, multi-host failover, relays, prefix delegation or installed address proof. Ordinary UDP exports contain bounded packet bytes.",
+      "evidence": ["docs/fixtures/gewyvern_product_dhcpv6_linux_x86_64_20261207.json", "docs/fixtures/gewyvern_product_dhcpv6_xid_linux_x86_64_20261207.json", "docs/fixtures/gewyvern_product_dhcpv6_release_linux_x86_64_20261207.json", "docs/fixtures/gewyvern_product_dhcpv6_renew_linux_x86_64_20261207.json", "docs/fixtures/gewyvern_product_dhcpv6_rebind_linux_x86_64_20261207.json", "docs/fixtures/gewyvern_product_dhcpv6_handoff_linux_x86_64_20261207.json"]
+    },
+    {
+      "families": ["dhcpv6"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared SOLICIT/ADVERTISE, REQUEST/REPLY, RENEW/REPLY, REBIND/REPLY and outbound RELEASE produce distinct stages. The shared matcher rejects ambiguous XID reuse and incomplete headers and permits retransmission; inputs exercise the 64-key limit and socket isolation.",
+      "limit": "Prepared-input evidence only. XID matching applies only to REQUEST, RENEW and REBIND. No option or status decoding, relay handling or proof of lease installation.",
+      "evidence": ["tests/protocol_runtime_cases/dhcpv6_protocol_runtime_ir_tdd.rs"]
     },
     {
       "families": ["tls"],
@@ -151,7 +175,7 @@
   ],
   "needs_audit": [
     "amqp", "arp", "bgp", "cassandra", "coap", "consul",
-    "dhcp", "dhcpv6", "elasticsearch", "etcd", "geneve", "graphql",
+    "elasticsearch", "etcd", "geneve", "graphql",
     "gre", "grpc", "gtpu", "http3", "https", "hy2",
     "icmp", "icmpv6", "imap", "ipsec", "jaeger", "kafka",
     "kerberos", "l2tp", "llmnr", "loki", "mdns", "mongodb",

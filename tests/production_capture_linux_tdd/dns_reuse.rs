@@ -4,21 +4,41 @@ use std::net::Shutdown;
 
 const TXT: u16 = 0x7411;
 const MISSING: u16 = 0x3202;
+const A: u16 = 0x2801;
+const AAAA: u16 = 0x2802;
+const PRIVATE_NAME: u16 = 0x2810;
+const PRIVATE_ROOT: u16 = 0x2811;
 const MAX_FRAME: usize = 2048;
+
+fn ids(case: &str) -> [u16; 2] {
+    match case {
+        "reuse-address-types" => [A, AAAA],
+        "reuse-private-codes" | "reuse-class-cut" => [PRIVATE_NAME, PRIVATE_ROOT],
+        _ => [TXT, MISSING],
+    }
+}
 
 fn query(id: u16) -> Vec<u8> {
     let mut bytes = vec![0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0];
     bytes[..2].copy_from_slice(&id.to_be_bytes());
-    let (label, qtype) = match id {
-        TXT => ("large", 16),
-        MISSING => ("missing", 1),
+    let (label, qtype, qclass): (&str, u16, u16) = match id {
+        TXT => ("large", 16, 1),
+        MISSING => ("missing", 1, 1),
+        A => ("ns", 1, 1),
+        AAAA => ("ns", 28, 1),
+        PRIVATE_NAME => ("opaque", 0xff05, 0xff20),
+        PRIVATE_ROOT => ("", 0xff30, 0xff06),
         _ => panic!("unknown test ID"),
     };
-    for part in [label, "fallback", "test"] {
-        bytes.push(part.len() as u8);
-        bytes.extend(part.bytes());
+    if !label.is_empty() {
+        for part in [label, "fallback", "test"] {
+            bytes.push(part.len() as u8);
+            bytes.extend(part.bytes());
+        }
     }
-    bytes.extend([0, 0, qtype, 0, 1]);
+    bytes.push(0);
+    bytes.extend(qtype.to_be_bytes());
+    bytes.extend(qclass.to_be_bytes());
     bytes
 }
 
@@ -43,9 +63,52 @@ fn read_message(s: &mut TcpStream) -> Vec<u8> {
     message
 }
 
+fn read_split_root(s: &mut TcpStream) -> Vec<u8> {
+    let n = query(PRIVATE_ROOT).len();
+    let mut bytes = vec![0; n + 2];
+    let mut start = 0;
+    for (end, marker) in [(n - 1, "type-high"), (n + 1, "class-high")] {
+        s.read_exact(&mut bytes[start..end]).unwrap();
+        fs::write(out().join("reuse-private-codes").join(marker), []).unwrap();
+        start = end;
+    }
+    s.read_exact(&mut bytes[start..]).unwrap();
+    assert_eq!(bytes[..2], (n as u16).to_be_bytes());
+    bytes.split_off(2)
+}
+
 fn metadata(message: &[u8]) -> Value {
+    let mut labels = &message[12..];
+    while labels[0] != 0 {
+        labels = &labels[1 + usize::from(labels[0])..];
+    }
     json!({"message_id":u16::from_be_bytes([message[0],message[1]]),
+        "question_type":u16::from_be_bytes([labels[1],labels[2]]),
+        "question_class":u16::from_be_bytes([labels[3],labels[4]]),
         "message_bytes":message.len(),"tc":message[2]&2!=0,"header_rcode":message[3]&15})
+}
+
+// The answer owner can be an uncompressed name or end in a compression pointer.
+// Its RDATA is not necessarily at the end of the DNS message.
+fn first_a_rdata(answer: &[u8], mut offset: usize) -> &[u8] {
+    loop {
+        let n = answer[offset];
+        offset += 1;
+        if n == 0 {
+            break;
+        }
+        if n & 0xc0 == 0xc0 {
+            let ptr = (usize::from(n & 63) << 8) | usize::from(answer[offset]);
+            assert!(ptr < offset - 1);
+            offset += 1;
+            break;
+        }
+        assert!(n <= 63);
+        offset += usize::from(n);
+    }
+    assert_eq!(&answer[offset..offset + 4], &[0, 1, 0, 1]); // A, IN
+    assert_eq!(&answer[offset + 8..offset + 10], &[0, 4]);
+    &answer[offset + 10..offset + 14]
 }
 
 fn check_answer(answer: &[u8]) -> u16 {
@@ -61,15 +124,26 @@ fn check_answer(answer: &[u8]) -> u16 {
         string.extend([b'x'; 200]);
         let data = string.repeat(3);
         assert!(answer.windows(data.len()).any(|w| w == data));
-    } else {
+    } else if id == MISSING {
         assert_eq!(answer[3] & 15, 3);
         assert_eq!(answer[6..8], [0, 0]);
+    } else {
+        assert_eq!(answer[3] & 15, 0);
+        if id == A {
+            assert_eq!(answer[6..8], [0, 1]);
+            assert_eq!(first_a_rdata(answer, q.len()), [127, 0, 0, 1]);
+        } else {
+            assert_eq!(answer[6..8], [0, 0]);
+        }
     }
     id
 }
 
 fn partial(case: &str) -> bool {
-    matches!(case, "reuse-short-prefix" | "reuse-short-body")
+    matches!(
+        case,
+        "reuse-short-prefix" | "reuse-short-body" | "reuse-class-cut"
+    )
 }
 
 #[test]
@@ -80,21 +154,30 @@ fn client() {
     let port: u16 = std::env::var("GEWY_DNS_PORT").unwrap().parse().unwrap();
     let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
     bounded(&s);
-    let queries = [query(TXT), query(MISSING)];
+    let pair = ids(&case);
+    let queries = pair.map(query);
     s.write_all(&[framed(&queries[0]), framed(&queries[1])].concat())
         .unwrap();
     let mut answers = Vec::new();
-    for _ in 0..if partial(&case) { 1 } else { 2 } {
-        let answer = read_message(&mut s);
+    let mut answer_counts = Vec::new();
+    for ix in 0..if partial(&case) { 1 } else { 2 } {
+        let answer = if case == "reuse-private-codes" && ix == 1 {
+            read_split_root(&mut s)
+        } else {
+            read_message(&mut s)
+        };
         check_answer(&answer);
         answers.push(metadata(&answer));
+        answer_counts.push(u16::from_be_bytes([answer[6], answer[7]]));
     }
     let ids: Vec<_> = answers
         .iter()
         .map(|a| a["message_id"].as_u64().unwrap() as u16)
         .collect();
     match case.as_str() {
-        "reuse-direct" => assert!(ids.contains(&MISSING) && ids.contains(&TXT)),
+        "reuse-direct" | "reuse-address-types" => assert!(pair.iter().all(|id| ids.contains(id))),
+        "reuse-private-codes" => assert_eq!(ids, pair),
+        "reuse-class-cut" => assert_eq!(ids, [PRIVATE_NAME]),
         "reuse-reverse" => assert_eq!(ids, [MISSING, TXT]),
         _ => assert_eq!(ids, [MISSING]),
     }
@@ -112,12 +195,21 @@ fn client() {
                 usize::from(u16::from_be_bytes([tail[0], tail[1]])) + 1,
                 tail.len()
             );
-            assert_eq!(tail[2..4], TXT.to_be_bytes());
+            assert_eq!(
+                tail[2..4],
+                if case == "reuse-class-cut" {
+                    PRIVATE_ROOT
+                } else {
+                    TXT
+                }
+                .to_be_bytes()
+            );
         }
     }
     fs::write(out().join(case).join("client.json"),serde_json::to_vec(&json!({
         "local_port":s.local_addr().unwrap().port(),"queries":queries.each_ref().map(|q|metadata(q)),
-        "complete_responses":answers,"final_frame_wire_bytes_received":tail.len()
+        "complete_responses":answers,"client_answer_counts_in_receive_order":answer_counts,
+        "final_frame_wire_bytes_received":tail.len()
     })).unwrap()).unwrap();
 }
 
@@ -130,6 +222,32 @@ fn deliver(listener: TcpListener, case: &str) {
     });
     let (mut subscriber, _) = accepted.unwrap();
     bounded(&subscriber);
+    if matches!(case, "reuse-private-codes" | "reuse-class-cut") {
+        // A controlled echo peer, not CoreDNS support for private-use codes.
+        for id in ids(case) {
+            let mut message = read_message(&mut subscriber);
+            assert_eq!(message, query(id));
+            message[2] = 0x81;
+            let mut frame = framed(&message);
+            if case == "reuse-private-codes" && id == PRIVATE_ROOT {
+                // Acknowledgements use files, never extra bytes on the DNS socket.
+                let n = frame.len();
+                let mut start = 0;
+                for (end, marker) in [(n - 3, "type-high"), (n - 1, "class-high")] {
+                    subscriber.write_all(&frame[start..end]).unwrap();
+                    until(|| out().join(case).join(marker).is_file());
+                    start = end;
+                }
+                subscriber.write_all(&frame[start..]).unwrap();
+                continue;
+            } else if case == "reuse-class-cut" && id == PRIVATE_ROOT {
+                frame.pop();
+            }
+            subscriber.write_all(&frame).unwrap();
+        }
+        subscriber.shutdown(Shutdown::Write).unwrap();
+        return;
+    }
     let mut server = TcpStream::connect(("127.0.0.1", 53)).unwrap();
     bounded(&server);
     // Forward both actual queries before reading either real response.
@@ -166,11 +284,14 @@ pub(super) fn run(scope: &Scope) {
         "reuse-reverse",
         "reuse-short-prefix",
         "reuse-short-body",
+        "reuse-address-types",
+        "reuse-private-codes",
+        "reuse-class-cut",
     ] {
         let dir = out().join(case);
         fs::create_dir(&dir).unwrap();
-        let listener =
-            (case != "reuse-direct").then(|| TcpListener::bind(("127.0.0.1", 0)).unwrap());
+        let listener = (!matches!(case, "reuse-direct" | "reuse-address-types"))
+            .then(|| TcpListener::bind(("127.0.0.1", 0)).unwrap());
         let port = listener
             .as_ref()
             .map_or(53, |l| l.local_addr().unwrap().port());

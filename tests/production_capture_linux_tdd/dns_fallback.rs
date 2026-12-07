@@ -245,7 +245,9 @@ fn isolated() {
         assert!(size > 512);
         assert_eq!(r["message_bytes"], size);
         for frame in [q, r] {
-            assert_eq!(frame.as_object().unwrap().len(), 4);
+            assert_eq!(frame.as_object().unwrap().len(), 6);
+            assert_eq!(frame["question_type"], 16);
+            assert_eq!(frame["question_class"], 1);
             assert_eq!(frame["tc"], false);
             assert_eq!(frame["header_rcode"], 0);
         }

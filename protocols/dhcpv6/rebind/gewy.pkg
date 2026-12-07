@@ -1,0 +1,8 @@
+name=dhcpv6_rebind
+version=0.19.0
+entry=main.gewy
+register.protocol=dhcpv6
+register.entry=rebind
+register.default=false
+register.aliases=dhcpv6-rebind,dhcpv6_rebind,dhcp6-rebind,dhcp6_rebind
+register.entry_aliases=lease-rebind

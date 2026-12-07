@@ -1,0 +1,190 @@
+{
+  "schema_version": 1,
+  "scope": "Three isolated Linux trials of the source-built capture-smtp CLI on new plaintext IPv4 loopback client connections. Only the accepted case used the real Mailpit server; the seven controls do not imply Mailpit returned these failures.",
+  "date": "2026-12-07",
+  "source_base_revision": "03c0c9d3",
+  "release_artifact": false,
+  "kernel_arch": "7.0.0-44-generic x86_64",
+  "image": "axllent/mailpit@sha256:9b3a463be15354c0f0eba91697d80e3e0d8a5623ef0e627cacc836bc17fd5231",
+  "test_case": "smtp::production_cli_smtp",
+  "trials": 3,
+  "reports": 24,
+  "hashes": {
+    "target/lean/gewyvern": "d00fa59bd5f9bce373b111f7d2f2a4b6e023c0f4efdb6ab2758495c48a1f98b2",
+    "target/lean/deps/production_capture_linux_tdd-ece67fdeaf416555": "daeb899f1a433815f3e0d12c2b6a54878e8c16c65039b8206c57792c360e818b",
+    "src/ebpf/production/smtp.bpf.c": "d826f0dd85a825decf4591f715be7711c6a7b3c92c6272d0a98c267a1e443f15",
+    "src/ebpf/production/scoped_stream.inc.c": "86d95e86742ba9d6640b7a5aa1ab09f7cc664437d63ef18f8ad3ced9296a498d",
+    "src/src/live_capture/linux/smtp.rs": "e99a06e2c3db7745602f238bda658f2a6cab7d7b4c198873097eaa0ac87f00aa",
+    "src/src/live_capture/smtp_dialog.rs": "e4e393e501d3eb3f5089a799f6053349240240fdb73c8e51decce9a586fd5c18",
+    "src/tests/production_capture_linux_tdd/smtp.rs": "8141b04db26ef6afe9e46a61331b6a6dc6d4ce0c576a05091306f18371d94060"
+  },
+  "event_columns": [
+    "phase",
+    "smtp_code",
+    "result"
+  ],
+  "cases": {
+    "accepted": {
+      "peer": "Mailpit",
+      "observed": {
+        "outcome": "framed",
+        "events": [
+          [
+            "data_command",
+            354,
+            "ready_for_body"
+          ],
+          [
+            "end_of_data",
+            250,
+            "accepted"
+          ]
+        ],
+        "incomplete": false
+      },
+      "report_sha256": {
+        "verified-1": "45ee6fd44f9cbc4164358caf7c93ec375b5b394bdcb1b94179ba8327374fafc9",
+        "verified-2": "7f187e007f9587de84bf93aba270d0e8dcd73b2c477da742273c48c444504925",
+        "verified-3": "c94732e3b9bbb5b534f0e43ee9c28175ee79c78a15999ee8ec44332b367ad43a"
+      }
+    },
+    "early": {
+      "peer": "controlled peer",
+      "observed": {
+        "outcome": "ambiguous_turn",
+        "events": [],
+        "incomplete": true
+      },
+      "report_sha256": {
+        "verified-1": "536d20f8e90962ec5787d39e4ed793410f2608b942e3eecf17e34d04bff9b4e6",
+        "verified-2": "02719cab0e1eb8f1a6aee547a61979bdab5d452f296d8e848ca8eb7e0ce41b31",
+        "verified-3": "8de1d84ca1bcae4f27cb44623b130afeeeb3ec4bacbe3dcd101c841542be6755"
+      }
+    },
+    "no-dot": {
+      "peer": "controlled peer",
+      "observed": {
+        "outcome": "awaiting_body_end",
+        "events": [
+          [
+            "data_command",
+            354,
+            "ready_for_body"
+          ]
+        ],
+        "incomplete": true
+      },
+      "report_sha256": {
+        "verified-1": "f344a85b2fddf56341ab7f3f95df464ef6aab2ceb6d21dec9b1470ce468b3bf8",
+        "verified-2": "7152025e825c248e77f739e24ed2f3b8f991597569c8ca119caef1da2251eea3",
+        "verified-3": "cf01c26f8c302e0ab7b8e31be2c59f40c90543bdcef8a3581fa77f210a2936be"
+      }
+    },
+    "no-final": {
+      "peer": "controlled peer",
+      "observed": {
+        "outcome": "awaiting_final_reply",
+        "events": [
+          [
+            "data_command",
+            354,
+            "ready_for_body"
+          ]
+        ],
+        "incomplete": true
+      },
+      "report_sha256": {
+        "verified-1": "b576997c20178e5233dac747666d5fac3bc8bdb9d0fb54114ad71d889b509f42",
+        "verified-2": "732fcf067180959bb5165bc6ad81bcc7e367afe36324ffb52eeef65cb826e132",
+        "verified-3": "0d7a5ffb4a4b4290be5b009842213413b13cc316f7f7ef551901c9f8f9406fba"
+      }
+    },
+    "over-limit": {
+      "peer": "controlled peer",
+      "observed": {
+        "outcome": "limit_reached",
+        "events": [],
+        "incomplete": true
+      },
+      "report_sha256": {
+        "verified-1": "e4bc979dcab6f25e6569ed1a01931efd5d0ea52cc1f4e0b765fab191c8c3ea34",
+        "verified-2": "c8cf1a0c74e75a4c33e6e0658caff76c24ffe1c202a4c1f42c6a49a8dcc9b247",
+        "verified-3": "bf0ac7c45ecf16810df79ab387b0d5c2d9d39897601392f56985b766163639a4"
+      }
+    },
+    "post-perm": {
+      "peer": "controlled peer",
+      "observed": {
+        "outcome": "framed",
+        "events": [
+          [
+            "data_command",
+            354,
+            "ready_for_body"
+          ],
+          [
+            "end_of_data",
+            550,
+            "permanent_failure"
+          ]
+        ],
+        "incomplete": false
+      },
+      "report_sha256": {
+        "verified-1": "62018dd1179455e84452900789cb6f47d68b254c7e5047eabd3b0671d6b461e4",
+        "verified-2": "ecfd925f0183a203d44bed65b2821cb0fb76c7a6cccebf4c79ff9f687082360d",
+        "verified-3": "8b283229f7503ea2e9e6ce1e1e660d9d71d1c563ce1c1f24bb7a7ec9535750da"
+      }
+    },
+    "post-temp": {
+      "peer": "controlled peer",
+      "observed": {
+        "outcome": "framed",
+        "events": [
+          [
+            "data_command",
+            354,
+            "ready_for_body"
+          ],
+          [
+            "end_of_data",
+            451,
+            "temporary_failure"
+          ]
+        ],
+        "incomplete": false
+      },
+      "report_sha256": {
+        "verified-1": "2db4773e285f8130623c3b9548ae30db144afa503b7d3ea326c635c2710257c0",
+        "verified-2": "0ad5fd73708384de54dcf031ca7f00deec945822bd1e2a90c25666e0adb67ce6",
+        "verified-3": "82e6340d55f8c700d1a70f980f0aa369d25a65194597abef8025b5d344f88398"
+      }
+    },
+    "pre-denied": {
+      "peer": "controlled peer",
+      "observed": {
+        "outcome": "framed",
+        "events": [
+          [
+            "data_command",
+            554,
+            "permanent_failure"
+          ]
+        ],
+        "incomplete": false
+      },
+      "report_sha256": {
+        "verified-1": "7a000dad4d23d5090651226122c63f2a1b8b6363792bd224e37517329b54ee9d",
+        "verified-2": "3272e52c7f8e91519a3de7f784b9e474138500128cd74fe480863d4b6e5729a4",
+        "verified-3": "951780bc1f8975b600b7862391a307be3f9771e4dcb0ea73fcaabb4c8297b6dc"
+      }
+    }
+  },
+  "checks": [
+    "Independent Rust client verified wire replies, including NOOP/RSET/QUIT after completed transactions. Command-like and reply-like body lines and a dot-stuffed line did not end the DATA turn.",
+    "The real peer also received an identical out-of-scope transaction; only one in-scope socket appeared. Every report asserted scope/capture counters zero, no private markers, and the expected exit (0 complete, 3 incomplete).",
+    "After all cases, attachments were gone. All trial-owned containers and SMTP test cgroups were absent at the final resource check.",
+    "An earlier pilot failed the kernel verifier before attachment (combined stack 640 bytes). After reducing the bounded record tables, all three reported trials passed, including explicit limit exhaustion."
+  ],
+  "limits": "No proof of mailbox delivery, installed release artifacts, general SMTP, pipelining, public routing, encrypted sessions, throughput, or other SMTP server implementations."
+}

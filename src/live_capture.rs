@@ -4,6 +4,8 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 mod fact_buffer;
+#[cfg(any(test, target_os = "linux"))]
+mod smtp_dialog;
 pub use fact_buffer::{
     CaptureFactBuffer, FactBufferAccounting, UDP_OFFLOAD_ID_WINDOW, UDP_OFFLOAD_WAIT,
 };
@@ -17,6 +19,7 @@ pub use linux::{
     observe_dns_tcp, observe_http_status, observe_http2, observe_http2_push_settings,
     observe_http2_stream_flow, observe_http2_with_client_resets, observe_memcached, observe_mqtt,
     observe_mysql, observe_nats, observe_postgres, observe_redis_resp, observe_redis_resp_timed,
+    observe_smtp,
 };
 
 #[derive(Clone, Debug)]

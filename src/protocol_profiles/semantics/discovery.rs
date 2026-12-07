@@ -365,12 +365,22 @@ pub(super) fn dhcpv6_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanti
         ),
         "request" => (
             "ipv6-lease-request-path",
-            "DHCPv6 Request and Reply exchange for IPv6 lease acquisition or renewal",
+            "DHCPv6 Request and Reply exchange for IPv6 lease acquisition",
             Some("REQUEST + REPLY"),
+        ),
+        "renew" => (
+            "ipv6-lease-renew-path",
+            "DHCPv6 Renew and matching Reply; lease extension is not inferred",
+            Some("RENEW + REPLY"),
+        ),
+        "rebind" => (
+            "ipv6-lease-rebind-path",
+            "DHCPv6 Rebind and matching Reply; server takeover or lease extension is not inferred",
+            Some("REBIND + REPLY"),
         ),
         "release" => (
             "ipv6-lease-release-path",
-            "DHCPv6 client releases an IPv6 lease back to the server",
+            "Outbound DHCPv6 Release attempt; server binding outcome is not inferred",
             Some("RELEASE"),
         ),
         _ => return None,

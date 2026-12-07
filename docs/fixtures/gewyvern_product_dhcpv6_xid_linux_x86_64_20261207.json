@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "host": "7.0.0-44-generic x86_64",
+  "source_base_revision": "03c0c9d3c060a0e18d25e91bc3d288632e96ba17",
+  "release_artifact": false,
+  "scope": "Source-built formal UDP CLI, dnsmasq 2.92, native client, single Linux host, two isolated network namespaces and an owned cgroup. No host DHCP or installed address.",
+  "raw_campaign": "dhcpv6-xid-5Vfo9CKF",
+  "test": "network::dhcpv6::production_cli_dhcpv6",
+  "trials": 3,
+  "cases_per_trial": 6,
+  "cases": [
+    {
+      "case": "info-only",
+      "cli_phases": [
+        "receive_reply"
+      ],
+      "entry": "request",
+      "matched": 2,
+      "request_path": false,
+      "wire_types": [
+        11,
+        7
+      ]
+    },
+    {
+      "case": "info-then-request",
+      "cli_phases": [
+        "receive_reply",
+        "send_request",
+        "receive_reply"
+      ],
+      "entry": "request",
+      "matched": 6,
+      "request_path": true,
+      "wire_types": [
+        11,
+        7,
+        1,
+        2,
+        3,
+        7
+      ]
+    },
+    {
+      "case": "request",
+      "cli_phases": [
+        "send_request",
+        "receive_reply"
+      ],
+      "entry": "request",
+      "matched": 4,
+      "request_path": true,
+      "wire_types": [
+        1,
+        2,
+        3,
+        7
+      ]
+    },
+    {
+      "case": "solicit",
+      "cli_phases": [
+        "send_solicit",
+        "receive_advertise"
+      ],
+      "entry": "solicit",
+      "matched": 2,
+      "request_path": false,
+      "wire_types": [
+        1,
+        2
+      ]
+    },
+    {
+      "case": "unanswered-then-info",
+      "cli_phases": [
+        "send_request",
+        "receive_reply"
+      ],
+      "entry": "request",
+      "matched": 5,
+      "request_path": false,
+      "wire_types": [
+        1,
+        2,
+        3,
+        11,
+        7
+      ]
+    },
+    {
+      "case": "unanswered-then-recovery",
+      "cli_phases": [
+        "send_request",
+        "receive_reply",
+        "send_request",
+        "receive_reply"
+      ],
+      "entry": "request",
+      "matched": 7,
+      "request_path": true,
+      "wire_types": [
+        1,
+        2,
+        3,
+        11,
+        7,
+        3,
+        7
+      ]
+    }
+  ],
+  "checks": [
+    "The independent socket client checked every received XID and DUID, DNS option and absence of IA_NA on configuration replies, and offered address and lifetimes on stateful replies.",
+    "A Request selecting an absent DUID elicited no response in the trace. A real subsequent Information-request Reply on that socket did not match the unanswered Request. A new Request selecting the advertising server matched its own Reply.",
+    "Each final export matched the client oracle on captured datagrams and had final loss-free counters. Collector detached and owned test namespaces and cgroup were removed. Raw addresses, client identifiers and payloads are not included here.",
+    "XID evidence concerns request-path IR only; not DUID verification by the CLI or proof of lease status."
+  ],
+  "sha256": {
+    "target/lean/gewyvern": "6ba90dbb404a141df7601cf17fb0f994ae896a4a9a7a8fb441d5aced2ff2a372",
+    "target/lean/deps/production_capture_linux_tdd-ece67fdeaf416555": "43cea108c040862009192d4789abc0144df5053ca7215f8e4ae4c4f106e156f9",
+    "src/src/export/protocol_ir/dhcpv6.rs": "f9a6207d7a597578f91262c497f990637a681dfbcdb910f1e64c24d167aa492d",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6.rs": "b515565e30dda049a937f8411274fa2a425753542fb9a33b3511fa2cbba671c7",
+    "/usr/sbin/dnsmasq": "e39a5fa229a8268a6ae5a9564028a6c6510e523197b654cf9a6f698f7c2c331b",
+    "verified-1/info-only/result.json": "3ee65f6bed71f5dc02a678189f97a0f812cc7846d6813e750ce80653f8b0c15d",
+    "verified-1/info-then-request/result.json": "617818a5916becec6a557c50a1c339cd5e3d3fd70f72f8ad85923572b1ba05c9",
+    "verified-1/request/result.json": "76c1bfe1a41b34f283ed6d068ee67e9e0b1fe4dee643253afd73c0fc8147289e",
+    "verified-1/solicit/result.json": "7da2ddcad819670dc7fbc5255db53d1ed1f9e2ca443875908dc85a286696d099",
+    "verified-1/unanswered-then-info/result.json": "17c2618278263549586eb4cea75e243b7edd86741e6b50ab5df339fc10144b72",
+    "verified-1/unanswered-then-recovery/result.json": "50351e9074bd0a6456df983b789cb4b87dd1fde277020151420c4fb8b45bee51",
+    "verified-1/info-only/oracle.json": "e9166c0eaf414dedfe53bb8b0a7bcb4aad75219195d0a2db7f3b4af0bb7a37df",
+    "verified-1/info-then-request/oracle.json": "9a9e03d83197dfacfb132889ca6e1cd2800fca1da6a456ee5eebcd245b3dc74d",
+    "verified-1/request/oracle.json": "5e62cbed66aa6ba7e17b4a289e1c59388f028b8715d4755e4f91fbb375e52fdc",
+    "verified-1/solicit/oracle.json": "137d816401ce732d044149d39f1b04281acd77e1c7f59972032a74b1887d3417",
+    "verified-1/unanswered-then-info/oracle.json": "08892b2dedc4ed61513e3090a7eb1dee8bd4059ee163223180307c4ad8d580b1",
+    "verified-1/unanswered-then-recovery/oracle.json": "22843b951a9107104b6ae3f5cda30092a262268c342429119e671416bac1077f",
+    "verified-2/info-only/result.json": "3ee65f6bed71f5dc02a678189f97a0f812cc7846d6813e750ce80653f8b0c15d",
+    "verified-2/info-then-request/result.json": "617818a5916becec6a557c50a1c339cd5e3d3fd70f72f8ad85923572b1ba05c9",
+    "verified-2/request/result.json": "76c1bfe1a41b34f283ed6d068ee67e9e0b1fe4dee643253afd73c0fc8147289e",
+    "verified-2/solicit/result.json": "7da2ddcad819670dc7fbc5255db53d1ed1f9e2ca443875908dc85a286696d099",
+    "verified-2/unanswered-then-info/result.json": "17c2618278263549586eb4cea75e243b7edd86741e6b50ab5df339fc10144b72",
+    "verified-2/unanswered-then-recovery/result.json": "50351e9074bd0a6456df983b789cb4b87dd1fde277020151420c4fb8b45bee51",
+    "verified-2/info-only/oracle.json": "103e9400db8bd08fa5e159c122259a27424272bb7a0acf176c62e537b6d72061",
+    "verified-2/info-then-request/oracle.json": "16f99a95b0265abdbf4dcb87f8c382130718c72292371d381bb42e62194ff565",
+    "verified-2/request/oracle.json": "45b39f6475f4439abd3439bfcfd8796af21d99ad2c9b8faae3d4718f4ad40df7",
+    "verified-2/solicit/oracle.json": "de47196805a781d9a0c20b17b584c690feeb23eee6ded2c806701d2788404dcd",
+    "verified-2/unanswered-then-info/oracle.json": "ae4e529dbde8104f35d95b47a121281dc2d925acb6820e3c7dc46e8f9e980a56",
+    "verified-2/unanswered-then-recovery/oracle.json": "c705d8d46749e9afd32f6edbb33950f236bd59b13a52caf00c19f8f6687a5a19",
+    "verified-3/info-only/result.json": "3ee65f6bed71f5dc02a678189f97a0f812cc7846d6813e750ce80653f8b0c15d",
+    "verified-3/info-then-request/result.json": "617818a5916becec6a557c50a1c339cd5e3d3fd70f72f8ad85923572b1ba05c9",
+    "verified-3/request/result.json": "76c1bfe1a41b34f283ed6d068ee67e9e0b1fe4dee643253afd73c0fc8147289e",
+    "verified-3/solicit/result.json": "7da2ddcad819670dc7fbc5255db53d1ed1f9e2ca443875908dc85a286696d099",
+    "verified-3/unanswered-then-info/result.json": "17c2618278263549586eb4cea75e243b7edd86741e6b50ab5df339fc10144b72",
+    "verified-3/unanswered-then-recovery/result.json": "50351e9074bd0a6456df983b789cb4b87dd1fde277020151420c4fb8b45bee51",
+    "verified-3/info-only/oracle.json": "d59a00cb235266e3313651af932258f565ad8d7e3dca3754acde65ad89f226b7",
+    "verified-3/info-then-request/oracle.json": "8317f112beda4d832c1d10f9220a6da364c3420f2e2273f53819d11412c5a68a",
+    "verified-3/request/oracle.json": "0c50ab9fc0d18adf2be7955174a77209e4b6a4cc2e51fbb3077f3aa870042346",
+    "verified-3/solicit/oracle.json": "9b481ba010832bffc3c0d93cad197ee087c138b67edc7516782b2993641ab5ad",
+    "verified-3/unanswered-then-info/oracle.json": "c1954f6f2fa4dcb1d1bbf0e7891bb88c295776a4da80b609325d2eeb37abf273",
+    "verified-3/unanswered-then-recovery/oracle.json": "a1a2d526b7b325a5571dff5e736693b5e5fe1412e23b67e8d5b5e54a063a52d3"
+  }
+}

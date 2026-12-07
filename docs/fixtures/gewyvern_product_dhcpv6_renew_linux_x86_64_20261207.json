@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "host": "7.0.0-44-generic x86_64",
+  "source_base_revision": "03c0c9d3c060a0e18d25e91bc3d288632e96ba17",
+  "release_artifact": false,
+  "scope": "Source-built formal UDP CLI and real dnsmasq 2.92, single host, two isolated IPv6 namespaces and private lease database. No host DHCP service or installed address.",
+  "raw_campaign": "dhcpv6-renew-dCCbZLW5",
+  "test": "network::dhcpv6::production_cli_dhcpv6",
+  "trials": 3,
+  "cases_per_trial": 13,
+  "datagrams_per_trial": 70,
+  "renew_entry_cases": [
+    {
+      "case": "renew-absent-then-info",
+      "cli_phases": [
+        "receive_reply",
+        "send_renew",
+        "receive_reply"
+      ],
+      "entry": "renew",
+      "matched": 7,
+      "release_attempt": false,
+      "renew_exchange": false,
+      "request_path": false,
+      "wire_types": [
+        1,
+        2,
+        3,
+        7,
+        5,
+        11,
+        7
+      ]
+    },
+    {
+      "case": "renew-after-release",
+      "cli_phases": [
+        "receive_reply",
+        "receive_reply",
+        "send_renew",
+        "receive_reply"
+      ],
+      "entry": "renew",
+      "matched": 8,
+      "release_attempt": false,
+      "renew_exchange": true,
+      "request_path": false,
+      "wire_types": [
+        1,
+        2,
+        3,
+        7,
+        8,
+        7,
+        5,
+        7
+      ]
+    },
+    {
+      "case": "renew-valid",
+      "cli_phases": [
+        "receive_reply",
+        "send_renew",
+        "receive_reply"
+      ],
+      "entry": "renew",
+      "matched": 6,
+      "release_attempt": false,
+      "renew_exchange": true,
+      "request_path": false,
+      "wire_types": [
+        1,
+        2,
+        3,
+        7,
+        5,
+        7
+      ]
+    },
+    {
+      "case": "request-only-under-renew",
+      "cli_phases": [
+        "receive_reply"
+      ],
+      "entry": "renew",
+      "matched": 4,
+      "release_attempt": false,
+      "renew_exchange": false,
+      "request_path": false,
+      "wire_types": [
+        1,
+        2,
+        3,
+        7
+      ]
+    }
+  ],
+  "server_checks": {
+    "renew-valid": "Client verified matching XID, DUIDs, IAID, the same address and positive lifetimes. The persisted binding expiry for the client's DUID, IAID and address strictly advanced.",
+    "renew-after-release": "The binding was present before Release and absent afterward. Renew received IA NoBinding without an address and the binding remained absent.",
+    "renew-absent-then-info": "Renew selected an absent server. The next response was a real DNS-only Reply with the Information-request XID, not a Renew response.",
+    "request-only-under-renew": "Ordinary address acquisition produced a raw receive_reply but no renew exchange."
+  },
+  "checks": [
+    "Client socket oracle compared direction, family, ports, cookie, length and captured prefix. Final counters were loss-free; test attachments and owned namespaces and cgroup were removed.",
+    "Renew denotes a matched exchange, not a successful lease extension. The CLI did not inspect the database or decode status options. Raw traffic, addresses and leases are not included."
+  ],
+  "sha256": {
+    "target/lean/gewyvern": "2f26fb424051ef459da1450573b34c9d3597054abc989a72c222d6d30b3fc3ea",
+    "target/lean/deps/production_capture_linux_tdd-ece67fdeaf416555": "2c6fc5cfa26c196ed54b468600b2ec964c404620ae577cb3a712bad93cf5cd31",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6.rs": "e12e6cf3a77bbabdaeef5686c13fd1d2b59aad3b9c2faef718a768d8d1b5b135",
+    "src/protocols/dhcpv6/renew/main.gewy": "0d8d18ae5305f1bc95ae0e65bf9619dd67346e27297b016802d7b4392260e9d7",
+    "src/src/export/protocol_ir/dhcpv6.rs": "1c311093bd43af8a4122bf05c3c820ed2a10c24746701659c9b133a38b6a0753",
+    "/usr/sbin/dnsmasq": "e39a5fa229a8268a6ae5a9564028a6c6510e523197b654cf9a6f698f7c2c331b",
+    "verified-1/renew-valid/result.json": "410eaa54f675a2d257f7eae1353c66ed4d5feb5ff65bf883280f0cabf7493e6a",
+    "verified-1/renew-valid/oracle.json": "cca0b13dd3c744adbf5cb6679a09cc247727982b50dd104a41db08b0a6febaef",
+    "verified-1/renew-after-release/result.json": "faef9ced65a127fc447a376011603d92d629c412775d3978663743ff5a79ec79",
+    "verified-1/renew-after-release/oracle.json": "b7b597837a5817845cb3315a5ace2886b96c32b12c6d7d10bc6c653d475c7ea5",
+    "verified-1/request-only-under-renew/result.json": "d37862fba01b68130e87e0fe9f1185b015ced918427e0d95dbd2e01553c3cabb",
+    "verified-1/request-only-under-renew/oracle.json": "25b6592cf8ad492295a65646a4cc9a24db24a01d5a72f0f7895b0aa6567ecefe",
+    "verified-1/renew-absent-then-info/result.json": "532ad1c7f73b3f43effdcd70e1a887da66a956bb69d2682af2f1a22ca9909bc0",
+    "verified-1/renew-absent-then-info/oracle.json": "4cbc9c2b69a935c8498b9a808d1029f79b6f7b767005ff204b513f92012262d4",
+    "verified-2/renew-valid/result.json": "410eaa54f675a2d257f7eae1353c66ed4d5feb5ff65bf883280f0cabf7493e6a",
+    "verified-2/renew-valid/oracle.json": "5292dead47903493dcb46c8505d882372bcb0252a5712ccddfbeed3d4427e1a8",
+    "verified-2/renew-after-release/result.json": "faef9ced65a127fc447a376011603d92d629c412775d3978663743ff5a79ec79",
+    "verified-2/renew-after-release/oracle.json": "fc4bed1c47f899b022464dc4396b88dd9a2567cfa18e313aea59e302c411ec88",
+    "verified-2/request-only-under-renew/result.json": "d37862fba01b68130e87e0fe9f1185b015ced918427e0d95dbd2e01553c3cabb",
+    "verified-2/request-only-under-renew/oracle.json": "464f9e1ed055996451e8e6cf263e0d64ee9d85ce6f674611cf4a11d7f56cf4aa",
+    "verified-2/renew-absent-then-info/result.json": "532ad1c7f73b3f43effdcd70e1a887da66a956bb69d2682af2f1a22ca9909bc0",
+    "verified-2/renew-absent-then-info/oracle.json": "075b686e9e89a1cc599f1228a64c2572edc9bf6cf1040e1d0c2ae35b6f3ba070",
+    "verified-3/renew-valid/result.json": "410eaa54f675a2d257f7eae1353c66ed4d5feb5ff65bf883280f0cabf7493e6a",
+    "verified-3/renew-valid/oracle.json": "c17a199f2171f59bc578461901668ee7d1306a96fcf4d14f35534f2a32965d84",
+    "verified-3/renew-after-release/result.json": "faef9ced65a127fc447a376011603d92d629c412775d3978663743ff5a79ec79",
+    "verified-3/renew-after-release/oracle.json": "3167b4805a7d5c167eafe8ff321bbbb04266f6cd8fb4583898dde4dce945482d",
+    "verified-3/request-only-under-renew/result.json": "d37862fba01b68130e87e0fe9f1185b015ced918427e0d95dbd2e01553c3cabb",
+    "verified-3/request-only-under-renew/oracle.json": "d179f749854a8aa2e94c7f4aac3f1286624217643a32144173ef103ea09a03b8",
+    "verified-3/renew-absent-then-info/result.json": "532ad1c7f73b3f43effdcd70e1a887da66a956bb69d2682af2f1a22ca9909bc0",
+    "verified-3/renew-absent-then-info/oracle.json": "e644ccc33ce53baa1f46d1fd9bea6d3f6ac5d1cd813bf1eb95ea8cfc5e563a71"
+  }
+}

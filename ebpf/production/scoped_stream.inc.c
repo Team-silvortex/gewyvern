@@ -82,6 +82,10 @@ static __always_inline int stream_packets(struct __sk_buff *ctx, __u32 outbound)
 #ifdef STREAM_EGRESS
             c.outbound = outbound;
 #endif
+#ifdef STREAM_CURSOR_ACK
+            c.segment_start = header;
+            c.ack = be32(tcp+8);
+#endif
             __u32 before = STREAM_REPLY_COUNT(r);
             bpf_loop(512, step, &c, 0);
             if (!r->fault && c.at != total) r->fault = BUDGET;

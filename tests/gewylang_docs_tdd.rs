@@ -442,7 +442,7 @@ fn protocol_package_mirrors_match_their_dsl_sources() {
     let root = repository_root();
     let mut mains = Vec::new();
     collect_named_files(&root.join("protocols"), "main.gewy", &mut mains);
-    assert_eq!(mains.len(), 361, "expected every protocol package entry");
+    assert_eq!(mains.len(), 363, "expected every protocol package entry");
 
     let mut mirrored = 0usize;
     for main in &mains {
@@ -469,7 +469,7 @@ fn protocol_package_mirrors_match_their_dsl_sources() {
             );
         }
     }
-    assert_eq!(mirrored, 343, "expected every canonical DSL mirror");
+    assert_eq!(mirrored, 345, "expected every canonical DSL mirror");
     assert_eq!(
         mains.len() - mirrored,
         18,

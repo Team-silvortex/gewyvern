@@ -5,9 +5,10 @@ use std::sync::atomic::AtomicBool;
 #[derive(Clone, Copy, Default)]
 #[repr(C)]
 struct Item {
-    id: u32,
-    length: u32,
+    id: u16,
+    length: u16,
     flags: u32,
+    question: u32,
 }
 #[derive(Default)]
 #[repr(C)]
@@ -33,8 +34,9 @@ fn direction(cookie: u64, row: Flow) -> (Value, bool) {
         conflicting: row.busy != 0 || row.raced != 0, partial: row.state != 0, fault: row.fault,
         port: row.port, segments: row.segments, count: row.count, items: &row.items,
     }.render(cookie, |i| {
-        (i.id <= 65535 && (17..=65535).contains(&i.length) && i.flags & !0x10f == 0).then(||
-            json!({"message_id":i.id,"message_bytes":i.length,"tc":i.flags&256!=0,"header_rcode":i.flags&15}))
+        (i.length >= 17 && i.flags & !0x10f == 0).then(||
+            json!({"message_id":i.id,"message_bytes":i.length,"tc":i.flags&256!=0,"header_rcode":i.flags&15,
+                "question_type":i.question >> 16,"question_class":i.question & 0xffff}))
     });
     (
         json!({"outcome":report["outcome"],"frames":report["events"].take()}),

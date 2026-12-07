@@ -27,6 +27,7 @@ mod mysql;
 mod nats;
 mod postgres;
 mod redis_resp;
+mod smtp;
 mod tcp_observer;
 use api::Api;
 pub use dns_tcp::observe_dns_tcp;
@@ -41,6 +42,7 @@ pub use mysql::observe_mysql;
 pub use nats::observe_nats;
 pub use postgres::observe_postgres;
 pub use redis_resp::{observe_redis_resp, observe_redis_resp_timed};
+pub use smtp::observe_smtp;
 
 #[repr(C)]
 #[derive(Clone, Copy)]

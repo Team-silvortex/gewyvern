@@ -142,6 +142,46 @@ pub(crate) const PROTOCOL_ALIASES_CORE: &[ProtocolAlias] = &[
         entry: Some("request"),
     },
     ProtocolAlias {
+        alias: "dhcpv6-renew",
+        protocol: "dhcpv6",
+        entry: Some("renew"),
+    },
+    ProtocolAlias {
+        alias: "dhcpv6_renew",
+        protocol: "dhcpv6",
+        entry: Some("renew"),
+    },
+    ProtocolAlias {
+        alias: "dhcp6-renew",
+        protocol: "dhcpv6",
+        entry: Some("renew"),
+    },
+    ProtocolAlias {
+        alias: "dhcp6_renew",
+        protocol: "dhcpv6",
+        entry: Some("renew"),
+    },
+    ProtocolAlias {
+        alias: "dhcpv6-rebind",
+        protocol: "dhcpv6",
+        entry: Some("rebind"),
+    },
+    ProtocolAlias {
+        alias: "dhcpv6_rebind",
+        protocol: "dhcpv6",
+        entry: Some("rebind"),
+    },
+    ProtocolAlias {
+        alias: "dhcp6-rebind",
+        protocol: "dhcpv6",
+        entry: Some("rebind"),
+    },
+    ProtocolAlias {
+        alias: "dhcp6_rebind",
+        protocol: "dhcpv6",
+        entry: Some("rebind"),
+    },
+    ProtocolAlias {
         alias: "dhcpv6-release",
         protocol: "dhcpv6",
         entry: Some("release"),

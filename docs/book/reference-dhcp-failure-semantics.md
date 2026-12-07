@@ -16,6 +16,11 @@ Use this page for:
 
 ## Common DHCP Shapes
 
+Only interpret these labels after checking the source can supply the
+[lease signature](reference-dhcp-lease-surface.md). A packet prefix that
+ends before the options, or an unsupported option layout, leaves the outcome
+unknown; a missing transition alone does not establish a network timeout.
+
 ### 1. Discover sent, offer missing
 
 Typical transition:

@@ -1,9 +1,12 @@
 use super::{ExportError, JsonValue};
-use crate::flow::{ProgramFlow, ProgramOperation};
+use crate::flow::{FlowSnapshot, ProgramFlow, ProgramOperation};
+use crate::ledger::FactEnvelope;
 use crate::protocol_profiles::{
     ProtocolSummary, ProtocolSurfaceSummary, protocol_summaries, protocol_surface_from_summaries,
 };
 use std::collections::{BTreeMap, BTreeSet};
+
+mod dhcpv6;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProtocolIr {
@@ -22,8 +25,12 @@ pub struct ProtocolIr {
     pub typical_signal: Option<String>,
 }
 
-pub(crate) fn infer_protocol_ir(program_flows: &[ProgramFlow]) -> Vec<ProtocolIr> {
-    let operations = protocol_operations(program_flows);
+pub(crate) fn infer_protocol_ir(
+    program_flows: &[ProgramFlow],
+    transports: &[FlowSnapshot],
+    facts: &[FactEnvelope],
+) -> Vec<ProtocolIr> {
+    let operations = protocol_operations(program_flows, transports, facts);
     if operations.is_empty() {
         return Vec::new();
     }
@@ -33,16 +40,28 @@ pub(crate) fn infer_protocol_ir(program_flows: &[ProgramFlow]) -> Vec<ProtocolIr
 pub(crate) fn infer_protocol_ir_with_summaries(
     program_flows: &[ProgramFlow],
     summaries: &[ProtocolSummary],
+    transports: &[FlowSnapshot],
+    facts: &[FactEnvelope],
 ) -> Vec<ProtocolIr> {
-    infer_operations(protocol_operations(program_flows), summaries)
+    infer_operations(
+        protocol_operations(program_flows, transports, facts),
+        summaries,
+    )
 }
 
-fn protocol_operations(program_flows: &[ProgramFlow]) -> BTreeSet<&str> {
+fn protocol_operations<'a>(
+    program_flows: &'a [ProgramFlow],
+    transports: &[FlowSnapshot],
+    facts: &[FactEnvelope],
+) -> BTreeSet<&'a str> {
     program_flows
         .iter()
         .filter_map(|flow| {
             let operation = operation_id(&flow.operation)?;
-            protocol_flow_has_required_phases(flow, operation).then_some(operation)
+            (protocol_flow_has_required_phases(flow, operation)
+                && dhcpv6::Exchange::for_operation(operation)
+                    .is_none_or(|exchange| exchange.observed(flow, transports, facts)))
+            .then_some(operation)
         })
         .collect()
 }
@@ -91,12 +110,22 @@ fn protocol_flow_has_required_phases(flow: &ProgramFlow, operation: &str) -> boo
         RequiredProtocolPhases::Any(phases) => {
             phases.iter().any(|phase| flow_has_phase(flow, phase))
         }
+        RequiredProtocolPhases::Ordered(phases) => {
+            let mut observed = flow
+                .stages
+                .iter()
+                .filter_map(|stage| stage.phase.as_deref());
+            phases
+                .iter()
+                .all(|phase| observed.any(|actual| actual == *phase))
+        }
     }
 }
 
 enum RequiredProtocolPhases {
     All(&'static [&'static str]),
     Any(&'static [&'static str]),
+    Ordered(&'static [&'static str]),
 }
 
 fn flow_has_phase(flow: &ProgramFlow, phase: &str) -> bool {
@@ -121,7 +150,18 @@ fn required_protocol_ir_phases(operation: &str) -> Option<RequiredProtocolPhases
         ])),
         "dns_tcp_query" => Some(RequiredProtocolPhases::All(&["receive_response"])),
         "dhcpv6_release" => Some(RequiredProtocolPhases::All(&["send_release"])),
-        "dhcpv6_request" => Some(RequiredProtocolPhases::All(&["receive_reply"])),
+        "dhcpv6_rebind" => Some(RequiredProtocolPhases::Ordered(&[
+            "send_rebind",
+            "receive_reply",
+        ])),
+        "dhcpv6_renew" => Some(RequiredProtocolPhases::Ordered(&[
+            "send_renew",
+            "receive_reply",
+        ])),
+        "dhcpv6_request" => Some(RequiredProtocolPhases::Ordered(&[
+            "send_request",
+            "receive_reply",
+        ])),
         "dhcpv6_solicit" => Some(RequiredProtocolPhases::All(&[
             "send_solicit",
             "receive_advertise",
@@ -278,6 +318,8 @@ fn operation_aliases(protocol: &str, entry: &str) -> &'static [&'static str] {
         ("otlp", "metrics") => &["otlp_metrics_export"][..],
         ("otlp", "logs") => &["otlp_logs_export"][..],
         ("dhcpv6", "release") => &["dhcpv6_release"][..],
+        ("dhcpv6", "renew") => &["dhcpv6_renew"][..],
+        ("dhcpv6", "rebind") => &["dhcpv6_rebind"][..],
         ("dhcpv6", "request") => &["dhcpv6_request"][..],
         ("dhcpv6", "solicit") => &["dhcpv6_solicit"][..],
         ("llmnr", "error") => &["llmnr_error"][..],

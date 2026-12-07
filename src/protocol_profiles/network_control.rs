@@ -120,6 +120,14 @@ pub(super) const DHCPV6_PROFILE: ProtocolProfile = ProtocolProfile {
             dsl_path: "dsl/dhcpv6_request_path.gewy",
         },
         ProtocolEntryProfile {
+            mode: "renew",
+            dsl_path: "dsl/dhcpv6_renew_path.gewy",
+        },
+        ProtocolEntryProfile {
+            mode: "rebind",
+            dsl_path: "dsl/dhcpv6_rebind_path.gewy",
+        },
+        ProtocolEntryProfile {
             mode: "release",
             dsl_path: "dsl/dhcpv6_release_path.gewy",
         },

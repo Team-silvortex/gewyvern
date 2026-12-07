@@ -3,7 +3,8 @@
 
 enum { SEQUENCE=1, MALFORMED, UNSUPPORTED, LIMIT, BUDGET, READ_FAILURE };
 enum { LENGTH_HI, LENGTH_LO, HEADER, LABEL, SKIP_LABEL, QUESTION_TAIL, REST };
-struct dns_item { __u32 id, length, flags; };
+struct dns_item { __u16 id, length; __u32 flags, question; };
+_Static_assert(sizeof(struct dns_item)==12, "DNS TCP item ABI");
 struct dns_flow {
     __u64 busy, raced;
     __u32 origin, next, port, fault, state, length, left, pos, skip, name_bytes, id, flags;
@@ -16,21 +17,20 @@ struct cursor { struct __sk_buff *skb; struct dns_flow *r; __u32 at, end, outbou
 static __always_inline void complete(struct dns_flow *r) {
     __u32 i=r->count;
     if (i>=24) { r->fault=LIMIT; return; }
-    r->items[i]=(struct dns_item){.id=r->id,.length=r->length,.flags=r->flags};
+    r->items[i]=(struct dns_item){.id=r->id,.length=r->length,.flags=r->flags,.question=r->pos};
     r->count=i+1; r->state=LENGTH_HI;
 }
 static long step(__u32 index, void *data) {
     struct cursor *c=data; struct dns_flow *r=c->r;
     if (r->fault || c->at>=c->end) return 1;
-    /* Labels, type/class and resource records are never copied into the map. */
-    if (r->state==SKIP_LABEL || r->state==QUESTION_TAIL || r->state==REST) {
+    /* Skip names and all resource records without loading their contents. */
+    if (r->state==SKIP_LABEL || r->state==REST) {
         __u32 n=c->end-c->at;
         if (n>r->skip) n=r->skip;
         c->at+=n; r->left-=n; r->skip-=n;
         if (!r->skip) {
             if (r->state==SKIP_LABEL) r->state=LABEL;
-            else if (!r->left) complete(r);
-            else { r->state=REST; r->skip=r->left; }
+            else complete(r);
         }
         return 0;
     }
@@ -61,8 +61,18 @@ static long step(__u32 index, void *data) {
         r->left--;
         if (ch>63) goto unsupported;
         if ((r->name_bytes+=ch+1)>255 || r->left<(ch ? (__u32)ch+5 : 4U)) goto malformed;
+        if (!ch) r->pos=0;
         r->skip=ch ? ch : 4;
         r->state=ch ? SKIP_LABEL : QUESTION_TAIL; break;
+    case QUESTION_TAIL:
+        /* After the root label, pos holds QTYPE:QCLASS in network byte order. */
+        r->pos=(r->pos<<8)|ch;
+        r->left--;
+        if (!--r->skip) {
+            if (!r->left) complete(r);
+            else { r->state=REST; r->skip=r->left; }
+        }
+        break;
     default: goto malformed;
     }
     return 0;

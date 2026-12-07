@@ -264,7 +264,7 @@ pub(crate) fn dhcp_shelf(entry: &str) -> Option<ShelfMatch> {
 
 pub(crate) fn dhcpv6_shelf(entry: &str) -> Option<ShelfMatch> {
     const LEASE: &[&str] = &["solicit", "request"];
-    const LIFECYCLE: &[&str] = &["release"];
+    const LIFECYCLE: &[&str] = &["rebind", "release", "renew"];
     if LEASE.contains(&entry) {
         Some((
             "lease",

@@ -11,7 +11,7 @@ use gewyvern::protocol_profiles::{
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
-use support::{route_fact, sock_lineage_fact};
+use support::{dhcp_lease_bytes, route_fact, sock_lineage_fact};
 
 fn dsl_fixture_path(name: &str) -> String {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -149,6 +149,18 @@ fn dhcp_dsl_files_compile_into_expected_operations() {
 }
 
 #[test]
+fn dhcp_lease_package_rules_match_the_exercised_replay_bindings() {
+    for entry in ["discover", "request", "nak"] {
+        let package = protocol_dsl_path("dhcp", Some(entry)).unwrap();
+        let fixture = dsl_fixture_path(&format!("dhcp_{entry}_path.gewy"));
+        assert_eq!(
+            compile_file(&package).unwrap(),
+            compile_file(&fixture).unwrap()
+        );
+    }
+}
+
+#[test]
 fn dhcp_discover_runtime_path_materializes_discover_and_offer() {
     let binding = compile_file(&dsl_fixture_path("dhcp_discover_path.gewy")).unwrap();
     let config = SessionConfig::for_binding(binding).unwrap();
@@ -162,7 +174,7 @@ fn dhcp_discover_runtime_path_materializes_discover_and_offer() {
         PacketDir::Egress,
         68,
         67,
-        &[(0, 0x01), (1, 0x01), (242, 0x01)],
+        &dhcp_lease_bytes(1, 1),
     ));
     session.ingest(udp_packet_fact_with_payload_bytes(
         4,
@@ -171,7 +183,7 @@ fn dhcp_discover_runtime_path_materializes_discover_and_offer() {
         PacketDir::Ingress,
         68,
         67,
-        &[(0, 0x02), (1, 0x01), (242, 0x02)],
+        &dhcp_lease_bytes(2, 2),
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 
@@ -208,7 +220,7 @@ fn dhcp_request_runtime_path_rejects_offer_when_ack_is_expected() {
         PacketDir::Egress,
         68,
         67,
-        &[(0, 0x01), (1, 0x01), (242, 0x03)],
+        &dhcp_lease_bytes(1, 3),
     ));
     session.ingest(udp_packet_fact_with_payload_bytes(
         4,
@@ -217,7 +229,7 @@ fn dhcp_request_runtime_path_rejects_offer_when_ack_is_expected() {
         PacketDir::Ingress,
         68,
         67,
-        &[(0, 0x02), (1, 0x01), (242, 0x02)],
+        &dhcp_lease_bytes(2, 2),
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 

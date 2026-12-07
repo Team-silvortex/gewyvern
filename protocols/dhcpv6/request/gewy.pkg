@@ -5,4 +5,4 @@ register.protocol=dhcpv6
 register.entry=request
 register.default=false
 register.aliases=dhcpv6-request,dhcpv6_request,dhcp6-request,dhcp6_request
-register.entry_aliases=reply,lease-request,renew
+register.entry_aliases=reply,lease-request

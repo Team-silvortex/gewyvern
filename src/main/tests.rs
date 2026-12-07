@@ -164,4 +164,7 @@ mod support_facts;
 mod training_surface;
 
 use self::support_external::*;
+#[path = "../../tests/support/dhcp.rs"]
+mod dhcp_fixture;
 use self::support_facts::*;
+use dhcp_fixture::dhcp_lease_bytes;

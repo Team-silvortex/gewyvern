@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 use std::{fs, io::Read, path::Path};
 
 // CLI, exact libtest case, output variable, representative real-peer report and wire kind.
-const CASES: [(&str, &str, &str, &str, &str); 9] = [
+const CASES: [(&str, &str, &str, &str, &str); 10] = [
     (
         "capture-http-status",
         "http_status::caddy::production_cli_caddy",
@@ -66,6 +66,13 @@ const CASES: [(&str, &str, &str, &str, &str); 9] = [
         "GEWY_DNS_FALLBACK_OUT",
         "fallback/report.json",
         "dns_tcp_frames",
+    ),
+    (
+        "capture-smtp",
+        "smtp::production_cli_smtp",
+        "GEWY_SMTP_OUT",
+        "accepted/report.json",
+        "smtp_data_turns",
     ),
 ];
 

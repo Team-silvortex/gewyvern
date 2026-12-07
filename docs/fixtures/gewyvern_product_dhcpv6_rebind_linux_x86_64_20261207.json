@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "host": "7.0.0-44-generic x86_64",
+  "source_base_revision": "03c0c9d3c060a0e18d25e91bc3d288632e96ba17",
+  "release_artifact": false,
+  "scope": "Source-built formal UDP CLI; native client and dnsmasq 2.92 in two private IPv6 network namespaces on one Linux host, one non-authoritative DHCPv6 server and a private lease file. No host DHCP, installed address, second server or failover.",
+  "raw_campaign": "dhcpv6-rebind-v7L6zApq",
+  "test": "network::dhcpv6::production_cli_dhcpv6",
+  "trials": 3,
+  "cases_per_trial": 17,
+  "datagrams_per_trial": 97,
+  "rebind_entry_cases": [
+    {
+      "case": "rebind-after-release",
+      "cli_phases": [
+        "receive_reply",
+        "receive_reply",
+        "send_rebind",
+        "receive_reply"
+      ],
+      "entry": "rebind",
+      "matched": 8,
+      "rebind_exchange": true,
+      "release_attempt": false,
+      "renew_exchange": false,
+      "request_path": false,
+      "wire_types": [
+        1,
+        2,
+        3,
+        7,
+        8,
+        7,
+        6,
+        7
+      ]
+    },
+    {
+      "case": "rebind-valid",
+      "cli_phases": [
+        "receive_reply",
+        "send_rebind",
+        "receive_reply"
+      ],
+      "entry": "rebind",
+      "matched": 6,
+      "rebind_exchange": true,
+      "release_attempt": false,
+      "renew_exchange": false,
+      "request_path": false,
+      "wire_types": [
+        1,
+        2,
+        3,
+        7,
+        6,
+        7
+      ]
+    },
+    {
+      "case": "rebind-with-server-id-then-info",
+      "cli_phases": [
+        "receive_reply",
+        "send_rebind",
+        "receive_reply"
+      ],
+      "entry": "rebind",
+      "matched": 7,
+      "rebind_exchange": false,
+      "release_attempt": false,
+      "renew_exchange": false,
+      "request_path": false,
+      "wire_types": [
+        1,
+        2,
+        3,
+        7,
+        6,
+        11,
+        7
+      ]
+    },
+    {
+      "case": "renew-only-under-rebind",
+      "cli_phases": [
+        "receive_reply",
+        "receive_reply"
+      ],
+      "entry": "rebind",
+      "matched": 6,
+      "rebind_exchange": false,
+      "release_attempt": false,
+      "renew_exchange": false,
+      "request_path": false,
+      "wire_types": [
+        1,
+        2,
+        3,
+        7,
+        5,
+        7
+      ]
+    }
+  ],
+  "server_checks": {
+    "rebind-valid": "A multicast Rebind without Server Identifier received a Reply with matching XID, client and server DUIDs, IAID and address. Positive lifetimes were checked and the private binding's expiry strictly increased.",
+    "rebind-after-release": "Binding present before Release, absent afterward. A Rebind without Server Identifier received a matching Reply with top-level NoAddrsAvail and no IA address. The binding stayed absent.",
+    "renew-only-under-rebind": "A valid Renew extended the same binding but there was no Rebind IR.",
+    "rebind-with-server-id-then-info": "Rebind carrying Server Identifier elicited no Reply in the trace. The independent client received a DNS-only Reply to its subsequent Information-request. Rebind IR remained absent despite send_rebind followed by receive_reply."
+  },
+  "checks": [
+    "Every CLI capture matched the client socket oracle on direction, family, ports, cookie, length and captured prefix. Final counters had no loss; test-owned attachments, namespaces and cgroup were removed.",
+    "Rebind exchange IR means matching message types and captured transaction ID, not successful extension, Server Identifier validation or takeover by another server. No raw traffic, leases, addresses or DUIDs are included."
+  ],
+  "sha256": {
+    "target/lean/gewyvern": "a3dac5a1f2619576aa716a73960d33e831ad1b16a0d41d03eabb174efadea4a2",
+    "target/lean/deps/production_capture_linux_tdd-ece67fdeaf416555": "3fb8dbb2472f508bf07befba19d28086965a2a54161f9ad629c53d1e26a61278",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6.rs": "42343268d32e1a952f16ae6326b17baff77e767258bb97dad331af197c8a11e0",
+    "src/protocols/dhcpv6/rebind/main.gewy": "bf610f0afdf6f3dfe5a823642749a126d8e0d706f870cb9d2f0bd7446c841a08",
+    "src/src/export/protocol_ir/dhcpv6.rs": "0dae23d1254a1f3265a11068e8be1edcea268ae1c262891707e9ff5ad56672c5",
+    "/usr/sbin/dnsmasq": "e39a5fa229a8268a6ae5a9564028a6c6510e523197b654cf9a6f698f7c2c331b",
+    "verified-1/rebind-valid/result.json": "1069cf9ce7e5ea63d1ed2b2e8f0e499ac68d86927f895257adb76dcbbd50e6a6",
+    "verified-1/rebind-valid/oracle.json": "87eabab04839f682eb2dff34733014413ac8521b225acfad108a1b3c276adfdd",
+    "verified-1/rebind-after-release/result.json": "6b0b867b9d4ac88a61e869954ea655cfc78b1ee902bbf0ec3e0b3d8a2666dbc1",
+    "verified-1/rebind-after-release/oracle.json": "ac78393da2040b8b0a6a830b096e6f0f53a0bf321f362d7984e4849ba04e4bc0",
+    "verified-1/renew-only-under-rebind/result.json": "02e2af28732d492974549659ff1fba52c517e105bfc85e471d8871b28e116531",
+    "verified-1/renew-only-under-rebind/oracle.json": "d14c8ebb5650455242e2ecf92bf1000f0628213af2f7144e33ffc49efa17d4f3",
+    "verified-1/rebind-with-server-id-then-info/result.json": "87707129d54818ed27059f0b79cb10318a86942601cdef4ea892ca15d81e495c",
+    "verified-1/rebind-with-server-id-then-info/oracle.json": "37e146d1a1d3733b4e488f787c29c4e99befd8f823404d35db4e49a8a41d55e6",
+    "verified-2/rebind-valid/result.json": "1069cf9ce7e5ea63d1ed2b2e8f0e499ac68d86927f895257adb76dcbbd50e6a6",
+    "verified-2/rebind-valid/oracle.json": "c0b92dc9038ab4266917dbc61fbb1e6b7fc6256d54177682b0856d7408368d1e",
+    "verified-2/rebind-after-release/result.json": "6b0b867b9d4ac88a61e869954ea655cfc78b1ee902bbf0ec3e0b3d8a2666dbc1",
+    "verified-2/rebind-after-release/oracle.json": "12eabc3aacc5278a36ea3839bba443cf79a30395f7c4b2c999fdd6e8c788c254",
+    "verified-2/renew-only-under-rebind/result.json": "02e2af28732d492974549659ff1fba52c517e105bfc85e471d8871b28e116531",
+    "verified-2/renew-only-under-rebind/oracle.json": "d72558eb63e212c8b701927a59f7c8ab2cf3186e939cb10f348bd237080c345d",
+    "verified-2/rebind-with-server-id-then-info/result.json": "87707129d54818ed27059f0b79cb10318a86942601cdef4ea892ca15d81e495c",
+    "verified-2/rebind-with-server-id-then-info/oracle.json": "4cdd299cd9f58550084fd2e2809892425f504485eb9c498cc3651a4361d311e1",
+    "verified-3/rebind-valid/result.json": "1069cf9ce7e5ea63d1ed2b2e8f0e499ac68d86927f895257adb76dcbbd50e6a6",
+    "verified-3/rebind-valid/oracle.json": "0ad2d20893f3c553d21e39b77853ba8ae64dc7fc0f961af255d90c586ffcf271",
+    "verified-3/rebind-after-release/result.json": "6b0b867b9d4ac88a61e869954ea655cfc78b1ee902bbf0ec3e0b3d8a2666dbc1",
+    "verified-3/rebind-after-release/oracle.json": "80f0e9de8565a311f611ed62d16b9102f25728dcba061fb8fbbbb245df9a6af5",
+    "verified-3/renew-only-under-rebind/result.json": "02e2af28732d492974549659ff1fba52c517e105bfc85e471d8871b28e116531",
+    "verified-3/renew-only-under-rebind/oracle.json": "adad2e05acf83cef729f5f77f6476039355e214d44a2dacfdb18b27d544d0aa2",
+    "verified-3/rebind-with-server-id-then-info/result.json": "87707129d54818ed27059f0b79cb10318a86942601cdef4ea892ca15d81e495c",
+    "verified-3/rebind-with-server-id-then-info/oracle.json": "0d262f2ecaa6e9aa4bf199198cdba6d6fa3fa772c93582a9a6c3ae6d5a0c42d3"
+  }
+}

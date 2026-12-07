@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "host": "7.0.0-44-generic x86_64",
+  "source_base_revision": "03c0c9d3c060a0e18d25e91bc3d288632e96ba17",
+  "release_artifact": false,
+  "scope": "Source-built formal UDP CLI and host dnsmasq 2.92. Single Linux host, two private network namespaces on isolated veth, IPv6 multicast to port 547 and unicast to port 546. No host-network DHCP service, installed address, TLS or second-host qualification.",
+  "raw_campaign": "dhcpv6-peer-gtQm3q9g",
+  "test": "network::dhcpv6::production_cli_dhcpv6",
+  "trials": 3,
+  "cases_per_trial": 4,
+  "cases": [
+    {
+      "case": "info-only",
+      "cli_phases": [
+        "receive_reply"
+      ],
+      "entry": "request",
+      "matched": 2,
+      "request_path": false,
+      "wire_types": [
+        11,
+        7
+      ]
+    },
+    {
+      "case": "info-then-request",
+      "cli_phases": [
+        "receive_reply",
+        "send_request",
+        "receive_reply"
+      ],
+      "entry": "request",
+      "matched": 6,
+      "request_path": true,
+      "wire_types": [
+        11,
+        7,
+        1,
+        2,
+        3,
+        7
+      ]
+    },
+    {
+      "case": "request",
+      "cli_phases": [
+        "send_request",
+        "receive_reply"
+      ],
+      "entry": "request",
+      "matched": 4,
+      "request_path": true,
+      "wire_types": [
+        1,
+        2,
+        3,
+        7
+      ]
+    },
+    {
+      "case": "solicit",
+      "cli_phases": [
+        "send_solicit",
+        "receive_advertise"
+      ],
+      "entry": "solicit",
+      "matched": 2,
+      "request_path": false,
+      "wire_types": [
+        1,
+        2
+      ]
+    }
+  ],
+  "checks": [
+    "The independent client checked message kind, XID, DUIDs and, on the stateful path, matching IAID/address and positive lifetimes; configuration-only REPLY carried the configured DNS server and no IA_NA.",
+    "Each CLI export matched the client oracle on direction, socket cookie, family, ports, length and bounded prefix, with no invented process attribution. Capture counters were final and loss-free; all links detached and owned namespaces and cgroup were removed.",
+    "request_path denotes ordered stages on one flow, not verified transaction identity or a granted/installed lease. RELEASE, relays and prefix delegation were not exercised.",
+    "Only the final four-case trials are indexed. Local raw exports and socket observations can contain identifiers; they are not included here."
+  ],
+  "sha256": {
+    "target/lean/gewyvern": "fa52b1b865ff82b629951fe6aeadebc436b63f72ca11df7da1bca4bfbdc73138",
+    "target/lean/deps/production_capture_linux_tdd-ece67fdeaf416555": "1d0708ba8583adb9d02c30c67effcd0bbd96b76c6fafd090738d4e0ec3c5e997",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6.rs": "b6e1da6ff28f36c07a420837e6fb4d89b2e09f7f72e25113643bc4d91dd0eb0f",
+    "src/src/export/protocol_ir.rs": "d570e65eb73d1d0809883306ad93ec61800cc9551cf6dcb3da2b3d55b6761d0c",
+    "/usr/sbin/dnsmasq": "e39a5fa229a8268a6ae5a9564028a6c6510e523197b654cf9a6f698f7c2c331b",
+    "verified-1/info-only/result.json": "3ee65f6bed71f5dc02a678189f97a0f812cc7846d6813e750ce80653f8b0c15d",
+    "verified-1/info-then-request/result.json": "617818a5916becec6a557c50a1c339cd5e3d3fd70f72f8ad85923572b1ba05c9",
+    "verified-1/request/result.json": "76c1bfe1a41b34f283ed6d068ee67e9e0b1fe4dee643253afd73c0fc8147289e",
+    "verified-1/solicit/result.json": "7da2ddcad819670dc7fbc5255db53d1ed1f9e2ca443875908dc85a286696d099",
+    "verified-1/info-only/oracle.json": "fa66c136f6eb12d78ca1c83264ad90dfde08f3b0460f912975bbdcc881236069",
+    "verified-1/info-then-request/oracle.json": "ceedf12ae26bd042904c8ac33f6bfa3cbc25900cd7360e9ce75119d582cbef26",
+    "verified-1/request/oracle.json": "21c7656755893aaf7f329e2e4ebac2db869ca58b64d5449fc7d5161344f2a24e",
+    "verified-1/solicit/oracle.json": "5772fb4bd011e946849591c936b426695b610c68c846ce9e6dde6aa6a6c236c4",
+    "verified-2/info-only/result.json": "3ee65f6bed71f5dc02a678189f97a0f812cc7846d6813e750ce80653f8b0c15d",
+    "verified-2/info-then-request/result.json": "617818a5916becec6a557c50a1c339cd5e3d3fd70f72f8ad85923572b1ba05c9",
+    "verified-2/request/result.json": "76c1bfe1a41b34f283ed6d068ee67e9e0b1fe4dee643253afd73c0fc8147289e",
+    "verified-2/solicit/result.json": "7da2ddcad819670dc7fbc5255db53d1ed1f9e2ca443875908dc85a286696d099",
+    "verified-2/info-only/oracle.json": "5bcd451863778a6c5439d2076c29a6f86308a55a540118a3fb8159258f536a7c",
+    "verified-2/info-then-request/oracle.json": "c0628eaf18ece6901f6e043f34294eb91cb8038215ae57b13b5819ad20ebce85",
+    "verified-2/request/oracle.json": "8754a48aec02af20d591eec8f82486c711809d9f828a827479fed385507118e9",
+    "verified-2/solicit/oracle.json": "85467bf2a6131690990449f089dd8cdecd7887abf58f655590610d8d1c549d34",
+    "verified-3/info-only/result.json": "3ee65f6bed71f5dc02a678189f97a0f812cc7846d6813e750ce80653f8b0c15d",
+    "verified-3/info-then-request/result.json": "617818a5916becec6a557c50a1c339cd5e3d3fd70f72f8ad85923572b1ba05c9",
+    "verified-3/request/result.json": "76c1bfe1a41b34f283ed6d068ee67e9e0b1fe4dee643253afd73c0fc8147289e",
+    "verified-3/solicit/result.json": "7da2ddcad819670dc7fbc5255db53d1ed1f9e2ca443875908dc85a286696d099",
+    "verified-3/info-only/oracle.json": "55cea323d3456e1707b3b6646b470405f7d64524d7c1dad76ec10d18b76a33fb",
+    "verified-3/info-then-request/oracle.json": "ef490eb410aa524a43cfebf471ae192597ccbefdb6cc77aa58556850a79edc62",
+    "verified-3/request/oracle.json": "e19cc535966c51a27203cbe1c68395511c72a467cdcd5401f6ffba55edd01c28",
+    "verified-3/solicit/oracle.json": "47b9cdc14c047319be440a92044ca82862ab13c0c2fe4580702786d7b6cfa6ed"
+  }
+}

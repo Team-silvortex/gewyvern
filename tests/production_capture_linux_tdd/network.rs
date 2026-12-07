@@ -4,6 +4,8 @@ use super::*;
 use std::collections::{BTreeMap, BTreeSet};
 use std::os::fd::AsRawFd;
 
+#[path = "network/dhcpv6.rs"]
+mod dhcpv6;
 #[path = "network/errors.rs"]
 mod errors;
 #[path = "network/faults.rs"]

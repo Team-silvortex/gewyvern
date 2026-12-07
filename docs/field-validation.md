@@ -43,8 +43,8 @@ cargo test --locked --profile lean -p gewyvern --test production_capture_linux_t
 On an authorized isolated lab host with cgroup v2 and BPF, use the **exact test
 executable path** printed by Cargo, not a wildcard over old binaries. Keep the
 build paths available: the tests run the CLI built by Cargo and use peer fixtures
-from the checkout. The nine base cases need Caddy, Node, Redis, PostgreSQL
-(16 by default), dig, bpftool, and the pinned local CoreDNS, Memcached, MySQL, Mosquitto and NATS
+from the checkout. The ten base cases need Caddy, Node, Redis, PostgreSQL
+(16 by default), dig, bpftool, and the pinned local CoreDNS, Memcached, MySQL, Mosquitto, NATS and Mailpit
 images used by the individual tests. Do not enable network image pulls or change
 sudo policy for this check.
 

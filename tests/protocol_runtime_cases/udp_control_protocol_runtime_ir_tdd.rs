@@ -9,6 +9,7 @@ use gewyvern::ledger::{
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
+use support::dhcp_lease_bytes;
 use support::{route_fact, sock_lineage_fact, udp_packet_fact_with_dir_and_ports_and_payload};
 
 fn dsl_fixture_path(name: &str) -> String {
@@ -20,6 +21,94 @@ fn dsl_fixture_path(name: &str) -> String {
 }
 
 #[test]
+fn dhcp_lease_stages_require_the_cookie_and_the_message_type_option() {
+    for (fixture, request, reply, sent, received) in [
+        (
+            "dhcp_discover_path.gewy",
+            1,
+            2,
+            "send_discover",
+            "receive_offer",
+        ),
+        (
+            "dhcp_request_path.gewy",
+            3,
+            5,
+            "send_request",
+            "receive_ack",
+        ),
+        ("dhcp_nak_path.gewy", 3, 6, "send_request", "receive_nak"),
+    ] {
+        for offset in 236..=242 {
+            for missing in [true, false] {
+                let damage = |op, kind| {
+                    let mut bytes = dhcp_lease_bytes(op, kind).to_vec();
+                    if missing {
+                        bytes.retain(|(n, _)| *n != offset);
+                    } else {
+                        bytes.iter_mut().find(|(n, _)| *n == offset).unwrap().1 ^= 0xff;
+                    }
+                    bytes
+                };
+                let outgoing = damage(1, request);
+                let incoming = damage(2, reply);
+                let export = run_payload_udp_path(
+                    fixture,
+                    0xd4c5,
+                    "dhclient",
+                    68,
+                    67,
+                    &[
+                        (PacketDir::Egress, &outgoing),
+                        (PacketDir::Ingress, &incoming),
+                    ],
+                );
+                assert_no_stage(&export, sent);
+                assert_no_stage(&export, received);
+                assert!(export.protocol_ir.is_empty(), "{fixture}: offset {offset}");
+                assert!(
+                    export
+                        .reasons
+                        .iter()
+                        .flat_map(|r| &r.l1.key_events)
+                        .all(|event| event.at != FactId(3) && event.at != FactId(4))
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn dhcp_request_with_unsampled_or_reordered_reply_is_not_an_ack() {
+    let request = dhcp_lease_bytes(1, 3);
+    let full = dhcp_lease_bytes(2, 5);
+    let short: Vec<_> = full.into_iter().filter(|(off, _)| *off < 128).collect();
+    let mut reordered = full[..6].to_vec();
+    // Another option happens to have value 5 at 242; option 53 follows it.
+    reordered.extend([
+        (240, 224),
+        (241, 1),
+        (242, 5),
+        (243, 53),
+        (244, 1),
+        (245, 5),
+    ]);
+    for reply in [short, reordered] {
+        let export = run_payload_udp_path(
+            "dhcp_request_path.gewy",
+            0xd4c6,
+            "dhclient",
+            68,
+            67,
+            &[(PacketDir::Egress, &request), (PacketDir::Ingress, &reply)],
+        );
+        assert_stage(&export, "send_request");
+        assert_no_stage(&export, "receive_ack");
+        assert_no_protocol_ir(&export, "dhcp_request");
+    }
+}
+
+#[test]
 fn dhcp_discover_runtime_path_materializes_lease_ir() {
     let export = run_payload_udp_path(
         "dhcp_discover_path.gewy",
@@ -28,8 +117,8 @@ fn dhcp_discover_runtime_path_materializes_lease_ir() {
         68,
         67,
         &[
-            (PacketDir::Egress, &[(0, 0x01), (1, 0x01), (242, 0x01)][..]),
-            (PacketDir::Ingress, &[(0, 0x02), (1, 0x01), (242, 0x02)][..]),
+            (PacketDir::Egress, &dhcp_lease_bytes(1, 1)[..]),
+            (PacketDir::Ingress, &dhcp_lease_bytes(2, 2)[..]),
         ],
     );
 
@@ -55,8 +144,8 @@ fn dhcp_request_runtime_path_materializes_lease_ack_ir() {
         68,
         67,
         &[
-            (PacketDir::Egress, &[(0, 0x01), (1, 0x01), (242, 0x03)][..]),
-            (PacketDir::Ingress, &[(0, 0x02), (1, 0x01), (242, 0x05)][..]),
+            (PacketDir::Egress, &dhcp_lease_bytes(1, 3)[..]),
+            (PacketDir::Ingress, &dhcp_lease_bytes(2, 5)[..]),
         ],
     );
 
@@ -80,8 +169,8 @@ fn dhcp_request_runtime_ir_does_not_materialize_ack_when_offer_arrives() {
         68,
         67,
         &[
-            (PacketDir::Egress, &[(0, 0x01), (1, 0x01), (242, 0x03)][..]),
-            (PacketDir::Ingress, &[(0, 0x02), (1, 0x01), (242, 0x02)][..]),
+            (PacketDir::Egress, &dhcp_lease_bytes(1, 3)[..]),
+            (PacketDir::Ingress, &dhcp_lease_bytes(2, 2)[..]),
         ],
     );
 
@@ -99,8 +188,8 @@ fn dhcp_nak_runtime_path_materializes_lease_denied_ir() {
         68,
         67,
         &[
-            (PacketDir::Egress, &[(0, 0x01), (1, 0x01), (242, 0x03)][..]),
-            (PacketDir::Ingress, &[(0, 0x02), (1, 0x01), (242, 0x06)][..]),
+            (PacketDir::Egress, &dhcp_lease_bytes(1, 3)[..]),
+            (PacketDir::Ingress, &dhcp_lease_bytes(2, 6)[..]),
         ],
     );
 

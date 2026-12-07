@@ -18,8 +18,9 @@ Gewyvern reports the two observations separately.
    for UDP status `running` and TCP stderr `capture-dns-tcp: ready`, then
    issue the query. The report separates `queries.frames` and
    `responses.frames` per TCP socket. Each frame contains only message ID,
-   DNS message length (excluding the TCP length prefix), TC and the low four
-   RCODE bits. No names or record values are exported by the TCP observer.
+   DNS message length (excluding the TCP length prefix), numeric question type
+   and class, TC and the low four RCODE bits. No names or record values are
+   exported by the TCP observer.
 
 ```sh
 sudo gewyvern capture-dns-tcp --capture-cgroup /sys/fs/cgroup/my-resolver/client \
@@ -56,6 +57,23 @@ cutoff tests. The [Linux reuse evidence](fixtures/gewyvern_dns_reuse_linux_x86_6
 includes direct CoreDNS pipelining as a control. A test-only relay reordered
 real CoreDNS answers and controlled EOF for the other three cases; this does
 not claim the server naturally reordered these queries.
+
+## What Was Requested?
+
+Read `question_type` and `question_class` from each frame. Even on the response
+side these describe the [question section](https://www.rfc-editor.org/rfc/rfc1035#section-4.1.2),
+not the answer records. For example, `question_type: 28`, `question_class: 1`,
+`header_rcode: 0` means an Internet-class AAAA question and no header error.
+It does **not** tell you whether the server returned an IPv6 address, or
+whether IPv6 carried the query.
+
+In the [Linux question-type test](fixtures/gewyvern_dns_question_linux_x86_64_20261207.json),
+CoreDNS received A and AAAA queries for the same name on one IPv4 TCP socket.
+The independent client verified an IPv4 address in the A answer and zero
+answer records for AAAA. The CLI reported question types 1 and 28 with RCODE
+0 for both; it did not export the address or either answer count. A separate
+controlled peer split both 16-bit fields across writes and cut off the final
+class byte in another run. Only complete frames contributed metadata.
 
 **Boundaries.** New plaintext IPv4 loopback sockets; standard opcode, one
 uncompressed question, up to 24 length-delimited frames per direction and 64

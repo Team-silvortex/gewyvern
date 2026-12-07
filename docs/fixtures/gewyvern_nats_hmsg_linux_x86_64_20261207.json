@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "source_base_revision": "03c0c9d3c060a0e18d25e91bc3d288632e96ba17",
+  "release_artifact": false,
+  "host": "7.0.0-44-generic x86_64",
+  "scope": "Source-built capture-nats on one Linux host. One real broker case and nineteen controlled wire cases per trial, all in an isolated namespace; not an installed release, cross-host, encryption or throughput qualification.",
+  "image": "nats@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a",
+  "raw_campaign": "nats-hmsg-STuaEXzo",
+  "test": "nats::production_cli_nats",
+  "trials": 3,
+  "cases_per_trial": 20,
+  "real_broker_events": [
+    {
+      "payload_bytes": 25,
+      "type": "message"
+    },
+    {
+      "header_bytes": 42,
+      "payload_bytes": 25,
+      "type": "header_message"
+    },
+    {
+      "header_bytes": 42,
+      "payload_bytes": 0,
+      "type": "header_message"
+    },
+    {
+      "payload_bytes": 0,
+      "type": "message"
+    }
+  ],
+  "outcomes": {
+    "malformed_frame": [
+      "bad-size",
+      "bad-tail",
+      "header-boundary",
+      "header-no-blank",
+      "header-nonnumeric",
+      "header-prefix",
+      "header-too-long"
+    ],
+    "framed": [
+      "broker",
+      "header-status",
+      "headers",
+      "split"
+    ],
+    "partial_frame": [
+      "header-cut",
+      "header-payload-cut",
+      "header-tail-cut",
+      "partial-after-valid",
+      "partial-body",
+      "partial-lf"
+    ],
+    "limit_reached": [
+      "header-limit",
+      "limit"
+    ],
+    "unsupported_type": [
+      "unsupported"
+    ]
+  },
+  "checks": [
+    "An independent subscriber negotiated headers, checked complete frames including subject, SID, optional reply, raw header and binary body bytes, and read a final PONG. The same traffic outside the client cgroup did not appear in the report.",
+    "Controlled cases split framing across acknowledged writes; the status-only header yielded lengths, not a status interpretation. Truncated headers, bodies or tails, inconsistent lengths and header delimiters, unsupported verbs and configured limits were distinguished.",
+    "Complete connections exited 0, incomplete ones exited 3 and withheld all events on that socket. Assertions checked exact event fields, no private subject/header/body markers and zero capture counters. Test-owned containers, BPF attachments and cgroups were released."
+  ],
+  "sha256": {
+    "target/lean/gewyvern": "970f56911835f27ea5d1c2a1e20b0447c0616305edcc41741d7b16f1b826afaa",
+    "target/lean/deps/production_capture_linux_tdd-ece67fdeaf416555": "d7759d59e22b363d17a566baff220ef40769e85055563964c98ec4c8fab18981",
+    "src/ebpf/production/nats.bpf.c": "05dfbe1b19a8eff8aa551510996c9e8372481f5fd6e6d71bbc5718629bd83a4b",
+    "src/src/live_capture/linux/nats.rs": "46f3778b180a17ca806a506f4bfaedf4b9402169dade6477e0df311948697125",
+    "src/tests/production_capture_linux_tdd/nats.rs": "ca65bee0a3b2763ee9a8bcae57a62529f8cc6f79ef8e1ab48de029d7de7cf331",
+    "run-1/bad-size/report.json": "9068f1a9644fb0f02db1131cbfe85104f192214b0958f7442f6d7afc4510b197",
+    "run-1/bad-tail/report.json": "9dd07ac31432a8a8464220432c066a9d4cd944a0bdfa88bd353c48ec07081847",
+    "run-1/broker/report.json": "ff88cf973d9d3e332ebb8bf1c972d82dc4b60aff62ef0c586fbd115b36a59e01",
+    "run-1/header-boundary/report.json": "ef7b40194484a2e1578391465d793be914764fd0d2c61425a22835de58276c78",
+    "run-1/header-cut/report.json": "92947b4a1d58685b84590eabe1d83c6061b6040bd2b869400e1f04fa49df6a91",
+    "run-1/header-limit/report.json": "cf133d06734a0c1aeb6660db7cc00a8a1d4ea37ac3540770a7f402955cedce88",
+    "run-1/header-no-blank/report.json": "66822649e8b818f1566d27268c042f0781b371c99579028f9f36820ba423af9c",
+    "run-1/header-nonnumeric/report.json": "af4bbfb7cf5369fe2850c50ff1e2d9641de513b9c812bcc5ef4f7c3e4249ed5c",
+    "run-1/header-payload-cut/report.json": "0efa0ca0970f75137e880a7b7e94fd5745d0eb30f42dca54e020630668648c7d",
+    "run-1/header-prefix/report.json": "1ac80f42159318cb2e39d8300988b418903ba75193afab8de16f013df1e44373",
+    "run-1/header-status/report.json": "8c8f2cc65e0deca1c48ccd3d8c9cb739dce705c62268a74ca57137acd38147cc",
+    "run-1/header-tail-cut/report.json": "a837dbd02f73bab1a0e7fb867a342012f3a172fdf44d377ebe9a9df3c926ec44",
+    "run-1/header-too-long/report.json": "9aa1defb77c7402b9d2e0295aa8ead6bc5ed4f65d3fed05aec9ab93d23f7dfaa",
+    "run-1/headers/report.json": "9b5bf57afe6663fbe5c7cb905f1ecc16c97bd12ae1ae5e88d4aded30966bbf4d",
+    "run-1/limit/report.json": "1f3671c0e95eef7727aab9e186228f59dca0ddd8f1c7584606b85f06ce8b4ce2",
+    "run-1/partial-after-valid/report.json": "c9fbe6f523bcafedd94609ecbf0456d88e1250eba93af34c85a434ac417b711f",
+    "run-1/partial-body/report.json": "1cf763f47b696a6fe38a58fb2152ce1ac9d27c20114f2af991787e10a0b6ac3f",
+    "run-1/partial-lf/report.json": "367c7a23a78a16f65d2c98a96c0343303d0b64ac43169108e2b98785fecd3d92",
+    "run-1/split/report.json": "d26c937f6535ec84fd8688702ab8c69d7442312b4955f05c0d75b075f29142a2",
+    "run-1/unsupported/report.json": "60584517a0aebc143372d8ce9f96d9b17781eeca09d0ae99b02dd2123a543d31",
+    "run-2/bad-size/report.json": "d7bfef72575be4ccbed3ebf62521546722fc6146f1546eecf9753e398c4d71f9",
+    "run-2/bad-tail/report.json": "b2bcbbe5bc3e62df93b8eb759edbc8bbc240a34a307b6d0b9e3323911eea2ebb",
+    "run-2/broker/report.json": "b859e78d85a797fc2e3342098a7e522ece72e35cf2bcfaa8699d85401bed015b",
+    "run-2/header-boundary/report.json": "26901f368b0a78600a1ea68e4bf3a5974da326a3553f517d374d808e06f2be73",
+    "run-2/header-cut/report.json": "5a83fb1cca524a0d65d02612e66487e0ff3ae712c79052e801a306c4885012bb",
+    "run-2/header-limit/report.json": "d048f7ede720f36d3dae5f0db6b319cf4c80fd2df4009b19b4cc522c48160832",
+    "run-2/header-no-blank/report.json": "2f63cfea0166bffed9691657464e9678f0df6d1d5dc208e3c023deb6e04edcd6",
+    "run-2/header-nonnumeric/report.json": "cd6f9611a5c1cdaa4f2b2c4f4c4dbcbf36b87f6db03b0b6c8a6dc79caa5b4563",
+    "run-2/header-payload-cut/report.json": "5f64e19c230393a453aeabf04a07e3059bea82378923a7f201fb7aed620dcef7",
+    "run-2/header-prefix/report.json": "c122a3b7d8a072ca78710edd94a66feec3c11cc48064bc300bffb668eac79717",
+    "run-2/header-status/report.json": "723236b4e9e5f88a617892184e597446b3a3a76294c896726c6ba97d92164a04",
+    "run-2/header-tail-cut/report.json": "f6c693021ad986c39cd239a7fd28fef627f2ee490b6c595b3a9b065c6eb53e35",
+    "run-2/header-too-long/report.json": "f29852b30778ee8c70cac1af376829a0a3a6e2873e2e0821efd637e573bbfff1",
+    "run-2/headers/report.json": "b657f2ed61c02c60af6ce4001442dd7714069ff2d734027adc601813b8f50fac",
+    "run-2/limit/report.json": "b3154ee9035298e913a5780bd324919f582e5b55699d3183a39a852e5172d3c2",
+    "run-2/partial-after-valid/report.json": "cb520b74629ea8a9de77917dc705cc7ad2cf04083360245010b8743d53d2afb6",
+    "run-2/partial-body/report.json": "af7767a89422d64318b2f3efa2de80d6fe1158863e778508d20e21a4022983cb",
+    "run-2/partial-lf/report.json": "c5fb66ea73d40e55969d123c0942b7f9f169ad9e48b04176e20ca43f5de156b7",
+    "run-2/split/report.json": "d05cf8752048ea4876d4361b334ebb2d86faeea3f2cbea5cdd13bcfb6890a5db",
+    "run-2/unsupported/report.json": "ec7fd46d66671f0d2a8155f6c0ab71d072cf724cc62375d1a983bbea32b9f685",
+    "run-3/bad-size/report.json": "e94e2670358c4f694c455edc125a0982c6435161f653fe6d495773e4e1a5a226",
+    "run-3/bad-tail/report.json": "fc2decaee1640fdc5b3d71e15d69dfc5b439d6ecd0ad2c719bd108eabecdee64",
+    "run-3/broker/report.json": "a31e810773d309e67eb64200b521a3e5d47a3f9ab3648468b98869f54eb8c499",
+    "run-3/header-boundary/report.json": "38157a3653dc99aac306502663209377c541b519c5118452b3c64a89b4e07de1",
+    "run-3/header-cut/report.json": "eee5ec9e3afd4b78fe0a6e80ad725950957f7a5974298a29f7cbab9d739b1c82",
+    "run-3/header-limit/report.json": "6a26d415123eff516a289918c2fbf74e1dab33251894af5c1e4e0c9f3fd738a5",
+    "run-3/header-no-blank/report.json": "9d9542fed63c9f8e370de04f7c3daf418b8ae85349252a9674a29689b7ddbe63",
+    "run-3/header-nonnumeric/report.json": "21b495424720e668b07550532a70b54cbe617eb901e3be3656496cd15df4b623",
+    "run-3/header-payload-cut/report.json": "7426d30b2dba6c7727a76c1f4c0061a33f5a2facfed8fa43434f768683d2516c",
+    "run-3/header-prefix/report.json": "a288f51d4d0892b1810f18b22e2dd3133f2d3fa53d0d6ddd029ccae8b4dc9350",
+    "run-3/header-status/report.json": "63af9cfc96220228b2be9cae05ddd45860c15d447407cce28ed1439b5ef8bf20",
+    "run-3/header-tail-cut/report.json": "fec4f4b1eb6b6fc8d7e5c545c9659937f6ccb721f6424b3a15bd7cf05aca2355",
+    "run-3/header-too-long/report.json": "cc71cf80a79a38d7f5f009bd47c15b1a9699b729b52b469bf21556e64137b20b",
+    "run-3/headers/report.json": "ae1ef1fed6b70da1eedb8335eba56ecbceaa175545252fa980d96794406a47ca",
+    "run-3/limit/report.json": "846ab3e8d4f56f2f99773432069f31456bce5d16fd30dbaef3a75fdaccc94e57",
+    "run-3/partial-after-valid/report.json": "8864fb7c092af1bf7b96ab431c14a7fc701a25cef5ab5460282407e48fe3efb3",
+    "run-3/partial-body/report.json": "cd8a08c6751678637b78e0ebdfe03c80ac8a4f4440fb6352d18c646e3dd01e26",
+    "run-3/partial-lf/report.json": "d49011f64af50b21ac16b9f9f7934f3670c575e89f74040a1039fb048d1e8003",
+    "run-3/split/report.json": "84ce15ddd886d1e75c3adbc2ca19588b4da8e43c2a8a4e5e4d636f7d28c95567",
+    "run-3/unsupported/report.json": "8d92ec1ea634ccc5b1cc2a6e1474986b5add1c70d161bf457c4390d5e53c596b"
+  }
+}

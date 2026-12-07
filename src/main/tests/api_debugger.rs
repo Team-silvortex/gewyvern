@@ -849,7 +849,7 @@ fn anomaly_flow_route_uses_dhcp_specific_phase_hints() {
                     PacketDir::Egress,
                     68,
                     67,
-                    &[(0, 0x01), (1, 0x01), (242, 0x01)],
+                    &dhcp_lease_bytes(1, 1),
                 ),
             ],
         ),

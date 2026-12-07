@@ -471,8 +471,10 @@ impl RuntimeSession {
             Some(context) => crate::export::infer_protocol_ir_with_summaries(
                 &program_flows,
                 &context.protocol_summaries,
+                &flows,
+                &self.facts,
             ),
-            None => crate::export::infer_protocol_ir(&program_flows),
+            None => crate::export::infer_protocol_ir(&program_flows, &flows, &self.facts),
         };
 
         ExportAnalysis {

@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "host": "7.0.0-44-generic x86_64",
+  "source_base_revision": "03c0c9d3c060a0e18d25e91bc3d288632e96ba17",
+  "release_artifact": false,
+  "scope": "Source-built formal UDP CLI, dnsmasq 2.92 with a private writable lease file, native client, isolated veth pair and cgroup on one Linux host. No host-network DHCP or installed address.",
+  "raw_campaign": "dhcpv6-release-1e4VlYlD",
+  "test": "network::dhcpv6::production_cli_dhcpv6",
+  "trials": 3,
+  "cases_per_trial": 9,
+  "datagrams_per_trial": 45,
+  "release_entry_cases": [
+    {
+      "case": "no-release",
+      "cli_phases": [],
+      "entry": "release",
+      "matched": 4,
+      "release_attempt": false,
+      "request_path": false,
+      "wire_types": [
+        1,
+        2,
+        3,
+        7
+      ]
+    },
+    {
+      "case": "release-absent-server",
+      "cli_phases": [
+        "send_release"
+      ],
+      "entry": "release",
+      "matched": 7,
+      "release_attempt": true,
+      "request_path": false,
+      "wire_types": [
+        1,
+        2,
+        3,
+        7,
+        8,
+        11,
+        7
+      ]
+    },
+    {
+      "case": "release-twice",
+      "cli_phases": [
+        "send_release",
+        "send_release"
+      ],
+      "entry": "release",
+      "matched": 8,
+      "release_attempt": true,
+      "request_path": false,
+      "wire_types": [
+        1,
+        2,
+        3,
+        7,
+        8,
+        7,
+        8,
+        7
+      ]
+    }
+  ],
+  "server_checks": {
+    "no-release": "Binding present after the ordinary address exchange; no release IR.",
+    "release-absent-server": "Binding present before and after Release selecting an absent server. Subsequent Information-request got a real DNS-only Reply with its own XID, not a release acknowledgment.",
+    "release-twice": "Granted binding present before the first Release, absent after the first and after the second. First Reply indicated success. Second transaction got top-level Success with NoBinding in the IA_NA for the same IAID."
+  },
+  "checks": [
+    "Independent client checked Reply XIDs and client/server identifiers on the two release replies. Binding checks read the private broker lease file using DUID, IAID and address.",
+    "Final loss-free datagram counts and per-packet comparison with the client socket oracle in all nine cases. Existing Solicit, Request and configuration controls reran in each trial. Scope and namespaces removed after each trial.",
+    "The product records outbound attempts. No product-side Release/Reply pairing, status decoding, lease database inspection or installed-address inference. Raw captures, leases and DUIDs are not included."
+  ],
+  "sha256": {
+    "target/lean/gewyvern": "d7aeee1a71276d403e6de2d04c19342da15f8c64807ef2ff9be3136d0ecc2d2c",
+    "target/lean/deps/production_capture_linux_tdd-ece67fdeaf416555": "5da18efbe4645bbcfc45b48c4c74b99de7f183e8b46f6ee7d7d8beb7b21930fc",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6.rs": "74ba509f32d0ce4c6e373f9264c8b4114dd00491496ab3d82fd2398a3dedc4d3",
+    "src/protocols/dhcpv6/release/main.gewy": "0012a376ffe717215ff602a1c0fb99ecf1d59884e0c28a7cdd92f17cfa8f88df",
+    "src/src/protocol_profiles/semantics/discovery.rs": "29637c4d7d72691af0337b9b0016d6f3cbf3bc9a3e92227cd6cb9836926b9042",
+    "/usr/sbin/dnsmasq": "e39a5fa229a8268a6ae5a9564028a6c6510e523197b654cf9a6f698f7c2c331b",
+    "final-1/no-release/result.json": "bcad0c843b6b7ec6e3d00940b650bf9549bb98f2ac381d9f34a639df0e080c4c",
+    "final-1/no-release/oracle.json": "2f3bcc56c4eceb967ac2171b628bb1cbce33d433c8243544c3dc82d0688489eb",
+    "final-1/release-absent-server/result.json": "2cb0c741c8ad1d564b8b0712370529a1ad7da503ef8bb706ca219a6c65bbf8a0",
+    "final-1/release-absent-server/oracle.json": "fc20f16d0b1f6b5a68787ad17e00a15bdd98c782b1db755d30d03d17f12149b5",
+    "final-1/release-twice/result.json": "6fe0262027e1a0dbe6df468c19a2ebff261a8b8f403cf738dfdffc6616cd3687",
+    "final-1/release-twice/oracle.json": "6a9928df9dee4d1ad0e3d6af9dc8640ff3e36e641401cfcafe71cc92777bfefe",
+    "final-2/no-release/result.json": "bcad0c843b6b7ec6e3d00940b650bf9549bb98f2ac381d9f34a639df0e080c4c",
+    "final-2/no-release/oracle.json": "32fc9e9769325a52d1bc9912a3bc48ce1d5c016f5980278e3ba33ee93aae0f7c",
+    "final-2/release-absent-server/result.json": "2cb0c741c8ad1d564b8b0712370529a1ad7da503ef8bb706ca219a6c65bbf8a0",
+    "final-2/release-absent-server/oracle.json": "bf450870fd87d2dd9ce0e1f811ee126679c2c523fcecc056119f69944c899d1c",
+    "final-2/release-twice/result.json": "6fe0262027e1a0dbe6df468c19a2ebff261a8b8f403cf738dfdffc6616cd3687",
+    "final-2/release-twice/oracle.json": "5514a33c76944e1494488948b14537c958d0682010c15372a592e10306b43a92",
+    "final-3/no-release/result.json": "bcad0c843b6b7ec6e3d00940b650bf9549bb98f2ac381d9f34a639df0e080c4c",
+    "final-3/no-release/oracle.json": "a0d43bb97b58d394858b2b40c10dd80b65fe2824f09107ab77af76f0c63e4fde",
+    "final-3/release-absent-server/result.json": "2cb0c741c8ad1d564b8b0712370529a1ad7da503ef8bb706ca219a6c65bbf8a0",
+    "final-3/release-absent-server/oracle.json": "56b5fba59a533c19a7a06b237367adfb1b36e7a7302df94323e0f8c9cd980965",
+    "final-3/release-twice/result.json": "6fe0262027e1a0dbe6df468c19a2ebff261a8b8f403cf738dfdffc6616cd3687",
+    "final-3/release-twice/oracle.json": "095a82fa5d38e682c770c600dac10d9aa63e893aee76f1cd17c91c749340b724"
+  }
+}

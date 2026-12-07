@@ -1,0 +1,145 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "host": "7.0.0-44-generic x86_64",
+  "source_base_revision": "03c0c9d3c060a0e18d25e91bc3d288632e96ba17",
+  "release_artifact": false,
+  "scope": "Source-built formal client-cgroup UDP collector, dnsmasq 2.92. One Linux host, separate client, A, B and bridge network namespaces, distinct server identities, separate lease files seeded with server identities only. No host-network DHCP, shared lease store, physical failover, address installation or split-brain test.",
+  "raw_campaign": "dhcpv6-handoff-kD55gD2Q",
+  "test": "network::dhcpv6::handoff::production_cli_dhcpv6_handoff",
+  "trials": 3,
+  "cases_per_trial": 2,
+  "datagrams_per_trial": 16,
+  "cases": [
+    {
+      "a_stopped_before_b_started": true,
+      "b_authoritative": true,
+      "cleaned": true,
+      "cli_operations": [
+        "dhcpv6_rebind"
+      ],
+      "cli_phases": [
+        "receive_reply",
+        "send_rebind",
+        "receive_reply",
+        "receive_reply"
+      ],
+      "loss_free": true,
+      "matched": 8,
+      "server_checks": {
+        "b_binding_after_rebind": true,
+        "b_binding_after_renew": true,
+        "b_binding_before": false,
+        "different_server_ids": true,
+        "directed_renew_result": "same_binding_expiry_advanced",
+        "granting_peer": "A",
+        "rebind_result": "same_address_positive_lifetimes",
+        "responding_peer": "B",
+        "stopped_a_binding_unchanged": true
+      },
+      "wire": [
+        1,
+        2,
+        3,
+        7,
+        6,
+        7,
+        5,
+        7
+      ]
+    },
+    {
+      "a_stopped_before_b_started": true,
+      "b_authoritative": false,
+      "cleaned": true,
+      "cli_operations": [
+        "dhcpv6_rebind"
+      ],
+      "cli_phases": [
+        "receive_reply",
+        "send_rebind",
+        "receive_reply",
+        "receive_reply"
+      ],
+      "loss_free": true,
+      "matched": 8,
+      "server_checks": {
+        "b_binding_after_rebind": false,
+        "b_binding_after_renew": false,
+        "b_binding_before": false,
+        "different_server_ids": true,
+        "directed_renew_result": "IA_NoBinding",
+        "granting_peer": "A",
+        "rebind_result": "NoAddrsAvail",
+        "responding_peer": "B",
+        "stopped_a_binding_unchanged": true
+      },
+      "wire": [
+        1,
+        2,
+        3,
+        7,
+        6,
+        7,
+        5,
+        7
+      ]
+    }
+  ],
+  "checks": [
+    "Same client socket from initial Solicit through final directed Renew. The client checked source IP, port, XID and DUID on each Reply. A granted the address and its lease database held the matching DUID, IAID and address. The controller waited for A to exit and verified its DHCPv6 listener was gone before starting B.",
+    "Authoritative B created a binding for the same client, IA and address after the Rebind and extended its persisted expiry on directed Renew. Non-authoritative B returned top-level NoAddrsAvail and then IA NoBinding on directed Renew. Its private database had no such binding throughout.",
+    "The digest of B's lease file changed after Rebind and after directed Renew only in the adoption trials. A's stopped database was byte-for-byte unchanged in each case; there was no A-to-B replication.",
+    "Both CLI exports had the same message types, observed phases and exchange operation, matched their independent client packet oracles with final loss-free counters, and were followed by cleanup of the scoped attachments, cgroup and owned namespaces.",
+    "Only sanitized observations and hashes are included. The takeover decision is independent server-side evidence, not a CLI status."
+  ],
+  "single_server_regression": {
+    "cases": 17,
+    "matched": 97,
+    "passed": true
+  },
+  "sha256": {
+    "target/lean/gewyvern": "f34af9b87b59a3e6682cf21f95e83788419f3b2c414126228715b08d522ba9e5",
+    "target/lean/deps/production_capture_linux_tdd-ece67fdeaf416555": "aa31530bd8be3835f8de98b3521500746b8ac59ddd6326fb3025326fc53400be",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6.rs": "4d3b6f0e05b2df6390ad698ba66758feb525c4f6e8a3f1fc36d3383de426aef9",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_handoff.rs": "06aeced5fa1590e925a78ca97abb9f707ca7e1cd27b6ba95235f583505d981c1",
+    "src/protocols/dhcpv6/rebind/main.gewy": "bf610f0afdf6f3dfe5a823642749a126d8e0d706f870cb9d2f0bd7446c841a08",
+    "/usr/sbin/dnsmasq": "e39a5fa229a8268a6ae5a9564028a6c6510e523197b654cf9a6f698f7c2c331b",
+    "verified-1/adopt/result.json": "e18109fb954e379b04334319c01e78b7a7821493f089aebad1d25753d3e01872",
+    "verified-1/adopt/oracle.json": "802ba5f53274b4ecc601bd45c3a7c9fc4df71f7d0398344bb2d436db0f9743f9",
+    "verified-1/adopt/A.leases": "0a1b43afcc82d883aa1ad95ab147879eb19703dd426525000dd5c1af5ea3ac51",
+    "verified-1/adopt/B.before": "fe56b817532200e77cd1735024f7dc56ba70aa607753d846b369b378606ba4a6",
+    "verified-1/adopt/B.after-rebind": "45bcfefd99aba7dccdf9cf091f8f94c0fba46407968bb45a6437540d40cd4e77",
+    "verified-1/adopt/B.leases": "98af807033e1ea7cb2151ebbd431f7bf23e73757ed16c4ad5facea165cb4fdc3",
+    "verified-1/decline/result.json": "dcd49c78ad8e501883519ed35f0bf6e66dc5d33106bd25e9c88a2a4d384c205c",
+    "verified-1/decline/oracle.json": "2d37e988ccc9fa3a10c3a4110dbafcfaad59d89bac7030469144199aa92bd323",
+    "verified-1/decline/A.leases": "548489774c17d8a9f2e9eb867a551b56a4677d4685da469f70e10d388ec9b487",
+    "verified-1/decline/B.before": "fe56b817532200e77cd1735024f7dc56ba70aa607753d846b369b378606ba4a6",
+    "verified-1/decline/B.after-rebind": "fe56b817532200e77cd1735024f7dc56ba70aa607753d846b369b378606ba4a6",
+    "verified-1/decline/B.leases": "fe56b817532200e77cd1735024f7dc56ba70aa607753d846b369b378606ba4a6",
+    "verified-2/adopt/result.json": "e18109fb954e379b04334319c01e78b7a7821493f089aebad1d25753d3e01872",
+    "verified-2/adopt/oracle.json": "9577913034daaec5fb6c249496aa5fd4e465869cfb99365249352cf8b8c78aaa",
+    "verified-2/adopt/A.leases": "6e02e9a93e09b3d5940cf4025c07bf4d6e9974e02704c44d21ea7480b1fee2e8",
+    "verified-2/adopt/B.before": "fe56b817532200e77cd1735024f7dc56ba70aa607753d846b369b378606ba4a6",
+    "verified-2/adopt/B.after-rebind": "c923bc4cec3132b71b4db5801b9c33370b2b8a8c171ea270bd3d16cccc3710e7",
+    "verified-2/adopt/B.leases": "7e9eed370055f37d4840d90136a70bb6ad19df971c5d21352bf1e7b85f72468f",
+    "verified-2/decline/result.json": "dcd49c78ad8e501883519ed35f0bf6e66dc5d33106bd25e9c88a2a4d384c205c",
+    "verified-2/decline/oracle.json": "aa42ca2a703609c4258d9f66efa787544eebfdfc526920f97bb0766dd8ed66b9",
+    "verified-2/decline/A.leases": "22168a69a9c170b2590b785d98dc7fdc004192eccc0ff5625530df919b3c087b",
+    "verified-2/decline/B.before": "fe56b817532200e77cd1735024f7dc56ba70aa607753d846b369b378606ba4a6",
+    "verified-2/decline/B.after-rebind": "fe56b817532200e77cd1735024f7dc56ba70aa607753d846b369b378606ba4a6",
+    "verified-2/decline/B.leases": "fe56b817532200e77cd1735024f7dc56ba70aa607753d846b369b378606ba4a6",
+    "verified-3/adopt/result.json": "e18109fb954e379b04334319c01e78b7a7821493f089aebad1d25753d3e01872",
+    "verified-3/adopt/oracle.json": "3cf7b985eddbc450db3bcbd198bf562b4807edb2d4eecbe4036261a3dac1b56c",
+    "verified-3/adopt/A.leases": "17ead178e9f25bba520c81e88645f6583a5b283ec200795216aa29b6f0dfd2b3",
+    "verified-3/adopt/B.before": "fe56b817532200e77cd1735024f7dc56ba70aa607753d846b369b378606ba4a6",
+    "verified-3/adopt/B.after-rebind": "05b03269a1e5b22a893b8b2507dced4e82ccf0990024f433b6c67fadc7f9407c",
+    "verified-3/adopt/B.leases": "b35adbd9ab24164cbc6d83dfba188d638bdbccb40d1d5efc186a3229d8ebba73",
+    "verified-3/decline/result.json": "dcd49c78ad8e501883519ed35f0bf6e66dc5d33106bd25e9c88a2a4d384c205c",
+    "verified-3/decline/oracle.json": "6610b4ac8d1a0d79b1deed24a05fbb44deebcae4798c0f7b14d2484fc50ba9b9",
+    "verified-3/decline/A.leases": "588d5e0fb86b67c231762472c3fe6d99cc0f3256e493647493b5bc2f873f901a",
+    "verified-3/decline/B.before": "fe56b817532200e77cd1735024f7dc56ba70aa607753d846b369b378606ba4a6",
+    "verified-3/decline/B.after-rebind": "fe56b817532200e77cd1735024f7dc56ba70aa607753d846b369b378606ba4a6",
+    "verified-3/decline/B.leases": "fe56b817532200e77cd1735024f7dc56ba70aa607753d846b369b378606ba4a6"
+  }
+}

@@ -10,7 +10,7 @@ fn dhcpv6_release_rules() =
   |> reason_model :dhcpv6_release_path_reason
   |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: $route_narrative, dedupe: true, mod: $module_name, phase: :resolve_upstream
-  |> program_rule pred: "datagram_observed:udp:local:dhcpv6_client:remote:dhcpv6_server:local_to_remote:byte0_mask:0xff:0x08", stage: :datagram_observed, narr: :udp_datagram_sent, dedupe: true, mod: $module_name, phase: :send_release
+|> program_rule pred: "datagram_observed:udp:local:dhcpv6_client:remote:dhcpv6_server:local_to_remote:byte0_mask:0xff:0x08", stage: :datagram_observed, narr: :udp_datagram_sent, dedupe: false, mod: $module_name, phase: :send_release
   |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_upstream
   |> reason_rule pred: "datagram_observed:udp:local:dhcpv6_client:remote:dhcpv6_server:local_to_remote:byte0_mask:0xff:0x08", event: :udp_datagram_seen, narr: :udp_datagram_sent, dedupe: true, mod: $module_name, phase: :send_release

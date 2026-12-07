@@ -83,7 +83,7 @@ fn summary_json_carries_dhcp_nak_denied_detail() {
                     PacketDir::Egress,
                     68,
                     67,
-                    &[(0, 0x01), (1, 0x01), (242, 0x03)],
+                    &dhcp_lease_bytes(1, 3),
                 ),
                 udp_packet_fact_with_payload_bytes_for_tests(
                     4,
@@ -91,7 +91,7 @@ fn summary_json_carries_dhcp_nak_denied_detail() {
                     PacketDir::Ingress,
                     68,
                     67,
-                    &[(0, 0x02), (1, 0x01), (242, 0x06)],
+                    &dhcp_lease_bytes(2, 6),
                 ),
             ],
         ),
