@@ -371,8 +371,11 @@ That smoke path:
   - `gewyc /usr/share/gewyvern/dsl/http_request_path.gewy --json`
 - checks that packaged DSL and protocol assets exist under
   `/usr/share/gewyvern`
-- checks that `/usr/share/gewyvern/package-compat.toml` exists and matches the
-  expected release line
+- checks the DEB/RPM header, installed `gewyvern --version`, and
+  `package_version` in `package-compat.toml` against the validator's own
+  build version; a self-consistent older package does not qualify
+- checks the release line separately from the product version (the Debian
+  revision and RPM release are packaging revisions, not product versions)
 - checks that the packaged example config and license are installed
 - checks that `gewyvern`, `gewyc`, and `gewyvern_socket_send` are present on
   `PATH`

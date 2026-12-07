@@ -149,6 +149,22 @@
       "evidence": ["tests/protocol_runtime_cases/dhcpv6_protocol_runtime_ir_tdd.rs"]
     },
     {
+      "families": ["mdns"],
+      "route": "product_udp",
+      "surface": "--capture-udp-port",
+      "observed": "Linux IPv4 private veth, Avahi 0.8: classified a 3-question/4-authority startup probe, excluded an ordinary query from probe IR, and observed an unsolicited announcement at a receive-only peer without attributing a query to it. A separate socket decoded the wire records.",
+      "limit": "One kernel, one host and one Avahi configuration. CLI matches bounded header shapes, not resource record contents, name ownership, registration, lookup success or a solicited reply. No live IPv6 or arbitrary-count proof.",
+      "evidence": ["docs/fixtures/gewyvern_mdns_avahi_linux_x86_64_20261207.json"]
+    },
+    {
+      "families": ["mdns"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared IPv4 UDP facts, both ports 5353: outbound query, inbound response, and 1/1 or 3/4 question/authority-count probe candidates. An inbound response alone does not qualify query IR; zero authority records and other count combinations do not qualify probe IR.",
+      "limit": "Header signals, not validation of question or resource record contents, multicast destination, reply correlation, conflict resolution or successful registration. This fixture does not qualify legacy unicast exchanges.",
+      "evidence": ["tests/protocol_runtime_cases/discovery_protocol_runtime_ir_tdd.rs"]
+    },
+    {
       "families": ["llmnr"],
       "route": "fixture_ir",
       "surface": null,
@@ -194,7 +210,7 @@
     "elasticsearch", "etcd", "geneve", "graphql",
     "gre", "grpc", "gtpu", "http3", "https", "hy2",
     "icmp", "icmpv6", "imap", "ipsec", "jaeger", "kafka",
-    "kerberos", "l2tp", "loki", "mdns", "mongodb",
+    "kerberos", "l2tp", "loki", "mongodb",
     "mssql", "ndp", "ospf", "otlp", "pptp",
     "prometheus", "radius", "rdp", "rip", "s3", "sip",
     "smb", "socks5", "ssdp", "syslog", "tftp", "vxlan",

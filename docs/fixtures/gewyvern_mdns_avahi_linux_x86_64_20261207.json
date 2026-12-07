@@ -1,0 +1,138 @@
+{
+  "arch": "x86_64",
+  "avahi": "avahi-daemon 0.8",
+  "cases": [
+    {
+      "cli_matched": 8,
+      "entry": "probe",
+      "loss": false,
+      "matched_phases": [
+        [
+          "probe",
+          "send_probe"
+        ]
+      ],
+      "observed_wire_classes": [
+        "announcement",
+        "probe"
+      ],
+      "probe_counts_qd_ns": [
+        3,
+        4
+      ],
+      "protocol_ir": [
+        "mdns_probe"
+      ],
+      "scenario": "startup",
+      "scope": "publisher",
+      "wire_datagrams": {
+        "announcement": 1,
+        "probe": 3
+      }
+    },
+    {
+      "cli_matched": 2,
+      "entry": "probe",
+      "loss": false,
+      "matched_phases": [],
+      "observed_wire_classes": [
+        "ordinary"
+      ],
+      "probe_counts_qd_ns": null,
+      "protocol_ir": [],
+      "scenario": "ordinary_lookup",
+      "scope": "publisher",
+      "wire_datagrams": {
+        "ordinary": 1
+      }
+    },
+    {
+      "cli_matched": 2,
+      "entry": "query",
+      "loss": false,
+      "matched_phases": [
+        [
+          "ordinary",
+          "send_query"
+        ]
+      ],
+      "observed_wire_classes": [
+        "ordinary"
+      ],
+      "probe_counts_qd_ns": null,
+      "protocol_ir": [
+        "mdns_query"
+      ],
+      "scenario": "ordinary_lookup",
+      "scope": "publisher",
+      "wire_datagrams": {
+        "ordinary": 1
+      }
+    },
+    {
+      "cli_matched": 4,
+      "entry": "query",
+      "loss": false,
+      "matched_phases": [
+        [
+          "announcement",
+          "receive_response"
+        ]
+      ],
+      "observed_wire_classes": [
+        "announcement",
+        "probe"
+      ],
+      "probe_counts_qd_ns": [
+        3,
+        4
+      ],
+      "protocol_ir": [],
+      "scenario": "startup",
+      "scope": "passive_peer",
+      "wire_datagrams": {
+        "announcement": 1,
+        "probe": 3
+      }
+    },
+    {
+      "cli_matched": 4,
+      "entry": "response",
+      "loss": false,
+      "matched_phases": [
+        [
+          "announcement",
+          "receive_answer"
+        ]
+      ],
+      "observed_wire_classes": [
+        "announcement",
+        "probe"
+      ],
+      "probe_counts_qd_ns": [
+        3,
+        4
+      ],
+      "protocol_ir": [
+        "mdns_response"
+      ],
+      "scenario": "startup",
+      "scope": "passive_peer",
+      "wire_datagrams": {
+        "announcement": 1,
+        "probe": 3
+      }
+    }
+  ],
+  "cli_sha256": "a52d6362305f8370622a1669c66d609c73cefe352c85d9cacd69611480f0bbc7",
+  "cli_version": "gewyvern 2.8.1",
+  "kernel": "7.0.0-44-generic",
+  "ok": true,
+  "package_main_sha256": {
+    "probe": "b521fb189e7fd0ff67728e45149e516ee126e5ac5d5c512b2f1b91f7188b408f",
+    "query": "ecf9064c97e968bdc7f3d46134cabcc49cb07e76a572f98edd6fc286e1849a35",
+    "response": "efa076a4b685966661c8f805611ae8cc74f524fae6a805a378621746e294389c"
+  },
+  "production_cli": true,
+  "schema_version": 1
+}

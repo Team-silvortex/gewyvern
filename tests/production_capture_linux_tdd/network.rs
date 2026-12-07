@@ -10,6 +10,8 @@ mod dhcpv6;
 mod errors;
 #[path = "network/faults.rs"]
 mod faults;
+#[path = "network/mdns.rs"]
+mod mdns;
 #[path = "network/netem.rs"]
 mod netem;
 #[path = "network/offload.rs"]

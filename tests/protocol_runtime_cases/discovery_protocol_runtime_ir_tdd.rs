@@ -44,6 +44,74 @@ fn mdns_query_runtime_path_materializes_discovery_ir() {
 }
 
 #[test]
+fn mdns_entries_require_their_own_direction_ports_and_header_evidence() {
+    use crate::local_name_fixture::LocalNameEntry;
+    use PacketDir::{Egress, Ingress};
+
+    let ports = (5353, 5353);
+    let question = mdns_question();
+    let mut answer = vec![0, 0, 0x84, 0, 0, 0, 0, 1, 0, 0, 0, 0];
+    answer.extend_from_slice(b"\x04node\x05local\0");
+    answer.extend_from_slice(&MDNS_A_RECORD);
+    let query = LocalNameEntry::new("mdns", "query", "discovery-path");
+    query.check_ports(Egress, ports, &question, Some("send_query"), true);
+    query.check_ports(Ingress, ports, &answer, Some("receive_response"), false);
+    query.check_ports(Ingress, ports, &question, None, false);
+    let response = LocalNameEntry::new("mdns", "response", "discovery-path");
+    response.check_ports(Ingress, ports, &answer, Some("receive_answer"), true);
+    response.check_ports(Egress, ports, &answer, None, false);
+    response.check_ports(Ingress, ports, &answer[..3], None, false);
+    for wrong_ports in [(49152, 5353), (5353, 53)] {
+        query.check_ports(Egress, wrong_ports, &question, None, false);
+        response.check_ports(Ingress, wrong_ports, &answer, None, false);
+    }
+}
+
+#[test]
+fn mdns_probe_requires_a_question_and_proposed_authority_header() {
+    use crate::local_name_fixture::LocalNameEntry;
+    use PacketDir::{Egress, Ingress};
+
+    let ports = (5353, 5353);
+    let question = mdns_question();
+    let mut proposed = question.clone();
+    proposed[9] = 1;
+    proposed.extend_from_slice(&[0xc0, 0x0c]);
+    proposed.extend_from_slice(&MDNS_A_RECORD);
+    let probe = LocalNameEntry::new("mdns", "probe", "discovery-path");
+    probe.check_ports(Egress, ports, &proposed, Some("send_probe"), true);
+    let mut multi = proposed[..12].to_vec();
+    multi[5] = 3;
+    multi[9] = 4;
+    probe.check_ports(Egress, ports, &multi, Some("send_probe"), true);
+    for (questions, authority) in [(3, 0), (0, 4), (1, 4), (3, 1), (2, 2)] {
+        multi[5] = questions;
+        multi[9] = authority;
+        probe.check_ports(Egress, ports, &multi, None, false);
+    }
+    for header in [&question[..], &proposed[..11]] {
+        probe.check_ports(Egress, ports, header, None, false);
+    }
+    for index in [0, 2, 4, 5, 8, 9] {
+        let mut unsupported = proposed.clone();
+        unsupported[index] += 1;
+        probe.check_ports(Egress, ports, &unsupported, None, false);
+    }
+    probe.check_ports(Ingress, ports, &proposed, None, false);
+    for wrong_ports in [(49152, 5353), (5353, 53)] {
+        probe.check_ports(Egress, wrong_ports, &proposed, None, false);
+    }
+}
+
+const MDNS_A_RECORD: [u8; 14] = [0, 1, 0, 1, 0, 0, 0, 120, 0, 4, 192, 0, 2, 4];
+
+fn mdns_question() -> Vec<u8> {
+    let mut packet = vec![0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+    packet.extend_from_slice(b"\x04node\x05local\0\x00\xff\x00\x01");
+    packet
+}
+
+#[test]
 fn ssdp_discovery_runtime_path_materializes_discovery_ir() {
     let export = run_udp_path(
         "ssdp_discovery_path.gewy",

@@ -179,8 +179,8 @@ pub(super) fn mdns_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantics
             Some("response flags 0x8400"),
         ),
         "probe" => (
-            "local-link name conflict probing before claiming or advertising a name",
-            Some("query flags 0x0000"),
+            "possible local-link probe; proposed record contents are not verified",
+            Some("zero ID/flags, declared question/authority counts 1/1 or 3/4"),
         ),
         _ => return None,
     };

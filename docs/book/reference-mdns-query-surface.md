@@ -4,9 +4,9 @@ This shelf covers active local-link multicast name lookup.
 
 Read this alongside:
 
-- [docs/book/reference-mdns-surface.md](docs/book/reference-mdns-surface.md)
-- [docs/book/reference-protocol-family-shelves.md](docs/book/reference-protocol-family-shelves.md)
-- [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+- [docs/book/reference-mdns-surface.md](reference-mdns-surface.md)
+- [docs/book/reference-protocol-family-shelves.md](reference-protocol-family-shelves.md)
+- [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)
 
 ## Shelf
 
@@ -29,6 +29,8 @@ The runtime phases are:
 - `send_query`
 - `receive_response`
 
-The typical signal is mDNS query flags `0x0000`, followed by a response with
-flags `0x8400`.
+An outbound zero-ID, zero-flags datagram on UDP 5353 to 5353 qualifies the
+query operation; a reply is not required. An inbound zero-ID response with
+flags `0x8400` can add a response stage, but cannot by itself qualify a query
+or prove which question it answered.
 

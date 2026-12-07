@@ -2,6 +2,8 @@
 
 fn mdns_probe_rules() =
   let module_name = :mdns_probe_path
+  let probe_header = "datagram_observed:udp:local:mdns:remote:mdns:local_to_remote:prefix4:0x00000000:byte_at:4:0xff:0x00:byte_at:5:0xff:0x01:byte_at:8:0xff:0x00:byte_at:9:0xff:0x01:byte_at:11:0x00:0x00"
+  let avahi_header = "datagram_observed:udp:local:mdns:remote:mdns:local_to_remote:prefix4:0x00000000:bytes_at:4:0x00,0x03:bytes_at:8:0x00,0x04:byte_at:11:0x00:0x00"
   let route_narrative = "static:program resolved a local multicast route for this mDNS probe path"
   |> fragment :udp_packet_meta_fragment
   |> fragment :route_meta_fragment
@@ -10,12 +12,15 @@ fn mdns_probe_rules() =
   |> reason_model :mdns_probe_path_reason
   |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: $route_narrative, dedupe: true, mod: $module_name, phase: :resolve_multicast
-  |> program_rule pred: "datagram_observed:udp:local:mdns:remote:mdns:local_to_remote:prefix4:0x00000000", stage: :datagram_observed, narr: :udp_datagram_sent, dedupe: true, mod: $module_name, phase: :send_probe
+  |> program_rule pred: $probe_header, stage: :datagram_observed, narr: :udp_datagram_sent, dedupe: true, mod: $module_name, phase: :send_probe
+  |> program_rule pred: $avahi_header, stage: :datagram_observed, narr: :udp_datagram_sent, dedupe: true, mod: $module_name, phase: :send_probe
   |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_multicast
-  |> reason_rule pred: "datagram_observed:udp:local:mdns:remote:mdns:local_to_remote:prefix4:0x00000000", event: :udp_datagram_seen, narr: :udp_datagram_sent, dedupe: true, mod: $module_name, phase: :send_probe
+  |> reason_rule pred: $probe_header, event: :udp_datagram_seen, narr: :udp_datagram_sent, dedupe: true, mod: $module_name, phase: :send_probe
+  |> reason_rule pred: $avahi_header, event: :udp_datagram_seen, narr: :udp_datagram_sent, dedupe: true, mod: $module_name, phase: :send_probe
 
 template :mdns_probe_path
 |> window(duration_ms: 5000, lateness_ms: 200)
 |> use :mdns_probe_rules
+|> param :udp_packet_meta_fragment.sample_payload_offsets, "4,5,8,9,11"
 |> param :sock_lineage_fragment.capture_comm, true

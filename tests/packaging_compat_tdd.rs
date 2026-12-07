@@ -134,8 +134,9 @@ fn install_smoke_validates_packaged_compat_artifacts() {
     assert!(harness.contains("evidence-index.json"));
     assert!(harness.contains("GEWY_DEB_SMOKE_IMAGE"));
     assert!(harness.contains("GEWY_RPM_SMOKE_IMAGE"));
-    assert!(harness.contains("PRODUCT_VERSION=\"$(gewyvern --version)\""));
-    assert!(harness.contains("PRODUCT_VERSION=\"${PRODUCT_VERSION#gewyvern }\""));
+    assert!(harness.contains("INSTALL_VERSION_CHECK"));
+    assert!(harness.contains("dpkg-deb -f \"${GEWY_PACKAGE_FILE}\" Version"));
+    assert!(harness.contains("rpm -qp --queryformat '%{VERSION}'"));
     assert!(harness.contains("RELEASE_LINE=\"${GEWY_RELEASE_LINE:-v${PRODUCT_VERSION}}\""));
     assert!(!harness.contains("GEWY_RELEASE_LINE:-v1.16.0"));
     assert!(harness.contains("test -f /usr/share/gewyvern/package-compat.toml"));

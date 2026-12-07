@@ -43,8 +43,8 @@ pub fn run_package_install_smoke(
         "package install smoke",
         cfg,
         mode,
-        package_install_smoke_deb_body(),
-        package_install_smoke_rpm_body(),
+        &package_install_smoke_body(DEB_INSTALL_INSPECTION),
+        &package_install_smoke_body(RPM_INSTALL_INSPECTION),
         "deb_install_smoke",
         "rpm_install_smoke",
     )
@@ -330,8 +330,8 @@ fn run_packaged_validation(
     report_name: &str,
     cfg: ContainerValidationConfig,
     mode: ReleaseCheckMode,
-    deb_body: &'static str,
-    rpm_body: &'static str,
+    deb_body: &str,
+    rpm_body: &str,
     deb_check: &str,
     rpm_check: &str,
 ) -> Result<ValidationReport, ValidationError> {
@@ -370,7 +370,7 @@ fn run_packaged_validation(
 fn run_deb_validation(
     cfg: &ContainerValidationConfig,
     packages_dir: &Path,
-    body: &'static str,
+    body: &str,
 ) -> Result<PathBuf, ValidationError> {
     let deb_path = package_from_manifest(packages_dir, "deb", "deb")?;
     let package_file = shell_single_quote(CONTAINER_DEB_PACKAGE_PATH);
@@ -409,7 +409,7 @@ fi\n\
 fn run_rpm_validation(
     cfg: &ContainerValidationConfig,
     packages_dir: &Path,
-    body: &'static str,
+    body: &str,
 ) -> Result<PathBuf, ValidationError> {
     let rpm_path = package_from_manifest(packages_dir, "rpm", "rpm")?;
     let package_file = shell_single_quote(CONTAINER_RPM_PACKAGE_PATH);
@@ -831,6 +831,47 @@ mod tests {
         assert!(package_from_manifest(&root, "deb", "deb").is_err());
         fs::remove_file(outside).unwrap();
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn install_version_check_requires_each_surface_to_match_the_workspace() {
+        let current = env!("CARGO_PKG_VERSION");
+        let other = format!("{current}-stale");
+        let script = format!(
+            r#"set -eu
+artifact_version=$1
+cli=$2
+gewyvern() {{ [[ "$1" == --version ]] && printf '%s\n' "$cli"; }}
+exec <<<"$3"
+package_compat=/dev/stdin
+{check}
+"#,
+            check = INSTALL_VERSION_CHECK,
+        );
+        for (header, cli, manifest, failure) in [
+            (current, current, current, None),
+            (&other, &other, &other, Some("package header")),
+            (current, &other, current, Some("installed CLI")),
+            (current, current, &other, Some("package-compat.toml")),
+        ] {
+            let output = Command::new("bash")
+                .args([
+                    "-c",
+                    &script,
+                    "--",
+                    header,
+                    &format!("gewyvern {cli}"),
+                    &format!("package_version = \"{manifest}\""),
+                ])
+                .output()
+                .unwrap();
+            let diagnostic = String::from_utf8_lossy(&output.stderr);
+            assert_eq!(output.status.success(), failure.is_none(), "{diagnostic}");
+            if let Some(surface) = failure {
+                assert!(diagnostic.contains(surface), "{diagnostic}");
+            }
+        }
     }
 
     #[test]
@@ -1322,43 +1363,48 @@ echo "container runtime validation: ok"
 "#
 }
 
-fn package_install_smoke_deb_body() -> &'static str {
-    r#"
-PRODUCT_VERSION="$(gewyvern --version)"
-PRODUCT_VERSION="${PRODUCT_VERSION#gewyvern }"
-RELEASE_LINE="${GEWY_RELEASE_LINE:-v${PRODUCT_VERSION}}"
-
+const DEB_INSTALL_INSPECTION: &str = r#"
+deb_version="$(dpkg-deb -f "${GEWY_PACKAGE_FILE}" Version)"
+# The Debian revision follows the last hyphen; it is not part of the Cargo version.
+artifact_version="${deb_version%-*}"
 dpkg-deb -c "${GEWY_PACKAGE_FILE}" >/tmp/gewyvern-package-contents.txt
 grep -q './usr/share/doc/gewyvern/LICENSE' /tmp/gewyvern-package-contents.txt
-command -v gewyvern >/dev/null
-command -v gewyc >/dev/null
-command -v gewyvern_socket_send >/dev/null
-gewyvern --list-protocols >/dev/null
-gewyc /usr/share/gewyvern/dsl/http_request_path.gewy --json >/dev/null
-test -d /usr/share/gewyvern/dsl
-test -d /usr/share/gewyvern/protocols
-test -f /usr/share/gewyvern/package-compat.toml
-grep -qx 'schema_version = 2' /usr/share/gewyvern/package-compat.toml
-grep -qx 'layout_version = 2' /usr/share/gewyvern/package-compat.toml
-grep -qx 'config_schema_version = 1' /usr/share/gewyvern/package-compat.toml
-grep -qx 'upgrade_policy = "operator-managed-assets"' /usr/share/gewyvern/package-compat.toml
-grep -q "^release_line = \"${RELEASE_LINE}\"$" /usr/share/gewyvern/package-compat.toml
-test -f /usr/share/gewyvern/examples/gewyvern.toml.example
-test -x /usr/libexec/gewyvern-ebpf-helper
-test -x /usr/sbin/gewyvern-ebpf-provision
-test -f /usr/share/gewyvern/examples/ebpf-helper.conf.example
-test -f /usr/share/gewyvern/examples/gewyvern-ebpf-validation.sudoers.example
-"#
-}
+"#;
 
-fn package_install_smoke_rpm_body() -> &'static str {
-    r#"
-PRODUCT_VERSION="$(gewyvern --version)"
-PRODUCT_VERSION="${PRODUCT_VERSION#gewyvern }"
-RELEASE_LINE="${GEWY_RELEASE_LINE:-v${PRODUCT_VERSION}}"
-
+const RPM_INSTALL_INSPECTION: &str = r#"
+artifact_version="$(rpm -qp --queryformat '%{VERSION}' "${GEWY_PACKAGE_FILE}")"
 rpm -qpl "${GEWY_PACKAGE_FILE}" >/tmp/gewyvern-package-contents.txt
 grep -q '/usr/share/doc/gewyvern/LICENSE' /tmp/gewyvern-package-contents.txt
+"#;
+
+const INSTALL_VERSION_CHECK: &str = concat!(
+    "PRODUCT_VERSION='",
+    env!("CARGO_PKG_VERSION"),
+    "'\n",
+    r#"
+if [[ "$artifact_version" != "$PRODUCT_VERSION" ]]; then
+  echo "package header: expected $PRODUCT_VERSION, got $artifact_version" >&2
+  exit 1
+fi
+cli_version="$(gewyvern --version)"
+if [[ "$cli_version" != "gewyvern $PRODUCT_VERSION" ]]; then
+  echo "installed CLI: expected gewyvern $PRODUCT_VERSION, got $cli_version" >&2
+  exit 1
+fi
+if ! grep -Fxq "package_version = \"${PRODUCT_VERSION}\"" "$package_compat"; then
+  echo "package-compat.toml: expected package_version $PRODUCT_VERSION" >&2
+  exit 1
+fi
+"#
+);
+
+fn package_install_smoke_body(inspection: &str) -> String {
+    [
+        inspection,
+        "package_compat=/usr/share/gewyvern/package-compat.toml",
+        INSTALL_VERSION_CHECK,
+        r#"
+RELEASE_LINE="${GEWY_RELEASE_LINE:-v${PRODUCT_VERSION}}"
 command -v gewyvern >/dev/null
 command -v gewyc >/dev/null
 command -v gewyvern_socket_send >/dev/null
@@ -1371,11 +1417,13 @@ grep -qx 'schema_version = 2' /usr/share/gewyvern/package-compat.toml
 grep -qx 'layout_version = 2' /usr/share/gewyvern/package-compat.toml
 grep -qx 'config_schema_version = 1' /usr/share/gewyvern/package-compat.toml
 grep -qx 'upgrade_policy = "operator-managed-assets"' /usr/share/gewyvern/package-compat.toml
-grep -q "^release_line = \"${RELEASE_LINE}\"$" /usr/share/gewyvern/package-compat.toml
+grep -Fxq "release_line = \"${RELEASE_LINE}\"" "$package_compat"
 test -f /usr/share/gewyvern/examples/gewyvern.toml.example
 test -x /usr/libexec/gewyvern-ebpf-helper
 test -x /usr/sbin/gewyvern-ebpf-provision
 test -f /usr/share/gewyvern/examples/ebpf-helper.conf.example
 test -f /usr/share/gewyvern/examples/gewyvern-ebpf-validation.sudoers.example
-"#
+"#,
+    ]
+    .join("\n")
 }

@@ -176,6 +176,9 @@ fn required_protocol_ir_phases(operation: &str) -> Option<RequiredProtocolPhases
             "receive_nxdomain",
         ])),
         "llmnr_query" => Some(RequiredProtocolPhases::All(&["send_query"])),
+        "mdns_query" => Some(RequiredProtocolPhases::All(&["send_query"])),
+        "mdns_response" => Some(RequiredProtocolPhases::All(&["receive_answer"])),
+        "mdns_probe" => Some(RequiredProtocolPhases::All(&["send_probe"])),
         "llmnr_response" => Some(RequiredProtocolPhases::All(&["receive_response"])),
         "nbns_negative" => Some(RequiredProtocolPhases::Any(&[
             "receive_name_error",

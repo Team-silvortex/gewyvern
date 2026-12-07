@@ -36,13 +36,25 @@ impl LocalNameEntry {
         prefix: &[u8],
         phase: Option<&str>,
     ) {
-        let client = SocketAddr::from(([192, 0, 2, 1], 49152));
+        self.check_ports(dir, (49152, remote_port), prefix, phase, phase.is_some());
+    }
+
+    pub(super) fn check_ports(
+        &self,
+        dir: PacketDir,
+        (local_port, remote_port): (u16, u16),
+        prefix: &[u8],
+        phase: Option<&str>,
+        expect_ir: bool,
+    ) {
+        let client = SocketAddr::from(([192, 0, 2, 1], local_port));
         let peer = SocketAddr::from(([192, 0, 2, 2], remote_port));
         let (source, destination) = match dir {
             PacketDir::Egress => (client, peer),
             PacketDir::Ingress => (peer, client),
         };
         let cookie = 23;
+        let payload_len = u16::try_from(prefix.len().max(12)).unwrap();
         let mut session = RuntimeSession::start(self.config.clone()).unwrap();
         session.ingest(sock_lineage_fact(1, cookie, 1000, "name-client"));
         session.ingest(route_fact(2, cookie, 7));
@@ -51,8 +63,8 @@ impl LocalNameEntry {
                 source,
                 destination,
                 ip_header_len: 20,
-                total_len: 40,
-                payload_len: 12,
+                total_len: 28 + u32::from(payload_len),
+                payload_len,
                 payload_prefix: prefix,
             }
             .into_fact(PacketObservation {
@@ -85,7 +97,7 @@ impl LocalNameEntry {
             phase.map(|p| (FactId(3), Some(p))).as_slice(),
             "{operation}: {dir:?}, remote port {remote_port}, prefix {prefix:?}"
         );
-        if phase.is_some() {
+        if expect_ir {
             let [ir] = export.protocol_ir.as_slice() else {
                 panic!("expected one operation: {operation}")
             };
