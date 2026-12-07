@@ -76,6 +76,9 @@ gewyvern --version
 cargo run -- --list-protocols
 cargo run -- --list-entries quic
 
+# Triage built-in demo targets in a plain terminal (no live capture)
+cargo run -- --scan-all --debugger-console
+
 # Run one built-in protocol path
 cargo run -- --protocol mysql --entry session --json --summary-only
 cargo run -- --protocol mysql --entry session --report-format html --out /tmp/mysql-session-report.html
@@ -98,6 +101,11 @@ cargo run -- --protocol http --entry request --serve \
 # Compile a DSL file or package without starting the runtime
 cargo run -p gewyc -- dsl/http_request_path.gewy --json
 ```
+
+For a human-readable first look, `--debugger-console` shows the highest-priority
+target, why it was selected, and how to open its `--debug-session`. With a
+socket, custom DSL, or filtered input, keep the original input options when
+switching views. Use `--debugger-console --json` for scripts and full fields.
 
 `--summary-only --json` is now the fastest operational view: it includes a
 `protocol_flows` array and `process_network_profiles` summary that show whether

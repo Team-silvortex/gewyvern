@@ -35,6 +35,7 @@ fn event(n: u32) -> Option<Value> {
     Some(match n {
         1 => json!({"type":"data_row"}),
         2..=4 => json!({"type":"ready","state":(["I","T","E"][(n-2) as usize])}),
+        5 => json!({"type":"notification_response"}),
         n if matches!(n >> 8, 1 | 2) => {
             let code = match n & 0xff {
                 0 => "other",
@@ -45,6 +46,7 @@ fn event(n: u32) -> Option<Value> {
                 16 => "23503",
                 32 => "23505",
                 64 => "23514",
+                128 => "55P03",
                 _ => return None,
             };
             json!({"type":"error_response","phase":if n >> 8 == 1 {"before_first_ready"} else {"after_first_ready"},
@@ -100,6 +102,7 @@ mod tests {
             (16, "23503"),
             (32, "23505"),
             (64, "23514"),
+            (128, "55P03"),
         ] {
             for (phase_bits, phase) in [(0x100, "before_first_ready"), (0x200, "after_first_ready")]
             {
@@ -111,7 +114,7 @@ mod tests {
                 );
             }
         }
-        for invalid in [0x203, 0x180, 0x308, 0x10220] {
+        for invalid in [0x203, 0x181, 0x308, 0x10220] {
             assert!(event(invalid).is_none());
         }
     }

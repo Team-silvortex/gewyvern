@@ -1,6 +1,12 @@
 use super::http_status::{start_observer, until};
 use super::*;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, chown};
+#[path = "postgres_deferred_notify.rs"]
+mod deferred_notify;
+#[path = "postgres_notify.rs"]
+mod notify;
+#[path = "postgres_row_lock.rs"]
+mod row_lock;
 
 fn bin(tool: &str) -> PathBuf {
     let version = std::env::var("GEWY_PG_MAJOR").unwrap_or_else(|_| "16".into());
@@ -103,9 +109,9 @@ fn cluster(out: &Path, port: u16, password: &str) -> (ClusterDir, Process) {
     (dir, pg)
 }
 
-fn query(port: u16, pw: &str, sql: &str) -> std::process::Output {
-    let mut child = unprivileged("psql")
-        .current_dir("/tmp")
+fn psql(port: u16, pw: &str) -> Command {
+    let mut cmd = unprivileged("psql");
+    cmd.current_dir("/tmp")
         .env("PGPASSWORD", pw)
         .env("PGSSLMODE", "disable")
         .env("PGGSSENCMODE", "disable")
@@ -122,7 +128,11 @@ fn query(port: u16, pw: &str, sql: &str) -> std::process::Output {
             "postgres",
             "-v",
             "VERBOSITY=verbose",
-        ])
+        ]);
+    cmd
+}
+fn query(port: u16, pw: &str, sql: &str) -> std::process::Output {
+    let mut child = psql(port, pw)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -157,8 +167,14 @@ fn client() {
     fs::write(cg.join("cgroup.procs"), std::process::id().to_string()).unwrap();
     let port = std::env::var("GEWY_PG_PORT").unwrap().parse().unwrap();
     let pw = std::env::var("GEWY_PG_PASSWORD").unwrap();
-    match std::env::var("GEWY_PG_CASE").unwrap().as_str() {
+    let case = std::env::var("GEWY_PG_CASE").unwrap();
+    if let Some(trial) = deferred_notify::Trial::for_case(&case) {
+        return deferred_notify::listen(port, &pw, trial);
+    }
+    match case.as_str() {
         "denied" => denied(port),
+        "row_lock" => row_lock::client(port, &pw),
+        "notify" => notify::client(port, &pw),
         "integrity" => {
             let sql = r#"CREATE TEMP TABLE private_guard(id int PRIMARY KEY, parent int REFERENCES private_guard(id) DEFERRABLE INITIALLY IMMEDIATE, n int NOT NULL CHECK (n > 0));
 INSERT INTO private_guard VALUES (1, NULL, 1);
@@ -242,6 +258,55 @@ fn check(case: &str, r: &Value) {
     let d = json!({"type":"data_row"});
     let after = "after_first_ready";
     let (outcome, events) = match case {
+        "notify" => {
+            let a = json!({"type":"notification_response"});
+            (
+                "framed",
+                json!([
+                    ready("I"),
+                    ready("I"),
+                    ready("T"),
+                    ready("T"),
+                    ready("T"),
+                    ready("T"),
+                    a,
+                    a,
+                    ready("I"),
+                    ready("T"),
+                    ready("T"),
+                    ready("I"),
+                    a,
+                    ready("I"),
+                    ready("I"),
+                    ready("I"),
+                    d,
+                    ready("I")
+                ]),
+            )
+        }
+        "row_lock" => (
+            "framed",
+            json!([
+                ready("I"),
+                ready("I"),
+                ready("T"),
+                ready("T"),
+                err(after, "55P03"),
+                ready("E"),
+                err(after, "25P02"),
+                ready("E"),
+                ready("T"),
+                err(after, "55P03"),
+                ready("E"),
+                ready("T"),
+                d,
+                ready("T"),
+                ready("I"),
+                ready("I"),
+                d,
+                ready("I")
+            ]),
+        ),
         "integrity" => (
             "framed",
             json!([
@@ -291,7 +356,12 @@ fn check(case: &str, r: &Value) {
         "denied" => ("framed", json!([err("before_first_ready", "28P01")])),
         "overflow" => ("limit_reached", json!([])),
         "copy" => ("unsupported_type", json!([])),
-        _ => unreachable!(),
+        _ => (
+            "framed",
+            deferred_notify::Trial::for_case(case)
+                .expect("unrecognized capture case")
+                .events(),
+        ),
     };
     assert_eq!(row["outcome"], outcome, "{r}");
     assert_eq!(row["events"], events);
@@ -322,26 +392,68 @@ fn production_cli_postgres() {
         std::process::id()
     )));
     fs::create_dir(&scope.0).unwrap();
-    for case in ["transaction", "integrity", "denied", "overflow", "copy"] {
+    for case in [
+        "transaction",
+        "integrity",
+        "row_lock",
+        "notify",
+        "notify_listener_commit",
+        "notify_listener_rollback",
+        "notify_switch_commit",
+        "notify_switch_rollback",
+        "denied",
+        "overflow",
+        "copy",
+    ] {
         let dst = out.join(case);
         fs::create_dir(&dst).unwrap();
+        let holder = (case == "row_lock").then(|| row_lock::hold(port, password.trim()));
         let mut capture = start_observer("capture-postgres", &dst, &scope, port);
         denied(port); // same-target control outside the client cgroup
-        let mut worker = Process(
-            Command::new(std::env::current_exe().unwrap())
-                .args(["--exact", "postgres::client", "--ignored", "--nocapture"])
-                .env("GEWY_PG_PORT", port.to_string())
-                .env("GEWY_PG_SCOPE", &scope.0)
-                .env("GEWY_PG_PASSWORD", password.trim())
-                .env("GEWY_PG_CASE", case)
-                .spawn()
-                .unwrap(),
-        );
+        let mut cmd = Command::new(std::env::current_exe().unwrap());
+        cmd.args(["--exact", "postgres::client", "--ignored", "--nocapture"])
+            .env("GEWY_PG_PORT", port.to_string())
+            .env("GEWY_PG_SCOPE", &scope.0)
+            .env("GEWY_PG_PASSWORD", password.trim())
+            .env("GEWY_PG_CASE", case);
+        let trial = deferred_notify::Trial::for_case(case);
+        if trial.is_some() {
+            cmd.stdin(Stdio::piped());
+        }
+        let mut worker = Process(cmd.spawn().unwrap());
+        if let Some(trial) = trial {
+            deferred_notify::publish(port, password.trim(), &mut worker, trial);
+        }
         assert!(wait(&mut worker, 10).success());
+        if let Some(mut holder) = holder {
+            drop(holder.0.stdin.take());
+            assert!(wait(&mut holder, 5).success());
+        }
         signal(&capture, libc::SIGTERM);
         let status = wait(&mut capture, 10);
         detached(&scope);
         let r: Value = serde_json::from_slice(&fs::read(dst.join("report.json")).unwrap()).unwrap();
+        if case == "notify" || trial.is_some() {
+            let text = r.to_string();
+            for private in ["private_pg_", "old_1", "new_1", "new_2", "sentinel"] {
+                assert!(
+                    !text.contains(private),
+                    "private notification field in report"
+                );
+            }
+        }
+        if case == "row_lock" {
+            let report = r.to_string();
+            for private in [
+                "private_lock",
+                "55P04",
+                "lock timeout",
+                "FOR UPDATE",
+                password.trim(),
+            ] {
+                assert!(!report.contains(private), "private field in lock report");
+            }
+        }
         if case == "integrity" {
             for private in [
                 "private_guard",
@@ -359,10 +471,10 @@ fn production_cli_postgres() {
         check(case, &r);
         assert_eq!(
             status.code(),
-            Some(if matches!(case, "transaction" | "integrity" | "denied") {
-                0
-            } else {
+            Some(if matches!(case, "overflow" | "copy") {
                 3
+            } else {
+                0
             })
         );
     }

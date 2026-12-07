@@ -1,3 +1,4 @@
+use super::debug_session::{debugger_posture_reason, debugger_posture_state};
 use super::debug_targets::{rank, ranked_targets, scan_target_protocol_entry};
 use super::*;
 
@@ -9,7 +10,7 @@ pub(super) fn render_debugger_console_outputs(
     if cli.json {
         debugger_console_json(outputs, &analyses)
     } else {
-        debugger_console_text(outputs, &analyses)
+        debugger_console_text(cli, outputs, &analyses)
     }
 }
 
@@ -56,7 +57,8 @@ pub(super) fn debugger_console_json(
     json
 }
 
-pub(super) fn debugger_console_text(
+fn debugger_console_text(
+    cli: &Cli,
     outputs: &[(String, ExportBundle)],
     analyses: &[AnalysisSnapshot],
 ) -> String {
@@ -65,41 +67,102 @@ pub(super) fn debugger_console_text(
         .iter()
         .filter(|(_, analysis)| rank(analysis) <= 1)
         .count();
-    let mut text = String::with_capacity(96 + indexed.len() * 160);
+    let Some(&(name, focus)) = indexed.first() else {
+        return "No targets to inspect. No health assessment is available.\nNext: gewyvern --list-protocols".into();
+    };
+    let mut text = format!(
+        "Targets: {} | Priority attention: {attention_count}",
+        indexed.len()
+    );
+    text.push_str(if cli.socket_target.is_some() {
+        "\nInput: socket facts"
+    } else {
+        "\nInput: demo facts (not live traffic)"
+    });
+    if indexed
+        .iter()
+        .all(|(_, a)| debugger_posture_state(a) == "healthy")
+    {
+        text.push_str("\nNo issue indicated by the observed evidence.");
+    }
     let _ = write!(
         text,
-        "debugger_console: targets={} attention={}",
-        indexed.len(),
-        attention_count
+        "\nFocus: {} [{}]\nWhy: {}",
+        console_label(name),
+        debugger_posture_state(focus).replace('_', " "),
+        debugger_posture_reason(focus)
     );
-    if let Some((name, analysis)) = indexed.first() {
-        text.push_str("\nrecommended_focus: ");
-        text.push_str(name);
-        text.push_str(" action=");
-        text.push_str(&analysis.operator_guidance_action);
-        text.push_str(" stage=");
-        text.push_str(&analysis.primary_failure_stage);
+    if let Some(missing) = focus.missing_transitions.first() {
+        let _ = write!(text, "\nMissing transition: {}", console_label(missing));
     }
-    for (name, analysis) in indexed {
-        text.push('\n');
-        text.push_str("- target=");
-        text.push_str(name);
-        text.push_str(" status=");
-        text.push_str(analysis.target_status.label());
-        text.push_str(" posture=");
-        text.push_str(&analysis.evidence_posture);
-        text.push_str(" outcome=");
-        text.push_str(&analysis.automation_outcome);
-        text.push_str(" stage=");
-        text.push_str(&analysis.primary_failure_stage);
-        text.push_str(" mode=");
-        text.push_str(&analysis.primary_failure_mode);
-        if let Some(transition) = analysis.missing_transitions.first() {
-            text.push_str(" missing=");
-            text.push_str(transition);
+    if let Some(command) = focused_command(cli, name) {
+        let _ = write!(text, "\nNext:\n  {command}");
+    } else {
+        text.push_str(
+            "\nNext: Keep your input options; replace --debugger-console with --debug-session.",
+        );
+    }
+    if indexed.len() > 1 {
+        text.push_str("\n\nOther targets (in priority order):");
+        for (name, analysis) in &indexed[1..] {
+            let _ = write!(
+                text,
+                "\n  {} [{}]",
+                console_label(name),
+                debugger_posture_state(analysis).replace('_', " ")
+            );
         }
     }
     text
+}
+
+// Keep identifiers on one terminal line; the JSON view retains the full value.
+fn console_label(value: &str) -> String {
+    let mut label = String::new();
+    for c in value.chars() {
+        if c == ' ' || c.is_ascii_graphic() {
+            label.push(c);
+        } else {
+            label.extend(c.escape_default());
+        }
+        if label.len() > 46 {
+            label.truncate(43);
+            label.push_str("...");
+            break;
+        }
+    }
+    label
+}
+
+fn focused_command(cli: &Cli, name: &str) -> Option<String> {
+    // A short standalone command must not silently replace real inputs with demo facts.
+    if cli.socket_target.is_some()
+        || cli.pid.is_some()
+        || cli.protocol_set_path.is_some()
+        || cli.external_engine_bin.is_some()
+        || cli.ingest_mode != IngestMode::LocalAdvisory
+        || (cli.dsl_path.is_some() && cli.protocol.is_none())
+    {
+        return None;
+    }
+    let command = match name {
+        "tcp_demo" => "gewyvern --demo tcp --debug-session".into(),
+        "udp_demo" => "gewyvern --demo udp --debug-session".into(),
+        _ => {
+            let (protocol, entry) = scan_target_protocol_entry(name)?;
+            for token in [protocol, entry] {
+                if !token.starts_with(|c: char| c.is_ascii_alphanumeric())
+                    || !token
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+                {
+                    return None;
+                }
+            }
+            format!("gewyvern --protocol {protocol} --entry {entry} --debug-session")
+        }
+    };
+    (command.len() <= 78).then_some(command)
 }
 
 fn append_target_json(json: &mut String, name: &str, analysis: &AnalysisSnapshot) {

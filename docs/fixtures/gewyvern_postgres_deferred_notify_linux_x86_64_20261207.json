@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "product": "gewyvern 2.7.0",
+  "release_artifact": false,
+  "base_revision": "65e2ca3d",
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "servers": [
+    "PostgreSQL 16.15",
+    "PostgreSQL 18.6"
+  ],
+  "test": "postgres::production_cli_postgres",
+  "raw_campaign": "pg-deferred-notify-G9GEMNg8",
+  "binary_sha256": {
+    "cli": "7870ec2b2a0e6f97611478eaaaff242d1209874c668f7c35aae9ce0fde6b6e73",
+    "test": "31fe2d89396c998e58b8a82040dc8af20e928dff2191038af3b0907e893308f2"
+  },
+  "qualification": {
+    "full_suite_invocations": 4,
+    "full_suite_reports": 36,
+    "focused_reports": 8,
+    "scenarios": [
+      "notify_listener_commit",
+      "notify_listener_rollback"
+    ]
+  },
+  "client_oracle": "LISTEN completed before the subscriber began a transaction. The parent waited for the listener backend to be idle in that transaction, then an unscoped publisher committed two notifications, rolled back a third and disconnected. On the same listener connection psql read a row and printed a marker while still in the transaction, then ended it, received exactly the two expected payloads in order from the publisher's distinct backend PID, and read the final row.",
+  "common_report": {
+    "scope": "ipv4_loopback_client_ingress",
+    "kind": "postgres_v3_backend_events",
+    "connection_count": 1,
+    "incomplete": false,
+    "outcome": "framed",
+    "cli_exit": 0,
+    "counters": {
+      "admission_failures": 0,
+      "invalid_packets": 0,
+      "missing_cookie": 0,
+      "unanchored_payload_packets": 0
+    },
+    "events_in_wire_order": [
+      "ready:I",
+      "ready:I",
+      "ready:T",
+      "data_row",
+      "ready:T",
+      "data_row",
+      "ready:T",
+      "notification_response",
+      "notification_response",
+      "ready:I",
+      "data_row",
+      "ready:I"
+    ]
+  },
+  "focused_report_sha256": {
+    "first-pg16/notify_listener_commit/report.json": "c0f85d3438935162b21055c7d538e3150971ecea6649c03eaa97e45bdd1a4768",
+    "first-pg16/notify_listener_rollback/report.json": "781db1f945ec4d007b26ce7afe35d61701b9947f09d4e5132614f23483e0e815",
+    "first-pg18/notify_listener_commit/report.json": "a14aa331c3ee7d0ad46c078d81e16a487dfd54b90527b33f44b33b7bd2d61e8f",
+    "first-pg18/notify_listener_rollback/report.json": "8ec17fe43818406ae4dc0013427cddab753e39dd69419005e795831f82a10ca5",
+    "repeat-pg16/notify_listener_commit/report.json": "f142c91a07df2f54842c76fa5d504acf40f512d8c3621b834df04c88ee5be3a7",
+    "repeat-pg16/notify_listener_rollback/report.json": "3efa07ba389777660ac4743e1a3a27223a575cd4cf24f04829d8baa321b01644",
+    "repeat-pg18/notify_listener_commit/report.json": "a2dde783d2d85ec6888bfd3791290e50eec151698ee41e37fc60218653779ae4",
+    "repeat-pg18/notify_listener_rollback/report.json": "68d66f4b434301eceb8c6c29312bcaa1cbb970f8b95fed38da672473b8c8e67d"
+  },
+  "limits": "Only the subscriber was in scope. The report alone cannot tell COMMIT from ROLLBACK, attribute a sender, identify the channel, or prove why another notification did not arrive."
+}

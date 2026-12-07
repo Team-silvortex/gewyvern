@@ -10,8 +10,16 @@ struct resp {
     __u32 origin, next, port, fault, state, tag, digits, negative, length, left;
     __u32 array_left, array_len, inner_left, array_errors, count, closed, segments, max_batch;
     __u32 items[32];
+#ifdef REDIS_TIMING
+    __u64 times[8];
+    __u32 withheld, reserved;
+#endif
 };
+#ifdef REDIS_TIMING
+_Static_assert(sizeof(struct resp) == 288, "timed RESP map ABI");
+#else
 _Static_assert(sizeof(struct resp) == 216, "RESP map ABI");
+#endif
 
 static __always_inline void finish(struct resp *r, __u32 kind, __u32 length) {
     r->state = TYPE;
@@ -28,14 +36,30 @@ static __always_inline void finish(struct resp *r, __u32 kind, __u32 length) {
     __u32 i = r->count;
     if (i >= 32) { r->fault = LIMIT; return; }
     r->items[i] = length << 4 | kind;
+#ifdef REDIS_TIMING
+    if (i < 8) r->times[i] = bpf_ktime_get_ns();
+#endif
     r->count = i + 1;
 }
 
-struct cursor { struct __sk_buff *skb; struct resp *r; __u32 at, end; };
+struct cursor {
+    struct __sk_buff *skb; struct resp *r; __u32 at, end;
+#ifdef REDIS_TIMING
+    __u32 outbound, args, command;
+    __u64 started;
+#endif
+};
+#ifdef REDIS_TIMING
+#include "redis_request_timing.inc.c"
+#define STREAM_EGRESS redis_resp_out
+#endif
 static long step(__u32 index, void *data) {
     struct cursor *c = data;
     struct resp *r = c->r;
     if (c->at >= c->end || r->fault) return 1;
+#ifdef REDIS_TIMING
+    if (c->outbound) return request_arg(index, c);
+#endif
     if (r->state == BODY) {
         __u32 n = c->end - c->at;
         if (n > r->left) n = r->left;

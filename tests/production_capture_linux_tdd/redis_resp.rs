@@ -1,6 +1,12 @@
-use super::http_status::{start_observer, until};
+use super::http_status::{start_observer_with, until};
 use super::*;
 use std::net::Ipv4Addr;
+#[path = "redis_blocking_list.rs"]
+mod blocking_list;
+#[path = "redis_pubsub.rs"]
+mod pubsub;
+#[path = "redis_timing.rs"]
+mod timing;
 #[path = "redis_transactions.rs"]
 mod tx;
 
@@ -49,6 +55,18 @@ fn client() {
         .unwrap();
     let mut req = command(&[b"AUTH", token.as_bytes()]);
     let mut expected = b"+OK\r\n".to_vec();
+    if case.starts_with("timing_") && case != "timing_pubsub" {
+        tx::exchange(&mut sock, &req, &expected);
+        return timing::client(&case, &mut sock, &dir);
+    }
+    if let Some(end) = blocking_list::End::for_case(&case) {
+        tx::exchange(&mut sock, &req, &expected);
+        return end.consumer(&mut sock, &dir);
+    }
+    if let Some(keep) = pubsub::Route::for_case(&case) {
+        tx::exchange(&mut sock, &req, &expected);
+        return pubsub::subscriber(&mut sock, &dir, keep);
+    }
     match case.as_str() {
         "pipeline" => {
             let large: Vec<u8> = BINARY.iter().copied().cycle().take(LARGE).collect();
@@ -144,6 +162,16 @@ fn production_cli_redis_resp() {
         "overflow",
         "transaction",
         "watch",
+        "pubsub_keep_channel",
+        "pubsub_keep_pattern",
+        "blocking_list_left",
+        "blocking_list_right",
+        "timing_serial",
+        "timing_pipeline",
+        "timing_overlap",
+        "timing_split",
+        "timing_limit",
+        "timing_pubsub",
         "depth",
         "preexisting",
     ] {
@@ -161,7 +189,14 @@ fn production_cli_redis_resp() {
                 .unwrap(),
         );
         until(|| dir.join("ready").is_file());
-        let mut capture = start_observer("capture-redis-resp", &dir, &scope, addr.port());
+        let timed = case.starts_with("timing_");
+        let mut capture = start_observer_with(
+            "capture-redis-resp",
+            &dir,
+            &scope,
+            addr.port(),
+            if timed { &["--request-timing"] } else { &[] },
+        );
         // A real refusal outside the selected cgroup must not add a row or an error.
         let mut outside = TcpStream::connect(addr).unwrap();
         outside
@@ -173,6 +208,17 @@ fn production_cli_redis_resp() {
         outside.read_exact(&mut got).unwrap();
         assert_eq!(got, refusal);
         fs::write(dir.join("go"), []).unwrap();
+        if case == "timing_overlap" {
+            timing::release(&mut outside, token, &dir);
+        }
+        let pubsub = pubsub::Route::for_case(case);
+        let list = blocking_list::End::for_case(case);
+        if let Some(end) = list {
+            end.writer(&mut outside, token, &dir);
+        }
+        if pubsub.is_some() {
+            pubsub::publish(&mut outside, token, &dir);
+        }
         if case == "watch" {
             until(|| dir.join("watch-active").is_file());
             tx::invalidate_watch(&mut outside, token);
@@ -183,7 +229,10 @@ fn production_cli_redis_resp() {
         let status = wait(&mut capture, 10);
         detached(&scope);
         let r: Value = serde_json::from_slice(&fs::read(dir.join("report.json")).unwrap()).unwrap();
-        let complete = matches!(case, "pipeline" | "transaction" | "watch");
+        let complete = timed
+            || list.is_some()
+            || pubsub.is_some()
+            || matches!(case, "pipeline" | "transaction" | "watch");
         assert_eq!(status.code(), Some(if complete { 0 } else { 3 }), "{r}");
         assert_eq!(r["incomplete"], !complete);
         if case == "preexisting" {
@@ -203,6 +252,15 @@ fn production_cli_redis_resp() {
         );
         assert_eq!(r["connections"].as_array().unwrap().len(), 1);
         let row = &r["connections"][0];
+        if timed {
+            timing::check(case, row, &dir);
+            assert!(!r.to_string().contains(token));
+            if let Some(keep) = pubsub {
+                pubsub::check(keep, &dir, &r);
+            }
+            continue;
+        }
+        assert!(row.get("timing").is_none());
         if case == "pipeline" {
             assert_eq!(row["outcome"], "framed");
             let simple = json!({"type":"simple_string"});
@@ -212,6 +270,10 @@ fn production_cli_redis_resp() {
             assert_eq!(row["replies"], expected);
             assert!(row["max_replies_per_segment"].as_u64().unwrap() > 1);
             assert!(row["server_payload_segments"].as_u64().unwrap() > 1);
+        } else if let Some(keep) = pubsub {
+            pubsub::check(keep, &dir, &r);
+        } else if let Some(end) = list {
+            end.check(&r);
         } else if complete {
             tx::check(case, row);
         } else {

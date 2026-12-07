@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "product": "gewyvern 2.7.0",
+  "release_artifact": false,
+  "base_revision": "65e2ca3d",
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "server": "Redis 8.0.5 (unprivileged, private loopback, persistence disabled)",
+  "raw_campaign": "redis-request-timing-rNmfgnRx",
+  "test": "redis_resp::production_cli_redis_resp",
+  "binary_sha256": {
+    "cli_second_and_third": "f672c3e463314e1147b420534823bf5fd04be53ba2fd2431c604c1a870847059",
+    "cli_final": "89e6b85e10e23ca46d95eed0a089e4b07871c8149dfb289f0787e6c174ac20c4",
+    "test": "c09abfa1bb04be65c7fb7a1e2f1d583e7cc1b7e393eea93a408fa4fc25011ee9",
+    "redis_server": "d676c29bdc1701b6ed4bb175e8e3f69551a5c0fa36e193234dee7d94dd641fbf"
+  },
+  "qualification": {"suite_invocations_with_both_waits": 3, "cases_per_invocation": 16, "timing_cases_per_invocation": 6},
+  "serial_commands": ["AUTH", "GET", "BLPOP", "BRPOP", "PING"],
+  "clock_oracle": "Both blocking operations on an absent key returned exactly *-1 CRLF to the client. Each hook-to-hook interval was bounded by the client's independently measured monotonic write/read interval.",
+  "serial_waits_ns": [
+    {"run":"second","blpop_timeout_ms":150,"capture_blpop":185586080,"client_blpop":185613130,"brpop_timeout_ms":750,"capture_brpop":804240239,"client_brpop":804330015},
+    {"run":"third","blpop_timeout_ms":150,"capture_blpop":192566901,"client_blpop":192599782,"brpop_timeout_ms":750,"capture_brpop":802713677,"client_brpop":802748692},
+    {"run":"final","blpop_timeout_ms":150,"capture_blpop":206808226,"client_blpop":206843491,"brpop_timeout_ms":750,"capture_brpop":802691357,"client_brpop":802734974}
+  ],
+  "withheld_cases": {
+    "timing_pipeline": {"reason":"request_not_isolated","replies":3},
+    "timing_split": {"reason":"request_not_isolated","replies":2},
+    "timing_overlap": {"reason":"overlap_or_order","replies":3},
+    "timing_pubsub": {"reason":"unsupported_command","replies":13},
+    "timing_limit": {"reason":"sample_limit","replies":9}
+  },
+  "controls": "Only the child client joined the observed cgroup. For overlapping commands the external writer did not release BLPOP until the client had also sent PING. Subscriber pushes, split/coalesced requests and sample overflow preserved all framed replies without any timing samples. Normal and incomplete ingress-only controls ran with the flag omitted.",
+  "report_sha256": {
+    "final/timing_serial/report.json":"79be3bcc43bbb16039150fe96fb9c9e8ff6d4cdaaa0086b6808708ba966f9dd8",
+    "second/timing_serial/report.json":"e3fbcad46a213d7d04b870d61a3d7e298631800f84eabaa25fca8bc70fa550af",
+    "third/timing_serial/report.json":"f022d80a163619e0527b8d2ed40742d83fd9cb674cd352f00e427eda8ce44912",
+    "third/timing_overlap/report.json":"55868537f1acd86c09563089d4d593f5691e31fc4c2d1fd6f722f34b78d2ccea",
+    "third/timing_pipeline/report.json":"9c690c88cf849f06351dca0626f336c942ba3d2502df369aea48102df3befe31",
+    "third/timing_pubsub/report.json":"59dccf51d85ff602fa958cece1d6c7f24ca33687e4f781461d4939fff9af496f",
+    "third/timing_split/report.json":"c2a90eb5bcb917d480b11b8ab9c81d237ce3e0c96e14ac43e984831f967b9f39",
+    "third/timing_limit/report.json":"0a891db383ed9e439498d897dacef0f972cc8bacb2fa853b334ac58440b98ca2"
+  }
+}

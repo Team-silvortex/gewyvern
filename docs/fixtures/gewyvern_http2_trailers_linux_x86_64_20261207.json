@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "kernel": "Linux 7.0.0-44-generic",
+  "base_revision": "65e2ca3d",
+  "peer": "Node v22.22.1 node:http2",
+  "test": "http2::response_trailers_end_after_body",
+  "command": "capture-http2 --client-resets",
+  "scope": "One Linux host; one new bidirectional IPv4 loopback socket per case. The client checks the trailer value; the observer does not decode it.",
+  "cli_sha256": "8e80e9ed90dda70113b719b6261788f50a30cc372c9d9e790b252a2df943ab30",
+  "test_binary_sha256": "8622eff00eee6eae6dcd7a293152fde4ea2d21c0f6b33461fc253fc1abf28bd2",
+  "raw_campaign": "h2-trailers-7UPZOZpW/capture",
+  "common_observations": {
+    "cli_exit_code": 0,
+    "incomplete": false,
+    "all_capture_counters_zero": true,
+    "client_events": [],
+    "server_reset": { "stream_id": 1, "error_code": 8 },
+    "server_end": { "stream_id": 3, "frame": "headers", "count": 1 },
+    "server_data": { "frames": 1, "body_octets": 17, "flow_controlled_octets": 17, "padding_overhead_octets": 0 },
+    "client_verified_body_octets": 17
+  },
+  "cases": [
+    {
+      "directory": "short-trailers",
+      "client_verified_trailer_value_bytes": 18,
+      "cli_continued_header_blocks_field": null,
+      "client_sha256": "9cf1d2e26cd2e27111531070e93e0df8f7204573f063f8d716a18a43b63744d5",
+      "report_sha256": "4df4b25fd3cc765270e615246b4c823914f992f6ef39fd7f690f4114fbbe36e6"
+    },
+    {
+      "directory": "continued-trailers",
+      "client_verified_trailer_value_bytes": 24017,
+      "cli_continued_header_blocks_field": 1,
+      "client_sha256": "f9006a3b7d42358d44c57a99f311a6d63a1a2c67979b130906082c676b6f042f",
+      "report_sha256": "6aa010b207a7a670561c0b888bdcd1021f8a88bf61f5c0fb589ced78cf6f70f7"
+    }
+  ]
+}

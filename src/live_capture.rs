@@ -16,7 +16,7 @@ pub use linux::Collector;
 pub use linux::{
     observe_http_status, observe_http2, observe_http2_push_settings, observe_http2_stream_flow,
     observe_http2_with_client_resets, observe_memcached, observe_mqtt, observe_mysql,
-    observe_postgres, observe_redis_resp,
+    observe_postgres, observe_redis_resp, observe_redis_resp_timed,
 };
 
 #[derive(Clone, Debug)]

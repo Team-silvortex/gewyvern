@@ -8,6 +8,10 @@ const body = Buffer.from("private-h2-body\0\xff", "latin1");
 const upload = Buffer.from("private-h2-upload\0\xfe", "latin1");
 const debug = Buffer.from("private-h2-debug");
 const largeField = "private-h2-block-" + "X".repeat(24000);
+function trailerFor(scenario) {
+  if (scenario === "short-trailers") return "private-h2-trailer";
+  if (scenario === "continued-trailers") return largeField;
+}
 if (process.argv[1] === "server") {
   const padded = process.argv[2] === "padded";
   const padding = { paddingStrategy: h2.constants.PADDING_STRATEGY_MAX };
@@ -37,6 +41,13 @@ if (process.argv[1] === "server") {
       if (streams.size !== 2) return;
       const reset = streams.get("/cancel"), ok = streams.get("/ok");
       const completeSibling = () => {
+        const trailer = trailerFor(process.argv[2]);
+        if (trailer !== undefined) {
+          ok.respond({ ":status": 200, "x-fixture": "private-h2-header" }, { waitForTrailers: true });
+          ok.once("wantTrailers", () => ok.sendTrailers({ "x-fixture-trailer": trailer }));
+          ok.end(body);
+          return;
+        }
         if (process.argv[2] === "continued-headers") {
           ok.respond({ ":status": 204, "x-fixture": largeField }, { endStream: true });
           return;
@@ -98,6 +109,8 @@ if (process.argv[1] === "server") {
       reset.once("response", () => reset.close(NGHTTP2_CANCEL));
     }
     const chunks = [];
+    const trailer = trailerFor(process.argv[3]);
+    let trailerBytes;
     let verifiedResponse;
     const done = Promise.all([
       new Promise(resolve => reset.once("close", () => {
@@ -106,6 +119,14 @@ if (process.argv[1] === "server") {
         resolve();
       })),
       new Promise(resolve => {
+        if (trailer !== undefined) {
+          ok.once("trailers", headers => {
+            assert.ok(verifiedResponse);
+            assert.deepEqual(Buffer.concat(chunks), body);
+            assert.equal(headers["x-fixture-trailer"], trailer);
+            trailerBytes = Buffer.byteLength(headers["x-fixture-trailer"]);
+          });
+        }
         ok.once("response", headers => {
           assert.equal(headers[":status"], continued ? 204 : 200);
           assert.equal(headers["x-fixture"], continued ? largeField : "private-h2-header");
@@ -115,6 +136,7 @@ if (process.argv[1] === "server") {
         ok.once("end", () => {
           assert.equal(ok.id, 3);
           assert.ok(verifiedResponse);
+          if (trailer !== undefined) assert.equal(trailerBytes, Buffer.byteLength(trailer));
           assert.deepEqual(Buffer.concat(chunks), continued ? Buffer.alloc(0) : body);
           resolve();
         });
@@ -125,6 +147,7 @@ if (process.argv[1] === "server") {
       assert.equal(last, 3);
       assert.deepEqual(data, debug);
       console.log(JSON.stringify({ reset: 1, reset_code: reset.rstCode, ended: 3, goaway_last: last, goaway_code: code, ...((continued || padded) && { verified_response: verifiedResponse }),
+        ...(trailer !== undefined && { trailer_bytes: trailerBytes, response_bytes: Buffer.concat(chunks).length }),
         ...(padded && { upload_bytes: upload.length, response_bytes: Buffer.concat(chunks).length }) }));
       // The HTTP/2 oracle is complete. Let Node drain the connection rather
       // than aborting the socket while the peer is finishing its GOAWAY.

@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "product": "gewyvern 2.7.0",
+  "release_artifact": false,
+  "base_revision": "65e2ca3d",
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "server": "Redis 8.0.5 (temporary, standalone, persistence disabled)",
+  "raw_campaign": "redis-list-wait-4W0CEFYV",
+  "test": "redis_resp::production_cli_redis_resp",
+  "binary_sha256": {
+    "cli": "f796b8ee62cd9bf6ac785492943d63d84de8f920413ca410bed01ac4dc5300a8",
+    "test": "5ab6bcd08bb65e20b02d9800d7a7d19e1bb7080f25cb775214963157be76e44b",
+    "redis_server": "d676c29bdc1701b6ed4bb175e8e3f69551a5c0fa36e193234dee7d94dd641fbf"
+  },
+  "qualification": {
+    "suite_invocations": 3,
+    "all_cli_reports": 30,
+    "focused_reports": 6
+  },
+  "client_oracle": "Each named RESP2 consumer checked a natural 0.15 s empty-list timeout followed by a queued PONG. It then sent a blocking pop on two keys with the second key selected by the writer. The consumer verified both returned key and item, the remaining element, missing LPOP, empty LRANGE, WRONGTYPE and final PONG as exact wire bytes on its original socket.",
+  "writer_oracle": "The out-of-scope writer polled CLIENT LIST until the named connection showed the expected command and the blocked flag. One RPUSH placed a 31-octet error-shaped binary string and a zero-octet string on the second key. No CLIENT LIST contents were retained.",
+  "common_report": {
+    "scope": "ipv4_loopback_client_ingress",
+    "kind": "redis_resp2_reply_frames",
+    "connections": 1,
+    "incomplete": false,
+    "outcome": "framed",
+    "cli_exit": 0,
+    "counters": {
+      "admission_failures": 0,
+      "invalid_packets": 0,
+      "missing_cookie": 0,
+      "unanchored_payload_packets": 0
+    }
+  },
+  "cases": [
+    {
+      "command_checked_by_client": "BLPOP",
+      "client_popped_octets": 31,
+      "remaining_bulk_octets": 0,
+      "wire_sequence": [
+        "simple_string",
+        "simple_string",
+        "null_array",
+        "simple_string",
+        "array:2,errors:0",
+        "bulk_string:0",
+        "null_bulk",
+        "array:0,errors:0",
+        "error",
+        "simple_string"
+      ],
+      "report_sha256": {
+        "first/blocking_list_left/report.json": "3a93622d36c092fb8293649750e3def165d27eaba35ac1074bd81dd160d39126",
+        "second/blocking_list_left/report.json": "60fca078accf06f599ae6b23c11f290070b7c8ecb0146a9315031eed7e3c5f1d",
+        "third/blocking_list_left/report.json": "6753a7de010af6819e0ebe7e5ad5184af62b68cdc910b9608ae2a04eadbd397e"
+      }
+    },
+    {
+      "command_checked_by_client": "BRPOP",
+      "client_popped_octets": 0,
+      "remaining_bulk_octets": 31,
+      "wire_sequence": [
+        "simple_string",
+        "simple_string",
+        "null_array",
+        "simple_string",
+        "array:2,errors:0",
+        "bulk_string:31",
+        "null_bulk",
+        "array:0,errors:0",
+        "error",
+        "simple_string"
+      ],
+      "report_sha256": {
+        "first/blocking_list_right/report.json": "05cec72f4a3581ceaf4d1c868ea47366f7663e3dbbcb773d7bab938e0d58a773",
+        "second/blocking_list_right/report.json": "7f860f2d091654b604359540e46355d65875c90ce29990c627b837f98e48527c",
+        "third/blocking_list_right/report.json": "96768118a914e2c91c3f29bb1a5ba240f6f74c9f924f9c0c4e7cbec461e43b80"
+      }
+    }
+  ],
+  "limits": "Only frame shapes and sizes are observed. The CLI does not identify the command, blocked state, wait duration, returned key, nested values, or reason for a null array."
+}

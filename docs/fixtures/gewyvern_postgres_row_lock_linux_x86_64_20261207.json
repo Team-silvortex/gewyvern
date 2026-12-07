@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "product": "gewyvern 2.7.0",
+  "release_artifact": false,
+  "base_revision": "65e2ca3d",
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "raw_campaign": "pg-row-lock-XfrjeukP",
+  "test": "postgres::production_cli_postgres",
+  "binary_sha256": {
+    "cli": "8135491fee0ae94c6aec990ab0b4f91867f329a4b5f7dbd6fb15831a685e8f33",
+    "test": "8a06a75d4435fd7fa6b593d2bc3d428e7211a1d28fabfc09309f0f7dea32629f"
+  },
+  "scope": "ipv4_loopback_client_ingress",
+  "client_oracle": "An unobserved session held row 1. On one scoped psql connection NOWAIT and a 150 ms lock_timeout both returned 55P03; verbose psql diagnostics distinguished their causes. The next query after NOWAIT returned 25P02. ROLLBACK TO SAVEPOINT recovered the transaction after each lock failure; locking row 2 succeeded and COMMIT completed. The client saw the 55P03 NOTICE and read back a code-shaped value.",
+  "common_row_lock_report": {
+    "cli_exit": 0,
+    "connections": 1,
+    "incomplete": false,
+    "outcome": "framed",
+    "events_in_order": [
+      "ready:I",
+      "ready:I",
+      "ready:T",
+      "ready:T",
+      "after_first_ready:55P03",
+      "ready:E",
+      "after_first_ready:25P02",
+      "ready:E",
+      "ready:T",
+      "after_first_ready:55P03",
+      "ready:E",
+      "ready:T",
+      "data_row",
+      "ready:T",
+      "ready:I",
+      "ready:I",
+      "data_row",
+      "ready:I"
+    ],
+    "counters": {
+      "admission_failures": 0,
+      "invalid_packets": 0,
+      "missing_cookie": 0,
+      "unanchored_payload_packets": 0
+    }
+  },
+  "runs": [
+    {
+      "server": "postgres (PostgreSQL) 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+      "reports_sha256": {
+        "pg16/copy/report.json": "1050af17a695839a47b2316eddb9376aed6d0800a30542364648e7fda858a745",
+        "pg16/denied/report.json": "696d9321a0e4b6131e980767f3de874baf76668f8c0ee359ab4304cefa70e5ce",
+        "pg16/integrity/report.json": "b58fdc6cbf12430fe46619fbfdc43423007b6f6c055ffcae5439034dedd04d20",
+        "pg16/overflow/report.json": "15a07cdcc030a2e15bf42ad262c21ea46e8c62d691b6fd8e6e532ac3e23bb494",
+        "pg16/row_lock/report.json": "5c517953a915d1f8f7f517abdee09370ce9e1946b91538e70279b5e6eda9302b",
+        "pg16/transaction/report.json": "72b3285f1273b76d30bb4b033cfacc4ec806515fb9a96ec8f09d5a5afc1024ac"
+      }
+    },
+    {
+      "server": "postgres (PostgreSQL) 18.6 (Ubuntu 18.6-0ubuntu0.26.04.1)",
+      "reports_sha256": {
+        "pg18/copy/report.json": "bf274c48c8b709cd12ca6b98cd452ab697078b44d6c3949acaf0410f8a137c4a",
+        "pg18/denied/report.json": "d20a0000a084b5daeffe276b33684716e5826ea6258dff409025e7e999c69c41",
+        "pg18/integrity/report.json": "868acbcd6a4b111b1c60cc474ec47543e8422d97960f43441aaae4bfce4ae6f2",
+        "pg18/overflow/report.json": "02a7a91d3ca1c4b08b3c6d2f1270806853731ce7e2a7f88501135a6fff8c74ee",
+        "pg18/row_lock/report.json": "c520463fff355c2289a1c3fe5d507d1d0ad29ee9a2cdf23bc8a28fd36a4aab78",
+        "pg18/transaction/report.json": "8408b139844b4c42442897aee5643d1b354bc0a2577367ef6dc8a8fe17fdb94d"
+      }
+    }
+  ],
+  "limits": "The collector does not report elapsed wait, SQL, lock owner, row contents or the cause of 55P03. The two databases were tested on the same host."
+}

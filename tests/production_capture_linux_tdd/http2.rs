@@ -70,6 +70,13 @@ fn peer(role: &str) -> Command {
         cmd.args(["/usr/bin/python3", "-I", "-c", script, role]);
     } else if role == "push-server" {
         cmd.args(["/usr/bin/node", "-e", include_str!("http2_push_server.cjs")]);
+    } else if matches!(role, "interim-server" | "interim-client") {
+        cmd.args([
+            "/usr/bin/node",
+            "-e",
+            include_str!("http2_interim_peer.cjs"),
+            role,
+        ]);
     } else {
         cmd.args(["/usr/bin/node", "-e", include_str!("http2_peer.cjs"), role]);
     }
@@ -86,6 +93,71 @@ fn release_client(scope: &Scope, client: &mut Process) {
 fn production_cli_http2() {
     let dir = PathBuf::from(std::env::var_os("GEWY_H2_OUT").unwrap());
     multiplex(dir, false, "server-reset");
+}
+
+#[test]
+#[ignore = "Linux root/BPF and Node http2; GEWY_H2_TRAILERS_OUT=new-directory"]
+fn response_trailers_end_after_body() {
+    let dir = PathBuf::from(std::env::var_os("GEWY_H2_TRAILERS_OUT").unwrap());
+    fs::create_dir(&dir).unwrap();
+    for scenario in ["short-trailers", "continued-trailers"] {
+        multiplex(dir.join(scenario), true, scenario);
+    }
+}
+
+#[test]
+#[ignore = "Linux root/BPF and Node http2; GEWY_H2_INTERIM_OUT=new-directory"]
+fn informational_headers_are_not_terminal_events() {
+    let dir = PathBuf::from(std::env::var_os("GEWY_H2_INTERIM_OUT").unwrap());
+    fs::create_dir(&dir).unwrap();
+    for (scenario, status, frame, octets) in
+        [("body", 200, "data", 17), ("empty", 204, "headers", 0)]
+    {
+        let (report, peer) = exchange(
+            &dir.join(scenario),
+            true,
+            scenario,
+            "interim-server",
+            "interim-client",
+        );
+        assert_eq!(
+            peer["cancelled"],
+            json!({"stream":1,"statuses":[103],"rst_code":8})
+        );
+        assert_eq!(
+            peer["completed"],
+            json!({"stream":3,"statuses":[103,103,status],"body_octets":octets,"hint_value_bytes":24017})
+        );
+        let row = &report["connections"][0];
+        let server = &row["server"];
+        assert_eq!(server["outcome"], "framed");
+        assert_eq!(row["client"]["outcome"], "framed");
+        assert_eq!(
+            row["client"]["events"],
+            json!([{"type":"rst_stream","stream_id":1,"error_code":8}])
+        );
+        // Session shutdown may add GOAWAY. No informational HEADERS (including its
+        // CONTINUATION) may produce an END_STREAM on either stream.
+        let events: Vec<_> = server["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["type"] != "goaway")
+            .collect();
+        assert_eq!(
+            events,
+            vec![&json!({"type":"end_stream","stream_id":3,"frame":frame})]
+        );
+        assert_eq!(server["continued_header_blocks"], 1);
+        if octets == 0 {
+            assert!(server.get("data_accounting").is_none());
+        } else {
+            assert_eq!(
+                server["data_accounting"],
+                json!({"frames":1,"data_octets":"17","flow_controlled_octets":"17","padding_overhead_octets":"0"})
+            );
+        }
+    }
 }
 
 #[test]
@@ -190,6 +262,7 @@ pub(super) fn observe_exchange(
     if matches!(
         server_role,
         "server"
+            | "interim-server"
             | "window-server"
             | "multi-server"
             | "conn-server"
@@ -233,6 +306,7 @@ fn multiplex(dir: PathBuf, duplex: bool, scenario: &str) {
     let priority = matches!(scenario, "priority" | "priority-combined");
     let client_reset = scenario == "client-reset";
     let continued = scenario == "continued-headers";
+    let trailers = matches!(scenario, "short-trailers" | "continued-trailers");
     let (report, client) = exchange(
         &dir,
         duplex,
@@ -247,11 +321,25 @@ fn multiplex(dir: PathBuf, duplex: bool, scenario: &str) {
     let rows = report["connections"].as_array().unwrap();
     let reset =
         json!({"type":"rst_stream","stream_id":client["reset"],"error_code":client["reset_code"]});
-    let end = json!({"type":"end_stream","frame":if continued {"headers"} else {"data"},"stream_id":client["ended"]});
+    let end = json!({"type":"end_stream","frame":if continued || trailers {"headers"} else {"data"},"stream_id":client["ended"]});
     let goaway = json!({"type":"goaway","last_stream_id":client["goaway_last"],"error_code":client["goaway_code"]});
     let server = if duplex {
         assert_eq!(report["scope"], "ipv4_loopback_client_bidirectional");
         assert_eq!(rows[0]["client"]["outcome"], "framed");
+        if trailers {
+            let long = scenario == "continued-trailers";
+            assert_eq!(client["trailer_bytes"], if long { 24017 } else { 18 });
+            assert_eq!(client["response_bytes"], 17);
+            let server = &rows[0]["server"];
+            let data = &server["data_accounting"];
+            assert_eq!(data["data_octets"], "17");
+            assert_eq!(data["flow_controlled_octets"], "17");
+            assert_eq!(data["padding_overhead_octets"], "0");
+            assert_eq!(
+                server.get("continued_header_blocks"),
+                long.then(|| json!(1)).as_ref()
+            );
+        }
         if priority {
             assert_eq!(
                 client["priority_request"],

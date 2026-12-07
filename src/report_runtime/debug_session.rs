@@ -344,7 +344,7 @@ fn has_protocol_surface(name: &str) -> bool {
     protocol_surface(protocol, entry).is_some()
 }
 
-fn debugger_posture_state(analysis: &AnalysisSnapshot) -> &'static str {
+pub(super) fn debugger_posture_state(analysis: &AnalysisSnapshot) -> &'static str {
     if !analysis.missing_transitions.is_empty()
         || analysis.automation_outcome == "collect_more_evidence"
         || analysis.evidence_posture == "missing_transition"
@@ -387,7 +387,7 @@ fn debugger_posture_action(analysis: &AnalysisSnapshot) -> &'static str {
     }
 }
 
-fn debugger_posture_reason(analysis: &AnalysisSnapshot) -> &'static str {
+pub(super) fn debugger_posture_reason(analysis: &AnalysisSnapshot) -> &'static str {
     match debugger_posture_state(analysis) {
         "ready_to_escalate" => "direct protocol evidence supports a targeted next step",
         "needs_evidence" => "the current conclusion depends on missing runtime evidence",

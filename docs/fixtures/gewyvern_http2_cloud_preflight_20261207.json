@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "kind": "http2_environment_preflight",
+  "date": "2026-12-07",
+  "environment": "gewyvern-linux",
+  "revision_short": "65e2ca3d",
+  "kernel": "Linux 6.18.64",
+  "effective_uid": 1000,
+  "effective_capabilities_hex": "0000000000000000",
+  "seccomp_mode": 2,
+  "cgroup": {
+    "path": "/sys/fs/cgroup",
+    "filesystem": "cgroup2",
+    "mount_access": "ro",
+    "superblock_access": "rw",
+    "writable_by_test_process": false
+  },
+  "tools": {
+    "setpriv_available": true,
+    "usr_bin_node_executable": false,
+    "node_on_path_version": "v24.22.3",
+    "clang_on_path": false,
+    "bpftool_on_path": false
+  },
+  "product_capture": {
+    "test": "http2::production_cli_http2",
+    "status": "not_started",
+    "first_blocker": "read_only_test_cgroup_mount",
+    "cli_exit_code": null,
+    "cli_report": null
+  },
+  "userspace_control": {
+    "peer": "node:http2",
+    "transport": "IPv4 loopback",
+    "connection_count": 1,
+    "streams": [
+      { "id": 1, "path": "/first", "status": 200, "received": "payload:/first", "end": "normal", "rst_code": 0 },
+      { "id": 3, "path": "/second", "status": 201, "received": "payload:/second", "end": "normal", "rst_code": 0 }
+    ],
+    "client_and_server_closed": true,
+    "node_exit_code": 0
+  }
+}

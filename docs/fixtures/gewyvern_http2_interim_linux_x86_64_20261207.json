@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "source_base_revision": "65e2ca3d",
+  "platform": "Linux 7.0.0-44-generic x86_64",
+  "peer": "Node.js v22.22.1 node:http2 (nghttp2)",
+  "test": "http2::informational_headers_are_not_terminal_events",
+  "cli": "gewyvern capture-http2 --client-resets",
+  "qualification_directory": "h2-interim-ShlTV0s1",
+  "cli_sha256": "007cbf45debc681103121ce54de1bb83696654d5e3851e8858ddeac487679ff6",
+  "test_binary_sha256": "3f3181cad3495663277e62fcdd40a81ef7aed80c463c962da193eff98e9475ab",
+  "scope": "One physical host; independent unprivileged loopback peers. Status and hint contents are asserted by the client, not decoded by the collector.",
+  "per_capture": {
+    "kind": "http2_stream_directions",
+    "scope": "ipv4_loopback_client_bidirectional",
+    "cli_exit_code": 0,
+    "connection_count": 1,
+    "incomplete": false,
+    "counters": {
+      "admission_failures": 0,
+      "invalid_packets": 0,
+      "missing_cookie": 0,
+      "unanchored_payload_packets": 0
+    },
+    "server_continued_header_blocks": 1
+  },
+  "cases": [
+    {
+      "scenario": "body",
+      "cancelled_peer": {
+        "stream": 1,
+        "statuses": [
+          103
+        ],
+        "rst_code": 8
+      },
+      "completed_peer": {
+        "stream": 3,
+        "statuses": [
+          103,
+          103,
+          200
+        ],
+        "body_octets": 17,
+        "hint_value_bytes": 24017
+      },
+      "client_reset": {
+        "error_code": 8,
+        "stream_id": 1,
+        "type": "rst_stream"
+      },
+      "server_end": {
+        "frame": "data",
+        "stream_id": 3,
+        "type": "end_stream"
+      },
+      "server_data_accounting": {
+        "data_octets": "17",
+        "flow_controlled_octets": "17",
+        "frames": 1,
+        "padding_overhead_octets": "0"
+      },
+      "trial_artifacts": [
+        {
+          "directory": "first/body",
+          "client_sha256": "6cd5e3f517c622d92b0630bb2db2c809707773ffba620b3b69fe2bd2c458d10c",
+          "report_sha256": "dd5b4a77f6698b352684dc59f548a5708c9fca400d9194c5c4436b0c675c3dba"
+        },
+        {
+          "directory": "repeat/body",
+          "client_sha256": "6cd5e3f517c622d92b0630bb2db2c809707773ffba620b3b69fe2bd2c458d10c",
+          "report_sha256": "852bb6f1cd621d133ac0ca63072196bb3c45323fc4ae98cf182749e302cf3209"
+        }
+      ]
+    },
+    {
+      "scenario": "empty",
+      "cancelled_peer": {
+        "stream": 1,
+        "statuses": [
+          103
+        ],
+        "rst_code": 8
+      },
+      "completed_peer": {
+        "stream": 3,
+        "statuses": [
+          103,
+          103,
+          204
+        ],
+        "body_octets": 0,
+        "hint_value_bytes": 24017
+      },
+      "client_reset": {
+        "error_code": 8,
+        "stream_id": 1,
+        "type": "rst_stream"
+      },
+      "server_end": {
+        "frame": "headers",
+        "stream_id": 3,
+        "type": "end_stream"
+      },
+      "server_data_accounting": null,
+      "trial_artifacts": [
+        {
+          "directory": "first/empty",
+          "client_sha256": "7039cdbca6a63cb1e7eb6f9c43e951e741790f6ae130b40cceb21ffb09f1147e",
+          "report_sha256": "6351f782881e0f766bef1c4cdca23c99cf7082012f17a217036d94f88b9aa443"
+        },
+        {
+          "directory": "repeat/empty",
+          "client_sha256": "7039cdbca6a63cb1e7eb6f9c43e951e741790f6ae130b40cceb21ffb09f1147e",
+          "report_sha256": "b4f1ed5bb7f6a0b374c8a1424636c9329633abb7c3fdfb2e2c5bf18795e3f729"
+        }
+      ]
+    }
+  ]
+}

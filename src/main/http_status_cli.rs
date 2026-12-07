@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 pub(super) const HELP: &str = "gewyvern capture-http-status --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--json]\n  Linux IPv4 loopback only. JSON: first HTTP/1.1 response status per new connection, never headers or body. 64 connections maximum; exit 3 means incomplete.";
 
-pub(super) const REDIS_HELP: &str = "gewyvern capture-redis-resp --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--json]\n  Linux IPv4 loopback only. JSON: ordered RESP2 reply types, lengths and array error counts, never commands or values. 64 connections, 32 replies each, up to two array levels; exit 3 means incomplete.";
+pub(super) const REDIS_HELP: &str = "gewyvern capture-redis-resp --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--request-timing] [--json]\n  Linux IPv4 loopback only. JSON: ordered RESP2 reply types, lengths and array error counts, no keys or values; no commands by default. Optional --request-timing reports allowlisted command classes and elapsed time only for isolated serial requests (8/socket); otherwise timing is unavailable. 64 connections, 32 replies each, up to two array levels; exit 3 means incomplete.";
 #[derive(Clone, Copy)]
 pub(super) enum Mode {
     Http,
@@ -34,14 +34,15 @@ impl Mode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Http2Detail {
+enum Detail {
     Server,
+    RequestTiming,
     Resets,
     PushSettings,
     StreamFlow,
 }
 
-fn options(mode: Mode, args: &[String]) -> Result<(PathBuf, u16, u32, Http2Detail), MachineError> {
+fn options(mode: Mode, args: &[String]) -> Result<(PathBuf, u16, u32, Detail), MachineError> {
     let invalid = || {
         MachineError::new(
             match mode {
@@ -64,6 +65,7 @@ fn options(mode: Mode, args: &[String]) -> Result<(PathBuf, u16, u32, Http2Detai
     let mut client_resets = false;
     let mut push_settings = false;
     let mut stream_flow = false;
+    let mut request_timing = false;
     while let Some(arg) = iter.next() {
         match arg.as_str() {
             "--capture-cgroup" if scope.is_none() => {
@@ -86,6 +88,9 @@ fn options(mode: Mode, args: &[String]) -> Result<(PathBuf, u16, u32, Http2Detai
                 )
             }
             "--json" if !json => json = true,
+            "--request-timing" if matches!(mode, Mode::Redis) && !request_timing => {
+                request_timing = true
+            }
             "--client-resets" if matches!(mode, Mode::Http2) && !client_resets => {
                 client_resets = true
             }
@@ -102,14 +107,16 @@ fn options(mode: Mode, args: &[String]) -> Result<(PathBuf, u16, u32, Http2Detai
         scope.filter(|v| v.is_absolute()).ok_or_else(invalid)?,
         port.ok_or_else(invalid)?,
         seconds.ok_or_else(invalid)?,
-        if stream_flow {
-            Http2Detail::StreamFlow
+        if request_timing {
+            Detail::RequestTiming
+        } else if stream_flow {
+            Detail::StreamFlow
         } else if push_settings {
-            Http2Detail::PushSettings
+            Detail::PushSettings
         } else if client_resets {
-            Http2Detail::Resets
+            Detail::Resets
         } else {
-            Http2Detail::Server
+            Detail::Server
         },
     ))
 }
@@ -140,7 +147,7 @@ pub(super) fn run(mode: Mode, args: &[String]) -> Result<i32, MachineError> {
             }
             use gewyvern::live_capture::{observe_http_status, observe_redis_resp};
             let (report, incomplete) = match mode {
-                Mode::Http2 if opts.3 == Http2Detail::StreamFlow => {
+                Mode::Http2 if opts.3 == Detail::StreamFlow => {
                     gewyvern::live_capture::observe_http2_stream_flow(
                         &opts.0,
                         opts.1,
@@ -149,7 +156,7 @@ pub(super) fn run(mode: Mode, args: &[String]) -> Result<i32, MachineError> {
                         || eprintln!("capture-http2: ready"),
                     )
                 }
-                Mode::Http2 if opts.3 == Http2Detail::PushSettings => {
+                Mode::Http2 if opts.3 == Detail::PushSettings => {
                     gewyvern::live_capture::observe_http2_push_settings(
                         &opts.0,
                         opts.1,
@@ -158,7 +165,7 @@ pub(super) fn run(mode: Mode, args: &[String]) -> Result<i32, MachineError> {
                         || eprintln!("capture-http2: ready"),
                     )
                 }
-                Mode::Http2 if opts.3 == Http2Detail::Resets => {
+                Mode::Http2 if opts.3 == Detail::Resets => {
                     gewyvern::live_capture::observe_http2_with_client_resets(
                         &opts.0,
                         opts.1,
@@ -192,6 +199,15 @@ pub(super) fn run(mode: Mode, args: &[String]) -> Result<i32, MachineError> {
                 Mode::Http => observe_http_status(&opts.0, opts.1, opts.2, &stop, || {
                     eprintln!("capture-http-status: ready")
                 }),
+                Mode::Redis if opts.3 == Detail::RequestTiming => {
+                    gewyvern::live_capture::observe_redis_resp_timed(
+                        &opts.0,
+                        opts.1,
+                        opts.2,
+                        &stop,
+                        || eprintln!("capture-redis-resp: ready"),
+                    )
+                }
                 Mode::Redis => observe_redis_resp(&opts.0, opts.1, opts.2, &stop, || {
                     eprintln!("capture-redis-resp: ready")
                 }),
@@ -235,13 +251,10 @@ mod tests {
                 .split_whitespace()
                 .map(str::to_owned)
                 .collect();
-        assert_eq!(options(Mode::Http2, &args).unwrap().3, Http2Detail::Server);
+        assert_eq!(options(Mode::Http2, &args).unwrap().3, Detail::Server);
         let mut flow = args.clone();
         flow.push("--stream-flow".into());
-        assert_eq!(
-            options(Mode::Http2, &flow).unwrap().3,
-            Http2Detail::StreamFlow
-        );
+        assert_eq!(options(Mode::Http2, &flow).unwrap().3, Detail::StreamFlow);
         assert!(options(Mode::Redis, &flow).is_err());
         for other in ["--stream-flow", "--push-settings"] {
             let mut invalid = flow.clone();
@@ -252,18 +265,18 @@ mod tests {
         settings.push("--push-settings".into());
         assert_eq!(
             options(Mode::Http2, &settings).unwrap().3,
-            Http2Detail::PushSettings
+            Detail::PushSettings
         );
         assert!(options(Mode::Redis, &settings).is_err());
         settings.push("--client-resets".into());
         assert_eq!(
             options(Mode::Http2, &settings).unwrap().3,
-            Http2Detail::PushSettings
+            Detail::PushSettings
         );
         settings.push("--push-settings".into());
         assert!(options(Mode::Http2, &settings).is_err());
         args.push("--client-resets".into());
-        assert_eq!(options(Mode::Http2, &args).unwrap().3, Http2Detail::Resets);
+        assert_eq!(options(Mode::Http2, &args).unwrap().3, Detail::Resets);
         assert!(options(Mode::Http, &args).is_err());
         args.push("--client-resets".into());
         assert!(options(Mode::Http2, &args).is_err());
@@ -289,5 +302,21 @@ mod tests {
         ] {
             assert!(parse(&bad).is_err());
         }
+    }
+    #[test]
+    fn request_timing_is_explicit_and_redis_only() {
+        let mut args: Vec<_> = "--capture-cgroup /test --capture-seconds 1 --capture-tcp-port 6379"
+            .split_whitespace()
+            .map(str::to_owned)
+            .collect();
+        assert_eq!(options(Mode::Redis, &args).unwrap().3, Detail::Server);
+        args.push("--request-timing".into());
+        assert_eq!(
+            options(Mode::Redis, &args).unwrap().3,
+            Detail::RequestTiming
+        );
+        assert!(options(Mode::Http2, &args).is_err());
+        args.push("--request-timing".into());
+        assert!(options(Mode::Redis, &args).is_err());
     }
 }

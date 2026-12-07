@@ -266,7 +266,8 @@ This builds only the requested integration target and its CLI using the
 locked, non-incremental `lean` profile. Run **the exact test executable Cargo
 prints** with eBPF privileges, passing
 `http2:: --ignored --test-threads=1` and setting `GEWY_H2_OUT`,
-`GEWY_H2_DUPLEX_OUT`, `GEWY_H2_PRIORITY_OUT`, `GEWY_H2_PUSH_OUT`, `GEWY_H2_SETTINGS_OUT`,
+`GEWY_H2_DUPLEX_OUT`, `GEWY_H2_TRAILERS_OUT`, `GEWY_H2_INTERIM_OUT`,
+`GEWY_H2_PRIORITY_OUT`, `GEWY_H2_PUSH_OUT`, `GEWY_H2_SETTINGS_OUT`,
 `GEWY_H2_WINDOW_OUT`, `GEWY_H2_DATA_OUT`, `GEWY_H2_MULTI_OUT`, `GEWY_H2_CONN_OUT`,
 `GEWY_H2_INITIAL_OUT`, `GEWY_H2_REGROW_OUT`, `GEWY_H2_HALFCLOSE_OUT`, `GEWY_H2_REQUEST_END_OUT`,
 `GEWY_H2_EMPTY_END_OUT`, `GEWY_H2_PAD_CREDIT_OUT`, `GEWY_H2_PAD_CONN_OUT`
@@ -288,6 +289,36 @@ uses a real request and a bodyless 204 response with 24,017-byte field values.
 It supersedes the original fixture's `unsupported_type` expectation for an
 unfinished unpadded HEADERS block: it is now `partial_frame` unless a framing
 violation is observed.
+
+**Response trailers after DATA.** A server can send a complete body without
+ending the stream in DATA. In the [unprivileged wire control](../tests/http2_trailer_wire_tdd.rs),
+stream 1 is cancelled while stream 3 receives 17 body octets, then a trailer.
+For both the 18-byte and 24,017-byte trailer values, the opening trailer
+HEADERS carries END_STREAM. Only the long block needs CONTINUATION before it
+is complete. The client checks the value before accepting end-of-stream.
+This control passed on Linux 7.0.0-44-generic with Node 22.22.1. Repeat it
+with `cargo test --locked --profile lean --test http2_trailer_wire_tdd -- --ignored`.
+It observes only the fixture sockets, not the collector. The separate
+[privileged CLI run](fixtures/gewyvern_http2_trailers_linux_x86_64_20261207.json)
+of `http2::response_trailers_end_after_body` passed both cases. Each CLI
+report counted a single DATA frame (17 octets), the sibling reset on stream 1,
+and one stream-3 end on HEADERS, not DATA. Only the long case reported
+`continued_header_blocks: 1`. Both CLI runs exited 0. A HEADERS end alone
+does not identify the fields as trailers; the peer establishes that distinction.
+
+**Informational responses before cancellation or completion.** A `103`
+does not end a response ([RFC 9113, section 8.1](https://www.rfc-editor.org/rfc/rfc9113.html#section-8.1)).
+In the [Linux CLI qualification](fixtures/gewyvern_http2_interim_linux_x86_64_20261207.json),
+the client received one hint on stream 1, then cancelled before any final
+response. On stream 3 it received two hints, the second with a 24,017-byte
+field value. The client checked the status sequence and body; the collector
+did not decode or export the status codes. In each of two independent runs,
+the CLI saw one client CANCEL on stream 1, one continued server field block,
+and exactly one server END_STREAM on stream 3: DATA (17 octets) for the
+final 200, or HEADERS (no DATA) for the final 204. To repeat just these
+cases, run `http2::informational_headers_are_not_terminal_events --exact --ignored`
+in the privileged integration test executable, with a fresh `GEWY_H2_INTERIM_OUT`.
+
 The [padding qualification](fixtures/gewyvern_http2_padding_linux_x86_64_20261203.json)
 compares real padded request/response traffic with the binary values checked
 by both peers. Separate framing fixtures cover zero and maximum padding,

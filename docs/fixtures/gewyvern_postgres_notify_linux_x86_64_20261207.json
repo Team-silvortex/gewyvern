@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "product": "gewyvern 2.7.0",
+  "release_artifact": false,
+  "base_revision": "65e2ca3d",
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "raw_campaign": "pg-notify-a72vsqYx",
+  "test": "postgres::production_cli_postgres",
+  "scope": "ipv4_loopback_client_ingress",
+  "baseline": {
+    "server": "PostgreSQL 16.15",
+    "cli_sha256": "9d12da9c54c332815a0dc805be5adc55a905f4a9e0d3e490d6684b30e8334381",
+    "reports_sha256": {
+      "baseline16/notify/report.json": "992d820bca8cdf1d250597f7096b2bf84df3645cf62198f3bfe45b03eec31bca"
+    },
+    "outcome": "unsupported_type",
+    "incomplete": true,
+    "events": []
+  },
+  "fixed_binary_sha256": {
+    "cli": "0ef68243cc737792b298138d2a610b35be008bc57515c85b841001a37e345cc4",
+    "test": "e006e174098dcad02ff88022ecfb2396c2dbf6e806797cb4782463646b5ae9f6"
+  },
+  "client_oracle": {
+    "topology": "One scoped psql connection listening on its own channel in a private loopback cluster.",
+    "committed_payloads": "One 6080-byte payload sent twice and a distinct payload in the same transaction. Client checked both delivered values and their order after the pre-commit marker.",
+    "other_cases": "A rolled-back NOTIFY delivered nothing. An empty autocommit NOTIFY arrived without a payload. After UNLISTEN no notification arrived; the final SELECT returned its expected value.",
+    "sender": "Client checked all notification messages identified the same backend; no sender ID, channel or payload retained here."
+  },
+  "common_fixed_notify_report": {
+    "cli_exit": 0,
+    "incomplete": false,
+    "outcome": "framed",
+    "connections": 1,
+    "events_in_order": [
+      "ready:I",
+      "ready:I",
+      "ready:T",
+      "ready:T",
+      "ready:T",
+      "ready:T",
+      "notification_response",
+      "notification_response",
+      "ready:I",
+      "ready:T",
+      "ready:T",
+      "ready:I",
+      "notification_response",
+      "ready:I",
+      "ready:I",
+      "ready:I",
+      "data_row",
+      "ready:I"
+    ],
+    "counters": {
+      "admission_failures": 0,
+      "invalid_packets": 0,
+      "missing_cookie": 0,
+      "unanchored_payload_packets": 0
+    }
+  },
+  "runs": [
+    {
+      "server": "PostgreSQL 16.15",
+      "reports_sha256": {
+        "pg16/copy/report.json": "0f341d8fe0c9b3782d3dfa0f17f658c246665a0c6925157a8086c2be936640cf",
+        "pg16/denied/report.json": "309089e6f58dc2ede17541914dd174ed440666836c8db7704dc542edf6f41aaf",
+        "pg16/integrity/report.json": "eb997c155fed57f97de4c49eec953815b1f9986c4d4a00db7b45eb29df46e334",
+        "pg16/notify/report.json": "7de9a34af7128f489628a5b6a4eefe62b7de952b4b8482914caafcdb54ba5793",
+        "pg16/overflow/report.json": "666b33f414812742ddc9fbea3dfadbb1f74550e19391d42e870db3cd23bce530",
+        "pg16/row_lock/report.json": "16c47093b1a2aca109f898c2ba94b080810cc1f43d99251d10e7ab8ac086cef1",
+        "pg16/transaction/report.json": "3ac6da0007fe945675ada4fbf7f2859c9f574a78a89b539e3e62f30788434f3b"
+      }
+    },
+    {
+      "server": "PostgreSQL 18.6",
+      "reports_sha256": {
+        "pg18/copy/report.json": "7ff321f3d96cd5bb21d6722eaa5a0d3068d0aa501c5e4087d6390f7a2ba05559",
+        "pg18/denied/report.json": "7603ed8c2ed86f753fcc35b12db4ab1d51e94580655082ac68d6898a2c285788",
+        "pg18/integrity/report.json": "c1c6e66d0f278df85c48c88d507cfa9b2ed56b59ceb2bfd9eaf028a2ce7501b6",
+        "pg18/notify/report.json": "68217fdac1ae58fc5c193c720b73de82ab18eaeeb40672d9ea06b462a02c4919",
+        "pg18/overflow/report.json": "db0185b9f99635d08816a57e031d3b5f6dc8e24cbf592aea48072d383297fd64",
+        "pg18/row_lock/report.json": "a22c89bf728deca9bcdd454b25e26f2a4c061042e195fe492651506647caa9b1",
+        "pg18/transaction/report.json": "2b9868d4a590b6513a930130e9c3d7d2f66692bd4601172848a92ad5726df630"
+      }
+    }
+  ],
+  "limits": "Frame delivery at one observed backend connection, not the number of submitted SQL commands, number of subscribers, channel identity or cause of non-delivery."
+}

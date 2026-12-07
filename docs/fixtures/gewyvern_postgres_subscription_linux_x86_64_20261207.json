@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "product": "gewyvern 2.7.0",
+  "release_artifact": false,
+  "base_revision": "65e2ca3d",
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "servers": [
+    "PostgreSQL 16.15",
+    "PostgreSQL 18.6"
+  ],
+  "raw_campaign": "pg-subscription-7XtCr1cu",
+  "test": "postgres::production_cli_postgres",
+  "binary_sha256": {
+    "cli": "7ee31198839cbba39c5165022fcd1c6d3253ee9d9a4f8ca440b0b409f01f1d74",
+    "test": "68ca64d78e3ceca6beecf9d9f0b517efe4362d30bc650e99bc50636cf1fa0e9d"
+  },
+  "qualification": {
+    "full_suite_invocations": 4,
+    "full_suite_reports": 44,
+    "focused_reports": 8
+  },
+  "client_oracle": "One subscriber started on the old and control channels, and attempted UNLISTEN old plus LISTEN new in one transaction. It read pg_listening_channels() after that transaction. Only then, with the listener idle in a second transaction, an unscoped publisher committed four distinct messages (old, new, new, control). The subscriber checked exact delivery order, the publisher's distinct PID, and its final query result.",
+  "common_report": {
+    "kind": "postgres_v3_backend_events",
+    "scope": "ipv4_loopback_client_ingress",
+    "connection_count": 1,
+    "outcome": "framed",
+    "incomplete": false,
+    "cli_exit": 0,
+    "counters": {
+      "admission_failures": 0,
+      "invalid_packets": 0,
+      "missing_cookie": 0,
+      "unanchored_payload_packets": 0
+    },
+    "events_before_deliveries": [
+      "ready:I",
+      "ready:I",
+      "ready:I",
+      "ready:T",
+      "ready:T",
+      "ready:T",
+      "ready:I",
+      "data_row",
+      "ready:I",
+      "ready:T",
+      "data_row",
+      "ready:T",
+      "data_row",
+      "ready:T"
+    ],
+    "events_after_deliveries": [
+      "ready:I",
+      "data_row",
+      "ready:I"
+    ]
+  },
+  "cases": [
+    {
+      "switch_transaction": "commit",
+      "subscriber_membership": [
+        "control",
+        "new"
+      ],
+      "deliveries_checked_by_client": [
+        "new (first)",
+        "new (second)",
+        "control"
+      ],
+      "cli_notification_count": 3,
+      "cli_event_count": 20,
+      "reports_sha256": {
+        "first-pg16/notify_switch_commit/report.json": "22ace269d2b3138fa02d1c4ec47a86bd61b1f1708c41f9641a269600ca3c9c56",
+        "first-pg18/notify_switch_commit/report.json": "b54c671e0d7555e5f3eef015765c9e9234dd48512f622add4f07d4a59f415007",
+        "repeat-pg16/notify_switch_commit/report.json": "733c0a02e4131de39359c1d56c12409419384c419dd71099db63dd5f4713ee84",
+        "repeat-pg18/notify_switch_commit/report.json": "680370d0b9a89f60dd65d24ab2e748bc8592da5039f5d3eabe13d268a124f797"
+      }
+    },
+    {
+      "switch_transaction": "rollback",
+      "subscriber_membership": [
+        "control",
+        "old"
+      ],
+      "deliveries_checked_by_client": [
+        "old",
+        "control"
+      ],
+      "cli_notification_count": 2,
+      "cli_event_count": 19,
+      "reports_sha256": {
+        "first-pg16/notify_switch_rollback/report.json": "62ac4b748f187c41c8d5fa2cca058e84653f3b82492cb698ffc0bc12d21c4c39",
+        "first-pg18/notify_switch_rollback/report.json": "998a27ba0923268a41d9b62d6c346bf53a9a3450ccd890e9262f0c08ff487cf6",
+        "repeat-pg16/notify_switch_rollback/report.json": "00f171971c322ce5a43855638bb02aa2ceb77f9e2be072f8240bf92c7c846af1",
+        "repeat-pg18/notify_switch_rollback/report.json": "3c542cac899c402b83755711891d5083d0ded6e8dd3bbc396eec1a454b037ddc"
+      }
+    }
+  ],
+  "limits": "The channel labels and switch outcome come from the fixture and subscriber, not the capture report. No send was raced against a pending subscription change."
+}

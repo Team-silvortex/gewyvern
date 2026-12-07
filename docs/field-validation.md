@@ -65,6 +65,15 @@ runs (ports and socket identities vary). Confirm physical hosts independently
 and require different kernel releases: an SSH alias, a VM, a container or a
 machine-ID hash by itself does not establish physical independence.
 
+**Managed Linux preflight (2026-12-07).** On `gewyvern-linux` at `65e2ca3d`
+(Linux 6.18.64), the [HTTP/2 preflight and peer control](fixtures/gewyvern_http2_cloud_preflight_20261207.json)
+found the cgroup v2 mount read-only to the test process, despite a writable
+underlying superblock. The scoped test and capture CLI were **not started**;
+there is no CLI exit code or report. Node on PATH completed two streams on
+one loopback connection (IDs 1 and 3, HTTP 200 and 201). This verifies the
+peers, not BPF attachment or collection on this kernel. Use this environment
+for unprivileged regressions and retain the independent-host capture gate.
+
 Use the following layers to repeat or extend a campaign. A harness check is
 not evidence for the formal CLI unless that check actually runs the product.
 

@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "product": "gewyvern 2.7.0",
+  "release_artifact": false,
+  "source_base_revision": "65e2ca3d",
+  "host": "Linux 7.0.0-44-generic x86_64",
+  "server": "Redis 8.0.5 (standalone, unprivileged, disposable, persistence disabled)",
+  "raw_campaign": "redis-pubsub-uL6mB5yE",
+  "test": "redis_resp::production_cli_redis_resp",
+  "binary_sha256": {
+    "cli": "1e395f4d6e03ef100a086aa16b6afa6083d5dabccec8ded6c0bce21f712188ab",
+    "test": "0705cce4e7e36489195ed95bafccc219e953320ce02291144900404c8df9cbb7",
+    "redis_server": "d676c29bdc1701b6ed4bb175e8e3f69551a5c0fa36e193234dee7d94dd641fbf"
+  },
+  "qualification": {
+    "suite_invocations": 3,
+    "all_cli_reports": 24,
+    "focused_cli_reports": 6
+  },
+  "client_oracle": "Each subscription and unsubscription acknowledgement, pushed message, payload and subsequent command reply was checked byte for byte on one subscriber socket. The two simultaneous routes are compared in observed order, without requiring direct delivery before pattern delivery.",
+  "publisher_oracle": "A separately authenticated socket outside the selected cgroup published only after the subscriber confirmed each change. The three PUBLISH integer replies were 2, 1 and 0 (matching deliveries, not distinct TCP clients). The first payload was binary and error-shaped; the second was empty.",
+  "common_report": {
+    "kind": "redis_resp2_reply_frames",
+    "scope": "ipv4_loopback_client_ingress",
+    "cli_exit": 0,
+    "outcome": "framed",
+    "incomplete": false,
+    "connections": 1,
+    "counters": {
+      "admission_failures": 0,
+      "invalid_packets": 0,
+      "missing_cookie": 0,
+      "unanchored_payload_packets": 0
+    },
+    "top_level_frames": 13,
+    "error_frames_in_each_array": 0,
+    "after_last_unsubscribe": [
+      "simple_string",
+      "bulk_string (17 bytes)",
+      "error",
+      "simple_string"
+    ]
+  },
+  "cases": [
+    {
+      "route_after_first_unsubscribe": "channel",
+      "single_delivery_array_elements": 3,
+      "runs": [
+        {
+          "directory": "first/pubsub_keep_channel",
+          "overlap_arities_observed_by_subscriber": [
+            3,
+            4
+          ],
+          "client_sha256": "7ca314ddb43070647805363f391062f6a72836f0af1b203e23ef953fec9d3893",
+          "report_sha256": "e5a36c21898c1eec9b15086a2e00058770b5980d477283330bab035a44668dbb"
+        },
+        {
+          "directory": "second/pubsub_keep_channel",
+          "overlap_arities_observed_by_subscriber": [
+            3,
+            4
+          ],
+          "client_sha256": "7ca314ddb43070647805363f391062f6a72836f0af1b203e23ef953fec9d3893",
+          "report_sha256": "70e82ccdbb1cbecadc3b3d37783d0e5934e020ba771f2fb660116eef051a3891"
+        },
+        {
+          "directory": "third/pubsub_keep_channel",
+          "overlap_arities_observed_by_subscriber": [
+            3,
+            4
+          ],
+          "client_sha256": "7ca314ddb43070647805363f391062f6a72836f0af1b203e23ef953fec9d3893",
+          "report_sha256": "d48f6b7c31649a31c1ce73a7ce19037d1a26aa84e5b38afc70cbd8938e6d9172"
+        }
+      ]
+    },
+    {
+      "route_after_first_unsubscribe": "pattern",
+      "single_delivery_array_elements": 4,
+      "runs": [
+        {
+          "directory": "first/pubsub_keep_pattern",
+          "overlap_arities_observed_by_subscriber": [
+            3,
+            4
+          ],
+          "client_sha256": "7ca314ddb43070647805363f391062f6a72836f0af1b203e23ef953fec9d3893",
+          "report_sha256": "63bdba87010ca94e1852217a5a609ff96af02a9e2eea7f96b5148a50d58e2f78"
+        },
+        {
+          "directory": "second/pubsub_keep_pattern",
+          "overlap_arities_observed_by_subscriber": [
+            3,
+            4
+          ],
+          "client_sha256": "7ca314ddb43070647805363f391062f6a72836f0af1b203e23ef953fec9d3893",
+          "report_sha256": "d426a9f6140577d156eca89f745f985dd4e0f3150cc77e9fdbaf8bb00f7920ac"
+        },
+        {
+          "directory": "third/pubsub_keep_pattern",
+          "overlap_arities_observed_by_subscriber": [
+            3,
+            4
+          ],
+          "client_sha256": "7ca314ddb43070647805363f391062f6a72836f0af1b203e23ef953fec9d3893",
+          "report_sha256": "81baac8de3df3f0bba459c8518d537882a179d5676cc1e8f9f0837eed464c63d"
+        }
+      ]
+    }
+  ],
+  "limits": "Only RESP2 frame shapes and error counts are exported. Array arity alone cannot identify an acknowledgement, channel message or pattern message. No delivery guarantee across disconnected subscribers, RESP3 or cluster mode is asserted."
+}

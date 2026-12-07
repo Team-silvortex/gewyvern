@@ -36,7 +36,7 @@ pub use memcached::observe_memcached;
 pub use mqtt::observe_mqtt;
 pub use mysql::observe_mysql;
 pub use postgres::observe_postgres;
-pub use redis_resp::observe_redis_resp;
+pub use redis_resp::{observe_redis_resp, observe_redis_resp_timed};
 
 #[repr(C)]
 #[derive(Clone, Copy)]

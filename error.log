@@ -1,0 +1,119 @@
+[2026-12-07T01:26:59.533977+00:00] startup: base_url=https://chatgpt.com/backend-api path_style=wham
+[2026-12-07T01:26:59.534373+00:00] auth: mode=ChatGPT account_id=7828777f-6508-4857-b83b-99df93ee7531
+[2026-12-07T01:26:59.534625+00:00] auth: set ChatGPT-Account-Id header: 7828777f-6508-4857-b83b-99df93ee7531
+[2026-12-07T01:26:59.536293+00:00] startup: wham_force_internal=false ua=Codex Desktop/0.174.0-alpha.17 (Mac OS 27.0.1; arm64) dumb (codex_cloud_tasks_tui)
+[2026-12-07T01:26:59.541634+00:00] refresh load_tasks failed: http error: list_tasks failed: error sending request for url (https://chatgpt.com/backend-api/wham/tasks/list?limit=20&task_filter=current)
+[2026-12-07T01:26:59.548299+00:00] env: git origins: [SanitizedGitUrl("https://github.com/Team-silvortex/gewyvern")]
+[[2026-12-07T01:26:59.547581+00:002026-12-07T01:26:59.548362+00:00] ] env: parsed HTTP GitHub origin => Team-silvortex/gewyvernenv: parsed HTTP GitHub origin => Team-silvortex/gewyvern
+
+[2026-12-07T01:26:59.548524+00:00] env: GET https://chatgpt.com/backend-api/wham/environments/by-repo/github/Team-silvortex/gewyvern
+[2026-12-07T01:26:59.549542+00:00] env: by-repo fetch failed for Team-silvortex/gewyvern: error sending request for url (https://chatgpt.com/backend-api/wham/environments/by-repo/github/Team-silvortex/gewyvern)
+[2026-12-07T01:26:59.549723+00:00] env: GET https://chatgpt.com/backend-api/wham/environments
+[2026-12-07T01:27:10.709501+00:00] startup: base_url=https://chatgpt.com/backend-api path_style=wham
+[2026-12-07T01:27:10.709630+00:00] auth: mode=ChatGPT account_id=7828777f-6508-4857-b83b-99df93ee7531
+[2026-12-07T01:27:10.709695+00:00] auth: set ChatGPT-Account-Id header: 7828777f-6508-4857-b83b-99df93ee7531
+[2026-12-07T01:27:10.709950+00:00] startup: wham_force_internal=false ua=Codex Desktop/0.174.0-alpha.17 (Mac OS 27.0.1; arm64) dumb (codex_cloud_tasks_tui)
+[[2026-12-07T01:27:10.720864+00:002026-12-07T01:27:10.720873+00:00] ] env: parsed HTTP GitHub origin => Team-silvortex/gewyvernenv: git origins: [SanitizedGitUrl("https://github.com/Team-silvortex/gewyvern")]
+
+[2026-12-07T01:27:10.720944+00:00] env: parsed HTTP GitHub origin => Team-silvortex/gewyvern
+[2026-12-07T01:27:10.721062+00:00] env: GET https://chatgpt.com/backend-api/wham/environments/by-repo/github/Team-silvortex/gewyvern
+[2026-12-07T01:27:11.934272+00:00] http.list_tasks: env=<all> limit=20 cursor_in=<none> cursor_out=<none> items=0
+[2026-12-07T01:27:11.934376+00:00] refresh.apply: env=<all> count=0
+[2026-12-07T01:27:12.857028+00:00] env: status=200 OK content-type=application/json
+[2026-12-07T01:27:12.958564+00:00] env: status=200 OK content-type=application/json
+[2026-12-07T01:27:12.958898+00:00] env: by-repo returned 0 env(s) for Team-silvortex/gewyvern
+[2026-12-07T01:27:12.958974+00:00] env: GET https://chatgpt.com/backend-api/wham/environments
+[2026-12-07T01:27:13.223151+00:00] env: status=200 OK content-type=application/json
+[2026-12-07T01:27:13.405407+00:00] env: status=200 OK content-type=application/json
+[2026-12-07T01:27:13.406530+00:00] env: /environments JSON (pretty):
+[
+  {
+    "id": "697f1892896c8191a76b415b7a4db811",
+    "devcontainer": null,
+    "machine_id": "wham-public/wham-universal",
+    "label": ".github",
+    "is_pinned": false,
+    "description": "",
+    "workspace_dir": "/workspace",
+    "agent_network_access": {
+      "mode": "off",
+      "preset_allowlist": null,
+      "allowlist_domains": null,
+      "allowlist_rules": null,
+      "denylist_domains": null,
+      "safe_methods_only": null
+    },
+    "codex_github_direct": null,
+    "github_connector_id": null,
+    "enable_gitlab_webhooks": false,
+    "repos": [
+      "github-816733831"
+    ],
+    "setup": "",
+    "maintenance_setup": "",
+    "repo_map": {
+      "github-816733831": {
+        "id": "816733831",
+        "name": ".github",
+        "owner": {
+          "login": "Team-silvortex",
+          "id": 170488641,
+          "type": "Organization",
+          "avatar_url": "https://avatars.githubusercontent.com/u/170488641?v=4",
+          "url": "https://api.github.com/users/Team-silvortex"
+        },
+        "repository_full_name": "Team-silvortex/.github",
+        "clone_url": "https://github.com/Team-silvortex/.github.git",
+        "default_branch": "main",
+        "git_commits_url": "https://api.github.com/repos/Team-silvortex/.github/git/commits{/sha}",
+        "git_refs_url": "https://api.github.com/repos/Team-silvortex/.github/git/refs{/sha}",
+        "git_url": "git://github.com/Team-silvortex/.github.git",
+        "visibility": "public",
+        "archived": null,
+        "allow_auto_merge": false,
+        "allow_merge_commit": true,
+        "allow_rebase_merge": true,
+        "allow_squash_merge": true,
+        "allow_update_branch": false,
+        "language": null,
+        "size": 1463,
+        "master_branch": null,
+        "permissions": {
+          "admin": true,
+          "maintain": false,
+          "push": true,
+          "pull": true
+        }
+      }
+    },
+    "env_vars": {},
+    "secrets": {},
+    "secrets_with_domains": null,
+    "task_count": 1,
+    "creator_id": "user-5vnmNz4OtL1Vkfuzrbu6HkTZ",
+    "share_settings": "workspace",
+    "share_targets": [],
+    "permissions": {
+      "can_write": true,
+      "can_delete": true
+    },
+    "created_at": 1769937043.414778,
+    "auto_setup_settings": {
+      "use_auto_setup": true
+    },
+    "cache_settings": {
+      "post_setup_cache_enabled": true,
+      "cache_invalidation_key": ""
+    },
+    "etag": "\"f1003964-0000-0300-0000-6a98ddf50000\"",
+    "enable_authtranslator": false,
+    "enable_docker_in_docker": false
+  }
+]
+[2026-12-07T01:27:13.406876+00:00] env: single environment available; selecting it
+[2026-12-07T01:27:13.406979+00:00] env.select: autodetected id=697f1892896c8191a76b415b7a4db811 label=.github
+[2026-12-07T01:27:13.418251+00:00] env: parsed HTTP GitHub origin => Team-silvortex/gewyvern
+[2026-12-07T01:27:13.800443+00:00] http.list_tasks: env=697f1892896c8191a76b415b7a4db811 limit=20 cursor_in=<none> cursor_out=<none> items=0
+[2026-12-07T01:27:13.800680+00:00] refresh.apply: env=697f1892896c8191a76b415b7a4db811 count=0
+[2026-12-07T01:27:14.700709+00:00] env: status=200 OK content-type=application/json
+[2026-12-07T01:27:15.015933+00:00] env: status=200 OK content-type=application/json

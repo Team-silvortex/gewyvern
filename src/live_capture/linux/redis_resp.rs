@@ -2,6 +2,9 @@ use super::*;
 use serde_json::{Value, json};
 use std::sync::atomic::AtomicBool;
 
+mod timing;
+pub use timing::observe_redis_resp_timed;
+
 #[repr(C)]
 #[derive(Default)]
 struct Flow {

@@ -221,6 +221,15 @@ fn plan_matches_scored_cli_surfaces() {
 
 #[test]
 fn incomplete_empty_or_oversized_reports_are_not_evidence() {
+    let preflight = fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("docs/fixtures/gewyvern_http2_cloud_preflight_20261207.json"),
+    )
+    .unwrap();
+    let control: Value = serde_json::from_slice(&preflight).unwrap();
+    assert_eq!(control["userspace_control"]["node_exit_code"], 0);
+    assert_eq!(control["product_capture"]["status"], "not_started");
+    assert!(real_peer_report("http2_server_frames", preflight.as_slice()).is_err());
     let kind = CASES[0].4;
     assert!(real_peer_report(kind, &[][..]).is_err());
     assert!(real_peer_report(kind, std::io::repeat(b' ')).is_err());
