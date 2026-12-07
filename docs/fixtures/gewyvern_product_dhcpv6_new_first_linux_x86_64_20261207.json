@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "host": "7.0.0-44-generic x86_64",
+  "peer": "dnsmasq 2.92",
+  "source_base_revision": "19ec05ec6009459d22f4d39d7578843156151661",
+  "release_artifact": false,
+  "raw_campaign": "dhcpv6-new-first-Jj9sCXft",
+  "test": "network::dhcpv6::handoff::held::reverse::production_cli_dhcpv6_new_reply_before_stale_retry",
+  "trials": 3,
+  "scope": "Real DHCPv6 on one isolated Linux host. Both old Renew sends and the new Renew use one client socket and select B. B's first old Reply triggers the new send. B's second old Reply stays on egress band 3 while the new Reply enters band 2. Both queues contain one real undropped datagram before band 2 releases; the old queue stays at one until after the confirmed observer stops and the tail-only observer starts.",
+  "xids": {
+    "rebind": "b72606",
+    "old_renew": "b72605",
+    "new_renew": "b72615"
+  },
+  "checkpoints": {
+    "before-release": {
+      "facts": 5,
+      "wire_hex": [
+        "06b72606",
+        "07b72606",
+        "05b72605",
+        "07b72606",
+        "05b72605"
+      ],
+      "phases": [
+        "receive_reply",
+        "send_renew",
+        "receive_reply",
+        "send_renew"
+      ],
+      "ops": []
+    },
+    "confirmed-before-stale": {
+      "facts": 3,
+      "wire_hex": [
+        "07b72605",
+        "05b72615",
+        "07b72615"
+      ],
+      "phases": [
+        "receive_reply",
+        "send_renew",
+        "receive_reply"
+      ],
+      "ops": [
+        "dhcpv6_renew"
+      ]
+    },
+    "completed-plus-stale": {
+      "facts": 4,
+      "wire_hex": [
+        "07b72605",
+        "05b72615",
+        "07b72615",
+        "07b72605"
+      ],
+      "phases": [
+        "receive_reply",
+        "send_renew",
+        "receive_reply",
+        "receive_reply"
+      ],
+      "ops": [
+        "dhcpv6_renew"
+      ]
+    },
+    "stale-only": {
+      "facts": 1,
+      "wire_hex": [
+        "07b72605"
+      ],
+      "phases": [
+        "receive_reply"
+      ],
+      "ops": []
+    },
+    "capture": {
+      "facts": 9,
+      "wire_hex": [
+        "06b72606",
+        "07b72606",
+        "05b72605",
+        "07b72606",
+        "05b72605",
+        "07b72605",
+        "05b72615",
+        "07b72615",
+        "07b72605"
+      ],
+      "phases": [
+        "receive_reply",
+        "send_renew",
+        "receive_reply",
+        "send_renew",
+        "receive_reply",
+        "send_renew",
+        "receive_reply",
+        "receive_reply"
+      ],
+      "ops": [
+        "dhcpv6_renew"
+      ]
+    }
+  },
+  "observations": "Five live CLI observers per trial, not slices of one export. Wire words are observed type octet plus 24-bit XID. Full and focused views match the private client socket oracle; source/DUID, binding, distinct fact IDs, phase-to-fact association and loss-free reconciled counters checked. The confirmed and completed-plus-stale exports have structurally identical protocol_ir arrays in all three trials. The tail alone has one old-XID receive_reply and no operation.",
+  "limits": "No per-XID completion or per-reply attribution table exists in operation-kind IR. The unchanged IR is not a transaction counter. The order, ownership and non-qualification checks rely on distinct XIDs, controlled queue release and independent client/server evidence, not on arrival order alone.",
+  "peer_observations": [
+    {
+      "trial": "trial-1/result.json",
+      "elapsed": [
+        0,
+        66,
+        0
+      ],
+      "reply_xids": [
+        "rebind",
+        "rebind",
+        "renew",
+        "next-renew",
+        "renew"
+      ],
+      "peers": {
+        "A": {
+          "received": 4,
+          "sent": 1
+        },
+        "B": {
+          "received": 4,
+          "sent": 4
+        }
+      }
+    },
+    {
+      "trial": "trial-2/result.json",
+      "elapsed": [
+        0,
+        62,
+        0
+      ],
+      "reply_xids": [
+        "rebind",
+        "rebind",
+        "renew",
+        "next-renew",
+        "renew"
+      ],
+      "peers": {
+        "A": {
+          "received": 4,
+          "sent": 1
+        },
+        "B": {
+          "received": 4,
+          "sent": 4
+        }
+      }
+    },
+    {
+      "trial": "trial-3/result.json",
+      "elapsed": [
+        0,
+        64,
+        0
+      ],
+      "reply_xids": [
+        "rebind",
+        "rebind",
+        "renew",
+        "next-renew",
+        "renew"
+      ],
+      "peers": {
+        "A": {
+          "received": 4,
+          "sent": 1
+        },
+        "B": {
+          "received": 4,
+          "sent": 4
+        }
+      }
+    }
+  ],
+  "controls": [
+    "prior old-first ordering passed",
+    "held retransmission passed"
+  ],
+  "sha256": {
+    "trial-1/before-release/export.json": "c0278b2eb2adba1414e7e37fae39d5a3cc8154e09b3ff3ffded2ba54d389d0c1",
+    "trial-1/confirmed-before-stale/export.json": "f62fda3f9c9cb75a487ade66dec3c15bc66f80a1f50aada9f292dc00d570033c",
+    "trial-1/completed-plus-stale/export.json": "b3f8544eec18835c7fda4036ce648929a36d0fda5b18ee416051ce408f6737e9",
+    "trial-1/stale-only/export.json": "e432755a5575e62852737dc49b9f2dd96af13353abcfdcb4d5cb77fd0f47433c",
+    "trial-1/capture/export.json": "7f243ee1d32439ae32f7278868e0bf782c6159272b3a76749633455c54f216cd",
+    "trial-1/result.json": "f2a36fe801173807b3bbf7539555059ad41e287534e7f25df0848dea8e9828a7",
+    "trial-1/prefix-oracle.json": "96a04f296be934ca8e8001338e14449d0164a74c33ba84c0e22b3858b09e9dbc",
+    "trial-1/confirmed-oracle.json": "185d1b73473f47b44a7ba9c6b495b699ae803f21fba45fd5352ef2a3292d9f94",
+    "trial-1/completed-plus-stale-oracle.json": "511174c00b3cdc24880caabc545419d08bd99802739f7ad5d3bc43d95429b42c",
+    "trial-1/tail-oracle.json": "7af72f56ab07d9cfd84cfefc9e58f7ab60d87fb61ff802cae011df0671ead1dd",
+    "trial-1/oracle.json": "da759d137b3759be66584ffee28842a5b0757f97499633f7777d52b06da77aa2",
+    "trial-2/before-release/export.json": "9df4bac46c896d6727227f26bae4074a4ce0ee22628522d6f6578e6a08dfbb6d",
+    "trial-2/confirmed-before-stale/export.json": "fa337aa92f9268f8e82407d3dfdbbb05ab46fd97b834f62ff59f4079baf28e62",
+    "trial-2/completed-plus-stale/export.json": "3b63e33479203412ddb7c14c54d44cf13c0879d683ff0d5c8c39b810b0b6209c",
+    "trial-2/stale-only/export.json": "bf307cafcd6f365647e3c0132c5e83bae4e86a61c19eb72c62711cd9a8c5af44",
+    "trial-2/capture/export.json": "a3108df0720cd8b4c72f353e747312792e4e06d8c8bc6ca800d5c4f92f995fc4",
+    "trial-2/result.json": "77dedce73fd3e139f73d2579b6fb9e78ffb894e8d784f821f41b1523e739c77b",
+    "trial-2/prefix-oracle.json": "368b654a9362fce6f44e702fcac5281506c22104842066335a54a90d8657fb8e",
+    "trial-2/confirmed-oracle.json": "9dea591bb0db28c6232a889f33879df409bd053f38c3e7db557d288a72d804fd",
+    "trial-2/completed-plus-stale-oracle.json": "1792b4e957da69e3c9f0f2c640bfc91746cf2d45a964a2f0899f84bef9f31a80",
+    "trial-2/tail-oracle.json": "3819ddb2b94be53b34d8d237bdfc94d613c279bf3bc1a25eaf441eec1c7ae709",
+    "trial-2/oracle.json": "b99cc69bcaf93dc4da9b2bd1bfc48a0075f6f56441821ffebb8ded2ca8d530ff",
+    "trial-3/before-release/export.json": "7731657b77d9096ee62bc7e6120acd6c33f526d0d1ea3499a36138a4ed60bed1",
+    "trial-3/confirmed-before-stale/export.json": "8627d3ee6478c7f37b77427b32885790ebf80968df2dcafc3ce10bb757d6ccf4",
+    "trial-3/completed-plus-stale/export.json": "1a75270bfdfc81b1e2d1b8bcfafab6aae534eb26dea00431702d28016bceb437",
+    "trial-3/stale-only/export.json": "9e3687939df00ae15ec138f85cb0aac2edc3a22a0f77b52305861b61f4d9e5b6",
+    "trial-3/capture/export.json": "3ecd87d50e778322acaffe555c9a0707a8cc45d7fd88e342fc3ae3ef558b41df",
+    "trial-3/result.json": "a46d1e28275413ae55731541c70e2d47765cd8a0f8ac20a87346c5a7df6baab3",
+    "trial-3/prefix-oracle.json": "2714ef292a8c85208a8e2030bcf5b21cf047a04411f85a97d4ff6be8ad1324b9",
+    "trial-3/confirmed-oracle.json": "43779187cc1f18498f851a2df42e9f5b08cf47aefce7b2aa814ae28675d5f7a3",
+    "trial-3/completed-plus-stale-oracle.json": "bb4673f8f7faa085dc51e0f32f1f612e59f638b7d94bf521445308600da913f2",
+    "trial-3/tail-oracle.json": "ba2924b51ed14a6b13f81d5141a92ba76a3676682aebd463d002d009845bf70f",
+    "trial-3/oracle.json": "42f1016c85942a1a353143a2fe96ec9260b08514dfc1b7df2ca7df732c220321",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6.rs": "fbb21e1427a836d7bf47f730a8c7dcaafee8d6e839b251b76c6f88a678babcee",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_held.rs": "011902ca758772b6a6679e8c08ae15404cf6e06512d56036e109cab6c6672563",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_held_reverse.rs": "b874b2270a8aa4806ad90b09f5d52f6c3dda53ef3f7af9fab6cceab92601efc4",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_fanout.rs": "7705f7d06d232e79f93f1b697539225b461a29997e0b4d2c4f5f404334bf6cc8",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_return.rs": "2db097573e31e7ae95cc34e3ea97cdf9b754d2ddbf0e248e9e43efc27cd958a8",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_handoff.rs": "b565d76ab3ce9637412698e4acdc05a92f4f7edbcb9145c4bfbeeea8d94ee36b",
+    "target/lean/gewyvern": "433411c71cd714427cfe0a90abbadbc9af084d4a559bccf83510ab5b173b426e",
+    "target/lean/deps/production_capture_linux_tdd-ece67fdeaf416555": "aacddc85b80c10e5e9d548b3d03d1e5fb36753a0052d5c0c272c1c52aac1e801"
+  }
+}

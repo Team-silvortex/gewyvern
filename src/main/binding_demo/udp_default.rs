@@ -9,6 +9,7 @@
                 fragment_id: "udp_packet_meta_fragment".into(),
                 kind: FactKind::PacketMeta(PacketMetaFact {
                     udp_offload: None,
+                    dhcpv6_endpoint: None,
                     netns: 1,
                     sk_cookie: Some(99),
                     dir: PacketDir::Egress,

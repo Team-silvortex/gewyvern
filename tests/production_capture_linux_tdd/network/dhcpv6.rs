@@ -136,6 +136,41 @@ fn check_release_reply(opts: &[u8], server: &[u8], no_binding: bool) {
     }
 }
 
+fn client_message(kind: u8, xid: [u8; 3], duid: &[u8], options: &[u8]) -> Vec<u8> {
+    client_message_elapsed(kind, xid, duid, options, 0)
+}
+
+fn client_message_elapsed(
+    kind: u8,
+    xid: [u8; 3],
+    duid: &[u8],
+    options: &[u8],
+    elapsed_cs: u16,
+) -> Vec<u8> {
+    let mut bytes = vec![kind];
+    bytes.extend(xid);
+    tlv(&mut bytes, 1, duid);
+    tlv(&mut bytes, 8, &elapsed_cs.to_be_bytes());
+    if kind != 8 {
+        tlv(&mut bytes, 6, &[0, 23]);
+    }
+    bytes.extend(options);
+    bytes
+}
+
+fn client_socket(local: SocketAddrV6) -> (UdpSocket, u64) {
+    let sock = Socket::new(Domain::IPV6, Type::DGRAM, Some(Protocol::UDP)).unwrap();
+    sock.set_only_v6(true).unwrap();
+    sock.set_multicast_if_v6(local.scope_id()).unwrap();
+    sock.bind(&SocketAddr::V6(local).into()).unwrap();
+    let cookie = sock.cookie().unwrap();
+    let socket = UdpSocket::from(sock);
+    socket
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    (socket, cookie)
+}
+
 #[test]
 #[ignore = "internal client inside the owned namespace and cgroup"]
 fn client() {
@@ -144,16 +179,9 @@ fn client() {
     let endpoint = |ip: &str, port| SocketAddrV6::new(ip.parse().unwrap(), port, 0, index);
     let local = endpoint("fe80::1", 546);
     let group = endpoint("ff02::1:2", 547);
-    let sock = Socket::new(Domain::IPV6, Type::DGRAM, Some(Protocol::UDP)).unwrap();
-    sock.set_only_v6(true).unwrap();
-    sock.set_multicast_if_v6(index).unwrap();
-    sock.bind(&SocketAddr::V6(local).into()).unwrap();
-    let cookie = sock.cookie().unwrap();
-    let socket = UdpSocket::from(sock);
-    socket
-        .set_read_timeout(Some(Duration::from_secs(5)))
-        .unwrap();
+    let (socket, cookie) = client_socket(local);
     let mut expected = Vec::new();
+    let mut fanout = None;
     let tag = match case.as_str() {
         "solicit" => 1,
         "request" => 2,
@@ -174,19 +202,25 @@ fn client() {
         "rebind-with-server-id-then-info" => 17,
         "handoff-accept" => 18,
         "handoff-decline" => 19,
-        _ => unreachable!(),
+        "handoff-return-select-b" => 20,
+        "handoff-return-select-a" => 21,
+        "handoff-return-both-rebind" => 22,
+        "handoff-both-then-renew-a" => 23,
+        "handoff-both-then-renew-b" => 24,
+        "handoff-late-reply-b" => 25,
+        "handoff-renew-retry-b" => 26,
+        "handoff-next-renew-b" => 27,
+        "handoff-new-first-b" => 28,
+        "handoff-socket-collision" => 29,
+        "handoff-reopen-same-xid" => 30,
+        "handoff-reopen-fresh-xid" => 31,
+        "handoff-reopen-settled" => 32,
+        _ => panic!("unregistered DHCPv6 client fixture: {case}"),
     };
     let duid = [0, 3, 0, 1, 2, 0, 0, 0, 0, tag];
     let mut exchange = |kind: u8, serial: u8, reply: Option<u8>, options: &[u8]| {
         let xid = [tag, 0x4d, serial];
-        let mut bytes = vec![kind];
-        bytes.extend(xid);
-        tlv(&mut bytes, 1, &duid);
-        tlv(&mut bytes, 8, &[0, 0]);
-        if kind != 8 {
-            tlv(&mut bytes, 6, &[0, 23]);
-        }
-        bytes.extend(options);
+        let bytes = client_message(kind, xid, &duid, options);
         if kind == 6 {
             assert_eq!(
                 option(&bytes[4..], 2).is_some(),
@@ -202,11 +236,12 @@ fn client() {
         let (n, peer) = socket.recv_from(&mut buf).unwrap();
         assert!(peer.is_ipv6() && peer.port() == 547 && n < buf.len());
         if case.starts_with("handoff-") {
-            let source = if matches!(kind, 1 | 3) {
-                "fe80::2"
-            } else {
-                "fe80::3"
-            };
+            let source =
+                if matches!(kind, 1 | 3) || (kind == 5 && case == "handoff-return-select-a") {
+                    "fe80::2"
+                } else {
+                    "fe80::3"
+                };
             assert_eq!(peer.ip(), source.parse::<std::net::IpAddr>().unwrap());
         }
         assert_eq!(buf[0], reply);
@@ -215,7 +250,28 @@ fn client() {
         assert_eq!(option(opts, 1), Some(&duid[..]));
         assert!(!option(opts, 2).unwrap().is_empty());
         expected.push(packet(cookie, local.into(), peer, false, &buf[..n]));
-        opts.to_vec()
+        let opts = opts.to_vec();
+        if kind == 5 && case.starts_with("handoff-return-") {
+            assert_eq!(option(&opts, 2), option(options, 2));
+            let dir = PathBuf::from(std::env::var_os("GW_DHCP6_HANDOFF").unwrap());
+            let observed = if peer.ip() == "fe80::2".parse::<std::net::IpAddr>().unwrap() {
+                "A"
+            } else {
+                "B"
+            };
+            socket
+                .set_read_timeout(Some(Duration::from_millis(600)))
+                .unwrap();
+            let err = socket
+                .recv_from(&mut buf)
+                .expect_err("unexpected second datagram after Renew");
+            assert!(matches!(
+                err.kind(),
+                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+            ));
+            fs::write(dir.join("renew-source"), observed).unwrap();
+        }
+        opts
     };
     if matches!(case.as_str(), "info-only" | "info-then-request") {
         check_info(&exchange(11, 11, Some(7), &[]));
@@ -250,9 +306,9 @@ fn client() {
                 assert_eq!(option(&reply, 2), Some(server));
                 assert_eq!(address(&reply).0, offered);
                 match case.as_str() {
-                    "handoff-accept" | "handoff-decline" => {
-                        handoff::exercise(
-                            case == "handoff-accept",
+                    name if name.starts_with("handoff-") => {
+                        fanout = handoff::exercise(
+                            handoff::Case::from_worker(name).unwrap(),
                             &duid,
                             offered,
                             server,
@@ -343,6 +399,9 @@ fn client() {
                 }
             }
         }
+    }
+    if let Some(binding) = fanout {
+        binding.multicast(socket, group.into(), cookie, &duid, &mut expected);
     }
     fs::write(
         std::env::var_os("GW_DHCP6_ORACLE").unwrap(),

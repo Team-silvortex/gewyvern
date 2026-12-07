@@ -1,0 +1,469 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "host": "7.0.0-44-generic x86_64",
+  "peer": "dnsmasq 2.92",
+  "source_base_revision": "19ec05ec6009459d22f4d39d7578843156151661",
+  "release_artifact": false,
+  "raw_campaign": "dhcpv6-reopen-VKjfWRur",
+  "test": "network::dhcpv6::handoff::held::sockets::production_cli_dhcpv6_same_endpoint_reopened",
+  "cases": {
+    "same-xid": 3,
+    "fresh-xid": 3,
+    "live-control": 1
+  },
+  "scope": "On one isolated Linux host, the client sends Renew to B and drops the original UDP socket. With the original B Reply queued, the observer checks that UDP/546 is unbound in the client namespace before permitting a new socket to bind exactly the same link-local address, port and interface. Kernel cookies must be distinct and nonzero. No reuse-port sharing or injected/synthetic replies.",
+  "release_order": "The first queue epoch is sealed before the new socket binds or sends. After B has generated both Replies, release only the old epoch and freeze the first focused CLI while the genuine new Reply remains queued. Release the new Reply and reconcile all captures with ordered client I/O. All queue checks require zero drops; the prior two-live-socket test is an independent control.",
+  "xids": {
+    "old_renew": "b72605",
+    "same_xid_new_renew": "b72605",
+    "fresh_xid_new_renew": "b72615"
+  },
+  "views": {
+    "same-xid": {
+      "only-foreign-reply": {
+        "transport_flows": 1,
+        "program_flows": 1,
+        "packets": [
+          [
+            "new",
+            "05b72605"
+          ],
+          [
+            "new",
+            "07b72605"
+          ]
+        ],
+        "operations": [
+          "dhcpv6_renew"
+        ]
+      },
+      "with-local-reply": {
+        "transport_flows": 1,
+        "program_flows": 1,
+        "packets": [
+          [
+            "new",
+            "05b72605"
+          ],
+          [
+            "new",
+            "07b72605"
+          ],
+          [
+            "new",
+            "07b72605"
+          ]
+        ],
+        "operations": [
+          "dhcpv6_renew"
+        ]
+      },
+      "capture": {
+        "transport_flows": 2,
+        "program_flows": 2,
+        "packets": [
+          [
+            "old",
+            "05b72605"
+          ],
+          [
+            "new",
+            "05b72605"
+          ],
+          [
+            "new",
+            "07b72605"
+          ],
+          [
+            "new",
+            "07b72605"
+          ]
+        ],
+        "operations": [
+          "dhcpv6_renew"
+        ]
+      }
+    },
+    "fresh-xid": {
+      "only-foreign-reply": {
+        "transport_flows": 1,
+        "program_flows": 1,
+        "packets": [
+          [
+            "new",
+            "05b72615"
+          ],
+          [
+            "new",
+            "07b72605"
+          ]
+        ],
+        "operations": []
+      },
+      "with-local-reply": {
+        "transport_flows": 1,
+        "program_flows": 1,
+        "packets": [
+          [
+            "new",
+            "05b72615"
+          ],
+          [
+            "new",
+            "07b72605"
+          ],
+          [
+            "new",
+            "07b72615"
+          ]
+        ],
+        "operations": [
+          "dhcpv6_renew"
+        ]
+      },
+      "capture": {
+        "transport_flows": 2,
+        "program_flows": 2,
+        "packets": [
+          [
+            "old",
+            "05b72605"
+          ],
+          [
+            "new",
+            "05b72615"
+          ],
+          [
+            "new",
+            "07b72605"
+          ],
+          [
+            "new",
+            "07b72615"
+          ]
+        ],
+        "operations": [
+          "dhcpv6_renew"
+        ]
+      }
+    },
+    "live-control": {
+      "only-foreign-reply": {
+        "transport_flows": 2,
+        "program_flows": 2,
+        "packets": [
+          [
+            "new",
+            "05b72605"
+          ],
+          [
+            "old",
+            "07b72605"
+          ]
+        ],
+        "operations": []
+      },
+      "with-local-reply": {
+        "transport_flows": 2,
+        "program_flows": 2,
+        "packets": [
+          [
+            "new",
+            "05b72605"
+          ],
+          [
+            "old",
+            "07b72605"
+          ],
+          [
+            "new",
+            "07b72605"
+          ]
+        ],
+        "operations": [
+          "dhcpv6_renew"
+        ]
+      },
+      "capture": {
+        "transport_flows": 2,
+        "program_flows": 2,
+        "packets": [
+          [
+            "old",
+            "05b72605"
+          ],
+          [
+            "new",
+            "05b72605"
+          ],
+          [
+            "old",
+            "07b72605"
+          ],
+          [
+            "new",
+            "07b72605"
+          ]
+        ],
+        "operations": [
+          "dhcpv6_renew"
+        ]
+      }
+    }
+  },
+  "interpretation": "Cookie labels are joined to the old/new send cookies in the private client oracle. They identify the socket at send/delivery, not which send caused the peer to reply. In the rebound same-XID case the CLI qualifies Renew on the old Reply alone. This is an early match if interpreted as a response to the new request; it is not loss or cookie reuse. A fresh XID rejects that old Reply until the correct one arrives. The full capture still contains both sends and both replies. Differing Reply bytes are not themselves proof of causal pairing.",
+  "per_trial": [
+    {
+      "trial": "trial-1/same-xid/result.json",
+      "checks": {
+        "distinct_socket_cookies": true,
+        "old_closed_before_new_bind": true,
+        "received_on": [
+          "new",
+          "new"
+        ],
+        "reply_sources_and_duids": [
+          "B",
+          "B"
+        ],
+        "same_client_iaid_address": true,
+        "same_endpoint": true,
+        "same_renew_bytes": true,
+        "same_reply_bytes": false
+      },
+      "peers": {
+        "A": {
+          "received": 2,
+          "sent": 0
+        },
+        "B": {
+          "received": 2,
+          "sent": 2
+        }
+      }
+    },
+    {
+      "trial": "trial-1/fresh-xid/result.json",
+      "checks": {
+        "distinct_socket_cookies": true,
+        "old_closed_before_new_bind": true,
+        "received_on": [
+          "new",
+          "new"
+        ],
+        "reply_sources_and_duids": [
+          "B",
+          "B"
+        ],
+        "same_client_iaid_address": true,
+        "same_endpoint": true,
+        "same_renew_bytes": false,
+        "same_reply_bytes": false
+      },
+      "peers": {
+        "A": {
+          "received": 2,
+          "sent": 0
+        },
+        "B": {
+          "received": 2,
+          "sent": 2
+        }
+      }
+    },
+    {
+      "trial": "trial-2/same-xid/result.json",
+      "checks": {
+        "distinct_socket_cookies": true,
+        "old_closed_before_new_bind": true,
+        "received_on": [
+          "new",
+          "new"
+        ],
+        "reply_sources_and_duids": [
+          "B",
+          "B"
+        ],
+        "same_client_iaid_address": true,
+        "same_endpoint": true,
+        "same_renew_bytes": true,
+        "same_reply_bytes": false
+      },
+      "peers": {
+        "A": {
+          "received": 2,
+          "sent": 0
+        },
+        "B": {
+          "received": 2,
+          "sent": 2
+        }
+      }
+    },
+    {
+      "trial": "trial-2/fresh-xid/result.json",
+      "checks": {
+        "distinct_socket_cookies": true,
+        "old_closed_before_new_bind": true,
+        "received_on": [
+          "new",
+          "new"
+        ],
+        "reply_sources_and_duids": [
+          "B",
+          "B"
+        ],
+        "same_client_iaid_address": true,
+        "same_endpoint": true,
+        "same_renew_bytes": false,
+        "same_reply_bytes": false
+      },
+      "peers": {
+        "A": {
+          "received": 2,
+          "sent": 0
+        },
+        "B": {
+          "received": 2,
+          "sent": 2
+        }
+      }
+    },
+    {
+      "trial": "trial-3/same-xid/result.json",
+      "checks": {
+        "distinct_socket_cookies": true,
+        "old_closed_before_new_bind": true,
+        "received_on": [
+          "new",
+          "new"
+        ],
+        "reply_sources_and_duids": [
+          "B",
+          "B"
+        ],
+        "same_client_iaid_address": true,
+        "same_endpoint": true,
+        "same_renew_bytes": true,
+        "same_reply_bytes": false
+      },
+      "peers": {
+        "A": {
+          "received": 2,
+          "sent": 0
+        },
+        "B": {
+          "received": 2,
+          "sent": 2
+        }
+      }
+    },
+    {
+      "trial": "trial-3/fresh-xid/result.json",
+      "checks": {
+        "distinct_socket_cookies": true,
+        "old_closed_before_new_bind": true,
+        "received_on": [
+          "new",
+          "new"
+        ],
+        "reply_sources_and_duids": [
+          "B",
+          "B"
+        ],
+        "same_client_iaid_address": true,
+        "same_endpoint": true,
+        "same_renew_bytes": false,
+        "same_reply_bytes": false
+      },
+      "peers": {
+        "A": {
+          "received": 2,
+          "sent": 0
+        },
+        "B": {
+          "received": 2,
+          "sent": 2
+        }
+      }
+    },
+    {
+      "trial": "live-control/result.json",
+      "checks": {
+        "distinct_socket_cookies": true,
+        "old_closed_before_new_bind": false,
+        "received_on": [
+          "old",
+          "new"
+        ],
+        "reply_sources_and_duids": [
+          "B",
+          "B"
+        ],
+        "same_client_iaid_address": true,
+        "same_endpoint": false,
+        "same_renew_bytes": true,
+        "same_reply_bytes": false
+      },
+      "peers": {
+        "A": {
+          "received": 2,
+          "sent": 0
+        },
+        "B": {
+          "received": 2,
+          "sent": 2
+        }
+      }
+    }
+  ],
+  "sha256": {
+    "trial-1/same-xid/only-foreign-reply/export.json": "db5f1a90089160872d17e44a5a280d844aed2ff1553f1049370c11d41b238ae5",
+    "trial-1/same-xid/with-local-reply/export.json": "23814a85dcb2344300697b0024c750cd85edef869f71df658b06f75861ae7859",
+    "trial-1/same-xid/capture/export.json": "ff8adf9ed163532ced4b2d3cdb06e2c2a31e27119ecfa1d08a96f977097afd26",
+    "trial-1/same-xid/oracle.json": "7e2dca337691b2254adafc05ee10748a8b99148d7103b16f1103c21e2c93f0cd",
+    "trial-1/same-xid/result.json": "418ce80cac9044636b83048c57b66071a18091f53b77fee49f007aabf6ec89fe",
+    "trial-1/fresh-xid/only-foreign-reply/export.json": "8ac74d9ca66fb71c65d60be97228470a0fe5b67829acd4b44bc01b6120671d4e",
+    "trial-1/fresh-xid/with-local-reply/export.json": "2edf60eaf24f2887e511393c535ebc9e12db1ae6e56658734f4308dddd883e1a",
+    "trial-1/fresh-xid/capture/export.json": "f7d44040e6f5585cda1160e477a9fb7765f4d842085ac19060a62f3a16999d71",
+    "trial-1/fresh-xid/oracle.json": "e650d131ec3a31b46401489f82dad2d0740b40bda888ef9f9d67a9f884a612ef",
+    "trial-1/fresh-xid/result.json": "29493787f8b7bc2eec6d9ccc5ddc7b1a0953da7c5e02b342b8cea821f14e1630",
+    "trial-2/same-xid/only-foreign-reply/export.json": "60079c2f61cffc188898b8acb67295bbc6f7ae5ba46c97941a7b41c820eeffef",
+    "trial-2/same-xid/with-local-reply/export.json": "dd8772498ea6edc1b9e35ffe453372387808f7bb4d1b4348b5aebffb4e578fb0",
+    "trial-2/same-xid/capture/export.json": "d97a02b5f771e910b6506b16ba9e52f59083d948f3d1cb082d658c5d984bb230",
+    "trial-2/same-xid/oracle.json": "bf6455bda714cc4222f3f0a58ac594a16e015e6cd51e1fc1e107bab07302e820",
+    "trial-2/same-xid/result.json": "a00cfcdfeeb68c752dc9a673c0518a54f38adbc09790b04f01cf1babee50d61e",
+    "trial-2/fresh-xid/only-foreign-reply/export.json": "2ba49732d959d86e9b9a92603377605cfac4efda75ac52bb9fbb7a7def55f656",
+    "trial-2/fresh-xid/with-local-reply/export.json": "5e088142ba03a8738f0f193cde92c9560e494333bfb9cff11e1181c7af713c97",
+    "trial-2/fresh-xid/capture/export.json": "d53a9c0e51c51c7ef6b53d6e84584ce35da2c5e28ff17ecd1786312ae22397e5",
+    "trial-2/fresh-xid/oracle.json": "5e948e803fcbebebde3a4a98686737cfae0582f39e5c765f2277f7e9e3fa0ca2",
+    "trial-2/fresh-xid/result.json": "29493787f8b7bc2eec6d9ccc5ddc7b1a0953da7c5e02b342b8cea821f14e1630",
+    "trial-3/same-xid/only-foreign-reply/export.json": "7255148a94cc9ab6e0a290f6c9809a81b219f9c12fc010bfccddfb6b33a5a1fe",
+    "trial-3/same-xid/with-local-reply/export.json": "85b0443c48e06a511ad6c24fba6b9f907979ea8b47288ba027baf5fef235526d",
+    "trial-3/same-xid/capture/export.json": "1149f037deda3e5721083356f79c76f45254045cf1d7906d8541982be1fd3672",
+    "trial-3/same-xid/oracle.json": "95ca721399010b6c17e9e5d29c3268079547d577a3a02b6ac4960f98f27095aa",
+    "trial-3/same-xid/result.json": "418ce80cac9044636b83048c57b66071a18091f53b77fee49f007aabf6ec89fe",
+    "trial-3/fresh-xid/only-foreign-reply/export.json": "5e7657d12b14d2e0969b385b1433e0933154b158df1c633e67ca2b3f73ed2545",
+    "trial-3/fresh-xid/with-local-reply/export.json": "ccd513b2e221392d57b562f280e1f0b4e144d935636761cdcb01b890eb2e79bb",
+    "trial-3/fresh-xid/capture/export.json": "57210484a8004d92c02dc591c26f55fb219ee86749d639d7c0e4eba59cd1d6d8",
+    "trial-3/fresh-xid/oracle.json": "e6f8e8842e42708db8995ba77cd83f0644a139a05e5463fc1196eaf025bd2626",
+    "trial-3/fresh-xid/result.json": "29493787f8b7bc2eec6d9ccc5ddc7b1a0953da7c5e02b342b8cea821f14e1630",
+    "live-control/only-foreign-reply/export.json": "ff8be9db1362a6cc74bc982493e43d77198ee3cba00e70b0eb2e627061b2b7b5",
+    "live-control/with-local-reply/export.json": "4def4125e55c2393c32f270c7dc626e3ede5345ec855617c17a037587623d3fc",
+    "live-control/capture/export.json": "a69d561e68841eb6d11340e1cf0e07615d5ca479a4f3dae0ab2d09129ee7838b",
+    "live-control/oracle.json": "3d3550b5d7ee4d6f2c2f5b745bb10e853371ba2c04d75f1fb601859e1d0d6ef6",
+    "live-control/result.json": "4f9d361ad6f223af9f845a90fae290ebe3e497fda326399e355a045891d8107e",
+    "src/tests/production_capture_linux_tdd/boundaries.rs": "b717df45ec443e80992b688e51d25dc8e43a6b26943b89fb6aa66d9bdfe7b390",
+    "src/tests/production_capture_linux_tdd/network.rs": "e38580862c9338b5d3d3c433b80199878e272a45742863101ab90476b2f19962",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6.rs": "fc082c3991597089908ac6cef625bce12dc7d02282d14aed4df20f667e79ef6b",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_fanout.rs": "b9f0bd6c6054fa8fb5dc5d8ac4d8d16541a4f686d34394e3071030f230ee0779",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_handoff.rs": "d11dbec3400a5cd34585b66509258d1219856b6f6c3af64a2234bdad567a16c2",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_held.rs": "527d2a3038e8d476b678725ab35c376f925141bb230aaaa4f950dcde7a0cf7af",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_held_sockets.rs": "b31046bd9ac331adb394e2520beadaad4105e51b40afa1b21c860d2043581ac4",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_held_reverse.rs": "b874b2270a8aa4806ad90b09f5d52f6c3dda53ef3f7af9fab6cceab92601efc4",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_return.rs": "5d19c49a41244eb1fec235206f0be13a8384ca9c2669252a20b1037d5bbd222f",
+    "target/lean/gewyvern": "b9b3b37fdf3455447620fd33a9f4b7e5654194e52aa7ae84bde1e09976bbbc02",
+    "target/lean/deps/production_capture_linux_tdd-ece67fdeaf416555": "4e45d893926241bdbd2526c11fb497214d46618260762c874bd53522e558078c"
+  }
+}

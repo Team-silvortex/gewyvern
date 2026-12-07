@@ -127,6 +127,7 @@ fn udp_payload_fact(id: u64, cookie: u64, dir: PacketDir, flags_hi: u8, rcode: u
         fragment_id: "udp_packet_meta_fragment".into(),
         kind: FactKind::PacketMeta(PacketMetaFact {
             udp_offload: None,
+            dhcpv6_endpoint: None,
             netns: 1,
             sk_cookie: Some(cookie),
             dir,

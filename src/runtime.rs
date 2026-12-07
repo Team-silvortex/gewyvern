@@ -455,7 +455,9 @@ impl RuntimeSession {
     fn export_analysis(&self, context: Option<&RuntimeExportContext>) -> ExportAnalysis {
         let flows = build_flow_snapshots(&self.facts);
         let fact_index = FactIndex::new(&self.facts);
-        let program_flows = build_program_flows_indexed(&self.program_model, &flows, &fact_index);
+        let mut program_flows =
+            build_program_flows_indexed(&self.program_model, &flows, &fact_index);
+        crate::export::mark_uncertain_renew_replies(&mut program_flows, &self.facts);
         let reasons = build_reason_chains_indexed(&self.reason_profile, &flows, &fact_index);
         let program_findings = build_program_findings(
             &self.program_model,

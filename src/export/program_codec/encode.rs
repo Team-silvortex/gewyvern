@@ -165,6 +165,9 @@ fn program_stage_json(stage: &ProgramStage) -> JsonValue {
         ("at".into(), JsonValue::Number(stage.at.0 as i64)),
         ("kind".into(), JsonValue::String(stage.kind.id().into())),
     ]);
+    if stage.reply_attribution_uncertain {
+        object.insert("reply_attribution_uncertain".into(), JsonValue::Bool(true));
+    }
     object.insert(
         "phase".into(),
         stage

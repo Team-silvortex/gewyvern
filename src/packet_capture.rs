@@ -133,6 +133,7 @@ impl CapturedUdpDatagram<'_> {
             fragment_id: "udp_packet_meta_fragment".into(),
             kind: FactKind::PacketMeta(PacketMetaFact {
                 udp_offload: None,
+                dhcpv6_endpoint: None,
                 netns: observation.netns,
                 sk_cookie: Some(observation.socket_cookie),
                 dir: observation.direction,

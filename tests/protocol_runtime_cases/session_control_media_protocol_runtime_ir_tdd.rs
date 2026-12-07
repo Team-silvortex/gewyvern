@@ -436,6 +436,7 @@ fn udp_packet_fact_with_payload_bytes(
         fragment_id: "udp_packet_meta_fragment".into(),
         kind: FactKind::PacketMeta(PacketMetaFact {
             udp_offload: None,
+            dhcpv6_endpoint: None,
             netns: 1,
             sk_cookie: Some(cookie),
             dir,

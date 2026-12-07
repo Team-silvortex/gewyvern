@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "campaign": "dhcpv6_renew_reopen_after_settlement",
+  "date": "2026-12-07",
+  "kernel": "Linux 7.0.0-44-generic x86_64",
+  "peer": "dnsmasq 2.92",
+  "raw_campaign": "dhcpv6-settled-9S9BJseG",
+  "release_artifact": false,
+  "source_base_revision": "19ec05ec6009459d22f4d39d7578843156151661",
+  "test": "network::dhcpv6::handoff::held::sockets::production_cli_dhcpv6_reopen_after_settled_renew",
+  "repetitions": 3,
+  "checks": [
+    "The client verified B's first Reply on the old socket before dropping it. The test confirmed no UDP/546 binding remained before permitting rebind.",
+    "The new socket bound the identical IPv6 address, scope and port with a distinct nonzero socket cookie. The two Renew datagrams were byte-identical, including XID 0xb72605.",
+    "All three CLI observers reconciled without loss in each run. Packet facts and program stages were checked against an independent ordered client send/receive trace.",
+    "B received two requests and sent two Replies; A received two multicast requests and sent nothing."
+  ],
+  "views": {
+    "capture": {
+      "wire": [
+        "old:Renew",
+        "old:Reply",
+        "new:Renew",
+        "new:Reply"
+      ],
+      "endpoint_tags": 1,
+      "socket_cookies": 2,
+      "operation_kinds": [
+        "dhcpv6_renew"
+      ],
+      "uncertain_replies": 0
+    },
+    "new-send-only": {
+      "wire": [
+        "new:Renew"
+      ],
+      "new_reply_held_at_b": true,
+      "operation_kinds": []
+    },
+    "new-pair-only": {
+      "wire": [
+        "new:Renew",
+        "new:Reply"
+      ],
+      "operation_kinds": [
+        "dhcpv6_renew"
+      ],
+      "uncertain_replies": 0
+    }
+  },
+  "controls": {
+    "same_xid_unresolved": "Rechecked on this build: both Replies deliver to the new cookie and are marked uncertain in the full export; neither qualifies Renew IR.",
+    "fresh_xid_unresolved": "Rechecked on this build: old Reply alone does not qualify the new Renew; the genuine new Reply does."
+  },
+  "limits": "This is observed packet attribution, not proof of lease extension. The full export indexes operation kinds, not transaction counts.",
+  "sha256": {
+    "target/lean/gewyvern": "73ead2666c3d46d5036aa577c8bee606774de1f5531ae3b6366a2147eb5efead",
+    "target/lean/deps/production_capture_linux_tdd-ece67fdeaf416555": "c6ba461f17dafbc2458b8061aa51c1176b14df1872c6a145bfc15a74c42b000b",
+    "pass-1/capture/export.json": "69ce97e0e3e582cd0a4ec32bd3be00bc41b4dad3acb78aade765343be0de7891",
+    "pass-2/capture/export.json": "1d967354cfd1ed3e1493bac44c15ac32011482d760c37cfa7d660e18ccc6be0f",
+    "pass-3/capture/export.json": "c2553af4eb052c350b8c158d90a521147ea9dd1f41b9343f0f2fcae74cd7e41a",
+    "pass-1/new-send-only/export.json": "5fff99d97546798f1e31ffd5d52164bc0ae8b04e660c41b8f43e04aa0e8fc2b2",
+    "pass-2/new-send-only/export.json": "a2bd304cb5d5d4d81036e47a22abb31cf655aee5a84e59a324c97bb1aa43c762",
+    "pass-3/new-send-only/export.json": "7d7ebc08cbf373e19da5ae9fbe39509c3fbd54d27dd3c69ee838b677c97f24bc",
+    "pass-1/new-pair-only/export.json": "7a4a5aa5182e66430c2fad709bd0ea759ca6615c88aef62fca338c1acc8139d9",
+    "pass-2/new-pair-only/export.json": "5eaa904ec967d3ec059087d4c751f252e84ffa714dcc6cd14d143f35c2e200fe",
+    "pass-3/new-pair-only/export.json": "65b3c9f9c78c69a9f63f70ac1e513327c85a6021079815e4a7c97a8ba356ed11",
+    "pass-1/oracle.json": "0f313f93434723260e3ec76bc3e5e2e35f3e2629a3e95efaf61661f4f46b91d4",
+    "pass-2/oracle.json": "b25bbfd7d58dd8c91bca881b57af9b7638017f54b380c8c2dc6889e568eeae7c",
+    "pass-3/oracle.json": "d1fab2b57e54b79693948432c50f795e84abca2bb8c3ed13d6ceb405d9c1da79",
+    "pass-1/result.json": "70a55196673c0481b979cc0ee8f2eca388e6758aebb96254da51f132148cf8b3",
+    "pass-2/result.json": "70a55196673c0481b979cc0ee8f2eca388e6758aebb96254da51f132148cf8b3",
+    "pass-3/result.json": "70a55196673c0481b979cc0ee8f2eca388e6758aebb96254da51f132148cf8b3",
+    "control/fresh-xid/capture/export.json": "8ff6df760fdc6919ce99077242489e09b219b31ef702d742b41331e0bb94ee95",
+    "control/same-xid/capture/export.json": "1558d8ec2f39a7bf330415c1b5e07dc0b4234c63c19125518123c1031526165a",
+    "control/fresh-xid/only-foreign-reply/export.json": "247fa651258dc25bfe3d8014197b4bbe162a08ea0aeb6803211eec7cbe13eedf",
+    "control/same-xid/only-foreign-reply/export.json": "aa2d88591190e29dd36bac9c2881df80bcd617292d57f2de8a629bde3b20fd46",
+    "control/fresh-xid/with-local-reply/export.json": "dad7ff7be70fe278a07491b159ca2730549c90c28cf188c90c9f3685447d5914",
+    "control/same-xid/with-local-reply/export.json": "e8b4828134d1816199b471e3407144a7c66c9413b5373b0192429c3717aad70c"
+  }
+}

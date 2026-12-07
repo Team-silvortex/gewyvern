@@ -294,6 +294,15 @@ pub(crate) fn fact_json(fact: &FactEnvelope) -> JsonValue {
     };
 
     if let FactKind::PacketMeta(packet) = &fact.kind
+        && let Some(endpoint) = packet.dhcpv6_endpoint
+        && let JsonValue::Object(object) = &mut kind
+    {
+        object.insert(
+            "dhcpv6_endpoint".into(),
+            JsonValue::String(format!("{endpoint:016x}")),
+        );
+    }
+    if let FactKind::PacketMeta(packet) = &fact.kind
         && let Some(segment) = packet.udp_offload
         && let JsonValue::Object(object) = &mut kind
     {

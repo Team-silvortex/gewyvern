@@ -314,6 +314,14 @@ pub(super) fn collector_command(
 }
 
 pub(super) fn check_packets(bundle: &ExportBundle, expected: &[Packet]) {
+    compare_packets(bundle, expected, false);
+}
+
+pub(super) fn check_ordered_packets(bundle: &ExportBundle, expected: &[Packet]) {
+    compare_packets(bundle, expected, true);
+}
+
+fn compare_packets(bundle: &ExportBundle, expected: &[Packet], ordered: bool) {
     assert_eq!(bundle.ingest_trust_mode, "unverified-local");
     assert!(bundle.flows.iter().all(|f| f.process.is_none()));
     assert!(bundle.program_flows.iter().all(|f| f.process.is_none()));
@@ -364,6 +372,10 @@ pub(super) fn check_packets(bundle: &ExportBundle, expected: &[Packet]) {
         });
     }
     assert_eq!(namespaces.len(), 1);
+    if ordered {
+        assert_eq!(actual, expected, "ordered capture differs from socket I/O");
+        return;
+    }
     let mut expected = expected.to_vec();
     actual.sort();
     expected.sort();

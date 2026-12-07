@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "raw_campaign": "dhcpv6-attribution-2kh2TjD4",
+  "release_artifact": false,
+  "campaign": "dhcpv6_renew_reply_attribution",
+  "date": "2026-12-07",
+  "kernel": "Linux 7.0.0-44-generic x86_64",
+  "peer": "dnsmasq 2.92",
+  "cli": "gewyvern --protocol dhcpv6 --entry renew",
+  "binary_sha256": "19ffb06fb42bed9a104b72301271c01951e8d1da47a853a5ff5c2c27fea3b0d6",
+  "repetitions_per_case": 2,
+  "qualification": "Three private namespaces, independent real client send/receive oracle, server B UDP egress plug with two queue epochs, distinct nonzero cookies. Every capture reconciled with no loss. Endpoint tags compared only within the same export.",
+  "views": {
+    "only-foreign-reply": "Both sends plus first Reply; second Reply still held.",
+    "capture": "Both sends and both Replies in order.",
+    "with-local-reply": "Independent late observer: second send and both Replies, no first send."
+  },
+  "outcomes": [
+    {
+      "scenario": "reopen same XID",
+      "delivery_cookies": "new/new",
+      "first_renew_ir": false,
+      "first_uncertain_replies": 1,
+      "full_renew_ir": false,
+      "full_uncertain_replies": 2,
+      "late_renew_ir": true,
+      "late_uncertain_replies": 0
+    },
+    {
+      "scenario": "reopen fresh XID",
+      "delivery_cookies": "new/new",
+      "first_renew_ir": false,
+      "first_uncertain_replies": 0,
+      "full_renew_ir": true,
+      "full_uncertain_replies": 0,
+      "late_renew_ir": true,
+      "late_uncertain_replies": 0
+    },
+    {
+      "scenario": "two live distinct endpoints same XID",
+      "delivery_cookies": "old/new",
+      "first_renew_ir": true,
+      "first_uncertain_replies": 0,
+      "full_renew_ir": true,
+      "full_uncertain_replies": 0,
+      "late_renew_ir": true,
+      "late_uncertain_replies": 0
+    }
+  ],
+  "limitations": "The late observer cannot establish the overlap. A Renew IR label is an observed operation kind, not a per-request completion count or proof of lease extension.",
+  "export_sha256": {
+    "concurrent-1/capture/export.json": "34927992f780e2680ea29eb5d1f2f792b7b0b8cfcd1880976f47c7fb2ffa7f34",
+    "concurrent-1/only-foreign-reply/export.json": "da276861aa22cee93b2b6439dfb614fe2c7e89afdb51f1379dc3dff871f2b918",
+    "concurrent-1/with-local-reply/export.json": "6736f2f01ef0f9e5b80fc342fd6dbc7cd52ce078c8e2aa63a75a2522f6ccbe0c",
+    "concurrent-2/capture/export.json": "af8a4d9adb9ccb0d878453b41bacb918e8404039f8e2496deeaa518ec9a010a9",
+    "concurrent-2/only-foreign-reply/export.json": "36c1812618ab3b2b026f797537ab0961a698b0079458a7640642a90e2f12480b",
+    "concurrent-2/with-local-reply/export.json": "ea9a2931534fb9c1ed4e3d8fec61d92c7c0d627226938b2aea91e29587fe8f65",
+    "reopen-1/fresh-xid/capture/export.json": "6725ed8f040655169cabf2c675a3cb2635181da259bf7f3e6fafab7755dadae1",
+    "reopen-1/fresh-xid/only-foreign-reply/export.json": "bd5fe947266c67ddfd4b4dae881605fde26615e698ba6e089099c5f6dff6eed9",
+    "reopen-1/fresh-xid/with-local-reply/export.json": "5f9aebf841ed39e28c301a50a382a68af0f428d9a84d6c2747d2c2f03437aa93",
+    "reopen-1/same-xid/capture/export.json": "ed0caaef6dd893f31252c1587cc3745171d9cc78ea6abb51b54b65675aaebc16",
+    "reopen-1/same-xid/only-foreign-reply/export.json": "26284d908ce8c4924c30f4dac826ad5b907b2acdb6e6ff17f13649052a9965a4",
+    "reopen-1/same-xid/with-local-reply/export.json": "e3063f06e477d6a3c76cf802d156dca006f15149e5c62155374899d79233bdc1",
+    "reopen-2/fresh-xid/capture/export.json": "c5c28f88dbafb419a158c17156db69a0dd619c8b4465d18e98327646748fdb5d",
+    "reopen-2/fresh-xid/only-foreign-reply/export.json": "22bc20649de345b9910d0ecd7b128fb2d5b28a6605d4fd6a455445ca23215e90",
+    "reopen-2/fresh-xid/with-local-reply/export.json": "0e7eec1164309c9bbed21092d574fbb32d7e8ab5d6cd4920001eedbd34537ec2",
+    "reopen-2/same-xid/capture/export.json": "21fc8ecebbbe78470401c1e1d9ffb93fd4304aaeacf991f809bf7c0507d8883c",
+    "reopen-2/same-xid/only-foreign-reply/export.json": "277268daad52f98f2cca29a3b3a3689e0f991f674ba3a619404d34eb0a0a4488",
+    "reopen-2/same-xid/with-local-reply/export.json": "3ea508e020422c92d13d498a2222a649415f1a6e3d9bf7e0058068013e0def67"
+  }
+}

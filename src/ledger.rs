@@ -173,6 +173,8 @@ pub struct TcpStateFact {
 pub struct PacketMetaFact {
     /// Present only for an explicitly normalized aggregate observation.
     pub udp_offload: Option<UdpOffloadSegment>,
+    /// Capture-local opaque client address/scope tag for direct DHCPv6 on 546/547.
+    pub dhcpv6_endpoint: Option<u64>,
     pub netns: u32,
     pub sk_cookie: Option<u64>,
     pub dir: PacketDir,

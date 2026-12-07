@@ -135,6 +135,7 @@ pub fn packet_fact_with_dir_and_payload_and_byte1(
         fragment_id: "tcp_packet_meta_fragment".into(),
         kind: FactKind::PacketMeta(PacketMetaFact {
             udp_offload: None,
+            dhcpv6_endpoint: None,
             netns: 1,
             sk_cookie: Some(cookie),
             dir,
@@ -182,6 +183,7 @@ pub fn packet_fact_with_dir_and_payload_and_byte10(
         fragment_id: "tcp_packet_meta_fragment".into(),
         kind: FactKind::PacketMeta(PacketMetaFact {
             udp_offload: None,
+            dhcpv6_endpoint: None,
             netns: 1,
             sk_cookie: Some(cookie),
             dir,
@@ -229,6 +231,7 @@ pub fn packet_fact_with_dir_and_payload_and_byte4(
         fragment_id: "tcp_packet_meta_fragment".into(),
         kind: FactKind::PacketMeta(PacketMetaFact {
             udp_offload: None,
+            dhcpv6_endpoint: None,
             netns: 1,
             sk_cookie: Some(cookie),
             dir,
@@ -277,6 +280,7 @@ pub fn packet_fact_with_dir_and_payload_and_bytes4_and5(
         fragment_id: "tcp_packet_meta_fragment".into(),
         kind: FactKind::PacketMeta(PacketMetaFact {
             udp_offload: None,
+            dhcpv6_endpoint: None,
             netns: 1,
             sk_cookie: Some(cookie),
             dir,
@@ -326,6 +330,7 @@ pub fn packet_fact_with_dir_and_payload_and_bytes4_5_and9(
         fragment_id: "tcp_packet_meta_fragment".into(),
         kind: FactKind::PacketMeta(PacketMetaFact {
             udp_offload: None,
+            dhcpv6_endpoint: None,
             netns: 1,
             sk_cookie: Some(cookie),
             dir,
@@ -379,6 +384,7 @@ pub fn packet_fact_with_dir_and_payload_bytes(
         fragment_id: "tcp_packet_meta_fragment".into(),
         kind: FactKind::PacketMeta(PacketMetaFact {
             udp_offload: None,
+            dhcpv6_endpoint: None,
             netns: 1,
             sk_cookie: Some(cookie),
             dir,

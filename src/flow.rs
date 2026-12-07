@@ -89,6 +89,8 @@ pub enum ProgramOperation {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProgramStage {
+    /// A reply was delivered, but more than one observed request can explain it.
+    pub reply_attribution_uncertain: bool,
     pub at: FactId,
     pub kind: ProgramStageKind,
     pub phase: Option<String>,
@@ -101,6 +103,7 @@ impl ProgramStage {
     pub fn from_signal(at: FactId, kind: ProgramStageKind, phase: Option<String>) -> Self {
         let phase_kind = kind.phase_kind(phase.as_deref()).map(str::to_string);
         Self {
+            reply_attribution_uncertain: false,
             at,
             kind,
             phase,

@@ -241,6 +241,7 @@ pub(super) fn reconstruct_with_prefix(
                 fragment_id: "tcp_packet_meta_fragment".into(),
                 kind: FactKind::PacketMeta(PacketMetaFact {
                     udp_offload: None,
+                    dhcpv6_endpoint: None,
                     netns: state.netns,
                     sk_cookie: Some(packet.cookie),
                     dir: PacketDir::Ingress,

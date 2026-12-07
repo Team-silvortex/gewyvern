@@ -7,6 +7,7 @@ use crate::protocol_profiles::{
 use std::collections::{BTreeMap, BTreeSet};
 
 mod dhcpv6;
+pub(crate) use dhcpv6::mark_uncertain_renew_replies;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProtocolIr {

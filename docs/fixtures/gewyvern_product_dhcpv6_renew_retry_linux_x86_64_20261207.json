@@ -1,0 +1,231 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "host": "7.0.0-44-generic x86_64",
+  "peer": "dnsmasq 2.92",
+  "source_base_revision": "19ec05ec6009459d22f4d39d7578843156151661",
+  "release_artifact": false,
+  "raw_campaign": "dhcpv6-retry-5VPPa6UV",
+  "test": "network::dhcpv6::handoff::held::production_cli_dhcpv6_retry_before_renew_reply",
+  "scope": "Three isolated Linux trials on one host. Three production CLI renew observers attached to separate nested cgroups observe the same client socket, not three reconstructed or sliced exports. A and B each have their own binding after handoff.",
+  "wire": [
+    "Rebind X",
+    "B Reply X",
+    "Renew Y to B",
+    "A Reply X",
+    "Renew retry Y to B",
+    "B Reply Y (first)",
+    "B Reply Y (second)"
+  ],
+  "xids": {
+    "X": "b72606",
+    "Y": "b72605"
+  },
+  "gates": "Two real B replies held in separate queue epochs. Before-release observer stops with both queued, after-first-reply observer stops with one still queued, and full observer stops after the second arrives. All checkpoints require zero queue drops, loss-free reconciled counters, exact client packet multisets and distinct per-packet fact IDs and stages.",
+  "interpretation": "Two send attempts for the same test-client Renew, not two independent transactions. Only Elapsed Time changes on retransmission. Generic receive_reply also includes the responses to Rebind; only XID Y qualifies Renew. Operation-kind IR is not a transaction counter. No client backoff, default retransmission timing or exclusive lease ownership is qualified.",
+  "peer_observations": [
+    {
+      "trial": "retry-1/result.json",
+      "elapsed": [
+        0,
+        62
+      ],
+      "peers": {
+        "A": {
+          "received": 3,
+          "sent": 1
+        },
+        "B": {
+          "received": 3,
+          "sent": 3
+        }
+      }
+    },
+    {
+      "trial": "retry-2/result.json",
+      "elapsed": [
+        0,
+        65
+      ],
+      "peers": {
+        "A": {
+          "received": 3,
+          "sent": 1
+        },
+        "B": {
+          "received": 3,
+          "sent": 3
+        }
+      }
+    },
+    {
+      "trial": "retry-3/result.json",
+      "elapsed": [
+        0,
+        65
+      ],
+      "peers": {
+        "A": {
+          "received": 3,
+          "sent": 1
+        },
+        "B": {
+          "received": 3,
+          "sent": 3
+        }
+      }
+    }
+  ],
+  "exports": [
+    {
+      "file": "retry-1/before-release/export.json",
+      "facts": 5,
+      "phases": [
+        "receive_reply",
+        "send_renew",
+        "receive_reply",
+        "send_renew"
+      ],
+      "ops": []
+    },
+    {
+      "file": "retry-1/after-first-reply/export.json",
+      "facts": 6,
+      "phases": [
+        "receive_reply",
+        "send_renew",
+        "receive_reply",
+        "send_renew",
+        "receive_reply"
+      ],
+      "ops": [
+        "dhcpv6_renew"
+      ]
+    },
+    {
+      "file": "retry-1/capture/export.json",
+      "facts": 7,
+      "phases": [
+        "receive_reply",
+        "send_renew",
+        "receive_reply",
+        "send_renew",
+        "receive_reply",
+        "receive_reply"
+      ],
+      "ops": [
+        "dhcpv6_renew"
+      ]
+    },
+    {
+      "file": "retry-2/before-release/export.json",
+      "facts": 5,
+      "phases": [
+        "receive_reply",
+        "send_renew",
+        "receive_reply",
+        "send_renew"
+      ],
+      "ops": []
+    },
+    {
+      "file": "retry-2/after-first-reply/export.json",
+      "facts": 6,
+      "phases": [
+        "receive_reply",
+        "send_renew",
+        "receive_reply",
+        "send_renew",
+        "receive_reply"
+      ],
+      "ops": [
+        "dhcpv6_renew"
+      ]
+    },
+    {
+      "file": "retry-2/capture/export.json",
+      "facts": 7,
+      "phases": [
+        "receive_reply",
+        "send_renew",
+        "receive_reply",
+        "send_renew",
+        "receive_reply",
+        "receive_reply"
+      ],
+      "ops": [
+        "dhcpv6_renew"
+      ]
+    },
+    {
+      "file": "retry-3/before-release/export.json",
+      "facts": 5,
+      "phases": [
+        "receive_reply",
+        "send_renew",
+        "receive_reply",
+        "send_renew"
+      ],
+      "ops": []
+    },
+    {
+      "file": "retry-3/after-first-reply/export.json",
+      "facts": 6,
+      "phases": [
+        "receive_reply",
+        "send_renew",
+        "receive_reply",
+        "send_renew",
+        "receive_reply"
+      ],
+      "ops": [
+        "dhcpv6_renew"
+      ]
+    },
+    {
+      "file": "retry-3/capture/export.json",
+      "facts": 7,
+      "phases": [
+        "receive_reply",
+        "send_renew",
+        "receive_reply",
+        "send_renew",
+        "receive_reply",
+        "receive_reply"
+      ],
+      "ops": [
+        "dhcpv6_renew"
+      ]
+    }
+  ],
+  "sha256": {
+    "retry-1/before-release/export.json": "9fe050772e848c728d7ec100b4c3b9fac60dc4ec4c13f7dcaa76b77d43494e23",
+    "retry-1/after-first-reply/export.json": "91d9230ae189641b6075af5b36ce58076355f89c00c5b977ccba4e2606bef33b",
+    "retry-1/capture/export.json": "538f56ad91e81aef36ccaa3a7410b43575cbdea0706066cff9988a9135bd23c5",
+    "retry-1/result.json": "d2e6627954215ade9a1d6dcc09091a3933f0f174591ef057f21352c7065b4910",
+    "retry-1/prefix-oracle.json": "502ac48668849c18ef93b24141c1ee9aedaf38c02e16cfa809c3ac3035298ecd",
+    "retry-1/single-reply-oracle.json": "3dba9d4528ec4c4fbf9c04db8236944a5e0b3a0846576edf23e113b83f8e8a74",
+    "retry-1/oracle.json": "ee4ce5bb369918ad737c7506a3204742fd964d9931ff6c06764fb5c6dd3486d5",
+    "retry-2/before-release/export.json": "cef155372ca5998c9b46bbae8148c0e728831e3c3c2610b0f4449218e3cf59f7",
+    "retry-2/after-first-reply/export.json": "091840c1091ed3e1e86c5f99f676cdf29db3024b9c45907d5cabe7faf4d60e57",
+    "retry-2/capture/export.json": "c5fb1fb93bf133bb8f4ba37c22f658215a2599eb78b2f113ef76b9a47a264e8a",
+    "retry-2/result.json": "9b125ae17894247a118999b77617a88d659fc5ce562446ce668a4b2e351a7dbe",
+    "retry-2/prefix-oracle.json": "829d30a0e34fb2a95db61257731b8937b7863394ea09b836d90bc5285f94800a",
+    "retry-2/single-reply-oracle.json": "5533c6c7f9204a0c89b387358af8ee8cf80506d11de53641c8cad89984382bb3",
+    "retry-2/oracle.json": "274ad274f58e86d910da6e6dc6dc852b325395ca7db819909924eba344262e6a",
+    "retry-3/before-release/export.json": "390e9000f9628de50494c11d11b85b7e5a5092d0ebb1306cbb0ebf8c27dcfe1f",
+    "retry-3/after-first-reply/export.json": "5f9c8c4aff7ae5a90ea01ad8025fc944de5839a3da8505e0e16c8b1ccb8ac8f2",
+    "retry-3/capture/export.json": "e2a1bbb726457c06d730cf973d5df467a894c5a251c93ef5a0152d67cf395d04",
+    "retry-3/result.json": "9b125ae17894247a118999b77617a88d659fc5ce562446ce668a4b2e351a7dbe",
+    "retry-3/prefix-oracle.json": "959d4ee938d7d1b2d49f7a80c72f5b23c3de711e1835a5466ef7a180f2efcf19",
+    "retry-3/single-reply-oracle.json": "c59890bf67783eaa210287a3f5d8459a29c54c361ee855ae5b879e8fff927f08",
+    "retry-3/oracle.json": "46dce56feeed6cb1eb77fa5e30e10a7ec799371b998207dfc7d4e7173263a5e0",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6.rs": "d6b4a24229fbca08b74d5df2254970d423d2f34ea63d0e9b216d3245fe2f0b51",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_held.rs": "2376ecea389e7a8d10731e735a8e55e18b52062df328c909b714dd594ac7cf14",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_fanout.rs": "49aa57e28cd0676f4cf075e85420b0bed8d10600c5d5622baeb5137cbab9db02",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_return.rs": "21077b2059145a2a035e69e5eb8670e8c85627f409a81edbd516c497cd79022a",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_handoff.rs": "19bb8f6774bb0152ee9094483cd59cefd7aaaf09064bf6e0c8a0c67949c77db5",
+    "target/lean/gewyvern": "fc6b9fd2d0b314f04d87c94f25960f5a289496d3123d43477a3fca61304f7608",
+    "target/lean/deps/production_capture_linux_tdd-ece67fdeaf416555": "8615ef7be195683d2dc233bf8bfea862a498f883ac77e0e78cc054f89f5ce835"
+  }
+}

@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "host": "7.0.0-44-generic x86_64",
+  "peer": "dnsmasq 2.92",
+  "source_base_revision": "19ec05ec6009459d22f4d39d7578843156151661",
+  "release_artifact": false,
+  "raw_campaign": "dhcpv6-followup-Lo0AOp1T",
+  "test": "network::dhcpv6::handoff::fanout::production_cli_dhcpv6_renew_after_two_replies",
+  "scope": "Four independent isolated Linux runs. Each uses one client socket, two servers and one formal CLI entry; capture begins after authoritative B adopts and A returns with its original lease. A test client chooses by server DUID, not by arrival order.",
+  "wire_types": [
+    6,
+    7,
+    7,
+    5,
+    7
+  ],
+  "xid_groups": [
+    "rebind",
+    "rebind",
+    "rebind",
+    "renew",
+    "renew"
+  ],
+  "cases": [
+    {
+      "selected": "A",
+      "operation": "dhcpv6_rebind",
+      "cli_phases": [
+        "send_rebind",
+        "receive_reply",
+        "receive_reply",
+        "receive_reply"
+      ],
+      "rebind_reply_order": [
+        "B",
+        "A"
+      ],
+      "rebind_expiry_delta_seconds": {
+        "A": 3,
+        "B": 1
+      },
+      "renew_reply_peer": "A",
+      "renew_expiry_delta_seconds": {
+        "A": 2,
+        "B": 0
+      },
+      "udp6": {
+        "A": {
+          "received": 2,
+          "sent": 2
+        },
+        "B": {
+          "received": 2,
+          "sent": 1
+        }
+      },
+      "matched": 5,
+      "loss_free": true,
+      "cleaned": true
+    },
+    {
+      "selected": "A",
+      "operation": "dhcpv6_renew",
+      "cli_phases": [
+        "receive_reply",
+        "receive_reply",
+        "send_renew",
+        "receive_reply"
+      ],
+      "rebind_reply_order": [
+        "B",
+        "A"
+      ],
+      "rebind_expiry_delta_seconds": {
+        "A": 3,
+        "B": 2
+      },
+      "renew_reply_peer": "A",
+      "renew_expiry_delta_seconds": {
+        "A": 2,
+        "B": 0
+      },
+      "udp6": {
+        "A": {
+          "received": 2,
+          "sent": 2
+        },
+        "B": {
+          "received": 2,
+          "sent": 1
+        }
+      },
+      "matched": 5,
+      "loss_free": true,
+      "cleaned": true
+    },
+    {
+      "selected": "B",
+      "operation": "dhcpv6_rebind",
+      "cli_phases": [
+        "send_rebind",
+        "receive_reply",
+        "receive_reply",
+        "receive_reply"
+      ],
+      "rebind_reply_order": [
+        "B",
+        "A"
+      ],
+      "rebind_expiry_delta_seconds": {
+        "A": 2,
+        "B": 1
+      },
+      "renew_reply_peer": "B",
+      "renew_expiry_delta_seconds": {
+        "A": 0,
+        "B": 2
+      },
+      "udp6": {
+        "A": {
+          "received": 2,
+          "sent": 1
+        },
+        "B": {
+          "received": 2,
+          "sent": 2
+        }
+      },
+      "matched": 5,
+      "loss_free": true,
+      "cleaned": true
+    },
+    {
+      "selected": "B",
+      "operation": "dhcpv6_renew",
+      "cli_phases": [
+        "receive_reply",
+        "receive_reply",
+        "send_renew",
+        "receive_reply"
+      ],
+      "rebind_reply_order": [
+        "B",
+        "A"
+      ],
+      "rebind_expiry_delta_seconds": {
+        "A": 3,
+        "B": 2
+      },
+      "renew_reply_peer": "B",
+      "renew_expiry_delta_seconds": {
+        "A": 0,
+        "B": 2
+      },
+      "udp6": {
+        "A": {
+          "received": 2,
+          "sent": 1
+        },
+        "B": {
+          "received": 2,
+          "sent": 2
+        }
+      },
+      "matched": 5,
+      "loss_free": true,
+      "cleaned": true
+    }
+  ],
+  "limits": "The raw phase receive_reply is generic. XIDs distinguish the two exchanges on this socket; only the private peer/source/DUID and lease snapshots prove which peer renewed. Does not establish exclusive ownership, default client preference, physical redundancy or zero late packets outside the 600 ms observation windows.",
+  "sha256": {
+    "matrix/select-a-rebind/result.json": "68a650859ac72e7eb610eee778f1b1b872ba07d7df2ef57c0b41154e9dd72b88",
+    "matrix/select-a-renew/result.json": "31473e9d029ed5cb032fff90d8a0ab5e82f71a58f779275566b5d23bb5fda0a8",
+    "matrix/select-b-rebind/result.json": "af97903d2ba9eff96b722aa57ea934953422beac6a7e2435860cdce230642293",
+    "matrix/select-b-renew/result.json": "4886756456d23b0645eb2704cb8624243ba24793b6ac97e5637d2c9b9dcd0e79",
+    "matrix/select-a-rebind/oracle.json": "f94291afa9c8cae25401c0f11ecb9756073945f642cc584f0e783efc7ba3a64b",
+    "matrix/select-a-renew/oracle.json": "de390da418761834131a9e1f5e162bf93f947a8e7de70ece9dcabe8c0e2a2d79",
+    "matrix/select-b-rebind/oracle.json": "4bd3ff787233b3d5253101bf148f8b74eda6279c5dc98ddfd917cd1e35d1bafb",
+    "matrix/select-b-renew/oracle.json": "0686e60bb8bc0cd61117cf6cdff8513eb8557402b6ff99a41e02d6fe23d78ad2",
+    "target/lean/gewyvern": "d12b10ac6cc31e391d2de9d130c46ecdfb20542a0a6321fa42eda1ed914e8fa9",
+    "target/lean/deps/production_capture_linux_tdd-ece67fdeaf416555": "2a3a852234ef76f91fec165fbea96a356540c5b12f27e7f53b56a86c60692ede",
+    "matrix/select-a-rebind/capture/export.json": "0fa8b46a7a1abe3896287b393fcc349fbc0f96989b314d436a9ecd8d046e6d20",
+    "matrix/select-a-renew/capture/export.json": "18d1965d56eeab05a2a5a63e399446d0cabeb8e055b61d7b34817b0a38bbbd82",
+    "matrix/select-b-rebind/capture/export.json": "1c97f850ee2cde9e99c80dc6aa57ba693393731674394f2e4384e8120300d7ee",
+    "matrix/select-b-renew/capture/export.json": "832dd2323edd5ffbe48c4dec25150f86f562028f65d6cbe182a3fe440dea45d6"
+  }
+}

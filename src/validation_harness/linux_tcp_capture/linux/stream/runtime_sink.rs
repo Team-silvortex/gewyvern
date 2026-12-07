@@ -292,6 +292,7 @@ fn packet_fact(
         fragment_id: "tcp_packet_meta_fragment".into(),
         kind: FactKind::PacketMeta(PacketMetaFact {
             udp_offload: None,
+            dhcpv6_endpoint: None,
             netns,
             sk_cookie: Some(record.cookie),
             dir: PacketDir::Ingress,

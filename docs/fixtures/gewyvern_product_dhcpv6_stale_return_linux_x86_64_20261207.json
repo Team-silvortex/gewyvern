@@ -1,0 +1,215 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "host": "7.0.0-44-generic x86_64",
+  "source_base_revision": "19ec05ec6009459d22f4d39d7578843156151661",
+  "release_artifact": false,
+  "scope": "Source-built formal client-cgroup UDP collector, dnsmasq 2.92. One Linux host, separate client, A, B and bridge namespaces. Distinct server identities and private lease files, no replication, no host DHCP or installed address.",
+  "raw_campaign": "dhcpv6-return-JM9GCwfv",
+  "test": "network::dhcpv6::handoff::returning::production_cli_dhcpv6_stale_return",
+  "trials": 3,
+  "cases_per_trial": 2,
+  "datagrams_per_case": 8,
+  "wire_types": [
+    1,
+    2,
+    3,
+    7,
+    6,
+    7,
+    5,
+    7
+  ],
+  "cli_phases": [
+    "receive_reply",
+    "receive_reply",
+    "send_renew",
+    "receive_reply"
+  ],
+  "cli_operations": [
+    "dhcpv6_renew"
+  ],
+  "cases": [
+    {
+      "trial": 1,
+      "selected": "B",
+      "reply_source": "B",
+      "reply_server_id_peer": "B",
+      "a_older_by_seconds_before_renew": 1,
+      "a_expiry_delta_seconds": 0,
+      "b_expiry_delta_seconds": 1,
+      "udp6_delta": {
+        "A": {
+          "received": 1,
+          "sent": 0
+        },
+        "B": {
+          "received": 1,
+          "sent": 1
+        }
+      }
+    },
+    {
+      "trial": 1,
+      "selected": "A",
+      "reply_source": "A",
+      "reply_server_id_peer": "A",
+      "a_older_by_seconds_before_renew": 2,
+      "a_expiry_delta_seconds": 3,
+      "b_expiry_delta_seconds": 0,
+      "udp6_delta": {
+        "A": {
+          "received": 1,
+          "sent": 1
+        },
+        "B": {
+          "received": 1,
+          "sent": 0
+        }
+      }
+    },
+    {
+      "trial": 2,
+      "selected": "B",
+      "reply_source": "B",
+      "reply_server_id_peer": "B",
+      "a_older_by_seconds_before_renew": 1,
+      "a_expiry_delta_seconds": 0,
+      "b_expiry_delta_seconds": 2,
+      "udp6_delta": {
+        "A": {
+          "received": 1,
+          "sent": 0
+        },
+        "B": {
+          "received": 1,
+          "sent": 1
+        }
+      }
+    },
+    {
+      "trial": 2,
+      "selected": "A",
+      "reply_source": "A",
+      "reply_server_id_peer": "A",
+      "a_older_by_seconds_before_renew": 1,
+      "a_expiry_delta_seconds": 2,
+      "b_expiry_delta_seconds": 0,
+      "udp6_delta": {
+        "A": {
+          "received": 1,
+          "sent": 1
+        },
+        "B": {
+          "received": 1,
+          "sent": 0
+        }
+      }
+    },
+    {
+      "trial": 3,
+      "selected": "B",
+      "reply_source": "B",
+      "reply_server_id_peer": "B",
+      "a_older_by_seconds_before_renew": 2,
+      "a_expiry_delta_seconds": 0,
+      "b_expiry_delta_seconds": 1,
+      "udp6_delta": {
+        "A": {
+          "received": 1,
+          "sent": 0
+        },
+        "B": {
+          "received": 1,
+          "sent": 1
+        }
+      }
+    },
+    {
+      "trial": 3,
+      "selected": "A",
+      "reply_source": "A",
+      "reply_server_id_peer": "A",
+      "a_older_by_seconds_before_renew": 1,
+      "a_expiry_delta_seconds": 3,
+      "b_expiry_delta_seconds": 0,
+      "udp6_delta": {
+        "A": {
+          "received": 1,
+          "sent": 1
+        },
+        "B": {
+          "received": 1,
+          "sent": 0
+        }
+      }
+    }
+  ],
+  "checks": [
+    "A granted the address then stopped. After B adopted the same client DUID/IAID/address with a later expiry, A restarted from the same unmodified private lease file. Both original expiry values were checked after restart and both servers were listening before the final Renew.",
+    "The client multicast Renew on the original socket with the selected Server Identifier. It verified a single matching Reply by source IPv6 address, XID, both DUIDs, IAID, address and positive lifetimes. No additional datagram arrived in a 600 ms read window.",
+    "Over the isolated Renew window, both server namespaces received one UDPv6 datagram, and only the selected peer sent one. Snapshots and numeric expiry checks showed that only the selected peer's file changed. Seconds are changes in stored expiration timestamps, not granted lifetimes.",
+    "All eight captured datagrams matched the native socket oracle, counters reconciled without loss, and the CLI's send_renew and final receive_reply were attached to the last two facts. The exchange IR itself does not attribute the responder or assert lease ownership. Owned attachments, namespaces and cgroup were removed."
+  ],
+  "handoff_regression": {
+    "cases": 2,
+    "passed": true
+  },
+  "sha256": {
+    "target/lean/gewyvern": "2a942972aca10e30a63b02b736ed3e8b212d3baf58114e2d2e8051c27c86adde",
+    "target/lean/deps/production_capture_linux_tdd-ece67fdeaf416555": "8eff5cf7a0a729bd4046e18802e7a8dede342cbc977e7b25c148ad28ae670ee3",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6.rs": "5ba922b2eaf410a98765360fc2239de5083e6cc1503ee1dab2aaf78d685e9b95",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_handoff.rs": "446c1331e0c39a5b852e55a2f6f6142e671d10e372f7ccaab30985e4f00f1958",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_return.rs": "55a1077ca300f4ff6715e5dfe85c0ec9515879c148811ffe301d2cfb84ef7491",
+    "src/protocols/dhcpv6/renew/main.gewy": "0d8d18ae5305f1bc95ae0e65bf9619dd67346e27297b016802d7b4392260e9d7",
+    "/usr/sbin/dnsmasq": "e39a5fa229a8268a6ae5a9564028a6c6510e523197b654cf9a6f698f7c2c331b",
+    "verified-1/select-b/result.json": "d325c9e51ec979b362721a15745cc6b30b2c04722c6020fd7cfd54ced59cd945",
+    "verified-1/select-b/oracle.json": "a2ea587268241dbd4b679b402322cfddd6ba157ce07f77b2f2f837b558e9b61f",
+    "verified-1/select-b/A.stopped": "2481dd55c3c8387f2af04b74ef3fcfe63a692b42103b68305e57268136dd83b7",
+    "verified-1/select-b/A.before-renew": "2481dd55c3c8387f2af04b74ef3fcfe63a692b42103b68305e57268136dd83b7",
+    "verified-1/select-b/A.after-renew": "2481dd55c3c8387f2af04b74ef3fcfe63a692b42103b68305e57268136dd83b7",
+    "verified-1/select-b/B.before-renew": "d1ec17a8bb4e28ac0d2e9d94251e01d4bd51eabea272dc95fa6de30776d1b473",
+    "verified-1/select-b/B.after-renew": "8e626d76d5ec45824ab4adb4eb6aac68f0f9cd7ab46e649f29ec6f9673360a8d",
+    "verified-1/select-b/renew-source": "df7e70e5021544f4834bbee64a9e3789febc4be81470df629cad6ddb03320a5c",
+    "verified-1/select-a-control/result.json": "4c5a8f89b67106fabea34360ca915f6c786cca3550dbdc59dccd492827d40970",
+    "verified-1/select-a-control/oracle.json": "ee74c1430e8cf11e9352f696711354806060b7cd500bf15a17ad7637db7344ce",
+    "verified-1/select-a-control/A.stopped": "48d13c4f4413a911a70464383a30e9855f8a5289d7bc9b4d643e0792c58a2953",
+    "verified-1/select-a-control/A.before-renew": "48d13c4f4413a911a70464383a30e9855f8a5289d7bc9b4d643e0792c58a2953",
+    "verified-1/select-a-control/A.after-renew": "3158959c3a19639030bc4afce8fd3425c9593cd69503a147c23b3d2dc6da0dbe",
+    "verified-1/select-a-control/B.before-renew": "3c26bc2927b5b2e9fcc256b995523bcfe329f8e2c3e2d4957e21e231eaab5b20",
+    "verified-1/select-a-control/B.after-renew": "3c26bc2927b5b2e9fcc256b995523bcfe329f8e2c3e2d4957e21e231eaab5b20",
+    "verified-1/select-a-control/renew-source": "559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd",
+    "verified-2/select-b/result.json": "fcde255788f66a67bf785f00160d38869dd69de7321f3e883e24ecad1785982a",
+    "verified-2/select-b/oracle.json": "973c102621531a2404913f337af472ce98582770d34f5a1659d51f3bd346723b",
+    "verified-2/select-b/A.stopped": "0fb14b2c040f26e4f3b29b340dee28c099d2c224867c98769423d1b8073a0b0f",
+    "verified-2/select-b/A.before-renew": "0fb14b2c040f26e4f3b29b340dee28c099d2c224867c98769423d1b8073a0b0f",
+    "verified-2/select-b/A.after-renew": "0fb14b2c040f26e4f3b29b340dee28c099d2c224867c98769423d1b8073a0b0f",
+    "verified-2/select-b/B.before-renew": "29198a21020c87085277ae1bba331bf519da30e99ccb0977f0f85fe27801f407",
+    "verified-2/select-b/B.after-renew": "e153ccc6f5766e2f6263bc1443827e9b1a1c1602e128cf23bef5d9faec0ee7b4",
+    "verified-2/select-b/renew-source": "df7e70e5021544f4834bbee64a9e3789febc4be81470df629cad6ddb03320a5c",
+    "verified-2/select-a-control/result.json": "f38da8834af8102e880c2f8dfcb77e0245c1fec2d6b600f33b60bc666b2a5a26",
+    "verified-2/select-a-control/oracle.json": "0154dad93545a3b42d317677d8c51fb4329ff4960ebaf6d5c8f5ec3786204868",
+    "verified-2/select-a-control/A.stopped": "4cc0e9909411d1de1396ab9b17059a3ae7000c1d2f619f95d17eac8aa0d388df",
+    "verified-2/select-a-control/A.before-renew": "4cc0e9909411d1de1396ab9b17059a3ae7000c1d2f619f95d17eac8aa0d388df",
+    "verified-2/select-a-control/A.after-renew": "3fcc5dd21b889b0b9c2dfecf049570b0fc3ce6fbbe374a3ee9f0b34f720385ff",
+    "verified-2/select-a-control/B.before-renew": "15a04fc5fb65919770f5a5ec6d11d72a7e06e589408c0bfde429669c21f5ad28",
+    "verified-2/select-a-control/B.after-renew": "15a04fc5fb65919770f5a5ec6d11d72a7e06e589408c0bfde429669c21f5ad28",
+    "verified-2/select-a-control/renew-source": "559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd",
+    "verified-3/select-b/result.json": "b86098e35fcd4841a968c66db49aa237b16f512ba0558a88686ed2bcf9fecab5",
+    "verified-3/select-b/oracle.json": "7fe39bb6fd91f5cdfa1b316f937b0e8137bb15a9fa6736dd7b229a92d44fcbac",
+    "verified-3/select-b/A.stopped": "6c12f684a14d82d8e75de8869c72e302042ceb46f440978ee727f2313c7e6cff",
+    "verified-3/select-b/A.before-renew": "6c12f684a14d82d8e75de8869c72e302042ceb46f440978ee727f2313c7e6cff",
+    "verified-3/select-b/A.after-renew": "6c12f684a14d82d8e75de8869c72e302042ceb46f440978ee727f2313c7e6cff",
+    "verified-3/select-b/B.before-renew": "ab90cf7fe11ba6cea6745d67fd0b1da7df1722383721b8d12235d69b552e9a18",
+    "verified-3/select-b/B.after-renew": "c279155136c901f35c2aba024629fc59b8884a794bd6d39a0f5b59e90005d8b9",
+    "verified-3/select-b/renew-source": "df7e70e5021544f4834bbee64a9e3789febc4be81470df629cad6ddb03320a5c",
+    "verified-3/select-a-control/result.json": "dfd601667005fdf6f8363717fb6db4de725cd060d0691fd650621cce9e9cff41",
+    "verified-3/select-a-control/oracle.json": "a51edbb81838b65e2a57a0e6475116fb3fd979ce7a64537a85b29a419564a73b",
+    "verified-3/select-a-control/A.stopped": "327100e8ab7266454bcadb99f1e26f921f664d46a5aa5ca634eb8ee80dfb6298",
+    "verified-3/select-a-control/A.before-renew": "327100e8ab7266454bcadb99f1e26f921f664d46a5aa5ca634eb8ee80dfb6298",
+    "verified-3/select-a-control/A.after-renew": "779dc672b9e1e3172683a73f25807eb78f16aec70e8163cd14ed655f5938c054",
+    "verified-3/select-a-control/B.before-renew": "3c749fead997e5b8e3e1cce547f10065e2eeedd82e44eb38e940d56aa76c6c72",
+    "verified-3/select-a-control/B.after-renew": "3c749fead997e5b8e3e1cce547f10065e2eeedd82e44eb38e940d56aa76c6c72",
+    "verified-3/select-a-control/renew-source": "559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd"
+  }
+}

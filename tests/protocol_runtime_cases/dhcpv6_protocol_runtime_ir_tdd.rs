@@ -156,12 +156,62 @@ fn check_xids(fixture: &str, operation: &str, phase: &str, msg: u8) {
         session.export_bundle()
     };
     let (a, b) = (Some(0x123456), Some(0x123457));
+    // IR indexes operation kinds; it is not a counter of transactions or replies.
+    for (turns, sends) in [
+        (&[(msg, a), (7, a), (7, a)][..], 1),
+        (&[(msg, a), (msg, a), (7, a), (7, a)][..], 2),
+        (&[(msg, a), (7, a), (msg, b), (7, b)][..], 2),
+    ] {
+        let export = run(turns);
+        let phases: Vec<_> = export
+            .program_flows
+            .iter()
+            .flat_map(|f| &f.stages)
+            .filter_map(|s| s.phase.as_deref())
+            .collect();
+        assert_eq!(phases.iter().filter(|&&p| p == phase).count(), sends);
+        assert_eq!(phases.iter().filter(|&&p| p == "receive_reply").count(), 2);
+        assert_eq!(
+            export
+                .protocol_ir
+                .iter()
+                .filter(|ir| ir.operation == operation)
+                .count(),
+            1
+        );
+    }
     for other in [3, 5, 6].into_iter().filter(|kind| *kind != msg) {
         assert_no_protocol_ir(&run(&[(other, a), (7, a)]), operation);
         assert_no_protocol_ir(&run(&[(msg, a), (other, a), (7, a)]), operation);
+        // Even a delayed second reply to the earlier exchange cannot qualify the new send.
+        let mut turns = vec![(other, a), (7, a), (msg, b), (7, a)];
+        assert_no_protocol_ir(&run(&turns), operation);
+        turns.push((7, b));
+        protocol_ir(&run(&turns), operation);
     }
+    // A previously matched operation masks later pending sends in whole-window IR.
+    let overlapping = [(msg, a), (msg, a), (7, a), (msg, b), (7, a), (7, b)];
+    protocol_ir(&run(&overlapping[..5]), operation);
+    assert_no_protocol_ir(&run(&overlapping[2..5]), operation);
+    protocol_ir(&run(&overlapping[2..]), operation);
+    let new_first = [(7, a), (msg, b), (7, b), (7, a)];
+    protocol_ir(&run(&new_first[..3]), operation);
+    let after = run(&new_first);
+    assert_eq!(
+        after
+            .protocol_ir
+            .iter()
+            .filter(|ir| ir.operation == operation)
+            .count(),
+        1
+    );
+    assert_stage(&after, "receive_reply");
+    let tail = run(&new_first[3..]);
+    assert_stage(&tail, "receive_reply");
+    assert_no_protocol_ir(&tail, operation);
     for turns in [
         &[(msg, a), (11, b), (7, b)][..],
+        &[(11, b), (7, b), (msg, a), (7, b), (msg, a)],
         &[(msg, a), (7, None)],
         &[(msg, None), (7, a)],
         &[(msg, a), (11, a), (7, a)],
@@ -193,6 +243,104 @@ fn check_xids(fixture: &str, operation: &str, phase: &str, msg: u8) {
             matched
         );
     }
+}
+
+#[test]
+fn renew_ir_requires_the_requesting_socket_even_when_xid_and_ports_match() {
+    let config = SessionConfig::for_binding(
+        compile_file(&dsl_fixture_path("dhcpv6_renew_path.gewy")).unwrap(),
+    )
+    .unwrap();
+    for local_reply in [false, true] {
+        let mut session = RuntimeSession::start(config.clone()).unwrap();
+        session.ingest(udp_payload_fact(1, 24, PacketDir::Egress, 5));
+        session.ingest(udp_payload_fact(2, 23, PacketDir::Ingress, 7));
+        if local_reply {
+            session.ingest(udp_payload_fact(3, 24, PacketDir::Ingress, 7));
+        }
+        session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(100));
+        let export = session.export_bundle();
+        assert_eq!(export.flows.len(), 2);
+        assert_stage(&export, "receive_reply");
+        if local_reply {
+            protocol_ir(&export, "dhcpv6_renew");
+        } else {
+            assert_no_protocol_ir(&export, "dhcpv6_renew");
+        }
+    }
+}
+
+#[test]
+fn renew_reply_attribution_requires_visible_overlapping_endpoint_reuse() {
+    let config = SessionConfig::for_binding(
+        compile_file(&dsl_fixture_path("dhcpv6_renew_path.gewy")).unwrap(),
+    )
+    .unwrap();
+    // (message, cookie, local endpoint, XID low byte); same endpoint tag across cookies
+    // is possible only within this capture. Untagged old exports remain readable.
+    let old = (5, 11, Some(8), 1);
+    let new = (5, 12, Some(8), 1);
+    let reply = (7, 12, Some(8), 1);
+    let old_reply = (7, 11, Some(8), 1);
+    let other = (5, 12, Some(9), 1);
+    let next = (5, 12, Some(8), 2);
+    let next_reply = (7, 12, Some(8), 2);
+    let check = |wire: &[(u8, u64, Option<u64>, u8)], marked: &[u64], matched: bool| {
+        let mut session = RuntimeSession::start(config.clone()).unwrap();
+        for (idx, &(kind, cookie, tag, xid)) in wire.iter().enumerate() {
+            let mut f = udp_payload_fact(
+                idx as u64 + 1,
+                cookie,
+                if kind == 5 {
+                    PacketDir::Egress
+                } else {
+                    PacketDir::Ingress
+                },
+                kind,
+            );
+            let FactKind::PacketMeta(p) = &mut f.kind else {
+                unreachable!()
+            };
+            p.dhcpv6_endpoint = tag;
+            p.payload_bytes.insert(3, xid);
+            session.ingest(f);
+        }
+        session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(100));
+        let export = session.export_bundle();
+        let mut uncertain: Vec<_> = export
+            .program_flows
+            .iter()
+            .flat_map(|f| &f.stages)
+            .filter(|s| s.reply_attribution_uncertain)
+            .map(|s| s.at.0)
+            .collect();
+        uncertain.sort_unstable();
+        assert_eq!(uncertain, marked);
+        assert_eq!(
+            export
+                .protocol_ir
+                .iter()
+                .any(|p| p.operation == "dhcpv6_renew"),
+            matched
+        );
+        let replayed = ExportBundle::from_json(&export.to_json()).unwrap();
+        assert_eq!(replayed.program_flows, export.program_flows);
+        assert_eq!(replayed.facts, export.facts);
+    };
+    check(&[old, new, reply], &[3], false);
+    check(&[old, new, reply, reply], &[3, 4], false);
+    check(&[old, new, reply, next, next_reply], &[3], true);
+    check(&[old, next, reply], &[], false);
+    check(&[old, next, reply, next_reply], &[], true);
+    check(&[old, other, old_reply, (7, 12, Some(9), 1)], &[], true);
+    check(&[old, old_reply, new, reply], &[], true);
+    check(&[new, new, reply], &[], true);
+    check(&[new, reply], &[], true);
+    check(
+        &[(5, 11, None, 1), (5, 12, None, 1), (7, 12, None, 1)],
+        &[],
+        true,
+    );
 }
 
 #[test]
@@ -296,6 +444,7 @@ fn udp_payload_fact(id: u64, cookie: u64, dir: PacketDir, byte0: u8) -> FactEnve
         fragment_id: "udp_packet_meta_fragment".into(),
         kind: FactKind::PacketMeta(PacketMetaFact {
             udp_offload: None,
+            dhcpv6_endpoint: None,
             netns: 1,
             sk_cookie: Some(cookie),
             dir,

@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::ffi::{CString, c_int, c_void};
 use std::fs::{self, File};
+use std::hash::{BuildHasher, RandomState};
 use std::net::{IpAddr, SocketAddr};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::ffi::OsStrExt;
@@ -258,6 +259,7 @@ pub struct Collector {
     state: Box<CallbackState>,
     counters_fd: c_int,
     namespaces: BTreeMap<u64, u32>,
+    endpoint_hasher: RandomState,
     anchor: (u64, SystemTime),
     snapshot: CaptureSnapshot,
     facts: CaptureFactBuffer,
@@ -285,6 +287,7 @@ impl Collector {
                 invalid: 0,
             }),
             namespaces: BTreeMap::new(),
+            endpoint_hasher: RandomState::new(),
             anchor,
             snapshot: CaptureSnapshot {
                 schema_version: 1,
@@ -475,11 +478,29 @@ impl Collector {
                 PacketDir::Ingress
             },
         };
-        let fact = match offload {
+        let mut fact = match offload {
             Some(metadata) => datagram.into_offload_segment_fact(observation, metadata),
             None => datagram.into_fact(observation),
         }
         .map_err(|e| CaptureError::new(e.code(), e.to_string()))?;
+        if let crate::ledger::FactKind::PacketMeta(p) = &mut fact.kind
+            && (p.l3_proto, p.local_port, p.remote_port) == (0x86dd, Some(546), Some(547))
+        {
+            let local = if record.outbound == 1 {
+                record.source
+            } else {
+                record.destination
+            };
+            let addr = std::net::Ipv6Addr::from(local);
+            let scoped = addr.is_unicast_link_local();
+            if !addr.is_unspecified() && !addr.is_multicast() && (!scoped || record.ifindex != 0) {
+                p.dhcpv6_endpoint = Some(self.endpoint_hasher.hash_one((
+                    netns,
+                    local,
+                    if scoped { record.ifindex } else { 0 },
+                )));
+            }
+        }
         self.next_id = self
             .next_id
             .checked_add(1)

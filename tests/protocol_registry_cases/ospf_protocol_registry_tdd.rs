@@ -35,6 +35,7 @@ fn ospf_packet_fact(id: u64, dir: PacketDir, packet_type: u8) -> FactEnvelope {
         fragment_id: "udp_packet_meta_fragment".into(),
         kind: FactKind::PacketMeta(PacketMetaFact {
             udp_offload: None,
+            dhcpv6_endpoint: None,
             netns: 1,
             sk_cookie: None,
             dir,

@@ -67,6 +67,17 @@ pub(crate) fn parse_fact(value: &JsonValue) -> Result<FactEnvelope, ExportError>
                 .as_i64()? as u8,
         }),
         "packet_meta" | super::offload::TAG => FactKind::PacketMeta(PacketMetaFact {
+            dhcpv6_endpoint: kind
+                .get("dhcpv6_endpoint")
+                .map(|value| {
+                    let hex = value.as_str()?;
+                    if hex.len() == 16 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+                        return u64::from_str_radix(hex, 16)
+                            .map_err(|_| ExportError::InvalidShape("fact.dhcpv6_endpoint".into()));
+                    }
+                    Err(ExportError::InvalidShape("fact.dhcpv6_endpoint".into()))
+                })
+                .transpose()?,
             udp_offload: if tag == super::offload::TAG {
                 Some(super::offload::decode(kind.get("udp_offload"))?)
             } else {

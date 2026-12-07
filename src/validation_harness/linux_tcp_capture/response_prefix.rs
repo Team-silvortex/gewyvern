@@ -206,6 +206,7 @@ mod tests {
                 fragment_id: "tcp_packet_meta_fragment".into(),
                 kind: FactKind::PacketMeta(PacketMetaFact {
                     udp_offload: None,
+                    dhcpv6_endpoint: None,
                     netns: 42,
                     sk_cookie: Some(1),
                     dir: PacketDir::Ingress,

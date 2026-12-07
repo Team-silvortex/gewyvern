@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "host": "7.0.0-44-generic x86_64",
+  "peer": "dnsmasq 2.92",
+  "source_base_revision": "19ec05ec6009459d22f4d39d7578843156151661",
+  "release_artifact": false,
+  "raw_campaign": "dhcpv6-held-as5L2DgF",
+  "test": "network::dhcpv6::handoff::held::production_cli_dhcpv6_held_renew_reply",
+  "scope": "Three independent trials, each with two live formal CLI renew observers on exclusive parent/child cgroups covering the same client socket. The short capture stops before B's original Renew Reply is released. Neither export is a replay or slice of the other.",
+  "cli_wire": [
+    "send Rebind b72606 (no Server Identifier)",
+    "receive B Reply b72606",
+    "send Renew b72605 (Server Identifier B)",
+    "receive A Reply b72606",
+    "receive B Reply b72605"
+  ],
+  "checks": [
+    "Classified only server UDP/547 to client UDP/546 in isolated namespaces. Both real replies queued before release. A queue empty and B holding one frame with zero queue drops at the negative checkpoint; no timer-based release or synthesized replies.",
+    "Before letting B through: four exact bounded packets matched the private client oracle; two receive_reply phases with no qualified operation. After release: five exact packets, three receive_reply phases and dhcpv6_renew. Verified fact IDs, directions and both complete 24-bit XIDs, plus client-side source address, server DUID and binding checks.",
+    "Namespace UDPv6 received/sent counts: A 2/1, B 2/2 each trial. Both CLI counters reconcile without loss; both attachments, owned cgroups and namespaces removed."
+  ],
+  "exports": [
+    {
+      "file": "held-1/before-release/export.json",
+      "facts": 4,
+      "phases": [
+        "receive_reply",
+        "send_renew",
+        "receive_reply"
+      ],
+      "ops": []
+    },
+    {
+      "file": "held-1/capture/export.json",
+      "facts": 5,
+      "phases": [
+        "receive_reply",
+        "send_renew",
+        "receive_reply",
+        "receive_reply"
+      ],
+      "ops": [
+        "dhcpv6_renew"
+      ]
+    },
+    {
+      "file": "held-2/before-release/export.json",
+      "facts": 4,
+      "phases": [
+        "receive_reply",
+        "send_renew",
+        "receive_reply"
+      ],
+      "ops": []
+    },
+    {
+      "file": "held-2/capture/export.json",
+      "facts": 5,
+      "phases": [
+        "receive_reply",
+        "send_renew",
+        "receive_reply",
+        "receive_reply"
+      ],
+      "ops": [
+        "dhcpv6_renew"
+      ]
+    },
+    {
+      "file": "held-3/before-release/export.json",
+      "facts": 4,
+      "phases": [
+        "receive_reply",
+        "send_renew",
+        "receive_reply"
+      ],
+      "ops": []
+    },
+    {
+      "file": "held-3/capture/export.json",
+      "facts": 5,
+      "phases": [
+        "receive_reply",
+        "send_renew",
+        "receive_reply",
+        "receive_reply"
+      ],
+      "ops": [
+        "dhcpv6_renew"
+      ]
+    }
+  ],
+  "limits": "Parent and child exports have independent collector identities. CLI phases alone report neither peer identity nor lease ownership; responder identity here is corroborated by the private client. Not a long-delay, arbitrary-reordering or physical multi-host qualification.",
+  "sha256": {
+    "held-1/before-release/export.json": "d4f363c024de12c248e62de5d48360eefdcce21cc2e827fd8f1fe5146700e7cb",
+    "held-1/capture/export.json": "ff9039ff6a1d322c423d1086e3971a7482f603f8e7558936e5132bc0607ebb63",
+    "held-1/result.json": "8d258b8d0473a1c38a71f3a4e71b5d532595286707e00df98f11369412d62e9a",
+    "held-1/prefix-oracle.json": "8200a6c672a754a23a14611747cb84c8930db64fe94ff5d267b5cfe1d61a151f",
+    "held-1/oracle.json": "12183a951edda76ff819e2a1b466c20f7846b003c1cfa5452516b97d5a6da063",
+    "held-2/before-release/export.json": "174c197522f5103b992da2374ad2b3d26a8773f2fb6e3db4053fa67c2c9822be",
+    "held-2/capture/export.json": "43982a985644d2a6037b3e62c47758bd5ecd9d5106c96597882fec7c8782ca67",
+    "held-2/result.json": "8d258b8d0473a1c38a71f3a4e71b5d532595286707e00df98f11369412d62e9a",
+    "held-2/prefix-oracle.json": "ba2a12640304cac48464d79c6dd6922466a178f260f1b51738e1df17dec02df6",
+    "held-2/oracle.json": "11a45326c38c78c0a5cb3c1281b05dd45511e577b0914f2623587601bfe81334",
+    "held-3/before-release/export.json": "f87539239e4e10791ad032a8646961e151c80a35594e4f1d57ca636671cbb45f",
+    "held-3/capture/export.json": "7bad1ea7cc05be4a6bf2b95530d0fc6e110b0e55bdc61a3c876cfc02b883bb2f",
+    "held-3/result.json": "8d258b8d0473a1c38a71f3a4e71b5d532595286707e00df98f11369412d62e9a",
+    "held-3/prefix-oracle.json": "109e50fef21d7acfa5e270a9c9c4061bc0e41d0bc8c6c0ea09304abd6238a64d",
+    "held-3/oracle.json": "b4e19b1cc88e2a19638252ea5b3b1866264343894d39944088bfc0ffca04debd",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6.rs": "e74550175aa5aa550d3864c02be04d5ba794af657d0e870595dba743d9a91695",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_held.rs": "6b323f6dde5f108b728f208c4b04dcebbd9841b5edc606415dd4ff16aeeaaa37",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_fanout.rs": "d08df659d706534d9fd3d8ce995b7a6c5871bb7667a31b725bab8f17a0170d60",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_return.rs": "376ceef13ab2ddc518382dcad22f33fad932b1f5a1ae5c40c1e2b1fcc1710c90",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_handoff.rs": "312221ca7f3471ed178b3b5d4a2b5adf9a431266e2048df33f272973baa0b3be",
+    "target/lean/gewyvern": "a5a920660c864ce26f07fed6663fe947bb487b985c0b6b23cc7dd0903ae01764",
+    "target/lean/deps/production_capture_linux_tdd-ece67fdeaf416555": "d40602132761dbc4794a2f9e5325abfb5717e8c4493a39dee8fac777c1e4960e"
+  }
+}

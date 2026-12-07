@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "host": "7.0.0-44-generic x86_64",
+  "peer": "dnsmasq 2.92",
+  "source_base_revision": "19ec05ec6009459d22f4d39d7578843156151661",
+  "release_artifact": false,
+  "raw_campaign": "dhcpv6-two-sockets-Mz1F5ETi",
+  "test": "network::dhcpv6::handoff::held::sockets::production_cli_dhcpv6_same_xid_separate_sockets",
+  "trials": 3,
+  "scope": "After lease acquisition, B adoption and A restart, two concurrently bound client sockets in a single network namespace on one Linux host send byte-identical Renew datagrams to server B via multicast. They have the same client DUID, IAID, leased address, 24-bit XID and UDP port pair, but distinct local link-local addresses and kernel socket cookies. All observers see the same experiment, not replayed packets.",
+  "xid": "b72605",
+  "checkpoints": {
+    "only-foreign-reply": {
+      "facts": 2,
+      "transport_flows": 2,
+      "program_flows": 2,
+      "packets": [
+        [
+          "new",
+          "05b72605"
+        ],
+        [
+          "old",
+          "07b72605"
+        ]
+      ],
+      "operations": []
+    },
+    "with-local-reply": {
+      "facts": 3,
+      "transport_flows": 2,
+      "program_flows": 2,
+      "packets": [
+        [
+          "new",
+          "05b72605"
+        ],
+        [
+          "old",
+          "07b72605"
+        ],
+        [
+          "new",
+          "07b72605"
+        ]
+      ],
+      "operations": [
+        "dhcpv6_renew"
+      ]
+    },
+    "capture": {
+      "facts": 4,
+      "transport_flows": 2,
+      "program_flows": 2,
+      "packets": [
+        [
+          "old",
+          "05b72605"
+        ],
+        [
+          "new",
+          "05b72605"
+        ],
+        [
+          "old",
+          "07b72605"
+        ],
+        [
+          "new",
+          "07b72605"
+        ]
+      ],
+      "operations": [
+        "dhcpv6_renew"
+      ]
+    }
+  },
+  "checks": [
+    "Gate B's first real reply. Attach both focused CLI observers before releasing the second send. Require both replies in separate epochs of the same B egress queue, zero drops. Release the first reply to the old socket. The new socket remains quiet and its reply remains queued while the negative CLI export completes.",
+    "Release the remaining reply to the new socket. The client validates packet type, XID, source IPv6, server and client DUIDs, IAID, address and positive lifetimes. Compare ordered kernel packet facts including the socket cookie with the client oracle. In both focused exports, transport evidence and phase references stay on their own socket.",
+    "All three captures per trial reconcile without loss. The old/new cookie labels come from joining each export to that trial's private client oracle. Namespaces, BPF attachments and owned cgroups are removed. The existing old-first and new-first single-socket controls pass."
+  ],
+  "limits": "This confirms isolated same-XID matching across two live sockets, not socket/cookie reuse after close, separate network namespaces, or failover across hosts. The full export is an index of operation kinds, not a transaction counter.",
+  "per_trial": [
+    {
+      "trial": "run-1/result.json",
+      "peers": {
+        "A": {
+          "received": 2,
+          "sent": 0
+        },
+        "B": {
+          "received": 2,
+          "sent": 2
+        }
+      }
+    },
+    {
+      "trial": "run-2/result.json",
+      "peers": {
+        "A": {
+          "received": 2,
+          "sent": 0
+        },
+        "B": {
+          "received": 2,
+          "sent": 2
+        }
+      }
+    },
+    {
+      "trial": "run-3/result.json",
+      "peers": {
+        "A": {
+          "received": 2,
+          "sent": 0
+        },
+        "B": {
+          "received": 2,
+          "sent": 2
+        }
+      }
+    }
+  ],
+  "sha256": {
+    "run-1/only-foreign-reply/export.json": "122a4f5578bc0784a3bed7b68fe8df7978263d3b1103e692fdc12c2cd086e6fc",
+    "run-1/with-local-reply/export.json": "30b33fd8bef5e02a4a24d5a2b13e576832de94b83d8a683f5b65f0f7bf84dc55",
+    "run-1/capture/export.json": "2c68e8624b8ae9962722b226325054f85aeb9f0f90fe5f1073e9eca0da70394e",
+    "run-1/result.json": "892368a155954d6c6ab2c783fd8c2e710a2ca60f2d1d49e06512f6d786e50ad8",
+    "run-1/oracle.json": "621294a454dada32f01a8b0accbbfa98e6ee855536f725cd18fff0bd941afdac",
+    "run-1/foreign-oracle.json": "c496d5c6ca724ce1af3a9159aa782ce099e4b6dffe4579bdccb4aeac7a783ee9",
+    "run-1/local-oracle.json": "b980a27c3e635a72ba33fb462437b2415be310f9dc2bdbffa0fb8c20b6adaf39",
+    "run-2/only-foreign-reply/export.json": "380b61a57b8dc02c7fb1c4eb25c34a789e05569cec88085d815b9a5f3aebd4de",
+    "run-2/with-local-reply/export.json": "0e12bd0efb3e94761df528a35a079a04c9601f8b0ad7c60491f81ec0ae867644",
+    "run-2/capture/export.json": "8ec314ed3fa537c4d3dc94f1ab1a70d6deccf7502aa8f6b8ce1593bba6504746",
+    "run-2/result.json": "892368a155954d6c6ab2c783fd8c2e710a2ca60f2d1d49e06512f6d786e50ad8",
+    "run-2/oracle.json": "13596e73ec132c82ae6c6c92ce5dda6f5078f3bfde09fb92e8d2da210eacc200",
+    "run-2/foreign-oracle.json": "f2addb24489a827f9dbb1a99d8cb36a9f9e7da63ee090ed21983c681d6f52958",
+    "run-2/local-oracle.json": "87e01fc549870dd97438078bd29d108a339141b8f33bb632c25a714e8ebd9c68",
+    "run-3/only-foreign-reply/export.json": "37b1ff289e6ca3512267828b2d44dcee1f677cfab974ef440d482ece88bd258c",
+    "run-3/with-local-reply/export.json": "29702d4069c2eb6ffb72454919e88d0deec6a2ec9e927e48be925da0e85a2529",
+    "run-3/capture/export.json": "cdc907765bd68f4509e42357205aa41095b83e1ba013c9d23200335d0816e5ca",
+    "run-3/result.json": "892368a155954d6c6ab2c783fd8c2e710a2ca60f2d1d49e06512f6d786e50ad8",
+    "run-3/oracle.json": "63373b680c9e418ddc8125d241ecaa5d35934a27ce9d7dd4aa63e0415ac5f4f6",
+    "run-3/foreign-oracle.json": "079d83bf1c4f232d5af1c6280fc4df88d44798d30f28c95130fd2f89dc648461",
+    "run-3/local-oracle.json": "2a9c0c763bcbb843967e9d02d0121302da1df52d58d0b01ee27c411767b6c347",
+    "src/tests/production_capture_linux_tdd/boundaries.rs": "b717df45ec443e80992b688e51d25dc8e43a6b26943b89fb6aa66d9bdfe7b390",
+    "src/tests/production_capture_linux_tdd/network.rs": "e38580862c9338b5d3d3c433b80199878e272a45742863101ab90476b2f19962",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6.rs": "1ec4984e5ef2402aa801521a0769be90ead60117650b5aec2c8f17eac6f2cdc0",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_fanout.rs": "f915c5c36ec93d1cd34804f2bf2c270403ceda9760c75fbe647d257c179c7367",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_held.rs": "a449642c40d98b88cecaf356a04f90827eedb4e4c019d5032fd127deb217dcc3",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_held_sockets.rs": "8f615460462a4bf1a0a0c5ca41288f83de6710fc0084befca58a422f1248d59b",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_held_reverse.rs": "b874b2270a8aa4806ad90b09f5d52f6c3dda53ef3f7af9fab6cceab92601efc4",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_return.rs": "c1c344f02184805eb65208c300663e240538877ebb30ca973963619b9bb65750",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_handoff.rs": "e7c6b862d8945eb376604fd19c5213b6f0c1a95c315ce082f4ced70c8024e511",
+    "target/lean/gewyvern": "8d318aa9ede1ffb273d1c4c1f0ba4b2f578dbc1687b9dcf6fa93ccd1890cb0eb",
+    "target/lean/deps/production_capture_linux_tdd-ece67fdeaf416555": "880a43c6e5b051d6c7ddfcca4f60eef81e181d1705933067c3488d6e46ce449e"
+  }
+}

@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-07",
+  "host": "7.0.0-44-generic x86_64",
+  "source_base_revision": "19ec05ec6009459d22f4d39d7578843156151661",
+  "release_artifact": false,
+  "scope": "Source-built formal client-cgroup UDP CLI; dnsmasq 2.92. A grants, exits, authoritative B adopts; A reopens the same older binding. Both have distinct DUIDs and private lease files on one isolated Linux host. No physical failover, lease replication, conflict resolution or client winner selection.",
+  "raw_campaign": "dhcpv6-two-replies-H4kPQK4L",
+  "test": "network::dhcpv6::handoff::fanout::production_cli_dhcpv6_two_replies",
+  "capture_window": "Only the final multicast after both peers are online; the original socket stays open. Earlier acquisition and B's adoption Rebind are setup, present in the private oracle but outside the formal capture.",
+  "trials": 3,
+  "wire_types": [
+    6,
+    7,
+    7
+  ],
+  "cli_phases": [
+    "send_rebind",
+    "receive_reply",
+    "receive_reply"
+  ],
+  "cli_operations": [
+    "dhcpv6_rebind"
+  ],
+  "cases": [
+    {
+      "trial": 1,
+      "a_expiry_delta_seconds": 3,
+      "b_expiry_delta_seconds": 2,
+      "extra_datagrams_in_600ms": 0,
+      "reply_arrival_order": [
+        "B",
+        "A"
+      ],
+      "same_client_iaid_address": true,
+      "same_xid": true,
+      "server_identifier_in_request": false,
+      "peer_udp6_deltas": {
+        "A": {
+          "received": 1,
+          "sent": 1
+        },
+        "B": {
+          "received": 1,
+          "sent": 1
+        }
+      },
+      "captured_datagrams": 3,
+      "facts": 3,
+      "distinct_xids": 1,
+      "sends": 1,
+      "distinct_reply_prefixes": 2
+    },
+    {
+      "trial": 2,
+      "a_expiry_delta_seconds": 2,
+      "b_expiry_delta_seconds": 1,
+      "extra_datagrams_in_600ms": 0,
+      "reply_arrival_order": [
+        "B",
+        "A"
+      ],
+      "same_client_iaid_address": true,
+      "same_xid": true,
+      "server_identifier_in_request": false,
+      "peer_udp6_deltas": {
+        "A": {
+          "received": 1,
+          "sent": 1
+        },
+        "B": {
+          "received": 1,
+          "sent": 1
+        }
+      },
+      "captured_datagrams": 3,
+      "facts": 3,
+      "distinct_xids": 1,
+      "sends": 1,
+      "distinct_reply_prefixes": 2
+    },
+    {
+      "trial": 3,
+      "a_expiry_delta_seconds": 3,
+      "b_expiry_delta_seconds": 1,
+      "extra_datagrams_in_600ms": 0,
+      "reply_arrival_order": [
+        "B",
+        "A"
+      ],
+      "same_client_iaid_address": true,
+      "same_xid": true,
+      "server_identifier_in_request": false,
+      "peer_udp6_deltas": {
+        "A": {
+          "received": 1,
+          "sent": 1
+        },
+        "B": {
+          "received": 1,
+          "sent": 1
+        }
+      },
+      "captured_datagrams": 3,
+      "facts": 3,
+      "distinct_xids": 1,
+      "sends": 1,
+      "distinct_reply_prefixes": 2
+    }
+  ],
+  "checks": [
+    "One outbound Rebind with no Server Identifier. Two Replies, each with the same 24-bit XID and client DUID, a distinct source IPv6 address and matching A or B server DUID, the same IAID and address, and positive lifetimes. Accept either arrival order.",
+    "Final CLI matched the three-datagram oracle including both different bounded Reply prefixes and their lengths, socket, directions and ports. All three phases referenced different corresponding facts. Counters reconciled with no loss. Namespace receive/send deltas were one/one for both peers.",
+    "Independent snapshots of each server's same binding had strictly later expiration after the exchange. Deltas are changes in absolute expiry, not granted lifetimes. Both servers were then stopped and the owned cgroup and namespaces removed.",
+    "Protocol IR indexes observed operation kinds. Its single rebind entry is not a transaction count or an assertion of a unique owner."
+  ],
+  "directed_renew_regression": {
+    "cases": 2,
+    "passed": true
+  },
+  "sha256": {
+    "target/lean/gewyvern": "b9e22fb4defd1fb8aa2f431b708d9b37b3f7fb741b14899b4e474c1e2b7df89a",
+    "target/lean/deps/production_capture_linux_tdd-ece67fdeaf416555": "a1272d58e295d82cbbb5a12261388a060548c010857552162c1da0d7d3543291",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6.rs": "ab446dc45e1b3ad8d82dab135287838fe5cd25c2e2de562212d4d523044f1b43",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_handoff.rs": "32fa207b5f2d21a623aab5fbe6fc1610845c7a50343296b36e3024313124bae9",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_return.rs": "4742a5dd7298228ef6813c58121dd9febbcecc3fc045e066e3e68cf41908c2a1",
+    "src/tests/production_capture_linux_tdd/network/dhcpv6_fanout.rs": "ed4e988c8e4f3456124fb452941127a122b2d5b3977232be811bda6a84f16d7b",
+    "src/protocols/dhcpv6/rebind/main.gewy": "bf610f0afdf6f3dfe5a823642749a126d8e0d706f870cb9d2f0bd7446c841a08",
+    "/usr/sbin/dnsmasq": "e39a5fa229a8268a6ae5a9564028a6c6510e523197b654cf9a6f698f7c2c331b",
+    "trial-1/result.json": "e4e56924447336764d020dc7757dc7fcba5535db0975c856cb1f6019ccb3a8ef",
+    "trial-1/oracle.json": "d3e7aba72fc8a181219ad58d3184c09833e7a7d50c9d70fc3005db44cfe63354",
+    "trial-1/A.stopped": "46400f74ac0613a7502e386c92327e5a7df73c62f4e0439462344aaf0eeac735",
+    "trial-1/A.before-rebind": "46400f74ac0613a7502e386c92327e5a7df73c62f4e0439462344aaf0eeac735",
+    "trial-1/A.after-rebind": "d9f6dfaab0509ec306c05a3346fd84ceb9979ac63b486fe66317b278b8af91af",
+    "trial-1/B.before-rebind": "cba3d11c2371ff36d967db1fabad5c2970570008731f4dc1d08b026924529cd7",
+    "trial-1/B.after-rebind": "314305a9d5a43f836b8df652a6790a66464aa77ef695522a8a421ac07bb54ad2",
+    "trial-2/result.json": "32fbcc8e8e3a40ac1341d76c086d4a503ef80cb327f223c776c4bd81b1ee5b78",
+    "trial-2/oracle.json": "5ebee56470faa1efb90b65ca4f5a3e366b25db201746a5ece8e5295f7bfab175",
+    "trial-2/A.stopped": "8c4504b3a54f5f451fd816f9d7ab8d8803fec5dcb9eb635c45fe5128321879c8",
+    "trial-2/A.before-rebind": "8c4504b3a54f5f451fd816f9d7ab8d8803fec5dcb9eb635c45fe5128321879c8",
+    "trial-2/A.after-rebind": "72ab872c44cde4df5e6ebef97fb05768c1cf37b5449b7c525649175e806be63b",
+    "trial-2/B.before-rebind": "108644936fa3b6f6a67b8ed9e3f035d716bc610def3275b4caeb1f4965de1beb",
+    "trial-2/B.after-rebind": "0a301d9119d821168f4e28ea93cb03a3e30cca8ab5c921c9ef4a60b76feef7a0",
+    "trial-3/result.json": "44da5927618d406b7b45dcb6f146f2f2f7c94fc6c7d0f14f6ff5738fa1ca4004",
+    "trial-3/oracle.json": "65263e27368c3202ab9c178e6e141337b774324f25b1cbfb0954347e67c0f11c",
+    "trial-3/A.stopped": "45e98d6ea1cdc7ccc7a44fb0057ca3080a6cf0ed9766a4b4756ee8b467494994",
+    "trial-3/A.before-rebind": "45e98d6ea1cdc7ccc7a44fb0057ca3080a6cf0ed9766a4b4756ee8b467494994",
+    "trial-3/A.after-rebind": "aea4691b17aca71125ea298aea6bd728591ec429d85bd1c091bcecb11e8f8155",
+    "trial-3/B.before-rebind": "8a4c3140ff3e0e256270c1fcac6cf4eb98a6ee77b66b0e0a934ed8c6bf58e342",
+    "trial-3/B.after-rebind": "0345e309176ceecdb77fb39fbc66f076661e58744e0515636af666179f364374"
+  }
+}

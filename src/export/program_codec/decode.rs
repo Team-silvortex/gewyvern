@@ -194,6 +194,11 @@ pub(crate) fn parse_program_flow(value: &JsonValue) -> Result<ProgramFlow, Expor
 fn parse_program_stage(value: &JsonValue) -> Result<ProgramStage, ExportError> {
     let object = value.as_object()?;
     Ok(ProgramStage {
+        reply_attribution_uncertain: object
+            .get("reply_attribution_uncertain")
+            .map(JsonValue::as_bool)
+            .transpose()?
+            .unwrap_or(false),
         at: FactId(
             object
                 .get("at")

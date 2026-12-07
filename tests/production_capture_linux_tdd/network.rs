@@ -1,5 +1,5 @@
 //! Isolated, routed-kernel UDP I/O over a private veth pair, not host networking.
-use super::boundaries::{Packet, check_packets, collector, hash, packet};
+use super::boundaries::{Packet, check_ordered_packets, check_packets, collector, hash, packet};
 use super::*;
 use std::collections::{BTreeMap, BTreeSet};
 use std::os::fd::AsRawFd;
