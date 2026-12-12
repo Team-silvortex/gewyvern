@@ -36,6 +36,10 @@ fn live_capture_note_does_not_claim_socket_input_or_pid_identity() {
     assert!(json.contains("PID lineage is not established"));
     assert!(!json.contains("local socket source"));
     assert!(json.contains("\"pid_attribution_status\":\"unverified\""));
+    let html =
+        single_target_report_html_with_analysis(TARGET_NAME, &export, &analysis_snapshot(&export));
+    assert!(html.contains("Input: local kernel capture"));
+    assert!(!html.contains("demo facts"));
 }
 
 fn demo_reports_export() -> ExportBundle {
@@ -251,6 +255,35 @@ fn scan_report_html_renders_visual_summary() {
     assert!(report.contains("request-response</span> 1"));
     assert!(report.contains("attention targets are shown first"));
     assert!(report.contains("<details class=\"card status-healthy\">"));
+    assert!(report.contains("no debugger action is required for this target"));
+    assert!(!report.contains("Missing transition"));
+}
+
+#[test]
+fn scan_report_html_separates_observed_phases_from_missing_evidence() {
+    let mut export = demo_reports_export();
+    export.template_id = "example<template>".into();
+    let mut analysis = analysis_snapshot(&export);
+    analysis.protocol_flows[0].last_phase = Some("sent&waiting".into());
+    analysis.missing_transitions = vec!["sent&waiting-><reply>".into(), "a->b&c".into()];
+    let html = single_target_report_html_with_analysis(TARGET_NAME, &export, &analysis);
+    let summary = html.split_once("</summary>").unwrap().0;
+    assert!(summary.contains("needs evidence"));
+    assert!(summary.contains("Last observed phase</span><code>sent&amp;waiting</code>"));
+    assert!(summary.contains("Missing transition"));
+    assert!(summary.contains("&lt;reply&gt;"));
+    assert!(summary.contains("+1 more"));
+    assert!(!summary.contains("confidence:"));
+    assert!(html.contains("a-&gt;b&amp;c"));
+    assert!(html.contains("example&lt;template&gt;"));
+    assert!(!html.contains("<reply>"));
+
+    analysis
+        .protocol_flows
+        .push(analysis.protocol_flows[0].clone());
+    let html = single_target_report_html_with_analysis(TARGET_NAME, &export, &analysis);
+    assert!(!html.contains("Last observed phase"));
+    assert!(html.contains("Missing transition"));
 }
 
 #[test]

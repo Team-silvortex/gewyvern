@@ -18,14 +18,36 @@ diagnosis boundary from different product surfaces.
 ## Prerequisites
 
 - the repository root as your working directory
-- a Rust toolchain accepted by the workspace lock
+- a recent stable Rust toolchain, Git and a native C toolchain
 - no root privileges, daemon, account, or network service
 
-Confirm the active product line before the first run:
+Start with the [source checkout and two-CLI demo](../../README.md#run-it-locally)
+if you do not have a checkout yet. The first build needs network access
+unless the locked dependencies are already cached. Confirm the active
+product line before the first run:
 
 ```bash
 cargo run --quiet -- --version
 ```
+
+## Optional Install
+
+To use short command names instead of `cargo run`, install the two binaries
+from the same checkout. No system directories or daemon setup are needed:
+
+```bash
+cargo install --locked --profile lean --path crates/gewyc --bin gewyc
+cargo install --locked --profile lean --path . --bin gewyvern
+gewyc --version
+gewyvern --version
+```
+
+Both versions should match the checkout. If they differ, check which
+executable your shell finds first. Cargo normally installs to
+`$HOME/.cargo/bin`; that directory must be on your `PATH`. The binaries
+alone do not install the protocol library. Keep running the examples
+from the checkout root. You can replace `cargo run --` with `gewyvern`
+in the remaining steps.
 
 ## What You Will Do
 
@@ -65,37 +87,28 @@ Pick one protocol family and one entry. A good first example is PostgreSQL:
 cargo run -- --protocol postgres --entry query --json --summary-only
 ```
 
-This is the fastest useful operator surface.
+Read the evidence before the failure label. Here is what to look for in
+this example:
 
-Read these fields first:
+| JSON field | Demo value | What it tells you |
+| --- | --- | --- |
+| `ingest_mode` | `demo` | These are built-in events, not a live database connection. |
+| `primary_module_kind` | `database_query` | This is the part of the exchange being examined. |
+| `missing_transitions` | `["resolve_upstream->connect"]` | The input does not establish a move from resolution to connection. |
+| `primary_failure_basis` | `missing_transition` | The classification depends on a gap in the evidence. |
+| `automation_outcome` | `collect_more_evidence` | More observations are needed before attributing the failure. |
 
-- `primary_module_kind`
-- `primary_failure_stage`
-- `primary_failure_mode`
-- `primary_failure_detail`
-- `primary_failure_confidence`
-- `primary_failure_basis`
-
-That is the current narrow diagnosis spine.
-
-### How To Read It
-
-- `confidence=high`
-  usually means a direct protocol signal such as a denied or explicit error
-- `confidence=medium`
-  usually means a missing transition is being summarized conservatively
-- `confidence=low`
-  means the runtime is intentionally avoiding overclaiming
-
-**Checkpoint:** the top-level result is `kind=single`, and the primary module is
-`database_query`.
+**Checkpoint:** the top-level result is `kind=single`. Even though
+`primary_failure_detail` says `dns_unresolved`, the gap alone does not
+prove DNS failed. `primary_failure_confidence` describes the classification;
+it cannot supply a missing event.
 
 ## Step 3: Render The Same Target As HTML
 
 Now render the same kind of run as a report for a human reader:
 
 ```bash
-cargo run -- --protocol http3 --entry request --report-format html --out /tmp/http3-request.html
+cargo run -- --protocol postgres --entry query --report-format html --out target/postgres-query.html
 ```
 
 This is useful when:
@@ -104,13 +117,15 @@ This is useful when:
 - you want to share the result with another engineer
 - you do not want to read raw JSON first
 
-The HTML report is not the narrowest machine-facing contract, but it is a good
-operator-facing surface.
+Open `target/postgres-query.html` locally. Check the input and debugger
+verdict first. For one flow, the last observed phase is shown when known.
+A missing transition describes a gap, not a confirmed failure. Expand
+**Analysis details** to inspect the classification and supporting flows.
 
 Confirm that the output is non-empty before sharing it:
 
 ```bash
-test -s /tmp/http3-request.html
+test -s target/postgres-query.html
 ```
 
 ## Step 4: Run A Full Sweep

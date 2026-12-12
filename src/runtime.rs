@@ -25,7 +25,8 @@ pub use self::flows::build_flow_snapshots;
 /// Immutable protocol metadata for a caller-owned analysis scope.
 /// Reuse across batches to avoid rescanning the registry; rediscover explicitly
 /// when registry changes should become visible. No process-global cache is used.
-#[derive(Clone, Debug)]
+/// The default context skips catalog enrichment for in-memory replay.
+#[derive(Clone, Debug, Default)]
 pub struct RuntimeExportContext {
     protocol_summaries: Vec<crate::protocol_profiles::ProtocolSummary>,
 }

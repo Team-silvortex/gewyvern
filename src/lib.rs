@@ -1,34 +1,50 @@
+#[cfg(not(target_family = "wasm"))]
 mod bounded_process;
 
+#[cfg(not(target_family = "wasm"))]
 pub mod certificate_inventory;
+#[cfg(not(target_family = "wasm"))]
 pub mod certificate_policy;
+#[cfg(not(target_family = "wasm"))]
 pub mod certificate_state;
+#[cfg(not(target_family = "wasm"))]
 pub mod certificate_validity;
+pub mod demo;
 pub mod dsl;
 pub mod export;
 pub mod flow;
 pub mod fragment;
 pub mod gewyc;
+#[cfg(not(target_family = "wasm"))]
 pub mod gui_function_chain;
+#[cfg(not(target_family = "wasm"))]
 pub mod http;
 pub mod ir;
 pub mod ledger;
+#[cfg(not(target_family = "wasm"))]
 pub mod leserpent_account_config;
+#[cfg(not(target_family = "wasm"))]
 pub mod leserpent_macos_install;
+#[cfg(not(target_family = "wasm"))]
 pub mod linux_ebpf_smoke;
 pub mod live_capture;
 pub mod loader;
 pub mod machine_error;
+#[cfg(not(target_family = "wasm"))]
 pub mod native_binary;
+#[cfg(not(target_family = "wasm"))]
 pub mod packet_capture;
 pub mod program;
+#[cfg(not(target_family = "wasm"))]
 pub mod project_status;
 pub mod protocol_profiles;
 pub mod reason;
 pub mod runtime;
 pub mod runtime_layout;
+#[cfg(not(target_family = "wasm"))]
 pub mod socket_input;
 pub mod template;
+#[cfg(not(target_family = "wasm"))]
 pub mod validation_harness;
 
 pub use silvortex_bounded_io as transport_safety;

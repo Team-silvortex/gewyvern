@@ -807,6 +807,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "gewylang-playground"
+version = "2.8.4"
+dependencies = [
+ "base64",
+ "gewyvern",
+ "serde_json",
+]
+
+[[package]]
 name = "gewylang-syntax"
 version = "2.8.4"
 dependencies = [

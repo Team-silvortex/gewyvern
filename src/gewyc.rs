@@ -34,6 +34,17 @@ pub use self::render::*;
 use self::render_support::*;
 pub use self::report_types::*;
 
+impl From<&DslError> for CompilerFinding {
+    fn from(err: &DslError) -> Self {
+        match err {
+            DslError::Registry(error) => {
+                finding_from_registry_error(CompilerFindingStage::Validation, error)
+            }
+            _ => finding_from_dsl_error(err),
+        }
+    }
+}
+
 pub fn compile_binding_file(path: &str) -> Result<TemplateBinding, DslError> {
     compile_file(path)
 }

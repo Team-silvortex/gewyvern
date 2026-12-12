@@ -9,6 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const AUTHORITATIVE_DOCS: &[&str] = &[
+    "GEWYLANG.md",
     "docs/gewylang-llm-guide.md",
     "docs/gewylang-style.md",
     "docs/gewylang-migration.md",
@@ -311,6 +312,98 @@ fn authoritative_gewylang_docs_have_no_broken_local_links() {
     }
 
     assert!(checked >= 25, "expected a meaningful local-link contract");
+}
+
+#[test]
+fn first_program_pages_follow_the_real_cassandra_entry_and_demo() {
+    let root = repository_root();
+    let entry = "protocols/cassandra/error/main.gewy";
+    let program = fs::read_to_string(root.join(entry))
+        .unwrap()
+        .replace("\r\n", "\n");
+    for name in ["README.md", "GEWYLANG.md"] {
+        let page = fs::read_to_string(root.join(name)).unwrap();
+        let snippets = fenced_blocks(&page, "gewy");
+        assert_eq!(snippets.len(), 1);
+        assert!(
+            program.contains(&snippets[0]),
+            "{name} must show the real entry"
+        );
+    }
+    let dir = std::env::temp_dir().join(format!("gewyvern-first-run-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let run = |path: &str, args: &[&str]| {
+        let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_gewyvern"));
+        for key in ["CONFIG", "DATA", "STATE", "CACHE"] {
+            command.env(format!("GEWY_{key}_HOME"), dir.join(key));
+        }
+        let output = command
+            .current_dir(&root)
+            .env_remove("GEWY_CONFIG_FILE")
+            .env("LC_ALL", "C")
+            .env("LC_MESSAGES", "C")
+            .env("LANG", "C")
+            .args(["--dsl", &format!("protocols/cassandra/{path}/main.gewy")])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8(output.stdout).unwrap()
+    };
+    for path in ["error", "result"] {
+        let console = run(path, &["--debugger-console"]);
+        if path == "error" {
+            let readme = fs::read_to_string(root.join("README.md")).unwrap();
+            let excerpt = fenced_blocks(&readme, "text")
+                .into_iter()
+                .find(|block| block.starts_with("Input:"))
+                .unwrap();
+            assert!(console.contains(&excerpt));
+            let preview = "docs/assets/gewyvern-cassandra-report.png";
+            assert!(readme.contains(&format!("]({preview})")));
+            assert!(root.join(preview).is_file());
+        }
+        assert!(console.contains("Input: demo facts (not live traffic)"));
+        assert!(console.contains(&format!("Focus: scan:cassandra:{path} [needs evidence]")));
+        assert!(console.contains(&format!(
+            "Missing transition: resolve_cluster->receive_{path}"
+        )));
+
+        let out = dir.join(format!("{path}.html"));
+        run(
+            path,
+            &["--report-format", "html", "--out", out.to_str().unwrap()],
+        );
+        let html = fs::read_to_string(out).unwrap();
+        let summary = html
+            .split_once("<summary>")
+            .unwrap()
+            .1
+            .split_once("</summary>")
+            .unwrap()
+            .0;
+        for expected in [
+            "Input: demo facts (not live traffic)",
+            "needs evidence",
+            "the current conclusion depends on missing runtime evidence",
+            "Last observed phase",
+            "resolve_cluster",
+            "Missing transition",
+            &format!("receive_{path}"),
+        ] {
+            assert!(
+                summary.contains(expected),
+                "missing {expected} in {summary}"
+            );
+        }
+        assert!(!html.contains("<script"));
+        assert!(!html.contains("<link"));
+    }
+    fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]

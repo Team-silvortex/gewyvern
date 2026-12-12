@@ -166,7 +166,7 @@ fn docs_describe_the_active_minor_line_without_component_versions() {
         version_parts.next().unwrap(),
         version_parts.next().unwrap()
     );
-    assert!(readme.starts_with(&format!("# gewyvern v{active_line}\n")));
+    assert!(readme.starts_with(&format!("# Gewyvern & GewyLang v{active_line}\n")));
     assert!(readme.contains(&format!("project version: `{active_line}`")));
     assert!(readme.contains(&format!("current release line: `v{active_line}`")));
 

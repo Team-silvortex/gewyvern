@@ -27,6 +27,7 @@ members = [
     "crates/silvortex-bounded-io",
     "crates/silvortex-identity",
     "apps/etragon",
+    "apps/gewylang-playground",
 ]
 # Navigation-only directories, not product build inputs. Core snapshots are retired;
 # authoritative implementations are the pinned independent Leselang packages below.
@@ -87,18 +88,20 @@ capture-allocation-audit = []
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
-http.workspace = true
-ring = "0.17"
-rustls.workspace = true
-x509-parser = "0.18.1"
 gewylang-contract = { path = "crates/gewylang-contract" }
 gewylang-compiler = { path = "crates/gewylang-compiler" }
 gewylang-ir = { path = "crates/gewylang-ir" }
 gewylang-syntax = { path = "crates/gewylang-syntax" }
+silvortex-bounded-io = { path = "crates/silvortex-bounded-io" }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+http.workspace = true
+ring = "0.17"
+rustls.workspace = true
+x509-parser = "0.18.1"
 gewyvern-install-contract = { path = "crates/gewyvern-install-contract" }
 rcgen = "0.14"
 semver = "1"
-silvortex-bounded-io = { path = "crates/silvortex-bounded-io" }
 zeroize = "1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -125,3 +128,10 @@ inherits = "dev"
 debug = 0
 incremental = false
 strip = "symbols"
+
+[profile.playground]
+inherits = "release"
+opt-level = "s"
+strip = "symbols"
+lto = true
+panic = "abort"

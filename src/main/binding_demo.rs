@@ -159,7 +159,7 @@ pub(crate) fn try_run_binding_demo(binding: TemplateBinding) -> Result<ExportBun
     } else if has_fragment(fragments, "tcp_state_fragment")
         && has_fragment(fragments, "tcp_packet_meta_fragment")
     {
-        include!("binding_demo/tcp_packet.rs")
+        gewyvern::demo::tcp_packet_facts(base, tcp_demo_dport)
     } else if has_fragment(fragments, "tcp_state_fragment")
         && has_fragment(fragments, "sock_lineage_fragment")
     {

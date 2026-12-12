@@ -1,215 +1,133 @@
-# gewyvern v2.8.x
+# Gewyvern & GewyLang v2.8.x
 
 [![CI](https://github.com/Team-silvortex/gewyvern/actions/workflows/ci.yml/badge.svg)](https://github.com/Team-silvortex/gewyvern/actions/workflows/ci.yml)
 
 <p align="center">
   <strong>Gewyvern</strong> ·
+  <a href="GEWYLANG.md">GewyLang</a> ·
   <a href="LESERPENT.md">Leserpent</a> ·
   <a href="docs/leselang-language.md">Leselang</a> ·
   <a href="docs/index.md">Documentation</a> ·
-  <a href="https://github.com/Team-silvortex/gewyvern/releases/latest">Download</a>
+  <a href="https://github.com/Team-silvortex/gewyvern/releases">Releases</a>
 </p>
 
-<p align="center">
-  <img src="docs/assets/branding/gewyvern-logo-v1.svg" alt="gewyvern logo" width="240">
-</p>
+<img align="right" src="docs/assets/branding/gewyvern-logo-v1.svg" alt="Gewyvern" width="116">
 
-Protocol-aware local network debugging runtime driven by eBPF fragments,
-`gewylang` packages, and deterministic runtime surfaces.
+**Gewyvern is a network debugger. [GewyLang](GEWYLANG.md) is the language
+you use to tell it what to look for.** Describe the steps you expect in a
+protocol exchange. Gewyvern compares them with events from Linux eBPF or
+supplied data and shows where the evidence runs out.
 
-`gewyvern` is not trying to be a long-running observability platform. The
-current shape is a single-host, window-bounded debugger/runtime that:
-
-- composes eBPF fragments into an attach plan
-- ingests structured kernel facts
-- reconstructs transport flows and higher-level program flows
-- derives deterministic reason chains
-- exports replayable JSON, HTML reports, and API-backed runtime surfaces
-
-The repository now also carries the nearby stack pieces that make the debugger
-usable as a system:
-
-- `gewyvern`: Linux/eBPF-oriented runtime, compiler front end, protocol
-  registry, persistence, config, logging, certificates, and runtime API
-- `etragon`: optional, incubating auxiliary analysis engine driven by external
-  APIs or local model services; no in-house model-training stack is required
-- [`leserpent`](LESERPENT.md): cross-platform control plane with Orchestra and
-  independent child UI windows for coordinating multiple Gewyvern instances
-
-Together these pieces form a replayable, protocolized network debugging
-fabric. Gewyvern owns observed truth, `leserpentd` owns durable control truth,
-Leselang makes GUI/CLI/code intent equivalent, and every renderer remains
-replaceable. The canonical system map and the project's distinct advantage
-zone live in [the architecture blueprint](docs/architecture-blueprint.md).
-
-The native Leselang foundation is maintained in the independent MIT-licensed
-[Leselang repository](https://github.com/Team-silvortex/leselang). This checkout
-pins its Git revision and owns the Leserpent integration, not a second language
-core. Start at the [repository map](docs/monorepo-stack.md) for source ownership
-and the [field-validation handoff](docs/field-validation.md#post-split-handoff)
-for the next Gewyvern validation campaign.
-
-The long-term direction is:
-
-- fragments are the embryo of runtime IR
-- templates compose fragments plus runtime policies
-- DSL should compile into template bindings plus fragment parameters
-- protocol behavior should eventually be driven by a DSL over that IR
-- all protocol behavior should stay grounded in existing eBPF fragment templates,
-  not ad hoc generated kernel bytecode
+**[Try GewyLang in your browser](https://team-silvortex.github.io/gewyvern/)** ·
+[Run the CLI](#run-it-locally) · [Tour the language](GEWYLANG.md) ·
+[See live capture coverage](docs/protocol-capability-map.md)
 
 ## Start Here
 
-If you want the shortest path into the current system:
+**Did Cassandra return an error?** Here is the entry point of a real
+[GewyLang program](protocols/cassandra/error/main.gewy). It calls a function
+that defines what would count as an error reply within a five-second window.
 
-```bash
-# Check and build the Rust, control, and desktop stacks
-cargo dev doctor
-cargo dev version check
-cargo dev check
-cargo dev build
-
-# Confirm the installed release
-gewyvern --version
-
-# Discover built-in protocol coverage
-cargo run -- --list-protocols
-cargo run -- --list-entries quic
-
-# Triage built-in demo targets in a plain terminal (no live capture)
-cargo run -- --scan-all --debugger-console
-
-# Run one built-in protocol path
-cargo run -- --protocol mysql --entry session --json --summary-only
-cargo run -- --protocol mysql --entry session --report-format html --out /tmp/mysql-session-report.html
-
-# Sweep the default built-in protocol set
-cargo run -- --scan-all --json --summary-only
-
-# Render the same sweep as a visual HTML report
-cargo run -- --scan-all --summary-only --report-format html --out /tmp/gewyvern-scan-report.html
-
-# Validate startup, malformed input recovery, logging, shutdown, and cleanup
-bash scripts/validation/runtime_lifecycle_validation.sh
-
-# Start a bounded runtime API surface for local inspection
-cargo run -- --protocol http --entry request --serve \
-  --tcp-socket 127.0.0.1:9000 \
-  --api-socket 127.0.0.1:9100 \
-  --json --summary-only --max-sessions 1
-
-# Compile a DSL file or package without starting the runtime
-cargo run -p gewyc -- dsl/http_request_path.gewy --json
+```gewy
+template :cassandra_error_path
+|> window :default_5s
+|> use :cassandra_error_rules
+|> param :sock_lineage_fragment.capture_comm, true
 ```
 
-For a human-readable first look, `--debugger-console` shows the highest-priority
-target, why it was selected, and how to open its `--debug-session`. With a
-socket, custom DSL, or filtered input, keep the original input options when
-switching views. Use `--debugger-console --json` for scripts and full fields.
+**Compile the question.** `gewyc` resolves the function into three rules
+for tracking the exchange and three for explaining it. Here's part of the
+compiler output:
 
-`--summary-only --json` is now the fastest operational view: it includes a
-`protocol_flows` array and `process_network_profiles` summary that show whether
-each matched protocol path is healthy or currently stuck at a missing
-transition. `--report-format html` renders the same single-target or full scan
-as a visual report. When `--api-socket` is active, the runtime also exposes
-machine surfaces such as `/health`, `/v1/runtime/resilience.json`,
-`/v1/protocols`, protocol catalog snapshots, certificate state, and latest
-session data.
+```text
+window=default_5s duration_ms=5000 lateness_ms=200
+reason=declarative:cassandra_error_path_reason rules=3
+program_model=cassandra_error_path_dsl_model operation=cassandra_error rules=3
+```
+
+**Check the evidence.** Run that same file against Gewyvern's built-in
+events. The debugger stops short of claiming a server error:
+
+```text
+Input: demo facts (not live traffic)
+Focus: scan:cassandra:error [needs evidence]
+Why: the current conclusion depends on missing runtime evidence
+Missing transition: resolve_cluster->receive_error
+```
+
+The HTML report shows the last observed phase separately from the step
+the program expected next:
+
+![Gewyvern demo report: route resolution was observed, but the transition to receive_error is missing.](docs/assets/gewyvern-cassandra-report.png)
+
+**Missing evidence is not proof of a server error or a timeout.** What if
+we asked about a successful reply instead? [Compare ERROR with RESULT](GEWYLANG.md#compare-two-programs)
+to see exactly which two predicates change and how the diagnosis follows.
+
+In the [playground](https://team-silvortex.github.io/gewyvern/), keep `error.gewy`
+open and switch the input from **ERROR** to **RESULT**. Notice which
+stage disappears. The Rust compiler and replay engine run in your tab;
+no source is uploaded. [Build the offline file](apps/gewylang-playground/README.md#build-the-single-file).
+
+## Run It Locally
+
+On macOS or Linux, use a recent stable Rust toolchain with Cargo, Git and
+a native C toolchain. The first build downloads dependencies. This demo
+needs no root privileges, Cassandra server, daemon, account or live capture.
+Use the source checkout below; published packages may be older.
+
+```bash
+git clone --depth 1 https://github.com/Team-silvortex/gewyvern.git
+cd gewyvern
+cargo build --locked --profile lean -p gewyc -p gewyvern --bin gewyc --bin gewyvern
+./target/lean/gewyc protocols/cassandra/error/main.gewy
+./target/lean/gewyvern --dsl protocols/cassandra/error/main.gewy --debugger-console
+./target/lean/gewyvern --dsl protocols/cassandra/error/main.gewy --report-format html --out target/cassandra.html
+```
+
+Open `target/cassandra.html` in a browser. The report is self-contained.
+The commands use Cargo's default target directory and install nothing
+globally. The `lean` profile is a small development build, not a benchmark build.
+
+[Install the two CLIs](docs/book/tutorial-first-run.md#optional-install) ·
+[Change a GewyLang parameter](GEWYLANG.md#change-a-parameter) ·
+[Run a different protocol](docs/book/tutorial-first-run.md)
+
+## What Can I Inspect?
+
+| Question | Start with |
+| --- | --- |
+| What exactly counts as a reply? | [GewyLang source, predicates and compiler](GEWYLANG.md) |
+| Was a slow HTTP request uploading, waiting for a reply or receiving data? | [Linux HTTP/1.1 timing](docs/live-http-status.md#phase-durations) |
+| Can I capture a few seconds from one Linux workload? | [Bounded UDP capture](docs/live-udp-capture.md) |
+| What can I reproduce from a saved session? | [Runtime and replay](docs/modules/runtime.md) |
+| Which protocols have live tests? | [Protocol capability map](docs/protocol-capability-map.md) |
+
+**A real workload.** In a [Linux loopback test with Caddy](docs/live-http-status.md#content-length-batching),
+the rolling HTTP/1.1 collector counted 6,295,552 completed exchanges
+across eight connections while retaining the last eight exchanges per
+connection. That is a measured result for one workload, not a capacity
+guarantee. See the [raw comparison](docs/fixtures/gewyvern_http_content_length_linux_x86_64_20261212.json)
+for the baseline, CPU costs and limits of the measurement.
 
 ## Status
 
 - project version: `2.8.x`
-- stage: stable community release, with the Gewyvern debugger core and
-  Rust Leserpent/Leselang control plane shipped as one protocolized system
-- protocol analysis: TCP and UDP from supplied facts; live UDP capture plus
-  [HTTP/1.1 first status](docs/live-http-status.md),
-  [rolling request timing](docs/live-http-status.md#rolling-window),
-  [Redis RESP2 reply framing](docs/live-redis-resp.md),
-  [PostgreSQL backend events](docs/live-postgres.md),
-  [Memcached binary replies](docs/live-memcached.md),
-  [MySQL classic replies](docs/live-mysql.md) and
-  [MQTT 3.1.1 broker frames](docs/live-mqtt.md) on Linux IPv4 loopback.
-  These TCP commands emit metadata, not arbitrary streams.
 - protocol registry coverage: 70 protocol families and 363 package entries
-  under `protocols/`
-- input modes: demo facts, Unix/TCP fact sockets, and opt-in
-  [Linux eBPF UDP capture](docs/live-udp-capture.md) for a workload cgroup and port
-- Linux probe support: tracepoint, kprobe, tc ingress smoke/probe paths
-- replay: deterministic for exported sessions
-- DSL shape: pipeline-driven `gewylang` stable subset
-- package shape: `gewy.pkg` manifest + `main.gewy` entry + pipeline
-  `include(...)` expansion
-- package resolution: `gewyc lock` emits a resolved `gewy.lock` snapshot
-- runtime lifecycle: validated startup, malformed input recovery, structured
-  log evidence, explicit API shutdown, stop behavior, and temp cleanup
-- persistence: latest snapshots plus minor-line history artifacts under the
-  standard state root
-- config and state layout: documented standard paths with env overrides and
-  legacy fallback behavior
-- security posture: loopback-first local runtime, protected remote API use
-  only when explicit remote bind and runtime admin-token requirements are both
-  satisfied, plus certificate policy/state surfaces
-- workspace shape: independent language contract/front-end closures, explicit
-  Gewyvern and Leserpent binding adapters, product-neutral native foundations,
-  plus replaceable clients under `apps/`
-- protocol registry shape: scanned gewy project packages under `protocols/`
+  under [protocols/](protocols/). These are **programs**, not 70 live packet decoders.
+- Input: built-in examples, supplied events over Unix/TCP sockets, or
+  opt-in Linux eBPF capture with the required host privileges.
+- Live coverage includes [UDP](docs/live-udp-capture.md) and selected
+  Linux IPv4 loopback paths for [HTTP/1.1](docs/live-http-status.md),
+  [Redis RESP2](docs/live-redis-resp.md), [PostgreSQL](docs/live-postgres.md),
+  [Memcached binary](docs/live-memcached.md), [MySQL classic](docs/live-mysql.md)
+  and [MQTT 3.1.1](docs/live-mqtt.md). The TCP commands export metadata,
+  not arbitrary byte streams.
+- Output: terminal diagnostics, replayable session data, JSON, HTML and a
+  [local runtime API](docs/service-behavior.md).
 
-## Open Source Core Guarantee
-
-All current primary capabilities are MIT-licensed, open source, and free. This
-includes the Gewyvern debugger/runtime, GewyLang compiler and protocol library,
-Rust Leserpent domain/protocol/runtime/daemon/CLI crates, Leselang language and
-GUI automation crates, the self-hosted Web console, Avalonia desktop client,
-mobile client source, local and remote orchestration, reverse deployment,
-runtime workspaces and debugger, diagnostics, localization, and the Learning
-Center.
-
-No Team Silvortex account or subscription may gate, meter, or reclassify these
-existing capabilities. A future subscription may cover only a newly introduced
-hosted service extension; it cannot remove a current capability from the free
-self-hosted product. Endpoint credentials still protect daemon authority and
-are unrelated to payment or account status. The exact machine-readable policy
-is [project/product/open-source-core.json](project/product/open-source-core.json).
-
-## Current Release Line
-
-`gewyvern` is no longer just a convergence story. The current line is:
-
-- historical validation baseline: `v0.10.0`
-- current release line: `v2.8.x`, with `v2.8.4` as the current shared release
-- completed seal: the ten-slot `v1.20.0` through `v1.20.9` stabilization window
-- current focus: make Linux capture loss and shutdown visible and preserve
-  committed history across interruptions. See the [field results](docs/field-findings.md)
-  for tested failure modes and the limits of that evidence.
-
-The 2.0 seal completes the declared Gewyvern/Leserpent/Leselang function chain.
-Existing regression and security gates remain required after release; broader
-host/device matrices, production signing/notarization, future hosted-account
-proof, and long-tail native-speaker review are independent post-2.0 tracks.
-
-The `1.0.0` seal established the trust baseline. The `2.0.0` release preserves
-that baseline and ships the surrounding system: stable CLI/runtime and
-DSL/compiler boundaries, reliable HTML/JSON/API reporting, predictable
-operational performance, clean lifecycle behavior, and the Rust
-Leserpent/Leselang architecture.
-
-Primary release-line shelves:
-
-- [ROADMAP.md](ROADMAP.md)
-- [Current maintenance notes](docs/history/v2.8.x.md)
-- [docs/history/v2.0.0-release-notes.md](docs/history/v2.0.0-release-notes.md)
-- [project/release/leserpent-2-patch-seal.json](project/release/leserpent-2-patch-seal.json)
-- [docs/history/v1.0.0-release-notes.md](docs/history/v1.0.0-release-notes.md)
-- [docs/v0.14-posture.md](docs/v0.14-posture.md)
-- [docs/history/index.md](docs/history/index.md)
-- [docs/history/v1.0.0.md](docs/history/v1.0.0.md)
-- [docs/history/v0.19.x.md](docs/history/v0.19.x.md)
-- [docs/machine-contract.md](docs/machine-contract.md)
-- [docs/security-posture.md](docs/security-posture.md)
-- [docs/service-behavior.md](docs/service-behavior.md)
-- [docs/book/reference-runtime-layout.md](docs/book/reference-runtime-layout.md)
-- [docs/book/reference-runtime-config.md](docs/book/reference-runtime-config.md)
-- [docs/book/reference-runtime-events.md](docs/book/reference-runtime-events.md)
+<details>
+<summary>Explore the protocol library</summary>
 
 ## Supported Protocol Families
 
@@ -233,6 +151,88 @@ For the full operator-facing protocol shelf, use
 [docs/book/reference-protocol-volume.md](docs/book/reference-protocol-volume.md)
 and
 [docs/book/reference-protocol-standard-library.md](docs/book/reference-protocol-standard-library.md).
+
+</details>
+
+## How It Works
+
+```text
+.gewy source  ->  compiler  ->  rules and observation window
+                                         |
+observed events  ------------------------+--> flows and evidence --> report or replay
+```
+
+GewyLang composes existing capabilities. The compiler produces inspectable
+[intermediate representations](docs/book/explanation-gewylang-to-ir.md),
+not arbitrary eBPF bytecode. Linux capture uses [hand-written eBPF](ebpf).
+The debugger runs on one host within a bounded observation window.
+
+[Leserpent](LESERPENT.md) coordinates multiple debuggers. Its UI automation
+language, [Leselang](https://github.com/Team-silvortex/leselang), lives in a
+separate repository. [Etragon](apps/etragon) is an optional analysis
+assistant. Neither is needed for the example above.
+
+## Open Source Core Guarantee
+
+All current primary capabilities are MIT-licensed, open source, and free. This
+includes the Gewyvern debugger/runtime, GewyLang compiler and protocol library,
+Rust Leserpent domain/protocol/runtime/daemon/CLI crates, Leselang language and
+GUI automation crates, the self-hosted Web console, Avalonia desktop client,
+mobile client source, local and remote orchestration, reverse deployment,
+runtime workspaces and debugger, diagnostics, localization, and the Learning
+Center.
+
+No Team Silvortex account or subscription may gate, meter, or reclassify these
+existing capabilities. A future subscription may cover only a newly introduced
+hosted service extension; it cannot remove a current capability from the free
+self-hosted product. Endpoint credentials still protect daemon authority and
+are unrelated to payment or account status. The exact machine-readable policy
+is [project/product/open-source-core.json](project/product/open-source-core.json).
+
+## Current Release Line
+
+- current release line: `v2.8.x`, with `v2.8.4` as the shared workspace version.
+- [Current maintenance notes](docs/history/v2.8.x.md) · [Release history](docs/history/index.md)
+- [Published packages](https://github.com/Team-silvortex/gewyvern/releases)
+  can lag behind the `main` branch. Check the release tag before
+  installing. Use the source checkout for the examples on this page.
+
+## Documentation Entrypoints
+
+Start with the [documentation index](docs/index.md) or choose a task:
+
+- [Write your first package](docs/book/tutorial-gewylang-package.md) · [Language reference](docs/modules/gewylang.md)
+- [Run the CLI](docs/cli-recipes.md) · [First Leserpent Desktop session](docs/book/tutorial-leserpent-desktop.md)
+- [Build and test](docs/development.md) · [Script entrypoints](docs/script-entrypoints.md) · [Performance baselines](docs/performance-baselines.md)
+- [Architecture](docs/architecture-blueprint.md) · [Repository map](docs/monorepo-stack.md) · [Roadmap](ROADMAP.md)
+- [Field results](docs/field-findings.md) · [Validation handoff](docs/field-validation.md#post-split-handoff) · [Security checklist](docs/book/how-to-security-checklist.md)
+
+<details>
+<summary>More CLI examples</summary>
+
+```bash
+# Discover built-in protocol coverage
+cargo run -- --list-protocols
+cargo run -- --list-entries quic
+
+# Triage built-in demo targets in a plain terminal (no live capture)
+cargo run -- --scan-all --debugger-console
+
+# Run one built-in protocol path
+cargo run -- --protocol mysql --entry session --json --summary-only
+cargo run -- --protocol mysql --entry session --report-format html --out /tmp/mysql-session-report.html
+
+# Compile a DSL file or package without starting the runtime
+cargo run -p gewyc -- dsl/http_request_path.gewy --json
+```
+
+Use `--debug-session` in place of `--debugger-console` for a focused view.
+Keep the same input options. Use `--debugger-console --json` for scripts.
+
+</details>
+
+<details>
+<summary>Workspace and developer commands</summary>
 
 ## Repository Shape
 
@@ -281,18 +281,6 @@ responsibility boundaries:
   `packaging/`, `validation/`, `demos/`, `linux/`, `perf/`, and `history/`.
 - [packaging](packaging)
   Native Linux packaging templates for DEB/RPM metadata.
-
-## Documentation Entrypoints
-
-Use [docs/index.md](docs/index.md) as the single documentation entry. It routes
-by runtime, GewyLang, protocols, operations, or project maintenance without
-duplicating subject content.
-
-Fast paths: [tutorial shelf](docs/book/tutorials.md),
-[first real run](docs/book/tutorial-first-run.md),
-[first Leserpent Desktop session](docs/book/tutorial-leserpent-desktop.md),
-[security checklist](docs/book/how-to-security-checklist.md), and
-[development](docs/development.md).
 
 ## Main Entrypoints
 
@@ -384,127 +372,4 @@ Performance and history helpers:
 - `bash scripts/perf/benchmark_summary.sh`
 - `bash scripts/history/render_minor_line_ir_snapshot.sh`
 
-## Capability Snapshot
-
-The current line is already useful for:
-
-- bounded standalone debugging through CLI or `--serve`
-- scanned protocol-package resolution from `protocols/`
-- deterministic JSON, HTML, and runtime API reporting surfaces
-- compiler-front-end and IR inspection through `gewyc`
-- explicit runtime lifecycle validation for startup, recovery, stop, logs, and
-  cleanup
-- packaged `deb` and `rpm` validation and release gating
-- protocolized multi-runtime authority through `leserpentd`
-- equivalent GUI, CLI, and Leselang control through one command/query contract
-- optional append-only advisory collaboration with `etragon`
-
-For the deeper durable shelves behind those capabilities, use:
-
-- [docs/architecture-blueprint.md](docs/architecture-blueprint.md)
-- [docs/system.md](docs/system.md)
-- [docs/dsl.md](docs/dsl.md)
-- [docs/dsl-syntax.md](docs/dsl-syntax.md)
-- [docs/gewylang-llm-guide.md](docs/gewylang-llm-guide.md)
-- [docs/gewylang-style.md](docs/gewylang-style.md)
-- [docs/dsl-reference.md](docs/dsl-reference.md)
-- [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-- [docs/book/reference-protocol-volume.md](docs/book/reference-protocol-volume.md)
-- [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
-- [docs/book/reference-runtime-layout.md](docs/book/reference-runtime-layout.md)
-- [docs/service-behavior.md](docs/service-behavior.md)
-
-## Core Model
-
-`Template` is now effectively:
-
-```text
-Template = Fragment Set + Window Profile + Reason Profile + Program Model
-```
-
-Where:
-
-- `Fragment Set` decides what kernel/userland evidence can exist
-- `Window Profile` decides session materialization bounds
-- `Reason Profile` decides how L1/L3 reasoning is derived
-- `Program Model` is the current embedded IR-like rule layer for materializing
-  `program_flows`
-
-The runtime pipeline today is:
-
-```text
-Template
-  -> Fragment Registry
-  -> Attach Planner
-  -> Fact Stream
-  -> Transport Flows
-  -> Program Flows
-  -> Reason Chains
-  -> Runtime API / Export JSON / HTML Report
-  -> Latest + History Snapshots
-  -> Deterministic Replay
-```
-
-For the runtime/IR narrative behind this pipeline, use:
-
-- [docs/book/explanation-gewy-to-runtime.md](docs/book/explanation-gewy-to-runtime.md)
-- [docs/book/explanation-gewylang-to-ir.md](docs/book/explanation-gewylang-to-ir.md)
-- [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
-
-## Command Recipes
-
-The detailed command shelf now lives in:
-
-- [docs/cli-recipes.md](docs/cli-recipes.md)
-- [docs/script-entrypoints.md](docs/script-entrypoints.md)
-
-If you are learning the CLI for the first time, the best paired reading order
-is:
-
-1. [docs/book/tutorial-first-run.md](docs/book/tutorial-first-run.md)
-2. [docs/cli-recipes.md](docs/cli-recipes.md)
-3. [docs/book/how-to-validate-runtime-surface.md](docs/book/how-to-validate-runtime-surface.md)
-
-## Development
-
-The contributor workflow shelf is intentionally separated:
-
-- [docs/development.md](docs/development.md)
-- [docs/performance-baselines.md](docs/performance-baselines.md)
-- [docs/headless-linux.md](docs/headless-linux.md)
-
-Use these instead of treating the README as the command notebook.
-
-## Important Current Boundaries
-
-- the core runtime and shared machine contracts are stable; selected `2.0`
-  control-plane and platform-release surfaces remain explicitly evolving
-- eBPF programs are still hand-written C, not generated from IR
-- `ProgramModel` is now DSL-driven for the built-in path templates, but the IR
-  surface is still intentionally small and evolving
-- `ProgramFlow.operation` can now carry template-defined custom ids, but the rule
-  surface is still intentionally small
-- the intended DSL compile target is `template + fragment params`, not eBPF bytecode
-- protocol specialization is currently biased toward flow evidence that can be
-  expressed through the shared datagram/socket/route IR, not arbitrary payload
-  parsers in kernel space
-- program-flow reconstruction is still intentionally small and conservative
-- local Unix/TCP socket live tests are ignored in restricted environments that
-  do not allow bind permissions
-- `tc egress` is not implemented yet in the real Linux probe path
-
-## Repo Docs
-
-All current documentation starts at [docs/index.md](docs/index.md). Historical
-release evidence is intentionally separated under
-[docs/history](docs/history/index.md).
-
-## Near-Term Direction
-
-The next meaningful step is not a new unrelated capability family. It is to
-deepen the evidence-to-action loop: preserve deterministic evidence and replay,
-remove reverse utility dependencies, shrink compatibility-owned authority,
-and keep GUI, CLI, and Leselang behavior equivalent as physical-machine and
-community validation expands. The system thesis lives in
-[the architecture blueprint](docs/architecture-blueprint.md); concrete work is
-tracked in [ROADMAP.md](ROADMAP.md).
+</details>

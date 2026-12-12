@@ -1,0 +1,68 @@
+<script>
+(async () => {
+  const el = id => document.getElementById(id);
+  const source = el("source");
+  const check = (ok, label) => { if (!ok) throw Error(label); };
+  const edit = value => { source.value = value; source.dispatchEvent(new Event("input")); };
+  const pick = index => document.querySelectorAll("[name=reply]")[index].click();
+  const program = index => document.querySelectorAll("[data-program]")[index].click();
+  function completed(label) {
+    document.title = "Waiting: " + label;
+    return new Promise(resolve => {
+      const watch = new MutationObserver(() => {
+        if (el("status").dataset.tone) { watch.disconnect(); resolve(); }
+      });
+      watch.observe(el("status"), { attributes: true });
+      if (el("status").dataset.tone) { watch.disconnect(); resolve(); }
+    });
+  }
+  const errorProgram = source.value;
+  await completed("initial");
+  check(el("trace").textContent.includes("resolve_cluster → receive_error"), "route");
+  for (const i of [0, 1]) {
+    program(i);
+    for (const j of [0, 1, 2]) {
+      pick(j);
+      await completed("program " + i + ", scenario " + j);
+      const tone = el("status").dataset.tone;
+      check(tone === (j === i + 1 ? "matched" : "gap"), "pair " + i + "/" + j + ": " + tone);
+    }
+  }
+  program(0);
+  el("jump").click();
+  check(source.value.slice(source.selectionStart, source.selectionEnd) === "0x00", "find");
+  edit(errorProgram.replace("0xff:0x00", "0xff:0x08"));
+  check(!el("trace").textContent && !el("compiler").textContent, "stale output");
+  el("run").click();
+  await completed("custom rule");
+  check(el("status").dataset.tone === "matched", "edit");
+  document.querySelector("[data-view=changes]").click();
+  check(!el("changes").hidden && el("diff").textContent.includes("modified /reason/") &&
+    !el("diff").textContent.includes("modified /program/"), "only reason differs");
+  edit(source.value.replace("0xff:0x00", "0xff:0x08"));
+  el("run").click();
+  await completed("both predicates");
+  check(!el("changes").hidden && el("diff").textContent.includes("identical predicates"), "diff");
+  document.querySelector("[data-view=binding]").click();
+  check(!el("binding").hidden && el("compiler").textContent.includes("duration_ms=5000"), "binding");
+  program(1);
+  program(0);
+  check(source.value.includes("0xff:0x08"), "draft lost");
+  edit(errorProgram.replace("true", "not_a_bool"));
+  el("run").click();
+  await completed("bad source");
+  check(!el("location").hidden && el("evidence").hidden, "diagnostic");
+  el("location").click();
+  check(source.value.slice(source.selectionStart, source.selectionEnd).includes("not_a_bool"), "line");
+  el("reset").click();
+  pick(0);
+  pick(1);
+  await completed("rapid switching");
+  check(source.value === errorProgram && el("status").dataset.tone === "matched", "recovery");
+  edit("x".repeat(16385));
+  el("run").click();
+  check(el("status").textContent.includes("16 KiB") && !el("trace").textContent, "limit");
+  console.info("GEWYLANG_CHECK:passed");
+})().catch(error => console.error("GEWYLANG_CHECK:failed: " + error.message));
+</script>
+</body>

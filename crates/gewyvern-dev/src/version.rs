@@ -259,7 +259,7 @@ fn check_surfaces(root: &Path, version: &ProductVersion) -> Result<(), String> {
         &mut errors,
     );
     for (path, expected) in [
-        ("README.md", format!("# gewyvern v{line}\n")),
+        ("README.md", format!("# Gewyvern & GewyLang v{line}\n")),
         ("LESERPENT.md", format!("# Leserpent v{line}\n")),
         ("README.md", format!("project version: `{line}`")),
         (
@@ -554,8 +554,8 @@ fn plan_update(
     )?;
     updates.replace_once(
         "README.md",
-        &format!("# gewyvern v{}", current.active_line()),
-        &format!("# gewyvern v{}", target.active_line()),
+        &format!("# Gewyvern & GewyLang v{}", current.active_line()),
+        &format!("# Gewyvern & GewyLang v{}", target.active_line()),
     )?;
     updates.replace_once(
         "README.md",

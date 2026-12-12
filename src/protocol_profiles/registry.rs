@@ -17,6 +17,10 @@ const MAX_REGISTRY_MANIFESTS: usize = 2048;
 const MAX_REGISTRY_MANIFEST_BYTES: u64 = 64 * 1024;
 
 pub(super) fn scan_protocol_registry() -> Option<Vec<RegistryManifest>> {
+    // Browser replay uses bundled programs, not the build machine's registry.
+    if cfg!(target_family = "wasm") {
+        return None;
+    }
     for root in protocol_registry_roots() {
         if let Some(registry) = scan_protocol_registry_in(&root) {
             return Some(registry);

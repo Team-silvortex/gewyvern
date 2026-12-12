@@ -43,6 +43,117 @@ fn version_flags_write_workspace_version_to_stdout_and_succeed() {
 }
 
 #[test]
+fn readme_shows_a_real_cassandra_compiler_excerpt() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let output = Command::new(env!("CARGO_BIN_EXE_gewyc"))
+        .current_dir(&root)
+        .arg("protocols/cassandra/error/main.gewy")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let compiler = String::from_utf8(output.stdout).unwrap();
+    let readme = std::fs::read_to_string(root.join("README.md"))
+        .unwrap()
+        .replace("\r\n", "\n");
+    let excerpt = readme
+        .split("```text\n")
+        .find(|block| block.starts_with("window="))
+        .unwrap()
+        .split_once("\n```")
+        .unwrap()
+        .0;
+    assert!(excerpt.contains("program_model="));
+    assert!(
+        compiler.contains(excerpt),
+        "README differs from gewyc: {compiler}"
+    );
+}
+
+#[test]
+fn language_page_shows_the_actual_cassandra_predicate_diff() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let result = Command::new(env!("CARGO_BIN_EXE_gewyc"))
+        .current_dir(&root)
+        .args([
+            "ir",
+            "protocols/cassandra/error/main.gewy",
+            "--predicates",
+            "--against",
+            "protocols/cassandra/result/main.gewy",
+        ])
+        .output()
+        .unwrap();
+    assert!(result.status.success());
+    let text = String::from_utf8(result.stdout).unwrap();
+    let changes = text.lines().skip(2).collect::<Vec<_>>().join("\n");
+    let page = std::fs::read_to_string(root.join("GEWYLANG.md")).unwrap();
+    assert!(!changes.is_empty());
+    assert!(
+        page.replace("\r\n", "\n")
+            .contains(&format!("```text\n{changes}\n```"))
+    );
+}
+
+#[test]
+fn first_program_reports_type_errors_without_writing_a_binding() {
+    use std::{env, fs};
+    let page = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../GEWYLANG.md"))
+        .unwrap()
+        .replace("\r\n", "\n");
+    let program = page
+        .split_once("```gewy compile\n")
+        .unwrap()
+        .1
+        .split_once("\n```")
+        .unwrap()
+        .0;
+    let dir = env::temp_dir().join(format!("gewyc-first-program-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let run = |source: &str, args: &[&str]| {
+        fs::write(dir.join("example.gewy"), source).unwrap();
+        Command::new(env!("CARGO_BIN_EXE_gewyc"))
+            .current_dir(&dir)
+            .arg("example.gewy")
+            .args(args)
+            .env("LC_ALL", "C")
+            .env("LC_MESSAGES", "C")
+            .env("LANG", "C")
+            .output()
+            .unwrap()
+    };
+    let call = "|> use :udp_rules, true";
+    for (arg, expected) in [(", true", "true"), ("", "false")] {
+        let result = run(
+            &program.replace(call, &format!("|> use :udp_rules{arg}")),
+            &[],
+        );
+        assert!(result.status.success());
+        let text = String::from_utf8(result.stdout).unwrap();
+        assert!(text.contains(&format!(
+            "param=sock_lineage_fragment.capture_comm={expected}"
+        )));
+    }
+    let bad = program.replace(call, "|> use :udp_rules, 5000");
+    let result = run(&bad, &["--out", "binding.txt"]);
+    assert_eq!(result.status.code(), Some(1));
+    assert!(result.stdout.is_empty());
+    assert!(!dir.join("binding.txt").exists());
+    let error = String::from_utf8(result.stderr).unwrap();
+    assert!(error.contains("GEWYC-PARSE-ARGUMENT-TYPE-MISMATCH"));
+    let line = program.lines().position(|line| line == call).unwrap() + 1;
+    assert!(error.contains(&format!("{line}:4:")));
+    assert!(error.contains("parameter 'comm' expects bool-compatible value, got '5000'"));
+    let json = run(&bad, &["--json"]);
+    assert_eq!(json.status.code(), Some(1));
+    assert!(json.stdout.is_empty());
+    assert_eq!(
+        String::from_utf8(json.stderr).unwrap().trim(),
+        "dsl compile failed"
+    );
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn ir_command_emits_a_versioned_analysis_ir_surface() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()

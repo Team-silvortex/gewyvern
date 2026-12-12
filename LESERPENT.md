@@ -2,10 +2,11 @@
 
 <p align="center">
   <a href="README.md">Gewyvern</a> ·
+  <a href="GEWYLANG.md">GewyLang</a> ·
   <strong>Leserpent</strong> ·
   <a href="docs/leselang-language.md">Leselang</a> ·
   <a href="docs/index.md">Documentation</a> ·
-  <a href="https://github.com/Team-silvortex/gewyvern/releases/latest">Download</a>
+  <a href="https://github.com/Team-silvortex/gewyvern/releases">Releases</a>
 </p>
 
 <p align="center">

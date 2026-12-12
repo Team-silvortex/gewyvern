@@ -44,6 +44,7 @@ changing a cross-project boundary.
 | [`apps/leserpent-mobile/`](../apps/leserpent-mobile) | mobile renderer | no independent semantics |
 | [`apps/leserpent/`](../apps/leserpent) | ASP.NET/TypeScript Web compatibility bridge | migration and rendering only |
 | [`apps/etragon/`](../apps/etragon) | optional advisory sideplane | append-only advice, never control truth |
+| [`apps/gewylang-playground/`](../apps/gewylang-playground) | offline Wasm editor and synthetic replay | presents the Rust compiler, predicate diff and runtime; no separate language semantics or live collection |
 
 The table covers every Cargo workspace member, plus the managed client shelves.
 Prefixes are not independence guarantees: see the feature boundaries below.

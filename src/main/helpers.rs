@@ -1,6 +1,7 @@
+pub(crate) use gewyvern::demo::route_fact;
 use gewyvern::export::ExportBundle;
 use gewyvern::flow::{FlowId, ProcessView, ProgramFlowId};
-use gewyvern::ledger::{CpuId, FactEnvelope, FactId, FactKind, RouteDecisionFact, SessionId};
+use gewyvern::ledger::{FactEnvelope, FactKind};
 use gewyvern::machine_error::{ErrorCategory, MachineError};
 use gewyvern::protocol_profiles::{
     ProtocolCatalogSnapshot, ProtocolSummary, default_protocol_scan_set, protocol_summaries,
@@ -274,30 +275,6 @@ pub(crate) fn run_binding_session(
     }
     session.freeze(window_end);
     Ok(session.into_export_bundle())
-}
-
-pub(crate) fn route_fact(
-    id: u64,
-    ts: SystemTime,
-    cookie: u64,
-    oif: u32,
-    session: SessionId,
-) -> FactEnvelope {
-    FactEnvelope {
-        id: FactId(id),
-        ts,
-        cpu: CpuId(1),
-        ifindex: Some(oif),
-        session,
-        fragment_id: "route_meta_fragment".into(),
-        kind: FactKind::RouteDecision(RouteDecisionFact {
-            netns: 1,
-            sk_cookie: Some(cookie),
-            fib_table: Some(254),
-            oif,
-            gw: None,
-        }),
-    }
 }
 
 pub(crate) fn write_or_print(

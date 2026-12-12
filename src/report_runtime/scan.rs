@@ -1,5 +1,6 @@
 use gewyvern::protocol_profiles::ProtocolSurfaceSummary;
 
+use super::debug_session::{debugger_posture_reason, debugger_posture_state};
 #[cfg(test)]
 use super::scan_surface::protocol_surface_for_target;
 use super::scan_surface::{
@@ -143,44 +144,6 @@ pub(super) fn scan_report_html_with_analyses_and_surfaces(
 ) -> String {
     debug_assert_eq!(outputs.len(), analyses.len());
     debug_assert_eq!(outputs.len(), protocol_surfaces.len());
-    let total_targets = outputs.len();
-    let (healthy_targets, attention_targets, idle_targets) = scan_target_status_counts(analyses);
-    let mut family_counts = std::collections::BTreeMap::<&str, usize>::new();
-    for analysis in analyses {
-        let family = module_family_label(&analysis.primary_module_kind);
-        *family_counts.entry(family).or_default() += 1;
-    }
-    let mut family_summary = String::new();
-    for (family, count) in family_counts {
-        let _ = write!(
-            family_summary,
-            "<div class=\"pill\"><span class=\"tag family-{}\">{}</span> {}</div>",
-            family, family, count
-        );
-    }
-    let (mergeable_sidecar_targets, automation_worthy_sidecar_targets, advisory_sidecar_targets) =
-        external_sidecar_rollup_counts(analyses);
-    if mergeable_sidecar_targets > 0 {
-        let _ = write!(
-            family_summary,
-            "<div class=\"pill\"><strong>mergeable sidecar targets:</strong> {}</div>",
-            mergeable_sidecar_targets
-        );
-    }
-    if automation_worthy_sidecar_targets > 0 {
-        let _ = write!(
-            family_summary,
-            "<div class=\"pill\"><strong>automation-worthy sidecar targets:</strong> {}</div>",
-            automation_worthy_sidecar_targets
-        );
-    }
-    if advisory_sidecar_targets > 0 {
-        let _ = write!(
-            family_summary,
-            "<div class=\"pill\"><strong>advisory-only sidecar targets:</strong> {}</div>",
-            advisory_sidecar_targets
-        );
-    }
     let mut sorted_outputs = outputs
         .iter()
         .zip(analyses.iter())
@@ -241,10 +204,7 @@ pub(super) fn scan_report_html_with_analyses_and_surfaces(
             flow_limit,
         );
     }
-    format!(
-        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>gewyvern scan report</title><style>body{{font-family:ui-sans-serif,system-ui,sans-serif;background:#f6f7fb;color:#18202a;margin:0;padding:24px}}h1,h2,h3{{margin:0 0 12px}}.summary{{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0 24px}}.summary-note{{margin:-10px 0 24px;color:#475569;font-size:14px}}.pill{{background:#fff;border:1px solid #d8dee9;border-radius:999px;padding:10px 14px;font-size:14px}}.tag{{display:inline-flex;align-items:center;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}}.family-dns{{background:#dbeafe;color:#1d4ed8}}.family-route{{background:#e0f2fe;color:#0369a1}}.family-connect{{background:#ede9fe;color:#6d28d9}}.family-handshake{{background:#fae8ff;color:#a21caf}}.family-request-response{{background:#dcfce7;color:#166534}}.family-database{{background:#fef3c7;color:#92400e}}.family-auth{{background:#fee2e2;color:#b91c1c}}.family-directory{{background:#ecfccb;color:#3f6212}}.family-messaging{{background:#ffedd5;color:#c2410c}}.family-relay{{background:#d1fae5;color:#047857}}.family-service{{background:#e2e8f0;color:#334155}}.family-general{{background:#f3f4f6;color:#374151}}.stage-dns{{background:#dbeafe;color:#1d4ed8}}.stage-connect{{background:#ede9fe;color:#6d28d9}}.stage-handshake{{background:#fae8ff;color:#a21caf}}.stage-request-response{{background:#dcfce7;color:#166534}}.stage-auth{{background:#fee2e2;color:#b91c1c}}.stage-general{{background:#f3f4f6;color:#374151}}.stage-none{{background:#e5e7eb;color:#6b7280}}.failure-blocked{{background:#fef3c7;color:#92400e}}.failure-timeout{{background:#fee2e2;color:#b91c1c}}.failure-setup{{background:#e0e7ff;color:#4338ca}}.failure-semantic{{background:#ffedd5;color:#c2410c}}.failure-denied{{background:#fce7f3;color:#be185d}}.failure-peer{{background:#d1fae5;color:#047857}}.failure-none{{background:#e5e7eb;color:#6b7280}}.failure-general{{background:#f3f4f6;color:#374151}}.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}}.card{{background:#fff;border:1px solid #d8dee9;border-radius:16px;padding:0;box-shadow:0 6px 24px rgba(15,23,42,0.06);overflow:hidden}}.card summary{{list-style:none;cursor:pointer;padding:18px}}.card summary::-webkit-details-marker{{display:none}}.card-title p{{margin:0}}.card-body{{padding:0 18px 18px}}.conclusion{{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 0}}.status-attention{{border-color:#f0b429}}.status-healthy{{border-color:#68b984}}.status-idle{{border-color:#cbd5e1}}ul{{padding-left:18px}}li{{margin:6px 0}}</style></head><body><h1>gewyvern Scan Report</h1><div class=\"summary\"><div class=\"pill\">total targets: {}</div><div class=\"pill\">healthy: {}</div><div class=\"pill\">attention: {}</div><div class=\"pill\">idle: {}</div></div><p class=\"summary-note\">attention targets are shown first and expanded by default so the highest-risk paths are easier to inspect.</p><div class=\"summary\">{}</div><div class=\"grid\">{}</div></body></html>",
-        total_targets, healthy_targets, attention_targets, idle_targets, family_summary, cards
-    )
+    scan_html_document(analyses, &cards)
 }
 
 #[cfg(test)]
@@ -268,15 +228,42 @@ pub(super) fn single_target_report_html_with_analysis_and_surface(
     analysis: &AnalysisSnapshot,
     protocol_surface: Option<&ProtocolSurfaceSummary>,
 ) -> String {
-    let family = module_family_label(&analysis.primary_module_kind);
-    let mut family_summary = String::new();
-    let _ = write!(
-        family_summary,
-        "<div class=\"pill\"><span class=\"tag family-{}\">{}</span> 1</div>",
-        family, family
+    let mut cards = String::with_capacity(estimate_scan_target_html_capacity(
+        name,
+        export,
+        analysis,
+        protocol_surface,
+        usize::MAX,
+    ));
+    append_scan_target_html_card(
+        &mut cards,
+        name,
+        export,
+        analysis,
+        protocol_surface,
+        usize::MAX,
     );
+    scan_html_document(std::slice::from_ref(analysis), &cards)
+}
+
+fn scan_html_document(analyses: &[AnalysisSnapshot], cards: &str) -> String {
+    let total_targets = analyses.len();
+    let (healthy_targets, attention_targets, idle_targets) = scan_target_status_counts(analyses);
+    let mut family_counts = std::collections::BTreeMap::<&str, usize>::new();
+    for analysis in analyses {
+        let family = module_family_label(&analysis.primary_module_kind);
+        *family_counts.entry(family).or_default() += 1;
+    }
+    let mut family_summary = String::new();
+    for (family, count) in family_counts {
+        let _ = write!(
+            family_summary,
+            "<div class=\"pill\"><span class=\"tag family-{}\">{}</span> {}</div>",
+            family, family, count
+        );
+    }
     let (mergeable_sidecar_targets, automation_worthy_sidecar_targets, advisory_sidecar_targets) =
-        external_sidecar_rollup_counts(std::slice::from_ref(analysis));
+        external_sidecar_rollup_counts(analyses);
     if mergeable_sidecar_targets > 0 {
         let _ = write!(
             family_summary,
@@ -298,28 +285,23 @@ pub(super) fn single_target_report_html_with_analysis_and_surface(
             advisory_sidecar_targets
         );
     }
-    let mut cards = String::with_capacity(estimate_scan_target_html_capacity(
-        name,
-        export,
-        analysis,
-        protocol_surface,
-        usize::MAX,
-    ));
-    append_scan_target_html_card(
-        &mut cards,
-        name,
-        export,
-        analysis,
-        protocol_surface,
-        usize::MAX,
-    );
+    let styles = include_str!("scan.css");
     format!(
-        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>gewyvern scan report</title><style>body{{font-family:ui-sans-serif,system-ui,sans-serif;background:#f6f7fb;color:#18202a;margin:0;padding:24px}}h1,h2,h3{{margin:0 0 12px}}.summary{{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0 24px}}.summary-note{{margin:-10px 0 24px;color:#475569;font-size:14px}}.pill{{background:#fff;border:1px solid #d8dee9;border-radius:999px;padding:10px 14px;font-size:14px}}.tag{{display:inline-flex;align-items:center;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}}.family-dns{{background:#dbeafe;color:#1d4ed8}}.family-route{{background:#e0f2fe;color:#0369a1}}.family-connect{{background:#ede9fe;color:#6d28d9}}.family-handshake{{background:#fae8ff;color:#a21caf}}.family-request-response{{background:#dcfce7;color:#166534}}.family-database{{background:#fef3c7;color:#92400e}}.family-auth{{background:#fee2e2;color:#b91c1c}}.family-directory{{background:#ecfccb;color:#3f6212}}.family-messaging{{background:#ffedd5;color:#c2410c}}.family-relay{{background:#d1fae5;color:#047857}}.family-service{{background:#e2e8f0;color:#334155}}.family-general{{background:#f3f4f6;color:#374151}}.stage-dns{{background:#dbeafe;color:#1d4ed8}}.stage-connect{{background:#ede9fe;color:#6d28d9}}.stage-handshake{{background:#fae8ff;color:#a21caf}}.stage-request-response{{background:#dcfce7;color:#166534}}.stage-auth{{background:#fee2e2;color:#b91c1c}}.stage-general{{background:#f3f4f6;color:#374151}}.stage-none{{background:#e5e7eb;color:#6b7280}}.failure-blocked{{background:#fef3c7;color:#92400e}}.failure-timeout{{background:#fee2e2;color:#b91c1c}}.failure-setup{{background:#e0e7ff;color:#4338ca}}.failure-semantic{{background:#ffedd5;color:#c2410c}}.failure-denied{{background:#fce7f3;color:#be185d}}.failure-peer{{background:#d1fae5;color:#047857}}.failure-none{{background:#e5e7eb;color:#6b7280}}.failure-general{{background:#f3f4f6;color:#374151}}.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}}.card{{background:#fff;border:1px solid #d8dee9;border-radius:16px;padding:0;box-shadow:0 6px 24px rgba(15,23,42,0.06);overflow:hidden}}.card summary{{list-style:none;cursor:pointer;padding:18px}}.card summary::-webkit-details-marker{{display:none}}.card-title p{{margin:0}}.card-body{{padding:0 18px 18px}}.conclusion{{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 0}}.status-attention{{border-color:#f0b429}}.status-healthy{{border-color:#68b984}}.status-idle{{border-color:#cbd5e1}}ul{{padding-left:18px}}li{{margin:6px 0}}</style></head><body><h1>gewyvern Scan Report</h1><div class=\"summary\"><div class=\"pill\">total targets: 1</div><div class=\"pill\">healthy: {}</div><div class=\"pill\">attention: {}</div><div class=\"pill\">idle: {}</div></div><p class=\"summary-note\">attention targets are shown first and expanded by default so the highest-risk paths are easier to inspect.</p><div class=\"summary\">{}</div><div class=\"grid\">{}</div></body></html>",
-        matches!(analysis.target_status, ScanTargetStatus::Healthy) as usize,
-        matches!(analysis.target_status, ScanTargetStatus::Attention) as usize,
-        matches!(analysis.target_status, ScanTargetStatus::Idle) as usize,
-        family_summary,
-        cards
+        r#"<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gewyvern Scan Report</title><style>{styles}</style></head>
+<body>
+<header><div class="bar">
+<h1>gewyvern Scan Report</h1>
+<div class="counts">
+<span>Targets <b>{total_targets}</b></span><span>Attention <b>{attention_targets}</b></span>
+<span>Healthy <b>{healthy_targets}</b></span><span>Idle <b>{idle_targets}</b></span>
+</div></div></header>
+<main>{cards}</main>
+<footer><div class="families">{family_summary}</div>
+<p>In a scan, attention targets are shown first and expanded by default.</p></footer>
+</body></html>"#
     )
 }
 
@@ -721,18 +703,74 @@ pub(super) fn append_scan_target_html_card(
             html_escape(state)
         );
     }
+    let posture = debugger_posture_state(analysis);
+    let label = posture.replace('_', " ");
+    let reason = debugger_posture_reason(analysis);
+    let input = match ingest_mode_for_export(export) {
+        "demo" => "demo facts (not live traffic)",
+        "local-advisory" if export.capture.is_some() => "local kernel capture",
+        mode => mode,
+    };
     let _ = write!(
         cards,
-        "<details class=\"card status-{status}\"{details_open}><summary><div class=\"card-title\"><h2>{}</h2><p><strong>status:</strong> {} | <strong>mode:</strong> {} | <strong>trust:</strong> {} | <strong>pid attribution:</strong> {} | <strong>ambiguous:</strong> {} | <strong>flows:</strong> {} | <strong>findings:</strong> {} | <strong>modules:</strong> {}</p></div><div class=\"conclusion\"><div class=\"pill\"><strong>primary module:</strong> <span class=\"tag family-{}\">{}</span></div><div class=\"pill\"><strong>primary stage:</strong> <span class=\"tag stage-{}\">{}</span></div><div class=\"pill\"><strong>failure mode:</strong> <span class=\"tag failure-{}\">{}</span></div><div class=\"pill\"><strong>failure detail:</strong> <span class=\"tag failure-{}\">{}</span></div><div class=\"pill\"><strong>confidence:</strong> {}</div><div class=\"pill\"><strong>basis:</strong> {}</div><div class=\"pill\"><strong>suspect modules:</strong> {}</div></div></summary><div class=\"card-body\"><p><strong>Mode note:</strong> {}</p><p><strong>PID attribution note:</strong> {}</p><p><strong>Competing hypotheses:</strong> {}</p>{}{}{}<h3>Process Profiles</h3><ul>{}</ul><h3>Augmentations</h3><ul>{}</ul><h3>Protocol Flows</h3><ul>{}</ul></div></details>",
+        r#"<details class="card status-{status}"{details_open}>
+<summary>
+<span class="heading"><strong>{}</strong><span class="input">Input: {input}</span></span>
+<span class="verdict">{label}</span>
+<span class="reason">{reason}.</span>"#,
         html_escape(name),
+    );
+    append_scan_evidence_html(cards, analysis);
+    let _ = write!(
+        cards,
+        r#"</summary>
+<div class="card-body">
+<div class="metrics">
+<span>Template <code>{}</code></span>
+<span><strong>flows:</strong> {}</span><span><strong>findings:</strong> {}</span><span><strong>modules:</strong> {}</span>
+</div>"#,
+        html_escape(&export.template_id),
+        export.program_flows.len(),
+        export.program_findings.len(),
+        export.module_findings.len(),
+    );
+    if analysis.missing_transitions.len() > 1 {
+        cards.push_str("<h3>Other missing transitions</h3><ul>");
+        for transition in &analysis.missing_transitions[1..] {
+            let _ = write!(cards, "<li><code>{}</code></li>", html_escape(transition));
+        }
+        cards.push_str("</ul>");
+    }
+    // A collapsed card should take only one click to inspect.
+    let breakdown_open = if details_open.is_empty() { " open" } else { "" };
+    let caveat = if posture == "needs_evidence" {
+        "<p>Confidence describes the classification below. It does not establish the missing evidence.</p>"
+    } else {
+        ""
+    };
+    let _ = write!(
+        cards,
+        r#"<details class="breakdown"{breakdown_open}><summary>Analysis details</summary>
+<p><strong>status:</strong> {} | <strong>mode:</strong> {} | <strong>trust:</strong> {} | <strong>pid attribution:</strong> {} | <strong>ambiguous:</strong> {}</p>
+<p><strong>Mode note:</strong> {}</p><p><strong>PID attribution note:</strong> {}</p>
+<h3>Primary classification</h3>{caveat}
+<div class="conclusion">
+<div><strong>primary module:</strong> <span class="tag family-{}">{}</span></div>
+<div><strong>primary stage:</strong> <span class="tag stage-{}">{}</span></div>
+<div><strong>failure mode:</strong> <span class="tag failure-{}">{}</span></div>
+<div><strong>failure detail:</strong> <span class="tag failure-{}">{}</span></div>
+<div><strong>confidence:</strong> {}</div><div><strong>basis:</strong> {}</div>
+<div><strong>suspect modules:</strong> {}</div></div>
+<p><strong>Competing hypotheses:</strong> {}</p>{}{}{}
+<h3>Process Profiles</h3><ul>{}</ul><h3>Augmentations</h3><ul>{}</ul>
+<h3>Protocol Flows</h3><ul>{}</ul></details></div></details>"#,
         status,
         html_escape(ingest_mode_for_export(export)),
         html_escape(&export.ingest_trust_mode),
         html_escape(pid_attribution_status),
         ambiguous,
-        export.program_flows.len(),
-        export.program_findings.len(),
-        export.module_findings.len(),
+        html_escape(ingest_mode_note),
+        html_escape(pid_attribution_note),
         primary_module_family,
         html_escape(&analysis.primary_module_kind),
         primary_stage_family,
@@ -744,8 +782,6 @@ pub(super) fn append_scan_target_html_card(
         html_escape(&analysis.primary_failure_confidence),
         html_escape(&analysis.primary_failure_basis),
         html_escape(&suspect_modules),
-        html_escape(ingest_mode_note),
-        html_escape(pid_attribution_note),
         html_escape(&competing_hypotheses),
         sidecar_collaboration_html,
         sidecar_guidance_support_html,
@@ -754,6 +790,30 @@ pub(super) fn append_scan_target_html_card(
         augmentations,
         flow_lines,
     );
+}
+
+fn append_scan_evidence_html(cards: &mut String, analysis: &AnalysisSnapshot) {
+    // Phase lists can combine several flows; only a single flow has an unambiguous last phase.
+    if let [flow] = analysis.protocol_flows.as_slice()
+        && let Some(phase) = &flow.last_phase
+    {
+        let _ = write!(
+            cards,
+            r#"<span class="evidence observed"><span class="label">Last observed phase</span><code>{}</code></span>"#,
+            html_escape(phase)
+        );
+    }
+    if let Some((first, rest)) = analysis.missing_transitions.split_first() {
+        let _ = write!(
+            cards,
+            r#"<span class="evidence gap"><span class="label">Missing transition</span><code>{}</code>"#,
+            html_escape(first).replace("-&gt;", "<wbr><span class=\"arrow\">-&gt;</span>")
+        );
+        if !rest.is_empty() {
+            let _ = write!(cards, "<small>+{} more</small>", rest.len());
+        }
+        cards.push_str("</span>");
+    }
 }
 
 pub(super) fn scan_target_status_counts(analyses: &[AnalysisSnapshot]) -> (usize, usize, usize) {

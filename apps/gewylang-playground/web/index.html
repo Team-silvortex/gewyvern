@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Edit a GewyLang program and replay synthetic Cassandra replies in your browser. Compare the rules, compiler output and observed evidence.">
+  <link rel="icon" href="data:image/svg+xml;base64,{{icon}}">
+  <title>GewyLang Playground · Gewyvern</title>
+  <style>{{style}}</style>
+</head>
+<body>
+  <header><div class="wrap mast">
+    <div class="brand">{{logo}} GewyLang <span>/</span> <span>Playground</span></div>
+    <span class="local">Local WebAssembly</span>
+    <a href="https://github.com/Team-silvortex/gewyvern/blob/main/docs/modules/gewylang.md" target="_blank" rel="noreferrer"><span>Language </span>Guide ↗</a>
+    <a href="https://github.com/Team-silvortex/gewyvern" target="_blank" rel="noreferrer">GitHub ↗</a>
+  </div></header>
+  <main class="wrap">
+    <div class="intro">
+      <div><div class="eyebrow">Cassandra · Synthetic replay</div>
+        <h1>What counts as a <em>reply?</em></h1>
+      </div>
+      <p>Keep <code>error.gewy</code> open. Switch the input from ERROR to RESULT.
+        Then edit the rule and run it again.</p>
+    </div>
+    <div class="workbench">
+      <section class="editor" aria-label="GewyLang editor">
+        <div class="toolbar">
+          <div class="choices" role="group" aria-label="Program">
+            <button aria-pressed="true" data-program="0">error.gewy</button>
+            <button aria-pressed="false" data-program="1">result.gewy</button>
+          </div>
+          <button id="reset" disabled>Reset</button>
+          <button id="save" title="Download the current .gewy file">Save ↓</button>
+        </div>
+        <div class="source">
+          <pre id="lines" aria-hidden="true"></pre>
+          <pre id="paint" aria-hidden="true"></pre>
+          <textarea id="source" aria-label="GewyLang source" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea>
+        </div>
+        <div class="controls">
+          <button id="jump" title="Select the first byte match in the source">Find opcode</button>
+          <span id="position"></span>
+          <button id="run" aria-keyshortcuts="Control+Enter Meta+Enter">▶ Run <kbd>Ctrl ↵</kbd></button>
+        </div>
+      </section>
+      <section class="inspector" aria-label="Replay and compiler">
+        <fieldset>
+          <legend class="eyebrow">Demo input</legend>
+          <div class="scenarios">
+            <label><input type="radio" name="reply" value="0" checked><span>Route only</span></label>
+            <label><input type="radio" name="reply" value="1"><span>ERROR <small>0x00</small></span></label>
+            <label><input type="radio" name="reply" value="2"><span>RESULT <small>0x08</small></span></label>
+          </div>
+          <p id="input-note"></p>
+        </fieldset>
+        <nav aria-label="Output view">
+          <button aria-pressed="true" data-view="evidence">Evidence</button>
+          <button aria-pressed="false" data-view="binding">gewyc</button>
+          <button aria-pressed="false" data-view="changes">Predicate diff</button>
+        </nav>
+        <div class="panel">
+          <div role="status" id="status">Loading compiler…</div>
+          <button hidden id="location"></button>
+          <div id="evidence" hidden>
+            <div id="trace"></div>
+            <p class="hint" id="hint"></p>
+          </div>
+          <div id="binding" hidden>
+            <p>Binding summary from <code>gewyc</code>. The fingerprint describes this summary, not every predicate.</p>
+            <pre id="compiler"></pre>
+          </div>
+          <div id="changes" hidden>
+            <p>Compared with the original RESULT program. Only rule predicates are compared, not names or phases.</p>
+            <pre id="diff"></pre>
+          </div>
+        </div>
+        <div class="readout" id="readout"></div>
+      </section>
+    </div>
+    <footer><span>Gewyvern {{version}} · Single-file programs up to 16 KiB</span>
+      <span>Runs in this tab. No uploads, live capture or saved drafts.</span></footer>
+    <noscript>Enable JavaScript and WebAssembly to run the local compiler.</noscript>
+  </main>
+  <script type="application/json" id="programs">{{programs}}</script>
+  <script type="application/octet-stream" id="wasm">{{wasm}}</script>
+  <script type="text/plain" id="worker">{{worker}}</script>
+  <script>{{app}}</script>
+</body>
+</html>

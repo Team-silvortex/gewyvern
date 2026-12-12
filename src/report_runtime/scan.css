@@ -1,0 +1,109 @@
+:root {
+  --ink: #18262e;
+  --quiet: #495c65;
+  --line: #d4dbdb;
+  --gold: #ffbc46;
+  --mono: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  font: 16px/1.5 "Avenir Next", "Segoe UI", "Liberation Sans", sans-serif;
+  color: var(--ink);
+  background: #f5f5f0;
+  overflow-wrap: anywhere;
+}
+body, h1, h3 { margin: 0; }
+header {
+  color: white;
+  background: linear-gradient(112deg, #132128, #213944);
+  border-bottom: 3px solid var(--gold);
+}
+.bar, main, footer { width: min(94%, 72rem); margin: auto; }
+.bar, .counts, .heading, .metrics, .families, .evidence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1.25rem;
+}
+.bar, .heading { justify-content: space-between; }
+.bar { padding: 1.25rem 0; }
+h1 { font-size: 1.25rem; font-weight: 600; letter-spacing: -.03em; }
+h1::before { content: "|>"; color: var(--gold); font: bold 1.2em var(--mono); margin-right: .6em; }
+.counts { color: #d2dfe1; font-size: .9rem; }
+.counts b { color: white; font: bold 1.1rem var(--mono); margin-left: .25em; }
+main { display: grid; gap: 1.25rem; margin-block: 1.75rem; }
+.card {
+  --accent: #52636d;
+  --tint: #edf1f3;
+  --edge: #9bafb7;
+  --pad: clamp(1rem, 3vw, 2rem);
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: white;
+  box-shadow: 0 3px 6px #18262e08;
+}
+.status-attention { --accent: #904200; --tint: #fff5df; --edge: #e9a62d; }
+.status-healthy { --accent: #166047; --tint: #eaf7ef; --edge: #77ac96; }
+summary { cursor: pointer; }
+summary:focus-visible { outline: 3px solid #146080; outline-offset: 3px; }
+.card > summary { list-style: none; padding: var(--pad); }
+.card > summary::-webkit-details-marker { display: none; }
+.heading { color: var(--quiet); font-size: .94rem; }
+.heading strong { font: bold 1.05rem var(--mono); color: var(--ink); margin-right: auto; }
+.heading::after {
+  content: "";
+  width: .55rem;
+  height: .55rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.card[open] .heading::after { transform: rotate(225deg); }
+.verdict, .reason { display: block; }
+.verdict {
+  color: var(--accent);
+  font-size: clamp(1.5rem, 3.6vw, 2.35rem);
+  font-weight: 700;
+  letter-spacing: -.04em;
+  margin: 1rem 0 .125rem;
+}
+.verdict::first-letter, .reason::first-letter, .metrics span::first-letter { text-transform: uppercase; }
+.reason { font-size: 1.0625rem; }
+.evidence {
+  border-left: .25rem solid;
+  margin-top: 1.35rem;
+  padding: .9rem 1.4rem;
+}
+.observed { color: #1a5a59; background: #edf6f4; border-color: #57a094; }
+.gap { background: var(--tint); color: var(--accent); border-color: var(--edge); }
+.observed + .gap { margin-top: .25rem; }
+.label { width: 11rem; text-transform: uppercase; font-size: .76rem; letter-spacing: .1em; font-weight: bold; }
+code, .tag { font-family: var(--mono); }
+.evidence code { color: var(--ink); font-size: 1.12rem; font-weight: 600; }
+.arrow { color: var(--accent); margin: 0 .75em; white-space: nowrap; }
+.metrics, .breakdown { padding: 1rem var(--pad); border-top: 1px solid var(--line); }
+.metrics, footer { color: var(--quiet); font-size: .9rem; }
+.metrics span:first-child { margin-right: auto; }
+.metrics strong, .metrics code { color: var(--ink); }
+.breakdown summary { font-weight: 600; }
+.breakdown summary:hover { text-decoration: underline; }
+h3 { font-size: 1.05rem; margin: 1.25em 0 .5em; }
+ul { margin-top: 0; padding-left: 1.25rem; }
+li { margin: .4rem 0; }
+.conclusion { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: .5rem; }
+.tag { background: #edf1f3; color: #344953; padding: .15em .4em; font-size: .9em; }
+.failure-semantic, .failure-blocked, .failure-timeout, .failure-denied { background: #ffeed6; color: #904200; }
+.family-request-response, .stage-request-response { background: #e1f5ed; color: #166047; }
+.family-dns, .stage-dns, .family-route, .family-connect, .stage-connect { background: #e5f1fb; color: #1d516c; }
+footer { padding-bottom: 1rem; }
+@media (max-width: 46rem) {
+  .input, .metrics span:first-child, .label { width: 100%; }
+  .heading::after { order: -1; }
+  .counts, .metrics, .evidence { column-gap: .75rem; }
+  .counts { font-size: .8rem; }
+  .evidence { padding: .75rem 1rem; }
+  .evidence code { font-size: 1rem; }
+  .arrow { margin: 0 .35em; }
+}
+@media print {
+  header, .counts, .counts b { background: white; color: black; }
+  .card { box-shadow: none; }
+}

@@ -408,11 +408,14 @@ pub fn atomic_write_bounded_private_file(
     validate_write_size(contents, max_bytes)?;
     let parent = validate_real_parent(path)?;
 
-    let (mut temporary, temporary_path) = create_private_temporary_file(path, parent)?;
+    let (temporary, temporary_path) = create_private_temporary_file(path, parent)?;
     let result = (|| {
-        temporary.write_all(contents)?;
-        temporary.sync_all()?;
-        drop(temporary);
+        // Close the temporary handle before replacement, including on early errors.
+        {
+            let mut file = temporary;
+            file.write_all(contents)?;
+            file.sync_all()?;
+        }
         replace_file(&temporary_path, path)?;
         sync_parent(path)
     })();

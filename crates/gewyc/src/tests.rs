@@ -430,6 +430,9 @@ fn init_templates_include_manifest_and_main_entry() {
     assert!(render_init_module("demo").contains("|> fragment :udp_packet_meta_fragment"));
     assert!(render_init_module("demo").contains("|> operation $op_name"));
     assert!(render_init_module("demo").contains("|> program_model $model_name"));
+    let module = render_init_module("demo");
+    assert_eq!(module.matches("|> program_rule pred: ").count(), 2);
+    assert!(module.contains("|> param :sock_lineage_fragment.capture_comm, true"));
 }
 
 #[test]

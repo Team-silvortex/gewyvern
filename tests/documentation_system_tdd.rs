@@ -49,6 +49,7 @@ fn repository_map_names_each_workspace_member_and_client_shelf() {
 
     let apps = fs::read_to_string(root.join("apps/README.md")).unwrap();
     for path in [
+        "gewylang-playground",
         "leserpent-avalonia",
         "leserpent-mobile",
         "leserpent",
@@ -2168,6 +2169,8 @@ fn root_product_navigation_exposes_leserpent_as_a_first_class_entry() {
         .expect("Leserpent implementation README must exist");
 
     assert!(gewyvern.contains("href=\"LESERPENT.md\""));
+    assert!(gewyvern.contains("href=\"GEWYLANG.md\""));
+    assert!(leserpent.contains("href=\"GEWYLANG.md\""));
     assert!(leserpent.contains("href=\"README.md\""));
     assert!(implementation.contains("(../../LESERPENT.md)"));
     let (minor_line, _) = env!("CARGO_PKG_VERSION")
@@ -2377,7 +2380,11 @@ fn current_navigation_uses_file_relative_links_without_a_repository_root_fallbac
 #[test]
 fn documentation_tree_has_no_dangling_local_links() {
     let root = repository_root();
-    let mut documents = vec![root.join("README.md"), root.join("LESERPENT.md")];
+    let mut documents = vec![
+        root.join("README.md"),
+        root.join("LESERPENT.md"),
+        root.join("GEWYLANG.md"),
+    ];
     collect_markdown(&root.join("docs"), &mut documents);
 
     let mut checked = 0usize;

@@ -1,11 +1,11 @@
 use gewyvern::dsl::build_lockfile;
 use gewyvern::gewyc::{
-    CompilerEnvelope, ExplainFocus, FrontendFocus, RenderFormat, compile_binding_file,
-    compile_envelope_file, compile_explain_report_file, compile_frontend_report_file,
-    compile_ir_report_file, render_binding_report, render_diagnostics_report,
-    render_envelope_report, render_explain_report_with_options, render_findings_report,
-    render_frontend_report_with_options, render_ir_report, render_predicate_diff,
-    render_rule_predicates, render_stages_report,
+    CompilerEnvelope, CompilerFindingSeverity, ExplainFocus, FrontendFocus, RenderFormat,
+    compile_binding_file, compile_envelope_file, compile_explain_report_file,
+    compile_frontend_report_file, compile_ir_report_file, render_binding_report,
+    render_diagnostics_report, render_envelope_report, render_explain_report_with_options,
+    render_findings_report, render_frontend_report_with_options, render_ir_report,
+    render_predicate_diff, render_rule_predicates, render_stages_report,
 };
 use silvortex_bounded_io::atomic_write_bounded_private_file;
 use std::env;
@@ -407,10 +407,28 @@ fn run_lock(cli: Cli, locale: UiLocale) {
 
 fn run_compile(cli: Cli, locale: UiLocale) {
     let envelope = compile_cli_envelope(&cli.path, locale, "compile_failed");
-    let report = envelope.binding.unwrap_or_else(|| {
-        eprintln!("{}", locale.msg("compile_failed"));
+    let Some(report) = envelope.binding else {
+        let message = locale.msg("compile_failed");
+        if cli.output == OutputMode::Text
+            && let Some(finding) = envelope
+                .findings
+                .findings
+                .iter()
+                .find(|item| item.severity == CompilerFindingSeverity::Error)
+        {
+            let location = match (finding.line, finding.column) {
+                (Some(line), Some(column)) => format!("{line}:{column}: "),
+                (Some(line), None) => format!("{line}: "),
+                _ => String::new(),
+            };
+            // Messages can quote user input. Keep the terminal diagnostic on one line.
+            let detail = finding.message.replace(char::is_control, " ");
+            eprintln!("{message} [{}] {location}{detail}", finding.code);
+        } else {
+            eprintln!("{message}");
+        }
         std::process::exit(1);
-    });
+    };
     let out = render_binding_report(&report, render_format(cli.output));
     emit_output(&out, cli.out.as_deref(), locale);
 }
@@ -640,9 +658,9 @@ fn render_init_module(package_name: &str) -> String {
             "  |> fragment :sock_lineage_fragment\n",
             "  |> operation $op_name\n",
             "  |> program_model $model_name\n",
-            "  |> program_rule(predicate: :process_bound, stage: :process_bound, narrative: :process_bound, dedupe: true, module: $module_name, phase: :bind)\n",
-            "  |> program_rule(predicate: \"datagram_observed:udp\", stage: :datagram_observed, narrative: :udp_datagram_sent, dedupe: true, module: $module_name, phase: :send_request)\n",
-            "  |> param(:sock_lineage_fragment.capture_comm, true)\n",
+            "  |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind\n",
+            "  |> program_rule pred: \"datagram_observed:udp\", stage: :datagram_observed, narr: :udp_datagram_sent, dedupe: true, mod: $module_name, phase: :send_request\n",
+            "  |> param :sock_lineage_fragment.capture_comm, true\n",
         ),
         package_name = package_name,
     )

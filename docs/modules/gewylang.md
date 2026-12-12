@@ -4,6 +4,8 @@ Owns the language, `gewyc`, package composition, lowering, and migration.
 
 ## Start
 
+New to the language? [Read a real program and compare its predicates](../../GEWYLANG.md).
+
 1. [Package tutorial](../book/tutorial-gewylang-package.md)
 2. [Canonical style](../gewylang-style.md)
 3. [Language and model guide](../gewylang-llm-guide.md)
