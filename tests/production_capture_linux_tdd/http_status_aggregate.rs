@@ -313,19 +313,29 @@ fn paths(method: &str, status: u64) -> [String; 6] {
     ]
 }
 
-pub(super) fn check_summary(summary: &Value, rows: &Value) {
+pub(super) fn check_summary(summary: &Value, report: &Value) {
+    let rows = report["connections"].as_array().unwrap();
+    let mut outcomes = BTreeMap::new();
+    let mut sampled = 0;
     let mut groups = BTreeMap::<String, Vec<_>>::new();
     groups.insert(String::new(), Vec::new());
     let mut pending = 0;
     let mut uploads = 0;
-    for row in rows.as_array().unwrap() {
+    for row in rows {
+        *outcomes
+            .entry(row["outcome"].as_str().unwrap())
+            .or_insert(0) += 1;
+        let transactions = row["transactions"].as_array().unwrap();
+        if transactions.iter().any(|tx| !tx["status"].is_null()) {
+            sampled += 1;
+        }
         uploads += usize::from(row.get("upload_progress").is_some());
         let cookie = row["socket_cookie"]
             .as_str()
             .unwrap()
             .parse::<u64>()
             .unwrap();
-        for (i, tx) in row["transactions"].as_array().unwrap().iter().enumerate() {
+        for (i, tx) in transactions.iter().enumerate() {
             if tx["status"].is_null() {
                 pending += 1;
             } else {
@@ -340,6 +350,16 @@ pub(super) fn check_summary(summary: &Value, rows: &Value) {
     }
     let mut expected = json!({"percentile_method":"nearest_rank", "pending_requests":pending,
         "unfinished_uploads":uploads, "by_method":{}, "by_status":{}, "by_status_class":{}});
+    let mut counters = report["counters"].clone();
+    counters
+        .as_object_mut()
+        .unwrap()
+        .retain(|_, value| value != 0);
+    expected["coverage"] = json!({
+        "incomplete":report["incomplete"], "reported_connections":rows.len(),
+        "connections_with_samples":sampled, "connections_without_samples":rows.len()-sampled,
+        "by_outcome":outcomes, "nonzero_counters":counters
+    });
     for (path, complete) in groups {
         let mut group = &mut expected;
         for key in path.split('/').skip(1) {
@@ -349,6 +369,15 @@ pub(super) fn check_summary(summary: &Value, rows: &Value) {
         group["metrics"] = expected_metrics(&complete);
         group["phase_attribution"] =
             attribution::expected(&complete, &group["metrics"]["total_ns"]);
+    }
+    if report["timing_window"]["mode"] == "rolling" {
+        let retired: u64 = rows
+            .iter()
+            .filter_map(|row| row["first_transaction_index"].as_u64())
+            .sum();
+        expected["rolling_window"] = json!({"sample_scope":"retained_transactions",
+            "retired_completed_requests":retired,
+            "observed_completed_requests":retired + expected["completed_requests"].as_u64().unwrap()});
     }
     assert_eq!(summary, &expected);
 }
@@ -479,6 +508,7 @@ pub(super) fn compare(
         return attribution::compare(&summary, clients);
     }
     for key in [
+        "coverage",
         "by_method",
         "by_status",
         "by_status_class",

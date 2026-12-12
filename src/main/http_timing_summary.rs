@@ -135,16 +135,30 @@ fn breakdown(requests: &[&Request<'_>]) -> Value {
     result
 }
 
-pub(super) fn summarize(connections: &Value) -> Value {
-    // At most 64 sockets x 8 requests. Only completed exchanges enter the
-    // common cohort; an unfinished tail does not discard a verified prefix.
+pub(super) fn summarize(report: &Value) -> Value {
+    // A rejected flow may have no row at all. Counter units are not requests
+    // or distinct connections; preserve them rather than estimating losses.
+    let counters: BTreeMap<_, _> = report["counters"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(name, count)| Some((name, count.as_u64().filter(|&n| n > 0)?)))
+        .collect();
+    let rows = report["connections"]
+        .as_array()
+        .map_or(&[][..], Vec::as_slice);
+    let mut outcomes = BTreeMap::<_, usize>::new();
+    let mut sampled = 0usize;
     let mut completed = Vec::new();
     let mut pending = 0;
     let mut uploads = 0;
-    for row in connections.as_array().into_iter().flatten() {
+    for row in rows {
+        let outcome = row["outcome"].as_str().unwrap_or("unknown");
+        *outcomes.entry(outcome).or_default() += 1;
         let Some(cookie) = row["socket_cookie"].as_str().and_then(|v| v.parse().ok()) else {
             continue;
         };
+        let before = completed.len();
         uploads += usize::from(row.get("upload_progress").is_some());
         for (index, tx) in row["transactions"]
             .as_array()
@@ -158,12 +172,33 @@ pub(super) fn summarize(connections: &Value) -> Value {
                 pending += 1;
             }
         }
+        // A verified prefix still contributes even if the tail is unfinished.
+        sampled += usize::from(completed.len() != before);
     }
     let mut methods = BTreeMap::<_, Vec<_>>::new();
     for request in &completed {
         methods.entry(request.method).or_default().push(request);
     }
     let mut summary = breakdown(&completed.iter().collect::<Vec<_>>());
+    if report["timing_window"]["mode"] == "rolling" {
+        let retired: u64 = rows
+            .iter()
+            .filter_map(|row| row["first_transaction_index"].as_u64())
+            .sum();
+        summary["rolling_window"] = json!({
+            "sample_scope":"retained_transactions",
+            "retired_completed_requests":retired,
+            "observed_completed_requests":retired + completed.len() as u64
+        });
+    }
+    summary["coverage"] = json!({
+        "incomplete": report["incomplete"],
+        "reported_connections": rows.len(),
+        "connections_with_samples": sampled,
+        "connections_without_samples": rows.len() - sampled,
+        "by_outcome": outcomes,
+        "nonzero_counters": counters
+    });
     summary["percentile_method"] = json!("nearest_rank");
     summary["pending_requests"] = json!(pending);
     summary["unfinished_uploads"] = json!(uploads);
@@ -183,6 +218,98 @@ mod tests {
             "final_ttfb_ns":wait,"response_headers_ns":3,"response_body_ns":0,"reuse_idle_ns":null})
     }
 
+    fn summarize_rows(rows: &Value) -> Value {
+        summarize(&json!({"connections":rows, "incomplete":false, "counters":{}}))
+    }
+
+    #[test]
+    fn rolling_counts_retired_pairs_without_inventing_samples_or_changing_locators() {
+        let mut report = json!({"connections":[
+            {"socket_cookie":"7","first_transaction_index":249,"transactions":[tx(3), tx(90), {"status":null}]},
+            {"socket_cookie":"8","first_transaction_index":0,"transactions":[tx(2)]},
+            {"socket_cookie":"9","outcome":"conflicting","transactions":[]}
+        ], "counters":{}, "incomplete":true});
+        assert!(summarize(&report).get("rolling_window").is_none());
+        report["timing_window"] = json!({"mode":"rolling","frames_per_direction":8});
+        let summary = summarize(&report);
+        assert_eq!(
+            summary["rolling_window"],
+            json!({"sample_scope":"retained_transactions",
+            "retired_completed_requests":249, "observed_completed_requests":252})
+        );
+        assert_eq!(summary["completed_requests"], 3);
+        assert_eq!(summary["pending_requests"], 1);
+        let wait = &summary["metrics"]["final_ttfb_ns"];
+        assert_eq!(wait["samples"], 3);
+        assert_eq!(wait["p50_ns"], 3);
+        assert_eq!(wait["slowest"]["transaction_index"], 1);
+    }
+
+    #[test]
+    fn withheld_socket_is_not_pending_or_an_estimate_of_missing_requests() {
+        let mut rows: Vec<_> = (1..=63)
+            .map(|cookie| {
+                json!({"socket_cookie":cookie.to_string(), "outcome":"framed",
+                "transactions":vec![tx(7); 8]})
+            })
+            .collect();
+        rows.push(
+            json!({"socket_cookie":"64", "outcome":"sequence_discontinuity",
+            "transactions":[]}),
+        );
+        let summary = summarize(&json!({"connections":rows,"incomplete":true,
+            "counters":{"admission_failures":0}}));
+        assert_eq!(summary["completed_requests"], 504);
+        assert_eq!(summary["pending_requests"], 0);
+        assert_eq!(summary["metrics"]["total_ns"]["samples"], 504);
+        assert_eq!(
+            summary["coverage"],
+            json!({
+                "incomplete":true, "reported_connections":64,
+                "connections_with_samples":63, "connections_without_samples":1,
+                "by_outcome":{"framed":63,"sequence_discontinuity":1}, "nonzero_counters":{}
+            })
+        );
+    }
+
+    #[test]
+    fn counter_only_loss_keeps_the_verified_latency_population() {
+        let rows = json!([{"socket_cookie":"1","outcome":"framed","transactions":[tx(9)]}]);
+        let mut clean = summarize_rows(&rows);
+        let mut partial = summarize(&json!({"connections":rows,"incomplete":true,
+            "counters":{"admission_failures":2,"unanchored_payload_packets":5,"missing_cookie":0}}));
+        assert_eq!(
+            partial["coverage"],
+            json!({
+                "incomplete":true,"reported_connections":1,
+                "connections_with_samples":1,"connections_without_samples":0,
+                "by_outcome":{"framed":1},
+                "nonzero_counters":{"admission_failures":2,"unanchored_payload_packets":5}
+            })
+        );
+        assert_eq!(clean["coverage"]["incomplete"], false);
+        clean["coverage"].take();
+        partial["coverage"].take();
+        assert_eq!(partial, clean);
+    }
+
+    #[test]
+    fn incomplete_rows_with_a_verified_prefix_still_supply_samples() {
+        let mut pending = tx(4);
+        pending["status"] = Value::Null;
+        let summary = summarize(&json!({"incomplete":true, "counters":{}, "connections":[
+            {"socket_cookie":"1","outcome":"awaiting_final","transactions":[tx(1), pending]},
+            {"socket_cookie":"2","outcome":"awaiting_final","transactions":[pending]},
+            {"socket_cookie":"3","outcome":"partial_request","transactions":[], "upload_progress":{}}
+        ]}));
+        assert_eq!(summary["coverage"]["connections_with_samples"], 1);
+        assert_eq!(summary["coverage"]["connections_without_samples"], 2);
+        assert_eq!(summary["coverage"]["by_outcome"]["awaiting_final"], 2);
+        assert_eq!(summary["completed_requests"], 1);
+        assert_eq!(summary["pending_requests"], 2);
+        assert_eq!(summary["unfinished_uploads"], 1);
+    }
+
     #[test]
     fn ranks_are_per_request_with_true_zeroes_and_independent_idle_samples() {
         let mut rows = Vec::new();
@@ -191,7 +318,7 @@ mod tests {
             requests[1]["reuse_idle_ns"] = json!(1_000_000);
             rows.push(json!({"socket_cookie":(i+1).to_string(),"transactions":requests}));
         }
-        let summary = summarize(&Value::Array(rows));
+        let summary = summarize_rows(&Value::Array(rows));
         let metrics = &summary["metrics"];
         assert_eq!(
             metrics["total_ns"],
@@ -206,7 +333,7 @@ mod tests {
     fn verified_prefix_survives_and_equal_maxima_use_numeric_cookie_then_index() {
         let mut pending = tx(500);
         pending["status"] = Value::Null;
-        let summary = summarize(&json!([
+        let summary = summarize_rows(&json!([
             {"socket_cookie":"10","transactions":[tx(7)]},
             {"socket_cookie":"2","transactions":[tx(7),tx(7),pending],"upload_progress":{}}
         ]));
@@ -228,7 +355,7 @@ mod tests {
         };
         let mut pending = tx(10_000);
         pending["status"] = Value::Null;
-        let summary = summarize(&json!([
+        let summary = summarize_rows(&json!([
             {"socket_cookie":"9","transactions":[
                 make("GET", 200, 1),make("POST", 503, 90),make("GET", 203, 70),
                 make("POST", 200, 2),make("GET", 503, 80),make("GET", 200, 3),pending
@@ -290,7 +417,7 @@ mod tests {
             );
             rows[i]["transactions"][1]["reuse_idle_ns"] = json!(10_000);
         }
-        let summary = summarize(&Value::Array(rows));
+        let summary = summarize_rows(&Value::Array(rows));
         let post = &summary["by_method"]["POST"]["by_status_class"]["5xx"];
         assert_eq!(post["metrics"]["total_ns"]["p95_ns"], 95);
         let attribution = &post["phase_attribution"];
@@ -319,7 +446,7 @@ mod tests {
                     second[phase] = json!(0);
                 }
             }
-            let summary = summarize(&json!([
+            let summary = summarize_rows(&json!([
                 {"socket_cookie":"10","transactions":[first]},
                 {"socket_cookie":"2","transactions":[second]}
             ]));
@@ -334,7 +461,7 @@ mod tests {
             assert_eq!(attr["inference"]["p95_tail_phase"], Value::Null);
         }
         let huge = tx(u64::MAX - 5);
-        let summary = summarize(&json!([{"socket_cookie":"1","transactions":[huge,huge]}]));
+        let summary = summarize_rows(&json!([{"socket_cookie":"1","transactions":[huge,huge]}]));
         assert_eq!(summary["completed_requests"], 2);
         assert!(summary["phase_attribution"].is_null());
     }
@@ -345,7 +472,7 @@ mod tests {
             json!([]),
             json!([{"socket_cookie":"5","transactions":[{},tx(u64::MAX)]}]),
         ] {
-            let summary = summarize(&rows);
+            let summary = summarize_rows(&rows);
             assert_eq!(summary.get("phase_attribution"), Some(&Value::Null));
             for key in ["by_status", "by_method", "by_status_class"] {
                 assert_eq!(summary[key], json!({}));

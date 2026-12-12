@@ -217,10 +217,10 @@ pub(super) type CaptureWindow = Option<(u64, u64)>;
 type PairRenderer<Row> =
     fn(u64, Option<Row>, Option<Row>, CaptureWindow) -> (serde_json::Value, bool);
 
-pub(super) struct ClientEgress<Row> {
+pub(super) struct ClientEgress<Render> {
     pub program: &'static std::ffi::CStr,
     pub rows: &'static std::ffi::CStr,
-    pub render_pair: PairRenderer<Row>,
+    pub render_pair: Render,
 }
 
 // SAFETY: Row must have the exact integer-only layout of spec.rows. The
@@ -233,7 +233,16 @@ pub(super) unsafe fn observe<Row: Default>(
     render: impl Fn(u64, Row) -> (serde_json::Value, bool),
 ) -> Result<(serde_json::Value, bool), CaptureError> {
     // SAFETY: Only the caller's ingress map is read in this mode.
-    unsafe { observe_scoped(spec, target, stop, ready, render, None) }
+    unsafe {
+        observe_scoped(
+            spec,
+            target,
+            stop,
+            ready,
+            render,
+            None::<ClientEgress<PairRenderer<Row>>>,
+        )
+    }
 }
 
 // SAFETY: Both specified maps must be keyed by u64 with exactly the Row layout.
@@ -243,7 +252,11 @@ pub(super) unsafe fn observe_scoped<Row: Default>(
     stop: &AtomicBool,
     ready: impl FnOnce(),
     render: impl Fn(u64, Row) -> (serde_json::Value, bool),
-    egress: Option<ClientEgress<Row>>,
+    egress: Option<
+        ClientEgress<
+            impl FnMut(u64, Option<Row>, Option<Row>, CaptureWindow) -> (serde_json::Value, bool),
+        >,
+    >,
 ) -> Result<(serde_json::Value, bool), CaptureError> {
     let (path, port, seconds) = target;
     if port == 0 || !(1..=300).contains(&seconds) {
@@ -304,7 +317,7 @@ pub(super) unsafe fn observe_scoped<Row: Default>(
         || counts.missing_cookie != 0;
     let mut server = unsafe { read_rows(&api, &prefixes) }?;
     let mut rows = BTreeMap::new();
-    let scope_name = if let (Some(extra), Some(fd)) = (egress, client_map) {
+    let scope_name = if let (Some(mut extra), Some(fd)) = (egress, client_map) {
         let mut client = unsafe { read_rows(&api, &fd) }?;
         while let Some((key, row)) = server.pop_first() {
             let (value, partial) = (extra.render_pair)(key, Some(row), client.remove(&key), window);

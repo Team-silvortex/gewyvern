@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-12",
+  "source_base_commit": "903764d1ee22dc758ba0e9103d89323235d97cb6",
+  "scope": "Post-2.8.3 workspace CLI. Isolated Linux IPv4 loopback with a real Caddy and an explicitly scoped client. No installed package or service claim.",
+  "harness": {
+    "profile": "lean",
+    "rust": "1.95.0",
+    "sha256": "22822f23724cbe22efec7c97662f97711c87e966411f0feb5a8bde0456018951",
+    "workspace_changes_from_base_sha256": {
+      "src/main/http_status_cli.rs": "ab42525366ad9c41581000312809d2d021075eb23450a3a7a2ad2cb35fd48e11",
+      "src/main/http_timing_summary.rs": "3e5b7e54e50c468d628fbd862bdd5aaf28bd68cd5b304d02fb8e2dc19d0cb946",
+      "tests/production_capture_linux_tdd/http_status_coverage.rs": "aed2ed8fb216f5a667b86e6984bd68e61e78e8713c8f8682301cfe1cf413e9e1",
+      "tests/production_capture_linux_tdd/http_status_aggregate.rs": "cea0838941fdb564a0eabb2133780336f525510f0e65ca2d0261f155c48bb0f8",
+      "tests/production_capture_linux_tdd/http_status_packages.rs": "1b4c43d543e241f5c821b46ad8e1794112e5a1d731dbdcfef07f6bdc95bd9623",
+      "src/live_capture/linux/http_responses/timing.rs": "0c01b0672bc528b288fbdd4118768a7deeba14c45631f8691c7ac9998c1550d7",
+      "tests/production_capture_linux_tdd/http_status_timing.rs": "343594bf33500785a7141420eee4442815537a309f66ff53a13a5fb0ee83b8e5"
+    }
+  },
+  "checks": {
+    "runs": {
+      "coverage": 2,
+      "timing": 2,
+      "sequence": 1,
+      "eof": 1
+    },
+    "summary_sha256": {
+      "coverage": "1be65be563e48d22839d0050f22b95419bd8ff2bfebb57f51a09857a1d769c33",
+      "timing": "d1528ec5430bbbf588cb75f1faf07958f6a5cd3316130ec3a50c88112f0ac5a6",
+      "sequence": "d859d042c49c4cf45502bb4776a896564ea83d71b2e40ce6b575a365650b6a21",
+      "eof": "6a5e8333342304d1818fb82d38234ad2ac070b20172a884cc90aeaf21bf1d857"
+    },
+    "normalization": "Both coverage reports and both timing reports had identical respective digests. The timing, sequence and EOF baselines replace the product identity and apply the additions below. The coverage report is reconstructed by adding the same product to observations.report."
+  },
+  "product": {
+    "cli_sha256": "c804d2b7806bb6dbff249cbe98839a81e3b42e7cc562335cb0d0871d809922a4",
+    "version": "gewyvern 2.8.3"
+  },
+  "added": {
+    "timing": {
+      "/cases/timing-errors/cases/incomplete-upload": {
+        "pending_signal": "early_final_headers"
+      }
+    },
+    "sequence": {},
+    "eof": {}
+  },
+  "observations": {
+    "prior_attempt": {
+      "cli_sha256": "bfd5cff093b654190438b0033571cca346628ebc29a8730fcdc4594ddb077e9f",
+      "exit": 3,
+      "reported_connections": 64,
+      "by_outcome": {
+        "framed": 63,
+        "unmatched_response": 1
+      },
+      "completed_requests": 64,
+      "pending_requests": 1,
+      "nonzero_counters": {},
+      "unmatched_client_status": 200,
+      "interpretation": "The original client formatted the POST directly onto the socket. No early-final discriminator was present for 200. The cause of this specific unmatched response was not established."
+    },
+    "control": "Complete POSTs now use one buffered write_all. The independent early control withheld all 18 bytes of the second POST until after a closing Caddy 200. Only the first 404 contributed to latency. The over-limit probe made three POSTs on one extra socket, then the first admitted socket was reused for 404. Client correlation by cookie and local port stays private.",
+    "report": {
+      "arch": "x86_64",
+      "caddy_sha256": "9ed84bad5ed8dd4ebc2939ad48689d825f53fc4b003750fad26b9cea03a6cba4",
+      "caddy_version": "2.6.2",
+      "cases": {
+        "timing-coverage-early": {
+          "client_statuses": [
+            404,
+            200
+          ],
+          "coverage": {
+            "by_outcome": {
+              "unmatched_response": 1
+            },
+            "connections_with_samples": 1,
+            "connections_without_samples": 0,
+            "incomplete": true,
+            "nonzero_counters": {},
+            "reported_connections": 1
+          },
+          "exit": 3,
+          "pending_signal": "early_final_headers",
+          "sampled_status": 404,
+          "upload": {
+            "framing": "content_length",
+            "interim_statuses": [],
+            "method": "POST",
+            "observed_bytes": 0,
+            "phase": "data",
+            "remaining_bytes": 18
+          }
+        },
+        "timing-coverage-fresh": {
+          "client_completions": 5,
+          "client_connections": 2,
+          "completed_requests": 5,
+          "coverage": {
+            "by_outcome": {
+              "framed": 2
+            },
+            "connections_with_samples": 2,
+            "connections_without_samples": 0,
+            "incomplete": false,
+            "nonzero_counters": {},
+            "reported_connections": 2
+          },
+          "exit": 0,
+          "pending_requests": 0,
+          "status_counts": {
+            "200": 1,
+            "404": 1,
+            "503": 3
+          }
+        },
+        "timing-coverage-full": {
+          "client_completions": 65,
+          "client_connections": 64,
+          "completed_requests": 65,
+          "coverage": {
+            "by_outcome": {
+              "framed": 64
+            },
+            "connections_with_samples": 64,
+            "connections_without_samples": 0,
+            "incomplete": false,
+            "nonzero_counters": {},
+            "reported_connections": 64
+          },
+          "exit": 0,
+          "pending_requests": 0,
+          "status_counts": {
+            "200": 64,
+            "404": 1,
+            "503": 0
+          }
+        },
+        "timing-coverage-over": {
+          "client_completions": 68,
+          "client_connections": 65,
+          "completed_requests": 65,
+          "coverage": {
+            "by_outcome": {
+              "framed": 64
+            },
+            "connections_with_samples": 64,
+            "connections_without_samples": 0,
+            "incomplete": true,
+            "nonzero_counters": {
+              "admission_failures": 2,
+              "unanchored_payload_packets": 6
+            },
+            "reported_connections": 64
+          },
+          "exit": 3,
+          "pending_requests": 0,
+          "status_counts": {
+            "200": 64,
+            "404": 1,
+            "503": 0
+          }
+        }
+      },
+      "kernel": "7.0.0-48-generic",
+      "schema_version": 1
+    }
+  }
+}

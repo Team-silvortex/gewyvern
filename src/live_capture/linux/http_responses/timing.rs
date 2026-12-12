@@ -1,5 +1,8 @@
 use super::*;
 
+mod rolling;
+pub use rolling::observe_http_rolling_timing;
+
 const CAP: usize = 8;
 
 #[derive(Default)]
@@ -55,17 +58,16 @@ struct Upload {
     progress: Value,
 }
 
+const METHODS: [&str; 7] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
+
 fn method_name(code: u32) -> Result<&'static str, &'static str> {
-    match code {
-        1 => Ok("GET"),
-        2 => Ok("HEAD"),
-        4 => Ok("POST"),
-        8 => Ok("PUT"),
-        16 => Ok("PATCH"),
-        32 => Ok("DELETE"),
-        64 => Ok("OPTIONS"),
-        _ => Err("invalid_map_record"),
+    if !code.is_power_of_two() {
+        return Err("invalid_map_record");
     }
+    METHODS
+        .get(code.trailing_zeros() as usize)
+        .copied()
+        .ok_or("invalid_map_record")
 }
 
 type Correlation = (&'static str, Vec<Transaction>, Option<Upload>);
@@ -223,12 +225,12 @@ fn pending_signal(
             _ => None,
         };
     }
-    // UNMATCHED alone can also mean a stray reply. Require a final error
+    // UNMATCHED alone can also mean a stray reply. Require a final
     // header whose first byte acknowledged headers but not the whole upload.
     if outcome != "unmatched_response"
         || server.fault() != Some("unmatched_response")
         || client.fault().is_some()
-        || !(400..=599).contains(&server.status)
+        || !(200..=599).contains(&server.status)
     {
         return None;
     }
@@ -242,15 +244,25 @@ fn pending_signal(
     } else {
         offset(client.frames.edges[i - 1])
     };
-    if headers <= previous || ack < headers || ack > offset(client.next) {
+    let first = server.frames.first_ns[j];
+    if headers <= previous
+        || ack < headers
+        || ack > offset(client.next)
+        || first == 0
+        || first < client.frames.headers_ns[i]
+    {
         return None;
     }
     let early = if i < client.count as usize {
-        ack < offset(client.frames.edges[i]) && server.frames.first_ns[j] < client.frames.end_ns[i]
+        ack < offset(client.frames.edges[i]) && first < client.frames.end_ns[i]
     } else {
         i == client.count as usize && has_upload
     };
-    early.then_some("early_error_headers")
+    early.then_some(if server.status >= 400 {
+        "early_error_headers"
+    } else {
+        "early_final_headers"
+    })
 }
 
 // A connection can have two active phases: e.g. a response body and a
@@ -310,11 +322,22 @@ fn pair(
     client: Option<Timed>,
     window: tcp_observer::CaptureWindow,
 ) -> (Value, bool) {
+    pair_with(cookie, server, client, window, |_, _| {})
+}
+
+fn pair_with(
+    cookie: u64,
+    server: Option<Timed>,
+    client: Option<Timed>,
+    window: tcp_observer::CaptureWindow,
+    observe: impl FnOnce(&str, &mut [Transaction]),
+) -> (Value, bool) {
     let port = client.as_ref().or(server.as_ref()).map(|row| row.port);
-    let (outcome, transactions, upload) = match (&client, &server) {
+    let (outcome, mut transactions, upload) = match (&client, &server) {
         (Some(c), Some(s)) => correlate(c, s).unwrap_or_else(|why| (why, Vec::new(), None)),
         _ => ("missing_direction", Vec::new(), None),
     };
+    observe(outcome, &mut transactions);
     let mut row = json!({
         "socket_cookie":cookie.to_string(), "local_port":port, "outcome":outcome,
         "transactions":transactions
@@ -322,6 +345,19 @@ fn pair(
     if let (Some(c), Some(s)) = (&client, &server) {
         if c.frames.repeated_request_segments != 0 && !transactions.is_empty() {
             row["repeated_request_segments"] = json!(c.frames.repeated_request_segments);
+        }
+        // LIMIT also covers body and metadata sizes. The kernel checks the
+        // slot before parsing the next byte, so only a full table plus LIMIT
+        // proves that more payload arrived after the last available frame.
+        if outcome == "limit_reached" {
+            let exceeded =
+                |flow: &Timed| flow.count as usize == CAP && flow.fault() == Some("limit_reached");
+            let (request, response) = (exceeded(c), exceeded(s));
+            if request || response {
+                row["frame_limit"] = json!({
+                    "per_direction": CAP, "request": request, "response": response
+                });
+            }
         }
         if outcome == "sequence_discontinuity" {
             for (direction, flow) in [("client", c), ("server", s)] {
@@ -359,6 +395,24 @@ fn pair(
     (row, incomplete(outcome))
 }
 
+fn timing_spec(code: &'static str) -> tcp_observer::Spec {
+    const HEADERS: &[(&str, &str)] = &[
+        tcp_observer::STREAM_HEADERS[0],
+        (
+            "http_responses.bpf.c",
+            include_str!("../../../../ebpf/production/http_responses.bpf.c"),
+        ),
+    ];
+    tcp_observer::Spec {
+        kind: "http11_request_timing",
+        code,
+        headers: HEADERS,
+        port_define: "HTTP_PORT",
+        program: c"http_timed_in",
+        rows: c"flows",
+    }
+}
+
 /// HTTP/1.1 method and final-response timing, only for explicitly scoped clients.
 pub fn observe_http_request_timing(
     path: &Path,
@@ -367,21 +421,9 @@ pub fn observe_http_request_timing(
     stop: &AtomicBool,
     ready: impl FnOnce(),
 ) -> Result<(Value, bool), CaptureError> {
-    const HEADERS: &[(&str, &str)] = &[
-        tcp_observer::STREAM_HEADERS[0],
-        (
-            "http_responses.bpf.c",
-            include_str!("../../../../ebpf/production/http_responses.bpf.c"),
-        ),
-    ];
-    let spec = tcp_observer::Spec {
-        kind: "http11_request_timing",
-        code: include_str!("../../../../ebpf/production/http_timing.bpf.c"),
-        headers: HEADERS,
-        port_define: "HTTP_PORT",
-        program: c"http_timed_in",
-        rows: c"flows",
-    };
+    let spec = timing_spec(include_str!(
+        "../../../../ebpf/production/http_timing.bpf.c"
+    ));
     let extra = tcp_observer::ClientEgress {
         program: c"http_timed_out",
         rows: c"client_flows",
@@ -579,7 +621,7 @@ mod tests {
     }
 
     #[test]
-    fn early_error_needs_header_ack_and_precedes_upload_completion() {
+    fn early_final_needs_header_ack_and_precedes_upload_completion() {
         let (client, mut server) = pipeline();
         server.count = 0;
         server.frames.finals = 0;
@@ -587,6 +629,8 @@ mod tests {
         server.fault = 7;
         for (ack, time, expected) in [
             (9, 25, true),
+            (9, 0, false),
+            (9, 19, false),
             (8, 25, false),
             (29, 25, false),
             (9, 50, false),
@@ -601,12 +645,38 @@ mod tests {
         }
         server.frames.edges[0] = 9;
         server.frames.first_ns[0] = 25;
-        server.status = 201;
-        assert!(pending_signal(&client, &server, "unmatched_response", false).is_none());
+        for status in [103, 199, 200, 201, 304, 399, 400, 599, 600] {
+            server.status = status;
+            let expected = match status {
+                200..=399 => Some("early_final_headers"),
+                400..=599 => Some("early_error_headers"),
+                _ => None,
+            };
+            assert_eq!(
+                pending_signal(&client, &server, "unmatched_response", false),
+                expected
+            );
+        }
         server.status = 413;
         server.raced = 1;
         let (row, _) = pair(7, Some(server), Some(client), None);
         assert!(row.get("pending_signal").is_none());
+    }
+
+    #[test]
+    fn early_success_headers_do_not_complete_a_later_finished_upload() {
+        let (client, mut server) = pipeline();
+        server.count = 0;
+        server.frames.finals = 0;
+        server.status = 200;
+        server.fault = 7;
+        server.frames.edges[0] = client.frames.headers[0];
+        let (row, incomplete) = pair(7, Some(server), Some(client), None);
+        assert!(incomplete);
+        assert_eq!(row["outcome"], "unmatched_response");
+        assert_eq!(row["pending_signal"], "early_final_headers");
+        assert!(row["transactions"][0]["status"].is_null());
+        assert!(row["transactions"][0]["final_ttfb_ns"].is_null());
     }
 
     #[test]
@@ -729,6 +799,61 @@ mod tests {
                     .all(|t| t.status.is_none() && t.final_ttfb_ns.is_none())
             );
         }
+    }
+
+    #[test]
+    fn frame_limit_needs_both_a_full_direction_and_an_actual_limit_stop() {
+        for (request, response) in [(false, false), (true, false), (false, true), (true, true)] {
+            let mut client = Timed {
+                count: CAP as u32,
+                next: 81,
+                fault: if request { 4 } else { 0 },
+                ..Timed::default()
+            };
+            let mut server = Timed {
+                count: CAP as u32,
+                fault: if response { 4 } else { 0 },
+                ..Timed::default()
+            };
+            server.frames.finals = CAP as u32;
+            for i in 0..CAP {
+                let edge = (i as u32 + 1) * 10;
+                let start = i as u64 * 10 + 1;
+                client.frames.codes[i] = 1;
+                client.frames.headers[i] = edge;
+                client.frames.edges[i] = edge;
+                server.frames.codes[i] = 200;
+                server.frames.edges[i] = edge;
+                for (frames, time) in [(&mut client.frames, start), (&mut server.frames, start + 3)]
+                {
+                    frames.first_ns[i] = time;
+                    frames.headers_ns[i] = time;
+                    frames.end_ns[i] = time;
+                }
+            }
+            let (row, incomplete) = pair(1, Some(server), Some(client), None);
+            assert_eq!(incomplete, request || response);
+            assert_eq!(row["transactions"].as_array().unwrap().len(), CAP);
+            assert_eq!(row["transactions"][CAP - 1]["final_ttfb_ns"], 3);
+            if incomplete {
+                assert_eq!(row["outcome"], "limit_reached");
+                assert_eq!(
+                    row["frame_limit"],
+                    json!({
+                        "per_direction":8, "request":request, "response":response
+                    })
+                );
+            } else {
+                assert_eq!(row["outcome"], "framed");
+                assert!(row.get("frame_limit").is_none());
+            }
+        }
+        let (client, mut server) = pipeline();
+        server.fault = 4;
+        let (row, incomplete) = pair(1, Some(server), Some(client), None);
+        assert!(incomplete);
+        assert_eq!(row["outcome"], "limit_reached");
+        assert!(row.get("frame_limit").is_none());
     }
 
     #[test]

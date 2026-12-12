@@ -1,0 +1,344 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-12",
+  "source_base_commit": "903764d1ee22dc758ba0e9103d89323235d97cb6",
+  "scope": "Post-2.8.3 workspace CLI on isolated IPv4 loopback, not an installed package or service. Caddy served serial POSTs. A separate deterministic peer exercised interim replies, pipeline pressure, a partial upload and EOF.",
+  "harness": {
+    "profile": "lean",
+    "rust": "1.95.0",
+    "sha256": "a2f5839d68f4228b72b224e1e561e14e17ccdfaed14dce4d4d9c527a379be533",
+    "workspace_changes_from_base_sha256": {
+      "ebpf/production/http_responses.bpf.c": "e4360feaa1bb30409e7aa42661ed379a760ffae7c2d2c50265aee805e64e4964",
+      "ebpf/production/http_timing.bpf.c": "7adfba30a64ddb75a8c89ddfeb4d0c6de66cf85e33f2d67553f4bf10d8bbece3",
+      "src/live_capture.rs": "c9ae44eec0e5899cb40e3f5429cf97d970c92c832801d8ad43c57bd16c33ae63",
+      "src/live_capture/linux.rs": "c7eac7742f004e6c80c7e47bc6ef4833d2e6cc1f86dbb310a1e9764a633aa88b",
+      "src/live_capture/linux/http_responses.rs": "abfc8dda3299b530fdde81414d49d8ff4056909a1b2cba68c18435006d6205dc",
+      "src/live_capture/linux/http_responses/timing/rolling.rs": "15ffd8022403fd425c8b447509a4352bf525497e1b88781d38ae4fa89637af77",
+      "src/main/http_status_cli.rs": "39f062195869a3fc017ea0e9016ca34e2ea028d703cc4538901e38c4ecbeff39",
+      "src/main/http_timing_summary.rs": "3d3bbe2f85a569f1cbe3656e351121a6e164acd8dd0a6638b6d69b207cf6bd40",
+      "tests/production_capture_linux_tdd/http_status_coverage.rs": "aed2ed8fb216f5a667b86e6984bd68e61e78e8713c8f8682301cfe1cf413e9e1",
+      "tests/production_capture_linux_tdd/http_status_aggregate.rs": "aaf7769f70c5b324df50a80510cb4dd14c8630d2265ceb4a8d222942af755433",
+      "tests/production_capture_linux_tdd/http_status_packages.rs": "f3e8139216caf317b9d2e2e599b91d19e5baa6d8a3da102504df0f94e8c5c9d6",
+      "src/live_capture/linux/http_responses/timing.rs": "7639302fe53156ccfe9c739bd344fa29efaa01c448f38ce519ab7cf3f3b34f16",
+      "tests/production_capture_linux_tdd/http_status_timing.rs": "2f2f413fdfe371b76eb41615610bde6adfcac3a11b3b80abf2e55e36ef6ac69e",
+      "tests/production_capture_linux_tdd/http_status_frame_limit.rs": "a6f1bf0841d2324813bb87c3d7dfe51ecefa6cdca641ca3b3237f2754aaa4898",
+      "tests/production_capture_linux_tdd/http_status_rolling.rs": "73f97d168291aaed11eb789dab6afb9cc866d81ab77966d942c18863a446bf43",
+      "tests/production_capture_linux_tdd/http_status_upload.rs": "399bc4678b7d11fc00545eeeec90cec82c03d4631175f3741258bb37d6c55c5e"
+    }
+  },
+  "checks": {
+    "runs": {
+      "rolling": 2,
+      "timing": 1,
+      "sequence": 1,
+      "eof": 1
+    },
+    "summary_sha256": {
+      "rolling": "b0b1b3f90802bbed7760019c3d285dd820790bf0d4d5808443e11ebee9edde3b",
+      "timing": "82695713f2eb5adfc23555a466a428059c8eed73366645d6b2608976e021d80c",
+      "sequence": "52894cb155c38ece76be6318fe830596a43e11b7fe1e9633006d06ca37d97648",
+      "eof": "855579c381991286e569bfe4917fa0cf4849847ec71ff43a231da23b420623cf"
+    },
+    "normalization": "Both rolling summaries had identical digests. For default timing, sequence and EOF, only replace the product in the previous frame_limit stage. Socket cookies, ports and variable durations were checked on the host, not retained here."
+  },
+  "product": {
+    "cli_sha256": "b79ddc67e212ea2d8b7c9a6164dbe51a887e5b8fa3471a566611724ddbe7c5be",
+    "version": "gewyvern 2.8.3"
+  },
+  "added": {
+    "timing": {},
+    "sequence": {},
+    "eof": {}
+  },
+  "observations": {
+    "report": {
+      "arch": "x86_64",
+      "caddy_sha256": "9ed84bad5ed8dd4ebc2939ad48689d825f53fc4b003750fad26b9cea03a6cba4",
+      "caddy_version": "2.6.2",
+      "cases": {
+        "rolling-caddy": {
+          "cases": {
+            "exact": {
+              "client_replies": 8,
+              "first_transaction_index": 0,
+              "statuses": [
+                200,
+                404,
+                503,
+                200,
+                408,
+                413,
+                404,
+                200
+              ]
+            },
+            "fresh": {
+              "client_replies": 1,
+              "first_transaction_index": 0,
+              "statuses": [
+                504
+              ]
+            },
+            "many-wraps": {
+              "client_replies": 257,
+              "first_transaction_index": 249,
+              "statuses": [
+                408,
+                413,
+                404,
+                200,
+                404,
+                503,
+                200,
+                408
+              ]
+            },
+            "one-over": {
+              "client_replies": 9,
+              "first_transaction_index": 1,
+              "statuses": [
+                404,
+                503,
+                200,
+                408,
+                413,
+                404,
+                200,
+                404
+              ]
+            },
+            "two-over": {
+              "client_replies": 10,
+              "first_transaction_index": 2,
+              "statuses": [
+                503,
+                200,
+                408,
+                413,
+                404,
+                200,
+                404,
+                503
+              ]
+            }
+          },
+          "exit": 0,
+          "idle_samples": 31,
+          "timed_samples": 33,
+          "window": {
+            "observed_completed_requests": 285,
+            "retired_completed_requests": 252,
+            "sample_scope": "retained_transactions"
+          }
+        },
+        "timing-rolling": {
+          "cases": {
+            "fresh": {
+              "first_transaction_index": 0,
+              "outcome": "framed",
+              "transactions": [
+                [
+                  "GET",
+                  [],
+                  204
+                ]
+              ]
+            },
+            "interim-limit": {
+              "first_transaction_index": 0,
+              "frame_limit": {
+                "per_direction": 8,
+                "request": false,
+                "response": true
+              },
+              "outcome": "limit_reached",
+              "transactions": [
+                [
+                  "GET",
+                  [
+                    103,
+                    103,
+                    103,
+                    103,
+                    103,
+                    103,
+                    103,
+                    103
+                  ],
+                  null
+                ]
+              ]
+            },
+            "interim-pipeline": {
+              "first_transaction_index": 4,
+              "outcome": "framed",
+              "transactions": [
+                [
+                  "GET",
+                  [
+                    103
+                  ],
+                  204
+                ],
+                [
+                  "GET",
+                  [
+                    103
+                  ],
+                  204
+                ],
+                [
+                  "GET",
+                  [
+                    103
+                  ],
+                  204
+                ],
+                [
+                  "HEAD",
+                  [
+                    103
+                  ],
+                  200
+                ]
+              ]
+            },
+            "request-limit": {
+              "first_transaction_index": 0,
+              "frame_limit": {
+                "per_direction": 8,
+                "request": true,
+                "response": true
+              },
+              "outcome": "limit_reached",
+              "transactions": [
+                [
+                  "GET",
+                  [],
+                  204
+                ],
+                [
+                  "GET",
+                  [],
+                  204
+                ],
+                [
+                  "GET",
+                  [],
+                  204
+                ],
+                [
+                  "GET",
+                  [],
+                  204
+                ],
+                [
+                  "GET",
+                  [],
+                  204
+                ],
+                [
+                  "GET",
+                  [],
+                  204
+                ],
+                [
+                  "GET",
+                  [],
+                  204
+                ],
+                [
+                  "GET",
+                  [],
+                  204
+                ]
+              ]
+            },
+            "rolling-eof": {
+              "first_transaction_index": 1,
+              "outcome": "close_delimited",
+              "transactions": [
+                [
+                  "GET",
+                  [
+                    103
+                  ],
+                  204
+                ],
+                [
+                  "GET",
+                  [
+                    103
+                  ],
+                  204
+                ],
+                [
+                  "GET",
+                  [
+                    103
+                  ],
+                  204
+                ],
+                [
+                  "GET",
+                  [],
+                  200
+                ]
+              ]
+            },
+            "rolling-upload": {
+              "first_transaction_index": 1,
+              "outcome": "partial_request",
+              "pending_signal": "server_fin",
+              "transactions": [
+                [
+                  "GET",
+                  [
+                    103
+                  ],
+                  204
+                ],
+                [
+                  "GET",
+                  [
+                    103
+                  ],
+                  204
+                ],
+                [
+                  "GET",
+                  [
+                    103
+                  ],
+                  204
+                ]
+              ],
+              "upload_progress": {
+                "framing": "content_length",
+                "interim_statuses": [
+                  100
+                ],
+                "method": "POST",
+                "observed_bytes": 2,
+                "phase": "data",
+                "remaining_bytes": 2
+              }
+            }
+          },
+          "detached": true,
+          "elapsed_bounds_checked": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        }
+      },
+      "kernel": "7.0.0-48-generic",
+      "product": {
+        "cli_sha256": "b79ddc67e212ea2d8b7c9a6164dbe51a887e5b8fa3471a566611724ddbe7c5be",
+        "version": "gewyvern 2.8.3"
+      },
+      "schema_version": 1
+    }
+  }
+}

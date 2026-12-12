@@ -56,6 +56,7 @@ impl Case {
         match self.name {
             "read-retry" => Some(NO_CONTENT.len()),
             "header-retry" => Some(1),
+            "split-version" => Some(5),
             "body-retry" => Some(NO_CONTENT.len() + CHUNK_CUT.len()),
             _ => None,
         }
@@ -71,9 +72,128 @@ impl Case {
         }
     }
 
-    fn split_method(&self) -> bool {
-        matches!(self.name, "split-head" | "split-patch")
+    fn request_cuts(&self) -> &'static [usize] {
+        match self.name {
+            "split-head" | "split-patch" => &[2],
+            "split-version" => &[10],
+            // Keep every write under the segment budget. The last one
+            // reaches the frame budget in the middle of a read window.
+            "metadata-exact" | "metadata-over" | "metadata-del" => &[1500, 3000, 4500, 6000, 7500],
+            _ => &[],
+        }
     }
+}
+
+fn read_window_cases() -> Vec<Case> {
+    let mut cases = Vec::new();
+    let prefix = "GET / HTTP/1.1\r\nHost: localhost\r\nX-Pad: ";
+    // Offsets are relative to the start of the TCP payload. Check the
+    // last byte of one block, the first of the next and the step limit.
+    for (name, offset, delimiter, outcome) in [
+        ("split-crlf", 63, "\r", "framed"),
+        ("bad-last", 63, "\x7f\r", "malformed_frame"),
+        ("bad-first", 64, "\x7f\r", "malformed_frame"),
+        ("exact-budget", 2044, "\r", "framed"),
+        ("over-budget", 2045, "\r", "segment_budget_exhausted"),
+    ] {
+        let pad = "a".repeat(offset - prefix.len());
+        cases.push(Case {
+            name,
+            requests: format!("{prefix}{pad}{delimiter}\n\r\n"),
+            replies: NO_CONTENT.into(),
+            outcome,
+            expected: if outcome == "framed" {
+                json!([["GET", [], 204]])
+            } else {
+                json!([])
+            },
+        });
+    }
+    // The next start line is either still in the same read or beyond
+    // several blocks. Neither direction may parse a body as a new frame.
+    for (name, body) in [
+        ("short-skip", "abc".into()),
+        ("long-skip", RESPONSE_BODY.repeat(5)),
+    ] {
+        let length = body.len();
+        cases.push(Case {
+            name,
+            requests: format!(
+                "POST / HTTP/1.1\r\nHost: localhost\r\nContent-Length: {length}\r\n\r\n{body}{GET}"
+            ),
+            replies: format!(
+                "HTTP/1.1 201 Created\r\nContent-Length: {length}\r\n\r\n{body}{NO_CONTENT}"
+            ),
+            outcome: "framed",
+            expected: json!([["POST", [], 201], ["GET", [], 204]]),
+        });
+    }
+    cases
+}
+
+fn span_cases() -> Vec<Case> {
+    let mut cases = Vec::new();
+    let mut add = |name, requests: String, outcome| {
+        cases.push(Case {
+            name,
+            requests,
+            replies: NO_CONTENT.into(),
+            outcome,
+            expected: if outcome == "framed" {
+                json!([["GET", [], 204]])
+            } else {
+                json!([])
+            },
+        });
+    };
+    let path = format!("GET /{PATH_MARKER}?a=b");
+    let line = format!("{path} HTTP/1.1\r\nHost: localhost\r\n");
+    add("split-version", GET.into(), "framed");
+    add(
+        "bad-version",
+        GET.replace("HTTP/1.1", "HTXP/1.1"),
+        "malformed_frame",
+    );
+    add(
+        "target-fragment",
+        format!("{path}#bad HTTP/1.1\r\n\r\n"),
+        "malformed_frame",
+    );
+    add(
+        "name-space",
+        format!("{line}X-Long Name: no\r\n\r\n"),
+        "malformed_frame",
+    );
+    add(
+        "value-control",
+        format!("{line}X-Test: before\x01after\r\n\r\n"),
+        "malformed_frame",
+    );
+    add(
+        "ordinary-fields",
+        format!(
+            "{line}X-Long!#$%&'*+-.^_|~: a\tb\u{e9}\r\nContent-Length-X: not-a-size\r\nTransfer-Encoding-X: identity\r\n\r\n"
+        ),
+        "framed",
+    );
+    let prefix = format!("{line}X-Test: ");
+    for (name, len, ending, outcome) in [
+        ("metadata-exact", 8192, "\r\n\r\n", "framed"),
+        ("metadata-over", 8193, "\r\n\r\n", "limit_reached"),
+        // DEL is the first byte past the frame limit: limit wins over malformed.
+        ("metadata-del", 8197, "\x7f\r\n\r\n", "limit_reached"),
+    ] {
+        let pad = "a".repeat(len - prefix.len() - ending.len());
+        add(name, format!("{prefix}{pad}{ending}"), outcome);
+    }
+    cases.push(Case {
+        name: "bad-response-version",
+        requests: GET.into(),
+        replies: NO_CONTENT.replace("HTTP/1.1", "HTTP/1.0"),
+        outcome: "malformed_frame",
+        expected: json!([["GET", [], null]]),
+    });
+    cases
 }
 
 fn cases(mode: &str) -> Vec<Case> {
@@ -114,6 +234,8 @@ fn cases(mode: &str) -> Vec<Case> {
         )
     };
     match mode {
+        "timing-read-window" => read_window_cases(),
+        "timing-spans" => span_cases(),
         _ if mode.starts_with("timing-reuse-") => vec![reuse::case(mode)],
         "timing-upload" | "timing-upload-half" | "timing-upload-wait" | "timing-upload-caddy" => {
             upload::cases(mode)
@@ -246,6 +368,53 @@ fn cases(mode: &str) -> Vec<Case> {
                 json!([["PUT", [100, 103], 201], ["DELETE", [], 204]]),
             ),
         ],
+        "timing-rolling" => {
+            let exchanges = format!("{HINTS}{NO_CONTENT}");
+            let mut controls = cases("timing-errors");
+            controls
+                .retain(|case| matches!(case.name, "request-limit" | "interim-limit" | "fresh"));
+            controls.insert(
+                0,
+                case(
+                    "interim-pipeline",
+                    format!("{}{head}", GET.repeat(7)),
+                    format!(
+                        "{}{HINTS}HTTP/1.1 200 OK\r\nContent-Length: 99\r\n\r\n",
+                        exchanges.repeat(7)
+                    ),
+                    "framed",
+                    json!([
+                        ["GET", [103], 204],
+                        ["GET", [103], 204],
+                        ["GET", [103], 204],
+                        ["HEAD", [103], 200]
+                    ]),
+                ),
+            );
+            controls.push(case(
+                "rolling-upload",
+                format!("{}{EXPECT}ab", GET.repeat(4)),
+                format!("{}{CONTINUE}", exchanges.repeat(4)),
+                "partial_request",
+                Value::Array(vec![json!(["GET", [103], 204]); 3]),
+            ));
+            controls.push(case(
+                "rolling-eof",
+                GET.repeat(5),
+                format!(
+                    "{}HTTP/1.1 200 OK\r\n\r\n{RESPONSE_BODY}",
+                    exchanges.repeat(4)
+                ),
+                "close_delimited",
+                json!([
+                    ["GET", [103], 204],
+                    ["GET", [103], 204],
+                    ["GET", [103], 204],
+                    ["GET", [], 200]
+                ]),
+            ));
+            controls
+        }
         "timing-errors" => vec![
             pending("client-reset"),
             pending("server-reset"),
@@ -381,13 +550,13 @@ pub(super) fn peer(listener: TcpListener, mode: &str, dir: &Path) -> Option<TcpS
             }
             stream.write_all(CONTINUE.as_bytes()).unwrap();
         }
-        if case.split_method() {
-            receive(&mut stream, &case.requests[..2]);
-            fs::write(dir.join(case.name), []).unwrap();
-            receive(&mut stream, &case.requests[2..]);
-        } else {
-            receive(&mut stream, &case.requests);
+        let mut from = 0;
+        for &cut in case.request_cuts() {
+            receive(&mut stream, &case.requests[from..cut]);
+            fs::write(dir.join(format!("{}-{cut}", case.name)), []).unwrap();
+            from = cut;
         }
+        receive(&mut stream, &case.requests[from..]);
         if case.name.ends_with("continue") {
             stream.write_all(HINTS.as_bytes()).unwrap();
             // The final TTFB must include this hold after both informational replies.
@@ -516,16 +685,18 @@ pub(super) fn client_records(
                 wait_for_read_timeout(&mut stream);
                 Instant::now()
             });
-            if case.split_method() {
-                stream.write_all(&case.requests.as_bytes()[..2]).unwrap();
-                until(|| dir.join(case.name).is_file());
+            let mut from = 0;
+            for &cut in case.request_cuts() {
+                stream
+                    .write_all(&case.requests.as_bytes()[from..cut])
+                    .unwrap();
+                until(|| dir.join(format!("{}-{cut}", case.name)).is_file());
                 if case.name == "split-patch" {
                     wait_for_read_timeout(&mut stream);
                 }
-                stream.write_all(&case.requests.as_bytes()[2..]).unwrap();
-            } else {
-                stream.write_all(case.requests.as_bytes()).unwrap();
+                from = cut;
             }
+            stream.write_all(&case.requests.as_bytes()[from..]).unwrap();
             if let Some(resumed) = resumed {
                 receive(&mut stream, &case.replies[..1]);
                 bounds.push(resumed.elapsed().as_nanos() as u64);
@@ -618,21 +789,34 @@ pub(super) fn compare(
         let tx = row["transactions"].as_array().unwrap();
         let mut expected = json!({"socket_cookie":client["socket_cookie"],"local_port":client["local_port"],
             "outcome":case.outcome,"transactions":tx});
+        if mode == "timing-rolling" {
+            expected["first_transaction_index"] = json!(match case.name {
+                "interim-pipeline" => 4,
+                "rolling-upload" | "rolling-eof" => 1,
+                _ => 0,
+            });
+        }
         let signal = match case.name {
             "proxy-cut" => Some(client["proxy_end"].as_str().unwrap()),
             "read-timeout" | "chunk-wait" | "upload-wait" | "upload-proxy" => Some("open_at_stop"),
             "reuse-wait" | "reuse-response" | "reuse-upload" => Some("open_at_stop"),
             "half-close" | "upload-half" => Some("client_fin_only"),
-            "pending" => Some("server_fin"),
+            "pending" | "rolling-upload" => Some("server_fin"),
             name if name.ends_with("client-reset") => Some("client_reset"),
             name if name.ends_with("server-reset") => Some("server_reset"),
             _ if case.outcome == "partial_response" => Some("server_fin"),
             "early-final" | "patch-early-final" | "upload-reject" => Some("early_error_headers"),
+            "incomplete-upload" => Some("early_final_headers"),
             _ if mode == "timing-upload" => Some("server_fin"),
             _ => None,
         };
         if let Some(signal) = signal {
             expected["pending_signal"] = json!(signal);
+        }
+        if matches!(case.name, "request-limit" | "interim-limit") {
+            expected["frame_limit"] = json!({
+                "per_direction":8, "request":case.name == "request-limit", "response":true
+            });
         }
         if let Some(progress) = expected_progress(case.name) {
             expected["body_progress"] = progress;
@@ -682,7 +866,12 @@ pub(super) fn compare(
         if mode.starts_with("timing-reuse-") {
             results[case.name]["client_statuses"] = client["client_statuses"].clone();
         }
-        for field in ["body_progress", "upload_progress"] {
+        for field in [
+            "body_progress",
+            "upload_progress",
+            "frame_limit",
+            "first_transaction_index",
+        ] {
             if let Some(progress) = row.get(field) {
                 results[case.name][field] = progress.clone();
             }
@@ -704,13 +893,14 @@ pub(super) fn compare(
         }
     }
     assert_eq!(exit, if incomplete { 3 } else { 0 });
-    assert!(
-        report
-            == &json!({"schema_version":1,"kind":"http11_request_timing",
+    let mut expected = json!({"schema_version":1,"kind":"http11_request_timing",
         "scope":"ipv4_loopback_client_bidirectional","cgroup":scope.0,"remote_tcp_port":port,
         "incomplete":incomplete,"connections":rows,
-        "counters":{"admission_failures":0,"invalid_packets":0,"missing_cookie":0,"unanchored_payload_packets":0}})
-    );
+        "counters":{"admission_failures":0,"invalid_packets":0,"missing_cookie":0,"unanchored_payload_packets":0}});
+    if mode == "timing-rolling" {
+        expected["timing_window"] = json!({"mode":"rolling", "frames_per_direction":8});
+    }
+    assert_eq!(report, &expected);
     json!({"exit":exit,"incomplete":incomplete,"cases":results,"zero_counters":true,
         "private_fields_absent":true,"elapsed_bounds_checked":true,"detached":true})
 }
@@ -727,6 +917,8 @@ fn production_http_timing() {
     for mode in [
         "timing-caddy",
         "timing-wire",
+        "timing-read-window",
+        "timing-spans",
         "timing-errors",
         "timing-wait",
         "timing-half",
@@ -742,6 +934,9 @@ fn production_http_timing() {
         "timing-reuse-upload",
         "timing-reuse-response",
         "timing-reuse-recovered",
+        "frame-limit-8",
+        "frame-limit-9",
+        "frame-limit-10",
     ] {
         groups[mode] = run_case(&product, &scope, &out.join(mode), mode, Observation::Timing);
     }

@@ -143,7 +143,7 @@ Before cutting a release, use `cargo dev version check` to verify that Cargo,
 product version. Preview a deliberate version change before applying it:
 
 ```bash
-cargo dev version set 2.8.3 --dry-run
+cargo dev version set 2.8.4 --dry-run
 ```
 
 Removing `--dry-run` applies the update transactionally. CI also compares a

@@ -17,9 +17,10 @@ pub use linux::Collector;
 #[cfg(target_os = "linux")]
 pub use linux::{
     observe_dns_tcp, observe_http_request_timing, observe_http_response_sequence,
-    observe_http_status, observe_http2, observe_http2_push_settings, observe_http2_stream_flow,
-    observe_http2_with_client_resets, observe_memcached, observe_mqtt, observe_mysql, observe_nats,
-    observe_postgres, observe_redis_resp, observe_redis_resp_timed, observe_smtp,
+    observe_http_rolling_timing, observe_http_status, observe_http2, observe_http2_push_settings,
+    observe_http2_stream_flow, observe_http2_with_client_resets, observe_memcached, observe_mqtt,
+    observe_mysql, observe_nats, observe_postgres, observe_redis_resp, observe_redis_resp_timed,
+    observe_smtp,
 };
 
 #[derive(Clone, Debug)]

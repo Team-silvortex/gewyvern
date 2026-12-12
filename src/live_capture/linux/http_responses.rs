@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 use std::sync::atomic::AtomicBool;
 
 mod timing;
-pub use timing::observe_http_request_timing;
+pub use timing::{observe_http_request_timing, observe_http_rolling_timing};
 
 #[derive(Default)]
 #[repr(C)]

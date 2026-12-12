@@ -46,6 +46,26 @@ body completion. An overlapping request has no idle interval. The
 [slow request summary](live-http-status.md#slow-request-summary) ranks
 completed exchanges by phase and total (P50/P95/P99) and locates the
 slowest by socket and request index. Idle gaps are ranked separately.
+The 2.8.4 [sample coverage](live-http-status.md#timing-sample-coverage)
+summary separates reported sockets with no completed samples from capture
+counters. Neither signal gives a count of missing HTTP requests. The
+[Linux capacity comparison](fixtures/gewyvern_http_coverage_linux_x86_64_20261212.json)
+checks the 65th socket, reuse at capacity, fresh capture and an early 200
+that must not enter latency statistics.
+The separate [per-socket frame check](live-http-status.md#per-socket-frame-limit)
+verifies that the first eight exchanges retain their times and original
+slots. Interim responses consume only response slots. For long-lived
+connections, the [rolling window](live-http-status.md#rolling-window)
+keeps the newest exchanges instead and counts retired pairs separately.
+Only retained samples contribute to exact window percentiles. The separate
+[lifetime summary](live-http-status.md#lifetime-summary) includes retired
+completions, with bounded P50/P95/P99 intervals and exact maxima by phase
+and total, plus total latency by method. The [Caddy load comparison](live-http-status.md#rolling-overhead)
+contrasts that continuous work with no observer, first-status capture and
+timing that has already reached its limit during warm-up. It includes
+before/after measurements for batched reads and metadata parsing. The
+checks cover split versions, transaction boundaries and the distinct
+per-segment and per-frame budgets.
 [Method and status groups](live-http-status.md#method-and-status-groups)
 rank the same metrics by method, exact final status and status class,
 both independently and in combination.

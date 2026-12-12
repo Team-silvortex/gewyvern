@@ -11,9 +11,17 @@ mod body;
 mod chunked;
 #[path = "http_status_continuity.rs"]
 mod continuity;
+#[path = "http_status_coverage.rs"]
+mod coverage;
 use body::expected_progress;
 #[path = "http_status_eof.rs"]
 mod eof;
+#[path = "http_status_frame_limit.rs"]
+mod frame_limit;
+#[path = "http_status_load.rs"]
+mod load;
+#[path = "http_status_rolling.rs"]
+mod rolling;
 #[path = "http_status_sequence.rs"]
 mod sequence;
 #[path = "http_status_timing.rs"]
@@ -37,12 +45,13 @@ fn caddy_sequences(mode: &str) -> &'static [Sequence] {
             ("reuse-error-first", &[503, 200]),
         ],
         "capacity" => sequence::CAPACITY,
+        "rolling-caddy" => rolling::SEQUENCES,
         "caddy-chunked" => &[
             ("chunked-first", &[202, 503, 202, 404]),
             ("consecutive", &[200, 202, 202, 503]),
             ("streamed", &[203, 404]),
         ],
-        _ => &[],
+        _ => frame_limit::sequences(mode),
     }
 }
 
@@ -169,7 +178,13 @@ fn connect(port: u16) -> TcpStream {
 
 fn read_response(stream: &mut TcpStream, status: u16, last: bool, dir: &Path) -> (u16, usize) {
     let connection = if last { "close" } else { "keep-alive" };
-    write!(stream, "POST /{PATH_MARKER}/{status} HTTP/1.1\r\nHost: localhost\r\nX-Lab: {REQUEST_HEADER}\r\nContent-Length: {}\r\nConnection: {connection}\r\n\r\n{REQUEST_BODY}", REQUEST_BODY.len()).unwrap();
+    // Don't let formatting issue separate writes for headers and body. A
+    // static close response can otherwise race the final request bytes.
+    let request = format!(
+        "POST /{PATH_MARKER}/{status} HTTP/1.1\r\nHost: localhost\r\nX-Lab: {REQUEST_HEADER}\r\nContent-Length: {}\r\nConnection: {connection}\r\n\r\n{REQUEST_BODY}",
+        REQUEST_BODY.len()
+    );
+    stream.write_all(request.as_bytes()).unwrap();
     read_reply(stream, status, false, dir)
 }
 
@@ -244,7 +259,14 @@ fn client() {
         record
     };
     let sequences = caddy_sequences(&mode);
-    if let Some(workload) = aggregate::workload(&mode) {
+    if mode == "rolling-lifetime" {
+        let mut stream = connect(port);
+        let mut witness = record("mixed", &stream, Vec::new());
+        rolling::mixed_client(&mut stream, &dir, &mut witness);
+        records.push(witness);
+    } else if coverage::handles(&mode) {
+        records = coverage::clients(&mode, port, &dir, record);
+    } else if let Some(workload) = aggregate::workload(&mode) {
         records = aggregate::clients(port, record, workload);
     } else if mode.starts_with("eof-") {
         records = eof::client_records(&mode, &dir, port, record);
@@ -372,7 +394,7 @@ fn compare(
             .unwrap()
             .remove("timing_summary")
             .unwrap();
-        aggregate::check_summary(&summary, &report["connections"]);
+        aggregate::check_summary(&summary, &report);
         Some(summary)
     } else {
         None
@@ -389,9 +411,24 @@ fn compare(
             }
         }
     }
-    let rows = report["connections"].as_array().unwrap();
     let clients: Vec<Value> =
         serde_json::from_slice(&fs::read(dir.join("client.json")).unwrap()).unwrap();
+    if rolling::handles(mode) {
+        let lifetime = report
+            .as_object_mut()
+            .unwrap()
+            .remove("lifetime_summary")
+            .unwrap();
+        let summary = summary.as_ref().unwrap();
+        rolling::check_lifetime(mode, &lifetime, summary);
+        if mode == "rolling-lifetime" {
+            return rolling::compare_mixed(exit, &report, &lifetime, &clients);
+        }
+    }
+    let rows = report["connections"].as_array().unwrap();
+    if coverage::handles(mode) {
+        return coverage::compare(mode, exit, &report, summary.as_ref().unwrap(), &clients);
+    }
     if mode.starts_with("timing-continuity") {
         return continuity::compare(exit, &report, summary.as_ref().unwrap(), &clients);
     }
@@ -410,6 +447,12 @@ fn compare(
         return eof::compare(mode, scope, port, exit, observation, &report, &clients);
     }
     if observation == Observation::Timing {
+        if mode == "rolling-caddy" {
+            return rolling::compare(exit, &report, summary.as_ref().unwrap(), &clients);
+        }
+        if !frame_limit::sequences(mode).is_empty() {
+            return frame_limit::compare(mode, exit, &report, summary.as_ref().unwrap(), &clients);
+        }
         return timing::compare(mode, scope, port, exit, &report, &clients);
     }
     let sequences = caddy_sequences(mode);
@@ -505,7 +548,9 @@ fn run_case(
         )
         || (reuse && mode != "timing-reuse-idle"))
         .then(|| TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap());
-    let server = (!caddy_sequences(mode).is_empty()
+    let server = (coverage::handles(mode)
+        || mode == "rolling-lifetime"
+        || !caddy_sequences(mode).is_empty()
         || upstream.is_some()
         || matches!(mode, "timing-caddy" | "timing-reuse-idle" | "eof-caddy"))
     .then(|| {
@@ -520,6 +565,7 @@ fn run_case(
     let flags: &[&str] = match observation {
         Observation::Prefix => &[],
         Observation::Sequence => &["--response-sequence"],
+        Observation::Timing if rolling::handles(mode) => &["--request-timing", "--rolling"],
         Observation::Timing => &["--request-timing"],
     };
     let mut capture =

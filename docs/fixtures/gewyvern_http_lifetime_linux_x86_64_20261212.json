@@ -1,0 +1,235 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-12",
+  "source_base_commit": "903764d1ee22dc758ba0e9103d89323235d97cb6",
+  "scope": "Post-2.8.3 workspace CLI on Linux 7.0.0-48-generic x86_64, isolated IPv4 loopback with Caddy 2.6.2. Not an installed package or performance benchmark.",
+  "harness": {
+    "profile": "lean",
+    "rust": "1.95.0",
+    "sha256": "505c1a3524a93418e06e8b4eeb3cb7b338348124108ccf647691bf2f7e616f53",
+    "workspace_changes_from_base_sha256": {
+      "ebpf/production/http_responses.bpf.c": "23ad0a0a105f2af0b0cc37b5e8bd2fb6a660a4cca051d203e6e2570efb80abe1",
+      "ebpf/production/http_timing.bpf.c": "f5e43f392d81a709ddd80c99e486553d0f4fd443f5faf778712954c6a345f8ba",
+      "src/live_capture.rs": "c9ae44eec0e5899cb40e3f5429cf97d970c92c832801d8ad43c57bd16c33ae63",
+      "src/live_capture/linux.rs": "c7eac7742f004e6c80c7e47bc6ef4833d2e6cc1f86dbb310a1e9764a633aa88b",
+      "src/live_capture/linux/http_responses.rs": "abfc8dda3299b530fdde81414d49d8ff4056909a1b2cba68c18435006d6205dc",
+      "src/live_capture/linux/http_responses/timing/rolling.rs": "85e22167814de1277b7faf16e4d91fa568993da559f2cd7d8ffbd3eb7629bfa3",
+      "src/main/http_status_cli.rs": "2a0e34bba59342d46421e5439450a8b28edca6eea936c1265b074cead8738aec",
+      "src/main/http_timing_summary.rs": "3d3bbe2f85a569f1cbe3656e351121a6e164acd8dd0a6638b6d69b207cf6bd40",
+      "tests/production_capture_linux_tdd/http_status_coverage.rs": "aed2ed8fb216f5a667b86e6984bd68e61e78e8713c8f8682301cfe1cf413e9e1",
+      "tests/production_capture_linux_tdd/http_status_aggregate.rs": "aaf7769f70c5b324df50a80510cb4dd14c8630d2265ceb4a8d222942af755433",
+      "tests/production_capture_linux_tdd/http_status_packages.rs": "9f07ca76024e3a0747a652091ed5ed70127db685813d6c52c7eb5cb5d3bb5a40",
+      "src/live_capture/linux/http_responses/timing.rs": "ca63f8e12e9373afbba903fb60f99dcf3f5d9ad0d1879548a9f22a40ee572472",
+      "tests/production_capture_linux_tdd/http_status_timing.rs": "2f2f413fdfe371b76eb41615610bde6adfcac3a11b3b80abf2e55e36ef6ac69e",
+      "tests/production_capture_linux_tdd/http_status_frame_limit.rs": "a6f1bf0841d2324813bb87c3d7dfe51ecefa6cdca641ca3b3237f2754aaa4898",
+      "tests/production_capture_linux_tdd/http_status_rolling.rs": "616ad4314df3186e24113220b20d7d28aa4dc3938d05f60fb5bf2d62f149747a",
+      "tests/production_capture_linux_tdd/http_status_upload.rs": "399bc4678b7d11fc00545eeeec90cec82c03d4631175f3741258bb37d6c55c5e",
+      "src/live_capture/linux/tcp_observer.rs": "e3d5ce7f526b0e3339a3fbb24b607d747cc3f49f0cc084b16296b3567276f9ba",
+      "src/live_capture/linux/http2.rs": "d06f8308a384b42159bf67beb16b85684faf718f2bbf52f81b9cc47e173c5ca6",
+      "src/live_capture/linux/http_responses/timing/rolling/lifetime.rs": "51331eb4513235aee40ea1d31a33361590ac3b5258644a94847512d7176c4d9b"
+    }
+  },
+  "checks": {
+    "runs": {
+      "rolling": 2,
+      "timing": 1,
+      "sequence": 1,
+      "eof": 1
+    },
+    "summary_sha256": {
+      "rolling": "075ff4041c2a161cebf28986beb011e4fad35afac88182fe9d8e44c73571b2b2",
+      "timing": "73ab0bfe1d94e316b1ef388fd9950e8d733f5b8492f250ffd2c9abae2c779ddf",
+      "sequence": "a8f60d31c877d5f77e9279def06dd25b10065aeb44f53bf0265b1792536a945e",
+      "eof": "d275dd715de6e0c00edb2b6c8ea4a6e01e7b546e9dbc0e2265b148a707009ec0"
+    },
+    "normalization": "Both rolling summaries had identical digests. Replace the rolling stage product and add the rolling-lifetime case. Default timing, sequence and EOF only change product. Variable timing samples below omit socket cookies and ports."
+  },
+  "product": {
+    "cli_sha256": "20276fbc2e2fe19ddbe7986cc3c4fdac83f47d121b8cbc8c03e6036411d2cbfe",
+    "version": "gewyvern 2.8.3"
+  },
+  "added": {
+    "timing": {},
+    "sequence": {},
+    "eof": {},
+    "rolling": {
+      "/cases": {
+        "rolling-lifetime": {
+          "client_percentile_bounds_checked": [
+            50,
+            95,
+            99
+          ],
+          "client_replies": 112,
+          "exit": 0,
+          "first_transaction_index": 104,
+          "idle_samples": 111,
+          "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+          ],
+          "per_method": 16,
+          "retired_slowest": {
+            "index": 5,
+            "method": "DELETE",
+            "status": 503
+          }
+        }
+      }
+    }
+  },
+  "observations": {
+    "comparison": "The client holds the empty request header line. Each duration is bracketed by the hold and full write/read elapsed time. For each rank sort the bounds separately; the histogram's inclusive interval must overlap that rank bracket. The slowest header and total duration must be within the individual bounds for DELETE at socket index 5. The recent window begins at index 104.",
+    "runs": [
+      {
+        "completed_requests": 112,
+        "total": {
+          "p50_range_ns": [
+            3145728,
+            3670015
+          ],
+          "p95_range_ns": [
+            10485760,
+            12582911
+          ],
+          "p99_range_ns": [
+            33554432,
+            41943039
+          ],
+          "samples": 112,
+          "slowest": {
+            "duration_ns": 150275230,
+            "method": "DELETE",
+            "socket_transaction_index": 5,
+            "status": 503
+          }
+        },
+        "headers": {
+          "p50_range_ns": [
+            2621440,
+            3145727
+          ],
+          "p95_range_ns": [
+            10485760,
+            12582911
+          ],
+          "p99_range_ns": [
+            33554432,
+            41943039
+          ],
+          "samples": 112,
+          "slowest": {
+            "duration_ns": 150092829,
+            "method": "DELETE",
+            "socket_transaction_index": 5,
+            "status": 503
+          }
+        },
+        "methods": {
+          "DELETE": 16,
+          "GET": 16,
+          "HEAD": 16,
+          "OPTIONS": 16,
+          "PATCH": 16,
+          "POST": 16,
+          "PUT": 16
+        },
+        "client_bounds_ns": {
+          "p50": [
+            3075735,
+            3406394
+          ],
+          "p95": [
+            11792364,
+            12165983
+          ],
+          "p99": [
+            39548780,
+            40009523
+          ],
+          "slowest": [
+            150064015,
+            150525949
+          ]
+        }
+      },
+      {
+        "completed_requests": 112,
+        "total": {
+          "p50_range_ns": [
+            3145728,
+            3670015
+          ],
+          "p95_range_ns": [
+            10485760,
+            12582911
+          ],
+          "p99_range_ns": [
+            33554432,
+            41943039
+          ],
+          "samples": 112,
+          "slowest": {
+            "duration_ns": 150361737,
+            "method": "DELETE",
+            "socket_transaction_index": 5,
+            "status": 503
+          }
+        },
+        "headers": {
+          "p50_range_ns": [
+            2621440,
+            3145727
+          ],
+          "p95_range_ns": [
+            10485760,
+            12582911
+          ],
+          "p99_range_ns": [
+            33554432,
+            41943039
+          ],
+          "samples": 112,
+          "slowest": {
+            "duration_ns": 150189154,
+            "method": "DELETE",
+            "socket_transaction_index": 5,
+            "status": 503
+          }
+        },
+        "methods": {
+          "DELETE": 16,
+          "GET": 16,
+          "HEAD": 16,
+          "OPTIONS": 16,
+          "PATCH": 16,
+          "POST": 16,
+          "PUT": 16
+        },
+        "client_bounds_ns": {
+          "p50": [
+            3060989,
+            3405433
+          ],
+          "p95": [
+            11167048,
+            11566065
+          ],
+          "p99": [
+            39151508,
+            39485443
+          ],
+          "slowest": [
+            150157294,
+            150528929
+          ]
+        }
+      }
+    ]
+  }
+}

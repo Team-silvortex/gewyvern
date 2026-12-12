@@ -12,8 +12,18 @@ enum { CL=1, TE=2, TRAILERS=3, UNTIL_FIN=4 };
 _Static_assert(BODY==10 && CHUNK_SIZE==11 && SIZE_LF==12 && DATA_CR==13 && DATA_LF==14 &&
                EXT_START==15 && EXT_SEMICOLON==23, "HTTP body progress ABI");
 #define MAX_BODY (16U * 1024 * 1024)
+#define MAX_METADATA 8192U
 #ifndef HTTP_TIMING
 #define HTTP_CAP 32
+#endif
+#ifdef HTTP_ROLLING
+/* At most one observation per retired transaction per distribution.
+ * The retirement counter stops before a u32 bin can overflow. */
+struct http_distribution {
+    __u32 bins[128], index;
+    __u16 method, status;
+    __u64 maximum;
+};
 #endif
 struct http_flow {
     __u64 busy, raced;
@@ -24,10 +34,28 @@ struct http_flow {
     __u32 edges[HTTP_CAP], headers[HTTP_CAP], finals, rejected_meta;
     __u64 last_payload_ns;
     __u32 last_segment_len, repeated_request_segments;
+#ifdef HTTP_ROLLING
+    __u32 retired, boundary;
+    __u64 previous_end_ns;
+    /* Requests: total by method. Responses: phases, idle and total. */
+    struct http_distribution history[7];
+#endif
 #endif
 };
+#ifdef HTTP_ROLLING
+_Static_assert(sizeof(struct http_distribution)==528 && sizeof(struct http_flow)==4104 &&
+               HTTP_CAP==8, "rolling HTTP map ABI");
+#define STREAM_REPLY_COUNT(r) ((r)->retired + (r)->count)
+#define HTTP_SLOT(r,i) (((r)->retired+(i)) & (HTTP_CAP-1))
+#define HTTP_BASE(q) ((q)->retired ? (q)->boundary : (q)->origin)
+#else
+#define HTTP_SLOT(r,i) (i)
+#define HTTP_BASE(q) ((q)->origin)
 #ifdef HTTP_TIMING
 _Static_assert(sizeof(struct http_flow)==392, "HTTP timing map ABI");
+#endif
+#endif
+#ifdef HTTP_TIMING
 /* Only the same local TCP sender can qualify. Its previous segment must
  * end exactly one request and still be fully outstanding. Never infer
  * equality of payload contents or re-parse a repeated sequence range. */
@@ -40,8 +68,11 @@ static __always_inline int http_request_repeat(struct __sk_buff *ctx, struct htt
     }
     __u32 n = r->count;
     if (!plain || len != r->last_segment_len || seq + len != r->next ||
-        !n || n > HTTP_CAP || r->edges[n-1] != r->next) return 0;
-    if (n > 1 && r->next - r->edges[n-2] < len) return 0;
+        !n || n > HTTP_CAP || r->edges[HTTP_SLOT(r,n-1)] != r->next) return 0;
+    if (n > 1 && r->next - r->edges[HTTP_SLOT(r,n-2)] < len) return 0;
+#ifdef HTTP_ROLLING
+    if (n==1 && r->retired && r->next-r->boundary < len) return 0;
+#endif
     struct bpf_sock *sk = ctx->sk;
     if (!sk) return 0;
     struct bpf_tcp_sock *tcp = bpf_tcp_sock(sk);
@@ -59,11 +90,39 @@ static __always_inline int http_request_repeat(struct __sk_buff *ctx, struct htt
 static __always_inline void http_fin(struct http_flow *r) {
     __u32 slot=r->count;
     if (slot<HTTP_CAP && r->framing==UNTIL_FIN)
-        r->end_ns[slot]=bpf_ktime_get_ns();
+        r->end_ns[HTTP_SLOT(r,slot)]=bpf_ktime_get_ns();
 }
 #define STREAM_ACCEPTED_FIN(r) http_fin(r)
-struct cursor { struct __sk_buff *skb; struct http_flow *r; __u32 at,end,outbound,segment_start,ack; };
+struct http_window {
+    __u32 base;
+    __u8 bytes[32];
+    __u32 extra_steps; /* Metadata consumed beyond one byte per callback. */
+};
+
+/* Global linkage lets the kernel verify the variable-length load once,
+ * independently of framing and rolling history. No map holds these bytes. */
+__noinline int http_refill(struct __sk_buff *skb, struct http_window *w,
+                           __u32 at, __u32 end) {
+    if (!w || at>=end) return 1;
+    __u32 n=end-at;
+    /* Keep the nonzero check on the helper argument, not end != at. */
+    barrier_var(n);
+    if (n>sizeof(w->bytes)) n=sizeof(w->bytes);
+    if (!n || bpf_skb_load_bytes(skb,at,w->bytes,n)) return 1;
+    w->base=at;
+    return 0;
+}
+
+struct cursor {
+    struct __sk_buff *skb;
+    struct http_flow *r;
+    __u32 at,end,outbound,segment_start,ack;
+    struct http_window window;
+};
 static __always_inline __u32 acknowledged_method(struct cursor *c);
+#ifdef HTTP_ROLLING
+static __noinline int release_transaction(struct cursor *c);
+#endif
 #else
 _Static_assert(sizeof(struct http_flow)==208, "HTTP response map ABI");
 struct cursor { struct __sk_buff *skb; struct http_flow *r; __u32 at, end; };
@@ -79,12 +138,88 @@ static __always_inline int field_char(__u8 ch) {
     return 0;
 }
 
+static __always_inline int text_char(__u8 ch) {
+    return ch=='\t' || (ch>=32 && ch!=127);
+}
+
+#ifdef HTTP_TIMING
+static __always_inline int target_char(__u8 ch) {
+    return ch>=33 && ch<=126 && ch!='#';
+}
+
+/* The first byte has already established the state. Consume only bytes
+ * that leave it unchanged, within the current read and both budgets.
+ * Leave delimiters and errors for the ordinary one-byte transitions. */
+__noinline int http_span(struct http_window *w, struct http_flow *r,
+                         __u32 at, __u32 end, __u32 steps) {
+    if (!w || !r || at>=end || steps>=STREAM_STEP_LIMIT ||
+        r->metadata_bytes>=MAX_METADATA) return 0;
+    __u32 offset=at-w->base;
+    if (offset>=sizeof(w->bytes)) return 0;
+    __u32 limit=end-at;
+    if (limit>STREAM_STEP_LIMIT-steps) limit=STREAM_STEP_LIMIT-steps;
+    if (limit>MAX_METADATA-r->metadata_bytes) limit=MAX_METADATA-r->metadata_bytes;
+    __u32 state=r->state, n=0;
+    for (; n<sizeof(w->bytes); n++) {
+        if (n>=limit) break;
+        /* Keep the checked index intact across the BPF pointer addition. */
+        __u32 i=offset+n;
+        barrier_var(i);
+        if (i>=sizeof(w->bytes)) break;
+        __u8 ch=w->bytes[i];
+        if (state==TEXT) {
+            if (!text_char(ch)) break;
+        } else if (state==TARGET) {
+            if (!target_char(ch)) break;
+        } else if (state==NAME) {
+            if (!field_char(ch)) break;
+        } else {
+            /* Only entered after the initial H. The next delimiter
+             * differs between a request version and a status line. */
+            if (n>=7 || ch!="TTP/1.1"[n]) break;
+        }
+    }
+    w->extra_steps+=n;
+    r->metadata_bytes+=n;
+    if (state!=TEXT) r->pos+=n;
+    return n;
+}
+#endif
+
+#ifdef HTTP_TIMING
+/* Keep the cache branches out of the main state machine to limit
+ * verifier work. Body steps can jump over a stack-only window; a short
+ * final read is safe because step() always checks at < end. */
+static __noinline int read_byte(struct cursor *c, __u8 *ch) {
+    __u32 offset=c->at-c->window.base;
+    if (!c->window.base || offset>=sizeof(c->window.bytes)) {
+        if (http_refill(c->skb,&c->window,c->at,c->end)) return 1;
+        offset=0;
+    }
+    *ch=c->window.bytes[offset];
+    return 0;
+}
+#else
+static __always_inline int read_byte(struct cursor *c, __u8 *ch) {
+    return bpf_skb_load_bytes(c->skb,c->at,ch,1);
+}
+#endif
+
 static long step(__u32 index, void *data) {
     struct cursor *c=data;
     struct http_flow *r=c->r;
     if (c->at>=c->end || r->fault) return 1;
-    __u32 slot=r->count;
-    if (slot>=HTTP_CAP) goto limit;
+#ifdef HTTP_TIMING
+    /* The stream wrapper reports BUDGET if payload remains. Check before
+     * retiring a transaction, just as if bpf_loop had run out of steps. */
+    __u32 used=index+c->window.extra_steps;
+    if (used>=STREAM_STEP_LIMIT) return 1;
+#endif
+#ifdef HTTP_ROLLING
+    if (r->count==HTTP_CAP && !release_transaction(c)) goto limit;
+#endif
+    if (r->count>=HTTP_CAP) goto limit;
+    __u32 slot=HTTP_SLOT(r,r->count);
 #ifdef HTTP_TIMING
     __u32 request=c->outbound;
 #else
@@ -108,9 +243,9 @@ static long step(__u32 index, void *data) {
         return 0;
     }
     /* Include chunk lines, separators, and trailers in the per-response budget. */
-    if (++r->metadata_bytes>8192) goto limit;
+    if (++r->metadata_bytes>MAX_METADATA) goto limit;
     __u8 ch;
-    if (bpf_skb_load_bytes(c->skb,c->at,&ch,1)) { r->fault=READ_FAILURE; return 1; }
+    if (read_byte(c,&ch)) { r->fault=READ_FAILURE; return 1; }
     c->at++;
     __u32 space=ch==' ' || ch=='\t';
     switch (r->state) {
@@ -132,6 +267,9 @@ static long step(__u32 index, void *data) {
 #endif
         if (p<9) {
             if (ch!="HTTP/1.1 "[p]) goto malformed;
+#ifdef HTTP_TIMING
+            if (!p) goto span;
+#endif
         } else if (p<12) {
             if (ch<'0' || ch>'9' || (p==9 && (ch<'1' || ch>'5'))) goto malformed;
             r->status=r->status*10+ch-'0';
@@ -147,8 +285,8 @@ static long step(__u32 index, void *data) {
         if (!r->pos && r->status==OPTIONS && ch=='*') { r->state=STAR_END; break; }
         if (!r->pos && ch!='/') goto unsupported;
         if (ch==' ') { r->state=VERSION; r->pos=0; }
-        else if (ch<33 || ch>126 || ch=='#') goto malformed;
-        else r->pos++;
+        else if (!target_char(ch)) goto malformed;
+        else { r->pos++; goto span; }
         break;
     case STAR_END:
         if (ch!=' ') goto unsupported;
@@ -157,13 +295,17 @@ static long step(__u32 index, void *data) {
     case VERSION: {
         __u32 p=r->pos++;
         if (p>=9 || ch!="HTTP/1.1\r"[p]) goto malformed;
+        if (!p) goto span;
         if (p==8) r->state=LINE_LF;
         break;
     }
 #endif
     case TEXT:
         if (ch=='\r') r->state=LINE_LF;
-        else if ((ch<32 && ch!='\t') || ch==127) goto malformed;
+        else if (!text_char(ch)) goto malformed;
+#ifdef HTTP_TIMING
+        else goto span;
+#endif
         break;
     case LINE_LF:
         if (ch!='\n') goto malformed;
@@ -193,6 +335,9 @@ static long step(__u32 index, void *data) {
         if (p>=14 || (ch|32)!="content-length"[p]) r->candidates&=~CL;
         if (p>=17 || (ch|32)!="transfer-encoding"[p]) r->candidates&=~TE;
         r->pos=p+1;
+#ifdef HTTP_TIMING
+        if (!r->candidates) goto span;
+#endif
         break;
     }
     case CODING: {
@@ -326,9 +471,15 @@ after_extension:
     default: goto malformed;
     }
     return 0;
+#ifdef HTTP_TIMING
+span:
+    c->at+=http_span(&c->window,r,c->at,c->end,used+1);
+    return 0;
+#endif
 complete: {
-    __u32 i=r->count;
-    if (i>=HTTP_CAP) goto limit;
+    __u32 count=r->count;
+    if (count>=HTTP_CAP) goto limit;
+    __u32 i=HTTP_SLOT(r,count);
 #ifdef HTTP_TIMING
     /* A bodyless frame ends at the header boundary, not a second clock read. */
     r->end_ns[i]=(r->state==FINAL_LF && r->framing!=TRAILERS) ?
@@ -338,7 +489,7 @@ complete: {
     } else if (r->status>=200) r->finals++;
 #endif
     r->statuses[i]=r->status;
-    r->count=i+1;
+    r->count=count+1;
     r->state=STATUS;
     r->pos=r->status=r->framing=r->left=r->metadata_bytes=r->decoded=0;
     return 0;

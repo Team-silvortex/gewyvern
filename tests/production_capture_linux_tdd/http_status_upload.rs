@@ -82,6 +82,7 @@ pub(super) fn expected(name: &str) -> Option<Value> {
         })
     };
     Some(match name {
+        "rolling-upload" => fixed("POST", &[100], 2, 2),
         "incomplete-upload" => fixed("POST", &[], 2, 2),
         "upload-proxy" | "reuse-upload" => fixed("POST", &[], 8192, 8192),
         "upload-reject" => fixed("PUT", &[100], 5, 4),

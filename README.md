@@ -123,6 +123,7 @@ session data.
   Rust Leserpent/Leselang control plane shipped as one protocolized system
 - protocol analysis: TCP and UDP from supplied facts; live UDP capture plus
   [HTTP/1.1 first status](docs/live-http-status.md),
+  [rolling request timing](docs/live-http-status.md#rolling-window),
   [Redis RESP2 reply framing](docs/live-redis-resp.md),
   [PostgreSQL backend events](docs/live-postgres.md),
   [Memcached binary replies](docs/live-memcached.md),
@@ -175,7 +176,7 @@ is [project/product/open-source-core.json](project/product/open-source-core.json
 `gewyvern` is no longer just a convergence story. The current line is:
 
 - historical validation baseline: `v0.10.0`
-- current release line: `v2.8.x`, with `v2.8.3` as the current shared release
+- current release line: `v2.8.x`, with `v2.8.4` as the current shared release
 - completed seal: the ten-slot `v1.20.0` through `v1.20.9` stabilization window
 - current focus: make Linux capture loss and shutdown visible and preserve
   committed history across interruptions. See the [field results](docs/field-findings.md)

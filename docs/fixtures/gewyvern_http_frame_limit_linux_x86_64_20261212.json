@@ -1,0 +1,234 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-12",
+  "source_base_commit": "903764d1ee22dc758ba0e9103d89323235d97cb6",
+  "scope": "Post-2.8.3 workspace CLI, Linux 7.0.0-48-generic x86_64, isolated IPv4 loopback, Caddy 2.6.2. Not a package qualification.",
+  "harness": {
+    "profile": "lean",
+    "rust": "1.95.0",
+    "sha256": "a70034ce3ce9c383b8600b49f50b9719c34eb31e98c8db53adba2fb68ee31400",
+    "workspace_changes_from_base_sha256": {
+      "src/main/http_status_cli.rs": "ab42525366ad9c41581000312809d2d021075eb23450a3a7a2ad2cb35fd48e11",
+      "src/main/http_timing_summary.rs": "3e5b7e54e50c468d628fbd862bdd5aaf28bd68cd5b304d02fb8e2dc19d0cb946",
+      "tests/production_capture_linux_tdd/http_status_coverage.rs": "aed2ed8fb216f5a667b86e6984bd68e61e78e8713c8f8682301cfe1cf413e9e1",
+      "tests/production_capture_linux_tdd/http_status_aggregate.rs": "cea0838941fdb564a0eabb2133780336f525510f0e65ca2d0261f155c48bb0f8",
+      "tests/production_capture_linux_tdd/http_status_packages.rs": "286d29b2cdf26c0204183b5729be9fee6000d2d38f2a374f331f226701dd94fb",
+      "src/live_capture/linux/http_responses/timing.rs": "732c2334221c83605dd24ab7a43c694152b55b6add2b73f00447edf8738853a3",
+      "tests/production_capture_linux_tdd/http_status_timing.rs": "eff9290ba1386380d6290e233724c8760888ddce0327e0f6f2b5c5065e3a3ae6",
+      "tests/production_capture_linux_tdd/http_status_frame_limit.rs": "a6f1bf0841d2324813bb87c3d7dfe51ecefa6cdca641ca3b3237f2754aaa4898"
+    }
+  },
+  "checks": {
+    "runs": {
+      "timing": 2,
+      "coverage": 2,
+      "sequence": 1,
+      "eof": 1
+    },
+    "summary_sha256": {
+      "timing": "d60b65a3e1e7468300b1850d167d923b365f4068c14c15e1a3162780259c2914",
+      "coverage": "d6e40c6ed646d58b5d18aec14fbe167a42ea6c1107cab4e617beda6ff077ded4",
+      "sequence": "52cd785e79b325189e9c44320e202a1948221a91237b794bd62dc246e3c72664",
+      "eof": "53b33d5b9f9cbc105f8e4583a75243a48eb41f98ed3be55785a8e24a073c58af"
+    },
+    "normalization": "Both timing runs and both socket capacity runs had identical respective digests. Replace the prior coverage stage product and apply the additions below. Client socket cookies and ports are checked locally, not exported in this proof."
+  },
+  "product": {
+    "cli_sha256": "f4cab980db6c7959c9637f32f7c4dc80b6bdb5dbeeef9735b26990492bdc8be0",
+    "version": "gewyvern 2.8.3"
+  },
+  "added": {
+    "timing": {
+      "/cases/timing-errors/cases/request-limit": {
+        "frame_limit": {
+          "per_direction": 8,
+          "request": true,
+          "response": true
+        }
+      },
+      "/cases/timing-errors/cases/interim-limit": {
+        "frame_limit": {
+          "per_direction": 8,
+          "request": false,
+          "response": true
+        }
+      },
+      "/cases": {
+        "frame-limit-10": {
+          "cases": {
+            "fresh": {
+              "client_statuses": [
+                504
+              ],
+              "last_status_slot": 0,
+              "outcome": "framed",
+              "timed_statuses": [
+                504
+              ]
+            },
+            "reuse": {
+              "client_statuses": [
+                200,
+                404,
+                200,
+                404,
+                200,
+                404,
+                200,
+                503,
+                408,
+                413
+              ],
+              "frame_limit": {
+                "per_direction": 8,
+                "request": true,
+                "response": true
+              },
+              "last_status_slot": 7,
+              "outcome": "limit_reached",
+              "timed_statuses": [
+                200,
+                404,
+                200,
+                404,
+                200,
+                404,
+                200,
+                503
+              ]
+            }
+          },
+          "completed_requests": 9,
+          "coverage": {
+            "by_outcome": {
+              "framed": 1,
+              "limit_reached": 1
+            },
+            "connections_with_samples": 2,
+            "connections_without_samples": 0,
+            "incomplete": true,
+            "nonzero_counters": {},
+            "reported_connections": 2
+          },
+          "exit": 3,
+          "pending_requests": 0
+        },
+        "frame-limit-8": {
+          "cases": {
+            "fresh": {
+              "client_statuses": [
+                504
+              ],
+              "last_status_slot": 0,
+              "outcome": "framed",
+              "timed_statuses": [
+                504
+              ]
+            },
+            "reuse": {
+              "client_statuses": [
+                200,
+                404,
+                200,
+                404,
+                200,
+                404,
+                200,
+                503
+              ],
+              "last_status_slot": 7,
+              "outcome": "framed",
+              "timed_statuses": [
+                200,
+                404,
+                200,
+                404,
+                200,
+                404,
+                200,
+                503
+              ]
+            }
+          },
+          "completed_requests": 9,
+          "coverage": {
+            "by_outcome": {
+              "framed": 2
+            },
+            "connections_with_samples": 2,
+            "connections_without_samples": 0,
+            "incomplete": false,
+            "nonzero_counters": {},
+            "reported_connections": 2
+          },
+          "exit": 0,
+          "pending_requests": 0
+        },
+        "frame-limit-9": {
+          "cases": {
+            "fresh": {
+              "client_statuses": [
+                504
+              ],
+              "last_status_slot": 0,
+              "outcome": "framed",
+              "timed_statuses": [
+                504
+              ]
+            },
+            "reuse": {
+              "client_statuses": [
+                200,
+                404,
+                200,
+                404,
+                200,
+                404,
+                200,
+                503,
+                408
+              ],
+              "frame_limit": {
+                "per_direction": 8,
+                "request": true,
+                "response": true
+              },
+              "last_status_slot": 7,
+              "outcome": "limit_reached",
+              "timed_statuses": [
+                200,
+                404,
+                200,
+                404,
+                200,
+                404,
+                200,
+                503
+              ]
+            }
+          },
+          "completed_requests": 9,
+          "coverage": {
+            "by_outcome": {
+              "framed": 1,
+              "limit_reached": 1
+            },
+            "connections_with_samples": 2,
+            "connections_without_samples": 0,
+            "incomplete": true,
+            "nonzero_counters": {},
+            "reported_connections": 2
+          },
+          "exit": 3,
+          "pending_requests": 0
+        }
+      }
+    },
+    "sequence": {},
+    "eof": {}
+  },
+  "observations": {
+    "comparison": "One reused Caddy connection with 8, 9 or 10 serial POSTs followed by a fresh connection in the same capture. The retained 503 and the fresh 504 each occur once. Their slowest locators must refer to the original socket and slot. The client, not the collector, establishes how many additional requests were sent.",
+    "controls": "A separate controlled peer answers nine pipelined requests or sends eight interim 103s before a final 204. Only the response direction overflows in the interim case."
+  }
+}

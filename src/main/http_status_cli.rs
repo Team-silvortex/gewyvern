@@ -5,7 +5,7 @@ use std::path::PathBuf;
 #[path = "http_timing_summary.rs"]
 mod timing_summary;
 
-pub(super) const HELP: &str = "gewyvern capture-http-status --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--response-sequence | --request-timing] [--json]\n  Linux IPv4 loopback only. JSON: first HTTP/1.1 response status per new connection, never headers or body. --response-sequence reports up to 32 framed statuses per socket (no HEAD). --request-timing observes both directions for GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS (path or OPTIONS *), pairing interim and final statuses in order; final TTFB starts at request completion. Reports request and response header/body durations in ns; reuse_idle_ns is null for first or overlapping requests. timing_summary: nearest-rank P50/P95/P99 and slowest request per phase and total (completed only; total excludes idle). Global and by_method summaries include by_status (503) and by_status_class (5xx). Each group's phase_attribution separates observed durations from a >50% time-share inference for the slowest request and totals >= P95; not a root cause. For open sockets, open_state reports phases and optional quiet_ns since the last HTTP payload in either direction, not a timeout. Incomplete uploads report upload_progress separately from completed requests. Optional pending_signal describes observed close/reset, an open wait or early error headers, not an inferred application timeout. 8 frames per direction including interim responses, no URLs. Both detailed modes can report body_progress for incomplete response bodies; chunk_remaining_bytes applies only to the current chunk. Content-Length, chunked, bodyless or close-delimited (server FIN required); no CONNECT, upgrades or stacked transfer codings. 64 connections maximum; exit 3 means incomplete.";
+pub(super) const HELP: &str = "gewyvern capture-http-status --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--response-sequence | --request-timing [--rolling]] [--json]\n  Linux IPv4 loopback only. JSON: first HTTP/1.1 response status per new connection, never headers or body. --response-sequence reports up to 32 framed statuses per socket (no HEAD). --request-timing observes both directions for GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS (path or OPTIONS *), pairing interim and final statuses in order; final TTFB starts at request completion. Reports request and response header/body durations in ns; reuse_idle_ns is null for first or overlapping requests. timing_summary: nearest-rank P50/P95/P99 and slowest request per phase and total (completed only; total excludes idle). Global and by_method summaries include by_status (503) and by_status_class (5xx). Each group's phase_attribution separates observed durations from a >50% time-share inference for the slowest request and totals >= P95; not a root cause. For open sockets, open_state reports phases and optional quiet_ns since the last HTTP payload in either direction, not a timeout. Incomplete uploads report upload_progress separately from completed requests. Optional pending_signal describes observed close/reset, an open wait or early error headers, not an inferred application timeout. 8 frames per direction including interim responses, no URLs. Optional --rolling retires oldest completed pairs only; timing_summary percentiles cover retained samples. lifetime_summary covers observed completions, with inclusive P50/P95/P99 ranges and exact slowest times per phase and total, plus totals by method. socket_transaction_index is absolute on this socket. first_transaction_index is the socket offset of transactions[0]. Both detailed modes can report body_progress for incomplete response bodies; chunk_remaining_bytes applies only to the current chunk. Content-Length, chunked, bodyless or close-delimited (server FIN required); no CONNECT, upgrades or stacked transfer codings. 64 connections maximum; exit 3 means incomplete.";
 
 pub(super) const REDIS_HELP: &str = "gewyvern capture-redis-resp --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--request-timing] [--json]\n  Linux IPv4 loopback only. JSON: ordered RESP2 reply types, lengths and array error counts, no keys or values; no commands by default. Optional --request-timing reports allowlisted command classes and elapsed time only for isolated serial requests (8/socket); otherwise timing is unavailable. 64 connections, 32 replies each, up to two array levels; exit 3 means incomplete.";
 #[derive(Clone, Copy)]
@@ -51,6 +51,7 @@ enum Detail {
     Server,
     ResponseSequence,
     RequestTiming,
+    RollingTiming,
     Resets,
     PushSettings,
     StreamFlow,
@@ -83,6 +84,7 @@ fn options(mode: Mode, args: &[String]) -> Result<(PathBuf, u16, u32, Detail), M
     let mut push_settings = false;
     let mut stream_flow = false;
     let mut request_timing = false;
+    let mut rolling = false;
     let mut response_sequence = false;
     while let Some(arg) = iter.next() {
         match arg.as_str() {
@@ -106,6 +108,7 @@ fn options(mode: Mode, args: &[String]) -> Result<(PathBuf, u16, u32, Detail), M
                 )
             }
             "--json" if !json => json = true,
+            "--rolling" if matches!(mode, Mode::Http) && !rolling => rolling = true,
             "--response-sequence"
                 if matches!(mode, Mode::Http) && !response_sequence && !request_timing =>
             {
@@ -130,12 +133,17 @@ fn options(mode: Mode, args: &[String]) -> Result<(PathBuf, u16, u32, Detail), M
             _ => return Err(invalid()),
         }
     }
+    if rolling && !request_timing {
+        return Err(invalid());
+    }
     Ok((
         scope.filter(|v| v.is_absolute()).ok_or_else(invalid)?,
         port.ok_or_else(invalid)?,
         seconds.ok_or_else(invalid)?,
         if response_sequence {
             Detail::ResponseSequence
+        } else if rolling {
+            Detail::RollingTiming
         } else if request_timing {
             Detail::RequestTiming
         } else if stream_flow {
@@ -240,17 +248,17 @@ pub(super) fn run(mode: Mode, args: &[String]) -> Result<i32, MachineError> {
                     &stop,
                     || eprintln!("capture-memcached: ready"),
                 ),
-                Mode::Http if opts.3 == Detail::RequestTiming => {
-                    gewyvern::live_capture::observe_http_request_timing(
-                        &opts.0,
-                        opts.1,
-                        opts.2,
-                        &stop,
-                        || eprintln!("capture-http-status: ready"),
-                    )
+                Mode::Http if matches!(opts.3, Detail::RequestTiming | Detail::RollingTiming) => {
+                    let observe = if opts.3 == Detail::RollingTiming {
+                        gewyvern::live_capture::observe_http_rolling_timing
+                    } else {
+                        gewyvern::live_capture::observe_http_request_timing
+                    };
+                    observe(&opts.0, opts.1, opts.2, &stop, || {
+                        eprintln!("capture-http-status: ready")
+                    })
                     .map(|(mut report, incomplete)| {
-                        report["timing_summary"] =
-                            timing_summary::summarize(&report["connections"]);
+                        report["timing_summary"] = timing_summary::summarize(&report);
                         (report, incomplete)
                     })
                 }
@@ -389,6 +397,26 @@ mod tests {
             assert!(parse(&bad).is_err());
         }
     }
+    #[test]
+    fn rolling_requires_explicit_http_timing_in_either_order() {
+        let mut args: Vec<_> =
+            "--capture-cgroup /test --capture-seconds 1 --capture-tcp-port 8080 --rolling"
+                .split_whitespace()
+                .map(str::to_owned)
+                .collect();
+        assert!(options(Mode::Http, &args).is_err());
+        args.push("--response-sequence".into());
+        assert!(options(Mode::Http, &args).is_err());
+        args.pop();
+        args.push("--request-timing".into());
+        assert_eq!(options(Mode::Http, &args).unwrap().3, Detail::RollingTiming);
+        assert!(options(Mode::Redis, &args).is_err());
+        args.swap(6, 7);
+        assert_eq!(options(Mode::Http, &args).unwrap().3, Detail::RollingTiming);
+        args.push("--rolling".into());
+        assert!(options(Mode::Http, &args).is_err());
+    }
+
     #[test]
     fn request_timing_is_explicit_and_only_for_redis_or_http11() {
         let mut args: Vec<_> = "--capture-cgroup /test --capture-seconds 1 --capture-tcp-port 6379"

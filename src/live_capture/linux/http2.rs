@@ -375,10 +375,10 @@ fn observe_duplex(
     let extra = tcp_observer::ClientEgress {
         program: c"h2_resets_out",
         rows: c"client_flows",
-        render_pair: match mode {
-            Detail::Basic => |k, s, c, _| pair(k, s, c),
-            Detail::PushSettings => |k, s, c, _| pair_settings(k, s, c),
-            Detail::StreamFlow => |k, s, c, _| pair_flow(k, s, c),
+        render_pair: |k, s, c, _| match mode {
+            Detail::Basic => pair(k, s, c),
+            Detail::PushSettings => pair_settings(k, s, c),
+            Detail::StreamFlow => pair_flow(k, s, c),
         },
     };
     // SAFETY: flows and client_flows are identical u64 -> h2_flow maps.

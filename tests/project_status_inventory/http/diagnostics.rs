@@ -1,4 +1,7 @@
-use super::{AGGREGATE, ATTRIBUTION, CONTINUITY, GROUPS, report_hash};
+use super::{
+    AGGREGATE, ATTRIBUTION, CONTINUITY, COVERAGE, FRAME_LIMIT, GROUPS, LIFETIME, READ_WINDOW,
+    ROLLING, SPANS, report_hash,
+};
 use serde_json::{Value, json};
 
 fn check_metric_bounds(field: &str, metric: &Value) {
@@ -17,6 +20,226 @@ fn check_metric_bounds(field: &str, metric: &Value) {
         assert!(previous <= ns && (min..=max).contains(&ns), "{field}/{key}");
         previous = ns;
     }
+}
+
+#[test]
+fn lifetime_histograms_locate_retired_maxima_and_overlap_independent_client_bounds() {
+    let proof = LIFETIME.get();
+    let mut report = ROLLING.get()["observations"]["report"].clone();
+    let mixed = &proof["added"]["rolling"]["/cases"]["rolling-lifetime"];
+    report["cases"]["rolling-lifetime"] = mixed.clone();
+    for build in [proof, READ_WINDOW.get(), SPANS.get()] {
+        report["product"] = build["product"].clone();
+        assert_eq!(
+            report_hash(report.clone()),
+            build["checks"]["summary_sha256"]["rolling"]
+        );
+    }
+    assert_eq!(mixed["client_replies"], 112);
+    assert_eq!(mixed["first_transaction_index"], 104);
+    assert_eq!(mixed["idle_samples"], 111);
+    assert_eq!(mixed["exit"], 0);
+    let runs = proof["observations"]["runs"].as_array().unwrap();
+    assert_eq!(runs.len(), 2);
+    for run in runs {
+        assert_eq!(run["completed_requests"], 112);
+        assert_eq!(run["methods"].as_object().unwrap().len(), 7);
+        for method in ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] {
+            assert_eq!(run["methods"][method], 16);
+        }
+        let bounds = &run["client_bounds_ns"];
+        for metric in ["headers", "total"] {
+            let dist = &run[metric];
+            assert_eq!(dist["samples"], 112);
+            let slow = &dist["slowest"];
+            assert!(slow.get("socket_cookie").is_none());
+            assert_eq!(slow["socket_transaction_index"], 5);
+            assert_eq!(slow["method"], "DELETE");
+            assert_eq!(slow["status"], 503);
+            let maximum = slow["duration_ns"].as_u64().unwrap();
+            let interval = |v: &Value| (v[0].as_u64().unwrap(), v[1].as_u64().unwrap());
+            let (lo, hi) = interval(&bounds["slowest"]);
+            assert!((lo..=hi).contains(&maximum));
+            for p in ["p50", "p95", "p99"] {
+                let (a, b) = interval(&dist[format!("{p}_range_ns")]);
+                let (low, high) = interval(&bounds[p]);
+                assert!(
+                    a <= b && b <= maximum && low <= high && low <= b && a <= high,
+                    "{metric}/{p}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn rolling_retains_a_suffix_but_does_not_evict_unanswered_requests() {
+    let proof = ROLLING.get();
+    let report = &proof["observations"]["report"];
+    assert_eq!(report["product"], proof["product"]);
+    assert_eq!(
+        report_hash(report.clone()),
+        proof["checks"]["summary_sha256"]["rolling"]
+    );
+    let caddy = &report["cases"]["rolling-caddy"];
+    assert_eq!(caddy["exit"], 0);
+    assert_eq!(caddy["timed_samples"], 33);
+    assert_eq!(caddy["idle_samples"], 31);
+    assert_eq!(
+        caddy["window"],
+        json!({"sample_scope":"retained_transactions",
+        "retired_completed_requests":252, "observed_completed_requests":285})
+    );
+    let pattern = [200, 404, 503, 200, 408, 413, 404];
+    for (name, count) in [
+        ("exact", 8),
+        ("one-over", 9),
+        ("two-over", 10),
+        ("many-wraps", 257),
+    ] {
+        let row = &caddy["cases"][name];
+        assert_eq!(row["client_replies"], count);
+        assert_eq!(row["first_transaction_index"], count - 8);
+        assert_eq!(
+            row["statuses"],
+            json!(
+                (count - 8..count)
+                    .map(|i| pattern[i % pattern.len()])
+                    .collect::<Vec<_>>()
+            )
+        );
+    }
+    assert_eq!(caddy["cases"]["fresh"]["statuses"], json!([504]));
+
+    let wire = &report["cases"]["timing-rolling"];
+    assert_eq!(wire["exit"], 3);
+    assert_eq!(wire["zero_counters"], true);
+    let cases = &wire["cases"];
+    assert_eq!(cases["interim-pipeline"]["first_transaction_index"], 4);
+    assert_eq!(
+        cases["interim-pipeline"]["transactions"][3],
+        json!(["HEAD", [103], 200])
+    );
+    assert_eq!(cases["rolling-eof"]["outcome"], "close_delimited");
+    assert_eq!(
+        cases["rolling-upload"]["upload_progress"],
+        json!({"framing":"content_length",
+        "interim_statuses":[100],"method":"POST","observed_bytes":2,"phase":"data","remaining_bytes":2})
+    );
+    for name in ["request-limit", "interim-limit"] {
+        assert_eq!(cases[name]["first_transaction_index"], 0);
+        assert_eq!(cases[name]["outcome"], "limit_reached");
+        assert_eq!(
+            cases[name]["frame_limit"],
+            json!({"per_direction":8,"request":name=="request-limit","response":true})
+        );
+    }
+    assert_eq!(
+        cases["interim-limit"]["transactions"],
+        json!([["GET", vec![103; 8], null]])
+    );
+}
+
+#[test]
+fn socket_frame_limit_keeps_the_verified_prefix_and_a_fresh_socket() {
+    let proof = FRAME_LIMIT.get();
+    let mut capacity = COVERAGE.get()["observations"]["report"].clone();
+    capacity["product"] = proof["product"].clone();
+    assert_eq!(
+        report_hash(capacity),
+        proof["checks"]["summary_sha256"]["coverage"]
+    );
+    let added = &proof["added"]["timing"];
+    let both = json!({"per_direction":8,"request":true,"response":true});
+    assert_eq!(
+        added["/cases/timing-errors/cases/request-limit"]["frame_limit"],
+        both
+    );
+    assert_eq!(
+        added["/cases/timing-errors/cases/interim-limit"]["frame_limit"],
+        json!({"per_direction":8,"request":false,"response":true})
+    );
+
+    let statuses = [200, 404, 200, 404, 200, 404, 200, 503, 408, 413];
+    for count in 8..=10 {
+        let run = &added["/cases"][format!("frame-limit-{count}")];
+        let reuse = &run["cases"]["reuse"];
+        let fresh = &run["cases"]["fresh"];
+        assert_eq!(reuse["client_statuses"], json!(&statuses[..count]));
+        assert_eq!(reuse["timed_statuses"], json!(&statuses[..8]));
+        assert_eq!(reuse["last_status_slot"], 7);
+        if count == 8 {
+            assert_eq!(reuse["outcome"], "framed");
+            assert!(reuse.get("frame_limit").is_none());
+        } else {
+            assert_eq!(reuse["outcome"], "limit_reached");
+            assert_eq!(reuse["frame_limit"], both);
+        }
+        assert_eq!(fresh["client_statuses"], json!([504]));
+        assert_eq!(fresh["timed_statuses"], json!([504]));
+        assert_eq!(fresh["last_status_slot"], 0);
+        assert_eq!(fresh["outcome"], "framed");
+        assert_eq!(run["completed_requests"], 9);
+        assert_eq!(run["pending_requests"], 0);
+        assert_eq!(run["exit"], if count == 8 { 0 } else { 3 });
+        assert_eq!(run["coverage"]["incomplete"], count > 8);
+        assert_eq!(run["coverage"]["nonzero_counters"], json!({}));
+        assert_eq!(run["coverage"]["connections_with_samples"], 2);
+    }
+}
+
+#[test]
+fn coverage_separates_missing_connections_from_early_responses_and_pending_requests() {
+    let proof = COVERAGE.get();
+    let mut report = proof["observations"]["report"].clone();
+    report["product"] = proof["product"].clone();
+    assert_eq!(
+        report_hash(report.clone()),
+        proof["checks"]["summary_sha256"]["coverage"]
+    );
+    let cases = &report["cases"];
+    for (mode, sockets, replies, samples, exit) in [
+        ("full", 64, 65, 65, 0),
+        ("over", 65, 68, 65, 3),
+        ("fresh", 2, 5, 5, 0),
+    ] {
+        let run = &cases[format!("timing-coverage-{mode}")];
+        assert_eq!(run["client_connections"], sockets);
+        assert_eq!(run["client_completions"], replies);
+        assert_eq!(run["completed_requests"], samples);
+        assert_eq!(run["pending_requests"], 0);
+        assert_eq!(run["exit"], exit);
+        let coverage = &run["coverage"];
+        assert_eq!(coverage["incomplete"], mode == "over");
+        assert_eq!(coverage["reported_connections"], sockets.min(64));
+        assert_eq!(coverage["connections_with_samples"], sockets.min(64));
+        assert_eq!(coverage["connections_without_samples"], 0);
+        assert_eq!(run["status_counts"]["404"], 1);
+        assert_eq!(
+            run["status_counts"]["503"],
+            if mode == "fresh" { 3 } else { 0 }
+        );
+        let counters = &coverage["nonzero_counters"];
+        if mode == "over" {
+            for counter in ["admission_failures", "unanchored_payload_packets"] {
+                assert!(counters[counter].as_u64().unwrap() > 0);
+            }
+        } else {
+            assert_eq!(counters, &json!({}));
+        }
+    }
+    let early = &cases["timing-coverage-early"];
+    assert_eq!(early["client_statuses"], json!([404, 200]));
+    assert_eq!(early["exit"], 3);
+    assert_eq!(early["pending_signal"], "early_final_headers");
+    assert_eq!(early["sampled_status"], 404);
+    assert_eq!(early["upload"]["observed_bytes"], 0);
+    assert_eq!(early["upload"]["remaining_bytes"], 18);
+    assert_eq!(
+        early["coverage"]["by_outcome"],
+        json!({"unmatched_response":1})
+    );
+    assert_eq!(early["coverage"]["connections_with_samples"], 1);
 }
 
 #[test]

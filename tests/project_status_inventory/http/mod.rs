@@ -6,6 +6,7 @@ use super::{read_json, report_hash};
 
 mod diagnostics;
 mod framing;
+mod load;
 mod progress;
 
 // A proof is immutable. Share it between checks and clone only the report being
@@ -48,6 +49,12 @@ static AGGREGATE: Proof = Proof::new("aggregate");
 static GROUPS: Proof = Proof::new("groups");
 static ATTRIBUTION: Proof = Proof::new("attribution");
 static CONTINUITY: Proof = Proof::new("continuity");
+static COVERAGE: Proof = Proof::new("coverage");
+static FRAME_LIMIT: Proof = Proof::new("frame_limit");
+static ROLLING: Proof = Proof::new("rolling");
+static LIFETIME: Proof = Proof::new("lifetime");
+static READ_WINDOW: Proof = Proof::new("read_window");
+static SPANS: Proof = Proof::new("spans");
 
 // Apply the same ordered additions to the sequence, timing and EOF baselines.
 fn check_extensions(mode: &str, mut report: Value) {
@@ -60,6 +67,12 @@ fn check_extensions(mode: &str, mut report: Value) {
         &GROUPS,
         &ATTRIBUTION,
         &CONTINUITY,
+        &COVERAGE,
+        &FRAME_LIMIT,
+        &ROLLING,
+        &LIFETIME,
+        &READ_WINDOW,
+        &SPANS,
     ] {
         let evidence = proof.get();
         report["product"] = evidence["product"].clone();
