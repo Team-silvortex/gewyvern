@@ -1,6 +1,7 @@
 mod support;
 use gewyvern::dsl::compile_file;
 use gewyvern::export::ExportBundle;
+use gewyvern::ir::SnmpResponseCounts;
 use gewyvern::ledger::{FactKind, PacketDir};
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
 use std::time::{Duration, SystemTime};
@@ -39,7 +40,8 @@ fn check(
                 .flat_map(|f| &f.stages)
                 .any(|s| s.phase.as_deref() == Some(label)),
             expected,
-            "{entry} {label} {bytes:02x?}"
+            "{entry} {label} ({} bytes)",
+            bytes.len()
         );
         let replay = ExportBundle::from_json(&export.to_json())
             .unwrap()
@@ -49,6 +51,52 @@ fn check(
         assert_eq!(replay.reasons, export.reasons);
         assert_eq!(replay.protocol_ir, export.protocol_ir);
     }
+}
+
+#[test]
+fn response_counts_separate_status_pdus_from_exception_bindings() {
+    let packet =
+        |bytes: &[u8]| support::snmp_packet(1, 90, PacketDir::Ingress, (45000, 161), bytes);
+    let mut message = support::snmp_message(0xa2, b"fixture", false);
+    let pdu = message.iter().position(|b| *b == 0xa2).unwrap();
+    let tag = message.len() - 2;
+    let mut facts = vec![packet(&message)];
+    let mut v1 = message.clone();
+    v1[4] = 0;
+    v1[pdu + 7] = 2;
+    v1[pdu + 10] = 1;
+    facts.push(packet(&v1));
+    // Three exceptions in a single response are three bindings, not three PDUs.
+    let binding = message[pdu + 13..].to_vec();
+    message[tag] = 0x80;
+    for exception in [0x81, 0x82] {
+        message.extend(&binding);
+        let value = message.len() - 2;
+        message[value] = exception;
+        for length in [1, pdu + 1, pdu + 12] {
+            message[length] += binding.len() as u8;
+        }
+    }
+    facts.push(packet(&message));
+    for end in 0..message.len() {
+        facts.push(packet(&message[..end]));
+    }
+    for (dir, port) in [(PacketDir::Egress, 161), (PacketDir::Ingress, 162)] {
+        facts.push(support::snmp_packet(2, 90, dir, (45000, port), &message));
+    }
+    let mut sparse = packet(&message);
+    if let FactKind::PacketMeta(p) = &mut sparse.kind {
+        p.payload_bytes.remove(&5);
+    }
+    facts.push(sparse);
+    assert_eq!(
+        serde_json::to_value(SnmpResponseCounts::from_facts(&facts)).unwrap(),
+        serde_json::json!({
+            "response_pdus":3, "error_status_pdus":1, "no_such_name_pdus":1,
+            "no_such_object_bindings":1, "no_such_instance_bindings":1,
+            "end_of_mib_view_bindings":1
+        })
+    );
 }
 
 #[test]

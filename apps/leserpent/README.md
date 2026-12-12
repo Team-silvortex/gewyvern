@@ -11,7 +11,7 @@
 
 MIT License
 Status: Active; follows the root `gewyvern` version line
-Current shared release: `2.8.1`
+Current shared release: `2.8.2`
 
 Monorepo home:
 

@@ -278,7 +278,8 @@ fn deliver(listener: TcpListener, case: &str) {
     subscriber.shutdown(Shutdown::Write).unwrap();
 }
 
-pub(super) fn run(scope: &Scope) {
+pub(super) fn run(product: &CaptureProduct, scope: &Scope) -> Value {
+    let mut results = json!({});
     for case in [
         "reuse-direct",
         "reuse-reverse",
@@ -295,7 +296,7 @@ pub(super) fn run(scope: &Scope) {
         let port = listener
             .as_ref()
             .map_or(53, |l| l.local_addr().unwrap().port());
-        let mut capture = start_observer("capture-dns-tcp", &dir, scope, port);
+        let mut capture = product.start_observer_for("capture-dns-tcp", &dir, scope, port, &[], 30);
         let mut worker = Process(
             Command::new(std::env::current_exe().unwrap())
                 .args([
@@ -315,11 +316,8 @@ pub(super) fn run(scope: &Scope) {
         }
         assert!(wait(&mut worker, 10).success());
         signal(&capture, libc::SIGTERM);
-        assert_eq!(
-            wait(&mut capture, 10).code(),
-            Some(if partial(case) { 3 } else { 0 }),
-            "{case}"
-        );
+        let exit = wait(&mut capture, 10).code();
+        assert_eq!(exit, Some(if partial(case) { 3 } else { 0 }), "{case}");
         detached(scope);
         let oracle: Value =
             serde_json::from_slice(&fs::read(dir.join("client.json")).unwrap()).unwrap();
@@ -349,5 +347,15 @@ pub(super) fn run(scope: &Scope) {
             json!({"outcome":"framed","frames":oracle["complete_responses"]})
         };
         assert_eq!(row["responses"], expected, "{case}");
+        // Direct pipelining may complete in either order. The comparison above
+        // checks this run's wire order, not a previous run's scheduling.
+        results[case] = json!({
+            "exit":exit, "incomplete":report["incomplete"],
+            "queries":row["queries"]["frames"].as_array().unwrap().len(),
+            "client_complete_replies":oracle["complete_responses"].as_array().unwrap().len(),
+            "reported_replies":row["responses"]["frames"].as_array().unwrap().len(),
+            "outcome":row["responses"]["outcome"], "detached":true,
+        });
     }
+    results
 }

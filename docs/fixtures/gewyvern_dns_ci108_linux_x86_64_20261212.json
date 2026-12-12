@@ -1,0 +1,428 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-12",
+  "observation": "Single Linux host; a fresh offline CoreDNS IPv4 loopback namespace per product, dedicated client cgroups. Packaged CLIs and both DNS DSL entries extracted without host installation.",
+  "ci": {
+    "repository": "Team-silvortex/gewyvern",
+    "source_commit": "4800f618991dcb8e1a4b5e82c922cfd2d3f692df",
+    "run_number": 108,
+    "run_id": 47782904878,
+    "artifact_id": 16045432292,
+    "zip_sha256": "78513d0916618ccbbba2141df2289d979b13d778c44cbcb6d88536d2b6de2234"
+  },
+  "packages": {
+    "deb": "bbf5869bef4a4f20127f45483670dc419ffecdc8fa957fa8a72865d16325c632",
+    "rpm": "9ecf72d43d25398bb75de9f717750484ca9c7721258a690865a538d6edf0a8c7"
+  },
+  "harness": {
+    "test": "dns_fallback::packaged_cli_dns",
+    "rust": "1.98.0",
+    "profile": "lean",
+    "final_sha256": "1acd78ad8e54b7756d45ee2f1f77f5dc2e031836cdd573b07339e064c510eb0b",
+    "final_test_source_sha256": {
+      "tests/production_capture_linux_tdd.rs": "6991be0d7f8c42d45b3ca8fa8460b1fbc2f044533b24223f93b97312157d4bdb",
+      "tests/production_capture_linux_tdd/network/mdns.rs": "0f05a35c2b549a2a105d8fb78fe1109ffdbd19e194cfd07e914a1081e24b424d",
+      "tests/production_capture_linux_tdd/dns_fallback.rs": "dbddab6fa7563e7a6fa7711bddd9f0175e6c392add30b4f3a6563ee875a519b7",
+      "tests/production_capture_linux_tdd/dns_reuse.rs": "3e1a017e9d67156e1bf0833ff631f28a2fef3583c5b3d6895bba1182f8db8d87",
+      "tests/production_capture_linux_tdd/http_status.rs": "4914dd0ca5a24a88eedc6926ae5747d9b301cb7f61788b2d378f153d56f38146",
+      "tests/production_capture_linux_tdd/product.rs": "b0b12578f82feeda6bedbc0d8f1f8eb8eca899c13ab40302f34bbe49335e7d84"
+    }
+  },
+  "checks": {
+    "full_runs": 2,
+    "exits": [
+      0,
+      0
+    ],
+    "summary_sha256": "3eedcab19d760ac3293d6a87a74b7cb356a27da2092be559bcf77a3269e4f688",
+    "product_summary_sha256": {
+      "workspace": "62fe4e765cce3e0e8180228426f5e83626aa178a5b015fcd640b7d43db327302",
+      "deb": "b8457d5585fe962645c7812bd76740f9e7dda23eff3a035bf5b807a4cfa4beff",
+      "rpm": "374c4850a109f1822a1454aa43dae12f3503bbb6a038c328da68e1ee44765d94"
+    },
+    "identical_summaries": true,
+    "notes": "The second run additionally asserted lookup IR and the fact IDs of the UDP request and reply stages. Random IDs and ports were checked within each run, not compared across runs."
+  },
+  "limits": "Real dig and CoreDNS for the six paired and four error cases, plus direct TCP reuse and address types. A relay controls order or EOF on real replies; private-code and class-cut cases use a test peer. Not IPv6 transport, installed services, external resolution or multi-host evidence.",
+  "report": {
+    "arch": "x86_64",
+    "common_cases": {
+      "a": {
+        "detached": true,
+        "dig": {
+          "answers": 1,
+          "message_bytes": 109,
+          "retried_tcp": false,
+          "status": "NOERROR"
+        },
+        "final_accounted": true,
+        "loss": false,
+        "tcp": null,
+        "tcp_exit": 0,
+        "udp": {
+          "answers": 1,
+          "header_rcode": 0,
+          "phases": [
+            "send_request",
+            "receive_reply"
+          ],
+          "protocol_ir": [
+            "dns_lookup"
+          ],
+          "response_prefix_bytes": 109,
+          "tc": false,
+          "tc_notices": 0
+        },
+        "udp_exit": 0
+      },
+      "direct": {
+        "detached": true,
+        "dig": {
+          "answers": 1,
+          "message_bytes": 714,
+          "retried_tcp": false,
+          "status": "NOERROR"
+        },
+        "final_accounted": true,
+        "loss": false,
+        "tcp": {
+          "header_rcode": 0,
+          "query_bytes": 37,
+          "question_type": 16,
+          "response_bytes": 714
+        },
+        "tcp_exit": 0,
+        "udp": null,
+        "udp_exit": 0
+      },
+      "error": {
+        "a": {
+          "detached": true,
+          "dig": {
+            "answers": 1,
+            "message_bytes": 109,
+            "retried_tcp": false,
+            "status": "NOERROR"
+          },
+          "final_accounted": true,
+          "loss": false,
+          "tcp": null,
+          "tcp_exit": null,
+          "udp": {
+            "answers": 1,
+            "header_rcode": 0,
+            "phases": [],
+            "protocol_ir": [],
+            "response_prefix_bytes": 109,
+            "tc": false,
+            "tc_notices": 0
+          },
+          "udp_exit": 0
+        },
+        "nodata": {
+          "detached": true,
+          "dig": {
+            "answers": 0,
+            "message_bytes": 123,
+            "retried_tcp": false,
+            "status": "NOERROR"
+          },
+          "final_accounted": true,
+          "loss": false,
+          "tcp": null,
+          "tcp_exit": null,
+          "udp": {
+            "answers": 0,
+            "header_rcode": 0,
+            "phases": [],
+            "protocol_ir": [],
+            "response_prefix_bytes": 123,
+            "tc": false,
+            "tc_notices": 0
+          },
+          "udp_exit": 0
+        },
+        "nxdomain": {
+          "detached": true,
+          "dig": {
+            "answers": 0,
+            "message_bytes": 128,
+            "retried_tcp": false,
+            "status": "NXDOMAIN"
+          },
+          "final_accounted": true,
+          "loss": false,
+          "tcp": null,
+          "tcp_exit": null,
+          "udp": {
+            "answers": 0,
+            "header_rcode": 3,
+            "phases": [
+              "receive_nxdomain"
+            ],
+            "protocol_ir": [
+              "dns_error"
+            ],
+            "response_prefix_bytes": 128,
+            "tc": false,
+            "tc_notices": 0
+          },
+          "udp_exit": 0
+        },
+        "tc-only": {
+          "detached": true,
+          "dig": {
+            "answers": 0,
+            "message_bytes": 37,
+            "retried_tcp": false,
+            "status": "NOERROR"
+          },
+          "final_accounted": true,
+          "loss": false,
+          "tcp": null,
+          "tcp_exit": null,
+          "udp": {
+            "answers": 0,
+            "header_rcode": 0,
+            "phases": [],
+            "protocol_ir": [],
+            "response_prefix_bytes": 37,
+            "tc": true,
+            "tc_notices": 0
+          },
+          "udp_exit": 0
+        }
+      },
+      "fallback": {
+        "detached": true,
+        "dig": {
+          "answers": 1,
+          "message_bytes": 714,
+          "retried_tcp": true,
+          "status": "NOERROR"
+        },
+        "final_accounted": true,
+        "loss": false,
+        "tcp": {
+          "header_rcode": 0,
+          "query_bytes": 37,
+          "question_type": 16,
+          "response_bytes": 714
+        },
+        "tcp_exit": 0,
+        "udp": {
+          "answers": 0,
+          "header_rcode": 0,
+          "phases": [
+            "send_request",
+            "receive_reply"
+          ],
+          "protocol_ir": [
+            "dns_lookup"
+          ],
+          "response_prefix_bytes": 37,
+          "tc": true,
+          "tc_notices": 1
+        },
+        "udp_exit": 0
+      },
+      "nodata": {
+        "detached": true,
+        "dig": {
+          "answers": 0,
+          "message_bytes": 123,
+          "retried_tcp": false,
+          "status": "NOERROR"
+        },
+        "final_accounted": true,
+        "loss": false,
+        "tcp": null,
+        "tcp_exit": 0,
+        "udp": {
+          "answers": 0,
+          "header_rcode": 0,
+          "phases": [
+            "send_request",
+            "receive_reply"
+          ],
+          "protocol_ir": [
+            "dns_lookup"
+          ],
+          "response_prefix_bytes": 123,
+          "tc": false,
+          "tc_notices": 0
+        },
+        "udp_exit": 0
+      },
+      "nxdomain": {
+        "detached": true,
+        "dig": {
+          "answers": 0,
+          "message_bytes": 128,
+          "retried_tcp": false,
+          "status": "NXDOMAIN"
+        },
+        "final_accounted": true,
+        "loss": false,
+        "tcp": null,
+        "tcp_exit": 0,
+        "udp": {
+          "answers": 0,
+          "header_rcode": 3,
+          "phases": [
+            "send_request",
+            "receive_reply"
+          ],
+          "protocol_ir": [
+            "dns_lookup"
+          ],
+          "response_prefix_bytes": 128,
+          "tc": false,
+          "tc_notices": 0
+        },
+        "udp_exit": 0
+      },
+      "reuse": {
+        "reuse-address-types": {
+          "client_complete_replies": 2,
+          "detached": true,
+          "exit": 0,
+          "incomplete": false,
+          "outcome": "framed",
+          "queries": 2,
+          "reported_replies": 2
+        },
+        "reuse-class-cut": {
+          "client_complete_replies": 1,
+          "detached": true,
+          "exit": 3,
+          "incomplete": true,
+          "outcome": "partial_frame",
+          "queries": 2,
+          "reported_replies": 0
+        },
+        "reuse-direct": {
+          "client_complete_replies": 2,
+          "detached": true,
+          "exit": 0,
+          "incomplete": false,
+          "outcome": "framed",
+          "queries": 2,
+          "reported_replies": 2
+        },
+        "reuse-private-codes": {
+          "client_complete_replies": 2,
+          "detached": true,
+          "exit": 0,
+          "incomplete": false,
+          "outcome": "framed",
+          "queries": 2,
+          "reported_replies": 2
+        },
+        "reuse-reverse": {
+          "client_complete_replies": 2,
+          "detached": true,
+          "exit": 0,
+          "incomplete": false,
+          "outcome": "framed",
+          "queries": 2,
+          "reported_replies": 2
+        },
+        "reuse-short-body": {
+          "client_complete_replies": 1,
+          "detached": true,
+          "exit": 3,
+          "incomplete": true,
+          "outcome": "partial_frame",
+          "queries": 2,
+          "reported_replies": 0
+        },
+        "reuse-short-prefix": {
+          "client_complete_replies": 1,
+          "detached": true,
+          "exit": 3,
+          "incomplete": true,
+          "outcome": "partial_frame",
+          "queries": 2,
+          "reported_replies": 0
+        }
+      },
+      "tc-only": {
+        "detached": true,
+        "dig": {
+          "answers": 0,
+          "message_bytes": 37,
+          "retried_tcp": false,
+          "status": "NOERROR"
+        },
+        "final_accounted": true,
+        "loss": false,
+        "tcp": null,
+        "tcp_exit": 0,
+        "udp": {
+          "answers": 0,
+          "header_rcode": 0,
+          "phases": [
+            "send_request",
+            "receive_reply"
+          ],
+          "protocol_ir": [
+            "dns_lookup"
+          ],
+          "response_prefix_bytes": 37,
+          "tc": true,
+          "tc_notices": 1
+        },
+        "udp_exit": 0
+      }
+    },
+    "coredns": "coredns/coredns@sha256:0a9d8c8ddf34347eb59aad9a8784f0710de88d6d112726d11d271f9bc6daca26",
+    "dig": "DiG 9.20.24-1ubuntu0.5-Ubuntu",
+    "kernel": "7.0.0-48-generic",
+    "products": {
+      "deb": {
+        "cli_sha256": "f8aadac6f2733fbde94958c177cd596089a01c4b4522e1a65f6eb193763b2b0c",
+        "entries": {
+          "error": {
+            "main_sha256": "831563e402af213be9ae429af537fd648245670c3b9ebcb24e60652f9ae72aa2",
+            "manifest_sha256": "47fedf448c02d91f611a5801ece6748863afc678f4f299692ef2c000c86e3b40"
+          },
+          "udp": {
+            "main_sha256": "00ba13a117da4bbc255ea1b84db9eacea712cfeb00f82f3d1081ceb5627b7c77",
+            "manifest_sha256": "1f2093674fde284c48bfb2e3a55e60528cb44aca51173d8461b91b95548b9e59"
+          }
+        },
+        "version": "gewyvern 2.8.1"
+      },
+      "rpm": {
+        "cli_sha256": "43caddb4475900f03c2bb9c43ef74d4bcb9573f25c7ebc61ea8677a6ccd70324",
+        "entries": {
+          "error": {
+            "main_sha256": "831563e402af213be9ae429af537fd648245670c3b9ebcb24e60652f9ae72aa2",
+            "manifest_sha256": "47fedf448c02d91f611a5801ece6748863afc678f4f299692ef2c000c86e3b40"
+          },
+          "udp": {
+            "main_sha256": "00ba13a117da4bbc255ea1b84db9eacea712cfeb00f82f3d1081ceb5627b7c77",
+            "manifest_sha256": "1f2093674fde284c48bfb2e3a55e60528cb44aca51173d8461b91b95548b9e59"
+          }
+        },
+        "version": "gewyvern 2.8.1"
+      },
+      "workspace": {
+        "cli_sha256": "42c2eb88098e61b0b2cb61b19995796153c2c36e15c5b275c55e1b2ca6d4a754",
+        "entries": {
+          "error": {
+            "main_sha256": "831563e402af213be9ae429af537fd648245670c3b9ebcb24e60652f9ae72aa2",
+            "manifest_sha256": "47fedf448c02d91f611a5801ece6748863afc678f4f299692ef2c000c86e3b40"
+          },
+          "udp": {
+            "main_sha256": "00ba13a117da4bbc255ea1b84db9eacea712cfeb00f82f3d1081ceb5627b7c77",
+            "manifest_sha256": "1f2093674fde284c48bfb2e3a55e60528cb44aca51173d8461b91b95548b9e59"
+          }
+        },
+        "version": "gewyvern 2.8.1"
+      }
+    },
+    "schema_version": 1
+  }
+}

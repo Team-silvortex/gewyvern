@@ -6,6 +6,7 @@ use std::os::unix::{net::UnixStream, process::CommandExt};
 
 const PUBLISHER: &str = "gw-avahi.local";
 const LOOKUP: &str = "gw-missing.local";
+const ENTRIES: [&str; 3] = ["query", "probe", "response"];
 
 fn word(b: &[u8], at: usize) -> u16 {
     u16::from_be_bytes(b[at..at + 2].try_into().unwrap())
@@ -187,7 +188,13 @@ fn avahi_worker() {
     panic!("could not start Avahi: {err}");
 }
 
-fn run_case(dir: &Path, entry: &str, lookup: bool, sender: bool) -> Value {
+fn run_case(
+    product: &CaptureProduct,
+    dir: &Path,
+    entry: &str,
+    lookup: bool,
+    sender: bool,
+) -> Value {
     fs::create_dir(dir).unwrap();
     let net = Network::new();
     let scope = |side: &str| {
@@ -210,7 +217,7 @@ fn run_case(dir: &Path, entry: &str, lookup: bool, sender: bool) -> Value {
     }
     let scope = if sender { &a } else { &b };
     let cap = dir.join("capture");
-    let mut capture = start_udp_entry(
+    let mut capture = product.start_entry(
         scope,
         5353,
         &cap,
@@ -244,7 +251,8 @@ fn run_case(dir: &Path, entry: &str, lookup: bool, sender: bool) -> Value {
         fs::read_to_string(dir.join("avahi.log")).unwrap()
     );
     signal(&capture, libc::SIGTERM);
-    assert!(wait(&mut capture, 10).success());
+    let exit = wait(&mut capture, 10);
+    assert!(exit.success());
     detached(scope);
     drop(avahi);
     let s = snapshot(&cap);
@@ -330,17 +338,28 @@ fn run_case(dir: &Path, entry: &str, lookup: bool, sender: bool) -> Value {
     }
     json!({"entry":entry,"scenario":if lookup {"ordinary_lookup"} else {"startup"},"scope":if sender {"publisher"} else {"passive_peer"},
         "wire_datagrams":counts,"cli_matched":s.kernel.matched,"observed_wire_classes":seen,"matched_phases":phases,"protocol_ir":ir,
+        "cli_exit":exit.code(),"detached":true,"final_accounted":s.final_accounted,
         "probe_counts_qd_ns":wire.iter().find(|p|kind(p)=="probe").map(|p|[word(p,4),word(p,8)]),"loss":false})
 }
 
-#[test]
-#[ignore = "requires root, avahi-daemon, util-linux, iproute2 and cgroup BPF on Linux"]
-fn avahi_ipv4() {
+fn output_directory() -> PathBuf {
     assert_eq!(unsafe { libc::geteuid() }, 0);
     let out =
         PathBuf::from(std::env::var_os("GEWY_MDNS_OUT").expect("new private absolute directory"));
     assert!(out.is_absolute());
     fs::create_dir(&out).unwrap();
+    out
+}
+
+fn campaign(product: &CaptureProduct, out: &Path, origin: &str) {
+    let cli_version = product.checked_version();
+    let package_hashes: BTreeMap<_, _> = ENTRIES
+        .into_iter()
+        .map(|entry| {
+            let path = product.registry.join("mdns").join(entry).join("main.gewy");
+            (entry, hash(&fs::read(path).unwrap()))
+        })
+        .collect();
     let cases: Vec<_> = [
         ("probe", false, true),
         ("probe", true, true),
@@ -350,30 +369,51 @@ fn avahi_ipv4() {
     ]
     .into_iter()
     .enumerate()
-    .map(|(i, (entry, lookup, sender))| run_case(&out.join(i.to_string()), entry, lookup, sender))
+    .map(|(i, (entry, lookup, sender))| {
+        run_case(product, &out.join(i.to_string()), entry, lookup, sender)
+    })
     .collect();
-    let version = |command: &str, arg: &str| {
-        let result = Command::new(command).arg(arg).output().unwrap();
-        assert!(result.status.success());
-        String::from_utf8(result.stdout).unwrap().trim().to_owned()
-    };
-    let package_hashes: BTreeMap<_, _> = ["query", "probe", "response"]
-        .into_iter()
-        .map(|entry| {
-            let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("protocols/mdns")
-                .join(entry)
-                .join("main.gewy");
-            (entry, hash(&fs::read(path).unwrap()))
-        })
-        .collect();
     fs::write(
         out.join("summary.json"),
         serde_json::to_vec_pretty(&json!({"schema_version":1,"ok":true,"production_cli":true,
-        "kernel":version("uname","-r"),"arch":std::env::consts::ARCH,"avahi":version("avahi-daemon","--version"),
-        "cli_version":version(env!("CARGO_BIN_EXE_gewyvern"),"--version"),"package_main_sha256":package_hashes,
-        "cli_sha256":hash(&fs::read(env!("CARGO_BIN_EXE_gewyvern")).unwrap()),"cases":cases}))
+        "kernel":command_version(Path::new("uname"),"-r"),"arch":std::env::consts::ARCH,"avahi":command_version(Path::new("/usr/sbin/avahi-daemon"),"--version"),
+        "cli_origin":origin,"cli_version":cli_version,"package_main_sha256":package_hashes,
+        "cli_sha256":hash(&fs::read(&product.cli).unwrap()),"cases":cases}))
         .unwrap(),
     )
     .unwrap();
+}
+
+#[test]
+#[ignore = "requires root, avahi-daemon, util-linux, iproute2 and cgroup BPF on Linux"]
+fn avahi_ipv4() {
+    campaign(
+        &CaptureProduct::workspace(),
+        &output_directory(),
+        "workspace",
+    );
+}
+
+#[test]
+#[ignore = "requires verified DEB/RPM payloads plus the Avahi Linux lab"]
+fn packaged_avahi_ipv4() {
+    let root = PathBuf::from(std::env::var_os("GEWY_MDNS_PACKAGES").unwrap());
+    assert!(root.is_absolute());
+    let out = output_directory();
+    for (family, pin) in [
+        ("deb", "GEWY_MDNS_DEB_SHA256"),
+        ("rpm", "GEWY_MDNS_RPM_SHA256"),
+    ] {
+        let dir = out.join(family);
+        fs::create_dir(&dir).unwrap();
+        let product = CaptureProduct::stage_package(
+            &root.join(family),
+            &std::env::var(pin).expect(pin),
+            &dir,
+            "mdns",
+            &ENTRIES,
+        );
+        campaign(&product, &dir, family);
+        fs::remove_file(product.cli).unwrap();
+    }
 }

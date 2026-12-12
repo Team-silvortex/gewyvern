@@ -1,0 +1,343 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-12",
+  "scope": "Single Linux x86_64 host, IPv4 loopback in three separate offline containers per comparison. Net-SNMP read-only fixture. No installation or host service changes.",
+  "ci": {
+    "repository": "Team-silvortex/gewyvern",
+    "source_commit": "4800f618991dcb8e1a4b5e82c922cfd2d3f692df",
+    "run_number": 108,
+    "run_id": 47782904878,
+    "artifact_id": 16045432292,
+    "zip_sha256": "78513d0916618ccbbba2141df2289d979b13d778c44cbcb6d88536d2b6de2234"
+  },
+  "packages": {
+    "deb": "bbf5869bef4a4f20127f45483670dc419ffecdc8fa957fa8a72865d16325c632",
+    "rpm": "9ecf72d43d25398bb75de9f717750484ca9c7721258a690865a538d6edf0a8c7"
+  },
+  "control": {
+    "description": "Before adding SNMP response counters; same seven full and seven summary-only captures per product. The workspace had the validation diagnostic fix, not the new report field.",
+    "harness_sha256": "065de1e0cc741b6a2abbfe18f70f8a77065238cf688a5021b6d840041aa35213",
+    "summary_sha256": "cf905117695ceefc994436b373f950ffb1e440c2ae2bbd670547001df1fc26ed",
+    "workspace_cli_sha256": "72d9254b5094f934ddcba3dea08d4b420ea57ef456aa2a37918f181fd360bf54",
+    "common_cases_identical": true,
+    "test_exit": 0
+  },
+  "harness": {
+    "test": "snmp::packaged_cli_snmp",
+    "rust": "1.98.0",
+    "profile": "lean",
+    "test_exit": 0,
+    "sha256": "50aa0fbfc744b5161ffb23ab0e50541ce0aab3f568ac110b69d38c3d748ba6cf",
+    "final_local_changes_sha256": {
+      "tests/production_capture_linux_tdd.rs": "b763ba090273743a9573fc2b738f6c0c5275c99c9d748ca0c1fa66964723e754",
+      "tests/production_capture_linux_tdd/network/mdns.rs": "0f05a35c2b549a2a105d8fb78fe1109ffdbd19e194cfd07e914a1081e24b424d",
+      "tests/production_capture_linux_tdd/dns_fallback.rs": "dbddab6fa7563e7a6fa7711bddd9f0175e6c392add30b4f3a6563ee875a519b7",
+      "tests/production_capture_linux_tdd/dns_reuse.rs": "3e1a017e9d67156e1bf0833ff631f28a2fef3583c5b3d6895bba1182f8db8d87",
+      "tests/production_capture_linux_tdd/http_status.rs": "4914dd0ca5a24a88eedc6926ae5747d9b301cb7f61788b2d378f153d56f38146",
+      "tests/production_capture_linux_tdd/product.rs": "b0b12578f82feeda6bedbc0d8f1f8eb8eca899c13ab40302f34bbe49335e7d84",
+      "tests/production_capture_linux_tdd/snmp.rs": "ed7f6d84b694c95ba4bc1b2db2aa236471d30b724835d2ad7566c43758ef55cd",
+      "src/validation_harness/linux_tcp_capture/linux/udp_snmp/wire.rs": "cee3a19e17073edbffdba73bedde66b1bc425a9c8208c27899bf4b7f6b068643",
+      "src/ir.rs": "233cddb5d89076616d3d3878cce39ac5c791f2f41c7555a4dcf867d19ab5be92",
+      "src/ir/snmp.rs": "9f8d3ae3f2ed299ae3614fffc28a76366d644136779cd37dc0363871a678097d",
+      "src/report_runtime.rs": "b0a7f70773037752652f8657760b05df5faa6831d7c278c7e47479aa8ba68587"
+    }
+  },
+  "checks": {
+    "summary_sha256": "81edc6a251d8b0ed98e1f719ad6fc088b5d77fbbb1c3a14bf14cf12acab50a21",
+    "product_summary_sha256": {
+      "workspace": "8ebd4b78fab2e67bace88b6668ebae70c774b755f9848cc19771aaa2f79f4de9",
+      "deb": "015f4e5f3a3736165f8454668ff99da3fa69ec23506cc0d1b26356192021831a",
+      "rpm": "686a4b19877dc4b60770e35676bf1e457f6401562623ecd31ffbaed35d6850c4"
+    },
+    "note": "Each case uses two live CLI runs, full JSON and summary-only. The independent client checked the reply ID, object and value or exception. The relay verified and withheld the first real answer; recovery used another ID on the same socket. Raw packet bytes were compared privately. Null counters mean absent, not zero.",
+    "limits": "Response shapes and bounded header counts, not transaction correlation. No SNMPv3, general MIB walks, writes, IPv6, cross-host or installed-service evidence. Privacy checks cover the fixture markers and packet fields in the tested CLI modes, not arbitrary data or all report formats."
+  },
+  "report": {
+    "arch": "x86_64",
+    "common_cases": {
+      "bulk": {
+        "detached": true,
+        "entry": "bulk",
+        "exit": 0,
+        "final_accounted": true,
+        "loss": false,
+        "phases": [
+          "send_bulk_request",
+          "receive_bulk_response"
+        ],
+        "protocol_ir": [
+          "snmp_bulk"
+        ],
+        "replies": 1,
+        "requests": 1,
+        "summary_only": {
+          "accepted_facts": 2,
+          "exit": 0,
+          "markers_found": false,
+          "primary_failure_detail": "none",
+          "primary_failure_mode": "none"
+        }
+      },
+      "get": {
+        "detached": true,
+        "entry": "get",
+        "exit": 0,
+        "final_accounted": true,
+        "loss": false,
+        "phases": [
+          "send_get_request",
+          "receive_get_response"
+        ],
+        "protocol_ir": [
+          "snmp_get"
+        ],
+        "replies": 1,
+        "requests": 1,
+        "summary_only": {
+          "accepted_facts": 2,
+          "exit": 0,
+          "markers_found": false,
+          "primary_failure_detail": "none",
+          "primary_failure_mode": "none"
+        }
+      },
+      "get-next": {
+        "detached": true,
+        "entry": "get-next",
+        "exit": 0,
+        "final_accounted": true,
+        "loss": false,
+        "phases": [
+          "send_get_next_request",
+          "receive_get_next_response"
+        ],
+        "protocol_ir": [
+          "snmp_get_next"
+        ],
+        "replies": 1,
+        "requests": 1,
+        "summary_only": {
+          "accepted_facts": 2,
+          "exit": 0,
+          "markers_found": false,
+          "primary_failure_detail": "none",
+          "primary_failure_mode": "none"
+        }
+      },
+      "no-such-name": {
+        "detached": true,
+        "entry": "get",
+        "exit": 0,
+        "final_accounted": true,
+        "loss": false,
+        "phases": [
+          "send_get_request",
+          "receive_get_response"
+        ],
+        "protocol_ir": [
+          "snmp_get"
+        ],
+        "replies": 1,
+        "requests": 1,
+        "summary_only": {
+          "accepted_facts": 2,
+          "exit": 0,
+          "markers_found": false,
+          "primary_failure_detail": "none",
+          "primary_failure_mode": "none"
+        }
+      },
+      "no-such-object": {
+        "detached": true,
+        "entry": "get",
+        "exit": 0,
+        "final_accounted": true,
+        "loss": false,
+        "phases": [
+          "send_get_request",
+          "receive_get_response"
+        ],
+        "protocol_ir": [
+          "snmp_get"
+        ],
+        "replies": 1,
+        "requests": 1,
+        "summary_only": {
+          "accepted_facts": 2,
+          "exit": 0,
+          "markers_found": false,
+          "primary_failure_detail": "none",
+          "primary_failure_mode": "none"
+        }
+      },
+      "timeout-only": {
+        "detached": true,
+        "entry": "get",
+        "exit": 0,
+        "final_accounted": true,
+        "loss": false,
+        "phases": [
+          "send_get_request"
+        ],
+        "protocol_ir": [
+          "snmp_get"
+        ],
+        "replies": 0,
+        "requests": 1,
+        "summary_only": {
+          "accepted_facts": 1,
+          "exit": 0,
+          "markers_found": false,
+          "primary_failure_detail": "request_sent_no_reply",
+          "primary_failure_mode": "no_response"
+        }
+      },
+      "timeout-recovery": {
+        "detached": true,
+        "entry": "get",
+        "exit": 0,
+        "final_accounted": true,
+        "loss": false,
+        "phases": [
+          "send_get_request",
+          "receive_get_response"
+        ],
+        "protocol_ir": [
+          "snmp_get"
+        ],
+        "replies": 1,
+        "requests": 2,
+        "summary_only": {
+          "accepted_facts": 3,
+          "exit": 0,
+          "markers_found": false,
+          "primary_failure_detail": "none",
+          "primary_failure_mode": "none"
+        }
+      }
+    },
+    "config_sha256": "0c9afc960060b7efe53545b96dc513de7b414b81affc64a9b329e9eca170764d",
+    "full_packet_match": true,
+    "image": "sha256:47bcb964731d1bfe709363eb9254963d8dac409f148d28e793b674b268541e30",
+    "kernel": "7.0.0-48-generic",
+    "marker_outside_packet_facts": false,
+    "products": {
+      "deb": {
+        "cli_sha256": "f8aadac6f2733fbde94958c177cd596089a01c4b4522e1a65f6eb193763b2b0c",
+        "entries": {
+          "bulk": {
+            "main_sha256": "d959e72dead16021142a0edfa675d50d6997a87524dd216daa478f5b99f74c66",
+            "manifest_sha256": "ec719833dc2a98f886b1705eff10836633ce8a61bc59008c128e5579281dc4bd"
+          },
+          "get": {
+            "main_sha256": "423e7250bf0a19b818e1bddfe84f7f34a09436c5eddfa8cd89e6b180891610b7",
+            "manifest_sha256": "e4090ad43e354ccb84b5486032a07b2371afcc32cc843a5e339304e40c719aca"
+          },
+          "get-next": {
+            "main_sha256": "d62221db6ad80382e927a6e5821bb3f4754027352fb400cefb4da509c9f74a60",
+            "manifest_sha256": "77ceedc9fd1eeecc813320fb6c88e4957744a2fff23bca543f933f76a311da95"
+          }
+        },
+        "snmp_response_counts": null,
+        "version": "gewyvern 2.8.1"
+      },
+      "rpm": {
+        "cli_sha256": "43caddb4475900f03c2bb9c43ef74d4bcb9573f25c7ebc61ea8677a6ccd70324",
+        "entries": {
+          "bulk": {
+            "main_sha256": "d959e72dead16021142a0edfa675d50d6997a87524dd216daa478f5b99f74c66",
+            "manifest_sha256": "ec719833dc2a98f886b1705eff10836633ce8a61bc59008c128e5579281dc4bd"
+          },
+          "get": {
+            "main_sha256": "423e7250bf0a19b818e1bddfe84f7f34a09436c5eddfa8cd89e6b180891610b7",
+            "manifest_sha256": "e4090ad43e354ccb84b5486032a07b2371afcc32cc843a5e339304e40c719aca"
+          },
+          "get-next": {
+            "main_sha256": "d62221db6ad80382e927a6e5821bb3f4754027352fb400cefb4da509c9f74a60",
+            "manifest_sha256": "77ceedc9fd1eeecc813320fb6c88e4957744a2fff23bca543f933f76a311da95"
+          }
+        },
+        "snmp_response_counts": null,
+        "version": "gewyvern 2.8.1"
+      },
+      "workspace": {
+        "cli_sha256": "d72f6253af9057568138402a4f5cc72dfb2192b6cf1c9d0cc211e9fdc17862d2",
+        "entries": {
+          "bulk": {
+            "main_sha256": "d959e72dead16021142a0edfa675d50d6997a87524dd216daa478f5b99f74c66",
+            "manifest_sha256": "ec719833dc2a98f886b1705eff10836633ce8a61bc59008c128e5579281dc4bd"
+          },
+          "get": {
+            "main_sha256": "423e7250bf0a19b818e1bddfe84f7f34a09436c5eddfa8cd89e6b180891610b7",
+            "manifest_sha256": "e4090ad43e354ccb84b5486032a07b2371afcc32cc843a5e339304e40c719aca"
+          },
+          "get-next": {
+            "main_sha256": "d62221db6ad80382e927a6e5821bb3f4754027352fb400cefb4da509c9f74a60",
+            "manifest_sha256": "77ceedc9fd1eeecc813320fb6c88e4957744a2fff23bca543f933f76a311da95"
+          }
+        },
+        "snmp_response_counts": {
+          "bulk": {
+            "end_of_mib_view_bindings": 0,
+            "error_status_pdus": 0,
+            "no_such_instance_bindings": 0,
+            "no_such_name_pdus": 0,
+            "no_such_object_bindings": 0,
+            "response_pdus": 1
+          },
+          "get": {
+            "end_of_mib_view_bindings": 0,
+            "error_status_pdus": 0,
+            "no_such_instance_bindings": 0,
+            "no_such_name_pdus": 0,
+            "no_such_object_bindings": 0,
+            "response_pdus": 1
+          },
+          "get-next": {
+            "end_of_mib_view_bindings": 0,
+            "error_status_pdus": 0,
+            "no_such_instance_bindings": 0,
+            "no_such_name_pdus": 0,
+            "no_such_object_bindings": 0,
+            "response_pdus": 1
+          },
+          "no-such-name": {
+            "end_of_mib_view_bindings": 0,
+            "error_status_pdus": 1,
+            "no_such_instance_bindings": 0,
+            "no_such_name_pdus": 1,
+            "no_such_object_bindings": 0,
+            "response_pdus": 1
+          },
+          "no-such-object": {
+            "end_of_mib_view_bindings": 0,
+            "error_status_pdus": 0,
+            "no_such_instance_bindings": 0,
+            "no_such_name_pdus": 0,
+            "no_such_object_bindings": 1,
+            "response_pdus": 1
+          },
+          "timeout-only": {
+            "end_of_mib_view_bindings": 0,
+            "error_status_pdus": 0,
+            "no_such_instance_bindings": 0,
+            "no_such_name_pdus": 0,
+            "no_such_object_bindings": 0,
+            "response_pdus": 0
+          },
+          "timeout-recovery": {
+            "end_of_mib_view_bindings": 0,
+            "error_status_pdus": 0,
+            "no_such_instance_bindings": 0,
+            "no_such_name_pdus": 0,
+            "no_such_object_bindings": 0,
+            "response_pdus": 1
+          }
+        },
+        "version": "gewyvern 2.8.1"
+      }
+    },
+    "raw_packet_facts_private": true,
+    "schema_version": 1
+  }
+}

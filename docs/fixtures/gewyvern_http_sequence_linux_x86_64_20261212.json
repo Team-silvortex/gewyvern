@@ -1,0 +1,385 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-12",
+  "source_base_commit": "4800f618991dcb8e1a4b5e82c922cfd2d3f692df",
+  "scope": "Workspace CLI only; CI #108 packages predate --response-sequence. Dedicated client cgroup and fresh loopback-only Linux network namespace. Non-root Caddy for caddy and capacity, controlled TCP peers for other cases.",
+  "harness": {
+    "test": "http_status::packages::sequence::production_http_sequence",
+    "rust": "1.98.0",
+    "profile": "lean",
+    "sha256": "fee08b061a55a51832c0785ebc5d88b4d4753b094eff7aba3089d897879a3149",
+    "workspace_changes_from_base_sha256": {
+      "tests/production_capture_linux_tdd.rs": "b763ba090273743a9573fc2b738f6c0c5275c99c9d748ca0c1fa66964723e754",
+      "tests/production_capture_linux_tdd/network/mdns.rs": "0f05a35c2b549a2a105d8fb78fe1109ffdbd19e194cfd07e914a1081e24b424d",
+      "tests/production_capture_linux_tdd/dns_fallback.rs": "dbddab6fa7563e7a6fa7711bddd9f0175e6c392add30b4f3a6563ee875a519b7",
+      "tests/production_capture_linux_tdd/dns_reuse.rs": "3e1a017e9d67156e1bf0833ff631f28a2fef3583c5b3d6895bba1182f8db8d87",
+      "tests/production_capture_linux_tdd/http_status.rs": "9ed816898338e503afc71b8e7ebdf879f954c357ed5c121fcaf4c1a54e9be675",
+      "tests/production_capture_linux_tdd/product.rs": "47f2c7949122afd0e4253dfc524295aecdaef1686593032481955a6184daa21f",
+      "tests/production_capture_linux_tdd/snmp.rs": "ed7f6d84b694c95ba4bc1b2db2aa236471d30b724835d2ad7566c43758ef55cd",
+      "src/validation_harness/linux_tcp_capture/linux/udp_snmp/wire.rs": "cee3a19e17073edbffdba73bedde66b1bc425a9c8208c27899bf4b7f6b068643",
+      "src/ir.rs": "233cddb5d89076616d3d3878cce39ac5c791f2f41c7555a4dcf867d19ab5be92",
+      "src/ir/snmp.rs": "9f8d3ae3f2ed299ae3614fffc28a76366d644136779cd37dc0363871a678097d",
+      "src/report_runtime.rs": "b0a7f70773037752652f8657760b05df5faa6831d7c278c7e47479aa8ba68587",
+      "tests/production_capture_linux_tdd/http_status_packages.rs": "b6961517488a36d8c47a9c276dfaab149ad80146d8eb0c7a6540878fdb0db6c2",
+      "src/main/http_status_cli.rs": "202d3a71438e7d0f4fda0e63edf84dd21d07861deb5494384046e23299e92da9",
+      "src/live_capture.rs": "915bd3f36410c9364057c14a6431f8b016396925b9963012be4912ecbb8900e0",
+      "src/live_capture/linux.rs": "5f3332d8a3ed39fb80cce6278ec5fa094878579835a303266170ae3c67257093",
+      "src/live_capture/linux/http_responses.rs": "c24c4b2100887da38f28b95f71ad9cb410095934875e9784b1d47b577ea26829",
+      "ebpf/production/http_responses.bpf.c": "ad0311b2cff4a96144d2a15733060cfc891b7f11986711a956ffc156025d37b1",
+      "tests/production_capture_linux_tdd/http_status_sequence.rs": "dbb3179f3b3681157ecb6780d9996a06ee62928e106fa9bccfb3851f328eff35"
+    }
+  },
+  "checks": {
+    "full_runs": 2,
+    "exits": [0, 0],
+    "identical_summaries": true,
+    "summary_sha256": "95d275434c7c0df65ef29214646108081923d7f2768530349f24181c5f6f196d",
+    "normalization": "Per-run cookie, local port, cgroup, server port, scope, counters, field sets, segments and out-of-scope controls checked before redaction. CLI JSON and stderr checked for planted markers. Default cases compared with the previous package fixture.",
+    "limits": "Ordered complete ingress frames, not request matching, HEAD/CONNECT, transfer coding, upgrades, TLS, installed packages or general TCP reassembly."
+  },
+  "report": {
+    "arch": "x86_64",
+    "caddy_sha256": "9ed84bad5ed8dd4ebc2939ad48689d825f53fc4b003750fad26b9cea03a6cba4",
+    "caddy_version": "2.6.2",
+    "cases": {
+      "default": {
+        "caddy": {
+          "cases": {
+            "not-found": {
+              "client_statuses": [404],
+              "outcome": "verified_prefix",
+              "status": 404
+            },
+            "ok": {
+              "client_statuses": [200],
+              "outcome": "verified_prefix",
+              "status": 200
+            },
+            "reuse-error-first": {
+              "client_statuses": [503, 200],
+              "outcome": "verified_prefix",
+              "status": 503
+            },
+            "reuse-ok-first": {
+              "client_statuses": [200, 503, 404],
+              "outcome": "verified_prefix",
+              "status": 200
+            },
+            "unavailable": {
+              "client_statuses": [503],
+              "outcome": "verified_prefix",
+              "status": 503
+            }
+          },
+          "detached": true,
+          "exit": 0,
+          "incomplete": false,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "incomplete": {
+          "cases": {
+            "cut-before-space": {
+              "client_bytes": 12,
+              "close": "eof",
+              "outcome": "incomplete_prefix",
+              "status": null
+            },
+            "empty": {
+              "client_bytes": 0,
+              "close": "eof",
+              "outcome": "incomplete_prefix",
+              "status": null
+            },
+            "fresh-after-eof": {
+              "client_bytes": 43,
+              "close": "eof",
+              "outcome": "verified_prefix",
+              "status": 201
+            },
+            "reset-before-space": {
+              "client_bytes": 12,
+              "close": "reset",
+              "outcome": "incomplete_prefix",
+              "status": null
+            }
+          },
+          "detached": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "prefix": {
+          "cases": {
+            "cut-after-prefix": {
+              "client_bytes": 13,
+              "close": "eof",
+              "outcome": "verified_prefix",
+              "status": 502
+            },
+            "cut-in-body": {
+              "client_bytes": 44,
+              "close": "eof",
+              "outcome": "verified_prefix",
+              "status": 200
+            },
+            "interim": {
+              "client_bytes": 68,
+              "close": "eof",
+              "outcome": "verified_prefix",
+              "status": 103
+            },
+            "reset-after-prefix": {
+              "client_bytes": 13,
+              "close": "reset",
+              "outcome": "verified_prefix",
+              "status": 502
+            }
+          },
+          "detached": true,
+          "exit": 0,
+          "incomplete": false,
+          "private_fields_absent": true,
+          "zero_counters": true
+        }
+      },
+      "sequence": {
+        "boundaries": {
+          "cases": {
+            "bad-length": {
+              "client_bytes": 40,
+              "close": "eof",
+              "outcome": "malformed_frame",
+              "statuses": []
+            },
+            "bad-name": {
+              "client_bytes": 39,
+              "close": "eof",
+              "outcome": "malformed_frame",
+              "statuses": []
+            },
+            "both-lengths": {
+              "client_bytes": 66,
+              "close": "eof",
+              "outcome": "unsupported_framing",
+              "statuses": []
+            },
+            "close-delimited": {
+              "client_bytes": 40,
+              "close": "eof",
+              "outcome": "unsupported_framing",
+              "statuses": []
+            },
+            "duplicate": {
+              "client_bytes": 57,
+              "close": "eof",
+              "outcome": "malformed_frame",
+              "statuses": []
+            },
+            "fresh": {
+              "client_bytes": 44,
+              "close": "eof",
+              "outcome": "framed",
+              "statuses": [202]
+            },
+            "only-interim": {
+              "client_bytes": 28,
+              "close": "eof",
+              "outcome": "awaiting_final",
+              "statuses": [103]
+            },
+            "partial-line": {
+              "client_bytes": 21,
+              "close": "eof",
+              "outcome": "partial_response",
+              "statuses": [204]
+            },
+            "short-second": {
+              "client_bytes": 63,
+              "close": "eof",
+              "outcome": "partial_response",
+              "statuses": [204]
+            },
+            "split-transfer": {
+              "client_bytes": 52,
+              "close": "eof",
+              "confirmed_splits": 1,
+              "outcome": "unsupported_framing",
+              "statuses": []
+            },
+            "too-large": {
+              "client_bytes": 45,
+              "close": "eof",
+              "outcome": "limit_reached",
+              "statuses": []
+            },
+            "upgrade": {
+              "client_bytes": 57,
+              "close": "eof",
+              "outcome": "unsupported_framing",
+              "statuses": []
+            }
+          },
+          "detached": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "caddy": {
+          "cases": {
+            "not-found": {
+              "client_statuses": [404],
+              "outcome": "framed",
+              "statuses": [404]
+            },
+            "ok": {
+              "client_statuses": [200],
+              "outcome": "framed",
+              "statuses": [200]
+            },
+            "reuse-error-first": {
+              "client_statuses": [503, 200],
+              "outcome": "framed",
+              "statuses": [503, 200]
+            },
+            "reuse-ok-first": {
+              "client_statuses": [200, 503, 404],
+              "outcome": "framed",
+              "statuses": [200, 503, 404]
+            },
+            "unavailable": {
+              "client_statuses": [503],
+              "outcome": "framed",
+              "statuses": [503]
+            }
+          },
+          "detached": true,
+          "exit": 0,
+          "incomplete": false,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "capacity": {
+          "cases": {
+            "exactly-32": {
+              "client_statuses": [200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200],
+              "outcome": "framed",
+              "statuses": [200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200]
+            },
+            "fresh-after-limit": {
+              "client_statuses": [503, 200],
+              "outcome": "framed",
+              "statuses": [503, 200]
+            },
+            "overflow": {
+              "client_statuses": [200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 404, 503],
+              "outcome": "limit_reached",
+              "statuses": [200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 404]
+            }
+          },
+          "detached": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "framing": {
+          "cases": {
+            "bodyless": {
+              "client_bytes": 163,
+              "close": "eof",
+              "outcome": "framed",
+              "statuses": [100, 103, 304, 200]
+            },
+            "split": {
+              "client_bytes": 108,
+              "close": "eof",
+              "confirmed_splits": 5,
+              "outcome": "framed",
+              "statuses": [200, 204]
+            }
+          },
+          "detached": true,
+          "exit": 0,
+          "incomplete": false,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "incomplete": {
+          "cases": {
+            "cut-before-space": {
+              "client_bytes": 12,
+              "close": "eof",
+              "outcome": "partial_response",
+              "statuses": []
+            },
+            "empty": {
+              "client_bytes": 0,
+              "close": "eof",
+              "outcome": "partial_response",
+              "statuses": []
+            },
+            "fresh-after-eof": {
+              "client_bytes": 43,
+              "close": "eof",
+              "outcome": "framed",
+              "statuses": [201]
+            },
+            "reset-before-space": {
+              "client_bytes": 12,
+              "close": "reset",
+              "outcome": "partial_response",
+              "statuses": []
+            }
+          },
+          "detached": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "prefix": {
+          "cases": {
+            "cut-after-prefix": {
+              "client_bytes": 13,
+              "close": "eof",
+              "outcome": "partial_response",
+              "statuses": []
+            },
+            "cut-in-body": {
+              "client_bytes": 44,
+              "close": "eof",
+              "outcome": "partial_response",
+              "statuses": []
+            },
+            "interim": {
+              "client_bytes": 68,
+              "close": "eof",
+              "outcome": "framed",
+              "statuses": [103, 503]
+            },
+            "reset-after-prefix": {
+              "client_bytes": 13,
+              "close": "reset",
+              "outcome": "partial_response",
+              "statuses": []
+            }
+          },
+          "detached": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        }
+      }
+    },
+    "kernel": "7.0.0-48-generic",
+    "product": {
+      "cli_sha256": "240f232b24b4c1a484a222b4cb4a6d9533f374ea350695b536fc83ea54448c73",
+      "version": "gewyvern 2.8.1"
+    },
+    "schema_version": 1
+  }
+}

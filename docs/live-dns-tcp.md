@@ -89,3 +89,54 @@ records three trials against CoreDNS 1.15.0 using independent BIND dig 9.20.24.
 To repeat just this suite, follow the [TCP campaign prerequisites](field-validation.md#repeat-the-tcp-peers)
 with `GEWY_DNS_FALLBACK_OUT` set to a fresh absolute directory and run
 `--ignored --exact dns_fallback::production_cli_dns_fallback`.
+
+## Package Comparison
+
+The [December 12 Linux comparison](fixtures/gewyvern_dns_ci108_linux_x86_64_20261212.json)
+used the CI #108 DEB and RPM binaries, their own `dns/udp` and `dns/error`
+files, and a workspace build at the same commit. Each product ran with a
+fresh, offline CoreDNS container on IPv4 loopback. Both observers used
+the **same binary** within a trial. Two runs produced identical redacted
+summaries on kernel `7.0.0-48-generic`. No host resolver changes were needed.
+
+| Independent client result | `--entry udp` | Separate `--entry error` trial |
+| --- | --- | --- |
+| A returned one address, 109 bytes | `dns_lookup` | No error IR |
+| Existing name, AAAA, NOERROR with zero answers, 123 bytes | `dns_lookup` | No error IR |
+| Missing name, A, NXDOMAIN with zero answers, 128 bytes | `dns_lookup` | `receive_nxdomain` on the reply and `dns_error` |
+| Truncated NOERROR, 37 bytes, no retry | `dns_lookup` and one TC notice | No error IR |
+
+The same 37-byte UDP response shape appeared before a real TCP retry.
+Both retry and direct TCP returned a 714-byte TXT message. In the direct
+case there was no UDP fact, phase or IR. **A lookup is not a successful
+resolution.** Answer counts and UDP header RCODEs in the fixture were
+checked from the captured prefix against the test client; they are not new
+semantic fields on `dns_lookup`. AAAA here is a question type, not IPv6 transport.
+
+Each product also ran the seven reused-connection cases above. Direct
+pipelining and address-type queries used CoreDNS. The test relay controlled
+reply order and the two EOF cuts; a separate test peer exercised private
+codes and a partial class field. Three partial captures per product returned
+3 as expected. The other 20 collectors per product returned 0. Use
+`tcp_exit` to distinguish an idle TCP observer (0 with `tcp: null`) from
+the error-only runs (no TCP observer, both null).
+
+### Reproduce the comparison
+
+Use the [verified package extraction procedure](live-mdns.md#check-both-package-payloads)
+with the same trusted `PAYLOADS`, CLI pins and exact `TEST_EXE` from Cargo.
+Install `dig` and have the pinned CoreDNS image in the local Docker cache.
+Use an executable private parent directory. The test does not pull images.
+
+```sh
+base=$(mktemp -d /tmp/gw-dns.XXXXXXXX)
+sudo GEWY_DNS_FALLBACK_OUT="$base/run" GEWY_DNS_PACKAGES="${PAYLOADS:?set PAYLOADS}" \
+  GEWY_DNS_DEB_SHA256="${DEB_CLI_SHA256:?set DEB_CLI_SHA256}" \
+  GEWY_DNS_RPM_SHA256="${RPM_CLI_SHA256:?set RPM_CLI_SHA256}" \
+  "${TEST_EXE:?set TEST_EXE}" --ignored --exact dns_fallback::packaged_cli_dns --nocapture
+```
+
+Only a successful three-product comparison writes `run/summary.json`.
+The harness checks transaction IDs, ports and per-direction frame order
+against each run's own client before comparing normalized results. Keep
+the raw UDP exports, client output and other working files private.

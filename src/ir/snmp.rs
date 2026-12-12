@@ -1,6 +1,6 @@
 //! Complete, bounded community-message candidates, not transaction outcomes.
 use super::SnmpPduKind;
-use crate::ledger::PacketMetaFact;
+use crate::ledger::{FactEnvelope, FactKind, PacketDir, PacketMetaFact};
 
 pub(crate) const MAX_BYTES: u16 = 128;
 
@@ -53,7 +53,13 @@ fn oid(bytes: &[u8]) -> bool {
             .all(|part| part.len() <= 5 && part[0] != 0x80)
 }
 
-fn envelope(bytes: &[u8], kind: SnmpPduKind) -> Option<()> {
+#[derive(Default)]
+struct Decoded {
+    status: i32,
+    exceptions: [usize; 3],
+}
+
+fn envelope(bytes: &[u8], kind: SnmpPduKind) -> Option<Decoded> {
     let mut input = bytes;
     let mut message = tagged(&mut input, 0x30)?;
     if !input.is_empty() {
@@ -91,6 +97,10 @@ fn envelope(bytes: &[u8], kind: SnmpPduKind) -> Option<()> {
     if !pdu.is_empty() {
         return None;
     }
+    let mut decoded = Decoded {
+        status,
+        ..Decoded::default()
+    };
     let mut count = 0;
     while !bindings.is_empty() {
         count += 1;
@@ -122,11 +132,14 @@ fn envelope(bytes: &[u8], kind: SnmpPduKind) -> Option<()> {
         if kind != SnmpPduKind::Response && tag != 5 {
             return None;
         }
+        if status == 0 && (0x80..=0x82).contains(&tag) {
+            decoded.exceptions[usize::from(tag - 0x80)] += 1;
+        }
     }
-    Some(())
+    Some(decoded)
 }
 
-pub(super) fn matches(packet: &PacketMetaFact, kind: SnmpPduKind) -> bool {
+fn decode(packet: &PacketMetaFact, kind: SnmpPduKind) -> Option<Decoded> {
     let mut bytes = [0; MAX_BYTES as usize];
     let mut count = 0;
     for offset in 0..MAX_BYTES {
@@ -142,7 +155,49 @@ pub(super) fn matches(packet: &PacketMetaFact, kind: SnmpPduKind) -> bool {
         .keys()
         .any(|offset| usize::from(*offset) >= count)
     {
-        return false;
+        return None;
     }
-    envelope(&bytes[..count], kind).is_some()
+    envelope(&bytes[..count], kind)
+}
+
+pub(super) fn matches(packet: &PacketMetaFact, kind: SnmpPduKind) -> bool {
+    decode(packet, kind).is_some()
+}
+
+/// Complete inbound response PDUs and exception bindings, not matched transactions.
+/// No community, request ID, object identifier or managed value is retained.
+#[derive(Default, serde::Serialize)]
+pub struct SnmpResponseCounts {
+    response_pdus: usize,
+    error_status_pdus: usize,
+    no_such_name_pdus: usize,
+    no_such_object_bindings: usize,
+    no_such_instance_bindings: usize,
+    end_of_mib_view_bindings: usize,
+}
+
+impl SnmpResponseCounts {
+    pub fn from_facts(facts: &[FactEnvelope]) -> Self {
+        let mut result = Self::default();
+        for fact in facts {
+            let FactKind::PacketMeta(packet) = &fact.kind else {
+                continue;
+            };
+            if packet.dir != PacketDir::Ingress
+                || packet.l4_proto != 17
+                || packet.remote_port != Some(161)
+            {
+                continue;
+            }
+            if let Some(decoded) = decode(packet, SnmpPduKind::Response) {
+                result.response_pdus += 1;
+                result.error_status_pdus += usize::from(decoded.status != 0);
+                result.no_such_name_pdus += usize::from(decoded.status == 2);
+                result.no_such_object_bindings += decoded.exceptions[0];
+                result.no_such_instance_bindings += decoded.exceptions[1];
+                result.end_of_mib_view_bindings += decoded.exceptions[2];
+            }
+        }
+        result
+    }
 }

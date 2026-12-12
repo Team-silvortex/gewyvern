@@ -45,6 +45,12 @@ pub(super) fn scan_protocol_registry_in_strict(
 }
 
 fn protocol_registry_roots() -> Vec<PathBuf> {
+    // Unit fixtures and their docs belong to this checkout, not to an
+    // independently installed release. Layout tests exercise discovery
+    // directly; integration tests and binaries keep the actual search order.
+    if cfg!(test) {
+        return vec![PathBuf::from(PROTOCOL_REGISTRY_ROOT)];
+    }
     discovered_registry_roots(
         Path::new(PROTOCOL_REGISTRY_ROOT),
         Path::new(PACKAGED_SHARE_ROOT),

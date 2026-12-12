@@ -2,6 +2,7 @@
 use super::ValidationError;
 
 pub(super) const COMMUNITY: &[u8] = b"gewyvern-lab";
+pub(super) const LOCATION_VALUE: &[u8] = b"gewyvern-fixture";
 pub(super) const LOCATION: &[u8] = &[43, 6, 1, 2, 1, 1, 6, 0];
 pub(super) const PREVIOUS: &[u8] = &[43, 6, 1, 2, 1, 1, 5, 0];
 pub(super) const UNKNOWN: &[u8] = &[43, 6, 1, 2, 1, 1, 0x87, 0x67, 0];
@@ -62,20 +63,44 @@ impl<'a> Reader<'a> {
 }
 
 pub(super) fn check_reply(bytes: &[u8], id: u32, unknown: bool) -> Result<(), ValidationError> {
+    let expected = if unknown {
+        Reply::NoSuchObject
+    } else {
+        Reply::Location
+    };
+    check_response(bytes, id, expected)
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Reply {
+    Location,
+    NoSuchObject,
+    NoSuchName,
+}
+
+pub(super) fn check_response(
+    bytes: &[u8],
+    id: u32,
+    expected: Reply,
+) -> Result<(), ValidationError> {
+    let v1_error = expected == Reply::NoSuchName;
     let check = || -> Option<()> {
         if bytes.len() > 128 {
             return None;
         }
         let mut outer = Reader(bytes);
         let mut message = Reader(outer.take(0x30)?);
-        if !outer.0.is_empty() || message.integer()? != 1 || message.take(4)? != COMMUNITY {
+        if !outer.0.is_empty()
+            || message.integer()? != u32::from(!v1_error)
+            || message.take(4)? != COMMUNITY
+        {
             return None;
         }
         let mut pdu = Reader(message.take(0xa2)?);
         if !message.0.is_empty()
             || pdu.integer()? != id
-            || pdu.integer()? != 0
-            || pdu.integer()? != 0
+            || pdu.integer()? != if v1_error { 2 } else { 0 }
+            || pdu.integer()? != u32::from(v1_error)
         {
             return None;
         }
@@ -83,24 +108,24 @@ pub(super) fn check_reply(bytes: &[u8], id: u32, unknown: bool) -> Result<(), Va
         let mut binding = Reader(list.take(0x30)?);
         if !pdu.0.is_empty()
             || !list.0.is_empty()
-            || binding.take(6)? != if unknown { UNKNOWN } else { LOCATION }
+            || binding.take(6)?
+                != if expected == Reply::Location {
+                    LOCATION
+                } else {
+                    UNKNOWN
+                }
         {
             return None;
         }
-        if unknown {
-            if !binding.take(0x80)?.is_empty() {
-                return None;
-            }
-        } else if binding.take(4)? != b"gewyvern-fixture" {
-            return None;
+        match expected {
+            Reply::Location => (binding.take(4)? == LOCATION_VALUE).then_some(())?,
+            Reply::NoSuchObject => binding.take(0x80)?.is_empty().then_some(())?,
+            Reply::NoSuchName => binding.take(5)?.is_empty().then_some(())?,
         }
         binding.0.is_empty().then_some(())
     };
-    check().ok_or_else(|| {
-        ValidationError::new(format!(
-            "SNMP client reply differs from owned fixture: {bytes:02x?}"
-        ))
-    })
+    // A BER dump would expose both the community and the managed value.
+    check().ok_or_else(|| ValidationError::new("SNMP client reply differs from owned fixture"))
 }
 
 #[cfg(test)]
@@ -119,7 +144,12 @@ mod tests {
         message.extend(wrap(0xa2, &pdu));
         let good = wrap(0x30, &message);
         assert!(check_reply(&good, 1, false).is_ok());
-        assert!(check_reply(&good, 2, false).is_err());
+        let error = check_reply(&good, 2, false).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "SNMP client reply differs from owned fixture"
+        );
+        assert!(check_response(&good, 1, Reply::NoSuchName).is_err());
         assert!(check_reply(&good, 1, true).is_err());
         for end in 0..good.len() {
             assert!(check_reply(&good[..end], 1, false).is_err());

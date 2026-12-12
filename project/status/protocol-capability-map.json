@@ -8,9 +8,9 @@
       "families": ["http"],
       "route": "scoped_tcp",
       "surface": "capture-http-status",
-      "observed": "First HTTP/1.1 response status prefix on a new socket.",
-      "limit": "Not complete HTTP transactions or later keep-alive responses.",
-      "evidence": ["docs/fixtures/gewyvern_http_status_cli_linux_x86_64_20261127.json"]
+      "observed": "First HTTP/1.1 status prefix by default: CI #108 DEB, RPM and workspace agreed on Caddy 200/404/503, keep-alive, interim 103 and the 12/13-byte EOF and reset boundary. Workspace --response-sequence also reports ordered complete responses including interim statuses, skips fixed-length bodies and flags truncation.",
+      "limit": "IPv4 loopback ingress only. A prefix does not prove body delivery. Sequence mode is not in CI #108: 32 statuses/socket, Content-Length or bodyless only, no HEAD, CONNECT, transfer coding, upgrades or request matching.",
+      "evidence": ["docs/fixtures/gewyvern_http_status_cli_linux_x86_64_20261127.json", "docs/fixtures/gewyvern_http_status_ci108_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_sequence_linux_x86_64_20261212.json"]
     },
     {
       "families": ["http"],
@@ -64,9 +64,9 @@
       "families": ["dns"],
       "route": "product_udp",
       "surface": "--capture-udp-port",
-      "observed": "Small DNS A exchanges over direct IPv4 and IPv6 UDP; port-53 truncated-response notice checked independently from the TCP retry on IPv4.",
-      "limit": "Bounded packet observations; TC alone does not prove a retry or match a TCP transaction.",
-      "evidence": ["docs/fixtures/gewyvern_product_dns_linux_x86_64_20261113.json", "docs/fixtures/gewyvern_dns_fallback_linux_x86_64_20261207.json"]
+      "observed": "Small DNS A exchanges over direct IPv4 and IPv6 UDP; port-53 truncated-response notice checked independently from the TCP retry on IPv4. CI #108 DEB, RPM and workspace CLIs agreed on IPv4: dns/error identified NXDOMAIN but not a normal A answer, AAAA NODATA or a truncated NOERROR reply.",
+      "limit": "Bounded packet observations; dns_lookup does not establish resolution success. TC alone does not prove a retry or match a TCP transaction. Package comparison used IPv4 only.",
+      "evidence": ["docs/fixtures/gewyvern_product_dns_linux_x86_64_20261113.json", "docs/fixtures/gewyvern_dns_fallback_linux_x86_64_20261207.json", "docs/fixtures/gewyvern_dns_ci108_linux_x86_64_20261212.json"]
     },
     {
       "families": ["dns"],
@@ -74,15 +74,23 @@
       "surface": "capture-dns-tcp",
       "observed": "Automatic retry versus direct TCP and TC-only controls. Reused sockets preserve per-direction order and numeric question type/class, including A and AAAA queries for the same name with different answer counts verified independently.",
       "limit": "New IPv4 loopback sockets, standard single-question messages. A partial final frame suppresses that direction's entire list. No answer decoding or automatic request/reply or UDP/TCP correlation.",
-      "evidence": ["docs/fixtures/gewyvern_dns_fallback_linux_x86_64_20261207.json", "docs/fixtures/gewyvern_dns_reuse_linux_x86_64_20261207.json", "docs/fixtures/gewyvern_dns_question_linux_x86_64_20261207.json"]
+      "evidence": ["docs/fixtures/gewyvern_dns_fallback_linux_x86_64_20261207.json", "docs/fixtures/gewyvern_dns_reuse_linux_x86_64_20261207.json", "docs/fixtures/gewyvern_dns_question_linux_x86_64_20261207.json", "docs/fixtures/gewyvern_dns_ci108_linux_x86_64_20261212.json"]
     },
     {
-      "families": ["ntp", "snmp", "stun"],
+      "families": ["ntp", "stun"],
       "route": "product_udp",
       "surface": "--capture-udp-port",
-      "observed": "Small direct IPv4 datagrams checked against independent NTP, SNMP and STUN clients.",
-      "limit": "Not IPv6 proof for these families; no NTS, SNMPv3 or TURN/ICE claim.",
+      "observed": "Small direct IPv4 datagrams checked against independent NTP and STUN clients.",
+      "limit": "Not IPv6 proof for these families; no NTS or TURN/ICE claim.",
       "evidence": ["docs/fixtures/gewyvern_product_management_udp_linux_x86_64_20261113.json"]
+    },
+    {
+      "families": ["snmp"],
+      "route": "product_udp",
+      "surface": "--capture-udp-port",
+      "observed": "CI #108 DEB, RPM and workspace on isolated IPv4 Net-SNMP: GET, GETNEXT, one-repetition GETBULK, v1 noSuchName, v2c noSuchObject, dropped reply and same-socket recovery. The updated workspace alone adds bounded response and exception counts to read summaries.",
+      "limit": "A response stage does not prove a successful read or correlate a transaction. Full packet facts retain sensitive bytes. Only fixture markers in the tested CLI outputs were checked. No IPv6, SNMPv3, write or full MIB walk claim.",
+      "evidence": ["docs/fixtures/gewyvern_product_management_udp_linux_x86_64_20261113.json", "docs/fixtures/gewyvern_snmp_ci108_linux_x86_64_20261212.json"]
     },
     {
       "families": ["ftp", "ldap"],
@@ -152,9 +160,9 @@
       "families": ["mdns"],
       "route": "product_udp",
       "surface": "--capture-udp-port",
-      "observed": "Linux IPv4 private veth, Avahi 0.8: classified a 3-question/4-authority startup probe, excluded an ordinary query from probe IR, and observed an unsolicited announcement at a receive-only peer without attributing a query to it. A separate socket decoded the wire records.",
-      "limit": "One kernel, one host and one Avahi configuration. CLI matches bounded header shapes, not resource record contents, name ownership, registration, lookup success or a solicited reply. No live IPv6 or arbitrary-count proof.",
-      "evidence": ["docs/fixtures/gewyvern_mdns_avahi_linux_x86_64_20261207.json"]
+      "observed": "Linux IPv4 private veth, Avahi 0.8: classified a 3-question/4-authority startup probe, excluded an ordinary query from probe IR, and observed an unsolicited announcement at a receive-only peer without attributing a query to it. A separate socket decoded the wire records. CI #108 DEB and RPM payloads reproduced the five workspace scenarios.",
+      "limit": "Single-host runs with one Avahi configuration; package installation was checked separately from capture. CLI matches bounded header shapes, not resource record contents, name ownership, registration, lookup success or a solicited reply. No live IPv6 or arbitrary-count proof.",
+      "evidence": ["docs/fixtures/gewyvern_mdns_avahi_linux_x86_64_20261207.json", "docs/fixtures/gewyvern_mdns_ci108_linux_x86_64_20261212.json"]
     },
     {
       "families": ["mdns"],

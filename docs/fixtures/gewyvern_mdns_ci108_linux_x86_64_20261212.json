@@ -1,0 +1,218 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-12",
+  "observation": "single-host Linux cgroup BPF, isolated IPv4 veth, private Avahi and receive-only peer",
+  "ci": {
+    "repository": "Team-silvortex/gewyvern",
+    "source_commit": "4800f618991dcb8e1a4b5e82c922cfd2d3f692df",
+    "run_number": 108,
+    "run_id": 47782904878,
+    "artifact_id": 16045432292,
+    "zip_sha256": "78513d0916618ccbbba2141df2289d979b13d778c44cbcb6d88536d2b6de2234"
+  },
+  "install": {
+    "command": "gewyvern_validate --json package-install-smoke",
+    "exit": 0,
+    "records_identical_to_ci": true
+  },
+  "harness": {
+    "profile": "lean",
+    "rust": "1.98.0",
+    "sha256": "474bef1c8f90bd2f67e85daab637e8ed8dd0524bf6a9a59d6b3cf1e2da1e0ac1",
+    "test_changes_from_ci_commit": {
+      "tests/production_capture_linux_tdd.rs": "2288e49bd31235eeda4dbbd64674237cc6065f0b8d96462d95faae120759ca77",
+      "tests/production_capture_linux_tdd/network/mdns.rs": "79548bd24ed31c83ceeb569ade8a04ee6441aa8f2c95f2738539df5ed1645f4e"
+    },
+    "test_exit": {
+      "network::mdns::packaged_avahi_ipv4": 0,
+      "network::mdns::avahi_ipv4": 0
+    }
+  },
+  "runs": {
+    "deb": {
+      "cli_sha256": "f8aadac6f2733fbde94958c177cd596089a01c4b4522e1a65f6eb193763b2b0c",
+      "summary_sha256": "21f5a3b2f19427f6b2ea92b518693ddc8897f6d2128693fda1e50584a467671b",
+      "install_smoke": {
+        "artifact": "gewyvern_2.8.1-1_amd64.deb",
+        "artifact_bytes": 6204038,
+        "artifact_sha256": "bbf5869bef4a4f20127f45483670dc419ffecdc8fa957fa8a72865d16325c632",
+        "family": "deb",
+        "image": "ubuntu:24.04",
+        "schema_version": 1,
+        "status": "ok"
+      }
+    },
+    "rpm": {
+      "cli_sha256": "43caddb4475900f03c2bb9c43ef74d4bcb9573f25c7ebc61ea8677a6ccd70324",
+      "summary_sha256": "9cee22561ea56c93dea204d01ee88460902a8af76895a643bb77be2c5f804953",
+      "install_smoke": {
+        "artifact": "gewyvern-2.8.1-1.x86_64.rpm",
+        "artifact_bytes": 9322833,
+        "artifact_sha256": "9ecf72d43d25398bb75de9f717750484ca9c7721258a690865a538d6edf0a8c7",
+        "family": "rpm",
+        "image": "fedora:41",
+        "schema_version": 1,
+        "status": "ok"
+      }
+    },
+    "workspace": {
+      "cli_sha256": "4660d4b23f4f37129fb868aa3aa3f649dee70d56b03f769b1c276d753f9bd876",
+      "summary_sha256": "8d085979016b9611bf706626539a309afc9f79ae87d0ad1a0444582a285253e8",
+      "install_smoke": null
+    }
+  },
+  "common_summary": {
+    "arch": "x86_64",
+    "avahi": "avahi-daemon 0.8",
+    "cases": [
+      {
+        "cli_exit": 0,
+        "cli_matched": 8,
+        "detached": true,
+        "entry": "probe",
+        "final_accounted": true,
+        "loss": false,
+        "matched_phases": [
+          [
+            "probe",
+            "send_probe"
+          ]
+        ],
+        "observed_wire_classes": [
+          "announcement",
+          "probe"
+        ],
+        "probe_counts_qd_ns": [
+          3,
+          4
+        ],
+        "protocol_ir": [
+          "mdns_probe"
+        ],
+        "scenario": "startup",
+        "scope": "publisher",
+        "wire_datagrams": {
+          "announcement": 1,
+          "probe": 3
+        }
+      },
+      {
+        "cli_exit": 0,
+        "cli_matched": 2,
+        "detached": true,
+        "entry": "probe",
+        "final_accounted": true,
+        "loss": false,
+        "matched_phases": [],
+        "observed_wire_classes": [
+          "ordinary"
+        ],
+        "probe_counts_qd_ns": null,
+        "protocol_ir": [],
+        "scenario": "ordinary_lookup",
+        "scope": "publisher",
+        "wire_datagrams": {
+          "ordinary": 1
+        }
+      },
+      {
+        "cli_exit": 0,
+        "cli_matched": 2,
+        "detached": true,
+        "entry": "query",
+        "final_accounted": true,
+        "loss": false,
+        "matched_phases": [
+          [
+            "ordinary",
+            "send_query"
+          ]
+        ],
+        "observed_wire_classes": [
+          "ordinary"
+        ],
+        "probe_counts_qd_ns": null,
+        "protocol_ir": [
+          "mdns_query"
+        ],
+        "scenario": "ordinary_lookup",
+        "scope": "publisher",
+        "wire_datagrams": {
+          "ordinary": 1
+        }
+      },
+      {
+        "cli_exit": 0,
+        "cli_matched": 4,
+        "detached": true,
+        "entry": "query",
+        "final_accounted": true,
+        "loss": false,
+        "matched_phases": [
+          [
+            "announcement",
+            "receive_response"
+          ]
+        ],
+        "observed_wire_classes": [
+          "announcement",
+          "probe"
+        ],
+        "probe_counts_qd_ns": [
+          3,
+          4
+        ],
+        "protocol_ir": [],
+        "scenario": "startup",
+        "scope": "passive_peer",
+        "wire_datagrams": {
+          "announcement": 1,
+          "probe": 3
+        }
+      },
+      {
+        "cli_exit": 0,
+        "cli_matched": 4,
+        "detached": true,
+        "entry": "response",
+        "final_accounted": true,
+        "loss": false,
+        "matched_phases": [
+          [
+            "announcement",
+            "receive_answer"
+          ]
+        ],
+        "observed_wire_classes": [
+          "announcement",
+          "probe"
+        ],
+        "probe_counts_qd_ns": [
+          3,
+          4
+        ],
+        "protocol_ir": [
+          "mdns_response"
+        ],
+        "scenario": "startup",
+        "scope": "passive_peer",
+        "wire_datagrams": {
+          "announcement": 1,
+          "probe": 3
+        }
+      }
+    ],
+    "cli_version": "gewyvern 2.8.1",
+    "kernel": "7.0.0-48-generic",
+    "ok": true,
+    "package_main_sha256": {
+      "probe": "b521fb189e7fd0ff67728e45149e516ee126e5ac5d5c512b2f1b91f7188b408f",
+      "query": "ecf9064c97e968bdc7f3d46134cabcc49cb07e76a572f98edd6fc286e1849a35",
+      "response": "efa076a4b685966661c8f805611ae8cc74f524fae6a805a378621746e294389c"
+    },
+    "production_cli": true,
+    "schema_version": 1
+  },
+  "baseline": "gewyvern_mdns_avahi_linux_x86_64_20261207.json",
+  "limits": "Installation in two disposable containers; live capture with extracted binaries and mDNS DSL or workspace control on one host. Not installed-service, multi-host, IPv6, long-run or public release evidence."
+}

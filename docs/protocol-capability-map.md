@@ -24,6 +24,15 @@ The 2.8.1 development checkpoint adds evidence to the existing DHCPv6 UDP
 route, not a new decoder or a new family. The [operator reference](book/reference-dhcpv6-surface.md)
 explains when a Reply can qualify Renew; the [Linux runbook](live-dhcpv6-qualification.md)
 records the overlapping and settled socket-reuse controls.
+The CI #108 DEB/RPM comparisons repeat the existing
+[mDNS](live-mdns.md#package-comparison), [DNS UDP/TCP](live-dns-tcp.md#package-comparison),
+[SNMP read](live-snmp.md) and [HTTP/1.1](live-http-status.md#package-comparison)
+routes with package payloads. They do not add new protocol families.
+The 2.8.2 [HTTP/1.1 response sequence](live-http-status.md#response-sequence)
+option covers multiple framed statuses per socket, interim and truncated
+responses and the 32-status limit. The new [SNMP counters](live-snmp.md)
+separate error responses from exception bindings. Both have workspace
+evidence, not CI #108 package coverage.
 
 ## Work To 2.10.0
 

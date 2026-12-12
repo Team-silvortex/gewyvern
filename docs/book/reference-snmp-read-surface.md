@@ -40,6 +40,16 @@ statuses or exception values. A receive phase alone does not prove a successful
 read or identify which request caused it. Sparse collectors must retain explicit
 unsupported-offset diagnostics rather than silently falling back to fingerprints.
 
+In the updated workspace, read IR enables `snmp_response_counts` in the
+single-target JSON summary. `response_pdus` counts complete inbound responses
+on UDP remote port 161. `error_status_pdus` counts nonzero status PDUs;
+`no_such_name_pdus` is the status-2 subset. For zero-status responses,
+`no_such_object_bindings`, `no_such_instance_bindings` and
+`end_of_mib_view_bindings` count individual exception bindings, not PDUs.
+An end-of-view indication is not a failed transport. The counts are neither
+request matches nor a count of successful reads. Missing counters in older
+builds are not zeroes. See the [real-agent comparison](../live-snmp.md).
+
 The [Linux SNMP campaign](../script-entrypoints.md) uses a real read-only
 Net-SNMP agent and independent native client checks. It covers one-varbind reads,
 one-repetition bulk, noSuchObject, wrong-community timeout/recovery and separate

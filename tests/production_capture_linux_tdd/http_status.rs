@@ -2,6 +2,8 @@ use super::*;
 use std::net::Ipv4Addr;
 #[path = "http_status_caddy.rs"]
 mod caddy;
+#[path = "http_status_packages.rs"]
+mod packages;
 
 const CASES: [(&[u8], &[u8]); 3] = [
     (b"HTTP/1.", b"1 403 Forbidden\r\nContent-Length: 0\r\n\r\n"),
@@ -174,28 +176,5 @@ pub(super) fn start_observer_for(
     flags: &[&str],
     seconds: u32,
 ) -> Process {
-    let log = dir.join("stderr");
-    let mut capture = Process(
-        Command::new(env!("CARGO_BIN_EXE_gewyvern"))
-            .args([command, "--capture-cgroup"])
-            .arg(&scope.0)
-            .args(flags)
-            .args([
-                "--capture-tcp-port",
-                &port.to_string(),
-                "--capture-seconds",
-                &seconds.to_string(),
-                "--json",
-            ])
-            .stderr(fs::File::create(&log).unwrap())
-            .stdout(fs::File::create(dir.join("report.json")).unwrap())
-            .spawn()
-            .unwrap(),
-    );
-    until(|| {
-        let msg = fs::read_to_string(&log).unwrap();
-        assert!(capture.0.try_wait().unwrap().is_none(), "{msg}");
-        msg.contains(&format!("{command}: ready"))
-    });
-    capture
+    CaptureProduct::workspace().start_observer_for(command, dir, scope, port, flags, seconds)
 }

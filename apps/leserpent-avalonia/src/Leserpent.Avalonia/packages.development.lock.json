@@ -191,7 +191,7 @@
       "leserpent.remoteclient": {
         "type": "Project",
         "dependencies": {
-          "Leserpent.RendererCore": "[2.8.1, )"
+          "Leserpent.RendererCore": "[2.8.2, )"
         }
       },
       "leserpent.renderercore": {

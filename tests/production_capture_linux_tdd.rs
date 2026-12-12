@@ -27,15 +27,20 @@ mod network;
 mod postgres;
 #[path = "production_capture_linux_tdd/private_peer.rs"]
 mod private_peer;
+#[path = "production_capture_linux_tdd/product.rs"]
+mod product;
 #[path = "production_capture_linux_tdd/redis_resp.rs"]
 mod redis_resp;
 #[path = "production_capture_linux_tdd/smtp.rs"]
 mod smtp;
+#[path = "production_capture_linux_tdd/snmp.rs"]
+mod snmp;
 #[path = "production_capture_linux_tdd/tcp_campaign.rs"]
 mod tcp_campaign;
 use gewyvern::export::ExportBundle;
 use gewyvern::ledger::FactKind;
 use gewyvern::live_capture::{CaptureSnapshot, CaptureState};
+use product::{CaptureProduct, command_version};
 use serde_json::{Value, json};
 use socket2::{Domain, Protocol, Socket, Type};
 use std::fs;
@@ -251,41 +256,9 @@ fn start_udp_entry(
     entry: &str,
     args: &[&str],
 ) -> Process {
-    fs::create_dir(directory).unwrap();
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    Process(
-        Command::new(env!("CARGO_BIN_EXE_gewyvern"))
-            .env_clear()
-            .env("HOME", directory.join("home"))
-            .env("GEWY_CONFIG_HOME", directory.join("config"))
-            .env("GEWY_DATA_HOME", directory.join("data"))
-            .env("GEWY_STATE_HOME", directory.join("state"))
-            .env("GEWY_CACHE_HOME", directory.join("cache"))
-            .env("GEWY_PROTOCOL_REGISTRY_ROOT", root.join("protocols"))
-            .current_dir(directory)
-            .args([
-                "--protocol",
-                protocol,
-                "--entry",
-                entry,
-                "--json",
-                "--capture-cgroup",
-            ])
-            .arg(&scope.0)
-            .args(["--capture-udp-port"])
-            .arg(port.to_string())
-            .args(["--capture-status"])
-            .arg(directory.join("status.json"))
-            .args(["--out"])
-            .arg(directory.join("export.json"))
-            .args(args)
-            .stdin(Stdio::null())
-            .stdout(fs::File::create(directory.join("stdout.log")).unwrap())
-            .stderr(fs::File::create(directory.join("stderr.log")).unwrap())
-            .spawn()
-            .unwrap(),
-    )
+    CaptureProduct::workspace().start_entry(scope, port, directory, protocol, entry, args)
 }
+
 fn ready(process: &mut Process, directory: &Path) {
     let deadline = Instant::now() + Duration::from_secs(40);
     while !directory.join("status.json").exists() {

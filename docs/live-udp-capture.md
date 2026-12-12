@@ -9,6 +9,7 @@ runtime API. Capture is explicit, never enabled by installing the program.
 
 For DNS, see [UDP truncation versus a real TCP retry](live-dns-tcp.md).
 For mDNS, see [Avahi probes, ordinary queries and unsolicited announcements](live-mdns.md).
+For SNMP, see [read results, timeouts and private packet exports](live-snmp.md).
 For DHCPv6, see [client capture and Reply attribution](book/reference-dhcpv6-surface.md)
 or the [Linux qualification runbook](live-dhcpv6-qualification.md).
 

@@ -31,6 +31,31 @@ recovery. The [expired-writer check](field-findings.md#only-expired-terminals-ar
 verifies cleanup without any newer terminal commit. Power loss and
 independent-host qualification remain open.
 
+## Same-Commit Package Check
+
+On 2026-12-12 the [CI #108 package comparison](live-mdns.md#package-comparison)
+paired fresh Ubuntu DEB and Fedora RPM install checks with five isolated
+Avahi observations per extracted CLI and a same-host workspace control.
+All 15 collectors exited cleanly. The two containers did not supply two
+independent kernels. This is neither an installed-service test nor evidence
+of a public release.
+
+The [DNS comparison](live-dns-tcp.md#package-comparison) used those same
+verified CLI payloads, not another installation. Two full runs compared the
+workspace, DEB and RPM with the same isolated CoreDNS configuration. Each
+product passed six UDP/TCP controls, four DNS error controls and seven TCP
+reuse cases. Nine intentionally partial captures per run correctly exited 3.
+
+The [SNMP comparison](live-snmp.md) repeated seven cases per product with
+separate full and summary-only runs. Original CI #108 packages and the
+workspace agreed on the existing fields. Only the updated workspace has
+the new response counters. Do not distribute raw SNMP packet exports.
+
+The [HTTP/1.1 package comparison](live-http-status.md#package-comparison)
+repeated 13 client connections per product on private loopback. Two full
+runs agreed. Caddy served the real responses; a separate controlled peer
+exercised EOF and reset around the 13-byte status boundary.
+
 ## Repeat The TCP Peers
 
 For a comparable baseline, use the same checkout on both physical Linux hosts.

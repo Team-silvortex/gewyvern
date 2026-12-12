@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-12",
+  "scope": "Linux IPv4 loopback in a fresh network namespace. Caddy for real HTTP/1.1 responses, native controlled peer for EOF, resets and informational prefixes. Dedicated client cgroup and one out-of-scope control per Caddy run.",
+  "ci": {
+    "repository": "Team-silvortex/gewyvern",
+    "source_commit": "4800f618991dcb8e1a4b5e82c922cfd2d3f692df",
+    "run_number": 108,
+    "run_id": 47782904878,
+    "artifact_id": 16045432292,
+    "zip_sha256": "78513d0916618ccbbba2141df2289d979b13d778c44cbcb6d88536d2b6de2234"
+  },
+  "packages": {
+    "deb": "bbf5869bef4a4f20127f45483670dc419ffecdc8fa957fa8a72865d16325c632",
+    "rpm": "9ecf72d43d25398bb75de9f717750484ca9c7721258a690865a538d6edf0a8c7"
+  },
+  "harness": {
+    "test": "http_status::packages::packaged_cli_http",
+    "rust": "1.98.0",
+    "profile": "lean",
+    "sha256": "db64aaff0d596ea8e9cc0f9395483220af113501af0052391d04083c76fb61fc",
+    "workspace_changes_from_ci_sha256": {
+      "tests/production_capture_linux_tdd.rs": "b763ba090273743a9573fc2b738f6c0c5275c99c9d748ca0c1fa66964723e754",
+      "tests/production_capture_linux_tdd/network/mdns.rs": "0f05a35c2b549a2a105d8fb78fe1109ffdbd19e194cfd07e914a1081e24b424d",
+      "tests/production_capture_linux_tdd/dns_fallback.rs": "dbddab6fa7563e7a6fa7711bddd9f0175e6c392add30b4f3a6563ee875a519b7",
+      "tests/production_capture_linux_tdd/dns_reuse.rs": "3e1a017e9d67156e1bf0833ff631f28a2fef3583c5b3d6895bba1182f8db8d87",
+      "tests/production_capture_linux_tdd/http_status.rs": "9ed816898338e503afc71b8e7ebdf879f954c357ed5c121fcaf4c1a54e9be675",
+      "tests/production_capture_linux_tdd/product.rs": "47f2c7949122afd0e4253dfc524295aecdaef1686593032481955a6184daa21f",
+      "tests/production_capture_linux_tdd/snmp.rs": "ed7f6d84b694c95ba4bc1b2db2aa236471d30b724835d2ad7566c43758ef55cd",
+      "src/validation_harness/linux_tcp_capture/linux/udp_snmp/wire.rs": "cee3a19e17073edbffdba73bedde66b1bc425a9c8208c27899bf4b7f6b068643",
+      "src/ir.rs": "233cddb5d89076616d3d3878cce39ac5c791f2f41c7555a4dcf867d19ab5be92",
+      "src/ir/snmp.rs": "9f8d3ae3f2ed299ae3614fffc28a76366d644136779cd37dc0363871a678097d",
+      "src/report_runtime.rs": "b0a7f70773037752652f8657760b05df5faa6831d7c278c7e47479aa8ba68587",
+      "tests/production_capture_linux_tdd/http_status_packages.rs": "f4751b91d0872ad662adc9424ff5b819d6bc8394221e20429ad9b321d434097f"
+    }
+  },
+  "checks": {
+    "full_runs": 2,
+    "exits": [
+      0,
+      0
+    ],
+    "summary_sha256": "f8d7aa9336bfeca8ce4e401155268806a0c8b8b67a4a566fa16ffaee7d80137a",
+    "product_summary_sha256": {
+      "workspace": "4fdd42d1272291d4fdfad4f6156c432a267a9422ad7150692b0fd3a09ea6d688",
+      "deb": "125f567049a5a309ff500c6fd070f9b52df49900dba4fb1657c355cbe3c30da2",
+      "rpm": "27eeafd5986c25e14a7cde1e88bbbe0270c8f6ed0da98a5279d2da18aa9f69cb"
+    },
+    "identical_summaries": true,
+    "normalization": "Each report row matched the client's socket cookie and local port. Connection identities, cgroup path, server port and packetization were checked within a run, not published. CLI JSON was checked against the expected field set; JSON and stderr were checked for the test markers.",
+    "limits": "First 13 server bytes only. A verified prefix does not imply a complete response, a final status after 1xx or success of all requests on the connection. Not a DSL, HTTPS, installed-service or multi-host check."
+  },
+  "report": {
+    "arch": "x86_64",
+    "caddy_sha256": "9ed84bad5ed8dd4ebc2939ad48689d825f53fc4b003750fad26b9cea03a6cba4",
+    "caddy_version": "2.6.2",
+    "common_cases": {
+      "caddy": {
+        "cases": {
+          "not-found": {
+            "client_statuses": [
+              404
+            ],
+            "outcome": "verified_prefix",
+            "status": 404
+          },
+          "ok": {
+            "client_statuses": [
+              200
+            ],
+            "outcome": "verified_prefix",
+            "status": 200
+          },
+          "reuse-error-first": {
+            "client_statuses": [
+              503,
+              200
+            ],
+            "outcome": "verified_prefix",
+            "status": 503
+          },
+          "reuse-ok-first": {
+            "client_statuses": [
+              200,
+              503,
+              404
+            ],
+            "outcome": "verified_prefix",
+            "status": 200
+          },
+          "unavailable": {
+            "client_statuses": [
+              503
+            ],
+            "outcome": "verified_prefix",
+            "status": 503
+          }
+        },
+        "detached": true,
+        "exit": 0,
+        "incomplete": false,
+        "private_fields_absent": true,
+        "zero_counters": true
+      },
+      "incomplete": {
+        "cases": {
+          "cut-before-space": {
+            "client_bytes": 12,
+            "close": "eof",
+            "outcome": "incomplete_prefix",
+            "status": null
+          },
+          "empty": {
+            "client_bytes": 0,
+            "close": "eof",
+            "outcome": "incomplete_prefix",
+            "status": null
+          },
+          "fresh-after-eof": {
+            "client_bytes": 43,
+            "close": "eof",
+            "outcome": "verified_prefix",
+            "status": 201
+          },
+          "reset-before-space": {
+            "client_bytes": 12,
+            "close": "reset",
+            "outcome": "incomplete_prefix",
+            "status": null
+          }
+        },
+        "detached": true,
+        "exit": 3,
+        "incomplete": true,
+        "private_fields_absent": true,
+        "zero_counters": true
+      },
+      "prefix": {
+        "cases": {
+          "cut-after-prefix": {
+            "client_bytes": 13,
+            "close": "eof",
+            "outcome": "verified_prefix",
+            "status": 502
+          },
+          "cut-in-body": {
+            "client_bytes": 44,
+            "close": "eof",
+            "outcome": "verified_prefix",
+            "status": 200
+          },
+          "interim": {
+            "client_bytes": 68,
+            "close": "eof",
+            "outcome": "verified_prefix",
+            "status": 103
+          },
+          "reset-after-prefix": {
+            "client_bytes": 13,
+            "close": "reset",
+            "outcome": "verified_prefix",
+            "status": 502
+          }
+        },
+        "detached": true,
+        "exit": 0,
+        "incomplete": false,
+        "private_fields_absent": true,
+        "zero_counters": true
+      }
+    },
+    "kernel": "7.0.0-48-generic",
+    "products": {
+      "deb": {
+        "cli_sha256": "f8aadac6f2733fbde94958c177cd596089a01c4b4522e1a65f6eb193763b2b0c",
+        "version": "gewyvern 2.8.1"
+      },
+      "rpm": {
+        "cli_sha256": "43caddb4475900f03c2bb9c43ef74d4bcb9573f25c7ebc61ea8677a6ccd70324",
+        "version": "gewyvern 2.8.1"
+      },
+      "workspace": {
+        "cli_sha256": "44f4de2b0af2af722f25bc129e394989b933811893d7b111d2701b0d20cb8c97",
+        "version": "gewyvern 2.8.1"
+      }
+    },
+    "schema_version": 1
+  }
+}

@@ -252,6 +252,18 @@ pub(super) fn summary_json_with_analysis(
     json.push_str(&export.template_id);
     json.push_str("\",");
     append_analysis_context_json(&mut json, export, analysis);
+    if export.protocol_ir.iter().any(|ir| {
+        matches!(
+            ir.operation.as_str(),
+            "snmp_get" | "snmp_get_next" | "snmp_bulk"
+        )
+    }) {
+        // A receive stage is transport evidence, not a successful MIB read.
+        let counts = gewyvern::ir::SnmpResponseCounts::from_facts(&export.facts);
+        if let Ok(value) = serde_json::to_string(&counts) {
+            let _ = write!(json, ",\"snmp_response_counts\":{value}");
+        }
+    }
     let _ = write!(
         json,
         ",\"fragments_loaded\":{},\"hookpoints_failed\":{},\"accepted_facts\":{},\"rejected_facts\":{},\"flows\":{},\"program_findings\":{},\"module_findings\":{},\"reasons\":{},\"degraded\":{}",
