@@ -55,6 +55,11 @@ static ROLLING: Proof = Proof::new("rolling");
 static LIFETIME: Proof = Proof::new("lifetime");
 static READ_WINDOW: Proof = Proof::new("read_window");
 static SPANS: Proof = Proof::new("spans");
+static CLASSES: Proof = Proof::new("classes");
+static FIELD_LINES: Proof = Proof::new("field_lines");
+static STAGE_COST: Proof = Proof::new("stage_cost");
+static STATUS_LINE: Proof = Proof::new("status_line");
+static CONTENT_LENGTH: Proof = Proof::new("content_length");
 
 // Apply the same ordered additions to the sequence, timing and EOF baselines.
 fn check_extensions(mode: &str, mut report: Value) {
@@ -73,9 +78,13 @@ fn check_extensions(mode: &str, mut report: Value) {
         &LIFETIME,
         &READ_WINDOW,
         &SPANS,
+        &CLASSES,
+        &FIELD_LINES,
+        &STAGE_COST,
+        &STATUS_LINE,
+        &CONTENT_LENGTH,
     ] {
         let evidence = proof.get();
-        report["product"] = evidence["product"].clone();
         for (pointer, members) in evidence["added"][mode].as_object().unwrap() {
             let object = report
                 .pointer_mut(pointer)
@@ -90,6 +99,15 @@ fn check_extensions(mode: &str, mut report: Value) {
                 );
             }
         }
+        // The same new cases ran on both CLIs. Check the previous build
+        // before changing the identifier, without storing a second report.
+        if mode == "timing" && proof.stage == "content_length" {
+            assert_eq!(
+                report_hash(report.clone()),
+                evidence["checks"]["baseline_timing_sha256"]
+            );
+        }
+        report["product"] = evidence["product"].clone();
         assert_eq!(
             report_hash(report.clone()),
             evidence["checks"]["summary_sha256"][mode],

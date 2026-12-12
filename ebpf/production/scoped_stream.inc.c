@@ -5,6 +5,9 @@
 #ifndef STREAM_STEP_LIMIT
 #define STREAM_STEP_LIMIT 512
 #endif
+#ifndef STREAM_RUN_LOOP
+#define STREAM_RUN_LOOP(c) bpf_loop(STREAM_STEP_LIMIT, step, c, 0)
+#endif
 struct counts { __u64 no_origin, no_cookie, capacity, invalid; };
 _Static_assert(sizeof(struct counts) == 32, "TCP counters ABI");
 struct {
@@ -114,7 +117,7 @@ static __always_inline int stream_packets(struct __sk_buff *ctx, __u32 outbound)
             c.ack = be32(tcp+8);
 #endif
             __u32 before = STREAM_REPLY_COUNT(r);
-            bpf_loop(STREAM_STEP_LIMIT, step, &c, 0);
+            STREAM_RUN_LOOP(&c);
             if (!r->fault && c.at != total) r->fault = BUDGET;
 #ifdef STREAM_PAYLOAD_PROGRESS
             /* Once per accepted payload, never on ACKs or empty FINs. */

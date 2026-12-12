@@ -57,6 +57,11 @@ impl Case {
             "read-retry" => Some(NO_CONTENT.len()),
             "header-retry" => Some(1),
             "split-version" => Some(5),
+            "split-code" => Some("HTTP/1.1 20".len()),
+            "split-reason" => Some("HTTP/1.1 204 ".len()),
+            "length-split-digit" => Some("HTTP/1.1 200 OK\r\nContent-Length: 1".len()),
+            "length-split-lf" => Some("HTTP/1.1 200 OK\r\nContent-Length: 12\r".len()),
+            "split-framing" => Some("HTTP/1.1 200 OK\r\nTrAnSfEr-".len()),
             "body-retry" => Some(NO_CONTENT.len() + CHUNK_CUT.len()),
             _ => None,
         }
@@ -73,12 +78,15 @@ impl Case {
     }
 
     fn request_cuts(&self) -> &'static [usize] {
+        const SPLIT_LENGTH: &[usize] = &["POST / HTTP/1.1\r\ncOnTeNt-".len()];
         match self.name {
             "split-head" | "split-patch" => &[2],
             "split-version" => &[10],
+            "split-framing" => SPLIT_LENGTH,
             // Keep every write under the segment budget. The last one
             // reaches the frame budget in the middle of a read window.
-            "metadata-exact" | "metadata-over" | "metadata-del" => &[1500, 3000, 4500, 6000, 7500],
+            "metadata-exact" | "metadata-over" | "metadata-del" | "length-frame-exact"
+            | "length-frame-over" => &[1500, 3000, 4500, 6000, 7500],
             _ => &[],
         }
     }
@@ -176,6 +184,32 @@ fn span_cases() -> Vec<Case> {
         ),
         "framed",
     );
+    for (name, field, outcome) in [
+        ("empty-ordinary", "X:\r\nY:\t\r\nContent: x\r\n", "framed"),
+        (
+            "missing-lf",
+            "Note: ok\rX: not-another-field\r\n",
+            "malformed_frame",
+        ),
+        ("bad-name-cr", "Content\rLength: 0\r\n", "malformed_frame"),
+        (
+            "bad-coding-cr",
+            "Transfer\rEncoding: chunked\r\n",
+            "malformed_frame",
+        ),
+        (
+            "duplicate-length",
+            "Content-Length: 0\r\nCoNtEnT-LeNgTh: 0\r\n",
+            "malformed_frame",
+        ),
+        (
+            "mixed-framing",
+            "Content-Length: 0\r\nTransfer-Encoding: chunked\r\n",
+            "unsupported_framing",
+        ),
+    ] {
+        add(name, format!("GET / HTTP/1.1\r\n{field}\r\n"), outcome);
+    }
     let prefix = format!("{line}X-Test: ");
     for (name, len, ending, outcome) in [
         ("metadata-exact", 8192, "\r\n\r\n", "framed"),
@@ -187,12 +221,146 @@ fn span_cases() -> Vec<Case> {
         add(name, format!("{prefix}{pad}{ending}"), outcome);
     }
     cases.push(Case {
+        name: "split-framing",
+        requests: format!("POST / HTTP/1.1\r\ncOnTeNt-LeNgTh: 3\r\n\r\nabc{GET}"),
+        replies: format!("HTTP/1.1 200 OK\r\nTrAnSfEr-EnCoDiNg: chunked\r\n\r\n3\r\nabc\r\n0\r\nX-End:\r\n\r\n{NO_CONTENT}"),
+        outcome: "framed",
+        expected: json!([["POST", [], 200], ["GET", [], 204]]),
+    });
+    cases.push(Case {
         name: "bad-response-version",
         requests: GET.into(),
         replies: NO_CONTENT.replace("HTTP/1.1", "HTTP/1.0"),
         outcome: "malformed_frame",
         expected: json!([["GET", [], null]]),
     });
+    for (name, line, outcome) in [
+        ("split-code", "HTTP/1.1 204 No Content", "framed"),
+        ("split-reason", "HTTP/1.1 204 No Content", "framed"),
+        ("empty-reason", "HTTP/1.1 204 ", "framed"),
+        ("code-before-tab", "HTTP/1.1 204\tNo", "malformed_frame"),
+        ("code-after-tab", "HTTP/1.1\t204 No", "malformed_frame"),
+        ("code-low", "HTTP/1.1 099 Bad", "malformed_frame"),
+        ("code-high", "HTTP/1.1 600 Bad", "malformed_frame"),
+        ("bad-tens", "HTTP/1.1 2/4 Bad", "malformed_frame"),
+        ("bad-units", "HTTP/1.1 20: Bad", "malformed_frame"),
+        ("bad-reason", "HTTP/1.1 204 No\x7f", "malformed_frame"),
+        (
+            "upgrade",
+            "HTTP/1.1 101 Switching Protocols",
+            "unsupported_framing",
+        ),
+    ] {
+        let status = (outcome == "framed").then_some(204);
+        cases.push(Case {
+            name,
+            requests: GET.into(),
+            replies: format!("{line}\r\n\r\n"),
+            outcome,
+            expected: json!([["GET", [], status]]),
+        });
+    }
+    // The space after 204 falls on the last byte of a read or just beyond it.
+    for (name, reason) in [("code-at-edge", "ab"), ("code-over-edge", "abc")] {
+        cases.push(Case {
+            name,
+            requests: GET.into(),
+            replies: format!("HTTP/1.1 103 {reason}\r\n\r\n{NO_CONTENT}"),
+            outcome: "framed",
+            expected: json!([["GET", [103], 204]]),
+        });
+    }
+    cases
+}
+
+fn length_cases() -> Vec<Case> {
+    let mut cases = Vec::new();
+    // HEAD exercises the declared size limit without transferring a 16 MiB body.
+    // A following GET catches a length mistakenly applied to the next response.
+    for (name, value, outcome) in [
+        ("length-max", " 16777216", "framed"),
+        ("length-zero-padded", "00000000016777216", "framed"),
+        ("length-over", " 16777217", "limit_reached"),
+        ("length-over-before-junk", " 16777217x", "limit_reached"),
+        ("length-long", " 99999999999999999999", "limit_reached"),
+        ("length-empty", " \t", "malformed_frame"),
+        ("length-negative", " -1", "malformed_frame"),
+        ("length-plus", "+1", "malformed_frame"),
+        ("length-inner-space", " 1 2", "malformed_frame"),
+        ("length-comma", " 12, 12", "malformed_frame"),
+        ("length-control", " 12\x01", "malformed_frame"),
+        ("length-missing-lf", " 12\rX: bad", "malformed_frame"),
+        (
+            "length-duplicate",
+            " 12\r\nContent-Length: 12",
+            "malformed_frame",
+        ),
+        (
+            "length-and-coding",
+            " 12\r\nTransfer-Encoding: chunked",
+            "unsupported_framing",
+        ),
+        ("length-after-coding", " 12", "unsupported_framing"),
+    ] {
+        let coding = if name == "length-after-coding" {
+            "Transfer-Encoding: chunked\r\n"
+        } else {
+            ""
+        };
+        let mut requests = "HEAD / HTTP/1.1\r\nHost: localhost\r\n\r\n".to_owned();
+        let mut replies = format!("HTTP/1.1 200 Test\r\n{coding}Content-Length:{value}\r\n\r\n");
+        let expected = if outcome == "framed" {
+            requests.push_str(GET);
+            replies.push_str(NO_CONTENT);
+            json!([["HEAD", [], 200], ["GET", [], 204]])
+        } else {
+            json!([["HEAD", [], null]])
+        };
+        cases.push(Case {
+            name,
+            requests,
+            replies,
+            outcome,
+            expected,
+        });
+    }
+    for (name, value) in [
+        ("length-split-digit", " 12"),
+        ("length-split-lf", " 12"),
+        ("length-no-space", "12"),
+        ("length-ows", "\t 0012 \t"),
+    ] {
+        cases.push(Case {
+            name,
+            requests: format!("POST / HTTP/1.1\r\nContent-Length:{value}\r\n\r\nabcdefghijkl{GET}"),
+            replies: format!(
+                "HTTP/1.1 200 OK\r\nContent-Length:{value}\r\n\r\nabcdefghijkl{NO_CONTENT}"
+            ),
+            outcome: "framed",
+            expected: json!([["POST", [], 200], ["GET", [], 204]]),
+        });
+    }
+    for (name, size, outcome) in [
+        ("length-segment-exact", 2048, "framed"),
+        ("length-segment-over", 2049, "segment_budget_exhausted"),
+        ("length-frame-exact", 8192, "framed"),
+        ("length-frame-over", 8193, "limit_reached"),
+    ] {
+        let prefix = "GET / HTTP/1.1\r\nX-Pad: ";
+        let suffix = "\r\nContent-Length: 0\r\n\r\n";
+        let pad = "a".repeat(size - prefix.len() - suffix.len());
+        cases.push(Case {
+            name,
+            requests: format!("{prefix}{pad}{suffix}"),
+            replies: NO_CONTENT.into(),
+            outcome,
+            expected: if outcome == "framed" {
+                json!([["GET", [], 204]])
+            } else {
+                json!([])
+            },
+        });
+    }
     cases
 }
 
@@ -236,6 +404,7 @@ fn cases(mode: &str) -> Vec<Case> {
     match mode {
         "timing-read-window" => read_window_cases(),
         "timing-spans" => span_cases(),
+        "timing-length" => length_cases(),
         _ if mode.starts_with("timing-reuse-") => vec![reuse::case(mode)],
         "timing-upload" | "timing-upload-half" | "timing-upload-wait" | "timing-upload-caddy" => {
             upload::cases(mode)
@@ -919,6 +1088,7 @@ fn production_http_timing() {
         "timing-wire",
         "timing-read-window",
         "timing-spans",
+        "timing-length",
         "timing-errors",
         "timing-wait",
         "timing-half",

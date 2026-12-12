@@ -1,6 +1,6 @@
 use super::{
-    AGGREGATE, ATTRIBUTION, CONTINUITY, COVERAGE, FRAME_LIMIT, GROUPS, LIFETIME, READ_WINDOW,
-    ROLLING, SPANS, report_hash,
+    AGGREGATE, ATTRIBUTION, CLASSES, CONTINUITY, COVERAGE, FRAME_LIMIT, GROUPS, LIFETIME,
+    READ_WINDOW, ROLLING, SPANS, report_hash,
 };
 use serde_json::{Value, json};
 
@@ -29,6 +29,22 @@ fn lifetime_histograms_locate_retired_maxima_and_overlap_independent_client_boun
     let mixed = &proof["added"]["rolling"]["/cases"]["rolling-lifetime"];
     report["cases"]["rolling-lifetime"] = mixed.clone();
     for build in [proof, READ_WINDOW.get(), SPANS.get()] {
+        report["product"] = build["product"].clone();
+        assert_eq!(
+            report_hash(report.clone()),
+            build["checks"]["summary_sha256"]["rolling"]
+        );
+    }
+    let classes = CLASSES.get();
+    report["cases"]["rolling-classes"] =
+        classes["added"]["rolling"]["/cases"]["rolling-classes"].clone();
+    for build in [
+        classes,
+        super::FIELD_LINES.get(),
+        super::STAGE_COST.get(),
+        super::STATUS_LINE.get(),
+        super::CONTENT_LENGTH.get(),
+    ] {
         report["product"] = build["product"].clone();
         assert_eq!(
             report_hash(report.clone()),
@@ -67,6 +83,55 @@ fn lifetime_histograms_locate_retired_maxima_and_overlap_independent_client_boun
                     a <= b && b <= maximum && low <= high && low <= b && a <= high,
                     "{metric}/{p}"
                 );
+            }
+        }
+    }
+}
+
+#[test]
+fn lifetime_status_evidence_preserves_errors_outside_the_retained_window() {
+    let proof = CLASSES.get();
+    let case = &proof["added"]["rolling"]["/cases"]["rolling-classes"];
+    assert_eq!(case["exit"], 0);
+    assert_eq!(case["client_replies"], 416);
+    assert_eq!(case["first_transaction_index"], 408);
+    assert_eq!(case["retained_200"], 8);
+    assert_eq!(case["by_status"].as_object().unwrap().len(), 8);
+    for code in [200, 201, 302, 307, 404, 413, 503, 504] {
+        let n = if code == 200 { 59 } else { 51 };
+        assert_eq!(
+            case["by_status"][code.to_string()],
+            json!({"completed_requests":n})
+        );
+    }
+    let runs = proof["observations"]["runs"].as_array().unwrap();
+    assert_eq!(runs.len(), 2);
+    for run in runs {
+        for (i, (method, code)) in [("GET", 200), ("HEAD", 302), ("POST", 404), ("PUT", 503)]
+            .into_iter()
+            .enumerate()
+        {
+            let class = format!("{}xx", i + 2);
+            let dist = &run[&class];
+            assert_eq!(dist["samples"], if i == 0 { 110 } else { 102 });
+            let peak = &dist["slowest"];
+            assert_eq!(case["retired_peak_indices"][&class], i);
+            assert_eq!(peak["socket_transaction_index"], i);
+            assert_eq!(peak["method"], method);
+            assert_eq!(peak["status"], code);
+            assert!(peak.get("socket_cookie").is_none());
+            let max = peak["duration_ns"].as_u64().unwrap();
+            let mut prev = (0, 0);
+            for field in ["p50", "p95", "p99", "slowest"] {
+                let bounds = |v: &Value| (v[0].as_u64().unwrap(), v[1].as_u64().unwrap());
+                let (lo, hi) = bounds(&dist["client_bounds_ns"][field]);
+                let (a, b) = if field == "slowest" {
+                    (max, max)
+                } else {
+                    bounds(&dist[format!("{field}_range_ns")])
+                };
+                assert!(prev.0 <= a && prev.1 <= b && a <= b && lo <= hi && lo <= b && a <= hi);
+                prev = (a, b);
             }
         }
     }

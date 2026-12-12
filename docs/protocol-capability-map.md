@@ -60,7 +60,25 @@ keeps the newest exchanges instead and counts retired pairs separately.
 Only retained samples contribute to exact window percentiles. The separate
 [lifetime summary](live-http-status.md#lifetime-summary) includes retired
 completions, with bounded P50/P95/P99 intervals and exact maxima by phase
-and total, plus total latency by method. The [Caddy load comparison](live-http-status.md#rolling-overhead)
+and total, plus total latency by method. The workspace
+[lifetime status breakdown](live-http-status.md#lifetime-status-breakdown)
+counts each verified final code and reports total latency by status
+class, even when only successful replies remain in the window.
+The [mixed-status load test](live-http-status.md#mixed-status-load)
+compares that change against 2.8.4 rolling capture and no observer,
+checking counts as well as the cost per request.
+The [field parsing comparison](live-http-status.md#field-parsing-cost)
+keeps status accounting enabled on both sides and tests header boundaries
+across writes. The [rolling stage profile](live-http-status.md#rolling-stage-costs)
+separates window refills, parsing loop work, retirement and lifetime
+statistics, with an uninstrumented CLI control. The
+[status-line comparison](live-http-status.md#status-line-batching)
+checks the reduction in response callbacks against split writes, read
+boundaries and a separate comparison of the two uninstrumented CLIs.
+The [Content-Length comparison](live-http-status.md#content-length-batching)
+checks the same 23 boundary cases on both builds, including the order
+of size, syntax and framing errors.
+The earlier [Caddy load comparison](live-http-status.md#rolling-overhead)
 contrasts that continuous work with no observer, first-status capture and
 timing that has already reached its limit during warm-up. It includes
 before/after measurements for batched reads and metadata parsing. The

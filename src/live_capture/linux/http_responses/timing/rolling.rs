@@ -1,7 +1,9 @@
 use super::*;
 
 mod lifetime;
-use lifetime::{History, Lifetime};
+#[cfg(test)]
+mod profile;
+use lifetime::{History, Lifetime, StatusClass};
 
 #[repr(C)]
 #[derive(Default)]
@@ -13,11 +15,12 @@ struct Ring {
     boundary: u32,
     previous_end_ns: u64,
     history: [History; 7],
+    classes: [StatusClass; 2],
 }
-const _: () = assert!(size_of::<Ring>() == 4104);
+const _: () = assert!(size_of::<Ring>() == 5960);
 
 impl Ring {
-    fn ordered(mut self) -> (Timed, [History; 7]) {
+    fn take_ordered_flow(&mut self) -> Timed {
         let head = self.retired as usize % CAP;
         let f = &mut self.flow.frames;
         // Rotate the partial slot as well: the parser can stop mid-upload,
@@ -28,7 +31,7 @@ impl Ring {
         f.end_ns.rotate_left(head);
         f.edges.rotate_left(head);
         f.headers.rotate_left(head);
-        (self.flow, self.history)
+        std::mem::take(&mut self.flow)
     }
 }
 
@@ -39,7 +42,7 @@ fn render(
     client: Option<Ring>,
     window: tcp_observer::CaptureWindow,
 ) -> (Value, bool) {
-    let (s, c) = match (server, client) {
+    let (mut s, mut c) = match (server, client) {
         (Some(s), Some(c)) => (s, c),
         (s, c) => return pair(cookie, s.map(|r| r.flow), c.map(|r| r.flow), window),
     };
@@ -50,7 +53,7 @@ fn render(
         || s.retired < retired
         || u64::from(s.retired) > u64::from(retired) * CAP as u64
         || (retired == 0) != (previous == 0)
-        || !lifetime::valid(retired, &c.history, &s.history)
+        || !lifetime::valid(&c, &s)
     {
         return (
             json!({"socket_cookie":cookie.to_string(), "local_port":c.flow.port,
@@ -58,8 +61,8 @@ fn render(
             true,
         );
     }
-    let (mut client, methods) = c.ordered();
-    let (server, metrics) = s.ordered();
+    let mut client = c.take_ordered_flow();
+    let server = s.take_ordered_flow();
     if retired != 0 {
         client.origin = base;
     }
@@ -82,7 +85,7 @@ fn render(
             {
                 tx.reuse_idle_ns = first.checked_sub(previous);
             }
-            lifetime.merge(cookie, retired, &methods, &metrics, txs);
+            lifetime.merge(cookie, &c, &s, txs);
             accepted = true;
         },
     );
@@ -165,6 +168,8 @@ mod tests {
             res.end_ns[i] = at + 2;
         }
         c.history[0] = History::example(10, 1000);
+        c.classes[0].total = History::example(10, 1000);
+        c.classes[0].counts[4] = 10;
         s.history = std::array::from_fn(|i| {
             History::example(if i == 5 { 9 } else { 10 }, if i == 6 { 1000 } else { 200 })
         });

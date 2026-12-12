@@ -72,6 +72,11 @@ static __noinline int account_pair(struct http_flow *q, struct http_flow *s, __u
     if (i>=HTTP_CAP || j>=HTTP_CAP) return 0;
     __u32 method=q->statuses[i], status=s->statuses[j], index=q->retired;
     if (!method || method>OPTIONS || (method & (method-1)) || status<200 || status>599) return 0;
+    /* Clang lowers the remainder to multiply/subtract. Keep the index
+     * bound explicit for the verifier before changing any histogram. */
+    __u32 suffix=status%100;
+    barrier_var(suffix);
+    if (suffix>=100) return 0;
     __u64 a=q->first_ns[i], b=q->headers_ns[i], c=q->end_ns[i];
     __u64 d=s->first_ns[j], e=s->headers_ns[j], f=s->end_ns[j];
     if (!a || a>b || b>c || c>d || d>e || e>f) return 0;
@@ -80,6 +85,9 @@ static __noinline int account_pair(struct http_flow *q, struct http_flow *s, __u
             2*!!(method & (POST|PUT|OPTIONS)) +
             4*!!(method & (PATCH|DELETE|OPTIONS));
     if (m>=7) return 0;
+#ifdef HTTP_PROFILE
+    __u64 start=PROFILE_NOW();
+#endif
     account(&q->history[m],f-a,index,method,status);
     account(&s->history[0],b-a,index,method,status);
     account(&s->history[1],c-b,index,method,status);
@@ -89,6 +97,16 @@ static __noinline int account_pair(struct http_flow *q, struct http_flow *s, __u
     if (index && a>=s->previous_end_ns)
         account(&s->history[5],a-s->previous_end_ns,index,method,status);
     account(&s->history[6],f-a,index,method,status);
+    struct http_flow *side=status<400 ? q : s;
+    struct http_status_class *group=&side->classes[(status/100)&1];
+    group->counts[suffix]++;
+    account(&group->total,f-a,index,method,status);
+#ifdef HTTP_PROFILE
+    /* Both directions are held. Keep the nested time once per pair,
+     * regardless of which direction triggered retirement. */
+    q->profile.account_ns+=PROFILE_NOW()-start;
+    q->profile.accounts++;
+#endif
     return 1;
 }
 

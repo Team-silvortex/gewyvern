@@ -1,0 +1,249 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-12",
+  "source_base_commit": "c3b6efc8849ac0400dfcec2deb3544c284e77e75",
+  "scope": "Post-2.8.4 workspace CLI on Linux 7.0.0-48-generic x86_64, isolated IPv4 loopback with Caddy 2.6.2. Not an installed package or performance benchmark.",
+  "harness": {
+    "profile": "lean",
+    "rust": "1.95.0",
+    "sha256": "b44d938ee3b473aac2e021ac10d22b7515a61f7cf2bcebe87eeb61eb2d88034d",
+    "workspace_changes_from_base_sha256": {
+      "ebpf/production/http_responses.bpf.c": "06edaec58f25adf3da08789b2ca7c5f63d365a60c5a056c65dd568b812086478",
+      "ebpf/production/http_timing.bpf.c": "bc1f55509d2fa868ed946992f60a81efef8cdf48e38538ee0def91979ead30ac",
+      "src/live_capture/linux/http_responses/timing/rolling.rs": "ce404ed0086176a732e39acc01dbc8417df0d2874b5021d867208e7c31e446b0",
+      "src/live_capture/linux/http_responses/timing/rolling/lifetime.rs": "b41a45d4b902b35cba8592f1479d7599d7af430f0be70120a8a0582f5bb0a968",
+      "src/main/http_status_cli.rs": "1588103b3bb6b91ea9bea15746e57cac319215317927920bfd87548f3ef363c3",
+      "tests/production_capture_linux_tdd/http_status_rolling.rs": "64f844c3b55b3423190337c381bc72cf2e4ece36d468411f40dbce7103ebfa3f",
+      "tests/production_capture_linux_tdd/http_status_packages.rs": "37dbd56d3d11b2e9c08c0ea81d1abbe80f548ac99786b21c66f8b181e12f705d"
+    }
+  },
+  "checks": {
+    "runs": {
+      "rolling": 2,
+      "timing": 1,
+      "sequence": 1,
+      "eof": 1,
+      "empty": 1
+    },
+    "summary_sha256": {
+      "rolling": "96166f7a183de914ad492421945444caf23401a86178215798020a9675420ac4",
+      "timing": "aebd50a8e7741fb2bae3e65145c80c9801099b3814206d0b64fa2daed22587a2",
+      "sequence": "906875a982022856a6b1d0c0baa2f0a77b7e2e8f7e65ea37aceba5f20d85160d",
+      "eof": "bc506df57c4160b8ed0828bfebc09a680f87aa35e1dd69af381235cb83325da9"
+    },
+    "normalization": "Both rolling summaries had identical digests. Replace product and add rolling-classes to the prior rolling report. Timing, sequence and EOF only change product. Runs below omit cookies and ports. Each class uses the nearest ranks of independent client hold and write/read times."
+  },
+  "product": {
+    "cli_sha256": "10db94259005a6aff20a2fca5366eab2216376eb824b3d9c892c630c06675664",
+    "version": "gewyvern 2.8.4"
+  },
+  "added": {
+    "timing": {},
+    "sequence": {},
+    "eof": {},
+    "rolling": {
+      "/cases": {
+        "rolling-classes": {
+          "by_status": {
+            "200": {
+              "completed_requests": 59
+            },
+            "201": {
+              "completed_requests": 51
+            },
+            "302": {
+              "completed_requests": 51
+            },
+            "307": {
+              "completed_requests": 51
+            },
+            "404": {
+              "completed_requests": 51
+            },
+            "413": {
+              "completed_requests": 51
+            },
+            "503": {
+              "completed_requests": 51
+            },
+            "504": {
+              "completed_requests": 51
+            }
+          },
+          "client_percentile_bounds_checked": [
+            50,
+            95,
+            99
+          ],
+          "client_replies": 416,
+          "exit": 0,
+          "first_transaction_index": 408,
+          "retained_200": 8,
+          "retired_peak_indices": {
+            "2xx": 0,
+            "3xx": 1,
+            "4xx": 2,
+            "5xx": 3
+          }
+        }
+      }
+    }
+  },
+  "observations": {
+    "empty": {
+      "completed_requests": 0,
+      "by_status": {},
+      "by_status_class": {}
+    },
+    "runs": [
+      {
+        "2xx": {
+          "p50_range_ns": [2097152, 2621439],
+          "p95_range_ns": [8388608, 10485759],
+          "p99_range_ns": [25165824, 29360127],
+          "samples": 110,
+          "slowest": {
+            "duration_ns": 100341498,
+            "method": "GET",
+            "socket_transaction_index": 0,
+            "status": 200
+          },
+          "client_bounds_ns": {
+            "p50": [2055870, 2337790],
+            "p95": [9075136, 9461651],
+            "p99": [28061820, 28471334],
+            "slowest": [100059137, 100757764]
+          }
+        },
+        "3xx": {
+          "p50_range_ns": [2097152, 2621439],
+          "p95_range_ns": [8388608, 10485759],
+          "p99_range_ns": [25165824, 29360127],
+          "samples": 102,
+          "slowest": {
+            "duration_ns": 100279498,
+            "method": "HEAD",
+            "socket_transaction_index": 1,
+            "status": 302
+          },
+          "client_bounds_ns": {
+            "p50": [2055880, 2338491],
+            "p95": [9077620, 9478641],
+            "p99": [28082957, 28539114],
+            "slowest": [100078762, 100555386]
+          }
+        },
+        "4xx": {
+          "p50_range_ns": [2097152, 2621439],
+          "p95_range_ns": [8388608, 10485759],
+          "p99_range_ns": [25165824, 29360127],
+          "samples": 102,
+          "slowest": {
+            "duration_ns": 100238976,
+            "method": "POST",
+            "socket_transaction_index": 2,
+            "status": 404
+          },
+          "client_bounds_ns": {
+            "p50": [2055780, 2353577],
+            "p95": [9079324, 9522879],
+            "p99": [28080112, 28555463],
+            "slowest": [100060339, 100472449]
+          }
+        },
+        "5xx": {
+          "p50_range_ns": [2097152, 2621439],
+          "p95_range_ns": [8388608, 10485759],
+          "p99_range_ns": [25165824, 29360127],
+          "samples": 102,
+          "slowest": {
+            "duration_ns": 100253051,
+            "method": "PUT",
+            "socket_transaction_index": 3,
+            "status": 503
+          },
+          "client_bounds_ns": {
+            "p50": [2055640, 2349971],
+            "p95": [9075637, 9515606],
+            "p99": [28079380, 28505595],
+            "slowest": [100079804, 100419405]
+          }
+        }
+      },
+      {
+        "2xx": {
+          "p50_range_ns": [2097152, 2621439],
+          "p95_range_ns": [8388608, 10485759],
+          "p99_range_ns": [25165824, 29360127],
+          "samples": 110,
+          "slowest": {
+            "duration_ns": 100280154,
+            "method": "GET",
+            "socket_transaction_index": 0,
+            "status": 200
+          },
+          "client_bounds_ns": {
+            "p50": [2056897, 2349578],
+            "p95": [9063047, 9465973],
+            "p99": [28082437, 28763413],
+            "slowest": [100060453, 100528034]
+          }
+        },
+        "3xx": {
+          "p50_range_ns": [2097152, 2621439],
+          "p95_range_ns": [8388608, 10485759],
+          "p99_range_ns": [25165824, 29360127],
+          "samples": 102,
+          "slowest": {
+            "duration_ns": 100246223,
+            "method": "HEAD",
+            "socket_transaction_index": 1,
+            "status": 302
+          },
+          "client_bounds_ns": {
+            "p50": [2056387, 2356160],
+            "p95": [9077782, 9517434],
+            "p99": [28064706, 28479143],
+            "slowest": [100061765, 100458731]
+          }
+        },
+        "4xx": {
+          "p50_range_ns": [2097152, 2621439],
+          "p95_range_ns": [8388608, 10485759],
+          "p99_range_ns": [25165824, 29360127],
+          "samples": 102,
+          "slowest": {
+            "duration_ns": 100277449,
+            "method": "POST",
+            "socket_transaction_index": 2,
+            "status": 404
+          },
+          "client_bounds_ns": {
+            "p50": [2056537, 2359125],
+            "p95": [9070871, 9491679],
+            "p99": [28073346, 28529903],
+            "slowest": [100061565, 100501997]
+          }
+        },
+        "5xx": {
+          "p50_range_ns": [2097152, 2621439],
+          "p95_range_ns": [8388608, 10485759],
+          "p99_range_ns": [25165824, 29360127],
+          "samples": 102,
+          "slowest": {
+            "duration_ns": 100274784,
+            "method": "PUT",
+            "socket_transaction_index": 3,
+            "status": 503
+          },
+          "client_bounds_ns": {
+            "p50": [2056667, 2361229],
+            "p95": [9076020, 9484726],
+            "p99": [28063659, 28521904],
+            "slowest": [100081851, 100519469]
+          }
+        }
+      }
+    ]
+  }
+}

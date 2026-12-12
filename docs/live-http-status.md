@@ -224,13 +224,20 @@ boundary, a second request after short and long bodies, and a header
 that fits in exactly 2,048 steps versus one that needs 2,049.
 
 Within a read, the timing parser can validate several bytes per callback
-in the HTTP/1.1 version, request target, ordinary field names and text.
-It stops before a delimiter, invalid byte or budget boundary. A field
-name stays on the single-byte path while it could still match
-`Content-Length` or `Transfer-Encoding`. The [span tests](fixtures/gewyvern_http_spans_linux_x86_64_20261212.json)
+in the HTTP/1.1 version, request target, field names and text.
+The [span tests](fixtures/gewyvern_http_spans_linux_x86_64_20261212.json)
 split the version across writes in both directions and separately check
 the 8 KiB frame metadata limit across six writes. A byte beyond that
 limit is not interpreted, even if it would otherwise be malformed.
+
+In workspace builds after 2.8.4, a callback can also finish an ordinary
+field through its colon, value and CRLF. It cannot cross into the next
+line. A possible `Content-Length` or `Transfer-Encoding` name is matched
+case-insensitively; its colon, framing decision and value still go through
+the original parser. A mismatch returns to that parser at the same byte.
+The [Linux field checks](fixtures/gewyvern_http_field_lines_linux_x86_64_20261212.json)
+cover split names followed by another exchange, empty fields, misplaced
+CR, missing LF, duplicate lengths and conflicting framing.
 
 **Linux evidence.** The [timing comparison](fixtures/gewyvern_http_timing_linux_x86_64_20261212.json)
 sent five requests to Caddy in one write. The client and CLI agreed on
@@ -347,8 +354,8 @@ Counts and maxima are exact for the included samples. Each metric has
 bin after combining counts, never an average of socket percentiles.
 When the rank is the maximum, both bounds are the actual maximum. No
 samples means null bounds and a null slowest record. Per-method lifetime
-distributions cover total latency only. Exact per-status groups and phase
-attribution still describe the retained window in `timing_summary`.
+distributions cover total latency only. Exact per-status **percentiles**
+and phase attribution still describe the retained window in `timing_summary`.
 
 For a lifetime maximum, match `socket_cookie`, then subtract the row's
 `first_transaction_index` from `slowest.socket_transaction_index`.
@@ -360,8 +367,10 @@ Each socket has seven method histograms and seven metric histograms
 (five phases, reuse idle and total). The first eight bins are 64 ns
 wide, then widths double every four bins; bin 127 is open-ended. The
 observer retains only counts and the exact maximum locator per histogram.
-The two 64-entry maps have **513 KiB of value storage** in rolling mode
-(128 x 4,104 bytes), excluding map overhead and per-CPU scratch space.
+In 2.8.4 the two 64-entry maps have 513 KiB of value storage in rolling
+mode (128 x 4,104 bytes), excluding map overhead and per-CPU scratch space.
+The workspace status breakdown below increases this to **745 KiB**
+(128 x 5,960 bytes), without changing non-rolling maps.
 Memory does not grow with the number of retired requests.
 
 The [Linux Caddy comparison](fixtures/gewyvern_http_lifetime_linux_x86_64_20261212.json)
@@ -372,9 +381,38 @@ P50/P95/P99 intervals against these independent bounds and locates a slow
 DELETE 503 at socket index 5 even after the window has advanced to 104.
 These delays are test inputs, not a Caddy performance benchmark.
 
+### Lifetime Status Breakdown
+
+In workspace builds after 2.8.4, use `--request-timing --rolling` to
+answer **did errors occur before the last eight requests?** Compare the
+same code in both summaries. For example, if
+`lifetime_summary.by_status["503"].completed_requests` is 51 and
+`timing_summary.by_status` has no 503, all 51 observed 503s have retired.
+Check coverage first: unobserved requests are not successes.
+
+| Field under `lifetime_summary` | Meaning |
+| --- | --- |
+| `by_status["503"].completed_requests` | Exact count for this final status, no latency estimate |
+| `by_status_class["5xx"].total_ns.p95_range_ns` | Inclusive P95 interval for all completed 500 through 599 responses |
+| `by_status_class["5xx"].total_ns.slowest` | Exact maximum and original request locator for that class |
+
+Only observed groups appear. A capture with no completions returns two
+empty objects. Interim replies, unfinished uploads and incomplete responses
+do not count. Class latency covers the whole exchange, not server CPU time.
+There is no lifetime cross-tabulation of method and status.
+
+In [two Linux Caddy runs](fixtures/gewyvern_http_classes_linux_x86_64_20261212.json)
+the last eight of 416 requests on one connection all returned 200. The
+CLI counted 110 2xx and 102 each of 3xx, 4xx and 5xx, matching the client.
+The slowest 5xx was a PUT 503 at index 3 in both runs. All four class
+maxima had retired, and the P50/P95/P99 ranges overlapped the independent
+client bounds for every class. The client held back the end of headers to
+create the delays. Reproduce with the [rolling test](#rolling-window).
+
 ### Rolling Overhead
 
-On one Linux x86_64 host, the [release-profile Caddy benchmark](fixtures/gewyvern_http_spans_linux_x86_64_20261212.json)
+Before the lifetime status breakdown, the [release-profile Caddy benchmark](fixtures/gewyvern_http_spans_linux_x86_64_20261212.json)
+on one Linux x86_64 host
 used eight client sockets in an isolated loopback network. Each sent one
 GET at a time and verified a small, fixed 200 response. Each mode ran once
 in each position across four rounds. Each run excluded 512 warm-up requests
@@ -450,6 +488,285 @@ base=$(mktemp -d /tmp/gw-hload.XXXXXXXX)
 sudo GEWY_HTTP_LOAD_OUT="$base/run" "${TEST_EXE:?set TEST_EXE}" \
   --ignored --exact http_status::packages::load::production_http_load --nocapture
 ```
+
+### Mixed Status Load
+
+The [paired Linux runs](fixtures/gewyvern_http_classes_load_linux_x86_64_20261212.json)
+compare **2.8.4 rolling** with **workspace rolling including status counts**.
+Both binaries report 2.8.4; their SHA-256 digests distinguish them. Each
+campaign used a single real Caddy process and a no-observer control. Each of
+eight sockets cycled through 200, 302, 404, 503, 201, 307, 413 and 504,
+checking the expected final status and the entire fixed body before sending
+the next GET. This mix differs from the earlier 200-only workload.
+
+Each campaign ran all six orderings of the three modes. Each short run had
+4,096 warm-up and 262,144 measured requests. The long attachments reused
+the same sockets for 24 measured windows after one warm-up. The first
+campaign ran the baseline long test first; the second reversed that order.
+Only the second sampled CPU pressure (`some` in microseconds for the host
+and client cgroup) outside the timed loop. Missing pressure data is null,
+not zero. These intervals measure runnable tasks waiting, not CPU consumed.
+
+**Incremental cost.** For each short round, divide the workspace result
+by that round's 2.8.4 result and subtract one. The table summarizes those
+12 paired changes, not the difference between two independent medians.
+Latency is measured by the client, not from the CLI's histogram ranges.
+
+| Metric | Median change | Range across rounds |
+| --- | ---: | ---: |
+| Requests/s | -0.56% | -3.05% to +4.85% |
+| CPU time/request | +0.24% | -2.19% to +2.28% |
+| Client P50 | +0.14% | -3.27% to +2.88% |
+| Client P95 | +0.87% | -9.26% to +5.58% |
+| Client P99 | +0.92% | -4.17% to +5.60% |
+
+The extra CPU time was 0.18 us/request at the median. Relative to **no
+observer**, workspace rolling cost 8.74 us/request (+13.06%) and throughput
+was 11.88% lower. These are different comparisons. Neither the small
+increment nor its sign is a guarantee on other hosts.
+
+**Sustained coverage.** Each long run verified 6,295,552 completions,
+including warm-up. Both workspace runs counted exactly 786,944 per final
+code and 1,573,888 samples per class. Each CLI's 48 RSS snapshots were
+constant within that run, excluding kernel maps. Each run lasted about
+a minute, not long enough to rule out slower growth.
+
+| Campaign, run order | Measured seconds | Requests/s | Window P99 range (us) | CLI RSS (KiB) |
+| --- | ---: | ---: | ---: | ---: |
+| A, 2.8.4 | 64.60 | 97,394 | 221 to 2,041 | 5,940 |
+| A, workspace | 51.23 | 122,812 | 212 to 253 | 5,988 |
+| B, workspace | 52.23 | 120,449 | 218 to 249 | 6,064 |
+| B, 2.8.4 | 51.23 | 122,817 | 218 to 230 | 5,924 |
+
+The first three baseline windows in A exceeded 1 ms P99. The spike
+did not repeat in B. No client throttling was recorded in either campaign.
+During B's long runs CPU pressure occupied about 7.2% to 11.9% of host
+wall time and 1.8% to 3.0% in the client cgroup. Those readings cannot
+explain A's spike. Do not infer a speedup from A's sequential runs.
+
+**Reproduce.** Build the baseline from commit `c3b6efc8` with
+`cargo build --release --locked --all-features -p gewyvern --bin gewyvern`.
+Stage that trusted binary separately as `$GEWY_HTTP_BASE_ROOT/usr/bin/gewyvern`
+and set `GEWY_HTTP_BASE_SHA256` to its verified digest. Build the workspace
+test and set `TEST_EXE` as in [Rolling Overhead](#rolling-overhead). Run the
+following once per order, with `GEWY_HTTP_SOAK_FIRST` set to `baseline`
+and then `rolling`. All paths must be absolute.
+
+```sh
+base=$(mktemp -d /tmp/gw-hpair.XXXXXXXX)
+sudo GEWY_HTTP_LOAD_OUT="$base/run" GEWY_HTTP_BASE_ROOT="$GEWY_HTTP_BASE_ROOT" \
+  GEWY_HTTP_BASE_SHA256="$GEWY_HTTP_BASE_SHA256" GEWY_HTTP_SOAK_FIRST="$GEWY_HTTP_SOAK_FIRST" \
+  "$TEST_EXE" --ignored --exact http_status::packages::load::production_http_status_load --nocapture
+```
+
+### Field Parsing Cost
+
+The [paired field comparison](fixtures/gewyvern_http_field_lines_linux_x86_64_20261212.json)
+uses the **workspace binary from the mixed-status test** as its baseline,
+not the released 2.8.4 CLI. Both sides must report all eight status counts
+and all four class distributions. The only production change is how the
+parser processes field lines; the rolling window, map sizes and budgets
+are unchanged.
+
+**Six short rounds.** Both builds counted every completion. The last
+column is the median of the six within-round differences, not a
+subtraction of the two preceding medians.
+
+| Metric | Before | Field lines | Paired change |
+| --- | ---: | ---: | ---: |
+| CPU us/request | 74.95 | 74.18 | -0.53 (-0.71%) |
+| Requests/s | 125,280 | 125,558 | +0.22% |
+| Client P99 us | 216.18 | 218.19 | +0.96% |
+| Ready ms | 494 | 553.5 | +59.5 |
+
+The measured CPU cost decreased in all six pairs, by 3 to 2,473 ns per
+request. Relative to the same no-observer runs, median additional CPU
+was 13.00% before and 11.84% after. These are separately paired ratios,
+not a 1.16% saving in total CPU. Startup got slower in all six rounds.
+An experimental separate name-prefix helper increased median paired
+startup time by 152.5 ms vs. the original baseline. Its reverse-order
+run is preserved under `rejected_prefix_helper`; it is not shipped.
+
+**Sustained coverage.** Each 24-window attachment counted 6,295,552
+completions including warm-up, 786,944 per status. The baseline measured
+123,936 requests/s and 75.53 CPU us/request; the later field-line run
+measured 115,364 requests/s and 78.46 CPU us/request. Host CPU pressure
+in the latter changed from 7.0-8.6% in windows 1-7 to 11.2-15.3% in
+windows 8-24. Neither client recorded quota throttling. These sequential
+runs did not isolate the cause of the slowdown. The short-run result is
+not evidence of a sustained throughput or tail-latency improvement.
+
+To reproduce, use the [mixed-status procedure](#mixed-status-load) with
+the pre-optimization workspace binary and its digest. Use the test name
+`http_status::packages::load::production_http_parser_load` and
+`GEWY_HTTP_SOAK_FIRST=baseline`. The harness rejects a baseline without
+status accounting.
+
+### Rolling Stage Costs
+
+In the [Linux Caddy profile](fixtures/gewyvern_http_stage_cost_linux_x86_64_20261212.json),
+the largest interval was the **response-side loop after subtracting
+refills and retirement**: 2.500 us per exchange, versus 1.426 us on the
+request side. This points to response parsing and loop dispatch as the
+next place to measure, not to dropping lifetime statistics.
+
+The harness ran all six orders of three modes: the workspace release
+CLI with rolling capture, a test worker counting operations, and the
+same worker also measuring elapsed time. On eight persistent sockets
+each run counted 266,240 exchanges including warm-up, 33,280 per status
+and 66,560 per class. The workers retired 266,176 pairs and retained 64.
+Both probes counted 17 request and 27.75 response callbacks per exchange
+on average, with 3 and 5.875 read-window refills respectively.
+
+| Timed loop interval, both directions | Median us/exchange | Median share |
+| --- | ---: | ---: |
+| Loop remainder, including callbacks, cached reads and state transitions | 3.930 | 73.64% |
+| Metadata window refills only | 0.757 | 14.20% |
+| Retiring an exchange, excluding statistics | 0.396 | 7.42% |
+| Updating distributions and exact status counts | 0.252 | 4.71% |
+| Entire loop | 5.332 | 100% |
+
+These are independent medians across six timed runs. Each run subtracts
+refills and the full retirement interval from the loop, then subtracts
+the nested statistics update from retirement exactly once across both
+directions. The clocks measure elapsed time **inside the probe**, not
+CPU time or end-to-end latency. They exclude IP/TCP header reads and map
+lookups outside the loop. Clock reads themselves affect these intervals.
+
+For a separate check, process CPU sums the client, Caddy and observer
+over the 262,144 measured requests, **excluding** warm-up. Relative to
+the CLI, median within-round CPU differences were +0.070 us/request
+(+0.10%) for counts and +1.275 us/request (+1.76%) for timing. Timing
+versus counts alone ranged from -1.081 to +1.748 us/request, median
++1.133 us. These short runs do not give a correction factor for individual
+timers. The normal CLI has no profiling option, extra clocks or enlarged
+map entries. Its rolling, timing, sequence and EOF summaries matched the
+field-line build after replacing only the product identifier.
+
+To reproduce on Linux, use the [rolling load prerequisites](#rolling-overhead).
+Build both tests using the command below, then set `GEWY_HTTP_PROFILE_WORKER`
+to the absolute path of the resulting **lib test** and `TEST_EXE` to
+the **production_capture_linux_tdd** executable. The harness creates
+the output directory and runs in an isolated network namespace.
+
+```sh
+cargo test --release --all-features --locked -p gewyvern --lib --test production_capture_linux_tdd --no-run
+base=$(mktemp -d /tmp/gw-hstages.XXXXXXXX)
+sudo GEWY_HTTP_LOAD_OUT="$base/run" GEWY_HTTP_PROFILE_WORKER="$GEWY_HTTP_PROFILE_WORKER" \
+  "$TEST_EXE" --ignored --exact http_status::packages::load::production_http_stage_cost --nocapture
+```
+
+### Status Line Batching
+
+The HTTP/1.1 timing parser already checks the version after the initial
+`H`. When the next space, three digits and trailing space fit in the
+current 32-byte read and both remaining budgets, it can consume them
+together and continue into the reason phrase. Short reads, invalid
+separators, invalid codes and 101 use the existing scalar path. The first
+byte timestamp, ACK boundary, metadata and segment limits are unchanged.
+
+The [Linux status-line comparison](fixtures/gewyvern_http_status_line_linux_x86_64_20261212.json)
+adds 13 TCP cases. These include a split inside the code, a split before
+the reason, an empty reason and a 103 followed by a 204 whose trailing
+space is at or just beyond the read boundary. Malformed responses and an
+unsupported upgrade leave the GET without a final status.
+
+**Work per exchange.** Repeating the [stage profile](#rolling-stage-costs)
+reduced response callbacks from 27.75 to 21.75 (-21.62%) on these Caddy
+replies. Request callbacks stayed at 17, refills at 3 and 5.875 per
+direction. Every profiled run retired and accounted for 266,176 pairs.
+This is a workload-specific reduction in callbacks, not a CPU saving of
+21.62%. Median host CPU pressure (PSI some) across the two separate
+profile campaigns was 7.14% before and 21.60% after; use the same-run
+CLI pairs below for performance comparisons.
+
+**Six short rounds, no profiling.** The baseline is the workspace CLI
+from the stage profile. Both builds account for the same eight statuses.
+The final column uses median within-round changes, not differences
+between the two medians.
+
+| Metric | Before | Batched | Paired change |
+| --- | ---: | ---: | ---: |
+| CPU us/request | 82.45 | 81.66 | -0.882 (-1.04%) |
+| Requests/s | 101,277 | 104,302 | +2.75% |
+| Client P99 us | 291.35 | 279.09 | -2.95% |
+| Ready ms | 613 | 628.5 | +13 |
+
+CPU decreased in four of six pairs. Across the six pairs CPU changes
+ranged from -3.18% to +0.69%. Startup was never faster.
+
+**Sustained coverage.** Each 24-window run counted 6,295,552 completions
+including warm-up, 786,944 per status. The baseline measured 89,679
+requests/s and 84.00 CPU us/request; the subsequent batched run measured
+94,296 requests/s and 84.21 CPU us/request. Neither client was quota
+throttled. Host CPU pressure ranged from 16.0-62.6% before and 18.1-23.8%
+after. These sequential runs do not establish a sustained CPU saving.
+
+To reproduce, follow the [field comparison](#field-parsing-cost) with
+the unmodified CLI from the stage profile as the baseline. Repeat the
+[stage test](#rolling-stage-costs) with the new worker and CLI to check
+callbacks independently of the CPU measurements.
+
+### Content-Length Batching
+
+In HTTP/1.1 request timing (bounded and rolling), the parser first
+checks whether a Content-Length field is allowed. Only then does it
+try a single-window scan of the value: an optional space or tab, one
+to eight decimal digits and CRLF. This is **not** a new syntax limit.
+The scanner changes no state until the complete line fits the current
+read, the segment budget and the remaining metadata budget. Otherwise
+the original parser consumes the value from its first byte.
+
+The [Linux comparison](fixtures/gewyvern_http_content_length_linux_x86_64_20261212.json)
+ran the same 23 additional TCP cases against both uninstrumented CLIs.
+After replacing only the product identifier, the full normalized timing
+reports were identical. Examples:
+
+- HEAD accepts 16 MiB (16,777,216 bytes), also with extra leading zeros,
+  and the next GET still matches. One byte over reports `limit_reached`,
+  even when an invalid character follows the excessive length.
+- Empty, signed, repeated and comma-separated lengths remain malformed.
+  Mixing Content-Length with Transfer-Encoding in either order remains
+  `unsupported_framing`.
+- Split digits, a split CRLF and optional whitespace preserve body
+  boundaries in the pipeline. Exactly 2,048 segment steps and 8,192
+  metadata bytes are allowed; one extra produces
+  `segment_budget_exhausted` and `limit_reached`, respectively.
+
+**Real Caddy, uninstrumented CLI.** Six rounds covered all orders of
+no capture, the status-line build and the dedicated length scanner.
+CPU covers the client, Caddy and CLI. The last column is the median
+within-round change, not a difference between the two medians.
+
+| Metric | Before | Dedicated scanner | Paired change |
+| --- | ---: | ---: | ---: |
+| CPU us/request | 75.318 | 74.210 | -0.594 (-0.80%) |
+| Requests/s | 121,135 | 123,323 | +1.32% |
+| Client P99 us | 228.58 | 224.49 | -1.94% |
+| Ready ms | 575.5 | 579 | +1 |
+
+CPU fell in all six pairs, by 26 to 1,968 ns per request. An earlier
+candidate routed the length scan through the shared span function.
+Its separate comparison against the same baseline is preserved under
+`shared_span`: paired CPU rose 0.69% and throughput fell 0.74%. The
+two campaigns were not simultaneous; compare each to its own controls.
+
+**Sustained coverage.** Both 24-window runs counted 6,295,552 exchanges
+including warm-up, 786,944 per status. The baseline measured 120,341
+requests/s at 76.31 CPU us/request; the dedicated scanner measured
+123,485 requests/s at 75.12 CPU us/request. Neither client reported
+quota throttling. These runs were sequential, with median host CPU
+pressure of 9.44% and 8.77%, respectively. The observed improvement
+is not a guaranteed speedup on other workloads.
+
+The separate [stage profile](#rolling-stage-costs) recorded 18 response
+callbacks per exchange instead of 21.75 (-17.24%). Request callbacks
+stayed at 17, with 3 request and 5.875 response refills. These counts
+depend on the field layout and read boundaries in this Caddy workload.
+
+To reproduce, follow the [field comparison](#field-parsing-cost) with
+the [status-line build](#status-line-batching) as the pinned baseline.
+Use the same timing harness on both builds for the boundary cases.
 
 ### Phase Durations
 

@@ -22,31 +22,54 @@ pub(super) const SEQUENCES: &[Sequence] = &[
 pub(super) fn handles(mode: &str) -> bool {
     matches!(
         mode,
-        "rolling-caddy" | "timing-rolling" | "rolling-lifetime"
+        "rolling-caddy" | "timing-rolling" | "rolling-lifetime" | "rolling-classes"
     )
 }
 
 const METHODS: [&str; 7] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 const MIXED: usize = 112;
 const SLOW: usize = 5;
+const CODES: [u16; 8] = [200, 302, 404, 503, 201, 307, 413, 504];
+const RETIRED: usize = CODES.len() * 51;
 
 // Caddy cannot send the final response before the empty header line.
 // The client hold is a lower bound; the full write/read interval is an upper bound.
-pub(super) fn mixed_client(stream: &mut TcpStream, dir: &Path, witness: &mut Value) {
+pub(super) fn mixed_client(stream: &mut TcpStream, dir: &Path, witness: &mut Value, classes: bool) {
     stream.set_nodelay(true).unwrap();
     let mut bounds = Vec::new();
-    for i in 0..MIXED {
+    let count = if classes { RETIRED + 8 } else { MIXED };
+    for i in 0..count {
         let method = METHODS[i % METHODS.len()];
-        let code = if i == SLOW { 503 } else { 200 };
+        let (code, hold) = if classes {
+            // Every non-200 and all four class maxima leave the window.
+            let code = if i < RETIRED {
+                CODES[i % CODES.len()]
+            } else {
+                200
+            };
+            (
+                code,
+                match i {
+                    0..=3 => 100,
+                    4..=15 => 28,
+                    16..=55 => 9,
+                    _ => 2,
+                },
+            )
+        } else {
+            (
+                if i == SLOW { 503 } else { 200 },
+                match i {
+                    SLOW => 150,
+                    12..=14 => 39,
+                    15..=38 => 11,
+                    _ => 3,
+                },
+            )
+        };
         let headers = format!(
             "{method} /{PATH_MARKER}/{code} HTTP/1.1\r\nHost: localhost\r\nX-Lab: {REQUEST_HEADER}\r\nContent-Length: 0\r\n"
         );
-        let hold = match i {
-            SLOW => 150,
-            12..=14 => 39,
-            15..=38 => 11,
-            _ => 3,
-        };
         let start = Instant::now();
         stream.write_all(headers.as_bytes()).unwrap();
         let gap = Instant::now();
@@ -132,7 +155,56 @@ pub(super) fn compare_mixed(
         "client_percentile_bounds_checked":[50,95,99],"idle_samples":MIXED-1})
 }
 
-pub(super) fn check_lifetime(mode: &str, lifetime: &Value, summary: &Value) {
+pub(super) fn compare_classes(
+    exit: i32,
+    report: &Value,
+    summary: &Value,
+    lifetime: &Value,
+    clients: &[Value],
+) -> Value {
+    assert_eq!(exit, 0);
+    assert_eq!(report["incomplete"], false);
+    let [client] = clients else {
+        panic!("expected one client")
+    };
+    let row = &report["connections"][0];
+    assert_eq!(report["connections"].as_array().unwrap().len(), 1);
+    assert_eq!(row["socket_cookie"], client["socket_cookie"]);
+    assert_eq!(row["first_transaction_index"], RETIRED);
+    assert_eq!(summary["completed_requests"], 8);
+    assert_eq!(summary["by_status"].as_object().unwrap().len(), 1);
+    assert_eq!(summary["by_status"]["200"]["completed_requests"], 8);
+    let bounds: Vec<[u64; 2]> = serde_json::from_value(client["bounds_ns"].clone()).unwrap();
+    let statuses: Vec<u16> = serde_json::from_value(client["client_statuses"].clone()).unwrap();
+    assert_eq!(bounds.len(), RETIRED + 8);
+    assert_eq!(bounds.len(), statuses.len());
+    assert_eq!(lifetime["by_status_class"].as_object().unwrap().len(), 4);
+    let mut peaks = json!({});
+    for class in 2..=5 {
+        let key = format!("{class}xx");
+        let group = &lifetime["by_status_class"][&key];
+        let subset: Vec<_> = statuses
+            .iter()
+            .zip(&bounds)
+            .filter_map(|(&s, &interval)| (s / 100 == class).then_some(interval))
+            .collect();
+        assert_eq!(group["completed_requests"], subset.len());
+        check_ranges(&group["total_ns"], &subset);
+        let peak = &group["total_ns"]["slowest"];
+        let at = peak["socket_transaction_index"].as_u64().unwrap() as usize;
+        assert_eq!(at, usize::from(class - 2));
+        assert_eq!(peak["socket_cookie"], client["socket_cookie"]);
+        assert_eq!(peak["status"], statuses[at]);
+        assert_eq!(peak["method"], METHODS[at % METHODS.len()]);
+        assert!((bounds[at][0]..=bounds[at][1]).contains(&peak["duration_ns"].as_u64().unwrap()));
+        peaks[key] = json!(at);
+    }
+    json!({"exit":exit,"client_replies":bounds.len(),"first_transaction_index":RETIRED,
+        "retained_200":8,"by_status":lifetime["by_status"],"retired_peak_indices":peaks,
+        "client_percentile_bounds_checked":[50,95,99]})
+}
+
+pub(super) fn check_lifetime(mode: &str, lifetime: &Value, summary: &Value, clients: &[Value]) {
     let n = &summary["rolling_window"]["observed_completed_requests"];
     assert_eq!(lifetime["completed_requests"], *n);
     assert_eq!(
@@ -142,6 +214,41 @@ pub(super) fn check_lifetime(mode: &str, lifetime: &Value, summary: &Value) {
     for (metric, dist) in lifetime["metrics"].as_object().unwrap() {
         if metric != "reuse_idle_ns" {
             assert_eq!(dist["samples"], *n);
+        }
+    }
+    let mut exact = std::collections::BTreeMap::<u16, usize>::new();
+    if mode == "timing-rolling" {
+        // Exclude 100, 103 and requests without a verified final response.
+        exact.extend([(200, 2), (204, 24)]);
+    } else {
+        for client in clients {
+            for code in client["client_statuses"].as_array().unwrap() {
+                *exact.entry(code.as_u64().unwrap() as u16).or_default() += 1;
+            }
+        }
+    }
+    assert_eq!(
+        lifetime["by_status"].as_object().unwrap().len(),
+        exact.len()
+    );
+    for (code, count) in &exact {
+        assert_eq!(
+            lifetime["by_status"][code.to_string()],
+            json!({"completed_requests":count})
+        );
+    }
+    for class in 2..=5 {
+        let count: usize = exact
+            .range(class * 100..(class + 1) * 100)
+            .map(|(_, count)| count)
+            .sum();
+        let key = format!("{class}xx");
+        if count == 0 {
+            assert!(lifetime["by_status_class"].get(key).is_none());
+        } else {
+            let group = &lifetime["by_status_class"][key];
+            assert_eq!(group["completed_requests"], count);
+            assert_eq!(group["total_ns"]["samples"], count);
         }
     }
     if mode == "rolling-caddy" {
@@ -251,6 +358,8 @@ fn empty_rolling_capture() {
     let life = &report["lifetime_summary"];
     assert_eq!(life["completed_requests"], 0);
     assert_eq!(life["by_method"], json!({}));
+    assert_eq!(life["by_status"], json!({}));
+    assert_eq!(life["by_status_class"], json!({}));
     for dist in life["metrics"].as_object().unwrap().values() {
         assert_eq!(dist["samples"], 0);
         for field in ["slowest", "p50_range_ns", "p95_range_ns", "p99_range_ns"] {
@@ -268,7 +377,12 @@ fn production_http_rolling() {
     let scope = isolate();
     let product = CaptureProduct::workspace();
     let mut groups = json!({});
-    for mode in ["rolling-caddy", "timing-rolling", "rolling-lifetime"] {
+    for mode in [
+        "rolling-caddy",
+        "timing-rolling",
+        "rolling-lifetime",
+        "rolling-classes",
+    ] {
         groups[mode] = run_case(&product, &scope, &out.join(mode), mode, Observation::Timing);
     }
     let summary = json!({"schema_version":1,"arch":std::env::consts::ARCH,

@@ -24,6 +24,19 @@ struct http_distribution {
     __u16 method, status;
     __u64 maximum;
 };
+struct http_status_class {
+    struct http_distribution total;
+    __u32 counts[100];
+};
+#ifdef HTTP_PROFILE
+/* Only the ignored Linux test worker defines HTTP_PROFILE. Counts and
+ * timings use the same layout, but the counts build adds no clock reads. */
+struct http_profile {
+    __u64 loop_ns, callbacks, read_ns, refills;
+    __u64 release_ns, releases, account_ns, accounts;
+};
+#define PROFILE_NOW() (HTTP_PROFILE==2 ? bpf_ktime_get_ns() : 0ULL)
+#endif
 #endif
 struct http_flow {
     __u64 busy, raced;
@@ -39,12 +52,23 @@ struct http_flow {
     __u64 previous_end_ns;
     /* Requests: total by method. Responses: phases, idle and total. */
     struct http_distribution history[7];
+    /* Split final status storage across the two equal-sized maps:
+     * 2xx/3xx on the request side, 4xx/5xx on the response side. */
+    struct http_status_class classes[2];
+#ifdef HTTP_PROFILE
+    struct http_profile profile;
+#endif
 #endif
 #endif
 };
 #ifdef HTTP_ROLLING
-_Static_assert(sizeof(struct http_distribution)==528 && sizeof(struct http_flow)==4104 &&
+_Static_assert(sizeof(struct http_distribution)==528 && sizeof(struct http_status_class)==928 &&
                HTTP_CAP==8, "rolling HTTP map ABI");
+#ifdef HTTP_PROFILE
+_Static_assert(sizeof(struct http_flow)==6024, "profiled rolling HTTP map ABI");
+#else
+_Static_assert(sizeof(struct http_flow)==5960, "rolling HTTP map ABI");
+#endif
 #define STREAM_REPLY_COUNT(r) ((r)->retired + (r)->count)
 #define HTTP_SLOT(r,i) (((r)->retired+(i)) & (HTTP_CAP-1))
 #define HTTP_BASE(q) ((q)->retired ? (q)->boundary : (q)->origin)
@@ -97,6 +121,9 @@ struct http_window {
     __u32 base;
     __u8 bytes[32];
     __u32 extra_steps; /* Metadata consumed beyond one byte per callback. */
+#ifdef HTTP_PROFILE
+    __u64 read_ns, refills;
+#endif
 };
 
 /* Global linkage lets the kernel verify the variable-length load once,
@@ -108,7 +135,14 @@ __noinline int http_refill(struct __sk_buff *skb, struct http_window *w,
     /* Keep the nonzero check on the helper argument, not end != at. */
     barrier_var(n);
     if (n>sizeof(w->bytes)) n=sizeof(w->bytes);
+#ifdef HTTP_PROFILE
+    __u64 start=PROFILE_NOW();
+#endif
     if (!n || bpf_skb_load_bytes(skb,at,w->bytes,n)) return 1;
+#ifdef HTTP_PROFILE
+    w->read_ns+=PROFILE_NOW()-start;
+    w->refills++;
+#endif
     w->base=at;
     return 0;
 }
@@ -142,24 +176,94 @@ static __always_inline int text_char(__u8 ch) {
     return ch=='\t' || (ch>=32 && ch!=127);
 }
 
+static __always_inline __u32 field_candidates(__u32 mask, __u32 p, __u8 ch) {
+    if (p>=14 || (ch|32)!="content-length"[p]) mask&=~CL;
+    if (p>=17 || (ch|32)!="transfer-encoding"[p]) mask&=~TE;
+    return mask;
+}
+
 #ifdef HTTP_TIMING
 static __always_inline int target_char(__u8 ch) {
     return ch>=33 && ch<=126 && ch!='#';
 }
 
-/* The first byte has already established the state. Consume only bytes
- * that leave it unchanged, within the current read and both budgets.
- * Leave delimiters and errors for the ordinary one-byte transitions. */
-__noinline int http_span(struct http_window *w, struct http_flow *r,
-                         __u32 at, __u32 end, __u32 steps) {
-    if (!w || !r || at>=end || steps>=STREAM_STEP_LIMIT ||
-        r->metadata_bytes>=MAX_METADATA) return 0;
-    __u32 offset=at-w->base;
-    if (offset>=sizeof(w->bytes)) return 0;
+/* One monotonic scan per helper: do not carry multiple parser states
+ * around a bounded loop. Only consume LF immediately after a valid CR. */
+__noinline int http_text(struct http_window *w, struct http_flow *r,
+                         __u32 offset, __u32 limit) {
+    if (!w || !r) return 0;
+    __u32 n=0;
+    for (; n<sizeof(w->bytes); n++) {
+        if (n>=limit) break;
+        __u32 i=offset+n;
+        barrier_var(i);
+        if (i>=sizeof(w->bytes)) break;
+        __u8 ch=w->bytes[i];
+        if (ch=='\r') {
+            r->state=LINE_LF;
+            n++;
+            if (n<limit && i+1<sizeof(w->bytes) && w->bytes[i+1]=='\n') {
+                r->state=FIELD;
+                n++;
+            }
+            break;
+        }
+        if (!text_char(ch)) break;
+    }
+    return n;
+}
+
+static __always_inline __u32 http_span_limit(struct http_flow *r, __u32 at,
+                                             __u32 end, __u32 steps) {
+    if (at>=end || steps>=STREAM_STEP_LIMIT || r->metadata_bytes>=MAX_METADATA) return 0;
     __u32 limit=end-at;
     if (limit>STREAM_STEP_LIMIT-steps) limit=STREAM_STEP_LIMIT-steps;
     if (limit>MAX_METADATA-r->metadata_bytes) limit=MAX_METADATA-r->metadata_bytes;
-    __u32 state=r->state, n=0;
+    return limit;
+}
+
+/* Commit only a complete common Content-Length value after the scalar
+ * framing checks. On a split, overflow or unusual whitespace leave the
+ * entire value to step(), including its first-error and budget ordering. */
+__noinline int http_length_line(struct http_window *w, struct http_flow *r,
+                                __u32 at, __u32 end, __u32 steps) {
+    if (!w || !r) return 0;
+    __u32 limit=http_span_limit(r,at,end,steps), offset=at-w->base;
+    if (limit<3 || offset>sizeof(w->bytes)-3) return 0;
+    __u8 first=w->bytes[offset];
+    __u32 start=first==' ' || first=='\t', value=0;
+    for (__u32 digits=0; digits<=8; digits++) {
+        __u32 n=start+digits;
+        if (n+1>=limit) break;
+        __u32 i=offset+n;
+        barrier_var(i);
+        if (i>=sizeof(w->bytes)-1) break;
+        __u8 ch=w->bytes[i];
+        if (ch=='\r') {
+            if (!digits || w->bytes[i+1]!='\n') break;
+            r->left=value;
+            r->state=FIELD;
+            w->extra_steps+=n+2;
+            r->metadata_bytes+=n+2;
+            return n+2;
+        }
+        if (ch<'0' || ch>'9') break;
+        value=value*10+ch-'0';
+        if (value>MAX_BODY) break;
+    }
+    return 0;
+}
+
+/* The first byte has established the state. Within this read and both
+ * budgets, finish at most one line. Leave framing decisions, the empty
+ * line and invalid bytes for step(), including across short reads. */
+__noinline int http_span(struct http_window *w, struct http_flow *r,
+                         __u32 at, __u32 end, __u32 steps) {
+    if (!w || !r) return 0;
+    __u32 limit=http_span_limit(r,at,end,steps), offset=at-w->base;
+    if (!limit || offset>=sizeof(w->bytes)) return 0;
+    __u32 state=r->state, mask=r->candidates, n=0;
+    if (state==TEXT) goto text;
     for (; n<sizeof(w->bytes); n++) {
         if (n>=limit) break;
         /* Keep the checked index intact across the BPF pointer addition. */
@@ -167,21 +271,52 @@ __noinline int http_span(struct http_window *w, struct http_flow *r,
         barrier_var(i);
         if (i>=sizeof(w->bytes)) break;
         __u8 ch=w->bytes[i];
-        if (state==TEXT) {
-            if (!text_char(ch)) break;
+        if (state==NAME) {
+            /* After the first letter at most one candidate remains. A
+             * mismatch or a framing colon belongs to the scalar parser. */
+            if (mask) {
+                /* Validate before ASCII folding: CR | 32 also equals '-'. */
+                if (!field_char(ch) || !field_candidates(mask,r->pos+n,ch)) break;
+            } else if (ch==':') {
+                r->pos+=n;
+                r->state=TEXT;
+                n++;
+                goto text;
+            } else if (!field_char(ch)) {
+                break;
+            }
         } else if (state==TARGET) {
             if (!target_char(ch)) break;
-        } else if (state==NAME) {
-            if (!field_char(ch)) break;
         } else {
             /* Only entered after the initial H. The next delimiter
              * differs between a request version and a status line. */
             if (n>=7 || ch!="TTP/1.1"[n]) break;
         }
     }
+    r->pos+=n;
+    /* After H + TTP/1.1, consume " ddd " only as a complete unit.
+     * Leave short reads, invalid separators/digits and upgrades to step(). */
+    if (state==STATUS && n==7 && limit>=12 && offset<=sizeof(w->bytes)-12) {
+        const __u8 *p=&w->bytes[offset+7];
+        __u32 a=p[1]-'0', b=p[2]-'0', d=p[3]-'0';
+        if (p[0]==' ' && p[4]==' ' && a>=1 && a<=5 && b<=9 && d<=9) {
+            __u32 code=100*a+10*b+d;
+            if (code!=101) {
+                r->status=code;
+                r->pos+=5;
+                r->state=TEXT;
+                n=12;
+                goto text;
+            }
+        }
+    }
+    goto done;
+text:
+    if (n<limit && offset+n<sizeof(w->bytes))
+        n+=http_text(w,r,offset+n,limit-n);
+done:
     w->extra_steps+=n;
     r->metadata_bytes+=n;
-    if (state!=TEXT) r->pos+=n;
     return n;
 }
 #endif
@@ -216,7 +351,16 @@ static long step(__u32 index, void *data) {
     if (used>=STREAM_STEP_LIMIT) return 1;
 #endif
 #ifdef HTTP_ROLLING
-    if (r->count==HTTP_CAP && !release_transaction(c)) goto limit;
+    if (r->count==HTTP_CAP) {
+#ifdef HTTP_PROFILE
+        __u64 start=PROFILE_NOW();
+#endif
+        if (!release_transaction(c)) goto limit;
+#ifdef HTTP_PROFILE
+        r->profile.release_ns+=PROFILE_NOW()-start;
+        r->profile.releases++;
+#endif
+    }
 #endif
     if (r->count>=HTTP_CAP) goto limit;
     __u32 slot=HTTP_SLOT(r,r->count);
@@ -327,16 +471,19 @@ static long step(__u32 index, void *data) {
                 if (r->framing) goto unsupported; /* CL and TE in either order */
                 r->framing=field; r->pos=0;
                 r->state=field==CL ? LENGTH_START : CODING;
+#ifdef HTTP_TIMING
+                if (field==CL)
+                    c->at+=http_length_line(&c->window,r,c->at,c->end,used+1);
+#endif
             } else r->state=TEXT;
             break;
         }
         if (!field_char(ch)) goto malformed;
         /* Keep only candidate bits and position, never field name/value bytes. */
-        if (p>=14 || (ch|32)!="content-length"[p]) r->candidates&=~CL;
-        if (p>=17 || (ch|32)!="transfer-encoding"[p]) r->candidates&=~TE;
+        r->candidates=field_candidates(r->candidates,p,ch);
         r->pos=p+1;
 #ifdef HTTP_TIMING
-        if (!r->candidates) goto span;
+        goto span;
 #endif
         break;
     }
@@ -499,6 +646,19 @@ unsupported: r->fault=UNSUPPORTED; return 1;
 malformed: r->fault=MALFORMED; return 1;
 }
 #define STREAM_ROW http_flow
+#ifdef HTTP_PROFILE
+static __always_inline void profile_loop(struct cursor *c) {
+    __u64 start=PROFILE_NOW();
+    long calls=bpf_loop(STREAM_STEP_LIMIT, step, c, 0);
+    __u64 end=PROFILE_NOW();
+    struct http_profile *p=&c->r->profile;
+    p->loop_ns+=end-start;
+    p->callbacks+=calls;
+    p->read_ns+=c->window.read_ns;
+    p->refills+=c->window.refills;
+}
+#define STREAM_RUN_LOOP(c) profile_loop(c)
+#endif
 #ifndef HTTP_TIMING
 #define STREAM_INGRESS http_seq_in
 #endif

@@ -99,7 +99,7 @@ fn responses(mode: &str) -> &'static [Response] {
 }
 
 fn caddy(addr: SocketAddrV4, dir: &Path, upstream: Option<&TcpListener>, mode: &str) -> Process {
-    let mut routes: Vec<_> = [200, 404, 408, 413, 503, 504].map(|status| json!({
+    let mut routes: Vec<_> = [200, 201, 302, 307, 404, 408, 413, 503, 504].map(|status| json!({
         "match":[{"path":[format!("/{PATH_MARKER}/{status}")],"header":{"X-Lab":[REQUEST_HEADER]}}],
         "handle":[{"handler":"static_response","status_code":status,
             "headers":{"X-Lab":[RESPONSE_HEADER]},"body":RESPONSE_BODY}],
@@ -259,10 +259,10 @@ fn client() {
         record
     };
     let sequences = caddy_sequences(&mode);
-    if mode == "rolling-lifetime" {
+    if matches!(mode.as_str(), "rolling-lifetime" | "rolling-classes") {
         let mut stream = connect(port);
         let mut witness = record("mixed", &stream, Vec::new());
-        rolling::mixed_client(&mut stream, &dir, &mut witness);
+        rolling::mixed_client(&mut stream, &dir, &mut witness, mode == "rolling-classes");
         records.push(witness);
     } else if coverage::handles(&mode) {
         records = coverage::clients(&mode, port, &dir, record);
@@ -420,7 +420,10 @@ fn compare(
             .remove("lifetime_summary")
             .unwrap();
         let summary = summary.as_ref().unwrap();
-        rolling::check_lifetime(mode, &lifetime, summary);
+        rolling::check_lifetime(mode, &lifetime, summary, &clients);
+        if mode == "rolling-classes" {
+            return rolling::compare_classes(exit, &report, summary, &lifetime, &clients);
+        }
         if mode == "rolling-lifetime" {
             return rolling::compare_mixed(exit, &report, &lifetime, &clients);
         }
@@ -549,7 +552,7 @@ fn run_case(
         || (reuse && mode != "timing-reuse-idle"))
         .then(|| TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap());
     let server = (coverage::handles(mode)
-        || mode == "rolling-lifetime"
+        || matches!(mode, "rolling-lifetime" | "rolling-classes")
         || !caddy_sequences(mode).is_empty()
         || upstream.is_some()
         || matches!(mode, "timing-caddy" | "timing-reuse-idle" | "eof-caddy"))

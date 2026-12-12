@@ -1,6 +1,7 @@
 //! Aggregate only after both directions have been validated. Never merge
 //! percentiles or treat an evicted transaction as an index in the current row.
 use super::*;
+use std::collections::BTreeMap;
 
 const METRICS: [&str; 7] = [
     "request_headers_ns",
@@ -39,6 +40,26 @@ pub(super) struct History {
 }
 const _: () = assert!(size_of::<History>() == 528);
 
+#[repr(C)]
+pub(super) struct StatusClass {
+    pub(super) total: History,
+    pub(super) counts: [u32; 100],
+}
+const _: () = assert!(size_of::<StatusClass>() == 928);
+
+impl Default for StatusClass {
+    fn default() -> Self {
+        Self {
+            total: History::default(),
+            counts: [0; 100],
+        }
+    }
+}
+
+fn classes<'a>(client: &'a Ring, server: &'a Ring) -> impl Iterator<Item = &'a StatusClass> {
+    client.classes.iter().chain(&server.classes)
+}
+
 impl History {
     #[cfg(test)]
     pub(super) fn example(count: u32, maximum: u64) -> Self {
@@ -69,8 +90,23 @@ impl History {
     }
 }
 
-pub(super) fn valid(retired: u32, methods: &[History; 7], metrics: &[History; 7]) -> bool {
+pub(super) fn valid(client: &Ring, server: &Ring) -> bool {
+    let retired = client.retired;
+    let methods = &client.history;
+    let metrics = &server.history;
     let n = u64::from(retired);
+    for (i, class) in classes(client, server).enumerate() {
+        let h = &class.total;
+        let count = class.counts.iter().map(|&c| u64::from(c)).sum::<u64>();
+        if !h.valid(retired, None)
+            || h.count() != count
+            || (count != 0
+                && (usize::from(h.status / 100) != i + 2
+                    || class.counts[usize::from(h.status % 100)] == 0))
+        {
+            return false;
+        }
+    }
     // Totals are independently populated in the two direction maps. Reject
     // a mismatched snapshot even when the transaction counts happen to agree.
     metrics[TOTAL]
@@ -84,6 +120,10 @@ pub(super) fn valid(retired: u32, methods: &[History; 7], metrics: &[History; 7]
                     .iter()
                     .map(|h| u64::from(h.bins[i / 32][i % 32]))
                     .sum::<u64>()
+                && u64::from(count)
+                    == classes(client, server)
+                        .map(|class| u64::from(class.total.bins[i / 32][i % 32]))
+                        .sum::<u64>()
         })
         && methods
             .iter()
@@ -193,24 +233,34 @@ impl Distribution {
 pub(super) struct Lifetime {
     metrics: [Distribution; METRICS.len()],
     methods: [Distribution; METHODS.len()],
+    classes: [Distribution; 4],
+    statuses: BTreeMap<u32, u64>,
 }
 
 impl Lifetime {
     pub(super) fn merge(
         &mut self,
         cookie: u64,
-        retired: u32,
-        methods: &[History; 7],
-        metrics: &[History; 7],
+        client: &Ring,
+        server: &Ring,
         retained: &[Transaction],
     ) {
         for (dist, history) in self
             .metrics
             .iter_mut()
-            .zip(metrics)
-            .chain(self.methods.iter_mut().zip(methods))
+            .zip(&server.history)
+            .chain(self.methods.iter_mut().zip(&client.history))
         {
             dist.merge(cookie, history);
+        }
+        for (i, class) in classes(client, server).enumerate() {
+            self.classes[i].merge(cookie, &class.total);
+            for (offset, &count) in class.counts.iter().enumerate() {
+                if count != 0 {
+                    let status = ((i + 2) * 100 + offset) as u32;
+                    *self.statuses.entry(status).or_default() += u64::from(count);
+                }
+            }
         }
         for (i, tx) in retained.iter().enumerate() {
             let (Some(status), Some(ttfb), Some(headers), Some(body)) = (
@@ -232,7 +282,7 @@ impl Lifetime {
             let peak = Peak {
                 duration_ns: durations.iter().sum(),
                 socket_cookie: cookie,
-                socket_transaction_index: u64::from(retired) + i as u64,
+                socket_transaction_index: u64::from(client.retired) + i as u64,
                 method: tx.method,
                 status,
             };
@@ -249,6 +299,8 @@ impl Lifetime {
                 });
             }
             self.metrics[TOTAL].add(peak);
+            self.classes[(status / 100 - 2) as usize].add(peak);
+            *self.statuses.entry(status).or_default() += 1;
             if let Some(index) = METHODS.iter().position(|&m| m == tx.method) {
                 self.methods[index].add(peak);
             }
@@ -257,19 +309,27 @@ impl Lifetime {
 
     pub(super) fn report(&self) -> Value {
         let mut metrics = json!({});
-        let mut by_method = json!({});
         for (name, dist) in METRICS.iter().zip(&self.metrics) {
             metrics[*name] = dist.report();
         }
-        for (method, dist) in METHODS.iter().zip(&self.methods) {
-            if dist.slowest.is_some() {
-                let total = dist.report();
-                by_method[*method] =
-                    json!({"completed_requests":total["samples"],"total_ns":total});
+        let groups = |names: &[&str], distributions: &[Distribution]| {
+            let mut out = json!({});
+            for (&name, dist) in names.iter().zip(distributions) {
+                if dist.slowest.is_some() {
+                    let total = dist.report();
+                    out[name] = json!({"completed_requests":total["samples"],"total_ns":total});
+                }
             }
+            out
+        };
+        let mut by_status = json!({});
+        for (status, count) in &self.statuses {
+            by_status[status.to_string()] = json!({"completed_requests":count});
         }
         json!({"percentile_method":"nearest_rank_histogram_inclusive_bounds",
-            "completed_requests":metrics["total_ns"]["samples"],"metrics":metrics,"by_method":by_method})
+            "completed_requests":metrics["total_ns"]["samples"],"metrics":metrics,
+            "by_method":groups(&METHODS, &self.methods),"by_status":by_status,
+            "by_status_class":groups(&["2xx","3xx","4xx","5xx"], &self.classes)})
     }
 }
 
@@ -322,18 +382,58 @@ mod tests {
     }
 
     #[test]
+    fn retired_and_retained_statuses_merge_across_sockets_and_class_boundaries() {
+        let mut lifetime = Lifetime::default();
+        for (cookie, code) in [200_u16, 299, 300, 399, 400, 499, 500, 599]
+            .into_iter()
+            .enumerate()
+        {
+            let (mut s, mut c) = super::super::tests::rings();
+            let mut class = std::mem::take(&mut c.classes[0]);
+            class.total.status = code;
+            class.counts[4] = 0;
+            class.counts[usize::from(code % 100)] = 10;
+            let side = if code < 400 { &mut c } else { &mut s };
+            side.classes[usize::from(code / 100 % 2)] = class;
+            c.history[0].status = code;
+            for h in &mut s.history {
+                h.status = code;
+            }
+            s.flow.frames.codes[0] = code.into();
+            let (_, partial) = render(&mut lifetime, cookie as u64 + 1, Some(s), Some(c), None);
+            assert!(!partial);
+        }
+        let report = lifetime.report();
+        assert_eq!(report["completed_requests"], 88);
+        assert_eq!(report["by_status"].as_object().unwrap().len(), 8);
+        for group in report["by_status"].as_object().unwrap().values() {
+            assert_eq!(group, &json!({"completed_requests":11}));
+        }
+        for class in 2..=5 {
+            let group = &report["by_status_class"][format!("{class}xx")];
+            assert_eq!(group["completed_requests"], 22);
+            assert_eq!(group["total_ns"]["samples"], 22);
+            assert_eq!(group["total_ns"]["slowest"]["status"], class * 100);
+        }
+    }
+
+    #[test]
     fn invalid_histories_are_never_merged_into_other_connections() {
         let mut lifetime = Lifetime::default();
         let (s, c) = super::super::tests::rings();
         render(&mut lifetime, 1, Some(s), Some(c), None);
         let expected = lifetime.report();
-        for bad in 0..4 {
+        for bad in 0..8 {
             let (mut s, mut c) = super::super::tests::rings();
             match bad {
                 0 => s.history[TOTAL] = History::example(10, 4096),
                 1 => c.history[0].method = 2,
                 2 => s.history[IDLE].index = 10,
-                _ => s.history[0] = History::example(9, 200),
+                3 => s.history[0] = History::example(9, 200),
+                4 => c.classes[0].counts[4] -= 1,
+                5 => c.classes[0].total.status = 504,
+                6 => c.classes[0].total.status = 205,
+                _ => c.classes[0].total = History::example(10, 4096),
             }
             let (row, partial) = render(&mut lifetime, 2, Some(s), Some(c), None);
             assert!(partial);

@@ -3,6 +3,9 @@
 use super::*;
 use std::sync::mpsc;
 
+#[path = "http_status_stages.rs"]
+mod stages;
+
 const SOCKETS: usize = 8;
 const WARMUP: usize = 512;
 const MEASURED: usize = 32_768;
@@ -11,6 +14,14 @@ const REQUESTS: usize = SOCKETS * MEASURED;
 const MODES: [&str; 4] = ["off", "prefix", "bounded", "rolling"];
 // Each mode runs once in each position and follows every other mode once.
 const ORDER: [[usize; 4]; 4] = [[0, 1, 3, 2], [1, 2, 0, 3], [2, 3, 1, 0], [3, 0, 2, 1]];
+const MIXED: [u16; 8] = [200, 302, 404, 503, 201, 307, 413, 504];
+const _: () = assert!(WARMUP.is_multiple_of(MIXED.len()) && MEASURED.is_multiple_of(MIXED.len()));
+
+struct Workload {
+    mixed: bool,
+    expect_status: bool,
+    windows: usize,
+}
 
 fn cpu_ns(pid: u32) -> u64 {
     let mut clock = 0;
@@ -38,14 +49,26 @@ fn counter(path: &Path, field: &str) -> Option<u64> {
     })
 }
 
+// Optional Linux PSI "some" is elapsed time with runnable tasks waiting
+// for CPU, not process CPU time or proof of why any request was delayed.
+fn pressure_us(path: &Path) -> Option<u64> {
+    let data = fs::read_to_string(path).ok()?;
+    data.lines()
+        .find_map(|line| line.strip_prefix("some "))?
+        .split_whitespace()
+        .find_map(|field| field.strip_prefix("total="))?
+        .parse()
+        .ok()
+}
+
 fn rss(pid: u32) -> u64 {
     counter(&PathBuf::from(format!("/proc/{pid}/smaps_rollup")), "Rss:").unwrap()
 }
 
-fn exchange(stream: &mut TcpStream, request: &[u8]) {
+fn exchange(stream: &mut TcpStream, (request, prefix): &(String, String)) {
     // Only one outstanding GET. Read the entire fixed Caddy reply without
     // a syscall per header byte or any per-request allocations.
-    stream.write_all(request).unwrap();
+    stream.write_all(request.as_bytes()).unwrap();
     let mut buf = [0u8; 1024];
     let mut used = 0;
     loop {
@@ -54,7 +77,7 @@ fn exchange(stream: &mut TcpStream, request: &[u8]) {
         used += n;
         let bytes = &buf[..used];
         if let Some(headers) = bytes.strip_suffix(RESPONSE_BODY.as_bytes()) {
-            assert!(headers.starts_with(b"HTTP/1.1 200 ") && headers.ends_with(b"\r\n\r\n"));
+            assert!(headers.starts_with(prefix.as_bytes()) && headers.ends_with(b"\r\n\r\n"));
             return;
         }
     }
@@ -77,9 +100,22 @@ fn client() {
         .ok()
         .map(|v| v.parse::<u32>().unwrap());
     let stat = PathBuf::from(std::env::var_os("GEWY_HTTP_SCOPE").unwrap()).join("cpu.stat");
-    let request = format!(
-        "GET /{PATH_MARKER}/200 HTTP/1.1\r\nHost: localhost\r\nX-Lab: {REQUEST_HEADER}\r\n\r\n"
-    );
+    let client_pressure = stat.with_file_name("cpu.pressure");
+    let pressure = || {
+        [
+            pressure_us(Path::new("/proc/pressure/cpu")),
+            pressure_us(&client_pressure),
+        ]
+    };
+    let codes = if std::env::var("GEWY_HTTP_LOAD_MIXED").as_deref() == Ok("1") {
+        MIXED
+    } else {
+        [200; MIXED.len()]
+    };
+    let requests = codes.map(|code| (
+        format!("GET /{PATH_MARKER}/{code} HTTP/1.1\r\nHost: localhost\r\nX-Lab: {REQUEST_HEADER}\r\n\r\n"),
+        format!("HTTP/1.1 {code} "),
+    ));
     let cpu = || {
         [
             cpu_ns(std::process::id()),
@@ -101,17 +137,20 @@ fn client() {
     let mut cookies = Vec::with_capacity(SOCKETS);
     thread::scope(|scope| {
         let mut starts = Vec::new();
-        for _ in 0..SOCKETS {
+        for socket in 0..SOCKETS {
             let (go, wait) = mpsc::channel::<Vec<u64>>();
             let (done, replies) = mpsc::channel();
             starts.push((go, replies));
             let ready = ready.clone();
-            let wire = request.as_bytes();
+            let wire = &requests;
             scope.spawn(move || {
                 let mut stream = connect(port);
                 stream.set_nodelay(true).unwrap();
+                // Stagger the cycle across sockets. Both the warm-up and each
+                // window end on a complete cycle, with no extra client writes.
+                let mut cycle = wire.iter().cycle().skip(socket);
                 for _ in 0..WARMUP {
-                    exchange(&mut stream, wire);
+                    exchange(&mut stream, cycle.next().unwrap());
                 }
                 ready
                     .send(
@@ -126,8 +165,9 @@ fn client() {
                 // through all CPU/RSS snapshots, including the last one.
                 while let Ok(mut latencies) = wait.recv() {
                     for ns in &mut latencies {
+                        let request = cycle.next().unwrap();
                         let start = Instant::now();
-                        exchange(&mut stream, wire);
+                        exchange(&mut stream, request);
                         *ns = start.elapsed().as_nanos() as u64;
                     }
                     done.send(latencies).unwrap();
@@ -141,6 +181,7 @@ fn client() {
         for _ in 0..windows {
             let rss_start = memory();
             let throttled = counter(&stat, "nr_throttled");
+            let pressure_start = pressure();
             let before = cpu();
             let start = Instant::now();
             for ((gate, _), buffer) in starts.iter().zip(&mut results) {
@@ -151,12 +192,23 @@ fn client() {
             }
             let elapsed_ns = start.elapsed().as_nanos() as u64;
             let after = cpu();
+            let pressure_end = pressure();
             let periods = counter(&stat, "nr_throttled")
                 .zip(throttled)
                 .map(|(b, a)| b.checked_sub(a).unwrap());
             let rss_end = memory();
             let mut sample = json!({"elapsed_ns":elapsed_ns,"client_throttled_periods":periods,
             "rps": REQUESTS as u64*1_000_000_000/elapsed_ns});
+            for (i, field) in ["host_cpu_some_us", "client_cpu_some_us"]
+                .iter()
+                .enumerate()
+            {
+                sample[*field] = json!(
+                    pressure_end[i]
+                        .zip(pressure_start[i])
+                        .and_then(|(end, start)| end.checked_sub(start))
+                );
+            }
             let mut sum = 0;
             for (i, name) in ["client", "caddy", "cli"].iter().enumerate() {
                 if rss_start[i].is_some() {
@@ -186,9 +238,11 @@ fn client() {
     .unwrap();
 }
 
-fn verify(mode: &str, exit: i32, report: &Value, cookies: &Value, windows: usize) -> Value {
+fn verify(mode: &str, exit: i32, report: &Value, cookies: &Value, load: &Workload) -> Value {
+    let profiled = matches!(mode, "counts" | "timed");
+    let mode = if profiled { "rolling" } else { mode };
     let rows = report["connections"].as_array().unwrap();
-    let expected = WARMUP + MEASURED * windows;
+    let expected = WARMUP + MEASURED * load.windows;
     assert_eq!(rows.len(), SOCKETS);
     assert!(
         report["counters"]
@@ -212,9 +266,16 @@ fn verify(mode: &str, exit: i32, report: &Value, cookies: &Value, windows: usize
                 );
                 assert_eq!(row["transactions"].as_array().unwrap().len(), 8);
             }
-            "rolling" => {
+            "rolling" | "baseline" => {
                 assert_eq!(row["first_transaction_index"], expected - 8, "{outcome}");
                 assert_eq!(row["transactions"].as_array().unwrap().len(), 8);
+                assert!(
+                    row["transactions"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .all(|tx| tx["status"].is_u64())
+                );
             }
             _ => unreachable!(),
         }
@@ -222,7 +283,7 @@ fn verify(mode: &str, exit: i32, report: &Value, cookies: &Value, windows: usize
     let bounded = mode == "bounded";
     assert_eq!(exit, if bounded { 3 } else { 0 });
     assert_eq!(report["incomplete"], bounded);
-    if mode == "rolling" {
+    if matches!(mode, "rolling" | "baseline") {
         let life = &report["lifetime_summary"];
         assert_eq!(life["completed_requests"], SOCKETS * expected);
         assert_eq!(
@@ -233,13 +294,47 @@ fn verify(mode: &str, exit: i32, report: &Value, cookies: &Value, windows: usize
             life["metrics"]["reuse_idle_ns"]["samples"],
             SOCKETS * (expected - 1)
         );
-        assert_eq!(
-            report["timing_summary"]["rolling_window"]["retired_completed_requests"],
-            SOCKETS * (expected - 8)
-        );
+        if !profiled {
+            assert_eq!(
+                report["timing_summary"]["rolling_window"]["retired_completed_requests"],
+                SOCKETS * (expected - 8)
+            );
+        }
         coverage["lifetime_completions"] = life["completed_requests"].clone();
+        if !load.expect_status {
+            assert_eq!(mode, "baseline");
+            assert!(life.get("by_status").is_none() && life.get("by_status_class").is_none());
+        } else if load.mixed {
+            assert_eq!(life["by_status"].as_object().unwrap().len(), MIXED.len());
+            for code in MIXED {
+                assert_eq!(
+                    life["by_status"][code.to_string()]["completed_requests"],
+                    SOCKETS * expected / MIXED.len()
+                );
+            }
+            let classes = &life["by_status_class"];
+            assert_eq!(classes.as_object().unwrap().len(), 4);
+            for key in ["2xx", "3xx", "4xx", "5xx"] {
+                assert_eq!(classes[key]["completed_requests"], SOCKETS * expected / 4);
+                assert_eq!(classes[key]["total_ns"]["samples"], SOCKETS * expected / 4);
+            }
+            coverage["by_status"] = life["by_status"].clone();
+            coverage["class_samples"] = json!(SOCKETS * expected / 4);
+        } else {
+            assert_eq!(
+                life["by_status"]["200"]["completed_requests"],
+                SOCKETS * expected
+            );
+            assert_eq!(
+                life["by_status_class"]["2xx"]["total_ns"],
+                life["metrics"]["total_ns"]
+            );
+        }
     }
-    if mode != "prefix" {
+    if profiled {
+        // The lib test worker renders the verified pairs, not a CLI summary.
+        coverage["retained_samples"] = json!(SOCKETS * 8);
+    } else if mode != "prefix" {
         let summary = &report["timing_summary"];
         assert_eq!(summary["pending_requests"], 0);
         assert_eq!(summary["completed_requests"], SOCKETS * 8);
@@ -255,21 +350,31 @@ fn run(
     port: u16,
     mode: &str,
     dir: &Path,
-    windows: usize,
+    load: Workload,
 ) -> Value {
+    let windows = load.windows;
     fs::create_dir(dir).unwrap();
     detached(scope);
     let flags: &[&str] = match mode {
-        "off" | "prefix" => &[],
+        "off" | "prefix" | "counts" | "timed" => &[],
         "bounded" => &["--request-timing"],
-        "rolling" => &["--request-timing", "--rolling"],
+        "rolling" | "baseline" => &["--request-timing", "--rolling"],
         _ => unreachable!(),
     };
     let start = Instant::now();
     let timeout = if windows == 1 { 90 } else { 240 };
-    let capture = (mode != "off").then(|| {
-        product.start_observer_for("capture-http-status", dir, scope, port, flags, timeout)
-    });
+    let capture = match mode {
+        "off" => None,
+        "counts" | "timed" => Some(stages::start(mode, scope, port, dir)),
+        _ => Some(product.start_observer_for(
+            "capture-http-status",
+            dir,
+            scope,
+            port,
+            flags,
+            timeout,
+        )),
+    };
     let ready_ms = start.elapsed().as_millis();
     let mut cmd = Command::new(std::env::current_exe().unwrap());
     cmd.args([
@@ -282,6 +387,7 @@ fn run(
     .env("GEWY_HTTP_SCOPE", &scope.0)
     .env("GEWY_HTTP_PORT", port.to_string())
     .env("GEWY_HTTP_LOAD_WINDOWS", windows.to_string())
+    .env("GEWY_HTTP_LOAD_MIXED", if load.mixed { "1" } else { "0" })
     .env("GEWY_HTTP_CADDY_PID", server.0.id().to_string())
     .env_remove("GEWY_HTTP_CLI_PID")
     .stdout(Stdio::null());
@@ -311,22 +417,59 @@ fn run(
         detached(scope);
         let report: Value =
             serde_json::from_slice(&fs::read(dir.join("report.json")).unwrap()).unwrap();
-        sample["coverage"] = verify(mode, exit, &report, &data["cookies"], windows);
+        sample["coverage"] = verify(mode, exit, &report, &data["cookies"], &load);
+        if matches!(mode, "counts" | "timed") {
+            sample["stages"] = stages::checked(mode, &report["profile"]);
+        } else {
+            assert!(report.get("profile").is_none());
+        }
     }
     sample
 }
 
-#[test]
-#[ignore = "Linux root/BPF, Caddy, optimized build, new GEWY_HTTP_LOAD_OUT directory"]
-fn production_http_load() {
+enum Comparison {
+    ObserverModes,
+    Released,
+    BeforeParserChange,
+    Stages,
+}
+
+fn campaign(comparison: Comparison) {
+    let paired = matches!(
+        comparison,
+        Comparison::Released | Comparison::BeforeParserChange
+    );
+    let profile_stages = matches!(comparison, Comparison::Stages);
     let exe = std::env::current_exe().unwrap();
     let profile = exe.ancestors().nth(2).and_then(Path::file_name).unwrap();
     assert_eq!(profile, "release", "use cargo test --release");
+    let soak_order: &[&str] = if paired {
+        match std::env::var("GEWY_HTTP_SOAK_FIRST").as_deref() {
+            Ok("rolling") => &["rolling", "baseline"],
+            Ok("baseline") | Err(std::env::VarError::NotPresent) => &["baseline", "rolling"],
+            _ => panic!("GEWY_HTTP_SOAK_FIRST must be baseline or rolling"),
+        }
+    } else if profile_stages {
+        &[]
+    } else {
+        &["rolling"]
+    };
     let out = PathBuf::from(std::env::var_os("GEWY_HTTP_LOAD_OUT").unwrap());
     assert!(out.is_absolute());
     fs::create_dir(&out).unwrap();
     let scope = isolate();
     let product = CaptureProduct::workspace();
+    let baseline = paired.then(|| {
+        let root = PathBuf::from(std::env::var_os("GEWY_HTTP_BASE_ROOT").unwrap());
+        let digest = std::env::var("GEWY_HTTP_BASE_SHA256").unwrap();
+        assert!(root.is_absolute());
+        let dir = out.join("baseline");
+        fs::create_dir(&dir).unwrap();
+        let base = CaptureProduct::stage_cli(&root, &digest, &dir);
+        assert_eq!(command_version(&base.cli, "--version"), "gewyvern 2.8.4");
+        assert_ne!(digest, hash(&fs::read(&product.cli).unwrap()));
+        base
+    });
     let port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
         .unwrap()
         .local_addr()
@@ -338,20 +481,52 @@ fn production_http_load() {
         None,
         "load",
     );
+    let measure = |mode: &str, dir: &Path, windows| {
+        let cli = if mode == "baseline" {
+            baseline.as_ref().unwrap()
+        } else {
+            &product
+        };
+        run(
+            cli,
+            &scope,
+            &server,
+            port,
+            mode,
+            dir,
+            Workload {
+                mixed: paired || profile_stages,
+                expect_status: mode != "baseline" || !matches!(comparison, Comparison::Released),
+                windows,
+            },
+        )
+    };
+    // All permutations: each pair occurs in both orders, with and without
+    // the unobserved control in between. Use the same Caddy throughout.
+    let orders: Vec<Vec<&str>> = if paired || profile_stages {
+        let modes = if profile_stages {
+            ["rolling", "counts", "timed"]
+        } else {
+            ["off", "baseline", "rolling"]
+        };
+        [
+            [0, 1, 2],
+            [2, 1, 0],
+            [1, 2, 0],
+            [0, 2, 1],
+            [2, 0, 1],
+            [1, 0, 2],
+        ]
+        .map(|row| row.map(|i| modes[i]).to_vec())
+        .into()
+    } else {
+        ORDER.map(|row| row.map(|i| MODES[i]).to_vec()).into()
+    };
     let mut rounds = Vec::new();
-    for (i, order) in ORDER.iter().enumerate() {
+    for (i, order) in orders.iter().enumerate() {
         let mut samples = Vec::new();
-        for &index in order {
-            let mode = MODES[index];
-            let sample = run(
-                &product,
-                &scope,
-                &server,
-                port,
-                mode,
-                &out.join(format!("{i}-{mode}")),
-                1,
-            );
+        for &mode in order {
+            let sample = measure(mode, &out.join(format!("{i}-{mode}")), 1);
             eprintln!(
                 "{} {mode}: {} req/s, {} CPU ns/req, p99 {} ns",
                 i + 1,
@@ -363,27 +538,60 @@ fn production_http_load() {
         }
         rounds.push(samples);
     }
-    eprintln!("measuring {SOAK_WINDOWS} consecutive windows on one rolling attachment");
-    let soak = run(
-        &product,
-        &scope,
-        &server,
-        port,
-        "rolling",
-        &out.join("soak"),
-        SOAK_WINDOWS,
-    );
-    let summary = json!({"schema_version":1,"arch":std::env::consts::ARCH,
+    let mut summary = json!({"schema_version":1,"arch":std::env::consts::ARCH,
         "kernel":fs::read_to_string("/proc/sys/kernel/osrelease").unwrap().trim(),
         "caddy_version":command_version(Path::new(CADDY),"version"),
         "caddy_sha256":hash(&fs::read(CADDY).unwrap()),
         "product":{"version":product.checked_version(),"cli_sha256":hash(&fs::read(&product.cli).unwrap())},
         "harness_sha256":hash(&fs::read(&exe).unwrap()),
         "profile":profile.to_str().unwrap(),"sockets":SOCKETS,"warmup_per_socket":WARMUP,
-        "measured_per_socket":MEASURED, "rounds":rounds, "soak":soak});
+        "measured_per_socket":MEASURED, "rounds":rounds});
+    if let Some(base) = &baseline {
+        summary["baseline"] = json!({"version":command_version(&base.cli, "--version"),
+            "cli_sha256":hash(&fs::read(&base.cli).unwrap())});
+        summary["statuses"] = json!(MIXED);
+        summary["soak_order"] = json!(soak_order);
+    }
+    if profile_stages {
+        summary["statuses"] = json!(MIXED);
+        summary["worker_sha256"] = json!(hash(&fs::read(stages::worker()).unwrap()));
+    }
+    for &mode in soak_order {
+        let field = if mode == "baseline" {
+            "baseline_soak"
+        } else {
+            "soak"
+        };
+        eprintln!("measuring {SOAK_WINDOWS} consecutive windows on {mode}");
+        summary[field] = measure(mode, &out.join(field), SOAK_WINDOWS);
+    }
     fs::write(
         out.join("summary.json"),
         serde_json::to_vec_pretty(&summary).unwrap(),
     )
     .unwrap();
+}
+
+#[test]
+#[ignore = "Linux root/BPF, Caddy, optimized build, new GEWY_HTTP_LOAD_OUT directory"]
+fn production_http_load() {
+    campaign(Comparison::ObserverModes);
+}
+
+#[test]
+#[ignore = "Linux root/BPF, Caddy, release build, GEWY_HTTP_LOAD_OUT and pinned 2.8.4 CLI"]
+fn production_http_status_load() {
+    campaign(Comparison::Released);
+}
+
+#[test]
+#[ignore = "Linux root/BPF, Caddy, release build, pinned baseline with lifetime status counts"]
+fn production_http_parser_load() {
+    campaign(Comparison::BeforeParserChange);
+}
+
+#[test]
+#[ignore = "Linux root/BPF, Caddy, release build, GEWY_HTTP_PROFILE_WORKER lib test executable"]
+fn production_http_stage_cost() {
+    campaign(Comparison::Stages);
 }
