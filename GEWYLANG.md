@@ -6,7 +6,7 @@
   <a href="LESERPENT.md">Leserpent</a> ·
   <a href="docs/leselang-language.md">Leselang</a> ·
   <a href="docs/index.md">Documentation</a> ·
-  <a href="https://github.com/Team-silvortex/gewyvern/releases">Releases</a>
+  <a href="docs/history/index.md">Release history</a>
 </p>
 
 **What would count as evidence that a server replied?** In GewyLang you

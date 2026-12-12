@@ -8,7 +8,7 @@
   <a href="LESERPENT.md">Leserpent</a> ·
   <a href="docs/leselang-language.md">Leselang</a> ·
   <a href="docs/index.md">Documentation</a> ·
-  <a href="https://github.com/Team-silvortex/gewyvern/releases">Releases</a>
+  <a href="docs/history/index.md">Release history</a>
 </p>
 
 <img align="right" src="docs/assets/branding/gewyvern-logo-v1.svg" alt="Gewyvern" width="116">
@@ -74,7 +74,6 @@ no source is uploaded. [Build the offline file](apps/gewylang-playground/README.
 On macOS or Linux, use a recent stable Rust toolchain with Cargo, Git and
 a native C toolchain. The first build downloads dependencies. This demo
 needs no root privileges, Cassandra server, daemon, account or live capture.
-Use the source checkout below; published packages may be older.
 
 ```bash
 git clone --depth 1 https://github.com/Team-silvortex/gewyvern.git
@@ -193,9 +192,8 @@ is [project/product/open-source-core.json](project/product/open-source-core.json
 
 - current release line: `v2.8.x`, with `v2.8.4` as the shared workspace version.
 - [Current maintenance notes](docs/history/v2.8.x.md) · [Release history](docs/history/index.md)
-- [Published packages](https://github.com/Team-silvortex/gewyvern/releases)
-  can lag behind the `main` branch. Check the release tag before
-  installing. Use the source checkout for the examples on this page.
+- [Build the CLIs from source](#run-it-locally) or
+  [package them for Debian or RPM-based systems](docs/packaging.md).
 
 ## Documentation Entrypoints
 

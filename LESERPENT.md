@@ -6,7 +6,7 @@
   <strong>Leserpent</strong> ·
   <a href="docs/leselang-language.md">Leselang</a> ·
   <a href="docs/index.md">Documentation</a> ·
-  <a href="https://github.com/Team-silvortex/gewyvern/releases">Releases</a>
+  <a href="docs/history/index.md">Release history</a>
 </p>
 
 <p align="center">
@@ -55,18 +55,16 @@ Avalonia desktop / Web / Rust CLI / Leselang
 
 ## Start Here
 
-1. Download the current community build from
-   [GitHub Releases](https://github.com/Team-silvortex/gewyvern/releases/latest).
-2. Open the desktop Hub and choose Local Orchestra, connect an existing daemon,
-   or deploy a new daemon.
-3. Follow the [first desktop session](docs/book/tutorial-leserpent-desktop.md),
-   or use the [remote deployment lab](docs/book/tutorial-remote-deployment-lab.md)
-   for the complete daemon-to-runtime lifecycle.
+1. Follow the [first desktop session](docs/book/tutorial-leserpent-desktop.md)
+   to build and launch the Hub from source on macOS or Linux.
+2. Choose Local Orchestra to explore the Hub, or connect an existing daemon.
+3. To deploy a new daemon and its first runtime, follow the
+   [remote deployment lab](docs/book/tutorial-remote-deployment-lab.md).
 
 The Hub is the normal entry point. An account is optional, and the application
 does not require a remote connection before local Orchestra can be used.
 
-### Choose An Artifact
+### Choose A Package To Build
 
 | Goal | Community artifact |
 | --- | --- |
@@ -77,8 +75,8 @@ does not require a remote connection before local Orchestra can be used.
 
 `<version>` is the shared version declared in the root `Cargo.toml`.
 
-The macOS community archive is ad-hoc signed and not Apple-notarized. Verify all
-downloads with the `SHA256SUMS` file attached to the same release.
+The macOS community archive is ad-hoc signed and not Apple-notarized.
+For Linux DEB and RPM builds, see [native packaging](docs/packaging.md).
 
 ## Build From Source
 
