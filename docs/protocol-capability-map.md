@@ -33,6 +33,19 @@ option covers multiple framed statuses per socket, interim and truncated
 responses and the 32-status limit. The new [SNMP counters](live-snmp.md)
 separate error responses from exception bindings. Both have workspace
 evidence, not CI #108 package coverage.
+The [chunked response comparison](live-http-status.md#chunked-responses)
+uses workspace changes after 2.8.2. It checks real Caddy data chunks,
+trailers and the next response on the same connection, without adding a
+new command or protocol family.
+The [HTTP/1.1 request timing comparison](live-http-status.md#request-timing)
+adds opt-in bidirectional evidence on the same route: pipelined requests,
+interim responses and client-observed time to the final response. The
+[method comparison](live-http-status.md#additional-http-methods) extends
+GET, HEAD and POST to PUT, PATCH, DELETE and OPTIONS (path or `*`).
+An early reply is not attributed to an unfinished upload.
+The [close-delimited comparison](live-http-status.md#close-delimited-responses)
+checks both modes with identical response bytes: a server FIN confirms
+the last status, while a reset or a client-only FIN does not.
 
 ## Work To 2.10.0
 

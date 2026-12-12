@@ -26,7 +26,8 @@ check the per-connection outcomes and the counters for unanchored payload,
 missing socket cookies, invalid observations or exhausted capacity. Exit 0
 is not a claim that every HTTP request was successful.
 
-**Scope.** Client ingress only, IPv4 loopback interface (ifindex 1) and both
+**Scope.** Client ingress only unless you opt into [request timing](#request-timing).
+All modes require IPv4 loopback interface (ifindex 1) and both
 addresses in 127/8, explicit server port, direct unfragmented TCP. A captured
 SYN-ACK anchors the offsets. In default mode, kernel maps retain only matching literal/digit
 masks, not raw bytes, URLs, headers, or bodies. They hold at most 64 socket
@@ -60,24 +61,34 @@ It does not observe requests or pair them with responses. In particular,
 | Three complete keep-alive responses | `framed`, e.g. `[200,503,404]`. This says nothing about future responses on an open socket. |
 | Only a complete interim 103 | `awaiting_final`, `[103]`. |
 | A complete 204 then a truncated 500 body | `partial_response`, `[204]`. An empty socket or a partial first message yields `[]`. |
-| Transfer coding, protocol switch (101), or a body without a length | `unsupported_framing`. No attempt to find a new status line after losing the boundary. |
-| Duplicate or invalid length | `malformed_frame`. |
+| Two data chunks, zero chunk, trailer section and its final empty line, then a complete 404 | `framed`, e.g. `[203,404]`. No extra event for a chunk or trailer. |
+| Zero chunk but missing the last LF of the trailer section | `partial_response`. No status for this response. |
+| Body without length or transfer coding, followed by an in-order server FIN | `close_delimited`. Includes the last status. |
+| Same body, but server reset or no server FIN before capture stops | `reset_before_eof` or `awaiting_eof`. Keeps only earlier complete statuses. |
+| Other or stacked transfer codings, length plus transfer coding, or protocol switch (101) | `unsupported_framing`. No attempt to find a new status line after losing the boundary. |
+| Duplicate length or transfer field, invalid size or separator, or length/transfer field in trailers | `malformed_frame`. |
 | A TCP gap, overlap or concurrent update | `sequence_discontinuity` or `conflicting`; no statuses are trusted for that socket. |
 
-The parser requires CRLF, skips exactly one decimal Content-Length worth of
-body bytes, and records a status only after the complete frame. Informational
-responses and 204 have no body or length field. A 304 has no body even with
-a length field. Any Transfer-Encoding is unsupported. Do not use this mode
+The parser requires CRLF and records a status only after the complete frame.
+It skips a decimal Content-Length or, in the workspace after 2.8.2, a single
+case-insensitive `Transfer-Encoding: chunked`. It reads hexadecimal sizes,
+checks token and quoted extensions, skips exactly the declared data bytes
+and waits for the zero chunk **and** the end of the trailers. Informational
+responses and 204 have no body or framing fields. A 304 has no body even
+with a length or chunked field. Do not use this mode
 for HEAD or CONNECT: ingress alone cannot determine their framing. The map
 holds numeric parser state and codes, not request data, reason phrases, field
 text or body bytes. It never scans a body for HTTP-looking lines.
 
 Limits: 64 sockets per run, 32 statuses per socket including interim responses,
-8 KiB for the status line and headers together, and 16 MiB per declared length.
+8 KiB of metadata per response (status line, headers, chunk lines, delimiters
+and trailers combined), and 16 MiB of body data per response (declared
+length, sum of chunk sizes or observed bytes up to the server FIN).
 The shared 512-step budget per segment can be reached earlier (one step per
-header byte, one per contiguous body span). A limit or budget stop reports
-`limit_reached` or `segment_budget_exhausted`. Any non-`framed` row or
-nonzero capture-error counter makes the report incomplete (exit 3). Check
+metadata byte, one per contiguous body span). A limit or budget stop reports
+`limit_reached` or `segment_budget_exhausted`. Any outcome other than
+`framed` or `close_delimited`, or any nonzero capture-error counter, makes
+the report incomplete (exit 3). Check
 the outcome before using a list: it may contain only the verified prefix.
 
 **Linux evidence.** Two [workspace runs](fixtures/gewyvern_http_sequence_linux_x86_64_20261212.json)
@@ -87,13 +98,163 @@ observer kept 32 statuses on a 33-response socket, reported the limit and
 still observed another connection normally. A controlled peer split a
 response across five confirmed cuts, including inside the length digits,
 and embedded a complete HTTP-looking 599 in its body: only 200 and 204
-were reported. To repeat the comparison, use the same Linux prerequisites
+were reported.
+
+### Chunked Responses
+
+The [subsequent workspace runs](fixtures/gewyvern_http_chunked_linux_x86_64_20261212.json)
+used Caddy 2.6.2 inside a loopback-only network namespace. The client checked
+the transfer coding, decoded each chunk and verified the body before reusing
+the socket. On the reverse proxy route the upstream withheld the second
+chunk until the client read the first. The client verified two data chunks,
+a trailer and a later 404 on that connection; the CLI reported `[203,404]`.
+The counts and trailer check are **test evidence**, not new CLI fields.
+
+A separate peer sent 278 bytes one at a time, including chunk extensions,
+a fake 599 response and a zero-chunk lookalike inside the data. The result
+was `[103,200,404]`. Truncation, reset, invalid framing and cumulative length
+limits were tested separately. Only the previous empty-chunked control
+changed from `unsupported_framing` to `framed`; the evidence records this
+change and the added cases relative to the earlier sequence report.
+
+To repeat the comparison, use the same Linux prerequisites
 as below with a workspace test binary; no package payloads are needed:
 
 ```sh
 base=$(mktemp -d /tmp/gw-hseq.XXXXXXXX)
 sudo GEWY_HTTP_SEQUENCE_OUT="$base/run" "${TEST_EXE:?set TEST_EXE}" \
   --ignored --exact http_status::packages::sequence::production_http_sequence --nocapture
+```
+
+### Close-Delimited Responses
+
+In the workspace after 2.8.2, both sequence and timing modes can confirm
+the **last** response by an in-order server FIN. This applies only after
+complete headers, when a body is permitted and neither Content-Length nor
+Transfer-Encoding is present. A `Connection: close` header is neither
+required nor sufficient. An orderly close establishes a boundary, not
+proof that the application sent everything it intended. A FIN cannot
+complete truncated headers, a short fixed-length body or missing chunks.
+
+The [Linux comparison](fixtures/gewyvern_http_eof_linux_x86_64_20261212.json)
+checked 24 connections across the two modes and reran 82 existing controls.
+Caddy returned 200 then 502 on one connection. The second response had no
+length or transfer coding; HTTP-looking 599 lines in the body were ignored.
+A controlled peer sent the same 122 bytes to three clients:
+
+| How the connection ended | Published statuses | Outcome | Exit |
+| --- | --- | --- | --- |
+| Server FIN | `[204,503]` | `close_delimited` | 0 |
+| Server reset after the client read the bytes | `[204]` | `reset_before_eof` | 3 |
+| Client closed its write side; server still open at capture end | `[204]` | `awaiting_eof` | 3 |
+
+In timing mode the last two cases keep the second status and time null.
+A server FIN completes at most one pending response; later pipelined
+requests remain `awaiting_final`. Both modes accepted exactly 16 MiB and
+reported `limit_reached` for one more byte, even after the server FIN.
+To repeat just the 24 new cases, use the same isolated prerequisites below:
+
+```sh
+base=$(mktemp -d /tmp/gw-heof.XXXXXXXX)
+sudo GEWY_HTTP_EOF_OUT="$base/run" "${TEST_EXE:?set TEST_EXE}" \
+  --ignored --exact http_status::packages::eof::production_http_eof --nocapture
+```
+
+## Request Timing
+
+To answer **which request got this status?**, use the workspace CLI after
+2.8.2 and select `--request-timing` **instead of** `--response-sequence`.
+This is the only HTTP/1.1 mode that also observes client egress:
+
+```sh
+sudo gewyvern capture-http-status --request-timing \
+  --capture-cgroup /sys/fs/cgroup/my-client.service \
+  --capture-tcp-port 8080 --capture-seconds 15 --json
+```
+
+Wait for the ready line before connecting. Each socket in
+`http11_request_timing` has a `transactions` array in request order. A row
+can look like this (illustrative timing):
+
+```json
+{"method":"POST","interim_statuses":[100,103],"status":201,"final_ttfb_ns":62000000}
+```
+
+- Use uppercase GET, HEAD, POST, PUT, PATCH, DELETE or OPTIONS with a
+  path beginning with `/`. Only OPTIONS also accepts the exact target `*`.
+  Other methods, partial method names followed by a space, or invalid
+  asterisk targets stop parsing with `unsupported_framing`.
+  No path, query, header, trailer or body text is exported. Request and
+  response bodies can be fixed-length or chunked. Without either framing
+  field, a request has no body, but a body-bearing response is
+  [close-delimited](#close-delimited-responses).
+  A HEAD response ends at the blank line even if
+  it advertises a representation length or chunked coding.
+- Each interim response must acknowledge the request headers and does not
+  advance the queue. The first byte of a final response must already
+  acknowledge the complete request. A legitimate early rejection during
+  upload can therefore be `unmatched_response`; do not infer success or loss.
+- `final_ttfb_ns` measures from observing the last request byte to observing
+  the first byte of the **final** response. The observer publishes the time
+  only after the response frame completes. This interval includes pipeline
+  waiting and observer scheduling, not just server processing. Coalesced
+  bytes are timed as the parser reaches them, not by a hardware clock.
+- A pending request has null `status` and `final_ttfb_ns`. Check the connection
+  outcome: `awaiting_final`, `awaiting_eof`, `reset_before_eof`,
+  `partial_request`, `partial_response` and
+  `unmatched_response` all make the run incomplete (exit 3). Earlier verified
+  transactions can remain visible. Missing directions, sequence gaps and
+  conflicting observations suppress pairing for the affected socket.
+
+The timing mode holds **8 frames per direction per socket**, including
+interim responses, with **2,048 steps per segment**. Both original modes
+are unchanged. The same metadata and body limits as sequence mode apply.
+There is no CONNECT, protocol switch, HTTPS or request matching by URL.
+
+**Linux evidence.** The [timing comparison](fixtures/gewyvern_http_timing_linux_x86_64_20261212.json)
+sent five requests to Caddy in one write. The client and CLI agreed on
+GET 200, HEAD 404, POST 503, HEAD 200, GET 404. A separate peer held the
+final response for 60 ms after 100 and 103, then sent only its first byte
+until the client acknowledged receipt. The measured interval was bounded
+by that hold and the client's first-byte observation. A counterexample
+sent the first byte of a 413 before upload completion and the rest after:
+no final status or timing was assigned. The test also checks stream limits,
+truncation, an extra final response and recovery on a fresh socket.
+
+### Additional HTTP Methods
+
+The [Linux method comparison](fixtures/gewyvern_http_methods_linux_x86_64_20261212.json)
+used the workspace CLI and Caddy 2.6.2. Caddy selected a different status
+by method on **one path**. The client read each response independently and
+the CLI paired all six in order:
+
+| Request | Server and CLI status |
+| --- | --- |
+| PUT, fixed-length upload | 201 |
+| PATCH, two data chunks | 409 |
+| DELETE, no body | 410 |
+| OPTIONS on the same path | 200 |
+| HEAD then GET | 404 then 503 |
+
+On another socket, `OPTIONS *` returned 200 with zero length, followed
+by GET 404. The client checked each first byte before reading its response.
+Its elapsed time from before the pipeline write is an **upper bound** on
+the CLI interval, not a second measurement of server processing time.
+
+A controlled peer split PATCH inside the method name and followed it with
+`OPTIONS *` and GET. A PUT received 100 and 103 before a 60 ms hold;
+the final 201, not either interim, ended the timer. A 413 starting before
+PATCH upload completion produced `unmatched_response` with null status
+and time. The earlier unsupported `OPTIONS *` control is replaced by
+negative cases for `GET *`, `OPTIONS */bad`, `OPTION`, `DELETES` and
+lowercase `patch`. No new request content is exported.
+
+Repeat the full timing comparison with the same isolated prerequisites as above:
+
+```sh
+base=$(mktemp -d /tmp/gw-htime.XXXXXXXX)
+sudo GEWY_HTTP_TIMING_OUT="$base/run" "${TEST_EXE:?set TEST_EXE}" \
+  --ignored --exact http_status::packages::timing::production_http_timing --nocapture
 ```
 
 ## Package Comparison

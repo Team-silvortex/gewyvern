@@ -18,7 +18,7 @@ pub(super) fn cuts(name: &str) -> &'static [usize] {
         // Wait for the client at each cut, including inside the decimal length.
         "split" => &[7, 24, 34, 62, 89],
         "split-transfer" => &[29],
-        _ => &[],
+        _ => chunked::cuts(name),
     }
 }
 
@@ -116,7 +116,7 @@ pub(super) fn responses(mode: &str) -> &'static [Response] {
                 Fin,
             ),
         ],
-        _ => panic!("unknown peer"),
+        _ => chunked::responses(mode),
     }
 }
 
@@ -143,13 +143,13 @@ pub(super) fn compare_row(mode: &str, index: usize, client: &Value, row: &Value)
             "bodyless" => ("framed", &[100, 103, 304, 200]),
             "only-interim" => ("awaiting_final", &[103]),
             "short-second" | "partial-line" => ("partial_response", &[204]),
-            "close-delimited" | "upgrade" | "split-transfer" | "both-lengths" => {
-                ("unsupported_framing", &[])
-            }
+            "split-transfer" => ("framed", &[200]),
+            "close-delimited" => ("close_delimited", &[200]),
+            "upgrade" | "both-lengths" => ("unsupported_framing", &[]),
             "duplicate" | "bad-length" | "bad-name" => ("malformed_frame", &[]),
             "too-large" => ("limit_reached", &[]),
             "fresh" => ("framed", &[202]),
-            _ => panic!("missing sequence expectation: {name}"),
+            _ => chunked::expected(name),
         }
     };
     let segments = row["server_payload_segments"].as_u64().unwrap();
@@ -169,6 +169,18 @@ pub(super) fn compare_row(mode: &str, index: usize, client: &Value, row: &Value)
     let mut summary = json!({"outcome":outcome, "statuses":statuses});
     if !sequences.is_empty() {
         summary["client_statuses"] = client["client_statuses"].clone();
+        if mode == "caddy-chunked" {
+            let chunks = client["client_data_chunks"].as_array().unwrap();
+            assert_eq!(chunks.len(), statuses.len());
+            for (count, &code) in chunks.iter().zip(statuses) {
+                assert_eq!(count.as_u64().unwrap() > 0, matches!(code, 202 | 203));
+                if code == 203 {
+                    assert!(count.as_u64().unwrap() >= 2);
+                    summary["client_trailer_verified"] = json!(true);
+                }
+            }
+            summary["client_data_chunks"] = client["client_data_chunks"].clone();
+        }
     } else {
         summary["close"] = client["close"].clone();
         summary["client_bytes"] = client["client_bytes"].clone();
@@ -204,6 +216,9 @@ fn production_http_sequence() {
                 "framing",
                 "boundaries",
                 "capacity",
+                "caddy-chunked",
+                "chunked",
+                "chunk-errors",
             ][..],
         ),
     ] {

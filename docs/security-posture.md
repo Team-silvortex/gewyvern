@@ -32,8 +32,10 @@ If you want the nearby companion shelves around this page, use:
 
 ## Dependency Audit Policy
 
-CI runs `cargo audit --no-yanked -D warnings`; maintenance advisories are not
-silently ignored. RUSTSEC-2026-0543 marks all `chrono` versions unmaintained.
+CI runs `cargo audit --no-yanked -D warnings` on the workspace and checks the
+standalone Leselang HIR fixture's lockfile against the same advisory database
+with `--no-fetch`. Maintenance advisories are not silently ignored.
+RUSTSEC-2026-0543 marks all `chrono` versions unmaintained.
 Native SSH/SFTP remains enabled, using these temporary compatibility fixes:
 
 - `vendor/russh-sftp` retains the 2.3.0 API and replaces only its `chrono` calls

@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-12",
+  "source_base_commit": "2f3c1237ed13f074485a69f311aaad9c77302669",
+  "scope": "Workspace changes after 2.8.2, not packaged binaries. Linux IPv4 loopback-only network namespaces, dedicated client cgroup. Non-root Caddy pipeline with an outside-scope client control; exact native peers for timing, framing and interruption cases.",
+  "harness": {
+    "test": "http_status::packages::timing::production_http_timing",
+    "regression_test": "http_status::packages::sequence::production_http_sequence",
+    "profile": "lean",
+    "rust": "1.98.0",
+    "sha256": "882422e6f442aae231b0821116752f83a1316e9d65d789ec815f730a637fd6e3",
+    "workspace_changes_from_base_sha256": {
+      "src/live_capture/linux/http_responses.rs": "5dfac2eb330a6a9ab6d925f90c048014557d60948d8d18687907dfa7ff7a2ac3",
+      "src/main/http_status_cli.rs": "669f78a65e9fbb64da6d444df83be30295ee525fbd908598f4a6304611eb5bfd",
+      "ebpf/production/http_responses.bpf.c": "a05d4825262a84e2c515f8688db1027d85f40766b346f18495c472424a295113",
+      "tests/production_capture_linux_tdd/http_status_packages.rs": "6dc06fc42326063dcb56bac594841acc5bd6aec0cd5d3fa599a21b3d53df4793",
+      "tests/production_capture_linux_tdd/http_status_sequence.rs": "04d170e6510f078326d880916320230369f77bc0812c1fbc2588be66616f9326",
+      "tests/production_capture_linux_tdd/http_status_chunked.rs": "3ae8b2a4fb19d22e0e48d7b498c68dcc9ada9838ef55131f297eac7f3c71604a",
+      "tests/production_capture_linux_tdd/http_status_timing.rs": "74b3b3fca8307b037a6a868bea99ec9a255fa0bd81f3ea5a5804accb961055a9",
+      "src/live_capture.rs": "6c1a70ec3046f7bf15f163d8e7d3f7b84857ae361216a3852776e475b78298f5",
+      "src/live_capture/linux.rs": "4d1fd5095c3a1a3d5a029e7ea79d18a5a3acd58b4805d47f3668bbdb93a69700",
+      "src/live_capture/linux/http_responses/timing.rs": "ed9bafb09c4f73e69d949b384560150827d2f9445b1e0aee66d6e8de70940d5b",
+      "ebpf/production/http_timing.bpf.c": "6f1f4da670affb97ba33ece35635c561dba554c7c9e5440ecc8a2d0b7523c2db",
+      "ebpf/production/scoped_stream.inc.c": "972f81ead2de711797b65efd920f11c2b41e0851f0a411290f17c4874af9c66c"
+    }
+  },
+  "checks": {
+    "full_runs": 2,
+    "exits": [0, 0],
+    "summary_sha256": "a4f1c0bf176f17634091612ffe4a8b8c08600468a9a8d5fccb32155b2b8997b2",
+    "sequence_summary_sha256": "98cb499deda22e778d55d7f81aaa75b0f43f781716a59770a73775c5d1ecf904",
+    "identical_summaries": true,
+    "timing_connections_per_run": 16,
+    "sequence_regression_connections_per_run": 66,
+    "normalization": "Socket cookies, ports, cgroup, JSON field sets and elapsed bounds checked per run before redaction. CLI JSON and stderr checked for private markers. Summary transactions are [method, interim statuses, final status or null]; actual nanoseconds omitted. Existing sequence cases unchanged from the chunked evidence.",
+    "timing_control": "100 before upload, then 103; final 201 held for at least 60 ms. CLI time checked against that minimum and client observation of the first byte before the rest of the response was released. In the early-final control the first byte preceded upload completion; no status or timing assigned.",
+    "limits": "Eight frames per direction, interim responses included. Origin-form GET, HEAD, POST only. Final response must acknowledge a complete request. Timing is a client observation, not a measurement of server processing time."
+  },
+  "report": {
+    "arch": "x86_64",
+    "caddy_sha256": "9ed84bad5ed8dd4ebc2939ad48689d825f53fc4b003750fad26b9cea03a6cba4",
+    "caddy_version": "2.6.2",
+    "cases": {
+      "timing-caddy": {
+        "cases": {
+          "pipeline": {
+            "client_statuses": [200, 404, 503, 200, 404],
+            "outcome": "framed",
+            "transactions": [
+              ["GET", [], 200],
+              ["HEAD", [], 404],
+              ["POST", [], 503],
+              ["HEAD", [], 200],
+              ["GET", [], 404]
+            ]
+          }
+        },
+        "detached": true,
+        "elapsed_bounds_checked": true,
+        "exit": 0,
+        "incomplete": false,
+        "private_fields_absent": true,
+        "zero_counters": true
+      },
+      "timing-errors": {
+        "cases": {
+          "early-final": {
+            "outcome": "unmatched_response",
+            "transactions": [
+              ["POST", [], null]
+            ]
+          },
+          "extra": {
+            "outcome": "unmatched_response",
+            "transactions": [
+              ["GET", [], 204]
+            ]
+          },
+          "fresh": {
+            "outcome": "framed",
+            "transactions": [
+              ["GET", [], 204]
+            ]
+          },
+          "incomplete-upload": {
+            "outcome": "unmatched_response",
+            "transactions": []
+          },
+          "interim-limit": {
+            "outcome": "limit_reached",
+            "transactions": [
+              ["GET", [103, 103, 103, 103, 103, 103, 103, 103], null]
+            ]
+          },
+          "metadata-budget": {
+            "outcome": "segment_budget_exhausted",
+            "transactions": []
+          },
+          "pending": {
+            "outcome": "awaiting_final",
+            "transactions": [
+              ["GET", [], 204],
+              ["HEAD", [103], null]
+            ]
+          },
+          "request-cut": {
+            "outcome": "partial_request",
+            "transactions": [
+              ["GET", [], 204]
+            ]
+          },
+          "request-limit": {
+            "outcome": "limit_reached",
+            "transactions": [
+              ["GET", [], 204],
+              ["GET", [], 204],
+              ["GET", [], 204],
+              ["GET", [], 204],
+              ["GET", [], 204],
+              ["GET", [], 204],
+              ["GET", [], 204],
+              ["GET", [], 204]
+            ]
+          },
+          "truncated": {
+            "outcome": "partial_response",
+            "transactions": [
+              ["HEAD", [], 204],
+              ["GET", [], null]
+            ]
+          },
+          "unsupported": {
+            "outcome": "unsupported_framing",
+            "transactions": []
+          }
+        },
+        "detached": true,
+        "elapsed_bounds_checked": true,
+        "exit": 3,
+        "incomplete": true,
+        "private_fields_absent": true,
+        "zero_counters": true
+      },
+      "timing-wire": {
+        "cases": {
+          "chunked-upload": {
+            "outcome": "framed",
+            "transactions": [
+              ["POST", [], 204],
+              ["GET", [], 204]
+            ]
+          },
+          "continue": {
+            "outcome": "framed",
+            "transactions": [
+              ["POST", [100, 103], 201],
+              ["HEAD", [], 200],
+              ["GET", [], 200]
+            ]
+          },
+          "exactly-eight": {
+            "outcome": "framed",
+            "transactions": [
+              ["GET", [], 204],
+              ["GET", [], 204],
+              ["GET", [], 204],
+              ["GET", [], 204],
+              ["GET", [], 204],
+              ["GET", [], 204],
+              ["GET", [], 204],
+              ["GET", [], 204]
+            ]
+          },
+          "split-head": {
+            "outcome": "framed",
+            "transactions": [
+              ["HEAD", [], 200],
+              ["GET", [], 204]
+            ]
+          }
+        },
+        "detached": true,
+        "elapsed_bounds_checked": true,
+        "exit": 0,
+        "incomplete": false,
+        "private_fields_absent": true,
+        "zero_counters": true
+      }
+    },
+    "kernel": "7.0.0-48-generic",
+    "product": {
+      "cli_sha256": "b2725ccdcf0485649b9ab592e115a586513ccd27ac9a6a70f7e5a320da565d6a",
+      "version": "gewyvern 2.8.2"
+    },
+    "schema_version": 1
+  }
+}

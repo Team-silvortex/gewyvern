@@ -3,8 +3,14 @@ use super::*;
 use crate::boundaries::hash;
 use std::net::SocketAddrV4;
 
+#[path = "http_status_chunked.rs"]
+mod chunked;
+#[path = "http_status_eof.rs"]
+mod eof;
 #[path = "http_status_sequence.rs"]
 mod sequence;
+#[path = "http_status_timing.rs"]
+mod timing;
 
 const CADDY: &str = "/usr/bin/caddy";
 const PATH_MARKER: &str = "private-path-471";
@@ -23,6 +29,11 @@ fn caddy_sequences(mode: &str) -> &'static [Sequence] {
             ("reuse-error-first", &[503, 200]),
         ],
         "capacity" => sequence::CAPACITY,
+        "caddy-chunked" => &[
+            ("chunked-first", &[202, 503, 202, 404]),
+            ("consecutive", &[200, 202, 202, 503]),
+            ("streamed", &[203, 404]),
+        ],
         _ => &[],
     }
 }
@@ -70,12 +81,39 @@ fn responses(mode: &str) -> &'static [Response] {
     }
 }
 
-fn caddy(addr: SocketAddrV4, dir: &Path) -> Process {
-    let routes: Vec<_> = [200, 404, 503].map(|status| json!({
+fn caddy(addr: SocketAddrV4, dir: &Path, upstream: Option<&TcpListener>, mode: &str) -> Process {
+    let mut routes: Vec<_> = [200, 404, 503].map(|status| json!({
         "match":[{"path":[format!("/{PATH_MARKER}/{status}")],"header":{"X-Lab":[REQUEST_HEADER]}}],
         "handle":[{"handler":"static_response","status_code":status,
             "headers":{"X-Lab":[RESPONSE_HEADER]},"body":RESPONSE_BODY}],
     })).into();
+    if mode == "timing-caddy" {
+        // One path, different answers: the server must recognize each method.
+        for &(method, status) in timing::METHODS {
+            routes.push(json!({
+                "match":[{"path":[format!("/{PATH_MARKER}/methods")],
+                    "method":[method],"header":{"X-Lab":[REQUEST_HEADER]}}],
+                "handle":[{"handler":"static_response","status_code":status,
+                    "headers":{"X-Lab":[RESPONSE_HEADER]},"body":RESPONSE_BODY}],
+            }));
+        }
+    }
+    if mode == "eof-caddy" {
+        routes.push(eof::caddy_route());
+    }
+    if let Some(listener) = upstream {
+        routes.push(json!({
+            "match":[{"path":[format!("/{PATH_MARKER}/202")],"header":{"X-Lab":[REQUEST_HEADER]}}],
+            "handle":[{"handler":"static_response","status_code":202,
+                "headers":{"X-Lab":[RESPONSE_HEADER], "Transfer-Encoding":["chunked"]},
+                "body":chunked::body()}],
+        }));
+        routes.push(json!({
+            "match":[{"path":[format!("/{PATH_MARKER}/203")],"header":{"X-Lab":[REQUEST_HEADER]}}],
+            "handle":[{"handler":"reverse_proxy","flush_interval":"-1ns",
+                "upstreams":[{"dial":listener.local_addr().unwrap().to_string()}]}],
+        }));
+    }
     let config = json!({"admin":{"disabled":true,"config":{"persist":false}},
         "apps":{"http":{"servers":{"lab":{"listen":[addr.to_string()],
             "automatic_https":{"disable":true},"routes":routes}}}}});
@@ -121,9 +159,13 @@ fn connect(port: u16) -> TcpStream {
     stream
 }
 
-fn read_response(stream: &mut TcpStream, status: u16, last: bool) -> u16 {
+fn read_response(stream: &mut TcpStream, status: u16, last: bool, dir: &Path) -> (u16, usize) {
     let connection = if last { "close" } else { "keep-alive" };
     write!(stream, "POST /{PATH_MARKER}/{status} HTTP/1.1\r\nHost: localhost\r\nX-Lab: {REQUEST_HEADER}\r\nContent-Length: {}\r\nConnection: {connection}\r\n\r\n{REQUEST_BODY}", REQUEST_BODY.len()).unwrap();
+    read_reply(stream, status, false, dir)
+}
+
+fn read_header(stream: &mut TcpStream) -> String {
     let mut buf = Vec::new();
     while !buf.ends_with(b"\r\n\r\n") {
         assert!(buf.len() < 8192);
@@ -131,28 +173,50 @@ fn read_response(stream: &mut TcpStream, status: u16, last: bool) -> u16 {
         stream.read_exact(&mut byte).unwrap();
         buf.push(byte[0]);
     }
-    let header = std::str::from_utf8(&buf).unwrap();
+    String::from_utf8(buf).unwrap()
+}
+
+fn read_reply(stream: &mut TcpStream, status: u16, head: bool, dir: &Path) -> (u16, usize) {
+    let header = read_header(stream);
     assert!(header.starts_with("HTTP/1.1 "));
     let actual = header[9..12].parse::<u16>().unwrap();
     assert_eq!(actual, status);
     let field = |name: &str| {
-        header
-            .lines()
-            .find_map(|line| {
-                let (key, value) = line.split_once(':')?;
-                key.eq_ignore_ascii_case(name).then(|| value.trim())
-            })
-            .unwrap()
+        header.lines().find_map(|line| {
+            let (key, value) = line.split_once(':')?;
+            key.eq_ignore_ascii_case(name).then(|| value.trim())
+        })
     };
-    assert!(field("x-lab") == RESPONSE_HEADER);
+    assert!(field("x-lab") == Some(RESPONSE_HEADER));
+    if actual == 502 {
+        assert!(field("content-length").is_none());
+        assert!(field("transfer-encoding").is_none());
+        let expected = chunked::body();
+        let mut bytes = vec![0; expected.len()];
+        stream.read_exact(&mut bytes).unwrap();
+        assert!(bytes == expected.as_bytes());
+        assert_eq!(stream.read(&mut [0]).unwrap(), 0);
+        return (actual, 0);
+    }
+    if matches!(actual, 202 | 203) {
+        assert!(field("content-length").is_none());
+        assert!(field("transfer-encoding").is_some_and(|v| v.eq_ignore_ascii_case("chunked")));
+        return (
+            actual,
+            chunked::read_body(stream, (actual == 203).then_some(dir)),
+        );
+    }
+    assert!(field("transfer-encoding").is_none());
     assert_eq!(
-        field("content-length").parse::<usize>().unwrap(),
+        field("content-length").unwrap().parse::<usize>().unwrap(),
         RESPONSE_BODY.len()
     );
-    let mut body = [0; RESPONSE_BODY.len()];
-    stream.read_exact(&mut body).unwrap();
-    assert!(body == RESPONSE_BODY.as_bytes());
-    actual
+    if !head {
+        let mut body = [0; RESPONSE_BODY.len()];
+        stream.read_exact(&mut body).unwrap();
+        assert!(body == RESPONSE_BODY.as_bytes());
+    }
+    (actual, 0)
 }
 
 #[test]
@@ -168,15 +232,23 @@ fn client() {
         })
     };
     let sequences = caddy_sequences(&mode);
-    if !sequences.is_empty() {
+    if mode.starts_with("eof-") {
+        records = eof::client_records(&mode, &dir, port, record);
+    } else if mode.starts_with("timing-") {
+        records = timing::client_records(&mode, &dir, port, record);
+    } else if !sequences.is_empty() {
         for &(name, sequence) in sequences {
             let mut stream = connect(port);
-            let observed = sequence
+            let (observed, chunks): (Vec<_>, Vec<_>) = sequence
                 .iter()
                 .enumerate()
-                .map(|(i, &code)| read_response(&mut stream, code, i + 1 == sequence.len()))
-                .collect();
-            records.push(record(name, &stream, observed));
+                .map(|(i, &code)| read_response(&mut stream, code, i + 1 == sequence.len(), &dir))
+                .unzip();
+            let mut witness = record(name, &stream, observed);
+            if mode == "caddy-chunked" {
+                witness["client_data_chunks"] = json!(chunks);
+            }
+            records.push(witness);
         }
     } else {
         for &(name, bytes, _, end) in responses(&mode) {
@@ -251,6 +323,7 @@ fn controlled_peer(listener: TcpListener, mode: &str, dir: &Path) {
 enum Observation {
     Prefix,
     Sequence,
+    Timing,
 }
 
 fn compare(
@@ -270,6 +343,8 @@ fn compare(
         RESPONSE_HEADER,
         RESPONSE_BODY,
         "private-content-612",
+        "private-ext-725",
+        "private-trailer-631",
     ] {
         assert!(
             !raw.contains(marker) && !log.contains(marker),
@@ -280,6 +355,12 @@ fn compare(
     let rows = report["connections"].as_array().unwrap();
     let clients: Vec<Value> =
         serde_json::from_slice(&fs::read(dir.join("client.json")).unwrap()).unwrap();
+    if mode.starts_with("eof-") {
+        return eof::compare(mode, scope, port, exit, observation, &report, &clients);
+    }
+    if observation == Observation::Timing {
+        return timing::compare(mode, scope, port, exit, &report, &clients);
+    }
     let sequences = caddy_sequences(mode);
     assert_eq!(
         clients.len(),
@@ -294,8 +375,9 @@ fn compare(
         Observation::Prefix => ("http11_first_response_status", mode == "incomplete"),
         Observation::Sequence => (
             "http11_response_sequence",
-            !matches!(mode, "caddy" | "framing"),
+            !matches!(mode, "caddy" | "framing" | "caddy-chunked" | "chunked"),
         ),
+        Observation::Timing => unreachable!(),
     };
     assert_eq!(exit, if incomplete { 3 } else { 0 }, "{mode}");
     // Pin the complete output shape, not just a search for a few text markers.
@@ -363,19 +445,29 @@ fn run_case(
     fs::create_dir(dir).unwrap();
     let mut listener = Some(TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap());
     let port = listener.as_ref().unwrap().local_addr().unwrap().port();
-    let server = (!caddy_sequences(mode).is_empty()).then(|| {
+    let upstream =
+        (mode == "caddy-chunked").then(|| TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap());
+    let server = (!caddy_sequences(mode).is_empty()
+        || matches!(mode, "timing-caddy" | "eof-caddy"))
+    .then(|| {
         drop(listener.take());
-        caddy(SocketAddrV4::new(Ipv4Addr::LOCALHOST, port), dir)
+        caddy(
+            SocketAddrV4::new(Ipv4Addr::LOCALHOST, port),
+            dir,
+            upstream.as_ref(),
+            mode,
+        )
     });
     let flags: &[&str] = match observation {
         Observation::Prefix => &[],
         Observation::Sequence => &["--response-sequence"],
+        Observation::Timing => &["--request-timing"],
     };
     let mut capture =
         product.start_observer_for("capture-http-status", dir, scope, port, flags, 30);
     if server.is_some() {
         // A client outside this cgroup reaches the same server during capture.
-        read_response(&mut connect(port), 503, true);
+        read_response(&mut connect(port), 503, true, dir);
     }
     let mut worker = Process(
         Command::new(std::env::current_exe().unwrap())
@@ -392,13 +484,31 @@ fn run_case(
             .spawn()
             .unwrap(),
     );
+    let mut held = None;
     if let Some(listener) = listener {
-        controlled_peer(listener, mode, dir);
+        if mode.starts_with("eof-") {
+            held = eof::peer(listener, mode, dir);
+        } else if observation == Observation::Timing {
+            timing::peer(listener, mode, dir);
+        } else {
+            controlled_peer(listener, mode, dir);
+        }
     }
-    assert!(wait(&mut worker, 15).success(), "{mode}");
+    if let Some(listener) = upstream {
+        chunked::serve_stream(listener, dir);
+    }
+    if held.is_some() {
+        until(|| dir.join("stop-before-fin").is_file());
+    } else {
+        assert!(wait(&mut worker, 15).success(), "{mode}");
+    }
     signal(&capture, libc::SIGTERM);
     let exit = wait(&mut capture, 10).code().unwrap();
     detached(scope);
+    if let Some(stream) = held {
+        drop(stream);
+        assert!(wait(&mut worker, 10).success(), "{mode}");
+    }
     compare(dir, mode, scope, port, exit, observation)
 }
 

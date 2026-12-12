@@ -1,0 +1,292 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-12",
+  "source_base_commit": "2f3c1237ed13f074485a69f311aaad9c77302669",
+  "scope": "Workspace changes after 2.8.2; not packaged binaries. Linux IPv4 loopback in isolated network namespaces. Caddy and controlled TCP peers.",
+  "harness": {
+    "test": "http_status::packages::eof::production_http_eof",
+    "profile": "lean",
+    "rust": "1.98.0",
+    "sha256": "7eda954da74eb1dd0cab0d432f007e066d63d8ab70e0bd6d1492b7d1efbfc6ba",
+    "workspace_changes_from_base_sha256": {
+      "src/live_capture/linux/http_responses.rs": "35f98f0fa6355b03af0ab481e3b06e390f661f2020c4cbc4b831fb41cbc0351a",
+      "src/main/http_status_cli.rs": "698b39d02eb49074a9b4f6092a68b774bd7d6094ca0f27d0df66a15fe99571cb",
+      "ebpf/production/http_responses.bpf.c": "91fb3990ab984a682a9ee64797caf856061da2279d0dc62af05b32f55e7f4657",
+      "tests/production_capture_linux_tdd/http_status_packages.rs": "e058b602a127031c9fa81a2a4e36b70ced3aa873e83cc3ebdf4360f9200f9cc6",
+      "tests/production_capture_linux_tdd/http_status_sequence.rs": "5c93458a896a56342715e066f0b3f6648b65b9a47447de9577805643baf52833",
+      "tests/production_capture_linux_tdd/http_status_chunked.rs": "3ae8b2a4fb19d22e0e48d7b498c68dcc9ada9838ef55131f297eac7f3c71604a",
+      "tests/production_capture_linux_tdd/http_status_timing.rs": "74b3b3fca8307b037a6a868bea99ec9a255fa0bd81f3ea5a5804accb961055a9",
+      "src/live_capture.rs": "6c1a70ec3046f7bf15f163d8e7d3f7b84857ae361216a3852776e475b78298f5",
+      "src/live_capture/linux.rs": "4d1fd5095c3a1a3d5a029e7ea79d18a5a3acd58b4805d47f3668bbdb93a69700",
+      "src/live_capture/linux/http_responses/timing.rs": "1c056cbb6c4768d89c604d0d83eb0f78975d1f14b9984129ae11131d831c1716",
+      "ebpf/production/http_timing.bpf.c": "6f1f4da670affb97ba33ece35635c561dba554c7c9e5440ecc8a2d0b7523c2db",
+      "ebpf/production/scoped_stream.inc.c": "972f81ead2de711797b65efd920f11c2b41e0851f0a411290f17c4874af9c66c",
+      "tests/production_capture_linux_tdd/http_status_eof.rs": "8b97e728ab05bb77c9dd3a6d3d91b0870b18d8a741c8a282e4b9092806856061"
+    }
+  },
+  "checks": {
+    "full_runs": 1,
+    "summary_sha256": "acb5bc6df44ff37b560d7febf9f10e8ff2720d104891052fabef04c80b252e50",
+    "timing_summary_sha256": "8b1b8b9f640a29117965e6d892d15b153037f0d0f88bf4225828a89845eaf947",
+    "sequence_summary_sha256": "34296472e13903857372f0847cac5fde81221698d1cb1e9297ab8ced5a418002",
+    "connections_per_run": 24,
+    "regression_connections_per_run": 82,
+    "sequence_control": {
+      "client_bytes": 40,
+      "close": "eof",
+      "outcome": "close_delimited",
+      "statuses": [200]
+    },
+    "normalization": "Client byte totals include response headers. Pending requests were checked for null status and timing. Durations, ports, cookies, paths and payloads omitted. The sequence control replaces only the prior close-delimited case; the CLI digest changes in both regression reports.",
+    "limits": "An orderly TCP close establishes a boundary, not proof that all intended application bytes were delivered."
+  },
+  "report": {
+    "arch": "x86_64",
+    "caddy_sha256": "9ed84bad5ed8dd4ebc2939ad48689d825f53fc4b003750fad26b9cea03a6cba4",
+    "caddy_version": "2.6.2",
+    "cases": {
+      "sequence": {
+        "eof-caddy": {
+          "cases": {
+            "caddy": {
+              "client_statuses": [200, 502],
+              "outcome": "close_delimited",
+              "statuses": [200, 502]
+            }
+          },
+          "detached": true,
+          "exit": 0,
+          "incomplete": false,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "eof-fin": {
+          "cases": {
+            "at-limit": {
+              "client_bytes": 16777235,
+              "outcome": "close_delimited",
+              "statuses": [200]
+            },
+            "empty-body": {
+              "client_bytes": 19,
+              "outcome": "close_delimited",
+              "statuses": [200]
+            },
+            "implicit": {
+              "client_bytes": 28,
+              "outcome": "close_delimited",
+              "statuses": [200]
+            },
+            "normal": {
+              "client_bytes": 122,
+              "outcome": "close_delimited",
+              "statuses": [204, 503]
+            }
+          },
+          "detached": true,
+          "exit": 0,
+          "incomplete": false,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "eof-open": {
+          "cases": {
+            "client-fin-only": {
+              "client_bytes": 122,
+              "outcome": "awaiting_eof",
+              "statuses": [204]
+            }
+          },
+          "detached": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "eof-partial": {
+          "cases": {
+            "cut-headers": {
+              "client_bytes": 36,
+              "outcome": "partial_response",
+              "statuses": []
+            },
+            "cut-length": {
+              "client_bytes": 60,
+              "outcome": "partial_response",
+              "statuses": []
+            },
+            "missing-zero": {
+              "client_bytes": 54,
+              "outcome": "partial_response",
+              "statuses": []
+            },
+            "over-limit": {
+              "client_bytes": 16777236,
+              "outcome": "limit_reached",
+              "statuses": []
+            }
+          },
+          "detached": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "eof-reset": {
+          "cases": {
+            "reset": {
+              "client_bytes": 122,
+              "outcome": "reset_before_eof",
+              "statuses": [204]
+            }
+          },
+          "detached": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        }
+      },
+      "timing": {
+        "eof-caddy": {
+          "cases": {
+            "caddy": {
+              "client_statuses": [200, 502],
+              "outcome": "close_delimited",
+              "pending_without_time": 0,
+              "statuses": [200, 502]
+            }
+          },
+          "detached": true,
+          "exit": 0,
+          "incomplete": false,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "eof-fin": {
+          "cases": {
+            "at-limit": {
+              "client_bytes": 16777235,
+              "outcome": "close_delimited",
+              "pending_without_time": 0,
+              "statuses": [200]
+            },
+            "empty-body": {
+              "client_bytes": 19,
+              "outcome": "close_delimited",
+              "pending_without_time": 0,
+              "statuses": [200]
+            },
+            "implicit": {
+              "client_bytes": 28,
+              "outcome": "close_delimited",
+              "pending_without_time": 0,
+              "statuses": [200]
+            },
+            "normal": {
+              "client_bytes": 122,
+              "outcome": "close_delimited",
+              "pending_without_time": 0,
+              "statuses": [204, 503]
+            }
+          },
+          "detached": true,
+          "exit": 0,
+          "incomplete": false,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "eof-open": {
+          "cases": {
+            "client-fin-only": {
+              "client_bytes": 122,
+              "outcome": "awaiting_eof",
+              "pending_without_time": 1,
+              "statuses": [204]
+            }
+          },
+          "detached": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "eof-partial": {
+          "cases": {
+            "cut-headers": {
+              "client_bytes": 36,
+              "outcome": "partial_response",
+              "pending_without_time": 1,
+              "statuses": []
+            },
+            "cut-length": {
+              "client_bytes": 60,
+              "outcome": "partial_response",
+              "pending_without_time": 1,
+              "statuses": []
+            },
+            "missing-zero": {
+              "client_bytes": 54,
+              "outcome": "partial_response",
+              "pending_without_time": 1,
+              "statuses": []
+            },
+            "over-limit": {
+              "client_bytes": 16777236,
+              "outcome": "limit_reached",
+              "pending_without_time": 1,
+              "statuses": []
+            }
+          },
+          "detached": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "eof-pipeline": {
+          "cases": {
+            "head-first": {
+              "client_bytes": 47,
+              "outcome": "close_delimited",
+              "pending_without_time": 0,
+              "statuses": [200, 404]
+            },
+            "pending": {
+              "client_bytes": 23,
+              "outcome": "awaiting_final",
+              "pending_without_time": 1,
+              "statuses": [200]
+            }
+          },
+          "detached": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "eof-reset": {
+          "cases": {
+            "reset": {
+              "client_bytes": 122,
+              "outcome": "reset_before_eof",
+              "pending_without_time": 1,
+              "statuses": [204]
+            }
+          },
+          "detached": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        }
+      }
+    },
+    "kernel": "7.0.0-48-generic",
+    "product": {
+      "cli_sha256": "070efb8ccc3d32e3a1f51c37f08ed9f41f19e7220c9f815fbccec2ea6c9b3bc0",
+      "version": "gewyvern 2.8.2"
+    },
+    "schema_version": 1
+  }
+}

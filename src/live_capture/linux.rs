@@ -33,7 +33,7 @@ mod smtp;
 mod tcp_observer;
 use api::Api;
 pub use dns_tcp::observe_dns_tcp;
-pub use http_responses::observe_http_response_sequence;
+pub use http_responses::{observe_http_request_timing, observe_http_response_sequence};
 pub use http_status::observe_http_status;
 pub use http2::{
     observe_http2, observe_http2_push_settings, observe_http2_stream_flow,

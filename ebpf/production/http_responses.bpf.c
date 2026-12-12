@@ -2,18 +2,33 @@
 #include <bpf/bpf_helpers.h>
 
 /* Only parse from established boundaries. Never look for status lines in a body. */
-enum { SEQUENCE=1, MALFORMED, UNSUPPORTED, LIMIT, BUDGET, READ_FAILURE };
+enum { SEQUENCE=1, MALFORMED, UNSUPPORTED, LIMIT, BUDGET, READ_FAILURE, UNMATCHED };
 enum { STATUS, TEXT, LINE_LF, FIELD, NAME, LENGTH_START, LENGTH_DIGITS,
-       LENGTH_END, FINAL_LF, BODY };
-enum { CL=1, TE=2 };
+       VALUE_END, CODING, FINAL_LF, BODY, CHUNK_SIZE, SIZE_LF, DATA_CR, DATA_LF,
+       EXT_START, EXT_NAME, EXT_EQUALS, EXT_VALUE, EXT_TOKEN, EXT_QUOTED,
+       EXT_ESCAPE, EXT_END, EXT_SEMICOLON, TARGET, VERSION, STAR_END };
+enum { CL=1, TE=2, TRAILERS=3, UNTIL_FIN=4 };
 #define MAX_BODY (16U * 1024 * 1024)
+#ifndef HTTP_TIMING
+#define HTTP_CAP 32
+#endif
 struct http_flow {
     __u64 busy, raced;
     __u32 origin, next, port, fault, count, closed, segments, max_batch;
-    __u32 state, pos, status, candidates, has_length, left, header_bytes, reserved, statuses[32];
+    __u32 state, pos, status, candidates, framing, left, metadata_bytes, decoded, statuses[HTTP_CAP];
+#ifdef HTTP_TIMING
+    __u64 times[HTTP_CAP];
+    __u32 edges[HTTP_CAP], headers[HTTP_CAP], finals, reserved;
+#endif
 };
+#ifdef HTTP_TIMING
+_Static_assert(sizeof(struct http_flow)==248, "HTTP timing map ABI");
+struct cursor { struct __sk_buff *skb; struct http_flow *r; __u32 at,end,outbound,segment_start,ack; };
+static __always_inline __u32 acknowledged_method(struct cursor *c);
+#else
 _Static_assert(sizeof(struct http_flow)==208, "HTTP response map ABI");
 struct cursor { struct __sk_buff *skb; struct http_flow *r; __u32 at, end; };
+#endif
 
 static __always_inline int field_char(__u8 ch) {
     if ((ch>='a' && ch<='z') || (ch>='A' && ch<='Z') || (ch>='0' && ch<='9')) return 1;
@@ -29,16 +44,32 @@ static long step(__u32 index, void *data) {
     struct cursor *c=data;
     struct http_flow *r=c->r;
     if (c->at>=c->end || r->fault) return 1;
-    if (r->count>=32) goto limit;
+    __u32 slot=r->count;
+    if (slot>=HTTP_CAP) goto limit;
+#ifdef HTTP_TIMING
+    __u32 request=c->outbound;
+#else
+    const __u32 request=0;
+#endif
     if (r->state==BODY) {
         __u32 n=c->end-c->at;
+        if (r->framing==UNTIL_FIN) {
+            if (n>MAX_BODY-r->decoded) goto limit;
+            r->decoded+=n;
+            c->at=c->end;
+            return 0;
+        }
         if (n>r->left) n=r->left;
         c->at+=n;
         r->left-=n;
-        if (!r->left) goto complete;
+        if (!r->left) {
+            if (r->framing==CL) goto complete;
+            r->state=DATA_CR;
+        }
         return 0;
     }
-    if (++r->header_bytes>8192) goto limit;
+    /* Include chunk lines, separators, and trailers in the per-response budget. */
+    if (++r->metadata_bytes>8192) goto limit;
     __u8 ch;
     if (bpf_skb_load_bytes(c->skb,c->at,&ch,1)) { r->fault=READ_FAILURE; return 1; }
     c->at++;
@@ -46,6 +77,22 @@ static long step(__u32 index, void *data) {
     switch (r->state) {
     case STATUS: {
         __u32 p=r->pos++;
+#ifdef HTTP_TIMING
+        if (request) {
+            __u32 bits=method_bits(p,ch);
+            r->candidates=p ? r->candidates&bits : bits;
+            if (!r->candidates) goto unsupported;
+            if (ch==' ') {
+                r->status=r->candidates;
+                r->state=TARGET; r->pos=0;
+            }
+            break;
+        }
+        if (!p) {
+            r->times[slot]=bpf_ktime_get_ns();
+            r->edges[slot]=c->ack;
+        }
+#endif
         if (p<9) {
             if (ch!="HTTP/1.1 "[p]) goto malformed;
         } else if (p<12) {
@@ -58,6 +105,25 @@ static long step(__u32 index, void *data) {
         }
         break;
     }
+#ifdef HTTP_TIMING
+    case TARGET:
+        if (!r->pos && r->status==OPTIONS && ch=='*') { r->state=STAR_END; break; }
+        if (!r->pos && ch!='/') goto unsupported;
+        if (ch==' ') { r->state=VERSION; r->pos=0; }
+        else if (ch<33 || ch>126 || ch=='#') goto malformed;
+        else r->pos++;
+        break;
+    case STAR_END:
+        if (ch!=' ') goto unsupported;
+        r->state=VERSION; r->pos=0;
+        break;
+    case VERSION: {
+        __u32 p=r->pos++;
+        if (p>=9 || ch!="HTTP/1.1\r"[p]) goto malformed;
+        if (p==8) r->state=LINE_LF;
+        break;
+    }
+#endif
     case TEXT:
         if (ch=='\r') r->state=LINE_LF;
         else if ((ch<32 && ch!='\t') || ch==127) goto malformed;
@@ -74,10 +140,14 @@ static long step(__u32 index, void *data) {
         __u32 p=r->pos;
         if (ch==':') {
             if (!p) goto malformed;
-            if ((r->candidates&TE) && p==17) goto unsupported;
-            if ((r->candidates&CL) && p==14) {
-                if (r->has_length || r->status<200 || r->status==204) goto malformed;
-                r->has_length=1; r->state=LENGTH_START;
+            __u32 field = ((r->candidates&TE) && p==17) ? TE :
+                          ((r->candidates&CL) && p==14) ? CL : 0;
+            if (field) {
+                if (r->framing==TRAILERS || r->framing==field ||
+                    (!request && (r->status<200 || r->status==204))) goto malformed;
+                if (r->framing) goto unsupported; /* CL and TE in either order */
+                r->framing=field; r->pos=0;
+                r->state=field==CL ? LENGTH_START : CODING;
             } else r->state=TEXT;
             break;
         }
@@ -86,6 +156,13 @@ static long step(__u32 index, void *data) {
         if (p>=14 || (ch|32)!="content-length"[p]) r->candidates&=~CL;
         if (p>=17 || (ch|32)!="transfer-encoding"[p]) r->candidates&=~TE;
         r->pos=p+1;
+        break;
+    }
+    case CODING: {
+        __u32 p=r->pos;
+        if (!p && space) break;
+        if (p>=7 || (ch|32)!="chunked"[p]) goto unsupported;
+        if (++r->pos==7) r->state=VALUE_END;
         break;
     }
     case LENGTH_START:
@@ -99,31 +176,129 @@ static long step(__u32 index, void *data) {
             if (r->left>MAX_BODY) goto limit;
             break;
         }
-        r->state=LENGTH_END;
+        r->state=VALUE_END;
         /* fall through */
-    case LENGTH_END:
+    case VALUE_END:
         if (space) break;
+        if (r->framing==TE && ch!='\r') goto unsupported;
         if (ch!='\r') goto malformed;
         r->state=LINE_LF;
         break;
     case FINAL_LF:
         if (ch!='\n') goto malformed;
-        /* A 304 length describes the selected representation, not a wire body. */
-        if (r->status<200 || r->status==204 || r->status==304) goto complete;
-        if (!r->has_length) goto unsupported;
+        if (r->framing==TRAILERS) goto complete;
+#ifdef HTTP_TIMING
+        if (request) {
+            r->headers[slot]=r->next+(c->at-c->segment_start);
+            if (!r->framing) goto complete;
+        } else if (r->status>=200) {
+            /* HEAD advertises the representation length but sends no body. */
+            __u32 method=acknowledged_method(c);
+            if (!method) { r->fault=UNMATCHED; return 1; }
+            if (method==HEAD) goto complete;
+        }
+#endif
+        if (!request && (r->status<200 || r->status==204 || r->status==304)) goto complete;
+        if (r->framing==TE) { r->state=CHUNK_SIZE; r->pos=0; break; }
+        if (!r->framing) {
+            /* Only responses reach this branch. Stage one last code without
+             * advancing count: the reader requires an in-order server FIN. */
+            r->framing=UNTIL_FIN;
+            r->statuses[slot]=r->status;
+            r->state=BODY;
+            break;
+        }
         if (!r->left) goto complete;
         r->state=BODY;
         break;
+    case CHUNK_SIZE: {
+        __u8 lower=ch|32;
+        __u32 digit;
+        if (ch>='0' && ch<='9') digit=ch-'0';
+        else if (lower>='a' && lower<='f') digit=lower-'a'+10;
+        else {
+            if (!r->pos) goto malformed;
+            goto after_extension;
+        }
+        /* The previous size is bounded by 16 MiB, so this cannot wrap u32. */
+        r->left=r->left*16+digit;
+        if (r->left>MAX_BODY-r->decoded) goto limit;
+        r->pos++;
+        break;
+    }
+    case EXT_START:
+        if (space) break;
+        if (!field_char(ch)) goto malformed;
+        r->state=EXT_NAME; break;
+    case EXT_NAME:
+        if (field_char(ch)) break;
+        if (space) { r->state=EXT_EQUALS; break; }
+        if (ch!='=') goto after_extension;
+        r->state=EXT_VALUE; break;
+    case EXT_EQUALS:
+        if (space) break;
+        if (ch=='=') r->state=EXT_VALUE;
+        else if (ch==';') r->state=EXT_START;
+        else goto malformed;
+        break;
+    case EXT_VALUE:
+        if (space) break;
+        if (ch=='"') r->state=EXT_QUOTED;
+        else if (field_char(ch)) r->state=EXT_TOKEN;
+        else goto malformed;
+        break;
+    case EXT_QUOTED:
+    case EXT_ESCAPE:
+        if ((ch<32 && ch!='\t') || ch==127) goto malformed;
+        if (r->state==EXT_ESCAPE) r->state=EXT_QUOTED;
+        else if (ch=='\\') r->state=EXT_ESCAPE;
+        else if (ch=='"') r->state=EXT_END;
+        break;
+    case EXT_TOKEN:
+        if (field_char(ch)) break;
+        /* fall through */
+    case EXT_END:
+after_extension:
+        if (ch=='\r') { r->state=SIZE_LF; break; }
+        if (space) { r->state=EXT_SEMICOLON; break; }
+        /* fall through */
+    case EXT_SEMICOLON:
+        if (space) break;
+        if (ch!=';') goto malformed;
+        r->state=EXT_START; break;
+    case SIZE_LF:
+        if (ch!='\n') goto malformed;
+        if (r->left) {
+            r->decoded+=r->left;
+            r->state=BODY;
+        } else {
+            /* Zero starts the trailer section. Only its empty line commits. */
+            r->framing=TRAILERS;
+            r->state=FIELD;
+        }
+        break;
+    case DATA_CR:
+        if (ch!='\r') goto malformed;
+        r->state=DATA_LF; break;
+    case DATA_LF:
+        if (ch!='\n') goto malformed;
+        r->pos=0; r->state=CHUNK_SIZE; break;
     default: goto malformed;
     }
     return 0;
 complete: {
     __u32 i=r->count;
-    if (i>=32) goto limit;
+    if (i>=HTTP_CAP) goto limit;
+#ifdef HTTP_TIMING
+    if (request) {
+        r->times[i]=bpf_ktime_get_ns();
+        r->edges[i]=r->next+(c->at-c->segment_start);
+    } else if (r->status>=200) r->finals++;
+#endif
     r->statuses[i]=r->status;
     r->count=i+1;
     r->state=STATUS;
-    r->pos=r->status=r->has_length=r->left=r->header_bytes=0;
+    r->pos=r->status=r->framing=r->left=r->metadata_bytes=r->decoded=0;
     return 0;
 }
 limit: r->fault=LIMIT; return 1;
@@ -131,6 +306,8 @@ unsupported: r->fault=UNSUPPORTED; return 1;
 malformed: r->fault=MALFORMED; return 1;
 }
 #define STREAM_ROW http_flow
+#ifndef HTTP_TIMING
 #define STREAM_INGRESS http_seq_in
+#endif
 #define STREAM_PORT HTTP_PORT
 #include "scoped_stream.inc.c"

@@ -1,7 +1,7 @@
 use super::{ErrorCategory, MachineError};
 use std::path::PathBuf;
 
-pub(super) const HELP: &str = "gewyvern capture-http-status --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--response-sequence] [--json]\n  Linux IPv4 loopback only. JSON: first HTTP/1.1 response status per new connection, never headers or body. --response-sequence reports up to 32 framed statuses per socket (Content-Length or bodyless, including interim responses; no HEAD, CONNECT, upgrades or transfer coding). 64 connections maximum; exit 3 means incomplete.";
+pub(super) const HELP: &str = "gewyvern capture-http-status --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--response-sequence | --request-timing] [--json]\n  Linux IPv4 loopback only. JSON: first HTTP/1.1 response status per new connection, never headers or body. --response-sequence reports up to 32 framed statuses per socket (no HEAD). --request-timing observes both directions for GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS (path or OPTIONS *), pairing interim and final statuses in order; final TTFB starts at request completion. 8 frames per direction including interim responses, no URLs. Content-Length, chunked, bodyless or close-delimited (server FIN required); no CONNECT, upgrades or stacked transfer codings. 64 connections maximum; exit 3 means incomplete.";
 
 pub(super) const REDIS_HELP: &str = "gewyvern capture-redis-resp --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--request-timing] [--json]\n  Linux IPv4 loopback only. JSON: ordered RESP2 reply types, lengths and array error counts, no keys or values; no commands by default. Optional --request-timing reports allowlisted command classes and elapsed time only for isolated serial requests (8/socket); otherwise timing is unavailable. 64 connections, 32 replies each, up to two array levels; exit 3 means incomplete.";
 #[derive(Clone, Copy)]
@@ -102,10 +102,16 @@ fn options(mode: Mode, args: &[String]) -> Result<(PathBuf, u16, u32, Detail), M
                 )
             }
             "--json" if !json => json = true,
-            "--response-sequence" if matches!(mode, Mode::Http) && !response_sequence => {
+            "--response-sequence"
+                if matches!(mode, Mode::Http) && !response_sequence && !request_timing =>
+            {
                 response_sequence = true
             }
-            "--request-timing" if matches!(mode, Mode::Redis) && !request_timing => {
+            "--request-timing"
+                if matches!(mode, Mode::Redis | Mode::Http)
+                    && !request_timing
+                    && !response_sequence =>
+            {
                 request_timing = true
             }
             "--client-resets" if matches!(mode, Mode::Http2) && !client_resets => {
@@ -230,6 +236,15 @@ pub(super) fn run(mode: Mode, args: &[String]) -> Result<i32, MachineError> {
                     &stop,
                     || eprintln!("capture-memcached: ready"),
                 ),
+                Mode::Http if opts.3 == Detail::RequestTiming => {
+                    gewyvern::live_capture::observe_http_request_timing(
+                        &opts.0,
+                        opts.1,
+                        opts.2,
+                        &stop,
+                        || eprintln!("capture-http-status: ready"),
+                    )
+                }
                 Mode::Http if opts.3 == Detail::ResponseSequence => {
                     gewyvern::live_capture::observe_http_response_sequence(
                         &opts.0,
@@ -366,7 +381,7 @@ mod tests {
         }
     }
     #[test]
-    fn request_timing_is_explicit_and_redis_only() {
+    fn request_timing_is_explicit_and_only_for_redis_or_http11() {
         let mut args: Vec<_> = "--capture-cgroup /test --capture-seconds 1 --capture-tcp-port 6379"
             .split_whitespace()
             .map(str::to_owned)
@@ -378,7 +393,15 @@ mod tests {
             Detail::RequestTiming
         );
         assert!(options(Mode::Http2, &args).is_err());
+        assert_eq!(options(Mode::Http, &args).unwrap().3, Detail::RequestTiming);
+        let mut combined = args.clone();
+        combined.push("--response-sequence".into());
+        assert!(options(Mode::Http, &combined).is_err());
+        let n = combined.len();
+        combined.swap(n - 1, n - 2);
+        assert!(options(Mode::Http, &combined).is_err());
         args.push("--request-timing".into());
+        assert!(options(Mode::Http, &args).is_err());
         assert!(options(Mode::Redis, &args).is_err());
     }
 }

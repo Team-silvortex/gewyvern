@@ -1,0 +1,491 @@
+//! Real Caddy pipeline and a deterministic HTTP/1.1 peer for causal boundaries.
+use super::*;
+
+const PIPELINE: &[(&str, u16)] = &[
+    ("GET", 200),
+    ("HEAD", 404),
+    ("POST", 503),
+    ("HEAD", 200),
+    ("GET", 404),
+];
+pub(super) const METHODS: &[(&str, u16)] = &[
+    ("PUT", 201),
+    ("PATCH", 409),
+    ("DELETE", 410),
+    ("OPTIONS", 200),
+    ("HEAD", 404),
+    ("GET", 503),
+];
+const GET: &str = "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n";
+const EXPECT: &str =
+    "POST / HTTP/1.1\r\nHost: localhost\r\nExpect: 100-continue\r\nContent-Length: 4\r\n\r\n";
+const CONTINUE: &str = "HTTP/1.1 100 Continue\r\n\r\n";
+const HINTS: &str = "HTTP/1.1 103 Early Hints\r\n\r\n";
+const NO_CONTENT: &str = "HTTP/1.1 204 No Content\r\n\r\n";
+
+fn caddy_methods(name: &str) -> &'static [(&'static str, u16)] {
+    match name {
+        "pipeline" => PIPELINE,
+        "methods" => METHODS,
+        "server-options" => &[("OPTIONS", 200), ("GET", 404)],
+        _ => unreachable!(),
+    }
+}
+
+struct Case {
+    name: &'static str,
+    requests: String,
+    replies: String,
+    outcome: &'static str,
+    // Only the three fields an operator can use to identify an exchange.
+    expected: Value,
+}
+
+impl Case {
+    fn upload_headers(&self) -> Option<String> {
+        match self.name {
+            "continue" | "early-final" => Some(EXPECT.into()),
+            "put-continue" => Some(EXPECT.replacen("POST", "PUT", 1)),
+            "patch-early-final" => Some(EXPECT.replacen("POST", "PATCH", 1)),
+            _ => None,
+        }
+    }
+
+    fn split_method(&self) -> bool {
+        matches!(self.name, "split-head" | "split-patch")
+    }
+}
+
+fn cases(mode: &str) -> Vec<Case> {
+    let case = |name, requests: String, replies: String, outcome, expected| Case {
+        name,
+        requests,
+        replies,
+        outcome,
+        expected,
+    };
+    let head = "HEAD / HTTP/1.1\r\nHost: localhost\r\n\r\n";
+    let chunked = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n";
+    let unsupported = |name, line: &str| {
+        case(
+            name,
+            format!("{line} HTTP/1.1\r\nHost: localhost\r\n\r\n"),
+            NO_CONTENT.into(),
+            "unsupported_framing",
+            json!([]),
+        )
+    };
+    match mode {
+        "timing-caddy" => ["pipeline", "methods", "server-options"]
+            .into_iter()
+            .map(|name| {
+                let expected = caddy_methods(name)
+                    .iter()
+                    .map(|(m, s)| json!([m, [], s]))
+                    .collect();
+                case(
+                    name,
+                    String::new(),
+                    String::new(),
+                    "framed",
+                    Value::Array(expected),
+                )
+            })
+            .collect(),
+        "timing-wire" => vec![
+            case(
+                "exactly-eight",
+                GET.repeat(8),
+                NO_CONTENT.repeat(8),
+                "framed",
+                Value::Array(vec![json!(["GET", [], 204]); 8]),
+            ),
+            case(
+                "continue",
+                format!("data{head}{GET}"),
+                format!(
+                    "HTTP/1.1 201 Created\r\nContent-Length: 0\r\n\r\n{chunked}{chunked}2\r\nok\r\n0\r\n\r\n"
+                ),
+                "framed",
+                json!([
+                    ["POST", [100, 103], 201],
+                    ["HEAD", [], 200],
+                    ["GET", [], 200]
+                ]),
+            ),
+            case(
+                "chunked-upload",
+                format!(
+                    "POST / HTTP/1.1\r\nHost: localhost\r\nTransfer-Encoding: chunked\r\n\r\n12\r\nGET / HTTP/1.1\r\n\r\n\r\n0\r\nX-End: private-trailer-631\r\n\r\n{GET}"
+                ),
+                format!("{NO_CONTENT}{NO_CONTENT}"),
+                "framed",
+                json!([["POST", [], 204], ["GET", [], 204]]),
+            ),
+            case(
+                "split-head",
+                format!("{head}{GET}"),
+                format!("HTTP/1.1 200 OK\r\nContent-Length: 65536\r\n\r\n{NO_CONTENT}"),
+                "framed",
+                json!([["HEAD", [], 200], ["GET", [], 204]]),
+            ),
+            case(
+                "split-patch",
+                format!(
+                    "PATCH / HTTP/1.1\r\nHost: localhost\r\nContent-Length: 4\r\n\r\ndataOPTIONS * HTTP/1.1\r\nHost: localhost\r\n\r\n{GET}"
+                ),
+                NO_CONTENT.repeat(3),
+                "framed",
+                json!([["PATCH", [], 204], ["OPTIONS", [], 204], ["GET", [], 204]]),
+            ),
+            case(
+                "put-continue",
+                "dataDELETE / HTTP/1.1\r\nHost: localhost\r\n\r\n".into(),
+                format!("HTTP/1.1 201 Created\r\nContent-Length: 0\r\n\r\n{NO_CONTENT}"),
+                "framed",
+                json!([["PUT", [100, 103], 201], ["DELETE", [], 204]]),
+            ),
+        ],
+        "timing-errors" => vec![
+            case(
+                "pending",
+                format!("{GET}{head}"),
+                format!("{NO_CONTENT}{HINTS}"),
+                "awaiting_final",
+                json!([["GET", [], 204], ["HEAD", [103], null]]),
+            ),
+            case(
+                "truncated",
+                format!("{head}{GET}"),
+                format!("{NO_CONTENT}{chunked}4\r\nab"),
+                "partial_response",
+                json!([["HEAD", [], 204], ["GET", [], null]]),
+            ),
+            case(
+                "extra",
+                GET.into(),
+                format!("{NO_CONTENT}{NO_CONTENT}"),
+                "unmatched_response",
+                json!([["GET", [], 204]]),
+            ),
+            case(
+                "incomplete-upload",
+                format!("{EXPECT}ab"),
+                NO_CONTENT.into(),
+                "unmatched_response",
+                json!([]),
+            ),
+            case(
+                "early-final",
+                "data".into(),
+                "HTTP/1.1 413 Too Large\r\nContent-Length: 0\r\n\r\n".into(),
+                "unmatched_response",
+                json!([["POST", [], null]]),
+            ),
+            case(
+                "patch-early-final",
+                "data".into(),
+                "HTTP/1.1 413 Too Large\r\nContent-Length: 0\r\n\r\n".into(),
+                "unmatched_response",
+                json!([["PATCH", [], null]]),
+            ),
+            case(
+                "request-cut",
+                format!("{GET}HEA"),
+                NO_CONTENT.into(),
+                "partial_request",
+                json!([["GET", [], 204]]),
+            ),
+            unsupported("get-star", "GET *"),
+            unsupported("bad-star", "OPTIONS */bad"),
+            unsupported("method-prefix", "OPTION /"),
+            unsupported("method-suffix", "DELETES /"),
+            unsupported("method-case", "patch /"),
+            case(
+                "metadata-budget",
+                format!(
+                    "GET / HTTP/1.1\r\nHost: localhost\r\nX-Lab: {}\r\n\r\n",
+                    "a".repeat(2200)
+                ),
+                NO_CONTENT.into(),
+                "segment_budget_exhausted",
+                json!([]),
+            ),
+            case(
+                "request-limit",
+                GET.repeat(9),
+                NO_CONTENT.repeat(9),
+                "limit_reached",
+                Value::Array(vec![json!(["GET", [], 204]); 8]),
+            ),
+            case(
+                "interim-limit",
+                GET.into(),
+                format!("{}{NO_CONTENT}", HINTS.repeat(8)),
+                "limit_reached",
+                json!([["GET", vec![103; 8], null]]),
+            ),
+            case(
+                "fresh",
+                GET.into(),
+                NO_CONTENT.into(),
+                "framed",
+                json!([["GET", [], 204]]),
+            ),
+        ],
+        _ => panic!("unknown HTTP timing peer"),
+    }
+}
+
+fn receive(stream: &mut TcpStream, bytes: &str) {
+    let mut buf = vec![0; bytes.len()];
+    stream.read_exact(&mut buf).unwrap();
+    assert!(buf == bytes.as_bytes());
+}
+
+pub(super) fn peer(listener: TcpListener, mode: &str, dir: &Path) {
+    listener.set_nonblocking(true).unwrap();
+    for case in cases(mode) {
+        let mut accepted = None;
+        until(|| {
+            accepted = listener.accept().ok();
+            accepted.is_some()
+        });
+        let mut stream = accepted.unwrap().0;
+        stream
+            .set_read_timeout(Some(Duration::from_secs(4)))
+            .unwrap();
+        stream.set_nodelay(true).unwrap();
+        if let Some(headers) = case.upload_headers() {
+            receive(&mut stream, &headers);
+            if case.name.ends_with("early-final") {
+                stream.write_all(&case.replies.as_bytes()[..1]).unwrap();
+                receive(&mut stream, &case.requests);
+                stream.write_all(&case.replies.as_bytes()[1..]).unwrap();
+                continue;
+            }
+            stream.write_all(CONTINUE.as_bytes()).unwrap();
+        }
+        if case.split_method() {
+            receive(&mut stream, &case.requests[..2]);
+            fs::write(dir.join(case.name), []).unwrap();
+            receive(&mut stream, &case.requests[2..]);
+        } else {
+            receive(&mut stream, &case.requests);
+        }
+        if case.name.ends_with("continue") {
+            stream.write_all(HINTS.as_bytes()).unwrap();
+            // The final TTFB must include this hold after both informational replies.
+            thread::sleep(Duration::from_millis(60));
+            stream.write_all(&case.replies.as_bytes()[..1]).unwrap();
+            until(|| dir.join(case.name).is_file());
+            stream.write_all(&case.replies.as_bytes()[1..]).unwrap();
+            continue;
+        }
+        stream.write_all(case.replies.as_bytes()).unwrap();
+    }
+}
+
+fn caddy_pipeline(
+    stream: &mut TcpStream,
+    dir: &Path,
+    name: &str,
+    start: Instant,
+) -> (Vec<u16>, Vec<u64>) {
+    let pipeline = caddy_methods(name);
+    let mut requests = String::new();
+    for (i, &(method, status)) in pipeline.iter().enumerate() {
+        let target = match (name, method) {
+            ("methods", _) => format!("/{PATH_MARKER}/methods"),
+            ("server-options", "OPTIONS") => "*".into(),
+            _ => format!("/{PATH_MARKER}/{status}"),
+        };
+        let connection = if i + 1 == pipeline.len() {
+            "close"
+        } else {
+            "keep-alive"
+        };
+        requests.push_str(&format!("{method} {target} HTTP/1.1\r\nHost: localhost\r\nX-Lab: {REQUEST_HEADER}\r\nConnection: {connection}\r\n"));
+        match method {
+            "PUT" | "POST" => requests.push_str(&format!("Content-Length: {}\r\n\r\n{REQUEST_BODY}", REQUEST_BODY.len())),
+            "PATCH" => requests.push_str(&format!("Transfer-Encoding: chunked\r\n\r\n{:x}\r\n{REQUEST_BODY}\r\n4\r\ndata\r\n0\r\n\r\n", REQUEST_BODY.len())),
+            _ => requests.push_str("\r\n"),
+        }
+    }
+    stream.write_all(requests.as_bytes()).unwrap();
+    pipeline
+        .iter()
+        .map(|&(m, status)| {
+            // No buffered read-ahead: the next byte belongs to this response.
+            assert_eq!(stream.peek(&mut [0]).unwrap(), 1);
+            let bound = start.elapsed().as_nanos() as u64;
+            let actual = if name == "server-options" && m == "OPTIONS" {
+                // Server-wide OPTIONS is handled before Caddy's path routes.
+                let header = read_header(stream);
+                assert!(header.starts_with("HTTP/1.1 200 "));
+                assert!(
+                    header
+                        .lines()
+                        .any(|line| line.eq_ignore_ascii_case("content-length: 0"))
+                );
+                assert!(!header.contains(RESPONSE_HEADER));
+                200
+            } else {
+                read_reply(stream, status, m == "HEAD", dir).0
+            };
+            (actual, bound)
+        })
+        .unzip()
+}
+
+pub(super) fn client_records(
+    mode: &str,
+    dir: &Path,
+    port: u16,
+    record: impl Fn(&str, &TcpStream, Vec<u16>) -> Value,
+) -> Vec<Value> {
+    let mut records = Vec::new();
+    for case in cases(mode) {
+        let mut stream = connect(port);
+        let start = Instant::now();
+        let mut bounds = Vec::new();
+        let statuses = if mode == "timing-caddy" {
+            let (codes, observed) = caddy_pipeline(&mut stream, dir, case.name, start);
+            bounds = observed;
+            codes
+        } else {
+            let upload = case.upload_headers();
+            if let Some(headers) = &upload {
+                stream.write_all(headers.as_bytes()).unwrap();
+                if case.name.ends_with("early-final") {
+                    receive(&mut stream, &case.replies[..1]);
+                } else {
+                    receive(&mut stream, CONTINUE);
+                }
+            }
+            if case.split_method() {
+                stream.write_all(&case.requests.as_bytes()[..2]).unwrap();
+                until(|| dir.join(case.name).is_file());
+                stream.write_all(&case.requests.as_bytes()[2..]).unwrap();
+            } else {
+                stream.write_all(case.requests.as_bytes()).unwrap();
+            }
+            if case.name.ends_with("continue") {
+                receive(&mut stream, HINTS);
+                receive(&mut stream, &case.replies[..1]);
+                bounds.push(start.elapsed().as_nanos() as u64);
+                fs::write(dir.join(case.name), []).unwrap();
+            }
+            let offset = usize::from(upload.is_some());
+            receive(&mut stream, &case.replies[offset..]);
+            Vec::new()
+        };
+        assert_eq!(stream.read(&mut [0]).unwrap(), 0);
+        let mut client = record(case.name, &stream, statuses);
+        client["elapsed_ns"] = json!(start.elapsed().as_nanos() as u64);
+        client["first_byte_bounds_ns"] = json!(bounds);
+        records.push(client);
+    }
+    records
+}
+
+pub(super) fn compare(
+    mode: &str,
+    scope: &Scope,
+    port: u16,
+    exit: i32,
+    report: &Value,
+    clients: &[Value],
+) -> Value {
+    let incomplete = mode == "timing-errors";
+    let rows = report["connections"].as_array().unwrap();
+    assert_eq!(clients.len(), cases(mode).len());
+    assert_eq!(rows.len(), clients.len());
+    let mut results = json!({});
+    for (case, client) in cases(mode).into_iter().zip(clients) {
+        assert_eq!(case.name, client["name"]);
+        let row = rows
+            .iter()
+            .find(|r| r["socket_cookie"] == client["socket_cookie"])
+            .unwrap();
+        assert_eq!(row["outcome"], case.outcome, "{}", case.name);
+        let tx = row["transactions"].as_array().unwrap();
+        assert!(
+            row == &json!({"socket_cookie":client["socket_cookie"],"local_port":client["local_port"],
+            "outcome":case.outcome,"transactions":tx})
+        );
+        let mut actual = Vec::new();
+        for (i, t) in tx.iter().enumerate() {
+            let elapsed = &t["final_ttfb_ns"];
+            if t["status"].is_null() {
+                assert!(elapsed.is_null());
+            } else {
+                let ns = elapsed.as_u64().unwrap();
+                assert!(ns <= client["elapsed_ns"].as_u64().unwrap());
+                if mode == "timing-caddy" || (i == 0 && case.name.ends_with("continue")) {
+                    assert!(ns <= client["first_byte_bounds_ns"][i].as_u64().unwrap());
+                }
+                if case.name.ends_with("continue") && i == 0 {
+                    assert!(
+                        ns >= 60_000_000,
+                        "timed an interim instead of the final response"
+                    );
+                }
+            }
+            assert!(
+                t == &json!({"method":t["method"],"status":t["status"],
+                "interim_statuses":t["interim_statuses"],"final_ttfb_ns":elapsed})
+            );
+            actual.push(json!([t["method"], t["interim_statuses"], t["status"]]));
+        }
+        assert_eq!(Value::Array(actual), case.expected, "{}", case.name);
+        results[case.name] = json!({"outcome":case.outcome,"transactions":case.expected});
+        if mode == "timing-caddy" {
+            assert_eq!(
+                client["client_statuses"],
+                json!(
+                    caddy_methods(case.name)
+                        .iter()
+                        .map(|p| p.1)
+                        .collect::<Vec<_>>()
+                )
+            );
+            results[case.name]["client_statuses"] = client["client_statuses"].clone();
+        }
+    }
+    assert_eq!(exit, if incomplete { 3 } else { 0 });
+    assert!(
+        report
+            == &json!({"schema_version":1,"kind":"http11_request_timing",
+        "scope":"ipv4_loopback_client_bidirectional","cgroup":scope.0,"remote_tcp_port":port,
+        "incomplete":incomplete,"connections":rows,
+        "counters":{"admission_failures":0,"invalid_packets":0,"missing_cookie":0,"unanchored_payload_packets":0}})
+    );
+    json!({"exit":exit,"incomplete":incomplete,"cases":results,"zero_counters":true,
+        "private_fields_absent":true,"elapsed_bounds_checked":true,"detached":true})
+}
+
+#[test]
+#[ignore = "Linux root/BPF, Caddy, new GEWY_HTTP_TIMING_OUT directory"]
+fn production_http_timing() {
+    let out = PathBuf::from(std::env::var_os("GEWY_HTTP_TIMING_OUT").unwrap());
+    assert!(out.is_absolute());
+    fs::create_dir(&out).unwrap();
+    let scope = isolate();
+    let product = CaptureProduct::workspace();
+    let mut groups = json!({});
+    for mode in ["timing-caddy", "timing-wire", "timing-errors"] {
+        groups[mode] = run_case(&product, &scope, &out.join(mode), mode, Observation::Timing);
+    }
+    let summary = json!({"schema_version":1,"arch":std::env::consts::ARCH,
+        "kernel":fs::read_to_string("/proc/sys/kernel/osrelease").unwrap().trim(),
+        "caddy_version":command_version(Path::new(CADDY),"version"),
+        "caddy_sha256":hash(&fs::read(CADDY).unwrap()),
+        "product":{"version":product.checked_version(),"cli_sha256":hash(&fs::read(&product.cli).unwrap())},
+        "cases":groups});
+    fs::write(
+        out.join("summary.json"),
+        serde_json::to_vec_pretty(&summary).unwrap(),
+    )
+    .unwrap();
+}

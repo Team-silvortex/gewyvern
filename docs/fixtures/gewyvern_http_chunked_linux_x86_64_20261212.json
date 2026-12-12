@@ -1,0 +1,215 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-12",
+  "source_base_commit": "2f3c1237ed13f074485a69f311aaad9c77302669",
+  "scope": "Workspace changes on top of 2.8.2, not a retest of packaged binaries. Linux IPv4 loopback in a fresh network namespace per run, dedicated client cgroup, outside-scope client control. Caddy static and reverse proxy routes, then exact native wire controls.",
+  "harness": {
+    "test": "http_status::packages::sequence::production_http_sequence",
+    "profile": "lean",
+    "rust": "1.98.0",
+    "sha256": "013f4283f3fa43b8ae2e311c7dc71e01e8a3d53ff40e182222543744ab9e710b",
+    "workspace_changes_from_base_sha256": {
+      "src/live_capture/linux/http_responses.rs": "7c39dbaf909989c435ac51e7068552027f9ae90ea6d9e8be205cdcb9804ec8fc",
+      "src/main/http_status_cli.rs": "eecb12a58bbcd8f3f133a42e2ad35451eefc39cfdf523877e26efbb3991dd330",
+      "ebpf/production/http_responses.bpf.c": "4620cb61b2b81dd49d1417cf1d86cba5db8c4e0ef67e4f4baa8cde50e76cc232",
+      "tests/production_capture_linux_tdd/http_status_packages.rs": "c6c5dbffcea6f50a2cc9a7bea964f23a78dc607ea5dc6a7cc8b520ae64817d19",
+      "tests/production_capture_linux_tdd/http_status_sequence.rs": "04d170e6510f078326d880916320230369f77bc0812c1fbc2588be66616f9326",
+      "tests/production_capture_linux_tdd/http_status_chunked.rs": "3ae8b2a4fb19d22e0e48d7b498c68dcc9ada9838ef55131f297eac7f3c71604a"
+    }
+  },
+  "checks": {
+    "full_runs": 2,
+    "exits": [0, 0],
+    "identical_summaries": true,
+    "summary_sha256": "c926c009788438c7b5dd2d901e96bfd360ed629639ee9fcab10270b5c55a60c7",
+    "connections_per_run": 66,
+    "normalization": "Same redaction as the sequence baseline. Added checks for extension and trailer markers in CLI stdout and stderr. Caddy client verifies the complete body, data chunk count and streamed trailer; upstream holds second chunk until the first is read. Controlled cases verify the exact wire bytes and EOF or reset.",
+    "limits": "Single chunked transfer coding, no request pairing, HEAD, CONNECT, upgrades, TLS, stacked codings or general stream reassembly."
+  },
+  "baseline": {
+    "file": "gewyvern_http_sequence_linux_x86_64_20261212.json",
+    "summary_sha256": "95d275434c7c0df65ef29214646108081923d7f2768530349f24181c5f6f196d"
+  },
+  "report_delta": {
+    "product": {
+      "cli_sha256": "257ad2ce5a8890f935560deb09f7e19529f79d24e970ee690ae8b771fc87c5f0",
+      "version": "gewyvern 2.8.2"
+    },
+    "split_transfer": {
+      "client_bytes": 52,
+      "close": "eof",
+      "confirmed_splits": 1,
+      "outcome": "framed",
+      "statuses": [200]
+    },
+    "added_sequence_groups": {
+      "caddy-chunked": {
+        "cases": {
+          "chunked-first": {
+            "client_data_chunks": [1, 0, 1, 0],
+            "client_statuses": [202, 503, 202, 404],
+            "outcome": "framed",
+            "statuses": [202, 503, 202, 404]
+          },
+          "consecutive": {
+            "client_data_chunks": [0, 1, 1, 0],
+            "client_statuses": [200, 202, 202, 503],
+            "outcome": "framed",
+            "statuses": [200, 202, 202, 503]
+          },
+          "streamed": {
+            "client_data_chunks": [2, 0],
+            "client_statuses": [203, 404],
+            "client_trailer_verified": true,
+            "outcome": "framed",
+            "statuses": [203, 404]
+          }
+        },
+        "detached": true,
+        "exit": 0,
+        "incomplete": false,
+        "private_fields_absent": true,
+        "zero_counters": true
+      },
+      "chunked": {
+        "cases": {
+          "bytewise": {
+            "client_bytes": 278,
+            "close": "eof",
+            "confirmed_splits": 277,
+            "outcome": "framed",
+            "statuses": [103, 200, 404]
+          },
+          "coalesced": {
+            "client_bytes": 204,
+            "close": "eof",
+            "outcome": "framed",
+            "statuses": [304, 200, 200, 204]
+          }
+        },
+        "detached": true,
+        "exit": 0,
+        "incomplete": false,
+        "private_fields_absent": true,
+        "zero_counters": true
+      },
+      "chunk-errors": {
+        "cases": {
+          "bad-separator": {
+            "client_bytes": 80,
+            "close": "eof",
+            "outcome": "malformed_frame",
+            "statuses": []
+          },
+          "body-cut": {
+            "client_bytes": 52,
+            "close": "reset",
+            "outcome": "partial_response",
+            "statuses": []
+          },
+          "broken-extension": {
+            "client_bytes": 65,
+            "close": "eof",
+            "outcome": "malformed_frame",
+            "statuses": []
+          },
+          "coding-list": {
+            "client_bytes": 53,
+            "close": "eof",
+            "outcome": "unsupported_framing",
+            "statuses": []
+          },
+          "coding-suffix": {
+            "client_bytes": 48,
+            "close": "eof",
+            "outcome": "unsupported_framing",
+            "statuses": []
+          },
+          "duplicate-te": {
+            "client_bytes": 75,
+            "close": "eof",
+            "outcome": "malformed_frame",
+            "statuses": []
+          },
+          "empty-size": {
+            "client_bytes": 51,
+            "close": "eof",
+            "outcome": "malformed_frame",
+            "statuses": []
+          },
+          "final-lf-cut": {
+            "client_bytes": 70,
+            "close": "eof",
+            "outcome": "partial_response",
+            "statuses": [204]
+          },
+          "fresh-chunked": {
+            "client_bytes": 59,
+            "close": "eof",
+            "outcome": "framed",
+            "statuses": [200]
+          },
+          "invalid-hex": {
+            "client_bytes": 59,
+            "close": "eof",
+            "outcome": "malformed_frame",
+            "statuses": []
+          },
+          "length-after-te": {
+            "client_bytes": 66,
+            "close": "eof",
+            "outcome": "unsupported_framing",
+            "statuses": []
+          },
+          "no-zero": {
+            "client_bytes": 53,
+            "close": "eof",
+            "outcome": "partial_response",
+            "statuses": []
+          },
+          "oversize-chunk": {
+            "client_bytes": 56,
+            "close": "eof",
+            "outcome": "limit_reached",
+            "statuses": []
+          },
+          "oversize-total": {
+            "client_bytes": 62,
+            "close": "eof",
+            "outcome": "limit_reached",
+            "statuses": []
+          },
+          "size-cut": {
+            "client_bytes": 49,
+            "close": "eof",
+            "outcome": "partial_response",
+            "statuses": []
+          },
+          "trailer-coding": {
+            "client_bytes": 80,
+            "close": "eof",
+            "outcome": "malformed_frame",
+            "statuses": []
+          },
+          "trailer-cut": {
+            "client_bytes": 78,
+            "close": "eof",
+            "outcome": "partial_response",
+            "statuses": []
+          },
+          "trailer-length": {
+            "client_bytes": 71,
+            "close": "eof",
+            "outcome": "malformed_frame",
+            "statuses": []
+          }
+        },
+        "detached": true,
+        "exit": 3,
+        "incomplete": true,
+        "private_fields_absent": true,
+        "zero_counters": true
+      }
+    }
+  }
+}

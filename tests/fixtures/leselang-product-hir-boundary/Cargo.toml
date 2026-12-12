@@ -21,7 +21,7 @@ leselang-runtime-core = { git = "https://github.com/Team-silvortex/leselang", re
 leselang-syntax = { git = "https://github.com/Team-silvortex/leselang", rev = "5f86dfb8dd79a28986fe5eb4cbfe6b044796f935", version = "=0.1.0" }
 
 [dev-dependencies]
-serde_json = "1"
+serde_json = "1.0.157"
 
 [profile.lean]
 inherits = "dev"

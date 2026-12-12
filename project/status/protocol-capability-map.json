@@ -8,9 +8,9 @@
       "families": ["http"],
       "route": "scoped_tcp",
       "surface": "capture-http-status",
-      "observed": "First HTTP/1.1 status prefix by default: CI #108 DEB, RPM and workspace agreed on Caddy 200/404/503, keep-alive, interim 103 and the 12/13-byte EOF and reset boundary. Workspace --response-sequence also reports ordered complete responses including interim statuses, skips fixed-length bodies and flags truncation.",
-      "limit": "IPv4 loopback ingress only. A prefix does not prove body delivery. Sequence mode is not in CI #108: 32 statuses/socket, Content-Length or bodyless only, no HEAD, CONNECT, transfer coding, upgrades or request matching.",
-      "evidence": ["docs/fixtures/gewyvern_http_status_cli_linux_x86_64_20261127.json", "docs/fixtures/gewyvern_http_status_ci108_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_sequence_linux_x86_64_20261212.json"]
+      "observed": "First HTTP/1.1 status prefix by default (CI #108 DEB, RPM and workspace). --response-sequence reports complete statuses in order including interim responses. Workspace changes after 2.8.2 add --request-timing for pipelined GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS (including OPTIONS *) with interim statuses and time to the first byte of the final response. Both modes support chunked and server-FIN-delimited responses.",
+      "limit": "IPv4 loopback only. Neither prefix nor FIN proves application delivery. Reset and client-only FIN cannot confirm a close-delimited response. Ingress sequence: 32 statuses/socket, no HEAD. Bidirectional timing: 8 frames/direction including interim responses, complete requests only, not server processing time. Neither option is in CI #108. No CONNECT, stacked transfer codings, upgrades or HTTPS.",
+      "evidence": ["docs/fixtures/gewyvern_http_status_cli_linux_x86_64_20261127.json", "docs/fixtures/gewyvern_http_status_ci108_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_sequence_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_chunked_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_timing_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_eof_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_methods_linux_x86_64_20261212.json"]
     },
     {
       "families": ["http"],

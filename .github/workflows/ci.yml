@@ -409,6 +409,9 @@ jobs:
       - name: Audit Rust dependencies
         run: cargo audit --no-yanked -D warnings
 
+      - name: Audit standalone Leselang HIR fixture dependencies
+        run: cargo audit --no-fetch --file tests/fixtures/leselang-product-hir-boundary/Cargo.lock --no-yanked -D warnings
+
       - name: Audit upstream identities of local compatibility patches
         run: cargo audit --no-fetch --file vendor/advisory.Cargo.lock --no-yanked -D warnings
 

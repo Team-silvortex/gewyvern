@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-12",
+  "source_base_commit": "2f3c1237ed13f074485a69f311aaad9c77302669",
+  "scope": "Workspace changes after 2.8.2; not packaged binaries. Isolated Linux IPv4 loopback, client cgroup, unprivileged Caddy and controlled peers. One final run; not a performance benchmark.",
+  "harness": {
+    "test": "http_status::packages::timing::production_http_timing",
+    "profile": "lean",
+    "rust": "1.98.0",
+    "sha256": "214eeb08255edc558125373b977f6560ab194a8aa9eff2175eb5bea2055b4d72",
+    "workspace_changes_from_base_sha256": {
+      "src/live_capture/linux/http_responses.rs": "35f98f0fa6355b03af0ab481e3b06e390f661f2020c4cbc4b831fb41cbc0351a",
+      "src/main/http_status_cli.rs": "87e176cad60d7363bdb5e0197cd87b9b92d94eb69cc21eb09449c9d12d7bc4fd",
+      "ebpf/production/http_responses.bpf.c": "98fd225a161eaae53e55489a615bcd4031c5a51932fe442571d033f88fee6586",
+      "tests/production_capture_linux_tdd/http_status_packages.rs": "c944b13a22b367879c6ea8d8db9600596f06490ad76802443ea9c8b24030ec67",
+      "tests/production_capture_linux_tdd/http_status_sequence.rs": "5c93458a896a56342715e066f0b3f6648b65b9a47447de9577805643baf52833",
+      "tests/production_capture_linux_tdd/http_status_chunked.rs": "3ae8b2a4fb19d22e0e48d7b498c68dcc9ada9838ef55131f297eac7f3c71604a",
+      "tests/production_capture_linux_tdd/http_status_timing.rs": "1c40e89b1c0640f70d05db291fd3586c6e34e2bee6f2d07ffde064981bab08aa",
+      "src/live_capture.rs": "6c1a70ec3046f7bf15f163d8e7d3f7b84857ae361216a3852776e475b78298f5",
+      "src/live_capture/linux.rs": "4d1fd5095c3a1a3d5a029e7ea79d18a5a3acd58b4805d47f3668bbdb93a69700",
+      "src/live_capture/linux/http_responses/timing.rs": "efdbf8e484feac5345aad114b55d172ce9781952af7fe0ed05eab08a9d7eea46",
+      "ebpf/production/http_timing.bpf.c": "6117eb211d94345faf6db9b809735e219361d92ae34e423f4647eee5435bed63",
+      "ebpf/production/scoped_stream.inc.c": "972f81ead2de711797b65efd920f11c2b41e0851f0a411290f17c4874af9c66c",
+      "tests/production_capture_linux_tdd/http_status_eof.rs": "8b97e728ab05bb77c9dd3a6d3d91b0870b18d8a741c8a282e4b9092806856061"
+    }
+  },
+  "checks": {
+    "full_runs": 1,
+    "summary_sha256": "f7cfbb65fa7b5622aa69abb04d3a65e15a69f736117f5aca67776a427652dd55",
+    "eof_summary_sha256": "318448d93ea52cd51697a70af132719f3d07db59331de00ada0d525e966d66f2",
+    "sequence_summary_sha256": "52315620a4779f4c5e7700ccb26a5703129cf55f2c6c74b733e58e240e22154e",
+    "timing_connections": 25,
+    "eof_connections": 24,
+    "sequence_connections": 66,
+    "normalization": "Replace product in the prior timing report, remove the former unsupported OPTIONS * control and insert added_cases. Prior EOF and sequence summaries change only the product. Cookies, ports, host paths and message contents omitted. The three groups still check counters, detachment, privacy markers, timing bounds and exits (0 for complete, 3 for incomplete).",
+    "comparison": "Caddy matched one path by method: fixed-length PUT, two-chunk PATCH, DELETE, OPTIONS, HEAD, GET. Its server-wide OPTIONS * returned 200 with zero length before a GET. The peer confirmed a split inside PATCH, delayed the PUT final after 100 and 103, and started a PATCH rejection before upload completion.",
+    "timing": "Samples are in transaction order. Client upper bounds start before writing the pipeline, ending at a peek of each Caddy response or the first byte of the held PUT final. The CLI starts at each request completion. No server processing time inferred."
+  },
+  "observations": {
+    "methods": {
+      "ttfb_ns": [87894, 151443, 212217, 269965, 322744, 370413],
+      "client_upper_ns": [130754, 284252, 419625, 544038, 710229, 831726]
+    },
+    "server-options": {
+      "ttfb_ns": [77785, 128039],
+      "client_upper_ns": [101800, 171470]
+    },
+    "put-continue": {
+      "ttfb_ns": [60100935],
+      "client_upper_ns": [65141046]
+    }
+  },
+  "report_delta": {
+    "product": {
+      "cli_sha256": "80bda718c4bb0b9f336486060f25bcea14be653e6646d6e33f3da8963c4d5044",
+      "version": "gewyvern 2.8.2"
+    },
+    "added_cases": {
+      "timing-caddy": {
+        "methods": {
+          "client_statuses": [201, 409, 410, 200, 404, 503],
+          "outcome": "framed",
+          "transactions": [
+            ["PUT", [], 201],
+            ["PATCH", [], 409],
+            ["DELETE", [], 410],
+            ["OPTIONS", [], 200],
+            ["HEAD", [], 404],
+            ["GET", [], 503]
+          ]
+        },
+        "server-options": {
+          "client_statuses": [200, 404],
+          "outcome": "framed",
+          "transactions": [
+            ["OPTIONS", [], 200],
+            ["GET", [], 404]
+          ]
+        }
+      },
+      "timing-errors": {
+        "bad-star": {
+          "outcome": "unsupported_framing",
+          "transactions": []
+        },
+        "get-star": {
+          "outcome": "unsupported_framing",
+          "transactions": []
+        },
+        "method-case": {
+          "outcome": "unsupported_framing",
+          "transactions": []
+        },
+        "method-prefix": {
+          "outcome": "unsupported_framing",
+          "transactions": []
+        },
+        "method-suffix": {
+          "outcome": "unsupported_framing",
+          "transactions": []
+        },
+        "patch-early-final": {
+          "outcome": "unmatched_response",
+          "transactions": [
+            ["PATCH", [], null]
+          ]
+        }
+      },
+      "timing-wire": {
+        "put-continue": {
+          "outcome": "framed",
+          "transactions": [
+            ["PUT", [100, 103], 201],
+            ["DELETE", [], 204]
+          ]
+        },
+        "split-patch": {
+          "outcome": "framed",
+          "transactions": [
+            ["PATCH", [], 204],
+            ["OPTIONS", [], 204],
+            ["GET", [], 204]
+          ]
+        }
+      }
+    }
+  }
+}
