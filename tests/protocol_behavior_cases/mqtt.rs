@@ -1,12 +1,12 @@
-mod support;
-
+use crate::support::{
+    packet_fact_with_dir_and_payload_bytes, route_fact, tcp_state_fact_with_ports,
+};
 use gewyvern::dsl::compile_file;
 use gewyvern::export::ExportBundle;
 use gewyvern::flow::ProgramOperation;
 use gewyvern::ledger::PacketDir;
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
 use std::time::{Duration, SystemTime};
-use support::{packet_fact_with_dir_and_payload_bytes, route_fact, tcp_state_fact_with_ports};
 
 fn dsl_fixture_path(name: &str) -> String {
     // Cargo may reuse this test binary across checkouts sharing a target directory.
@@ -210,7 +210,7 @@ fn predicate_fingerprint_tracks_the_ack_byte_that_analysis_v1_summarizes_away() 
         dsl::compile_str,
         gewyc::{compile_ir_report_str, rule_predicates},
     };
-    let ack = include_str!("../dsl/mqtt_publish_path.gewy");
+    let ack = include_str!("../../dsl/mqtt_publish_path.gewy");
     let rec = ack.replace("byte0_mask:0xff:0x40", "byte0_mask:0xff:0x50");
     let left = compile_ir_report_str(ack).unwrap();
     let right = compile_ir_report_str(&rec).unwrap();
@@ -245,7 +245,7 @@ fn predicate_fingerprint_tracks_masks_sequence_contents_and_model_role() {
         dsl::compile_str,
         gewyc::{compile_ir_report_str, rule_predicates},
     };
-    let source = include_str!("../dsl/mqtt_publish_path.gewy");
+    let source = include_str!("../../dsl/mqtt_publish_path.gewy");
     let fp = |s: &str| {
         rule_predicates(&compile_str(s).unwrap())
             .fingerprint()

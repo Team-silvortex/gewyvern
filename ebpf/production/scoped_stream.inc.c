@@ -28,9 +28,28 @@ static __always_inline __u32 be32(const __u8 *p) { return ((__u32)be16(p) << 16)
 #ifndef STREAM_INSERT_ATTR
 #define STREAM_INSERT_ATTR __always_inline
 #endif
+#ifdef STREAM_ANCHOR_SCRATCH
+/* This zero-initialized template is never used as a live flow. Updates copy
+ * it into the hash map; only the three anchor fields ever change here. */
+struct {
+    __uint(type, BPF_MAP_TYPE_PERCPU_ARRAY);
+    __uint(max_entries, 1);
+    __type(key, __u32);
+    __type(value, struct STREAM_ROW);
+} anchor_scratch SEC(".maps");
+#endif
 static STREAM_INSERT_ATTR long insert_anchor(void *map, __u64 cookie, __u32 origin, __u16 port) {
+#ifdef STREAM_ANCHOR_SCRATCH
+    __u32 zero = 0;
+    struct STREAM_ROW *start = bpf_map_lookup_elem(&anchor_scratch, &zero);
+    if (!start) return -1;
+    start->origin = start->next = origin;
+    start->port = port;
+    return bpf_map_update_elem(map, &cookie, start, BPF_NOEXIST);
+#else
     struct STREAM_ROW start = {.origin = origin, .next = origin, .port = port};
     return bpf_map_update_elem(map, &cookie, &start, BPF_NOEXIST);
+#endif
 }
 
 static __always_inline int stream_packets(struct __sk_buff *ctx, __u32 outbound) {
@@ -72,7 +91,12 @@ static __always_inline int stream_packets(struct __sk_buff *ctx, __u32 outbound)
     }
     /* A retransmitted empty FIN carries no stream bytes. next excludes the FIN. */
     int repeated_fin = outbound && r->closed == 1 && flags == 0x11 && !len && seq == r->next;
-    if (!r->fault && !repeated_fin && (len || (flags & 1))) {
+    int skip = repeated_fin;
+#ifdef STREAM_REPEATED_PAYLOAD
+    if (outbound && len && !r->fault && !r->closed)
+        skip = STREAM_REPEATED_PAYLOAD(ctx, r, seq, len, flags);
+#endif
+    if (!r->fault && !skip && (len || (flags & 1))) {
         if (r->closed || r->next != seq || (flags & 0x26) || !(flags & 0x10)) {
 #ifdef STREAM_SEQUENCE_CONTEXT
             /* Snapshot the first rejected segment before closed/next can change. */
@@ -92,11 +116,18 @@ static __always_inline int stream_packets(struct __sk_buff *ctx, __u32 outbound)
             __u32 before = STREAM_REPLY_COUNT(r);
             bpf_loop(STREAM_STEP_LIMIT, step, &c, 0);
             if (!r->fault && c.at != total) r->fault = BUDGET;
+#ifdef STREAM_PAYLOAD_PROGRESS
+            /* Once per accepted payload, never on ACKs or empty FINs. */
+            if (!r->fault) STREAM_PAYLOAD_PROGRESS(r);
+#endif
             r->segments++;
             __u32 batch = STREAM_REPLY_COUNT(r) - before;
             if (batch > r->max_batch) r->max_batch = batch;
             r->next += len;
         }
+#ifdef STREAM_ACCEPTED_FIN
+        if (!r->fault && (flags & 5)==1) STREAM_ACCEPTED_FIN(r);
+#endif
     }
     if (flags & 5) r->closed = flags & 5;
     __sync_fetch_and_and(&r->busy, 0);

@@ -1,0 +1,318 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-12",
+  "source_base_commit": "36f9ff837a089a748d5c8dd40209197530d3fcd5",
+  "scope": "Workspace CLI, not package binaries. Linux 7.0.0-48-generic x86_64 isolated IPv4 loopback; Caddy 2.6.2 reverse proxy and controlled HTTP/1.1 peers.",
+  "harness": {
+    "profile": "lean",
+    "rust": "1.98.0",
+    "sha256": "7b36ed0e58c0857a0d532ea49e55928a0dbc39d1afdc9c548cb827e7a061a5d4",
+    "workspace_changes_from_base_sha256": {
+      "ebpf/production/http_responses.bpf.c": "e21d2672b1d5372bc2e294a0338cd1663612ae6f0d14220b8c66099793b3b8d8",
+      "src/live_capture/linux/http_responses.rs": "6c31754237ff7a450f2041864d73c71226a92a6923138bc0f951b3c3f0472886",
+      "src/live_capture/linux/http_responses/timing.rs": "bbe5eb84d4804a6cca296ed9d8ceb3f9ee8c5689eaaf9ea86d9a625328c68a5d",
+      "src/main/http_status_cli.rs": "983ff833b5ece118fe31e6430a7e734d48fe497c20f4ed1d2b6908781950de9a",
+      "ebpf/production/scoped_stream.inc.c": "f45d058c753d338c80538ec98d0f06f7485a697a1deb84c8bdbddae82fc45085",
+      "src/live_capture/linux/tcp_observer.rs": "aa1632f9a53d3892c722285c0a34527c0c08907ebf0a4a08baf7a4e421eebcbf",
+      "src/live_capture/linux/dns_tcp.rs": "f26751efda4139d7b5679cddcca313bdce4bcf6366293e4abab6c7c6c47ffdab",
+      "src/live_capture/linux/smtp.rs": "753f16ec457d7f20ea51b95af2558dc0aed08d28632bd143b32731ea913c6153",
+      "src/live_capture/linux/redis_resp/timing.rs": "b986437df86fbc5a1c2e73286f6f9a7d32a87aaa64abb73aa2b966c80f353324",
+      "src/live_capture/linux/http2.rs": "b0c73c1b191eb304c834696d75608bce41a57277631f2fd06769a93072332850",
+      "tests/production_capture_linux_tdd/http_status_timing.rs": "b3475bd233723ae6446825f3873495d35696516bbd6061a3d682af9e932c7637",
+      "tests/production_capture_linux_tdd/http_status_packages.rs": "a8431576b9403b8ccc51fac2a74a281e6e7fb2b8a1b29fcbfc51cb5a44b296b7",
+      "tests/production_capture_linux_tdd/http_status_sequence.rs": "9b7392d8524bdca1185881431e35d6ffd92b5cf19fc7926ca32f0323cddd1c18",
+      "tests/production_capture_linux_tdd/http_status_eof.rs": "9fdd08a0a2e1a8a2b870dc399cfa076a81c28e0371f2529c4ed49721bd515b64",
+      "tests/production_capture_linux_tdd/http_status_chunked.rs": "dacd0d42901a0f10aac6198b903751b5c7766228a02dab78fc6a376a27628f4d",
+      "tests/production_capture_linux_tdd/http_status_body.rs": "99dfc51d9533e9c6df01458e732617ef2a319d793ab1e7bd4bbf399f8ec29467",
+      "tests/production_capture_linux_tdd/http_status_upload.rs": "e80f7e54ad9bd3eb1c255b70ec094a73f226ef6444c0eef55514e0f53bf1350d",
+      "tests/production_capture_linux_tdd/http_status_reuse.rs": "a1bc03b4a72931a48aa9ad23f9ed8a565260136099fd4d18547808041a88b2df",
+      "tests/production_capture_linux_tdd/http_status_phases.rs": "22500af6f104c9f3d21c38db214ebe7a2c70f762bf832ec44d5031e0b22b07dc",
+      "ebpf/production/http_timing.bpf.c": "33ad8f9abad53df16c261b767d31e244714f10889f94705af46e594537975c77"
+    }
+  },
+  "checks": {
+    "full_runs": 2,
+    "connections": {
+      "timing": 64,
+      "eof": 24,
+      "sequence": 66
+    },
+    "summary_sha256": {
+      "timing": "8375197043c636cb43300baaa2f4cf986a02227fe47094d725b501a2ef7de338",
+      "eof": "ffa465440d435014cefd396f2007cfb397ae200eb47d2416f0f8c7fcba3f2036",
+      "sequence": "4a01f9ecacfc1a051881635385d735d95c3184600843b1d3396cd229f93d5ddb"
+    },
+    "normalization": "Both runs produced identical normalized summaries. Starting with the reuse reports, replace product and insert the new members under each JSON pointer. Numeric durations are checked per transaction and omitted from the summaries. Selected samples below exclude endpoints, cookies, timestamps and message contents."
+  },
+  "observations": {
+    "recovery": "Same client socket through Caddy. Read a 200, pause, send half the next POST, pause, complete it, pause after upstream confirmation, read the 203 prefix, pause, finish the response, then read a 404. Each lower bound measures the client's pause. The upper bound brackets that interval with endpoint observations.",
+    "controls": "One transaction per case: the second for body-retry and reuse-response, the first otherwise. Empty-body has no Content-Length; server FIN was deliberately delayed. A separate control holds a final reply after 100 and 103.",
+    "read_timeout_ms": 80,
+    "samples": [
+      {
+        "recovery": {
+          "transactions": [
+            {
+              "final_ttfb_ns": 162245,
+              "interim_statuses": [],
+              "method": "POST",
+              "request_body_ns": 140,
+              "request_headers_ns": 94598,
+              "response_body_ns": 260,
+              "response_headers_ns": 10951,
+              "reuse_idle_ns": null,
+              "status": 200
+            },
+            {
+              "final_ttfb_ns": 92124989,
+              "interim_statuses": [],
+              "method": "POST",
+              "request_body_ns": 88974043,
+              "request_headers_ns": 7885,
+              "response_body_ns": 86498950,
+              "response_headers_ns": 12774,
+              "reuse_idle_ns": 80438572,
+              "status": 203
+            },
+            {
+              "final_ttfb_ns": 115367,
+              "interim_statuses": [],
+              "method": "POST",
+              "request_body_ns": 120,
+              "request_headers_ns": 94919,
+              "response_body_ns": 311,
+              "response_headers_ns": 11541,
+              "reuse_idle_ns": 67657,
+              "status": 404
+            }
+          ],
+          "client_bounds_ns": {
+            "final_ttfb_ns": [82807097,92528438],
+            "request_body_ns": [88924189,94152691],
+            "response_body_ns": [82459754,90714277],
+            "reuse_idle_ns": [80204131,80763203]
+          }
+        },
+        "controls": {
+          "split-patch": {
+            "final_ttfb_ns": 53400,
+            "interim_statuses": [],
+            "method": "PATCH",
+            "request_body_ns": 170,
+            "request_headers_ns": 85663702,
+            "response_body_ns": 0,
+            "response_headers_ns": 2215,
+            "reuse_idle_ns": null,
+            "status": 204
+          },
+          "upload-resume": {
+            "final_ttfb_ns": 57047,
+            "interim_statuses": [100],
+            "method": "PATCH",
+            "request_body_ns": 90662721,
+            "request_headers_ns": 6783,
+            "response_body_ns": 0,
+            "response_headers_ns": 3577,
+            "reuse_idle_ns": null,
+            "status": 201
+          },
+          "header-retry": {
+            "final_ttfb_ns": 364686,
+            "interim_statuses": [],
+            "method": "GET",
+            "request_body_ns": 0,
+            "request_headers_ns": 3506,
+            "response_body_ns": 0,
+            "response_headers_ns": 91407311,
+            "reuse_idle_ns": null,
+            "status": 204
+          },
+          "body-retry": {
+            "final_ttfb_ns": 4955849,
+            "interim_statuses": [],
+            "method": "GET",
+            "request_body_ns": 0,
+            "request_headers_ns": 2655,
+            "response_body_ns": 86383274,
+            "response_headers_ns": 3517,
+            "reuse_idle_ns": null,
+            "status": 200
+          },
+          "empty-body": {
+            "final_ttfb_ns": 4969704,
+            "interim_statuses": [],
+            "method": "GET",
+            "request_body_ns": 0,
+            "request_headers_ns": 2816,
+            "response_body_ns": 86216791,
+            "response_headers_ns": 1643,
+            "reuse_idle_ns": null,
+            "status": 200
+          },
+          "reuse-response": {
+            "final_ttfb_ns": null,
+            "interim_statuses": [],
+            "method": "POST",
+            "request_body_ns": 120,
+            "request_headers_ns": 7814,
+            "response_body_ns": null,
+            "response_headers_ns": null,
+            "reuse_idle_ns": 88429519,
+            "status": null
+          },
+          "continue": {
+            "final_ttfb_ns": 60165906,
+            "interim_statuses": [100,103],
+            "method": "POST",
+            "request_body_ns": 5034206,
+            "request_headers_ns": 6011,
+            "response_body_ns": 0,
+            "response_headers_ns": 5158841,
+            "reuse_idle_ns": null,
+            "status": 201
+          }
+        }
+      },
+      {
+        "recovery": {
+          "transactions": [
+            {
+              "final_ttfb_ns": 169028,
+              "interim_statuses": [],
+              "method": "POST",
+              "request_body_ns": 15549,
+              "request_headers_ns": 108674,
+              "response_body_ns": 341,
+              "response_headers_ns": 11201,
+              "reuse_idle_ns": null,
+              "status": 200
+            },
+            {
+              "final_ttfb_ns": 91810264,
+              "interim_statuses": [],
+              "method": "POST",
+              "request_body_ns": 87986061,
+              "request_headers_ns": 7825,
+              "response_body_ns": 86335887,
+              "response_headers_ns": 12834,
+              "reuse_idle_ns": 85397272,
+              "status": 203
+            },
+            {
+              "final_ttfb_ns": 85371,
+              "interim_statuses": [],
+              "method": "POST",
+              "request_body_ns": 130,
+              "request_headers_ns": 102973,
+              "response_body_ns": 251,
+              "response_headers_ns": 11872,
+              "reuse_idle_ns": 36018,
+              "status": 404
+            }
+          ],
+          "client_bounds_ns": {
+            "final_ttfb_ns": [83819905,92141817],
+            "request_body_ns": [87939072,93147519],
+            "response_body_ns": [84860492,89209482],
+            "reuse_idle_ns": [85137303,85753231]
+          }
+        },
+        "controls": {
+          "split-patch": {
+            "final_ttfb_ns": 55124,
+            "interim_statuses": [],
+            "method": "PATCH",
+            "request_body_ns": 130,
+            "request_headers_ns": 86675860,
+            "response_body_ns": 0,
+            "response_headers_ns": 2194,
+            "reuse_idle_ns": null,
+            "status": 204
+          },
+          "upload-resume": {
+            "final_ttfb_ns": 65553,
+            "interim_statuses": [100],
+            "method": "PATCH",
+            "request_body_ns": 86868613,
+            "request_headers_ns": 6692,
+            "response_body_ns": 0,
+            "response_headers_ns": 2404,
+            "reuse_idle_ns": null,
+            "status": 201
+          },
+          "header-retry": {
+            "final_ttfb_ns": 270479,
+            "interim_statuses": [],
+            "method": "GET",
+            "request_body_ns": 0,
+            "request_headers_ns": 2995,
+            "response_body_ns": 0,
+            "response_headers_ns": 86367660,
+            "reuse_idle_ns": null,
+            "status": 204
+          },
+          "body-retry": {
+            "final_ttfb_ns": 4991799,
+            "interim_statuses": [],
+            "method": "GET",
+            "request_body_ns": 0,
+            "request_headers_ns": 1733,
+            "response_body_ns": 86451648,
+            "response_headers_ns": 3406,
+            "reuse_idle_ns": null,
+            "status": 200
+          },
+          "empty-body": {
+            "final_ttfb_ns": 5009080,
+            "interim_statuses": [],
+            "method": "GET",
+            "request_body_ns": 0,
+            "request_headers_ns": 2896,
+            "response_body_ns": 91356143,
+            "response_headers_ns": 1503,
+            "reuse_idle_ns": null,
+            "status": 200
+          },
+          "reuse-response": {
+            "final_ttfb_ns": null,
+            "interim_statuses": [],
+            "method": "POST",
+            "request_body_ns": 121,
+            "request_headers_ns": 7694,
+            "response_body_ns": null,
+            "response_headers_ns": null,
+            "reuse_idle_ns": 80528865,
+            "status": null
+          },
+          "continue": {
+            "final_ttfb_ns": 60124612,
+            "interim_statuses": [100,103],
+            "method": "POST",
+            "request_body_ns": 5018970,
+            "request_headers_ns": 5730,
+            "response_body_ns": 0,
+            "response_headers_ns": 5153533,
+            "reuse_idle_ns": null,
+            "status": 201
+          }
+        }
+      }
+    ]
+  },
+  "product": {
+    "cli_sha256": "17cb0d4eab1bdbbee5c20db5078de6b8a4d95e1397e32d2f8b74a6c5815a0c40",
+    "version": "gewyvern 2.8.2"
+  },
+  "added": {
+    "timing": {
+      "/cases/timing-wire/cases": {
+        "header-retry": {
+          "outcome": "framed",
+          "transactions": [["GET",[],204]]
+        }
+      }
+    },
+    "eof": {},
+    "sequence": {}
+  }
+}

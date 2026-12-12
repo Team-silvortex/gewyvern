@@ -30,7 +30,12 @@ struct Flow<T> {
 }
 type Responses = Flow<[u32; 32]>;
 const _: () = assert!(size_of::<Responses>() == 208);
+const CL: u32 = 1;
+const CHUNKED: u32 = 2;
+const TRAILERS: u32 = 3;
 const UNTIL_FIN: u32 = 4;
+const BODY: u32 = 10;
+const MAX_BODY: u32 = 16 * 1024 * 1024;
 
 fn incomplete(outcome: &str) -> bool {
     !matches!(outcome, "framed" | "close_delimited")
@@ -54,6 +59,53 @@ impl<T> Flow<T> {
 
     fn partial(&self) -> bool {
         self.state != 0 || self.metadata_bytes != 0
+    }
+
+    // A size in progress is not declared data. Only BODY has a byte debt;
+    // chunk boundaries, extensions and trailers never count toward payload.
+    fn framed_body_progress(&self) -> Option<Value> {
+        if self.fault().is_some() || self.decoded > MAX_BODY {
+            return None;
+        }
+        match (self.framing, self.state) {
+            (CL, BODY) if self.left > 0 => Some(json!({
+                "framing":"content_length", "phase":"data",
+                "observed_bytes":self.decoded.checked_sub(self.left)?,
+                "remaining_bytes":self.left
+            })),
+            (CHUNKED, BODY) if self.left > 0 => Some(json!({
+                "framing":"chunked", "phase":"data",
+                "observed_bytes":self.decoded.checked_sub(self.left)?,
+                "chunk_remaining_bytes":self.left
+            })),
+            (CHUNKED | TRAILERS, state) => {
+                let phase = match (self.framing, state) {
+                    (CHUNKED, 11..=12 | 15..=23) => "chunk_size",
+                    (CHUNKED, 13..=14) => "chunk_delimiter",
+                    (TRAILERS, _) => "trailers",
+                    _ => return None,
+                };
+                Some(json!({"framing":"chunked", "phase":phase, "observed_bytes":self.decoded}))
+            }
+            _ => None,
+        }
+    }
+
+    fn body_progress(&self, outcome: &str) -> Option<Value> {
+        match outcome {
+            "partial_response" => self.framed_body_progress(),
+            "awaiting_eof" | "reset_before_eof"
+                if self.framing == UNTIL_FIN
+                    && self.state == BODY
+                    && self.fault().is_none()
+                    && self.decoded <= MAX_BODY =>
+            {
+                Some(json!({
+                    "framing":"close_delimited", "phase":"awaiting_fin", "observed_bytes":self.decoded
+                }))
+            }
+            _ => None,
+        }
     }
 
     // Only the ingress map can release a staged response. The TCP observer
@@ -132,13 +184,14 @@ pub fn observe_http_response_sequence(
             ready,
             |cookie, row: Responses| {
                 let (outcome, statuses) = row.classify();
-                (
-                    json!({
-                        "socket_cookie":cookie.to_string(), "local_port":row.port, "outcome":outcome,
-                        "statuses":statuses, "server_payload_segments":row.segments
-                    }),
-                    incomplete(outcome),
-                )
+                let mut value = json!({
+                    "socket_cookie":cookie.to_string(), "local_port":row.port, "outcome":outcome,
+                    "statuses":statuses, "server_payload_segments":row.segments
+                });
+                if let Some(progress) = row.body_progress(outcome) {
+                    value["body_progress"] = progress;
+                }
+                (value, incomplete(outcome))
             },
         )
     }
@@ -147,6 +200,53 @@ pub fn observe_http_response_sequence(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn partial_bodies_count_only_declared_data_not_the_next_size_or_trailer() {
+        let mut row = Responses {
+            framing: CL,
+            state: 10,
+            left: 3,
+            decoded: 10,
+            ..Default::default()
+        };
+        assert_eq!(
+            row.body_progress("partial_response").unwrap(),
+            json!({
+                "framing":"content_length","phase":"data","observed_bytes":7,"remaining_bytes":3
+            })
+        );
+        row.framing = CHUNKED;
+        assert_eq!(
+            row.body_progress("partial_response").unwrap(),
+            json!({
+                "framing":"chunked","phase":"data","observed_bytes":7,"chunk_remaining_bytes":3
+            })
+        );
+        row.left = 12;
+        assert!(row.body_progress("partial_response").is_none());
+        for (framing, state, phase) in [
+            (CHUNKED, 11, "chunk_size"),
+            (CHUNKED, 20, "chunk_size"),
+            (CHUNKED, 14, "chunk_delimiter"),
+            (TRAILERS, 4, "trailers"),
+        ] {
+            row.state = state;
+            row.framing = framing;
+            assert_eq!(
+                row.body_progress("partial_response").unwrap(),
+                json!({"framing":"chunked","phase":phase,"observed_bytes":10})
+            );
+        }
+        row.framing = CL;
+        row.state = 6;
+        assert!(row.body_progress("partial_response").is_none());
+        row.state = 10;
+        row.left = 1;
+        assert!(row.body_progress("framed").is_none());
+        row.raced = 1;
+        assert!(row.body_progress("partial_response").is_none());
+    }
 
     #[test]
     fn only_an_in_order_fin_releases_the_staged_status() {

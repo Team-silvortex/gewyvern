@@ -1,0 +1,376 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-12",
+  "source_base_commit": "36f9ff837a089a748d5c8dd40209197530d3fcd5",
+  "scope": "Workspace CLI, not package binaries. IPv4 loopback only in isolated Linux network namespaces. Caddy reverse proxy plus controlled TCP peers.",
+  "harness": {
+    "profile": "lean",
+    "rust": "1.98.0",
+    "sha256": "3db3901b8c1b401ccb7f53804f3de44bd93b2878d10965251d35e6f076f3849c",
+    "workspace_changes_from_base_sha256": {
+      "ebpf/production/http_responses.bpf.c": "48d09fe5811a0cfc71781378e2468a6b43fed6715aff3ae43611da42afa5e5af",
+      "src/live_capture/linux/http_responses.rs": "7d1380a9ffc452b673cb0136b7fd3e5598311ccff6ea38700725941544c47f29",
+      "src/live_capture/linux/http_responses/timing.rs": "6dae278b8c1fe1e2e79c53969e433aa0ccb88365eb38935590955271341ce7ff",
+      "src/main/http_status_cli.rs": "37e47e53e23974ac30430b6f002565a7aaa7ca3c01d62fa304320857f5ffb606",
+      "tests/production_capture_linux_tdd/http_status_timing.rs": "eecca0bcce2dbf0fd6fd558cd914e30c454bb61d683b0e6534c09385250aad8e",
+      "tests/production_capture_linux_tdd/http_status_packages.rs": "2379acd008eee9a789b8f3574ea1e689f22bf3b0e20d2c3543abf7d5389a741d",
+      "tests/production_capture_linux_tdd/http_status_sequence.rs": "9b7392d8524bdca1185881431e35d6ffd92b5cf19fc7926ca32f0323cddd1c18",
+      "tests/production_capture_linux_tdd/http_status_eof.rs": "4e0959dd6a009f70dad1a1f7ab368f94f12efec0900e8cd1a813be1cf7ccc95a",
+      "tests/production_capture_linux_tdd/http_status_chunked.rs": "bf73d8b05bb43732b066db911ca716253c65d8f43e88f7f80216733d281e8d79",
+      "tests/production_capture_linux_tdd/http_status_body.rs": "87eae9e2a694d4f12063ecbd5521c6a5bc0e3ce8ca1c93dc87dad53c25b93945"
+    }
+  },
+  "checks": {
+    "full_runs": 1,
+    "connections": {
+      "timing": 43,
+      "eof": 24,
+      "sequence": 66
+    },
+    "summary_sha256": {
+      "timing": "4fdd51652d8343f5ffddbc05f9e5dac8c2f212032bc7dcf5096b396cd7be9c7f",
+      "eof": "f8659e1838d5e48f4719a5970ebe440a32c431d3c25dfe17ad14633e40dbda9d",
+      "sequence": "d6a186eccc6d58e75c670ec65d421d94357a8b024e3ec7877cd62d29b55b5846"
+    },
+    "normalization": "Starting with the pending-request reports, replace product and insert the new members under each JSON pointer. Original fields are unchanged. The client independently verified the body prefix and closure. No message text, ports, cookies or cgroup paths retained."
+  },
+  "observations": {
+    "proxy": "Client confirmed 203 headers with a declared 9-byte body and exactly 5 bytes through Caddy before the upstream closed. The client then saw EOF, not a complete body.",
+    "retry": "Read timeout after the first 5 bytes of two chunks. The peer then finished the second chunk, sent the terminal chunk and replied to the third request. First-byte timing must precede the pause.",
+    "body_retry": {
+      "before_pause_ns": 3820674,
+      "read_timeout_ms": 80,
+      "ttfb_ns": [3762283, 3762574, 90273480]
+    }
+  },
+  "product": {
+    "cli_sha256": "b2178f44381d0d5cc4ecc4b8e000074a71adc75e2eef8bfb08847a3f7f4fcbf3",
+    "version": "gewyvern 2.8.2"
+  },
+  "added": {
+    "timing": {
+      "/cases": {
+        "timing-body": {
+          "cases": {
+            "chunk-client-reset": {
+              "body_progress": {
+                "chunk_remaining_bytes": 4,
+                "framing": "chunked",
+                "observed_bytes": 5,
+                "phase": "data"
+              },
+              "outcome": "partial_response",
+              "pending_signal": "client_reset",
+              "transactions": [
+                ["GET", [], 204],
+                ["GET", [], null]
+              ]
+            },
+            "chunk-delimiter": {
+              "body_progress": {
+                "framing": "chunked",
+                "observed_bytes": 3,
+                "phase": "chunk_delimiter"
+              },
+              "outcome": "partial_response",
+              "pending_signal": "server_fin",
+              "transactions": [
+                ["GET", [], 204],
+                ["GET", [], null]
+              ]
+            },
+            "chunk-extension": {
+              "body_progress": {
+                "framing": "chunked",
+                "observed_bytes": 3,
+                "phase": "chunk_size"
+              },
+              "outcome": "partial_response",
+              "pending_signal": "server_fin",
+              "transactions": [
+                ["GET", [], 204],
+                ["GET", [], null]
+              ]
+            },
+            "chunk-fin": {
+              "body_progress": {
+                "chunk_remaining_bytes": 4,
+                "framing": "chunked",
+                "observed_bytes": 5,
+                "phase": "data"
+              },
+              "outcome": "partial_response",
+              "pending_signal": "server_fin",
+              "transactions": [
+                ["GET", [], 204],
+                ["GET", [], null]
+              ]
+            },
+            "chunk-server-reset": {
+              "body_progress": {
+                "chunk_remaining_bytes": 4,
+                "framing": "chunked",
+                "observed_bytes": 5,
+                "phase": "data"
+              },
+              "outcome": "partial_response",
+              "pending_signal": "server_reset",
+              "transactions": [
+                ["GET", [], 204],
+                ["GET", [], null]
+              ]
+            },
+            "chunk-trailers": {
+              "body_progress": {
+                "framing": "chunked",
+                "observed_bytes": 3,
+                "phase": "trailers"
+              },
+              "outcome": "partial_response",
+              "pending_signal": "server_fin",
+              "transactions": [
+                ["GET", [], 204],
+                ["GET", [], null]
+              ]
+            },
+            "fixed-client-reset": {
+              "body_progress": {
+                "framing": "content_length",
+                "observed_bytes": 5,
+                "phase": "data",
+                "remaining_bytes": 4
+              },
+              "outcome": "partial_response",
+              "pending_signal": "client_reset",
+              "transactions": [
+                ["GET", [], 204],
+                ["GET", [], null]
+              ]
+            },
+            "fixed-fin": {
+              "body_progress": {
+                "framing": "content_length",
+                "observed_bytes": 5,
+                "phase": "data",
+                "remaining_bytes": 4
+              },
+              "outcome": "partial_response",
+              "pending_signal": "server_fin",
+              "transactions": [
+                ["GET", [], 204],
+                ["GET", [], null]
+              ]
+            },
+            "fixed-server-reset": {
+              "body_progress": {
+                "framing": "content_length",
+                "observed_bytes": 5,
+                "phase": "data",
+                "remaining_bytes": 4
+              },
+              "outcome": "partial_response",
+              "pending_signal": "server_reset",
+              "transactions": [
+                ["GET", [], 204],
+                ["GET", [], null]
+              ]
+            }
+          },
+          "detached": true,
+          "elapsed_bounds_checked": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "timing-body-wait": {
+          "cases": {
+            "chunk-wait": {
+              "body_progress": {
+                "chunk_remaining_bytes": 4,
+                "framing": "chunked",
+                "observed_bytes": 5,
+                "phase": "data"
+              },
+              "outcome": "partial_response",
+              "pending_signal": "open_at_stop",
+              "transactions": [
+                ["GET", [], 204],
+                ["GET", [], null]
+              ]
+            }
+          },
+          "detached": true,
+          "elapsed_bounds_checked": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "timing-caddy-cut": {
+          "cases": {
+            "proxy-cut": {
+              "body_progress": {
+                "framing": "content_length",
+                "observed_bytes": 5,
+                "phase": "data",
+                "remaining_bytes": 4
+              },
+              "outcome": "partial_response",
+              "pending_signal": "server_fin",
+              "transactions": [
+                ["POST", [], null]
+              ]
+            }
+          },
+          "detached": true,
+          "elapsed_bounds_checked": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        }
+      },
+      "/cases/timing-errors/cases/truncated": {
+        "body_progress": {
+          "chunk_remaining_bytes": 2,
+          "framing": "chunked",
+          "observed_bytes": 2,
+          "phase": "data"
+        },
+        "pending_signal": "server_fin"
+      },
+      "/cases/timing-wire/cases": {
+        "body-retry": {
+          "outcome": "framed",
+          "transactions": [
+            ["GET", [], 204],
+            ["GET", [], 200],
+            ["GET", [], 204]
+          ]
+        }
+      }
+    },
+    "eof": {
+      "/cases/sequence/eof-open/cases/client-fin-only": {
+        "body_progress": {
+          "framing": "close_delimited",
+          "observed_bytes": 55,
+          "phase": "awaiting_fin"
+        }
+      },
+      "/cases/sequence/eof-partial/cases/cut-length": {
+        "body_progress": {
+          "framing": "content_length",
+          "observed_bytes": 3,
+          "phase": "data",
+          "remaining_bytes": 5
+        }
+      },
+      "/cases/sequence/eof-partial/cases/missing-zero": {
+        "body_progress": {
+          "framing": "chunked",
+          "observed_bytes": 2,
+          "phase": "chunk_size"
+        }
+      },
+      "/cases/sequence/eof-reset/cases/reset": {
+        "body_progress": {
+          "framing": "close_delimited",
+          "observed_bytes": 55,
+          "phase": "awaiting_fin"
+        }
+      },
+      "/cases/timing/eof-open/cases/client-fin-only": {
+        "body_progress": {
+          "framing": "close_delimited",
+          "observed_bytes": 55,
+          "phase": "awaiting_fin"
+        },
+        "pending_signal": "client_fin_only"
+      },
+      "/cases/timing/eof-partial/cases/cut-headers": {
+        "pending_signal": "server_fin"
+      },
+      "/cases/timing/eof-partial/cases/cut-length": {
+        "body_progress": {
+          "framing": "content_length",
+          "observed_bytes": 3,
+          "phase": "data",
+          "remaining_bytes": 5
+        },
+        "pending_signal": "server_fin"
+      },
+      "/cases/timing/eof-partial/cases/missing-zero": {
+        "body_progress": {
+          "framing": "chunked",
+          "observed_bytes": 2,
+          "phase": "chunk_size"
+        },
+        "pending_signal": "server_fin"
+      },
+      "/cases/timing/eof-reset/cases/reset": {
+        "body_progress": {
+          "framing": "close_delimited",
+          "observed_bytes": 55,
+          "phase": "awaiting_fin"
+        },
+        "pending_signal": "server_reset"
+      }
+    },
+    "sequence": {
+      "/cases/sequence/boundaries/cases/short-second": {
+        "body_progress": {
+          "framing": "content_length",
+          "observed_bytes": 3,
+          "phase": "data",
+          "remaining_bytes": 2
+        }
+      },
+      "/cases/sequence/chunk-errors/cases/body-cut": {
+        "body_progress": {
+          "chunk_remaining_bytes": 2,
+          "framing": "chunked",
+          "observed_bytes": 2,
+          "phase": "data"
+        }
+      },
+      "/cases/sequence/chunk-errors/cases/final-lf-cut": {
+        "body_progress": {
+          "framing": "chunked",
+          "observed_bytes": 0,
+          "phase": "trailers"
+        }
+      },
+      "/cases/sequence/chunk-errors/cases/no-zero": {
+        "body_progress": {
+          "framing": "chunked",
+          "observed_bytes": 1,
+          "phase": "chunk_size"
+        }
+      },
+      "/cases/sequence/chunk-errors/cases/size-cut": {
+        "body_progress": {
+          "framing": "chunked",
+          "observed_bytes": 0,
+          "phase": "chunk_size"
+        }
+      },
+      "/cases/sequence/chunk-errors/cases/trailer-cut": {
+        "body_progress": {
+          "framing": "chunked",
+          "observed_bytes": 0,
+          "phase": "trailers"
+        }
+      },
+      "/cases/sequence/prefix/cases/cut-in-body": {
+        "body_progress": {
+          "framing": "content_length",
+          "observed_bytes": 5,
+          "phase": "data",
+          "remaining_bytes": 75
+        }
+      }
+    }
+  }
+}

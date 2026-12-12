@@ -211,10 +211,16 @@ pub(super) struct Spec {
     pub rows: &'static std::ffi::CStr,
 }
 
+// One monotonic observation window for every socket, independent of map
+// enumeration and JSON serialization time. Relative intervals only.
+pub(super) type CaptureWindow = Option<(u64, u64)>;
+type PairRenderer<Row> =
+    fn(u64, Option<Row>, Option<Row>, CaptureWindow) -> (serde_json::Value, bool);
+
 pub(super) struct ClientEgress<Row> {
     pub program: &'static std::ffi::CStr,
     pub rows: &'static std::ffi::CStr,
-    pub render_pair: fn(u64, Option<Row>, Option<Row>) -> (serde_json::Value, bool),
+    pub render_pair: PairRenderer<Row>,
 }
 
 // SAFETY: Row must have the exact integer-only layout of spec.rows. The
@@ -271,6 +277,7 @@ pub(super) unsafe fn observe_scoped<Row: Default>(
         .as_ref()
         .map(|e| object.checked_map::<u64, Row>(e.rows, MapKind::Flows))
         .transpose()?;
+    let attached_ns = egress.as_ref().and_then(|_| clock().ok());
     let ingress = attach(spec.program, 0)?;
     let outbound = egress.as_ref().map(|e| attach(e.program, 1)).transpose()?;
     drop(scratch);
@@ -289,6 +296,7 @@ pub(super) unsafe fn observe_scoped<Row: Default>(
         std::thread::sleep(Duration::from_millis(20));
     }
     drop((outbound, ingress));
+    let window = attached_ns.and_then(|start| Some((start, clock().ok()?)));
     let counts = unsafe { lookup(&api, &counters, &0u32) }?;
     let mut incomplete = counts.unanchored_payload_packets != 0
         || counts.admission_failures != 0
@@ -299,12 +307,12 @@ pub(super) unsafe fn observe_scoped<Row: Default>(
     let scope_name = if let (Some(extra), Some(fd)) = (egress, client_map) {
         let mut client = unsafe { read_rows(&api, &fd) }?;
         while let Some((key, row)) = server.pop_first() {
-            let (value, partial) = (extra.render_pair)(key, Some(row), client.remove(&key));
+            let (value, partial) = (extra.render_pair)(key, Some(row), client.remove(&key), window);
             incomplete |= partial;
             rows.insert(key, value);
         }
         for (key, row) in client {
-            let (value, partial) = (extra.render_pair)(key, None, Some(row));
+            let (value, partial) = (extra.render_pair)(key, None, Some(row), window);
             incomplete |= partial;
             rows.insert(key, value);
         }

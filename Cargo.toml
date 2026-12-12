@@ -42,7 +42,7 @@ exclude = [
 resolver = "3"
 
 [workspace.package]
-version = "2.8.2"
+version = "2.8.3"
 edition = "2024"
 license = "MIT"
 
@@ -124,3 +124,4 @@ incremental = false
 inherits = "dev"
 debug = 0
 incremental = false
+strip = "symbols"

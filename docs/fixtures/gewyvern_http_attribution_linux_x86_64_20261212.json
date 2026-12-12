@@ -1,0 +1,708 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-12",
+  "source_base_commit": "36f9ff837a089a748d5c8dd40209197530d3fcd5",
+  "scope": "Workspace CLI, not package binaries. Linux 7.0.0-48-generic x86_64 isolated IPv4 loopback; Caddy 2.6.2 reverse proxy and controlled HTTP/1.1 peers.",
+  "harness": {
+    "profile": "lean",
+    "rust": "1.98.0",
+    "sha256": "5cfc38bbbd4721d4bf678da0a1fd7384a5cd01bf6f36a2517e81e0f1a73eb3bb",
+    "workspace_changes_from_base_sha256": {
+      "ebpf/production/http_responses.bpf.c": "9cfaa374af0658522af37d8f71f872deaa5161444164d4df2c22164b31dad2c9",
+      "src/live_capture/linux/http_responses.rs": "6c31754237ff7a450f2041864d73c71226a92a6923138bc0f951b3c3f0472886",
+      "src/live_capture/linux/http_responses/timing.rs": "d6e861c1e3c88cb49dc1d1976676fa2943dfe82be701f908921363249601cfd5",
+      "src/main/http_status_cli.rs": "0f9be774daaf30cce4eabd88ec0ab7714e9e3a25ae9d54153150f92b6b7763d1",
+      "ebpf/production/scoped_stream.inc.c": "f45d058c753d338c80538ec98d0f06f7485a697a1deb84c8bdbddae82fc45085",
+      "src/live_capture/linux/tcp_observer.rs": "aa1632f9a53d3892c722285c0a34527c0c08907ebf0a4a08baf7a4e421eebcbf",
+      "src/live_capture/linux/dns_tcp.rs": "f26751efda4139d7b5679cddcca313bdce4bcf6366293e4abab6c7c6c47ffdab",
+      "src/live_capture/linux/smtp.rs": "753f16ec457d7f20ea51b95af2558dc0aed08d28632bd143b32731ea913c6153",
+      "src/live_capture/linux/redis_resp/timing.rs": "b986437df86fbc5a1c2e73286f6f9a7d32a87aaa64abb73aa2b966c80f353324",
+      "src/live_capture/linux/http2.rs": "b0c73c1b191eb304c834696d75608bce41a57277631f2fd06769a93072332850",
+      "tests/production_capture_linux_tdd/http_status_timing.rs": "d2170ee59ddf01117f3bd64d32018634a8efe70bd966abe074958be35e8e39ee",
+      "tests/production_capture_linux_tdd/http_status_packages.rs": "ef8d7d30f046c97d2c9994ca3e0e7634bebe9480474994733995784c82a32652",
+      "tests/production_capture_linux_tdd/http_status_sequence.rs": "9b7392d8524bdca1185881431e35d6ffd92b5cf19fc7926ca32f0323cddd1c18",
+      "tests/production_capture_linux_tdd/http_status_eof.rs": "9fdd08a0a2e1a8a2b870dc399cfa076a81c28e0371f2529c4ed49721bd515b64",
+      "tests/production_capture_linux_tdd/http_status_chunked.rs": "76e58a790e97dd2b6fd538f950b993a7b5ee270d4f716073c4379f9ceda380ba",
+      "tests/production_capture_linux_tdd/http_status_body.rs": "99dfc51d9533e9c6df01458e732617ef2a319d793ab1e7bd4bbf399f8ec29467",
+      "tests/production_capture_linux_tdd/http_status_upload.rs": "e80f7e54ad9bd3eb1c255b70ec094a73f226ef6444c0eef55514e0f53bf1350d",
+      "tests/production_capture_linux_tdd/http_status_reuse.rs": "a1bc03b4a72931a48aa9ad23f9ed8a565260136099fd4d18547808041a88b2df",
+      "tests/production_capture_linux_tdd/http_status_phases.rs": "22500af6f104c9f3d21c38db214ebe7a2c70f762bf832ec44d5031e0b22b07dc",
+      "ebpf/production/http_timing.bpf.c": "33ad8f9abad53df16c261b767d31e244714f10889f94705af46e594537975c77",
+      "src/main/http_timing_summary.rs": "730f4681ece64da1c7ea1b18c2b55f9e226b0a276d413a8202d46ae6b01e13c1",
+      "tests/production_capture_linux_tdd/http_status_aggregate.rs": "be2224635b977bc24ecff81ebd0a3acdc01957000398f0a04581536fd845982f",
+      "tests/production_capture_linux_tdd/http_status_attribution.rs": "662ca31563878242ed7094fb60c805b97398ce3a856e81b14afce13c46d009f8"
+    }
+  },
+  "checks": {
+    "full_runs": 2,
+    "connections": {
+      "timing": 64,
+      "eof": 24,
+      "sequence": 66,
+      "aggregate": 16,
+      "groups": 64,
+      "attribution": 16
+    },
+    "summary_sha256": {
+      "timing": "d79a42a56a700ca72ee3d3b0db5072f780e49988189d84ebb0991c57ef8068cc",
+      "eof": "892a9fa8ecc249039cc05a120901082632dcb26a3d5a7692bb385cf386c43fa4",
+      "sequence": "1a9433a7226334e2f537d36e20c6f7af2b2d5bc55e672694fabd4f075413ea9a"
+    },
+    "normalization": "Replace product in the grouping evidence's normalized reports. Both final runs had identical normalized timing, EOF and sequence summaries. Measured cohorts are checked separately."
+  },
+  "product": {
+    "cli_sha256": "04adb5cdf0ad717cf10232af0761cbe85dd7ed19788adc9cfd3f482358ec18c1",
+    "version": "gewyvern 2.8.2"
+  },
+  "added": {
+    "timing": {},
+    "eof": {},
+    "sequence": {}
+  },
+  "observations": {
+    "workload": "Eight requests per socket. For each of four method/status pairs, pause twice in a different phase, or split three ways. Controlled holds, not a service benchmark.",
+    "comparison": "Each run checks all 17 populations. Client timing intervals independently separate the slowest and P95 tail from the rest. Compare the phase lower bound against half the total upper bound, or rule out a majority using the opposite bounds. Retain the whole population (/) and the four method/class groups. Times in ns. Zero-based client socket_index replaces socket_cookie.",
+    "prior_attempt": {
+      "description": "Before first-fault context was added, one separate mixed regression attempt stopped before attribution. This is not one of the two final runs. The sequence fault withheld the entire socket. Its direction and cause are unknown; no retry counted as a pass of this attempt.",
+      "exit": 3,
+      "incomplete": true,
+      "counters": {
+        "admission_failures": 0,
+        "invalid_packets": 0,
+        "missing_cookie": 0,
+        "unanchored_payload_packets": 0
+      },
+      "connections": 64,
+      "client_completions": 512,
+      "counted": 504,
+      "discarded": [
+        {
+          "outcome": "sequence_discontinuity",
+          "transactions": 0,
+          "client_statuses": [
+            503,
+            200,
+            200,
+            503,
+            503,
+            200,
+            200,
+            503
+          ]
+        }
+      ]
+    },
+    "runs": [
+      {
+        "sha256": "13427da51b0a6d692bd13abf662313fba1278a88ce299a6da00cddc65c46f5f1",
+        "report": {
+          "/": {
+            "client_bounds_ns": {
+              "p95_tail": {
+                "final_ttfb_ns": [363257361,386227967],
+                "request_body_ns": [281203403,281718932],
+                "request_headers_ns": [310,220735],
+                "response_body_ns": [450250358,454249018],
+                "response_headers_ns": [0,2913236],
+                "total_ns": [1119213751,1120269060]
+              },
+              "slowest": {
+                "final_ttfb_ns": [80063707,80484626],
+                "request_body_ns": [105063486,105262179],
+                "request_headers_ns": [50,35357],
+                "response_body_ns": [87060681,87652190],
+                "response_headers_ns": [0,436659],
+                "total_ns": [272842171,272998164]
+              }
+            },
+            "completed_requests": 128,
+            "phase_attribution": {
+              "inference": {
+                "p95_tail_phase": null,
+                "rule": "strict_majority_of_observed_time",
+                "slowest_phase": null
+              },
+              "observed": {
+                "p95_tail": {
+                  "phase_sums": {
+                    "final_ttfb_ns": 385966065,
+                    "request_body_ns": 281265861,
+                    "request_headers_ns": 140254,
+                    "response_body_ns": 452662421,
+                    "response_headers_ns": 79690
+                  },
+                  "samples": 7,
+                  "sum_total_ns": 1120114291
+                },
+                "slowest": {
+                  "phase_sums": {
+                    "final_ttfb_ns": 80447867,
+                    "request_body_ns": 105084446,
+                    "request_headers_ns": 22192,
+                    "response_body_ns": 87413082,
+                    "response_headers_ns": 8596
+                  },
+                  "samples": 1,
+                  "sum_total_ns": 272976183
+                }
+              }
+            },
+            "slowest": {
+              "client_bounds_ns": [272842171,272998164],
+              "duration_ns": 272976183,
+              "method": "POST",
+              "socket_index": 5,
+              "status": 500,
+              "transaction_index": 6
+            }
+          },
+          "/by_method/GET/by_status_class/2xx": {
+            "client_bounds_ns": {
+              "p95_tail": {
+                "final_ttfb_ns": [245128891,256062770],
+                "request_body_ns": [0,0],
+                "request_headers_ns": [80,53941],
+                "response_body_ns": [2224,1049328],
+                "response_headers_ns": [0,835889],
+                "total_ns": [256472478,256657023]
+              },
+              "slowest": {
+                "final_ttfb_ns": [170062657,175554087],
+                "request_body_ns": [0,0],
+                "request_headers_ns": [40,25528],
+                "response_body_ns": [1122,637926],
+                "response_headers_ns": [0,499878],
+                "total_ns": [175820727,175934560]
+              }
+            },
+            "completed_requests": 32,
+            "phase_attribution": {
+              "inference": {
+                "p95_tail_phase": "final_ttfb_ns",
+                "rule": "strict_majority_of_observed_time",
+                "slowest_phase": "final_ttfb_ns"
+              },
+              "observed": {
+                "p95_tail": {
+                  "phase_sums": {
+                    "final_ttfb_ns": 256004259,
+                    "request_body_ns": 0,
+                    "request_headers_ns": 34095,
+                    "response_body_ns": 550262,
+                    "response_headers_ns": 19527
+                  },
+                  "samples": 2,
+                  "sum_total_ns": 256608143
+                },
+                "slowest": {
+                  "phase_sums": {
+                    "final_ttfb_ns": 175520644,
+                    "request_body_ns": 0,
+                    "request_headers_ns": 16251,
+                    "response_body_ns": 357090,
+                    "response_headers_ns": 11672
+                  },
+                  "samples": 1,
+                  "sum_total_ns": 175905657
+                }
+              }
+            },
+            "slowest": {
+              "client_bounds_ns": [175820727,175934560],
+              "duration_ns": 175905657,
+              "method": "GET",
+              "socket_index": 5,
+              "status": 201,
+              "transaction_index": 4
+            }
+          },
+          "/by_method/GET/by_status_class/5xx": {
+            "client_bounds_ns": {
+              "p95_tail": {
+                "final_ttfb_ns": [430,10875618],
+                "request_body_ns": [0,0],
+                "request_headers_ns": [80,52769],
+                "response_body_ns": [328124409,329309642],
+                "response_headers_ns": [0,787107],
+                "total_ns": [339419002,339809785]
+              },
+              "slowest": {
+                "final_ttfb_ns": [190,5402132],
+                "request_body_ns": [0,0],
+                "request_headers_ns": [40,27672],
+                "response_body_ns": [226054717,226594830],
+                "response_headers_ns": [0,373391],
+                "total_ns": [231665350,231831852]
+              }
+            },
+            "completed_requests": 32,
+            "phase_attribution": {
+              "inference": {
+                "p95_tail_phase": "response_body_ns",
+                "rule": "strict_majority_of_observed_time",
+                "slowest_phase": "response_body_ns"
+              },
+              "observed": {
+                "p95_tail": {
+                  "phase_sums": {
+                    "final_ttfb_ns": 10805707,
+                    "request_body_ns": 0,
+                    "request_headers_ns": 32350,
+                    "response_body_ns": 328907697,
+                    "response_headers_ns": 30117
+                  },
+                  "samples": 2,
+                  "sum_total_ns": 339775871
+                },
+                "slowest": {
+                  "phase_sums": {
+                    "final_ttfb_ns": 5365864,
+                    "request_body_ns": 0,
+                    "request_headers_ns": 17623,
+                    "response_body_ns": 226415854,
+                    "response_headers_ns": 15409
+                  },
+                  "samples": 1,
+                  "sum_total_ns": 231814750
+                }
+              }
+            },
+            "slowest": {
+              "client_bounds_ns": [231665350,231831852],
+              "duration_ns": 231814750,
+              "method": "GET",
+              "socket_index": 5,
+              "status": 503,
+              "transaction_index": 5
+            }
+          },
+          "/by_method/POST/by_status_class/2xx": {
+            "client_bounds_ns": {
+              "p95_tail": {
+                "final_ttfb_ns": [852,729399],
+                "request_body_ns": [182137857,182494697],
+                "request_headers_ns": [70,63019],
+                "response_body_ns": [1823,1032285],
+                "response_headers_ns": [0,778610],
+                "total_ns": [183313221,183561688]
+              },
+              "slowest": {
+                "final_ttfb_ns": [481,392707],
+                "request_body_ns": [130074787,130266307],
+                "request_headers_ns": [30,28474],
+                "response_body_ns": [992,554319],
+                "response_headers_ns": [0,412423],
+                "total_ns": [130700140,130837017]
+              }
+            },
+            "completed_requests": 32,
+            "phase_attribution": {
+              "inference": {
+                "p95_tail_phase": "request_body_ns",
+                "rule": "strict_majority_of_observed_time",
+                "slowest_phase": "request_body_ns"
+              },
+              "observed": {
+                "p95_tail": {
+                  "phase_sums": {
+                    "final_ttfb_ns": 628388,
+                    "request_body_ns": 182180908,
+                    "request_headers_ns": 38773,
+                    "response_body_ns": 635482,
+                    "response_headers_ns": 20639
+                  },
+                  "samples": 2,
+                  "sum_total_ns": 183504190
+                },
+                "slowest": {
+                  "phase_sums": {
+                    "final_ttfb_ns": 334297,
+                    "request_body_ns": 130095887,
+                    "request_headers_ns": 17433,
+                    "response_body_ns": 347782,
+                    "response_headers_ns": 11201
+                  },
+                  "samples": 1,
+                  "sum_total_ns": 130806600
+                }
+              }
+            },
+            "slowest": {
+              "client_bounds_ns": [130700140,130837017],
+              "duration_ns": 130806600,
+              "method": "POST",
+              "socket_index": 5,
+              "status": 200,
+              "transaction_index": 7
+            }
+          },
+          "/by_method/POST/by_status_class/5xx": {
+            "client_bounds_ns": {
+              "p95_tail": {
+                "final_ttfb_ns": [118127559,118896872],
+                "request_body_ns": [151128616,151452625],
+                "request_headers_ns": [120,85551],
+                "response_body_ns": [122122733,123335729],
+                "response_headers_ns": [0,877817],
+                "total_ns": [392622131,392965235]
+              },
+              "slowest": {
+                "final_ttfb_ns": [80063707,80484626],
+                "request_body_ns": [105063486,105262179],
+                "request_headers_ns": [50,35357],
+                "response_body_ns": [87060681,87652190],
+                "response_headers_ns": [0,436659],
+                "total_ns": [272842171,272998164]
+              }
+            },
+            "completed_requests": 32,
+            "phase_attribution": {
+              "inference": {
+                "p95_tail_phase": null,
+                "rule": "strict_majority_of_observed_time",
+                "slowest_phase": null
+              },
+              "observed": {
+                "p95_tail": {
+                  "phase_sums": {
+                    "final_ttfb_ns": 118821802,
+                    "request_body_ns": 151169974,
+                    "request_headers_ns": 56376,
+                    "response_body_ns": 122856680,
+                    "response_headers_ns": 18845
+                  },
+                  "samples": 2,
+                  "sum_total_ns": 392923677
+                },
+                "slowest": {
+                  "phase_sums": {
+                    "final_ttfb_ns": 80447867,
+                    "request_body_ns": 105084446,
+                    "request_headers_ns": 22192,
+                    "response_body_ns": 87413082,
+                    "response_headers_ns": 8596
+                  },
+                  "samples": 1,
+                  "sum_total_ns": 272976183
+                }
+              }
+            },
+            "slowest": {
+              "client_bounds_ns": [272842171,272998164],
+              "duration_ns": 272976183,
+              "method": "POST",
+              "socket_index": 5,
+              "status": 500,
+              "transaction_index": 6
+            }
+          }
+        }
+      },
+      {
+        "sha256": "3f420cba79f52cd68863b0e83b42fc91c89013039b7b4c621c830504f97c5929",
+        "report": {
+          "/": {
+            "client_bounds_ns": {
+              "p95_tail": {
+                "final_ttfb_ns": [363265591,386441739],
+                "request_body_ns": [281173770,281713211],
+                "request_headers_ns": [370,251332],
+                "response_body_ns": [450248516,454692764],
+                "response_headers_ns": [0,3162163],
+                "total_ns": [1119399356,1120690909]
+              },
+              "slowest": {
+                "final_ttfb_ns": [80034520,80474284],
+                "request_body_ns": [105063516,105229096],
+                "request_headers_ns": [40,38943],
+                "response_body_ns": [87019554,87720299],
+                "response_headers_ns": [0,488697],
+                "total_ns": [272788067,273008481]
+              }
+            },
+            "completed_requests": 128,
+            "phase_attribution": {
+              "inference": {
+                "p95_tail_phase": null,
+                "rule": "strict_majority_of_observed_time",
+                "slowest_phase": null
+              },
+              "observed": {
+                "p95_tail": {
+                  "phase_sums": {
+                    "final_ttfb_ns": 386120385,
+                    "request_body_ns": 281238753,
+                    "request_headers_ns": 154880,
+                    "response_body_ns": 452874964,
+                    "response_headers_ns": 79902
+                  },
+                  "samples": 7,
+                  "sum_total_ns": 1120468884
+                },
+                "slowest": {
+                  "phase_sums": {
+                    "final_ttfb_ns": 80434810,
+                    "request_body_ns": 105082351,
+                    "request_headers_ns": 26310,
+                    "response_body_ns": 87429934,
+                    "response_headers_ns": 12404
+                  },
+                  "samples": 1,
+                  "sum_total_ns": 272985809
+                }
+              }
+            },
+            "slowest": {
+              "client_bounds_ns": [272788067,273008481],
+              "duration_ns": 272985809,
+              "method": "POST",
+              "socket_index": 5,
+              "status": 500,
+              "transaction_index": 6
+            }
+          },
+          "/by_method/GET/by_status_class/2xx": {
+            "client_bounds_ns": {
+              "p95_tail": {
+                "final_ttfb_ns": [245159946,256211069],
+                "request_body_ns": [0,0],
+                "request_headers_ns": [130,61876],
+                "response_body_ns": [2705,1347177],
+                "response_headers_ns": [0,1024422],
+                "total_ns": [256660091,256961125]
+              },
+              "slowest": {
+                "final_ttfb_ns": [170073077,175571132],
+                "request_body_ns": [0,0],
+                "request_headers_ns": [60,25137],
+                "response_body_ns": [1222,663535],
+                "response_headers_ns": [0,492935],
+                "total_ns": [175788550,175950133]
+              }
+            },
+            "completed_requests": 32,
+            "phase_attribution": {
+              "inference": {
+                "p95_tail_phase": "final_ttfb_ns",
+                "rule": "strict_majority_of_observed_time",
+                "slowest_phase": "final_ttfb_ns"
+              },
+              "observed": {
+                "p95_tail": {
+                  "phase_sums": {
+                    "final_ttfb_ns": 256115268,
+                    "request_body_ns": 0,
+                    "request_headers_ns": 38893,
+                    "response_body_ns": 715312,
+                    "response_headers_ns": 19417
+                  },
+                  "samples": 2,
+                  "sum_total_ns": 256888890
+                },
+                "slowest": {
+                  "phase_sums": {
+                    "final_ttfb_ns": 175532008,
+                    "request_body_ns": 0,
+                    "request_headers_ns": 15910,
+                    "response_body_ns": 355847,
+                    "response_headers_ns": 11472
+                  },
+                  "samples": 1,
+                  "sum_total_ns": 175915237
+                }
+              }
+            },
+            "slowest": {
+              "client_bounds_ns": [175788550,175950133],
+              "duration_ns": 175915237,
+              "method": "GET",
+              "socket_index": 5,
+              "status": 201,
+              "transaction_index": 4
+            }
+          },
+          "/by_method/GET/by_status_class/5xx": {
+            "client_bounds_ns": {
+              "p95_tail": {
+                "final_ttfb_ns": [691,10845828],
+                "request_body_ns": [0,0],
+                "request_headers_ns": [80,55715],
+                "response_body_ns": [328146795,329308656],
+                "response_headers_ns": [0,785354],
+                "total_ns": [339417079,339788567]
+              },
+              "slowest": {
+                "final_ttfb_ns": [391,5429977],
+                "request_body_ns": [0,0],
+                "request_headers_ns": [40,26921],
+                "response_body_ns": [226083747,226715072],
+                "response_headers_ns": [0,414077],
+                "total_ns": [231729489,231941858]
+              }
+            },
+            "completed_requests": 32,
+            "phase_attribution": {
+              "inference": {
+                "p95_tail_phase": "response_body_ns",
+                "rule": "strict_majority_of_observed_time",
+                "slowest_phase": "response_body_ns"
+              },
+              "observed": {
+                "p95_tail": {
+                  "phase_sums": {
+                    "final_ttfb_ns": 10762271,
+                    "request_body_ns": 0,
+                    "request_headers_ns": 36248,
+                    "response_body_ns": 328930225,
+                    "response_headers_ns": 24286
+                  },
+                  "samples": 2,
+                  "sum_total_ns": 339753030
+                },
+                "slowest": {
+                  "phase_sums": {
+                    "final_ttfb_ns": 5397466,
+                    "request_body_ns": 0,
+                    "request_headers_ns": 17643,
+                    "response_body_ns": 226495350,
+                    "response_headers_ns": 12243
+                  },
+                  "samples": 1,
+                  "sum_total_ns": 231922702
+                }
+              }
+            },
+            "slowest": {
+              "client_bounds_ns": [231729489,231941858],
+              "duration_ns": 231922702,
+              "method": "GET",
+              "socket_index": 5,
+              "status": 503,
+              "transaction_index": 5
+            }
+          },
+          "/by_method/POST/by_status_class/2xx": {
+            "client_bounds_ns": {
+              "p95_tail": {
+                "final_ttfb_ns": [622,736671],
+                "request_body_ns": [182110411,182471267],
+                "request_headers_ns": [110,98535],
+                "response_body_ns": [1132,1062052],
+                "response_headers_ns": [0,799189],
+                "total_ns": [183307296,183599344]
+              },
+              "slowest": {
+                "final_ttfb_ns": [291,315481],
+                "request_body_ns": [130028251,130181458],
+                "request_headers_ns": [70,55164],
+                "response_body_ns": [591,440366],
+                "response_headers_ns": [0,345418],
+                "total_ns": [130545361,130658774]
+              }
+            },
+            "completed_requests": 32,
+            "phase_attribution": {
+              "inference": {
+                "p95_tail_phase": "request_body_ns",
+                "rule": "strict_majority_of_observed_time",
+                "slowest_phase": "request_body_ns"
+              },
+              "observed": {
+                "p95_tail": {
+                  "phase_sums": {
+                    "final_ttfb_ns": 629160,
+                    "request_body_ns": 182156929,
+                    "request_headers_ns": 48411,
+                    "response_body_ns": 657985,
+                    "response_headers_ns": 22532
+                  },
+                  "samples": 2,
+                  "sum_total_ns": 183515017
+                },
+                "slowest": {
+                  "phase_sums": {
+                    "final_ttfb_ns": 275206,
+                    "request_body_ns": 130053449,
+                    "request_headers_ns": 25918,
+                    "response_body_ns": 252354,
+                    "response_headers_ns": 11291
+                  },
+                  "samples": 1,
+                  "sum_total_ns": 130618218
+                }
+              }
+            },
+            "slowest": {
+              "client_bounds_ns": [130545361,130658774],
+              "duration_ns": 130618218,
+              "method": "POST",
+              "socket_index": 5,
+              "status": 200,
+              "transaction_index": 7
+            }
+          },
+          "/by_method/POST/by_status_class/5xx": {
+            "client_bounds_ns": {
+              "p95_tail": {
+                "final_ttfb_ns": [118104663,119069361],
+                "request_body_ns": [151145519,151531753],
+                "request_headers_ns": [90,78577],
+                "response_body_ns": [122098425,123596565],
+                "response_headers_ns": [0,1006969],
+                "total_ns": [392776825,393282443]
+              },
+              "slowest": {
+                "final_ttfb_ns": [80034520,80474284],
+                "request_body_ns": [105063516,105229096],
+                "request_headers_ns": [40,38943],
+                "response_body_ns": [87019554,87720299],
+                "response_headers_ns": [0,488697],
+                "total_ns": [272788067,273008481]
+              }
+            },
+            "completed_requests": 32,
+            "phase_attribution": {
+              "inference": {
+                "p95_tail_phase": null,
+                "rule": "strict_majority_of_observed_time",
+                "slowest_phase": null
+              },
+              "observed": {
+                "p95_tail": {
+                  "phase_sums": {
+                    "final_ttfb_ns": 118967640,
+                    "request_body_ns": 151185304,
+                    "request_headers_ns": 53821,
+                    "response_body_ns": 122977073,
+                    "response_headers_ns": 24908
+                  },
+                  "samples": 2,
+                  "sum_total_ns": 393208746
+                },
+                "slowest": {
+                  "phase_sums": {
+                    "final_ttfb_ns": 80434810,
+                    "request_body_ns": 105082351,
+                    "request_headers_ns": 26310,
+                    "response_body_ns": 87429934,
+                    "response_headers_ns": 12404
+                  },
+                  "samples": 1,
+                  "sum_total_ns": 272985809
+                }
+              }
+            },
+            "slowest": {
+              "client_bounds_ns": [272788067,273008481],
+              "duration_ns": 272985809,
+              "method": "POST",
+              "socket_index": 5,
+              "status": 500,
+              "transaction_index": 6
+            }
+          }
+        }
+      }
+    ]
+  }
+}

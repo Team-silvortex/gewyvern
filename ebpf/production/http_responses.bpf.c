@@ -8,6 +8,9 @@ enum { STATUS, TEXT, LINE_LF, FIELD, NAME, LENGTH_START, LENGTH_DIGITS,
        EXT_START, EXT_NAME, EXT_EQUALS, EXT_VALUE, EXT_TOKEN, EXT_QUOTED,
        EXT_ESCAPE, EXT_END, EXT_SEMICOLON, TARGET, VERSION, STAR_END };
 enum { CL=1, TE=2, TRAILERS=3, UNTIL_FIN=4 };
+/* State ranges consumed by Flow::body_progress in the Rust map reader. */
+_Static_assert(BODY==10 && CHUNK_SIZE==11 && SIZE_LF==12 && DATA_CR==13 && DATA_LF==14 &&
+               EXT_START==15 && EXT_SEMICOLON==23, "HTTP body progress ABI");
 #define MAX_BODY (16U * 1024 * 1024)
 #ifndef HTTP_TIMING
 #define HTTP_CAP 32
@@ -17,12 +20,48 @@ struct http_flow {
     __u32 origin, next, port, fault, count, closed, segments, max_batch;
     __u32 state, pos, status, candidates, framing, left, metadata_bytes, decoded, statuses[HTTP_CAP];
 #ifdef HTTP_TIMING
-    __u64 times[HTTP_CAP];
-    __u32 edges[HTTP_CAP], headers[HTTP_CAP], finals, reserved;
+    __u64 first_ns[HTTP_CAP], headers_ns[HTTP_CAP], end_ns[HTTP_CAP];
+    __u32 edges[HTTP_CAP], headers[HTTP_CAP], finals, rejected_meta;
+    __u64 last_payload_ns;
+    __u32 last_segment_len, repeated_request_segments;
 #endif
 };
 #ifdef HTTP_TIMING
-_Static_assert(sizeof(struct http_flow)==248, "HTTP timing map ABI");
+_Static_assert(sizeof(struct http_flow)==392, "HTTP timing map ABI");
+/* Only the same local TCP sender can qualify. Its previous segment must
+ * end exactly one request and still be fully outstanding. Never infer
+ * equality of payload contents or re-parse a repeated sequence range. */
+static __always_inline int http_request_repeat(struct __sk_buff *ctx, struct http_flow *r,
+                                              __u32 seq, __u32 len, __u32 flags) {
+    int plain = flags == 0x10 || flags == 0x18;
+    if (seq == r->next) {
+        r->last_segment_len = plain ? len : 0;
+        return 0;
+    }
+    __u32 n = r->count;
+    if (!plain || len != r->last_segment_len || seq + len != r->next ||
+        !n || n > HTTP_CAP || r->edges[n-1] != r->next) return 0;
+    if (n > 1 && r->next - r->edges[n-2] < len) return 0;
+    struct bpf_sock *sk = ctx->sk;
+    if (!sk) return 0;
+    struct bpf_tcp_sock *tcp = bpf_tcp_sock(sk);
+    if (!tcp || tcp->snd_nxt != r->next || (__s32)(seq - tcp->snd_una) < 0) return 0;
+    if (r->repeated_request_segments != 0xffffffffU) r->repeated_request_segments++;
+    return 1;
+}
+#define STREAM_REPEATED_PAYLOAD http_request_repeat
+/* A sequence fault is terminal, so the parser's candidate mask is dead. */
+#define STREAM_SEQUENCE_CONTEXT(row, delta, len, flags) do { \
+    (row)->candidates = (delta); \
+    (row)->rejected_meta = (len) | ((flags) << 16) | ((row)->closed << 24); \
+} while (0)
+#define STREAM_PAYLOAD_PROGRESS(r) ((r)->last_payload_ns=bpf_ktime_get_ns())
+static __always_inline void http_fin(struct http_flow *r) {
+    __u32 slot=r->count;
+    if (slot<HTTP_CAP && r->framing==UNTIL_FIN)
+        r->end_ns[slot]=bpf_ktime_get_ns();
+}
+#define STREAM_ACCEPTED_FIN(r) http_fin(r)
 struct cursor { struct __sk_buff *skb; struct http_flow *r; __u32 at,end,outbound,segment_start,ack; };
 static __always_inline __u32 acknowledged_method(struct cursor *c);
 #else
@@ -78,6 +117,7 @@ static long step(__u32 index, void *data) {
     case STATUS: {
         __u32 p=r->pos++;
 #ifdef HTTP_TIMING
+        if (!p) r->first_ns[slot]=bpf_ktime_get_ns();
         if (request) {
             __u32 bits=method_bits(p,ch);
             r->candidates=p ? r->candidates&bits : bits;
@@ -88,10 +128,7 @@ static long step(__u32 index, void *data) {
             }
             break;
         }
-        if (!p) {
-            r->times[slot]=bpf_ktime_get_ns();
-            r->edges[slot]=c->ack;
-        }
+        if (!p) r->edges[slot]=c->ack;
 #endif
         if (p<9) {
             if (ch!="HTTP/1.1 "[p]) goto malformed;
@@ -188,6 +225,7 @@ static long step(__u32 index, void *data) {
         if (ch!='\n') goto malformed;
         if (r->framing==TRAILERS) goto complete;
 #ifdef HTTP_TIMING
+        r->headers_ns[slot]=bpf_ktime_get_ns();
         if (request) {
             r->headers[slot]=r->next+(c->at-c->segment_start);
             if (!r->framing) goto complete;
@@ -209,6 +247,8 @@ static long step(__u32 index, void *data) {
             break;
         }
         if (!r->left) goto complete;
+        /* Match chunked accounting: declared data so far minus left is observed. */
+        r->decoded=r->left;
         r->state=BODY;
         break;
     case CHUNK_SIZE: {
@@ -290,8 +330,10 @@ complete: {
     __u32 i=r->count;
     if (i>=HTTP_CAP) goto limit;
 #ifdef HTTP_TIMING
+    /* A bodyless frame ends at the header boundary, not a second clock read. */
+    r->end_ns[i]=(r->state==FINAL_LF && r->framing!=TRAILERS) ?
+        r->headers_ns[i] : bpf_ktime_get_ns();
     if (request) {
-        r->times[i]=bpf_ktime_get_ns();
         r->edges[i]=r->next+(c->at-c->segment_start);
     } else if (r->status>=200) r->finals++;
 #endif

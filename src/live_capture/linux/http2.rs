@@ -376,9 +376,9 @@ fn observe_duplex(
         program: c"h2_resets_out",
         rows: c"client_flows",
         render_pair: match mode {
-            Detail::Basic => pair,
-            Detail::PushSettings => pair_settings,
-            Detail::StreamFlow => pair_flow,
+            Detail::Basic => |k, s, c, _| pair(k, s, c),
+            Detail::PushSettings => |k, s, c, _| pair_settings(k, s, c),
+            Detail::StreamFlow => |k, s, c, _| pair_flow(k, s, c),
         },
     };
     // SAFETY: flows and client_flows are identical u64 -> h2_flow maps.

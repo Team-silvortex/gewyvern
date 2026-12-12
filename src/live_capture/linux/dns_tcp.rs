@@ -77,7 +77,7 @@ pub fn observe_dns_tcp(
     let extra = tcp_observer::ClientEgress {
         program: c"dns_tcp_out",
         rows: c"client_flows",
-        render_pair: pair,
+        render_pair: |k, s, c, _| pair(k, s, c),
     };
     // SAFETY: Both maps use socket cookie keys and the integer-only dns_flow layout.
     unsafe {

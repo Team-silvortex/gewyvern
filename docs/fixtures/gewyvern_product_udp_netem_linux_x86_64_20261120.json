@@ -40,19 +40,11 @@
     "cargo_package_version": "2.5.0",
     "build_image": "rust:1.98",
     "build_location": "remote Linux temporary unprivileged container",
-    "build_limits": {
-      "cpus": 2,
-      "memory_gib": 4,
-      "pids": 512
-    },
+    "build_limits": {"cpus": 2, "memory_gib": 4, "pids": 512},
     "build_profile": "dev/test, gewyvern opt-level=2, debug=0, incremental=0",
     "runtime": "native root host CLI and persistent dual-stack peers in two private MTU-1500 network namespaces, one selected cgroup; selected UDP port routed to child netem queue",
     "evidence_root": "/home/chiharukiryu/.cache/gewyvern/evidence/20261120-product-udp-netem",
-    "run_directories": [
-      "final-1",
-      "final-2",
-      "final-3"
-    ],
+    "run_directories": ["final-1", "final-2", "final-3"],
     "test_selector": "--ignored --exact network::netem::production_capture_network_netem --nocapture",
     "burst_datagrams_per_family": 4,
     "payload_bytes": 32,
@@ -76,44 +68,7 @@
     "recorded_netem_queue_drops": 0,
     "delayed_first_reply_ms_min": 120.094526,
     "delayed_first_reply_ms_max": 120.155834,
-    "reordered_client_sequences": [
-      [
-        1,
-        3,
-        0,
-        2
-      ],
-      [
-        1,
-        3,
-        0,
-        2
-      ],
-      [
-        1,
-        3,
-        0,
-        2
-      ],
-      [
-        1,
-        3,
-        0,
-        2
-      ],
-      [
-        1,
-        3,
-        0,
-        2
-      ],
-      [
-        1,
-        3,
-        0,
-        2
-      ]
-    ]
+    "reordered_client_sequences": [[1, 3, 0, 2], [1, 3, 0, 2], [1, 3, 0, 2], [1, 3, 0, 2], [1, 3, 0, 2], [1, 3, 0, 2]]
   },
   "findings": {
     "new_product_capture_defect_reproduced": false,
@@ -121,9 +76,7 @@
     "change": "Add real selected-port delay/duplication/reordering acceptance and per-socket directional-order checks. Reuse the controlled worker and native namespace/socket fixture. No product runtime change.",
     "interpretation": "Request duplication adds server receives/sends; response duplication adds client receives but not server sends. Each copy is a distinct captured hook observation. Native receive inversions are retained per socket/direction; no global cross-CPU or cross-socket order is claimed.",
     "product_cause_classifier_claim": false,
-    "development_attempts": [
-      "attempt-1 passed before strict live queue-configuration and flower-classifier assertions; excluded from final accepted runs"
-    ],
+    "development_attempts": ["attempt-1 passed before strict live queue-configuration and flower-classifier assertions; excluded from final accepted runs"],
     "latency_scope": "Observed first replies after deliberate 120ms delay in six bounded family/run samples, not latency percentiles, capture overhead or a general RTT benchmark."
   },
   "runs": [
@@ -134,13 +87,7 @@
         "decode_rejected": "0",
         "final_accounted": true,
         "incomplete": false,
-        "kernel": {
-          "malformed": "0",
-          "matched": "224",
-          "no_cookie": "0",
-          "ring_dropped": "0",
-          "unsupported": "0"
-        },
+        "kernel": {"malformed": "0", "matched": "224", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
         "received": "224",
         "retained": "224",
         "run_id": "3529734-94526560254905",
@@ -158,47 +105,19 @@
         {
           "destination_port": 41001,
           "filters": [
+            {"chain": 0, "kind": "flower", "pref": 10, "protocol": "ip"},
             {
               "chain": 0,
               "kind": "flower",
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41001, "eth_type": "ipv4", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 10,
               "protocol": "ip"
             },
+            {"chain": 0, "kind": "flower", "pref": 20, "protocol": "ipv6"},
             {
               "chain": 0,
               "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41001,
-                  "eth_type": "ipv4",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
-              "pref": 10,
-              "protocol": "ip"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "pref": 20,
-              "protocol": "ipv6"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41001,
-                  "eth_type": "ipv6",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41001, "eth_type": "ipv6", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 20,
               "protocol": "ipv6"
             }
@@ -211,28 +130,7 @@
               "drops": 0,
               "handle": "1:",
               "kind": "prio",
-              "options": {
-                "bands": 3,
-                "multiqueue": false,
-                "priomap": [
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0
-                ]
-              },
+              "options": {"bands": 3, "multiqueue": false, "priomap": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
               "overlimits": 0,
               "packets": 9,
               "qlen": 0,
@@ -246,16 +144,7 @@
               "drops": 0,
               "handle": "30:",
               "kind": "netem",
-              "options": {
-                "delay": {
-                  "correlation": 0,
-                  "delay": 0.12,
-                  "jitter": 0
-                },
-                "ecn": false,
-                "gap": 0,
-                "limit": 128
-              },
+              "options": {"delay": {"correlation": 0, "delay": 0.12, "jitter": 0}, "ecn": false, "gap": 0, "limit": 128},
               "overlimits": 0,
               "packets": 8,
               "parent": "1:3",
@@ -268,47 +157,19 @@
         {
           "destination_port": 41002,
           "filters": [
+            {"chain": 0, "kind": "flower", "pref": 10, "protocol": "ip"},
             {
               "chain": 0,
               "kind": "flower",
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41002, "eth_type": "ipv4", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 10,
               "protocol": "ip"
             },
+            {"chain": 0, "kind": "flower", "pref": 20, "protocol": "ipv6"},
             {
               "chain": 0,
               "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41002,
-                  "eth_type": "ipv4",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
-              "pref": 10,
-              "protocol": "ip"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "pref": 20,
-              "protocol": "ipv6"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41002,
-                  "eth_type": "ipv6",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41002, "eth_type": "ipv6", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 20,
               "protocol": "ipv6"
             }
@@ -321,28 +182,7 @@
               "drops": 0,
               "handle": "1:",
               "kind": "prio",
-              "options": {
-                "bands": 3,
-                "multiqueue": false,
-                "priomap": [
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0
-                ]
-              },
+              "options": {"bands": 3, "multiqueue": false, "priomap": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
               "overlimits": 0,
               "packets": 16,
               "qlen": 0,
@@ -356,15 +196,7 @@
               "drops": 0,
               "handle": "30:",
               "kind": "netem",
-              "options": {
-                "duplicate": {
-                  "correlation": 0,
-                  "duplicate": 1
-                },
-                "ecn": false,
-                "gap": 0,
-                "limit": 128
-              },
+              "options": {"duplicate": {"correlation": 0, "duplicate": 1}, "ecn": false, "gap": 0, "limit": 128},
               "overlimits": 0,
               "packets": 16,
               "parent": "1:3",
@@ -377,47 +209,19 @@
         {
           "destination_port": 41001,
           "filters": [
+            {"chain": 0, "kind": "flower", "pref": 10, "protocol": "ip"},
             {
               "chain": 0,
               "kind": "flower",
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41001, "eth_type": "ipv4", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 10,
               "protocol": "ip"
             },
+            {"chain": 0, "kind": "flower", "pref": 20, "protocol": "ipv6"},
             {
               "chain": 0,
               "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41001,
-                  "eth_type": "ipv4",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
-              "pref": 10,
-              "protocol": "ip"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "pref": 20,
-              "protocol": "ipv6"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41001,
-                  "eth_type": "ipv6",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41001, "eth_type": "ipv6", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 20,
               "protocol": "ipv6"
             }
@@ -430,28 +234,7 @@
               "drops": 0,
               "handle": "1:",
               "kind": "prio",
-              "options": {
-                "bands": 3,
-                "multiqueue": false,
-                "priomap": [
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0
-                ]
-              },
+              "options": {"bands": 3, "multiqueue": false, "priomap": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
               "overlimits": 0,
               "packets": 16,
               "qlen": 0,
@@ -465,15 +248,7 @@
               "drops": 0,
               "handle": "30:",
               "kind": "netem",
-              "options": {
-                "duplicate": {
-                  "correlation": 0,
-                  "duplicate": 1
-                },
-                "ecn": false,
-                "gap": 0,
-                "limit": 128
-              },
+              "options": {"duplicate": {"correlation": 0, "duplicate": 1}, "ecn": false, "gap": 0, "limit": 128},
               "overlimits": 0,
               "packets": 16,
               "parent": "1:3",
@@ -486,47 +261,19 @@
         {
           "destination_port": 41002,
           "filters": [
+            {"chain": 0, "kind": "flower", "pref": 10, "protocol": "ip"},
             {
               "chain": 0,
               "kind": "flower",
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41002, "eth_type": "ipv4", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 10,
               "protocol": "ip"
             },
+            {"chain": 0, "kind": "flower", "pref": 20, "protocol": "ipv6"},
             {
               "chain": 0,
               "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41002,
-                  "eth_type": "ipv4",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
-              "pref": 10,
-              "protocol": "ip"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "pref": 20,
-              "protocol": "ipv6"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41002,
-                  "eth_type": "ipv6",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41002, "eth_type": "ipv6", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 20,
               "protocol": "ipv6"
             }
@@ -539,28 +286,7 @@
               "drops": 0,
               "handle": "1:",
               "kind": "prio",
-              "options": {
-                "bands": 3,
-                "multiqueue": false,
-                "priomap": [
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0
-                ]
-              },
+              "options": {"bands": 3, "multiqueue": false, "priomap": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
               "overlimits": 0,
               "packets": 10,
               "qlen": 0,
@@ -574,20 +300,7 @@
               "drops": 0,
               "handle": "30:",
               "kind": "netem",
-              "options": {
-                "delay": {
-                  "correlation": 0,
-                  "delay": 0.12,
-                  "jitter": 0
-                },
-                "ecn": false,
-                "gap": 2,
-                "limit": 128,
-                "reorder": {
-                  "correlation": 0,
-                  "reorder": 1
-                }
-              },
+              "options": {"delay": {"correlation": 0, "delay": 0.12, "jitter": 0}, "ecn": false, "gap": 2, "limit": 128, "reorder": {"correlation": 0, "reorder": 1}},
               "overlimits": 0,
               "packets": 8,
               "parent": "1:3",
@@ -598,24 +311,12 @@
           "rules_removed": true
         }
       ],
-      "limits": [
-        "single_host_private_veth",
-        "small_bounded_bursts",
-        "not_global_wire_order",
-        "not_rtt_benchmark_or_automatic_root_cause",
-        "not_random_jitter_or_high_load"
-      ],
-      "namespace_ids": [
-        1,
-        2
-      ],
+      "limits": ["single_host_private_veth", "small_bounded_bursts", "not_global_wire_order", "not_rtt_benchmark_or_automatic_root_cause", "not_random_jitter_or_high_load"],
+      "namespace_ids": [1, 2],
       "ok": true,
       "oracles": [
         {
-          "cookies": [
-            "40",
-            "41"
-          ],
+          "cookies": ["40", "41"],
           "ifindex": 2,
           "namespace": "net:[4026534049]",
           "phases": [
@@ -626,48 +327,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.097347,
-                    0.105683,
-                    0.112766,
-                    0.162622
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.097347, 0.105683, 0.112766, 0.162622],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "41",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    1029.107852,
-                    1029.111579,
-                    1029.120456,
-                    1029.1278109999998
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [1029.107852, 1029.111579, 1029.120456, 1029.1278109999998],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "baseline"
@@ -679,48 +350,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    120.094526,
-                    120.099225,
-                    120.100788,
-                    120.101931
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [120.094526, 120.099225, 120.100788, 120.101931],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "41",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    120.155834,
-                    120.160673,
-                    120.162316,
-                    120.163999
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [120.155834, 120.160673, 120.162316, 120.163999],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "delay"
@@ -732,64 +373,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.102507,
-                    0.104401,
-                    0.119249,
-                    0.120742,
-                    0.12895800000000002,
-                    0.13874699999999998,
-                    0.14468799999999998,
-                    0.153385
-                  ],
-                  "received_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.102507, 0.104401, 0.119249, 0.120742, 0.12895800000000002, 0.13874699999999998, 0.14468799999999998, 0.153385],
+                  "received_ids": [0, 0, 1, 1, 2, 2, 3, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "41",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.08333,
-                    0.085353,
-                    0.097046,
-                    0.103779,
-                    0.112285,
-                    0.121012,
-                    0.129047,
-                    0.136963
-                  ],
-                  "received_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.08333, 0.085353, 0.097046, 0.103779, 0.112285, 0.121012, 0.129047, 0.136963],
+                  "received_ids": [0, 0, 1, 1, 2, 2, 3, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "request-duplicate"
@@ -801,64 +396,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.072389,
-                    0.07438199999999999,
-                    0.08189700000000001,
-                    0.08333,
-                    0.090353,
-                    0.101104,
-                    0.102577,
-                    0.103899
-                  ],
-                  "received_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.072389, 0.07438199999999999, 0.08189700000000001, 0.08333, 0.090353, 0.101104, 0.102577, 0.103899],
+                  "received_ids": [0, 0, 1, 1, 2, 2, 3, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "41",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.07613600000000001,
-                    0.077469,
-                    0.090844,
-                    0.091796,
-                    0.103278,
-                    0.104741,
-                    0.115071,
-                    0.116213
-                  ],
-                  "received_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.07613600000000001, 0.077469, 0.090844, 0.091796, 0.103278, 0.104741, 0.115071, 0.116213],
+                  "received_ids": [0, 0, 1, 1, 2, 2, 3, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "response-duplicate"
@@ -870,48 +419,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.069032,
-                    0.07059499999999999,
-                    120.160954,
-                    120.168007
-                  ],
-                  "received_ids": [
-                    1,
-                    3,
-                    0,
-                    2
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.069032, 0.07059499999999999, 120.160954, 120.168007],
+                  "received_ids": [1, 3, 0, 2],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "41",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.100693,
-                    0.102947,
-                    120.141286,
-                    120.145784
-                  ],
-                  "received_ids": [
-                    1,
-                    3,
-                    0,
-                    2
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.100693, 0.102947, 120.141286, 120.145784],
+                  "received_ids": [1, 3, 0, 2],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "reorder"
@@ -923,48 +442,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.069243,
-                    0.076988,
-                    0.095624,
-                    0.097227
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.069243, 0.076988, 0.095624, 0.097227],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "41",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.077709,
-                    0.087688,
-                    0.094782,
-                    0.103428
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.077709, 0.087688, 0.094782, 0.103428],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "recovery"
@@ -974,10 +463,7 @@
           "same_sockets_all_phases": true
         },
         {
-          "cookies": [
-            "57351",
-            "57352"
-          ],
+          "cookies": ["57351", "57352"],
           "ifindex": 2,
           "namespace": "net:[4026534225]",
           "phases": [
@@ -988,48 +474,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.064043,
-                    0.096666,
-                    0.105763,
-                    0.113829
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.064043, 0.096666, 0.105763, 0.113829],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "57352",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    1028.059667,
-                    1028.090156,
-                    1028.099744,
-                    1028.110665
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [1028.059667, 1028.090156, 1028.099744, 1028.110665],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "baseline"
@@ -1041,48 +497,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.039115,
-                    0.057751,
-                    0.062168999999999995,
-                    0.066247
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.039115, 0.057751, 0.062168999999999995, 0.066247],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "57352",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    121.068226,
-                    121.096841,
-                    121.104456,
-                    121.110768
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [121.068226, 121.096841, 121.104456, 121.110768],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "delay"
@@ -1094,72 +520,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.06214,
-                    0.092578,
-                    0.106084,
-                    0.114771,
-                    0.121914,
-                    0.130531,
-                    0.138266,
-                    0.14599099999999998
-                  ],
-                  "received_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.06214, 0.092578, 0.106084, 0.114771, 0.121914, 0.130531, 0.138266, 0.14599099999999998],
+                  "received_ids": [0, 0, 1, 1, 2, 2, 3, 3],
+                  "sent_ids": [0, 0, 1, 1, 2, 2, 3, 3]
                 },
                 {
                   "cookie": "57352",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.052692,
-                    0.075896,
-                    0.085254,
-                    0.094332,
-                    0.102367,
-                    0.110974,
-                    0.118909,
-                    0.12681399999999998
-                  ],
-                  "received_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.052692, 0.075896, 0.085254, 0.094332, 0.102367, 0.110974, 0.118909, 0.12681399999999998],
+                  "received_ids": [0, 0, 1, 1, 2, 2, 3, 3],
+                  "sent_ids": [0, 0, 1, 1, 2, 2, 3, 3]
                 }
               ],
               "phase": "request-duplicate"
@@ -1171,48 +543,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.041389,
-                    0.074744,
-                    0.08422199999999999,
-                    0.092638
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.041389, 0.074744, 0.08422199999999999, 0.092638],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "57352",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.039686,
-                    0.077028,
-                    0.090874,
-                    0.103559
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.039686, 0.077028, 0.090874, 0.103559],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "response-duplicate"
@@ -1224,48 +566,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.042772,
-                    0.060786,
-                    120.099626,
-                    120.130785
-                  ],
-                  "received_ids": [
-                    1,
-                    3,
-                    0,
-                    2
-                  ],
-                  "sent_ids": [
-                    1,
-                    3,
-                    0,
-                    2
-                  ]
+                  "receive_elapsed_ms": [0.042772, 0.060786, 120.099626, 120.130785],
+                  "received_ids": [1, 3, 0, 2],
+                  "sent_ids": [1, 3, 0, 2]
                 },
                 {
                   "cookie": "57352",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.065004,
-                    0.097848,
-                    120.094005,
-                    120.119173
-                  ],
-                  "received_ids": [
-                    1,
-                    3,
-                    0,
-                    2
-                  ],
-                  "sent_ids": [
-                    1,
-                    3,
-                    0,
-                    2
-                  ]
+                  "receive_elapsed_ms": [0.065004, 0.097848, 120.094005, 120.119173],
+                  "received_ids": [1, 3, 0, 2],
+                  "sent_ids": [1, 3, 0, 2]
                 }
               ],
               "phase": "reorder"
@@ -1277,48 +589,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.066688,
-                    0.090734,
-                    0.106594,
-                    0.11472
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.066688, 0.090734, 0.106594, 0.11472],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "57352",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.040537,
-                    0.067129,
-                    0.076737,
-                    0.085123
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.040537, 0.067129, 0.076737, 0.085123],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "recovery"
@@ -1345,13 +627,7 @@
         "decode_rejected": "0",
         "final_accounted": true,
         "incomplete": false,
-        "kernel": {
-          "malformed": "0",
-          "matched": "224",
-          "no_cookie": "0",
-          "ring_dropped": "0",
-          "unsupported": "0"
-        },
+        "kernel": {"malformed": "0", "matched": "224", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
         "received": "224",
         "retained": "224",
         "run_id": "3529910-94528939038871",
@@ -1369,47 +645,19 @@
         {
           "destination_port": 41001,
           "filters": [
+            {"chain": 0, "kind": "flower", "pref": 10, "protocol": "ip"},
             {
               "chain": 0,
               "kind": "flower",
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41001, "eth_type": "ipv4", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 10,
               "protocol": "ip"
             },
+            {"chain": 0, "kind": "flower", "pref": 20, "protocol": "ipv6"},
             {
               "chain": 0,
               "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41001,
-                  "eth_type": "ipv4",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
-              "pref": 10,
-              "protocol": "ip"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "pref": 20,
-              "protocol": "ipv6"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41001,
-                  "eth_type": "ipv6",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41001, "eth_type": "ipv6", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 20,
               "protocol": "ipv6"
             }
@@ -1422,28 +670,7 @@
               "drops": 0,
               "handle": "1:",
               "kind": "prio",
-              "options": {
-                "bands": 3,
-                "multiqueue": false,
-                "priomap": [
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0
-                ]
-              },
+              "options": {"bands": 3, "multiqueue": false, "priomap": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
               "overlimits": 0,
               "packets": 9,
               "qlen": 0,
@@ -1457,16 +684,7 @@
               "drops": 0,
               "handle": "30:",
               "kind": "netem",
-              "options": {
-                "delay": {
-                  "correlation": 0,
-                  "delay": 0.12,
-                  "jitter": 0
-                },
-                "ecn": false,
-                "gap": 0,
-                "limit": 128
-              },
+              "options": {"delay": {"correlation": 0, "delay": 0.12, "jitter": 0}, "ecn": false, "gap": 0, "limit": 128},
               "overlimits": 0,
               "packets": 8,
               "parent": "1:3",
@@ -1479,47 +697,19 @@
         {
           "destination_port": 41002,
           "filters": [
+            {"chain": 0, "kind": "flower", "pref": 10, "protocol": "ip"},
             {
               "chain": 0,
               "kind": "flower",
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41002, "eth_type": "ipv4", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 10,
               "protocol": "ip"
             },
+            {"chain": 0, "kind": "flower", "pref": 20, "protocol": "ipv6"},
             {
               "chain": 0,
               "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41002,
-                  "eth_type": "ipv4",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
-              "pref": 10,
-              "protocol": "ip"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "pref": 20,
-              "protocol": "ipv6"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41002,
-                  "eth_type": "ipv6",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41002, "eth_type": "ipv6", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 20,
               "protocol": "ipv6"
             }
@@ -1532,28 +722,7 @@
               "drops": 0,
               "handle": "1:",
               "kind": "prio",
-              "options": {
-                "bands": 3,
-                "multiqueue": false,
-                "priomap": [
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0
-                ]
-              },
+              "options": {"bands": 3, "multiqueue": false, "priomap": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
               "overlimits": 0,
               "packets": 16,
               "qlen": 0,
@@ -1567,15 +736,7 @@
               "drops": 0,
               "handle": "30:",
               "kind": "netem",
-              "options": {
-                "duplicate": {
-                  "correlation": 0,
-                  "duplicate": 1
-                },
-                "ecn": false,
-                "gap": 0,
-                "limit": 128
-              },
+              "options": {"duplicate": {"correlation": 0, "duplicate": 1}, "ecn": false, "gap": 0, "limit": 128},
               "overlimits": 0,
               "packets": 16,
               "parent": "1:3",
@@ -1588,47 +749,19 @@
         {
           "destination_port": 41001,
           "filters": [
+            {"chain": 0, "kind": "flower", "pref": 10, "protocol": "ip"},
             {
               "chain": 0,
               "kind": "flower",
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41001, "eth_type": "ipv4", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 10,
               "protocol": "ip"
             },
+            {"chain": 0, "kind": "flower", "pref": 20, "protocol": "ipv6"},
             {
               "chain": 0,
               "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41001,
-                  "eth_type": "ipv4",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
-              "pref": 10,
-              "protocol": "ip"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "pref": 20,
-              "protocol": "ipv6"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41001,
-                  "eth_type": "ipv6",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41001, "eth_type": "ipv6", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 20,
               "protocol": "ipv6"
             }
@@ -1641,28 +774,7 @@
               "drops": 0,
               "handle": "1:",
               "kind": "prio",
-              "options": {
-                "bands": 3,
-                "multiqueue": false,
-                "priomap": [
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0
-                ]
-              },
+              "options": {"bands": 3, "multiqueue": false, "priomap": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
               "overlimits": 0,
               "packets": 16,
               "qlen": 0,
@@ -1676,15 +788,7 @@
               "drops": 0,
               "handle": "30:",
               "kind": "netem",
-              "options": {
-                "duplicate": {
-                  "correlation": 0,
-                  "duplicate": 1
-                },
-                "ecn": false,
-                "gap": 0,
-                "limit": 128
-              },
+              "options": {"duplicate": {"correlation": 0, "duplicate": 1}, "ecn": false, "gap": 0, "limit": 128},
               "overlimits": 0,
               "packets": 16,
               "parent": "1:3",
@@ -1697,47 +801,19 @@
         {
           "destination_port": 41002,
           "filters": [
+            {"chain": 0, "kind": "flower", "pref": 10, "protocol": "ip"},
             {
               "chain": 0,
               "kind": "flower",
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41002, "eth_type": "ipv4", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 10,
               "protocol": "ip"
             },
+            {"chain": 0, "kind": "flower", "pref": 20, "protocol": "ipv6"},
             {
               "chain": 0,
               "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41002,
-                  "eth_type": "ipv4",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
-              "pref": 10,
-              "protocol": "ip"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "pref": 20,
-              "protocol": "ipv6"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41002,
-                  "eth_type": "ipv6",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41002, "eth_type": "ipv6", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 20,
               "protocol": "ipv6"
             }
@@ -1750,28 +826,7 @@
               "drops": 0,
               "handle": "1:",
               "kind": "prio",
-              "options": {
-                "bands": 3,
-                "multiqueue": false,
-                "priomap": [
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0
-                ]
-              },
+              "options": {"bands": 3, "multiqueue": false, "priomap": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
               "overlimits": 0,
               "packets": 8,
               "qlen": 0,
@@ -1785,20 +840,7 @@
               "drops": 0,
               "handle": "30:",
               "kind": "netem",
-              "options": {
-                "delay": {
-                  "correlation": 0,
-                  "delay": 0.12,
-                  "jitter": 0
-                },
-                "ecn": false,
-                "gap": 2,
-                "limit": 128,
-                "reorder": {
-                  "correlation": 0,
-                  "reorder": 1
-                }
-              },
+              "options": {"delay": {"correlation": 0, "delay": 0.12, "jitter": 0}, "ecn": false, "gap": 2, "limit": 128, "reorder": {"correlation": 0, "reorder": 1}},
               "overlimits": 0,
               "packets": 8,
               "parent": "1:3",
@@ -1809,24 +851,12 @@
           "rules_removed": true
         }
       ],
-      "limits": [
-        "single_host_private_veth",
-        "small_bounded_bursts",
-        "not_global_wire_order",
-        "not_rtt_benchmark_or_automatic_root_cause",
-        "not_random_jitter_or_high_load"
-      ],
-      "namespace_ids": [
-        1,
-        2
-      ],
+      "limits": ["single_host_private_veth", "small_bounded_bursts", "not_global_wire_order", "not_rtt_benchmark_or_automatic_root_cause", "not_random_jitter_or_high_load"],
+      "namespace_ids": [1, 2],
       "ok": true,
       "oracles": [
         {
-          "cookies": [
-            "20515",
-            "20516"
-          ],
+          "cookies": ["20515", "20516"],
           "ifindex": 2,
           "namespace": "net:[4026534226]",
           "phases": [
@@ -1837,48 +867,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.100012,
-                    0.108388,
-                    0.115853,
-                    0.125111
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.100012, 0.108388, 0.115853, 0.125111],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "20516",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    1029.45951,
-                    1029.463347,
-                    1029.46493,
-                    1029.466443
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [1029.45951, 1029.463347, 1029.46493, 1029.466443],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "baseline"
@@ -1890,48 +890,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    120.149074,
-                    120.153653,
-                    120.155336,
-                    120.156979
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [120.149074, 120.153653, 120.155336, 120.156979],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "20516",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    120.127332,
-                    120.131651,
-                    120.132783,
-                    120.133855
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [120.127332, 120.131651, 120.132783, 120.133855],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "delay"
@@ -1943,64 +913,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.090985,
-                    0.092768,
-                    0.094131,
-                    0.096335,
-                    0.097717,
-                    0.101294,
-                    0.111023,
-                    0.112406
-                  ],
-                  "received_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.090985, 0.092768, 0.094131, 0.096335, 0.097717, 0.101294, 0.111023, 0.112406],
+                  "received_ids": [0, 0, 1, 1, 2, 2, 3, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "20516",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.086827,
-                    0.08875999999999999,
-                    0.101615,
-                    0.103058,
-                    0.115121,
-                    0.122515,
-                    0.129529,
-                    0.138466
-                  ],
-                  "received_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.086827, 0.08875999999999999, 0.101615, 0.103058, 0.115121, 0.122515, 0.129529, 0.138466],
+                  "received_ids": [0, 0, 1, 1, 2, 2, 3, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "request-duplicate"
@@ -2012,64 +936,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.066958,
-                    0.06861099999999999,
-                    0.076436,
-                    0.077528,
-                    0.084582,
-                    0.09927,
-                    0.100292,
-                    0.101194
-                  ],
-                  "received_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.066958, 0.06861099999999999, 0.076436, 0.077528, 0.084582, 0.09927, 0.100292, 0.101194],
+                  "received_ids": [0, 0, 1, 1, 2, 2, 3, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "20516",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.075695,
-                    0.07779900000000001,
-                    0.084482,
-                    0.08583400000000001,
-                    0.09373,
-                    0.095633,
-                    0.102236,
-                    0.103568
-                  ],
-                  "received_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.075695, 0.07779900000000001, 0.084482, 0.08583400000000001, 0.09373, 0.095633, 0.102236, 0.103568],
+                  "received_ids": [0, 0, 1, 1, 2, 2, 3, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "response-duplicate"
@@ -2081,48 +959,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.067369,
-                    0.07664699999999999,
-                    120.114418,
-                    120.117944
-                  ],
-                  "received_ids": [
-                    1,
-                    3,
-                    0,
-                    2
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.067369, 0.07664699999999999, 120.114418, 120.117944],
+                  "received_ids": [1, 3, 0, 2],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "20516",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.079673,
-                    0.08916099999999999,
-                    120.16619,
-                    120.170108
-                  ],
-                  "received_ids": [
-                    1,
-                    3,
-                    0,
-                    2
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.079673, 0.08916099999999999, 120.16619, 120.170108],
+                  "received_ids": [1, 3, 0, 2],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "reorder"
@@ -2134,48 +982,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.06922299999999999,
-                    0.07715799999999999,
-                    0.091245,
-                    0.098229
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.06922299999999999, 0.07715799999999999, 0.091245, 0.098229],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "20516",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.06940299999999999,
-                    0.077419,
-                    0.084332,
-                    0.09358
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.06940299999999999, 0.077419, 0.084332, 0.09358],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "recovery"
@@ -2185,10 +1003,7 @@
           "same_sockets_all_phases": true
         },
         {
-          "cookies": [
-            "42",
-            "43"
-          ],
+          "cookies": ["42", "43"],
           "ifindex": 2,
           "namespace": "net:[4026534279]",
           "phases": [
@@ -2199,48 +1014,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.050076,
-                    0.079853,
-                    0.08893100000000001,
-                    0.097427
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.050076, 0.079853, 0.08893100000000001, 0.097427],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "43",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    1029.397041,
-                    1029.429904,
-                    1029.439051,
-                    1029.446576
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [1029.397041, 1029.429904, 1029.439051, 1029.446576],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "baseline"
@@ -2252,48 +1037,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.041028,
-                    0.06817000000000001,
-                    0.074843,
-                    0.080905
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.041028, 0.06817000000000001, 0.074843, 0.080905],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "43",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    122.077575,
-                    122.104216,
-                    122.11149,
-                    122.120027
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [122.077575, 122.104216, 122.11149, 122.120027],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "delay"
@@ -2305,72 +1060,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.047041,
-                    0.075626,
-                    0.08173699999999999,
-                    0.086927,
-                    0.092187,
-                    0.098369,
-                    0.10368,
-                    0.10899
-                  ],
-                  "received_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.047041, 0.075626, 0.08173699999999999, 0.086927, 0.092187, 0.098369, 0.10368, 0.10899],
+                  "received_ids": [0, 0, 1, 1, 2, 2, 3, 3],
+                  "sent_ids": [0, 0, 1, 1, 2, 2, 3, 3]
                 },
                 {
                   "cookie": "43",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.052631,
-                    0.0779,
-                    0.087098,
-                    0.096035,
-                    0.103489,
-                    0.112386,
-                    0.120111,
-                    0.128176
-                  ],
-                  "received_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.052631, 0.0779, 0.087098, 0.096035, 0.103489, 0.112386, 0.120111, 0.128176],
+                  "received_ids": [0, 0, 1, 1, 2, 2, 3, 3],
+                  "sent_ids": [0, 0, 1, 1, 2, 2, 3, 3]
                 }
               ],
               "phase": "request-duplicate"
@@ -2382,48 +1083,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.03626,
-                    0.06980399999999999,
-                    0.078902,
-                    0.08734800000000001
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.03626, 0.06980399999999999, 0.078902, 0.08734800000000001],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "43",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    1.012634,
-                    1.045046,
-                    1.055015,
-                    1.063932
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [1.012634, 1.045046, 1.055015, 1.063932],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "response-duplicate"
@@ -2435,48 +1106,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.042752,
-                    0.066107,
-                    120.076725,
-                    120.107074
-                  ],
-                  "received_ids": [
-                    1,
-                    3,
-                    0,
-                    2
-                  ],
-                  "sent_ids": [
-                    1,
-                    3,
-                    0,
-                    2
-                  ]
+                  "receive_elapsed_ms": [0.042752, 0.066107, 120.076725, 120.107074],
+                  "received_ids": [1, 3, 0, 2],
+                  "sent_ids": [1, 3, 0, 2]
                 },
                 {
                   "cookie": "43",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    1.024516,
-                    1.048222,
-                    121.0986,
-                    121.122035
-                  ],
-                  "received_ids": [
-                    1,
-                    3,
-                    0,
-                    2
-                  ],
-                  "sent_ids": [
-                    1,
-                    3,
-                    0,
-                    2
-                  ]
+                  "receive_elapsed_ms": [1.024516, 1.048222, 121.0986, 121.122035],
+                  "received_ids": [1, 3, 0, 2],
+                  "sent_ids": [1, 3, 0, 2]
                 }
               ],
               "phase": "reorder"
@@ -2488,48 +1129,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.042041,
-                    0.06979400000000001,
-                    0.084342,
-                    0.092418
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.042041, 0.06979400000000001, 0.084342, 0.092418],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "43",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.043474,
-                    0.066508,
-                    0.075696,
-                    0.083771
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.043474, 0.066508, 0.075696, 0.083771],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "recovery"
@@ -2556,13 +1167,7 @@
         "decode_rejected": "0",
         "final_accounted": true,
         "incomplete": false,
-        "kernel": {
-          "malformed": "0",
-          "matched": "224",
-          "no_cookie": "0",
-          "ring_dropped": "0",
-          "unsupported": "0"
-        },
+        "kernel": {"malformed": "0", "matched": "224", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
         "received": "224",
         "retained": "224",
         "run_id": "3530089-94531303328163",
@@ -2580,47 +1185,19 @@
         {
           "destination_port": 41001,
           "filters": [
+            {"chain": 0, "kind": "flower", "pref": 10, "protocol": "ip"},
             {
               "chain": 0,
               "kind": "flower",
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41001, "eth_type": "ipv4", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 10,
               "protocol": "ip"
             },
+            {"chain": 0, "kind": "flower", "pref": 20, "protocol": "ipv6"},
             {
               "chain": 0,
               "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41001,
-                  "eth_type": "ipv4",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
-              "pref": 10,
-              "protocol": "ip"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "pref": 20,
-              "protocol": "ipv6"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41001,
-                  "eth_type": "ipv6",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41001, "eth_type": "ipv6", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 20,
               "protocol": "ipv6"
             }
@@ -2633,28 +1210,7 @@
               "drops": 0,
               "handle": "1:",
               "kind": "prio",
-              "options": {
-                "bands": 3,
-                "multiqueue": false,
-                "priomap": [
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0
-                ]
-              },
+              "options": {"bands": 3, "multiqueue": false, "priomap": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
               "overlimits": 0,
               "packets": 8,
               "qlen": 0,
@@ -2668,16 +1224,7 @@
               "drops": 0,
               "handle": "30:",
               "kind": "netem",
-              "options": {
-                "delay": {
-                  "correlation": 0,
-                  "delay": 0.12,
-                  "jitter": 0
-                },
-                "ecn": false,
-                "gap": 0,
-                "limit": 128
-              },
+              "options": {"delay": {"correlation": 0, "delay": 0.12, "jitter": 0}, "ecn": false, "gap": 0, "limit": 128},
               "overlimits": 0,
               "packets": 8,
               "parent": "1:3",
@@ -2690,47 +1237,19 @@
         {
           "destination_port": 41002,
           "filters": [
+            {"chain": 0, "kind": "flower", "pref": 10, "protocol": "ip"},
             {
               "chain": 0,
               "kind": "flower",
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41002, "eth_type": "ipv4", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 10,
               "protocol": "ip"
             },
+            {"chain": 0, "kind": "flower", "pref": 20, "protocol": "ipv6"},
             {
               "chain": 0,
               "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41002,
-                  "eth_type": "ipv4",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
-              "pref": 10,
-              "protocol": "ip"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "pref": 20,
-              "protocol": "ipv6"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41002,
-                  "eth_type": "ipv6",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41002, "eth_type": "ipv6", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 20,
               "protocol": "ipv6"
             }
@@ -2743,28 +1262,7 @@
               "drops": 0,
               "handle": "1:",
               "kind": "prio",
-              "options": {
-                "bands": 3,
-                "multiqueue": false,
-                "priomap": [
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0
-                ]
-              },
+              "options": {"bands": 3, "multiqueue": false, "priomap": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
               "overlimits": 0,
               "packets": 16,
               "qlen": 0,
@@ -2778,15 +1276,7 @@
               "drops": 0,
               "handle": "30:",
               "kind": "netem",
-              "options": {
-                "duplicate": {
-                  "correlation": 0,
-                  "duplicate": 1
-                },
-                "ecn": false,
-                "gap": 0,
-                "limit": 128
-              },
+              "options": {"duplicate": {"correlation": 0, "duplicate": 1}, "ecn": false, "gap": 0, "limit": 128},
               "overlimits": 0,
               "packets": 16,
               "parent": "1:3",
@@ -2799,47 +1289,19 @@
         {
           "destination_port": 41001,
           "filters": [
+            {"chain": 0, "kind": "flower", "pref": 10, "protocol": "ip"},
             {
               "chain": 0,
               "kind": "flower",
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41001, "eth_type": "ipv4", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 10,
               "protocol": "ip"
             },
+            {"chain": 0, "kind": "flower", "pref": 20, "protocol": "ipv6"},
             {
               "chain": 0,
               "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41001,
-                  "eth_type": "ipv4",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
-              "pref": 10,
-              "protocol": "ip"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "pref": 20,
-              "protocol": "ipv6"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41001,
-                  "eth_type": "ipv6",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41001, "eth_type": "ipv6", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 20,
               "protocol": "ipv6"
             }
@@ -2852,28 +1314,7 @@
               "drops": 0,
               "handle": "1:",
               "kind": "prio",
-              "options": {
-                "bands": 3,
-                "multiqueue": false,
-                "priomap": [
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0
-                ]
-              },
+              "options": {"bands": 3, "multiqueue": false, "priomap": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
               "overlimits": 0,
               "packets": 16,
               "qlen": 0,
@@ -2887,15 +1328,7 @@
               "drops": 0,
               "handle": "30:",
               "kind": "netem",
-              "options": {
-                "duplicate": {
-                  "correlation": 0,
-                  "duplicate": 1
-                },
-                "ecn": false,
-                "gap": 0,
-                "limit": 128
-              },
+              "options": {"duplicate": {"correlation": 0, "duplicate": 1}, "ecn": false, "gap": 0, "limit": 128},
               "overlimits": 0,
               "packets": 16,
               "parent": "1:3",
@@ -2908,47 +1341,19 @@
         {
           "destination_port": 41002,
           "filters": [
+            {"chain": 0, "kind": "flower", "pref": 10, "protocol": "ip"},
             {
               "chain": 0,
               "kind": "flower",
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41002, "eth_type": "ipv4", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 10,
               "protocol": "ip"
             },
+            {"chain": 0, "kind": "flower", "pref": 20, "protocol": "ipv6"},
             {
               "chain": 0,
               "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41002,
-                  "eth_type": "ipv4",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
-              "pref": 10,
-              "protocol": "ip"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "pref": 20,
-              "protocol": "ipv6"
-            },
-            {
-              "chain": 0,
-              "kind": "flower",
-              "options": {
-                "classid": "1:3",
-                "handle": 1,
-                "keys": {
-                  "dst_port": 41002,
-                  "eth_type": "ipv6",
-                  "ip_proto": "udp"
-                },
-                "not_in_hw": true
-              },
+              "options": {"classid": "1:3", "handle": 1, "keys": {"dst_port": 41002, "eth_type": "ipv6", "ip_proto": "udp"}, "not_in_hw": true},
               "pref": 20,
               "protocol": "ipv6"
             }
@@ -2961,28 +1366,7 @@
               "drops": 0,
               "handle": "1:",
               "kind": "prio",
-              "options": {
-                "bands": 3,
-                "multiqueue": false,
-                "priomap": [
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0,
-                  0
-                ]
-              },
+              "options": {"bands": 3, "multiqueue": false, "priomap": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
               "overlimits": 0,
               "packets": 11,
               "qlen": 0,
@@ -2996,20 +1380,7 @@
               "drops": 0,
               "handle": "30:",
               "kind": "netem",
-              "options": {
-                "delay": {
-                  "correlation": 0,
-                  "delay": 0.12,
-                  "jitter": 0
-                },
-                "ecn": false,
-                "gap": 2,
-                "limit": 128,
-                "reorder": {
-                  "correlation": 0,
-                  "reorder": 1
-                }
-              },
+              "options": {"delay": {"correlation": 0, "delay": 0.12, "jitter": 0}, "ecn": false, "gap": 2, "limit": 128, "reorder": {"correlation": 0, "reorder": 1}},
               "overlimits": 0,
               "packets": 8,
               "parent": "1:3",
@@ -3020,24 +1391,12 @@
           "rules_removed": true
         }
       ],
-      "limits": [
-        "single_host_private_veth",
-        "small_bounded_bursts",
-        "not_global_wire_order",
-        "not_rtt_benchmark_or_automatic_root_cause",
-        "not_random_jitter_or_high_load"
-      ],
-      "namespace_ids": [
-        1,
-        2
-      ],
+      "limits": ["single_host_private_veth", "small_bounded_bursts", "not_global_wire_order", "not_rtt_benchmark_or_automatic_root_cause", "not_random_jitter_or_high_load"],
+      "namespace_ids": [1, 2],
       "ok": true,
       "oracles": [
         {
-          "cookies": [
-            "40983",
-            "40984"
-          ],
+          "cookies": ["40983", "40984"],
           "ifindex": 2,
           "namespace": "net:[4026534049]",
           "phases": [
@@ -3048,48 +1407,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.120471,
-                    0.129408,
-                    0.137734,
-                    0.145439
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.120471, 0.129408, 0.137734, 0.145439],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "40984",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    1023.129201,
-                    1023.133429,
-                    1023.134872,
-                    1023.136515
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [1023.129201, 1023.133429, 1023.134872, 1023.136515],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "baseline"
@@ -3101,48 +1430,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    120.135383,
-                    120.141034,
-                    120.142978,
-                    120.144831
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [120.135383, 120.141034, 120.142978, 120.144831],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "40984",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    120.138229,
-                    120.142737,
-                    120.14393,
-                    120.145022
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [120.138229, 120.142737, 120.14393, 120.145022],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "delay"
@@ -3154,64 +1453,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.08868,
-                    0.090524,
-                    0.091997,
-                    0.093369,
-                    0.094762,
-                    0.103509,
-                    0.104871,
-                    0.113658
-                  ],
-                  "received_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.08868, 0.090524, 0.091997, 0.093369, 0.094762, 0.103509, 0.104871, 0.113658],
+                  "received_ids": [0, 0, 1, 1, 2, 2, 3, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "40984",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.079052,
-                    0.087979,
-                    0.099391,
-                    0.100844,
-                    0.122826,
-                    0.125341,
-                    0.126964,
-                    0.135129
-                  ],
-                  "received_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.079052, 0.087979, 0.099391, 0.100844, 0.122826, 0.125341, 0.126964, 0.135129],
+                  "received_ids": [0, 0, 1, 1, 2, 2, 3, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "request-duplicate"
@@ -3223,64 +1476,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.085704,
-                    0.08792900000000001,
-                    0.100623,
-                    0.102196,
-                    0.113868,
-                    0.124749,
-                    0.126382,
-                    0.127845
-                  ],
-                  "received_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.085704, 0.08792900000000001, 0.100623, 0.102196, 0.113868, 0.124749, 0.126382, 0.127845],
+                  "received_ids": [0, 0, 1, 1, 2, 2, 3, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "40984",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.14565,
-                    0.148084,
-                    0.15765300000000002,
-                    0.159627,
-                    0.181118,
-                    0.183362,
-                    0.184815,
-                    0.186458
-                  ],
-                  "received_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.14565, 0.148084, 0.15765300000000002, 0.159627, 0.181118, 0.183362, 0.184815, 0.186458],
+                  "received_ids": [0, 0, 1, 1, 2, 2, 3, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "response-duplicate"
@@ -3292,48 +1499,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.060326,
-                    0.069343,
-                    120.154644,
-                    120.158982
-                  ],
-                  "received_ids": [
-                    1,
-                    3,
-                    0,
-                    2
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.060326, 0.069343, 120.154644, 120.158982],
+                  "received_ids": [1, 3, 0, 2],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "40984",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.134869,
-                    0.138155,
-                    120.107133,
-                    120.110409
-                  ],
-                  "received_ids": [
-                    1,
-                    3,
-                    0,
-                    2
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.134869, 0.138155, 120.107133, 120.110409],
+                  "received_ids": [1, 3, 0, 2],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "reorder"
@@ -3345,48 +1522,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.052742,
-                    0.061258,
-                    0.071648,
-                    0.073181
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.052742, 0.061258, 0.071648, 0.073181],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "40984",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.085814,
-                    0.088229,
-                    0.098208,
-                    0.107386
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.085814, 0.088229, 0.098208, 0.107386],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "recovery"
@@ -3396,10 +1543,7 @@
           "same_sockets_all_phases": true
         },
         {
-          "cookies": [
-            "32777",
-            "32778"
-          ],
+          "cookies": ["32777", "32778"],
           "ifindex": 2,
           "namespace": "net:[4026534225]",
           "phases": [
@@ -3410,48 +1554,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.076997,
-                    0.107686,
-                    0.117074,
-                    0.12545
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.076997, 0.107686, 0.117074, 0.12545],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "32778",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    1023.062003,
-                    1023.098924,
-                    1023.108241,
-                    1023.116046
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [1023.062003, 1023.098924, 1023.108241, 1023.116046],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "baseline"
@@ -3463,48 +1577,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.063712,
-                    0.08781800000000001,
-                    0.095904,
-                    0.103689
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.063712, 0.08781800000000001, 0.095904, 0.103689],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "32778",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    121.052933,
-                    121.076508,
-                    121.084403,
-                    121.091687
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [121.052933, 121.076508, 121.084403, 121.091687],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "delay"
@@ -3516,72 +1600,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.053923,
-                    0.07697799999999999,
-                    0.082608,
-                    0.08861,
-                    0.093429,
-                    0.098469,
-                    0.103699,
-                    0.108428
-                  ],
-                  "received_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.053923, 0.07697799999999999, 0.082608, 0.08861, 0.093429, 0.098469, 0.103699, 0.108428],
+                  "received_ids": [0, 0, 1, 1, 2, 2, 3, 3],
+                  "sent_ids": [0, 0, 1, 1, 2, 2, 3, 3]
                 },
                 {
                   "cookie": "32778",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.047481,
-                    0.07315,
-                    0.084682,
-                    0.092688,
-                    0.099962,
-                    0.108428,
-                    0.115421,
-                    0.122555
-                  ],
-                  "received_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    0,
-                    1,
-                    1,
-                    2,
-                    2,
-                    3,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.047481, 0.07315, 0.084682, 0.092688, 0.099962, 0.108428, 0.115421, 0.122555],
+                  "received_ids": [0, 0, 1, 1, 2, 2, 3, 3],
+                  "sent_ids": [0, 0, 1, 1, 2, 2, 3, 3]
                 }
               ],
               "phase": "request-duplicate"
@@ -3593,48 +1623,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.042903,
-                    0.08530399999999999,
-                    0.099882,
-                    0.112947
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.042903, 0.08530399999999999, 0.099882, 0.112947],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "32778",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.066637,
-                    0.142132,
-                    0.15770199999999998,
-                    0.17246
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.066637, 0.142132, 0.15770199999999998, 0.17246],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "response-duplicate"
@@ -3646,48 +1646,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.038173,
-                    0.059705,
-                    120.095671,
-                    120.125388
-                  ],
-                  "received_ids": [
-                    1,
-                    3,
-                    0,
-                    2
-                  ],
-                  "sent_ids": [
-                    1,
-                    3,
-                    0,
-                    2
-                  ]
+                  "receive_elapsed_ms": [0.038173, 0.059705, 120.095671, 120.125388],
+                  "received_ids": [1, 3, 0, 2],
+                  "sent_ids": [1, 3, 0, 2]
                 },
                 {
                   "cookie": "32778",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.095764,
-                    0.124048,
-                    120.08453,
-                    120.11074
-                  ],
-                  "received_ids": [
-                    1,
-                    3,
-                    0,
-                    2
-                  ],
-                  "sent_ids": [
-                    1,
-                    3,
-                    0,
-                    2
-                  ]
+                  "receive_elapsed_ms": [0.095764, 0.124048, 120.08453, 120.11074],
+                  "received_ids": [1, 3, 0, 2],
+                  "sent_ids": [1, 3, 0, 2]
                 }
               ],
               "phase": "reorder"
@@ -3699,48 +1669,18 @@
                   "extra_datagram_observed": false,
                   "family": 4,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.037111,
-                    0.054465,
-                    0.065245,
-                    0.070946
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.037111, 0.054465, 0.065245, 0.070946],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 },
                 {
                   "cookie": "32778",
                   "extra_datagram_observed": false,
                   "family": 6,
                   "length": 32,
-                  "receive_elapsed_ms": [
-                    0.04704,
-                    0.072118,
-                    0.081827,
-                    0.091816
-                  ],
-                  "received_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ],
-                  "sent_ids": [
-                    0,
-                    1,
-                    2,
-                    3
-                  ]
+                  "receive_elapsed_ms": [0.04704, 0.072118, 0.081827, 0.091816],
+                  "received_ids": [0, 1, 2, 3],
+                  "sent_ids": [0, 1, 2, 3]
                 }
               ],
               "phase": "recovery"
@@ -3768,13 +1708,7 @@
       "decode_rejected": "0",
       "final_accounted": true,
       "incomplete": false,
-      "kernel": {
-        "malformed": "0",
-        "matched": "32",
-        "no_cookie": "0",
-        "ring_dropped": "0",
-        "unsupported": "0"
-      },
+      "kernel": {"malformed": "0", "matched": "32", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
       "received": "32",
       "retained": "32",
       "run_id": "3530295-94533645988360",
@@ -3791,12 +1725,7 @@
       {
         "destination_port": 41002,
         "filters": [
-          {
-            "chain": 0,
-            "kind": "flower",
-            "pref": 10,
-            "protocol": "ip"
-          },
+          {"chain": 0, "kind": "flower", "pref": 10, "protocol": "ip"},
           {
             "chain": 0,
             "kind": "flower",
@@ -3804,51 +1733,26 @@
               "actions": [
                 {
                   "bind": 1,
-                  "control_action": {
-                    "type": "drop"
-                  },
+                  "control_action": {"type": "drop"},
                   "first_used": 0,
                   "index": 1,
                   "installed": 0,
                   "kind": "gact",
                   "last_used": 0,
                   "order": 1,
-                  "prob": {
-                    "control_action": {
-                      "type": "pass"
-                    },
-                    "random_type": "none",
-                    "val": 0
-                  },
+                  "prob": {"control_action": {"type": "pass"}, "random_type": "none", "val": 0},
                   "ref": 1,
-                  "stats": {
-                    "backlog": 0,
-                    "bytes": 74,
-                    "drops": 1,
-                    "overlimits": 0,
-                    "packets": 1,
-                    "qlen": 0,
-                    "requeues": 0
-                  }
+                  "stats": {"backlog": 0, "bytes": 74, "drops": 1, "overlimits": 0, "packets": 1, "qlen": 0, "requeues": 0}
                 }
               ],
               "handle": 1,
-              "keys": {
-                "dst_port": 41002,
-                "eth_type": "ipv4",
-                "ip_proto": "udp"
-              },
+              "keys": {"dst_port": 41002, "eth_type": "ipv4", "ip_proto": "udp"},
               "not_in_hw": true
             },
             "pref": 10,
             "protocol": "ip"
           },
-          {
-            "chain": 0,
-            "kind": "flower",
-            "pref": 20,
-            "protocol": "ipv6"
-          },
+          {"chain": 0, "kind": "flower", "pref": 20, "protocol": "ipv6"},
           {
             "chain": 0,
             "kind": "flower",
@@ -3856,40 +1760,20 @@
               "actions": [
                 {
                   "bind": 1,
-                  "control_action": {
-                    "type": "drop"
-                  },
+                  "control_action": {"type": "drop"},
                   "first_used": 0,
                   "index": 2,
                   "installed": 0,
                   "kind": "gact",
                   "last_used": 0,
                   "order": 1,
-                  "prob": {
-                    "control_action": {
-                      "type": "pass"
-                    },
-                    "random_type": "none",
-                    "val": 0
-                  },
+                  "prob": {"control_action": {"type": "pass"}, "random_type": "none", "val": 0},
                   "ref": 1,
-                  "stats": {
-                    "backlog": 0,
-                    "bytes": 94,
-                    "drops": 1,
-                    "overlimits": 0,
-                    "packets": 1,
-                    "qlen": 0,
-                    "requeues": 0
-                  }
+                  "stats": {"backlog": 0, "bytes": 94, "drops": 1, "overlimits": 0, "packets": 1, "qlen": 0, "requeues": 0}
                 }
               ],
               "handle": 1,
-              "keys": {
-                "dst_port": 41002,
-                "eth_type": "ipv6",
-                "ip_proto": "udp"
-              },
+              "keys": {"dst_port": 41002, "eth_type": "ipv6", "ip_proto": "udp"},
               "not_in_hw": true
             },
             "pref": 20,
@@ -3903,12 +1787,7 @@
       {
         "destination_port": 41001,
         "filters": [
-          {
-            "chain": 0,
-            "kind": "flower",
-            "pref": 10,
-            "protocol": "ip"
-          },
+          {"chain": 0, "kind": "flower", "pref": 10, "protocol": "ip"},
           {
             "chain": 0,
             "kind": "flower",
@@ -3916,51 +1795,26 @@
               "actions": [
                 {
                   "bind": 1,
-                  "control_action": {
-                    "type": "drop"
-                  },
+                  "control_action": {"type": "drop"},
                   "first_used": 0,
                   "index": 1,
                   "installed": 0,
                   "kind": "gact",
                   "last_used": 0,
                   "order": 1,
-                  "prob": {
-                    "control_action": {
-                      "type": "pass"
-                    },
-                    "random_type": "none",
-                    "val": 0
-                  },
+                  "prob": {"control_action": {"type": "pass"}, "random_type": "none", "val": 0},
                   "ref": 1,
-                  "stats": {
-                    "backlog": 0,
-                    "bytes": 74,
-                    "drops": 1,
-                    "overlimits": 0,
-                    "packets": 1,
-                    "qlen": 0,
-                    "requeues": 0
-                  }
+                  "stats": {"backlog": 0, "bytes": 74, "drops": 1, "overlimits": 0, "packets": 1, "qlen": 0, "requeues": 0}
                 }
               ],
               "handle": 1,
-              "keys": {
-                "dst_port": 41001,
-                "eth_type": "ipv4",
-                "ip_proto": "udp"
-              },
+              "keys": {"dst_port": 41001, "eth_type": "ipv4", "ip_proto": "udp"},
               "not_in_hw": true
             },
             "pref": 10,
             "protocol": "ip"
           },
-          {
-            "chain": 0,
-            "kind": "flower",
-            "pref": 20,
-            "protocol": "ipv6"
-          },
+          {"chain": 0, "kind": "flower", "pref": 20, "protocol": "ipv6"},
           {
             "chain": 0,
             "kind": "flower",
@@ -3968,40 +1822,20 @@
               "actions": [
                 {
                   "bind": 1,
-                  "control_action": {
-                    "type": "drop"
-                  },
+                  "control_action": {"type": "drop"},
                   "first_used": 0,
                   "index": 2,
                   "installed": 0,
                   "kind": "gact",
                   "last_used": 0,
                   "order": 1,
-                  "prob": {
-                    "control_action": {
-                      "type": "pass"
-                    },
-                    "random_type": "none",
-                    "val": 0
-                  },
+                  "prob": {"control_action": {"type": "pass"}, "random_type": "none", "val": 0},
                   "ref": 1,
-                  "stats": {
-                    "backlog": 0,
-                    "bytes": 94,
-                    "drops": 1,
-                    "overlimits": 0,
-                    "packets": 1,
-                    "qlen": 0,
-                    "requeues": 0
-                  }
+                  "stats": {"backlog": 0, "bytes": 94, "drops": 1, "overlimits": 0, "packets": 1, "qlen": 0, "requeues": 0}
                 }
               ],
               "handle": 1,
-              "keys": {
-                "dst_port": 41001,
-                "eth_type": "ipv6",
-                "ip_proto": "udp"
-              },
+              "keys": {"dst_port": 41001, "eth_type": "ipv6", "ip_proto": "udp"},
               "not_in_hw": true
             },
             "pref": 20,
@@ -4013,24 +1847,12 @@
         "rules_removed": true
       }
     ],
-    "limits": [
-      "single_host_private_veth",
-      "selected_udp_only",
-      "not_random_loss_or_reordering",
-      "network_loss_is_not_capture_loss",
-      "no_automatic_root_cause_or_remote_delivery_proof"
-    ],
-    "namespace_ids": [
-      1,
-      2
-    ],
+    "limits": ["single_host_private_veth", "selected_udp_only", "not_random_loss_or_reordering", "network_loss_is_not_capture_loss", "no_automatic_root_cause_or_remote_delivery_proof"],
+    "namespace_ids": [1, 2],
     "ok": true,
     "oracles": [
       {
-        "cookies": [
-          "49163",
-          "49164"
-        ],
+        "cookies": ["49163", "49164"],
         "ifindex": 2,
         "namespace": "net:[4026534224]",
         "phases": [
@@ -4184,10 +2006,7 @@
         "same_sockets_all_phases": true
       },
       {
-        "cookies": [
-          "44",
-          "45"
-        ],
+        "cookies": ["44", "45"],
         "ifindex": 2,
         "namespace": "net:[4026534277]",
         "phases": [
@@ -4362,13 +2181,7 @@
           "decode_rejected": "0",
           "final_accounted": true,
           "incomplete": false,
-          "kernel": {
-            "malformed": "0",
-            "matched": "72",
-            "no_cookie": "0",
-            "ring_dropped": "0",
-            "unsupported": "0"
-          },
+          "kernel": {"malformed": "0", "matched": "72", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
           "received": "72",
           "retained": "72",
           "run_id": "3530416-94536345391174",
@@ -4381,17 +2194,11 @@
         "fragmentation": false,
         "hooks_detached": true,
         "mtu": 1500,
-        "namespace_ids": [
-          1,
-          2
-        ],
+        "namespace_ids": [1, 2],
         "ok": true,
         "oracles": [
           {
-            "cookies": [
-              "40985",
-              "40986"
-            ],
+            "cookies": ["40985", "40986"],
             "fragment_counters_delta": {
               "Ip6FragCreates": 0,
               "Ip6FragFails": 0,
@@ -4414,10 +2221,7 @@
             "role": "client"
           },
           {
-            "cookies": [
-              "24581",
-              "24582"
-            ],
+            "cookies": ["24581", "24582"],
             "fragment_counters_delta": {
               "Ip6FragCreates": 0,
               "Ip6FragFails": 0,
@@ -4442,17 +2246,7 @@
         ],
         "owned_cgroups_removed": true,
         "owned_namespaces_removed": true,
-        "payload_lengths": [
-          0,
-          1,
-          128,
-          129,
-          1400,
-          1452,
-          1,
-          0,
-          32
-        ],
+        "payload_lengths": [0, 1, 128, 129, 1400, 1452, 1, 0, 32],
         "prefix_and_lengths_match": true,
         "replay_identical": true
       },
@@ -4462,13 +2256,7 @@
           "decode_rejected": "0",
           "final_accounted": true,
           "incomplete": false,
-          "kernel": {
-            "malformed": "0",
-            "matched": "48",
-            "no_cookie": "0",
-            "ring_dropped": "0",
-            "unsupported": "0"
-          },
+          "kernel": {"malformed": "0", "matched": "48", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
           "received": "48",
           "retained": "48",
           "run_id": "3530495-94537544850712",
@@ -4481,17 +2269,11 @@
         "fragmentation": true,
         "hooks_detached": true,
         "mtu": 1500,
-        "namespace_ids": [
-          1,
-          2
-        ],
+        "namespace_ids": [1, 2],
         "ok": true,
         "oracles": [
           {
-            "cookies": [
-              "57353",
-              "57354"
-            ],
+            "cookies": ["57353", "57354"],
             "fragment_counters_delta": {
               "Ip6FragCreates": 47,
               "Ip6FragFails": 0,
@@ -4514,10 +2296,7 @@
             "role": "client"
           },
           {
-            "cookies": [
-              "12311",
-              "12312"
-            ],
+            "cookies": ["12311", "12312"],
             "fragment_counters_delta": {
               "Ip6FragCreates": 47,
               "Ip6FragFails": 0,
@@ -4542,25 +2321,13 @@
         ],
         "owned_cgroups_removed": true,
         "owned_namespaces_removed": true,
-        "payload_lengths": [
-          1473,
-          4096,
-          60000,
-          1,
-          0,
-          32
-        ],
+        "payload_lengths": [1473, 4096, 60000, 1, 0, 32],
         "prefix_and_lengths_match": true,
         "replay_identical": true
       }
     ],
     "host_network_changed": false,
-    "limits": [
-      "single_host_private_veth",
-      "prefix_only_above_128",
-      "no_raw_fragment_archival",
-      "no_high_load_or_physical_link_claim"
-    ],
+    "limits": ["single_host_private_veth", "prefix_only_above_128", "no_raw_fragment_archival", "no_high_load_or_physical_link_claim"],
     "ok": true,
     "owned_resources_removed": true,
     "production_cli": true,
@@ -4580,15 +2347,7 @@
     "evidence_guard_status": "passed",
     "native_validation_harness_tests_passed": 57,
     "native_validation_harness_tests_failed": 0,
-    "status_validation": {
-      "schema_version": 4,
-      "status": "valid",
-      "cells": 39,
-      "coverage_requirements": 37,
-      "gui_operations": 35,
-      "gui_chains": 11,
-      "gui_target_score": 100
-    },
+    "status_validation": {"schema_version": 4, "status": "valid", "cells": 39, "coverage_requirements": 37, "gui_operations": 35, "gui_chains": 11, "gui_target_score": 100},
     "status_validation_scope": "Catalog consistency and declared GUI target coverage, not overall product readiness."
   },
   "raw_evidence_sha256": {
@@ -4606,18 +2365,8 @@
   "cleanup": {
     "docker_inventory_restored": true,
     "network_namespace_inventory_restored": true,
-    "before": {
-      "containers": 15,
-      "networks": 6,
-      "volumes": 54,
-      "named_network_namespaces": 0
-    },
-    "after": {
-      "containers": 15,
-      "networks": 6,
-      "volumes": 54,
-      "named_network_namespaces": 0
-    },
+    "before": {"containers": 15, "networks": 6, "volumes": 54, "named_network_namespaces": 0},
+    "after": {"containers": 15, "networks": 6, "volumes": 54, "named_network_namespaces": 0},
     "owned_cgroups_remaining": 0,
     "bpf_temporary_paths_remaining": 0,
     "temporary_build_container_removed": true,

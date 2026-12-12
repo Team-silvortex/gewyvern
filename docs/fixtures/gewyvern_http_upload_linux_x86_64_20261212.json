@@ -1,0 +1,307 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-12",
+  "source_base_commit": "36f9ff837a089a748d5c8dd40209197530d3fcd5",
+  "scope": "Workspace CLI, not package binaries. IPv4 loopback only in isolated Linux network namespaces. Caddy reverse proxy plus controlled TCP peers.",
+  "harness": {
+    "profile": "lean",
+    "rust": "1.98.0",
+    "sha256": "3710f2fd7397ac23ed3efc1662f9b0dc42299d846607fa716c82338e2985debe",
+    "workspace_changes_from_base_sha256": {
+      "ebpf/production/http_responses.bpf.c": "48d09fe5811a0cfc71781378e2468a6b43fed6715aff3ae43611da42afa5e5af",
+      "src/live_capture/linux/http_responses.rs": "6c31754237ff7a450f2041864d73c71226a92a6923138bc0f951b3c3f0472886",
+      "src/live_capture/linux/http_responses/timing.rs": "865a1bd86cf9075ded1523c35bf45e8327f479320dd0ca2685a471ac369dc695",
+      "src/main/http_status_cli.rs": "2f682a60807c3dbec6625da64876d03720e82dd32638f80f9963534f111df4fa",
+      "tests/production_capture_linux_tdd/http_status_timing.rs": "12ad45201f09d3476448c8bfd3c82996cf149481b8cd428276a01b0defd5dc09",
+      "tests/production_capture_linux_tdd/http_status_packages.rs": "a14e98083b36a666721ec8c7a94478709f4e1aa070ea3d74951a6504cf7ad244",
+      "tests/production_capture_linux_tdd/http_status_sequence.rs": "9b7392d8524bdca1185881431e35d6ffd92b5cf19fc7926ca32f0323cddd1c18",
+      "tests/production_capture_linux_tdd/http_status_eof.rs": "4e0959dd6a009f70dad1a1f7ab368f94f12efec0900e8cd1a813be1cf7ccc95a",
+      "tests/production_capture_linux_tdd/http_status_chunked.rs": "c6b1db14c07941f3d01b4314da9484b3d9ffcc808e77f2ce10a77607332e9331",
+      "tests/production_capture_linux_tdd/http_status_body.rs": "6da7a1f24ddc13d7297be5deb22130349561df13bc6e32d18362571231ea355f",
+      "tests/production_capture_linux_tdd/http_status_upload.rs": "c8a0c17c0363f94e65c8db3283c302a0918c9fcd4cbffed324e2c7419b8c0271"
+    }
+  },
+  "checks": {
+    "full_runs": 1,
+    "connections": {
+      "timing": 58,
+      "eof": 24,
+      "sequence": 66
+    },
+    "summary_sha256": {
+      "timing": "435bb77597d820ff8fb1547abba96b9056e27319260cf5568b7d7d42620792c4",
+      "eof": "1a711b64d61d027c6e2302b23f0b2c263253e18e751b40f1b969e232b3d8bf1d",
+      "sequence": "830d03a5d55d0fedd21ba4bd8955be37542d4b17a10054cc7f3f047493bdbba1"
+    },
+    "normalization": "Starting with the interrupted response body reports, replace product and insert the new members under each JSON pointer. Original fields are unchanged. No message text, ports, cookies or cgroup paths retained."
+  },
+  "observations": {
+    "proxy": "The client sent 8192 out of 16384 bytes. The upstream confirmed POST, the declared length and the leading marker through Caddy. Capture stopped with the socket open; egress is not proof of server consumption.",
+    "resume": "The peer read the partial second chunk, then sent 100 Continue. After a read timeout the client finished PATCH and sent GET on the same socket. The first bound starts just before resuming the upload and ends at the first final response byte.",
+    "upload_resume": {
+      "after_resume_bound_ns": 139592,
+      "read_timeout_ms": 80,
+      "ttfb_ns": [86854,87575]
+    }
+  },
+  "product": {
+    "cli_sha256": "2311fed93d4f0be332e0f2180b2e8fe0d8a0a33adf4ebcbb5ba47cbde7fd2d29",
+    "version": "gewyvern 2.8.2"
+  },
+  "added": {
+    "timing": {
+      "/cases": {
+        "timing-upload": {
+          "cases": {
+            "upload-chunk-client-reset": {
+              "outcome": "partial_request",
+              "pending_signal": "client_reset",
+              "transactions": [["GET",[],204]],
+              "upload_progress": {
+                "chunk_remaining_bytes": 4,
+                "framing": "chunked",
+                "interim_statuses": [100,103],
+                "method": "PATCH",
+                "observed_bytes": 5,
+                "phase": "data"
+              }
+            },
+            "upload-chunk-fin": {
+              "outcome": "partial_request",
+              "pending_signal": "server_fin",
+              "transactions": [["GET",[],204]],
+              "upload_progress": {
+                "chunk_remaining_bytes": 4,
+                "framing": "chunked",
+                "interim_statuses": [100,103],
+                "method": "PATCH",
+                "observed_bytes": 5,
+                "phase": "data"
+              }
+            },
+            "upload-chunk-server-reset": {
+              "outcome": "partial_request",
+              "pending_signal": "server_reset",
+              "transactions": [["GET",[],204]],
+              "upload_progress": {
+                "chunk_remaining_bytes": 4,
+                "framing": "chunked",
+                "interim_statuses": [100,103],
+                "method": "PATCH",
+                "observed_bytes": 5,
+                "phase": "data"
+              }
+            },
+            "upload-delimiter": {
+              "outcome": "partial_request",
+              "pending_signal": "server_fin",
+              "transactions": [["GET",[],204]],
+              "upload_progress": {
+                "framing": "chunked",
+                "interim_statuses": [100,103],
+                "method": "PATCH",
+                "observed_bytes": 3,
+                "phase": "chunk_delimiter"
+              }
+            },
+            "upload-extension": {
+              "outcome": "partial_request",
+              "pending_signal": "server_fin",
+              "transactions": [["GET",[],204]],
+              "upload_progress": {
+                "framing": "chunked",
+                "interim_statuses": [100,103],
+                "method": "PATCH",
+                "observed_bytes": 3,
+                "phase": "chunk_size"
+              }
+            },
+            "upload-fixed-client-reset": {
+              "outcome": "partial_request",
+              "pending_signal": "client_reset",
+              "transactions": [["GET",[],204]],
+              "upload_progress": {
+                "framing": "content_length",
+                "interim_statuses": [100,103],
+                "method": "PUT",
+                "observed_bytes": 5,
+                "phase": "data",
+                "remaining_bytes": 4
+              }
+            },
+            "upload-fixed-fin": {
+              "outcome": "partial_request",
+              "pending_signal": "server_fin",
+              "transactions": [["GET",[],204]],
+              "upload_progress": {
+                "framing": "content_length",
+                "interim_statuses": [100,103],
+                "method": "PUT",
+                "observed_bytes": 5,
+                "phase": "data",
+                "remaining_bytes": 4
+              }
+            },
+            "upload-fixed-server-reset": {
+              "outcome": "partial_request",
+              "pending_signal": "server_reset",
+              "transactions": [["GET",[],204]],
+              "upload_progress": {
+                "framing": "content_length",
+                "interim_statuses": [100,103],
+                "method": "PUT",
+                "observed_bytes": 5,
+                "phase": "data",
+                "remaining_bytes": 4
+              }
+            },
+            "upload-overlap": {
+              "body_progress": {
+                "framing": "content_length",
+                "observed_bytes": 3,
+                "phase": "data",
+                "remaining_bytes": 5
+              },
+              "outcome": "partial_request",
+              "pending_signal": "server_fin",
+              "transactions": [["GET",[],null]],
+              "upload_progress": {
+                "framing": "content_length",
+                "interim_statuses": [],
+                "method": "PUT",
+                "observed_bytes": 5,
+                "phase": "data",
+                "remaining_bytes": 4
+              }
+            },
+            "upload-reject": {
+              "outcome": "unmatched_response",
+              "pending_signal": "early_error_headers",
+              "transactions": [["GET",[],204]],
+              "upload_progress": {
+                "framing": "content_length",
+                "interim_statuses": [100],
+                "method": "PUT",
+                "observed_bytes": 5,
+                "phase": "data",
+                "remaining_bytes": 4
+              }
+            },
+            "upload-trailers": {
+              "outcome": "partial_request",
+              "pending_signal": "server_fin",
+              "transactions": [["GET",[],204]],
+              "upload_progress": {
+                "framing": "chunked",
+                "interim_statuses": [100,103],
+                "method": "PATCH",
+                "observed_bytes": 3,
+                "phase": "trailers"
+              }
+            }
+          },
+          "detached": true,
+          "elapsed_bounds_checked": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "timing-upload-caddy": {
+          "cases": {
+            "upload-proxy": {
+              "outcome": "partial_request",
+              "pending_signal": "open_at_stop",
+              "transactions": [],
+              "upload_progress": {
+                "framing": "content_length",
+                "interim_statuses": [],
+                "method": "POST",
+                "observed_bytes": 8192,
+                "phase": "data",
+                "remaining_bytes": 8192
+              }
+            }
+          },
+          "detached": true,
+          "elapsed_bounds_checked": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "timing-upload-half": {
+          "cases": {
+            "upload-half": {
+              "outcome": "partial_request",
+              "pending_signal": "client_fin_only",
+              "transactions": [["GET",[],204]],
+              "upload_progress": {
+                "framing": "content_length",
+                "interim_statuses": [100,103],
+                "method": "PUT",
+                "observed_bytes": 5,
+                "phase": "data",
+                "remaining_bytes": 4
+              }
+            }
+          },
+          "detached": true,
+          "elapsed_bounds_checked": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "timing-upload-wait": {
+          "cases": {
+            "upload-wait": {
+              "outcome": "partial_request",
+              "pending_signal": "open_at_stop",
+              "transactions": [["GET",[],204]],
+              "upload_progress": {
+                "chunk_remaining_bytes": 4,
+                "framing": "chunked",
+                "interim_statuses": [100,103],
+                "method": "PATCH",
+                "observed_bytes": 5,
+                "phase": "data"
+              }
+            }
+          },
+          "detached": true,
+          "elapsed_bounds_checked": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        }
+      },
+      "/cases/timing-wire/cases": {
+        "upload-resume": {
+          "outcome": "framed",
+          "transactions": [
+            [
+              "PATCH",
+              [100],
+              201
+            ],
+            ["GET",[],204]
+          ]
+        }
+      },
+      "/cases/timing-errors/cases/incomplete-upload": {
+        "upload_progress": {
+          "framing": "content_length",
+          "interim_statuses": [],
+          "method": "POST",
+          "observed_bytes": 2,
+          "phase": "data",
+          "remaining_bytes": 2
+        }
+      }
+    },
+    "eof": {},
+    "sequence": {}
+  }
+}

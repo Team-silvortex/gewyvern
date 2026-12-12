@@ -115,7 +115,7 @@ pub fn observe_redis_resp_timed(
     let egress = tcp_observer::ClientEgress {
         program: c"redis_resp_out",
         rows: c"client_flows",
-        render_pair: pair,
+        render_pair: |k, s, c, _| pair(k, s, c),
     };
     // SAFETY: Both maps have u64 cookie keys and the same integer-only TimedFlow ABI.
     let (mut report, partial) = unsafe {

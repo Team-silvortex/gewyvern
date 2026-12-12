@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-12",
+  "source_base_commit": "36f9ff837a089a748d5c8dd40209197530d3fcd5",
+  "scope": "Linux x86_64, isolated IPv4 loopback workspace CLI; not package binaries. Test-only Caddy routes return configured HTTP errors, not actual server timeouts.",
+  "harness": {
+    "test": "http_status::packages::timing::production_http_timing",
+    "profile": "lean",
+    "rust": "1.98.0",
+    "sha256": "003bf0a5c10020e779baf0b75f7bcdaf1206ae9b3da6a7764886a2534840415b",
+    "workspace_changes_from_base_sha256": {
+      "src/live_capture/linux/http_responses/timing.rs": "5d18273e2e3a7c76def542649f523f63ea2a81423d50efc032f71e56b983b488",
+      "tests/production_capture_linux_tdd/http_status_timing.rs": "a91c2ea8cd435e7f2220444fa62e62f643b87bc6216350c792dacd1a7982e2c3",
+      "tests/production_capture_linux_tdd/http_status_packages.rs": "b8106b2f97cee41b1b251b57da65a13d922d8a8e640106efa51cd8e35f555aa4",
+      "tests/production_capture_linux_tdd/http_status_eof.rs": "269ee7c08623c0bda306489752a38b9dbde788ef07478c300eab342933fae42b",
+      "src/main/http_status_cli.rs": "0246a0afcf828c6975a2ab898e86690fba933944b8bea5de4274358b2dc06fa6"
+    }
+  },
+  "checks": {
+    "full_runs": 1,
+    "summary_sha256": "959f8727ecb5ffefd336f14c54e231b14674810b7255cd93ea886d707e3f3562",
+    "eof_summary_sha256": "ea23838c791b60c433a5a7bff6b34504513cf92a6ddcfe7083803656537e83e6",
+    "sequence_summary_sha256": "2b0cd52500e50f9d3ee904f823f846919da6e385bd690ec298019fe80ec66d7f",
+    "timing_connections": 31,
+    "eof_connections": 24,
+    "sequence_connections": 66,
+    "normalization": "Against the method comparison: replace the product in all reports, add the two timing groups, new cases and pending signals. No other row changes. Sockets, host paths and message contents omitted. Reset direction was checked by the opposite peer. A null final status also requires null final TTFB."
+  },
+  "observations": {
+    "read_timeout_ms": 80,
+    "recovered_final_ttfb_ns": 89024300,
+    "note": "Both open controls waited for the client read to time out before stopping the observer. In read-retry the peer sent a final response only after that timeout, without a second write by the client."
+  },
+  "report_delta": {
+    "product": {
+      "cli_sha256": "93a1cd226abdb281441f45a458a1ef7f47df1f4925c873493db62c32929ae502",
+      "version": "gewyvern 2.8.2"
+    },
+    "added_groups": {
+      "timing-half": {
+        "cases": {
+          "half-close": {
+            "outcome": "awaiting_final",
+            "pending_signal": "client_fin_only",
+            "transactions": [
+              ["GET", [], 204],
+              ["GET", [], null]
+            ]
+          }
+        },
+        "detached": true,
+        "elapsed_bounds_checked": true,
+        "exit": 3,
+        "incomplete": true,
+        "private_fields_absent": true,
+        "zero_counters": true
+      },
+      "timing-wait": {
+        "cases": {
+          "read-timeout": {
+            "outcome": "awaiting_final",
+            "pending_signal": "open_at_stop",
+            "transactions": [
+              ["GET", [], 204],
+              ["GET", [], null]
+            ]
+          }
+        },
+        "detached": true,
+        "elapsed_bounds_checked": true,
+        "exit": 3,
+        "incomplete": true,
+        "private_fields_absent": true,
+        "zero_counters": true
+      }
+    },
+    "added_cases": {
+      "timing-caddy": {
+        "timeout-status": {
+          "client_statuses": [408, 504, 413, 200],
+          "outcome": "framed",
+          "transactions": [
+            ["GET", [], 408],
+            ["GET", [], 504],
+            ["PUT", [], 413],
+            ["GET", [], 200]
+          ]
+        }
+      },
+      "timing-errors": {
+        "client-reset": {
+          "outcome": "awaiting_final",
+          "pending_signal": "client_reset",
+          "transactions": [
+            ["GET", [], 204],
+            ["GET", [], null]
+          ]
+        },
+        "server-reset": {
+          "outcome": "awaiting_final",
+          "pending_signal": "server_reset",
+          "transactions": [
+            ["GET", [], 204],
+            ["GET", [], null]
+          ]
+        }
+      },
+      "timing-wire": {
+        "read-retry": {
+          "outcome": "framed",
+          "transactions": [
+            ["GET", [], 204],
+            ["GET", [], 200]
+          ]
+        }
+      }
+    },
+    "timing_error_signals": {
+      "early-final": "early_error_headers",
+      "patch-early-final": "early_error_headers",
+      "pending": "server_fin"
+    },
+    "eof_pipeline_pending_signal": "server_fin"
+  }
+}

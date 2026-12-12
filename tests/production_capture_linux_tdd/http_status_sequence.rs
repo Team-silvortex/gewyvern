@@ -159,14 +159,16 @@ pub(super) fn compare_row(mode: &str, index: usize, client: &Value, row: &Value)
     }
     assert_eq!(row["outcome"], outcome, "{name}");
     assert_eq!(row["statuses"], json!(statuses), "{name}");
-    assert!(
-        row == &json!({
-            "socket_cookie":client["socket_cookie"], "local_port":client["local_port"],
-            "outcome":outcome, "statuses":statuses, "server_payload_segments":segments,
-        }),
-        "unexpected fields or port for {name}"
-    );
+    let mut expected = json!({
+        "socket_cookie":client["socket_cookie"], "local_port":client["local_port"],
+        "outcome":outcome, "statuses":statuses, "server_payload_segments":segments,
+    });
     let mut summary = json!({"outcome":outcome, "statuses":statuses});
+    if let Some(progress) = expected_progress(name) {
+        expected["body_progress"] = progress.clone();
+        summary["body_progress"] = progress;
+    }
+    assert!(row == &expected, "unexpected fields or port for {name}");
     if !sequences.is_empty() {
         summary["client_statuses"] = client["client_statuses"].clone();
         if mode == "caddy-chunked" {

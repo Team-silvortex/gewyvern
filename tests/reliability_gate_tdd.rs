@@ -277,23 +277,24 @@ fn fetches_complete_locked_inputs(job: &str, cargo: &str, gate: &str) -> bool {
     let Some((before_gate, _)) = job.split_once(gate) else {
         return false;
     };
-    let commands: Vec<_> = before_gate
+    let mut commands = before_gate
         .lines()
         .map(str::trim)
-        .map(|line| line.strip_prefix("run: ").unwrap_or(line))
-        .collect();
+        .map(|line| line.strip_prefix("run: ").unwrap_or(line));
     // Exact commands deliberately reject --target/--offline: host builds do not
     // fetch the cross-platform packages required by unfiltered offline metadata.
     [
         format!("{cargo} fetch --locked"),
         format!("{cargo} fetch --manifest-path tests/fixtures/leselang-product-hir-boundary/Cargo.toml --locked"),
+        format!("{cargo} run --locked --profile lean -p gewyvern-dev -- check leselang --fetch-only"),
     ]
-    .iter()
-    .all(|command| commands.contains(&command.as_str()))
+    // The pinned fetch resolves its checkout from both offline product graphs.
+    .into_iter()
+    .all(|required| commands.any(|command| command == required))
 }
 
 #[test]
-fn offline_metadata_jobs_fetch_both_lockfiles_before_tests() {
+fn offline_metadata_jobs_fetch_product_and_pinned_lockfiles_before_tests() {
     let workflow = include_str!("../.github/workflows/ci.yml");
     for (job, next, cargo, gate) in [
         (
@@ -318,7 +319,7 @@ fn offline_metadata_jobs_fetch_both_lockfiles_before_tests() {
             .0;
         assert!(
             fetches_complete_locked_inputs(body, cargo, gate),
-            "{job} must fetch the complete root and foreign-fixture lockfiles before offline metadata consumers"
+            "{job} must fetch product, fixture and pinned Leselang lockfiles before offline metadata consumers"
         );
     }
 }
@@ -328,9 +329,12 @@ fn offline_preparation_guard_rejects_missing_filtered_or_late_fetches() {
     let root_fetch = "cargo fetch --locked";
     let fixture_fetch = "cargo fetch --manifest-path tests/fixtures/leselang-product-hir-boundary/Cargo.toml --locked";
     let gate = "cargo test --workspace --all-features --locked";
-    let valid = format!("run: |\n  {root_fetch}\n  {fixture_fetch}\nrun: {gate}\n");
+    let pinned_fetch =
+        "cargo run --locked --profile lean -p gewyvern-dev -- check leselang --fetch-only";
+    let valid =
+        format!("run: |\n  {root_fetch}\n  {fixture_fetch}\n  {pinned_fetch}\nrun: {gate}\n");
     assert!(fetches_complete_locked_inputs(&valid, "cargo", gate));
-    for fetch in [root_fetch, fixture_fetch] {
+    for fetch in [root_fetch, fixture_fetch, pinned_fetch] {
         for replacement in [
             String::new(),
             format!("# {fetch}"),
@@ -346,6 +350,9 @@ fn offline_preparation_guard_rejects_missing_filtered_or_late_fetches() {
     }
     let late = format!("run: {gate}\n{valid}");
     assert!(!fetches_complete_locked_inputs(&late, "cargo", gate));
+    let premature =
+        format!("run: |\n  {root_fetch}\n  {pinned_fetch}\n  {fixture_fetch}\nrun: {gate}\n");
+    assert!(!fetches_complete_locked_inputs(&premature, "cargo", gate));
 }
 
 // A focused delimiter guard, not a replacement for parsing the complete YAML.

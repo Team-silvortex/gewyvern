@@ -7,9 +7,7 @@ pub(super) fn body() -> String {
 
 const TRAILER: &[u8] = b"X-End: private-trailer-631\r\n";
 
-// Caddy must flush the first chunk to the client before the upstream sends
-// the second. TCP write boundaries alone are not evidence of distinct chunks.
-pub(super) fn serve_stream(listener: TcpListener, dir: &Path) {
+pub(super) fn accept_request(listener: &TcpListener) -> (TcpStream, String) {
     listener.set_nonblocking(true).unwrap();
     let mut accepted = None;
     until(|| {
@@ -23,16 +21,28 @@ pub(super) fn serve_stream(listener: TcpListener, dir: &Path) {
     stream
         .set_write_timeout(Some(Duration::from_secs(4)))
         .unwrap();
-    let mut headers = Vec::new();
-    while !headers.ends_with(b"\r\n\r\n") {
-        assert!(headers.len() < 8192);
-        let mut byte = [0];
-        stream.read_exact(&mut byte).unwrap();
-        headers.push(byte[0]);
-    }
+    let headers = read_header(&mut stream);
+    (stream, headers)
+}
+
+pub(super) fn accept_post(listener: &TcpListener, partial: bool) -> TcpStream {
+    let (mut stream, headers) = accept_request(listener);
+    let length = if partial { 16384 } else { REQUEST_BODY.len() };
+    assert!(headers.starts_with("POST "));
+    assert!(
+        headers
+            .lines()
+            .any(|h| h.eq_ignore_ascii_case(&format!("content-length: {length}")))
+    );
     let mut posted = [0; REQUEST_BODY.len()];
     stream.read_exact(&mut posted).unwrap();
     assert!(posted == REQUEST_BODY.as_bytes());
+    stream
+}
+
+// Caddy must flush the first chunk to the client before the upstream sends
+// the second. TCP write boundaries alone are not evidence of distinct chunks.
+pub(super) fn serve_stream(mut stream: TcpStream, dir: &Path) {
     write!(stream, "HTTP/1.1 203 Non-Authoritative Information\r\nX-Lab: {RESPONSE_HEADER}\r\nTransfer-Encoding: chunked\r\nTrailer: X-End\r\nConnection: close\r\n\r\n").unwrap();
     let payload = body();
     let (first, second) = payload.split_at(payload.len() / 2);

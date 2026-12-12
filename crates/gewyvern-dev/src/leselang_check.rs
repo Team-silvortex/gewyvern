@@ -26,14 +26,17 @@ const FIXTURE: &str = "tests/fixtures/leselang-product-hir-boundary/Cargo.toml";
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Options {
     dry_run: bool,
+    fetch_only: bool,
 }
 
 impl Options {
     pub(crate) fn parse(arguments: impl Iterator<Item = String>) -> Result<Self, String> {
         let mut dry_run = false;
+        let mut fetch_only = false;
         for argument in arguments {
             match argument.as_str() {
-                "--dry-run" if !dry_run => dry_run = true,
+                "--dry-run" if !dry_run && !fetch_only => dry_run = true,
+                "--fetch-only" if !fetch_only && !dry_run => fetch_only = true,
                 _ => {
                     return Err(format!(
                         "unknown or repeated Leselang check option `{argument}`"
@@ -41,7 +44,10 @@ impl Options {
                 }
             }
         }
-        Ok(Self { dry_run })
+        Ok(Self {
+            dry_run,
+            fetch_only,
+        })
     }
 }
 
@@ -234,6 +240,22 @@ fn metadata(root: &Path, manifest: &Path) -> Result<Value, String> {
         .map_err(|error| format!("invalid Cargo metadata: {error}"))
 }
 
+fn pinned_fetches(root: &Path, checkout: &Path) -> [ProcessSpec; 2] {
+    ["Cargo.toml", "consumer/Cargo.toml"].map(|manifest| {
+        ProcessSpec::new(
+            "fetch-pinned-leselang",
+            cargo(),
+            [
+                OsString::from("fetch"),
+                "--locked".into(),
+                "--manifest-path".into(),
+                checkout.join(manifest).into_os_string(),
+            ],
+            root,
+        )
+    })
+}
+
 fn specs(root: &Path, checkout: &Path, target: &Path) -> Vec<ProcessSpec> {
     // The former product migration harness also compiled private core tests.
     // Execute their real owner, not another copied language implementation.
@@ -349,8 +371,19 @@ pub(crate) fn check(root: &Path, options: &Options) -> Result<(), String> {
     if canonical.starts_with(canonical_product) {
         return Err("native checkout resolves inside the product tree".into());
     }
+    // Product fetches do not cover the independent lockfiles in the Git checkout.
+    if options.fetch_only {
+        for stage in pinned_fetches(root, &checkout) {
+            run_one(stage, false)?;
+        }
+        // Fail in preparation, not in the first offline test using this cache.
+        metadata(root, &checkout.join("Cargo.toml"))?;
+    }
     let consumer = metadata(root, &checkout.join("consumer/Cargo.toml"))?;
     validate_consumer(&consumer, &checkout, &pin)?;
+    if options.fetch_only {
+        return Ok(());
+    }
     let target = absolute(&product, "target_directory")?;
     if target.starts_with(&checkout) {
         return Err("verification target must not write inside the native checkout".into());
@@ -412,7 +445,7 @@ mod tests {
 
     #[test]
     fn workflow_routes_without_changing_existing_check_options() {
-        for flags in [vec![], vec!["--dry-run"]] {
+        for flags in [vec![], vec!["--dry-run"], vec!["--fetch-only"]] {
             let mut args = vec!["check".into(), "leselang".into()];
             args.extend(flags.into_iter().map(String::from));
             assert!(matches!(
@@ -422,6 +455,9 @@ mod tests {
         }
         for flags in [
             vec!["--dry-run", "--dry-run"],
+            vec!["--fetch-only", "--fetch-only"],
+            vec!["--fetch-only", "--dry-run"],
+            vec!["--dry-run", "--fetch-only"],
             vec!["--output", "somewhere"],
             vec!["--restore"],
             vec!["--scope", "all"],
@@ -529,6 +565,24 @@ mod tests {
             json!({"id": "hidden-product", "name": "leserpent-vm", "source": "registry+test"}),
         );
         assert!(validate_consumer(&changed, &checkout(), &pin()).is_err());
+    }
+
+    #[test]
+    fn fetches_both_pinned_lockfiles_without_a_host_filter() {
+        let [workspace, consumer] = pinned_fetches(&product(), &checkout());
+        for (stage, relative) in [(workspace, "Cargo.toml"), (consumer, "consumer/Cargo.toml")] {
+            assert_eq!(stage.current_dir, product());
+            assert_eq!(stage.program, cargo());
+            assert_eq!(
+                stage.arguments,
+                [
+                    OsString::from("fetch"),
+                    "--locked".into(),
+                    "--manifest-path".into(),
+                    checkout().join(relative).into_os_string(),
+                ]
+            );
+        }
     }
 
     #[test]

@@ -1,6 +1,13 @@
 //! Real Caddy pipeline and a deterministic HTTP/1.1 peer for causal boundaries.
 use super::*;
 
+#[path = "http_status_phases.rs"]
+pub(super) mod phases;
+#[path = "http_status_reuse.rs"]
+pub(super) mod reuse;
+#[path = "http_status_upload.rs"]
+mod upload;
+
 const PIPELINE: &[(&str, u16)] = &[
     ("GET", 200),
     ("HEAD", 404),
@@ -22,12 +29,15 @@ const EXPECT: &str =
 const CONTINUE: &str = "HTTP/1.1 100 Continue\r\n\r\n";
 const HINTS: &str = "HTTP/1.1 103 Early Hints\r\n\r\n";
 const NO_CONTENT: &str = "HTTP/1.1 204 No Content\r\n\r\n";
+const FIXED_CUT: &str = "HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nabcde";
+const CHUNK_CUT: &str = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n6\r\nde";
 
 fn caddy_methods(name: &str) -> &'static [(&'static str, u16)] {
     match name {
         "pipeline" => PIPELINE,
         "methods" => METHODS,
         "server-options" => &[("OPTIONS", 200), ("GET", 404)],
+        "timeout-status" => &[("GET", 408), ("GET", 504), ("PUT", 413), ("GET", 200)],
         _ => unreachable!(),
     }
 }
@@ -42,11 +52,21 @@ struct Case {
 }
 
 impl Case {
+    fn pause_after(&self) -> Option<usize> {
+        match self.name {
+            "read-retry" => Some(NO_CONTENT.len()),
+            "header-retry" => Some(1),
+            "body-retry" => Some(NO_CONTENT.len() + CHUNK_CUT.len()),
+            _ => None,
+        }
+    }
+
     fn upload_headers(&self) -> Option<String> {
         match self.name {
             "continue" | "early-final" => Some(EXPECT.into()),
             "put-continue" => Some(EXPECT.replacen("POST", "PUT", 1)),
             "patch-early-final" => Some(EXPECT.replacen("POST", "PATCH", 1)),
+            "upload-resume" => Some(upload::chunk_prefix()),
             _ => None,
         }
     }
@@ -75,8 +95,60 @@ fn cases(mode: &str) -> Vec<Case> {
             json!([]),
         )
     };
+    let pending = |name| {
+        case(
+            name,
+            GET.repeat(2),
+            NO_CONTENT.into(),
+            "awaiting_final",
+            json!([["GET", [], 204], ["GET", [], null]]),
+        )
+    };
+    let interrupted = |name, wire: &str| {
+        case(
+            name,
+            GET.repeat(2),
+            format!("{NO_CONTENT}{wire}"),
+            "partial_response",
+            json!([["GET", [], 204], ["GET", [], null]]),
+        )
+    };
     match mode {
-        "timing-caddy" => ["pipeline", "methods", "server-options"]
+        _ if mode.starts_with("timing-reuse-") => vec![reuse::case(mode)],
+        "timing-upload" | "timing-upload-half" | "timing-upload-wait" | "timing-upload-caddy" => {
+            upload::cases(mode)
+        }
+        "timing-caddy-cut" => vec![case(
+            "proxy-cut",
+            format!(
+                "POST /{PATH_MARKER}/203 HTTP/1.1\r\nHost: localhost\r\nX-Lab: {REQUEST_HEADER}\r\nContent-Length: {}\r\n\r\n{REQUEST_BODY}",
+                REQUEST_BODY.len()
+            ),
+            String::new(),
+            "partial_response",
+            json!([["POST", [], null]]),
+        )],
+        "timing-body" => vec![
+            interrupted("fixed-fin", FIXED_CUT),
+            interrupted("fixed-server-reset", FIXED_CUT),
+            interrupted("fixed-client-reset", FIXED_CUT),
+            interrupted("chunk-fin", CHUNK_CUT),
+            interrupted("chunk-server-reset", CHUNK_CUT),
+            interrupted("chunk-client-reset", CHUNK_CUT),
+            interrupted("chunk-delimiter", &format!("{chunked}3\r\nabc\r")),
+            interrupted(
+                "chunk-extension",
+                &format!("{chunked}3\r\nabc\r\n9;ext=\"private-ext-725"),
+            ),
+            interrupted(
+                "chunk-trailers",
+                &format!("{chunked}3\r\nabc\r\n0\r\nX-End: private-trailer-631\r\n"),
+            ),
+        ],
+        "timing-body-wait" => vec![interrupted("chunk-wait", CHUNK_CUT)],
+        "timing-wait" => vec![pending("read-timeout")],
+        "timing-half" => vec![pending("half-close")],
+        "timing-caddy" => ["pipeline", "methods", "server-options", "timeout-status"]
             .into_iter()
             .map(|name| {
                 let expected = caddy_methods(name)
@@ -93,6 +165,34 @@ fn cases(mode: &str) -> Vec<Case> {
             })
             .collect(),
         "timing-wire" => vec![
+            case(
+                "header-retry",
+                GET.into(),
+                NO_CONTENT.into(),
+                "framed",
+                json!([["GET", [], 204]]),
+            ),
+            case(
+                "upload-resume",
+                format!("fghi\r\n0\r\n\r\n{GET}"),
+                format!("HTTP/1.1 201 Created\r\nContent-Length: 0\r\n\r\n{NO_CONTENT}"),
+                "framed",
+                json!([["PATCH", [100], 201], ["GET", [], 204]]),
+            ),
+            case(
+                "body-retry",
+                GET.repeat(3),
+                format!("{NO_CONTENT}{CHUNK_CUT}fghi\r\n0\r\n\r\n{NO_CONTENT}"),
+                "framed",
+                json!([["GET", [], 204], ["GET", [], 200], ["GET", [], 204]]),
+            ),
+            case(
+                "read-retry",
+                GET.repeat(2),
+                format!("{NO_CONTENT}HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"),
+                "framed",
+                json!([["GET", [], 204], ["GET", [], 200]]),
+            ),
             case(
                 "exactly-eight",
                 GET.repeat(8),
@@ -147,6 +247,8 @@ fn cases(mode: &str) -> Vec<Case> {
             ),
         ],
         "timing-errors" => vec![
+            pending("client-reset"),
+            pending("server-reset"),
             case(
                 "pending",
                 format!("{GET}{head}"),
@@ -243,7 +345,20 @@ fn receive(stream: &mut TcpStream, bytes: &str) {
     assert!(buf == bytes.as_bytes());
 }
 
-pub(super) fn peer(listener: TcpListener, mode: &str, dir: &Path) {
+pub(super) fn wait_for_read_timeout(stream: &mut TcpStream) {
+    stream
+        .set_read_timeout(Some(Duration::from_millis(80)))
+        .unwrap();
+    assert!(matches!(
+        stream.read(&mut [0]).unwrap_err().kind(),
+        std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock
+    ));
+    stream
+        .set_read_timeout(Some(Duration::from_secs(4)))
+        .unwrap();
+}
+
+pub(super) fn peer(listener: TcpListener, mode: &str, dir: &Path) -> Option<TcpStream> {
     listener.set_nonblocking(true).unwrap();
     for case in cases(mode) {
         let mut accepted = None;
@@ -282,8 +397,35 @@ pub(super) fn peer(listener: TcpListener, mode: &str, dir: &Path) {
             stream.write_all(&case.replies.as_bytes()[1..]).unwrap();
             continue;
         }
+        if let Some(cut) = case.pause_after() {
+            stream.write_all(&case.replies.as_bytes()[..cut]).unwrap();
+            until(|| dir.join(case.name).is_file());
+            stream.write_all(&case.replies.as_bytes()[cut..]).unwrap();
+            continue;
+        }
         stream.write_all(case.replies.as_bytes()).unwrap();
+        match case.name {
+            "read-timeout" | "chunk-wait" | "upload-wait" => return Some(stream),
+            "half-close" | "upload-half" => {
+                assert_eq!(stream.read(&mut [0]).unwrap(), 0);
+                return Some(stream);
+            }
+            name if name.ends_with("server-reset") => {
+                until(|| dir.join(name).is_file());
+                socket2::SockRef::from(&stream)
+                    .set_linger(Some(Duration::ZERO))
+                    .unwrap();
+            }
+            name if name.ends_with("client-reset") => {
+                assert_eq!(
+                    stream.read(&mut [0]).unwrap_err().kind(),
+                    std::io::ErrorKind::ConnectionReset
+                );
+            }
+            _ => {}
+        }
     }
+    None
 }
 
 fn caddy_pipeline(
@@ -348,11 +490,18 @@ pub(super) fn client_records(
     for case in cases(mode) {
         let mut stream = connect(port);
         let start = Instant::now();
+        if mode.starts_with("timing-reuse-") {
+            return vec![reuse::client(&mut stream, &case, dir, record, start)];
+        }
         let mut bounds = Vec::new();
         let statuses = if mode == "timing-caddy" {
             let (codes, observed) = caddy_pipeline(&mut stream, dir, case.name, start);
             bounds = observed;
             codes
+        } else if mode == "timing-caddy-cut" {
+            stream.write_all(case.requests.as_bytes()).unwrap();
+            body::read_proxy_prefix(&mut stream, dir);
+            Vec::new()
         } else {
             let upload = case.upload_headers();
             if let Some(headers) = &upload {
@@ -363,25 +512,79 @@ pub(super) fn client_records(
                     receive(&mut stream, CONTINUE);
                 }
             }
+            let resumed = (case.name == "upload-resume").then(|| {
+                wait_for_read_timeout(&mut stream);
+                Instant::now()
+            });
             if case.split_method() {
                 stream.write_all(&case.requests.as_bytes()[..2]).unwrap();
                 until(|| dir.join(case.name).is_file());
+                if case.name == "split-patch" {
+                    wait_for_read_timeout(&mut stream);
+                }
                 stream.write_all(&case.requests.as_bytes()[2..]).unwrap();
             } else {
                 stream.write_all(case.requests.as_bytes()).unwrap();
             }
-            if case.name.ends_with("continue") {
+            if let Some(resumed) = resumed {
+                receive(&mut stream, &case.replies[..1]);
+                bounds.push(resumed.elapsed().as_nanos() as u64);
+            } else if case.name.ends_with("continue") {
                 receive(&mut stream, HINTS);
                 receive(&mut stream, &case.replies[..1]);
                 bounds.push(start.elapsed().as_nanos() as u64);
                 fs::write(dir.join(case.name), []).unwrap();
             }
-            let offset = usize::from(upload.is_some());
+            let offset = if let Some(cut) = case.pause_after() {
+                receive(&mut stream, &case.replies[..cut]);
+                if matches!(case.name, "body-retry" | "header-retry") {
+                    bounds.push(start.elapsed().as_nanos() as u64);
+                }
+                wait_for_read_timeout(&mut stream);
+                fs::write(dir.join(case.name), []).unwrap();
+                cut
+            } else {
+                usize::from(upload.is_some())
+            };
             receive(&mut stream, &case.replies[offset..]);
             Vec::new()
         };
-        assert_eq!(stream.read(&mut [0]).unwrap(), 0);
         let mut client = record(case.name, &stream, statuses);
+        match case.name {
+            "proxy-cut" => {
+                client["proxy_end"] = match stream.read(&mut [0]) {
+                    Ok(0) => json!("server_fin"),
+                    Err(e) if e.kind() == std::io::ErrorKind::ConnectionReset => {
+                        json!("server_reset")
+                    }
+                    _ => panic!("proxy did not terminate the truncated body"),
+                };
+            }
+            name if name.ends_with("client-reset") => socket2::SockRef::from(&stream)
+                .set_linger(Some(Duration::ZERO))
+                .unwrap(),
+            name if name.ends_with("server-reset") => {
+                fs::write(dir.join(name), []).unwrap();
+                assert_eq!(
+                    stream.read(&mut [0]).unwrap_err().kind(),
+                    std::io::ErrorKind::ConnectionReset
+                );
+            }
+            "upload-proxy" => {
+                wait_for_read_timeout(&mut stream);
+                fs::write(dir.join("stop-before-fin"), []).unwrap();
+                until(|| dir.join("detached").is_file());
+            }
+            "half-close" | "read-timeout" | "chunk-wait" | "upload-half" | "upload-wait" => {
+                if matches!(case.name, "half-close" | "upload-half") {
+                    stream.shutdown(std::net::Shutdown::Write).unwrap();
+                }
+                wait_for_read_timeout(&mut stream);
+                fs::write(dir.join("stop-before-fin"), []).unwrap();
+                assert_eq!(stream.read(&mut [0]).unwrap(), 0);
+            }
+            _ => assert_eq!(stream.read(&mut [0]).unwrap(), 0),
+        }
         client["elapsed_ns"] = json!(start.elapsed().as_nanos() as u64);
         client["first_byte_bounds_ns"] = json!(bounds);
         records.push(client);
@@ -397,7 +600,10 @@ pub(super) fn compare(
     report: &Value,
     clients: &[Value],
 ) -> Value {
-    let incomplete = mode == "timing-errors";
+    let incomplete = !matches!(
+        mode,
+        "timing-caddy" | "timing-wire" | "timing-reuse-idle" | "timing-reuse-recovered"
+    );
     let rows = report["connections"].as_array().unwrap();
     assert_eq!(clients.len(), cases(mode).len());
     assert_eq!(rows.len(), clients.len());
@@ -410,10 +616,34 @@ pub(super) fn compare(
             .unwrap();
         assert_eq!(row["outcome"], case.outcome, "{}", case.name);
         let tx = row["transactions"].as_array().unwrap();
-        assert!(
-            row == &json!({"socket_cookie":client["socket_cookie"],"local_port":client["local_port"],
-            "outcome":case.outcome,"transactions":tx})
-        );
+        let mut expected = json!({"socket_cookie":client["socket_cookie"],"local_port":client["local_port"],
+            "outcome":case.outcome,"transactions":tx});
+        let signal = match case.name {
+            "proxy-cut" => Some(client["proxy_end"].as_str().unwrap()),
+            "read-timeout" | "chunk-wait" | "upload-wait" | "upload-proxy" => Some("open_at_stop"),
+            "reuse-wait" | "reuse-response" | "reuse-upload" => Some("open_at_stop"),
+            "half-close" | "upload-half" => Some("client_fin_only"),
+            "pending" => Some("server_fin"),
+            name if name.ends_with("client-reset") => Some("client_reset"),
+            name if name.ends_with("server-reset") => Some("server_reset"),
+            _ if case.outcome == "partial_response" => Some("server_fin"),
+            "early-final" | "patch-early-final" | "upload-reject" => Some("early_error_headers"),
+            _ if mode == "timing-upload" => Some("server_fin"),
+            _ => None,
+        };
+        if let Some(signal) = signal {
+            expected["pending_signal"] = json!(signal);
+        }
+        if let Some(progress) = expected_progress(case.name) {
+            expected["body_progress"] = progress;
+        }
+        if let Some(progress) = upload::expected(case.name) {
+            expected["upload_progress"] = progress;
+        }
+        if let Some(state) = reuse::check_open(case.name, row, client) {
+            expected["open_state"] = state;
+        }
+        assert_eq!(row, &expected, "{}", case.name);
         let mut actual = Vec::new();
         for (i, t) in tx.iter().enumerate() {
             let elapsed = &t["final_ttfb_ns"];
@@ -422,7 +652,16 @@ pub(super) fn compare(
             } else {
                 let ns = elapsed.as_u64().unwrap();
                 assert!(ns <= client["elapsed_ns"].as_u64().unwrap());
-                if mode == "timing-caddy" || (i == 0 && case.name.ends_with("continue")) {
+                if case.name == "read-retry" && i == 1 {
+                    assert!(ns >= 80_000_000);
+                }
+                if (case.name == "body-retry" && i == 1) || case.name == "header-retry" {
+                    // The pause was after the first response byte, not before.
+                    assert!(ns <= client["first_byte_bounds_ns"][0].as_u64().unwrap());
+                }
+                if mode == "timing-caddy"
+                    || (i == 0 && (case.name.ends_with("continue") || case.name == "upload-resume"))
+                {
                     assert!(ns <= client["first_byte_bounds_ns"][i].as_u64().unwrap());
                 }
                 if case.name.ends_with("continue") && i == 0 {
@@ -432,14 +671,25 @@ pub(super) fn compare(
                     );
                 }
             }
-            assert!(
-                t == &json!({"method":t["method"],"status":t["status"],
-                "interim_statuses":t["interim_statuses"],"final_ttfb_ns":elapsed})
-            );
+            phases::check(t, client, i, mode.starts_with("timing-reuse-"));
             actual.push(json!([t["method"], t["interim_statuses"], t["status"]]));
         }
         assert_eq!(Value::Array(actual), case.expected, "{}", case.name);
         results[case.name] = json!({"outcome":case.outcome,"transactions":case.expected});
+        if let Some(state) = row.get("open_state") {
+            results[case.name]["open_phases"] = state["phases"].clone();
+        }
+        if mode.starts_with("timing-reuse-") {
+            results[case.name]["client_statuses"] = client["client_statuses"].clone();
+        }
+        for field in ["body_progress", "upload_progress"] {
+            if let Some(progress) = row.get(field) {
+                results[case.name][field] = progress.clone();
+            }
+        }
+        if let Some(signal) = signal {
+            results[case.name]["pending_signal"] = json!(signal);
+        }
         if mode == "timing-caddy" {
             assert_eq!(
                 client["client_statuses"],
@@ -474,8 +724,39 @@ fn production_http_timing() {
     let scope = isolate();
     let product = CaptureProduct::workspace();
     let mut groups = json!({});
-    for mode in ["timing-caddy", "timing-wire", "timing-errors"] {
+    for mode in [
+        "timing-caddy",
+        "timing-wire",
+        "timing-errors",
+        "timing-wait",
+        "timing-half",
+        "timing-body",
+        "timing-body-wait",
+        "timing-caddy-cut",
+        "timing-upload",
+        "timing-upload-half",
+        "timing-upload-wait",
+        "timing-upload-caddy",
+        "timing-reuse-idle",
+        "timing-reuse-wait",
+        "timing-reuse-upload",
+        "timing-reuse-response",
+        "timing-reuse-recovered",
+    ] {
         groups[mode] = run_case(&product, &scope, &out.join(mode), mode, Observation::Timing);
+    }
+    // Measured durations vary; keep them outside the normalized regression summary.
+    for (mode, file) in [
+        ("timing-aggregate", "aggregate.json"),
+        ("timing-groups", "groups.json"),
+        ("timing-attribution", "attribution.json"),
+    ] {
+        let aggregate = run_case(&product, &scope, &out.join(mode), mode, Observation::Timing);
+        fs::write(
+            out.join(file),
+            serde_json::to_vec_pretty(&aggregate).unwrap(),
+        )
+        .unwrap();
     }
     let summary = json!({"schema_version":1,"arch":std::env::consts::ARCH,
         "kernel":fs::read_to_string("/proc/sys/kernel/osrelease").unwrap().trim(),

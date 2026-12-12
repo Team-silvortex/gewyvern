@@ -82,6 +82,10 @@ cargo dev version check
 Check the pinned independent Leselang dependency and product boundary:
 
 ```bash
+# On a cold cache: prepare product and pinned upstream lockfiles before offline checks.
+cargo fetch --locked
+cargo fetch --locked --manifest-path tests/fixtures/leselang-product-hir-boundary/Cargo.toml
+cargo dev check leselang --fetch-only
 cargo dev check leselang
 cargo dev check leselang --dry-run
 ```
@@ -92,8 +96,11 @@ consumer's tests/lints and native examples plus the product-HIR boundary fixture
 It uses the existing Cargo target directory with the `lean` profile. No sibling
 checkout, source export, temporary build cache or rewritten manifest is needed.
 `--dry-run` still checks metadata but does not compile or run tests/examples.
-Fetch the locked main and boundary-fixture dependencies first on a new machine;
-missing cached dependencies fail explicitly rather than falling back to snapshots.
+On a cold cache the first two fetches let Cargo locate the pinned checkout
+offline. They do not cover the independent lockfiles in that checkout.
+`--fetch-only` fetches the upstream workspace and consumer with `--locked`,
+then checks that both resolve offline before the test jobs start. No test
+falls back to a local snapshot or an online metadata request.
 Native workspace development and its full test/lint matrix belong upstream.
 
 The five independent crates are `leselang-syntax`, `leselang-runtime-core`,
@@ -136,7 +143,7 @@ Before cutting a release, use `cargo dev version check` to verify that Cargo,
 product version. Preview a deliberate version change before applying it:
 
 ```bash
-cargo dev version set 2.8.2 --dry-run
+cargo dev version set 2.8.3 --dry-run
 ```
 
 Removing `--dry-run` applies the update transactionally. CI also compares a
@@ -196,10 +203,12 @@ For disk-constrained, focused validation, use the opt-in `lean` profile:
 cargo test --locked --offline --profile lean -p leselang-hir --test catalog_source
 ```
 
-It omits debug information and incremental compiler state while retaining debug
-assertions and overflow checks. Outputs live in `target/lean/`; default
-development/test and release profiles are unchanged. Choose one profile for an
-iteration loop rather than repeatedly building the same targets in both modes.
+It omits debug information and incremental compiler state and strips linked
+symbols while retaining debug assertions and overflow checks. Use the default
+test profile for symbolized backtraces and profiling. Outputs live in
+`target/lean/`; default development/test and release profiles are unchanged.
+Choose one profile for an iteration loop rather than repeatedly building the
+same targets in both modes.
 
 The workflow reuses a fresh .NET assets graph with `--no-restore`, performs a
 locked restore when project or lock inputs changed or an expanded NuGet package
@@ -228,6 +237,16 @@ cargo test --test protocol_runtime_ir_tdd syslog_protocol_runtime_ir_tdd::
 Do not place another `*_protocol_runtime_ir_tdd.rs` file directly under
 `tests/`: Cargo would treat it as another crate and repeat code generation,
 fixture compilation, and linking.
+
+Protocol behavior tests use the same pattern: register modules from
+`tests/protocol_behavior_cases/` in `tests/protocol_runtime_tdd.rs`. The
+shared target replaces the nine standalone `<family>_protocol_runtime_tdd`
+targets. Historical evidence still names the files used for each original
+run. To rerun one family, use its module name instead:
+
+```bash
+cargo test --profile lean --locked -p gewyvern --test protocol_runtime_tdd mqtt::
+```
 
 Protocol registry coverage follows the same layout. Its 52 protocol/gap
 modules live under `tests/protocol_registry_cases/` and are registered in the
@@ -458,7 +477,8 @@ a large build directory is not a reason to delete tested source modules.
 | Location | Retention |
 | --- | --- |
 | `target/debug/`, `target/lean/` | Rebuildable profiles; preview and trim only when local builds/tests are idle |
-| `target/release/`, `target/dev-workflow/`, `artifacts/` | Retain current packaging/release outputs until replacement is verified |
+| `target/release/` top-level files, `target/dev-workflow/*/publish/`, `artifacts/` | Retain current packaging/release outputs until replacement is verified |
+| Release compiler caches and managed `dotnet-artifacts/{bin,obj}` | Rebuildable; only included with explicit `--include-intermediates` |
 | `target/package/`, `target/validation/`, `docs/fixtures/` | Inspect separately; package checkpoints and verification evidence are not ordinary compiler caches |
 | exported source directories and `export-manifest.json` | Retain when referenced by a proof; inspect temporary paths as carefully as repository-local paths |
 | app-local `bin/`, `obj/`, `node_modules/`, Python caches | Rebuildable only when ignored, untracked and unused; do not follow symlinks |
@@ -493,6 +513,21 @@ It explicitly selects this checkout's `target/`, regardless of
 applications are retained. Separately inspect release bundles under
 `artifacts/` before removing them. Do not follow output symlinks into another
 workspace or remove a caller-supplied shared Cargo target cache implicitly.
+
+For a deeper reset, close applications using build outputs and stop all
+builds. Use the same flags for the preview and the actual trim:
+
+```bash
+bash scripts/perf/trim_workspace_disk.sh --dry-run --include-intermediates
+bash scripts/perf/trim_workspace_disk.sh --apply --include-intermediates
+```
+
+This also resets `target/release/{.fingerprint,build,deps,incremental}` as
+a set and `target/dev-workflow/{desktop,control}/dotnet-artifacts/{bin,obj}`.
+It does not clean the whole release profile, examples, or published bundles.
+The next release build will recompile dependencies; the next managed build
+needs a restore. Do not use this option if you need to link against existing
+intermediates or rebuild offline without the necessary dependency cache.
 
 An unpacked Cargo package can contain its own nested `target/` cache. Inspect
 that directory separately while builds are idle; it is not part of the source

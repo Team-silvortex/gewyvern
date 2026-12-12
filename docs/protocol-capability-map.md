@@ -34,15 +34,43 @@ responses and the 32-status limit. The new [SNMP counters](live-snmp.md)
 separate error responses from exception bindings. Both have workspace
 evidence, not CI #108 package coverage.
 The [chunked response comparison](live-http-status.md#chunked-responses)
-uses workspace changes after 2.8.2. It checks real Caddy data chunks,
+uses workspace builds of the 2.8.3 changes. It checks real Caddy data chunks,
 trailers and the next response on the same connection, without adding a
 new command or protocol family.
 The [HTTP/1.1 request timing comparison](live-http-status.md#request-timing)
 adds opt-in bidirectional evidence on the same route: pipelined requests,
 interim responses and client-observed time to the final response. The
+[phase comparison](live-http-status.md#phase-durations) separates reuse
+idle time, request headers and upload, final TTFB, response headers and
+body completion. An overlapping request has no idle interval. The
+[slow request summary](live-http-status.md#slow-request-summary) ranks
+completed exchanges by phase and total (P50/P95/P99) and locates the
+slowest by socket and request index. Idle gaps are ranked separately.
+[Method and status groups](live-http-status.md#method-and-status-groups)
+rank the same metrics by method, exact final status and status class,
+both independently and in combination.
+[Phase attribution](live-http-status.md#phase-attribution) compares the
+slowest request with the group's P95 tail. It distinguishes recorded
+phase durations from an inferred majority share, not a root cause.
+[Request segment repeats](live-http-status.md#request-segment-repeats)
+are counted separately when the client TCP state confirms the exact
+outstanding request-ending range. The
 [method comparison](live-http-status.md#additional-http-methods) extends
 GET, HEAD and POST to PUT, PATCH, DELETE and OPTIONS (path or `*`).
-An early reply is not attributed to an unfinished upload.
+The [interrupted-upload comparison](live-http-status.md#interrupted-uploads)
+keeps request body counts and acknowledged interim replies separate from
+completed requests. An early final reply does not start or stop a timer.
+The [pending-request comparison](live-http-status.md#pending-requests)
+distinguishes observed reset direction, FIN, open waits and early error
+headers from completed HTTP 408/504 replies. A socket read timeout or
+the reason a client disconnected cannot be inferred from the wire.
+The [keep-alive comparison](live-http-status.md#keep-alive-reuse)
+distinguishes normal idle reuse from waiting for a reply, an unfinished
+upload or a partial response. Quiet time is measured across the connection,
+not charged to a particular request.
+The [interrupted-body comparison](live-http-status.md#interrupted-response-bodies)
+checks payload counts and framing stages in both detailed modes. A
+shortfall in a chunk is not a shortfall for the entire response.
 The [close-delimited comparison](live-http-status.md#close-delimited-responses)
 checks both modes with identical response bytes: a server FIN confirms
 the last status, while a reset or a client-only FIN does not.
@@ -62,3 +90,11 @@ When evidence changes, update the map and the relevant observer guide; update
 the [status tensor](../project/status/catalog.json) only when its own gate changes.
 The offline inventory test checks the map against the actual package registry,
 the scoped TCP command inventory and the checked-in evidence files.
+
+Run `cargo test --locked --profile lean -p gewyvern --test project_status_inventory_tdd protocol_capability_map`
+from a source checkout. The HTTP checks in
+[`tests/project_status_inventory/http/`](../tests/project_status_inventory/http/)
+load fixtures at test time, not into the executable. Keep framing, transfer
+progress and latency diagnostics separate. For an additive change, store the
+delta once and replay it against the sequence, timing and EOF reports in
+order. Verify the original summary hashes at every step, not only the last one.

@@ -70,7 +70,7 @@ It does not observe requests or pair them with responses. In particular,
 | A TCP gap, overlap or concurrent update | `sequence_discontinuity` or `conflicting`; no statuses are trusted for that socket. |
 
 The parser requires CRLF and records a status only after the complete frame.
-It skips a decimal Content-Length or, in the workspace after 2.8.2, a single
+It skips a decimal Content-Length or, since 2.8.3, a single
 case-insensitive `Transfer-Encoding: chunked`. It reads hexadecimal sizes,
 checks token and quoted extensions, skips exactly the declared data bytes
 and waits for the zero chunk **and** the end of the trailers. Informational
@@ -128,7 +128,7 @@ sudo GEWY_HTTP_SEQUENCE_OUT="$base/run" "${TEST_EXE:?set TEST_EXE}" \
 
 ### Close-Delimited Responses
 
-In the workspace after 2.8.2, both sequence and timing modes can confirm
+Since 2.8.3, both sequence and timing modes can confirm
 the **last** response by an in-order server FIN. This applies only after
 complete headers, when a body is permitted and neither Content-Length nor
 Transfer-Encoding is present. A `Connection: close` header is neither
@@ -162,8 +162,8 @@ sudo GEWY_HTTP_EOF_OUT="$base/run" "${TEST_EXE:?set TEST_EXE}" \
 
 ## Request Timing
 
-To answer **which request got this status?**, use the workspace CLI after
-2.8.2 and select `--request-timing` **instead of** `--response-sequence`.
+To answer **which request got this status?**, use CLI version 2.8.3 or later
+and select `--request-timing` **instead of** `--response-sequence`.
 This is the only HTTP/1.1 mode that also observes client egress:
 
 ```sh
@@ -177,7 +177,7 @@ Wait for the ready line before connecting. Each socket in
 can look like this (illustrative timing):
 
 ```json
-{"method":"POST","interim_statuses":[100,103],"status":201,"final_ttfb_ns":62000000}
+{"method":"POST","interim_statuses":[100,103],"status":201,"reuse_idle_ns":null,"request_headers_ns":6120,"request_body_ns":5000000,"final_ttfb_ns":62000000,"response_headers_ns":8700,"response_body_ns":0}
 ```
 
 - Use uppercase GET, HEAD, POST, PUT, PATCH, DELETE or OPTIONS with a
@@ -199,7 +199,9 @@ can look like this (illustrative timing):
   only after the response frame completes. This interval includes pipeline
   waiting and observer scheduling, not just server processing. Coalesced
   bytes are timed as the parser reaches them, not by a hardware clock.
-- A pending request has null `status` and `final_ttfb_ns`. Check the connection
+- A fully sent request awaiting its response has null `status` and
+  `final_ttfb_ns`. An [unfinished upload](#interrupted-uploads) is not a
+  transaction yet. Check the connection
   outcome: `awaiting_final`, `awaiting_eof`, `reset_before_eof`,
   `partial_request`, `partial_response` and
   `unmatched_response` all make the run incomplete (exit 3). Earlier verified
@@ -218,8 +220,342 @@ final response for 60 ms after 100 and 103, then sent only its first byte
 until the client acknowledged receipt. The measured interval was bounded
 by that hold and the client's first-byte observation. A counterexample
 sent the first byte of a 413 before upload completion and the rest after:
-no final status or timing was assigned. The test also checks stream limits,
+no final status or response timing was assigned. The test also checks stream limits,
 truncation, an extra final response and recovery on a fresh socket.
+
+### Phase Durations
+
+Each `--request-timing` transaction contains client-side durations in
+nanoseconds, not absolute timestamps. Follow one exchange in this order:
+
+| Field | From | To |
+| --- | --- | --- |
+| `reuse_idle_ns` | End of the previous final response | First byte of this request |
+| `request_headers_ns` | First method byte | Blank line ending request headers |
+| `request_body_ns` | End of request headers | Complete request, including any chunk trailers |
+| `final_ttfb_ns` | Complete request | First byte of the final response, not a 100 or 103 |
+| `response_headers_ns` | First byte of the final response | Blank line ending its headers |
+| `response_body_ns` | End of final headers | End of the framed response or the required server FIN |
+
+Exclude `reuse_idle_ns` when adding up the duration of a request. It is
+`null` on the first request and when the next request starts before the
+prior response ends. A bodyless message takes zero body time. A chunked
+terminator or a delayed FIN can take time even with zero payload bytes.
+Waiting for 100 Continue after the request headers counts as upload time.
+An unfinished response has null status, TTFB and both response durations;
+the completed request's own durations remain available.
+
+In the [Linux phase comparison](fixtures/gewyvern_http_phases_linux_x86_64_20261212.json),
+one Caddy connection returned 200, 203 and 404. For the second request the
+client paused separately between exchanges, mid-upload, before the upstream
+responded and mid-response. One run measured 80.4, 89.0, 92.1 and 86.5 ms
+respectively, all inside independently measured client bounds. These are
+deliberate delays, not a performance benchmark. Reproduce them with the
+timing and close-delimited tests.
+
+### Slow Request Summary
+
+`--request-timing` also returns a top-level `timing_summary`. Start with
+`timing_summary.metrics.total_ns.slowest`. Match its `socket_cookie` string
+to an entry in `connections`, then read `transactions[transaction_index]`
+(zero-based) to see where that request spent its time. Each phase also has
+its own slowest request, which can be different. Ties use the lowest numeric
+cookie, then the earliest transaction index. No paths, headers or bodies
+are needed to locate a request.
+
+- `completed_requests` includes fully framed error responses. Completed
+  exchanges still count if capture later ends incomplete (exit 3). Check
+  `pending_requests` and `unfinished_uploads` separately: neither is a
+  zero-latency sample. The summary describes observed completions only.
+- `total_ns` adds the five non-idle durations **per request** before ranking.
+  Do not add phase percentiles. `reuse_idle_ns` has its own sample count:
+  first and overlapping requests have no idle interval.
+- Each metric reports `samples`, `p50_ns`, `p95_ns`, `p99_ns` and `slowest`.
+  Nearest rank selects item `ceil(samples * p / 100)` in ascending order
+  (one-based), including true zeroes. With no samples, all three percentiles
+  and the locator are null. For fewer than 100 samples P99 is the maximum.
+
+In [two Linux runs](fixtures/gewyvern_http_aggregate_linux_x86_64_20261212.json)
+through Caddy, each with 128 POSTs on 16 connections, the first run's total
+P50/P95/P99 were 5.68/33.69/60.80 ms. Both runs identified the same 503:
+the sixth request on the ninth connection. In the first run it took 131.16 ms
+including 124.65 ms waiting for the final response. A 220.11 ms reuse gap
+on another connection did not increase request latency.
+
+The timing test below deliberately pauses the client and upstream. It checks
+each observation and each percentile against independently measured client
+bounds, not exact clock equality. For response headers the client can only
+bound the interval from above: the entire header may arrive before the
+client runs. The fixture substitutes client socket ordinals for cookies.
+
+### Method and Status Groups
+
+Use the same `--request-timing` report. Select a group under
+`timing_summary`, then read its `completed_requests` and `metrics`:
+
+| Question | Group path |
+| --- | --- |
+| Are POSTs slower than GETs? | `by_method.POST` versus `by_method.GET` |
+| How slow are all server errors? | `by_status_class["5xx"]` |
+| Which request took longest among all 503s? | `by_status["503"]` |
+| Are POST failures slower than successful POSTs? | `by_method.POST.by_status_class["5xx"]` versus `by_method.POST.by_status_class["2xx"]` |
+| Which POST returned the slowest 503? | `by_method.POST.by_status["503"]` |
+
+For example, `timing_summary.by_method.POST.by_status["503"].metrics.total_ns`
+contains the sample count, percentiles and slowest locator. Compare
+`final_ttfb_ns` and `response_body_ns` in the same group's metrics to
+separate waiting for a reply from receiving its body. A locator's
+`transaction_index` always refers to the **original** connection, not a
+filtered list. Different phases may identify different requests.
+
+Only groups with completed final responses appear. An interim 100 or 103
+never creates a group. Counts across methods, codes and classes overlap;
+do not add them together. Each group ranks its own raw observations,
+including zero upload time on a bodyless GET. Pending and unfinished
+counts remain at the top level.
+
+[Two mixed Caddy runs](fixtures/gewyvern_http_groups_linux_x86_64_20261212.json)
+each used 64 sockets with eight interleaved requests per socket. In the
+first run, POST 5xx had a total P99 of 65.95 ms (128 samples), compared
+with 41.92 ms for POST 503 (100 samples). Both located the same 146.28 ms
+POST 503, but the 28 POST 500 responses changed the tail. These are
+controlled delays. The timing test verifies all seven metrics in all
+21 views against the client and saves the total latency comparisons in
+`groups.json` separately from the original `aggregate.json`.
+
+### Phase Attribution
+
+Read `phase_attribution` beside `metrics` in any group or at the top of
+`timing_summary`. For example, to investigate a slow POST 2xx use
+`timing_summary.by_method.POST.by_status_class["2xx"].phase_attribution`.
+
+**Observed time.** `observed.slowest` covers the exact request located by
+`metrics.total_ns.slowest`, with the same cookie/index tie break.
+`observed.p95_tail` covers every completed request whose **total** is at
+least the group's `metrics.total_ns.p95_ns`, including all ties. Each
+reports `samples`, `sum_total_ns` and `phase_sums` for the same five
+non-idle phases. These are sums over actual requests, not ratios of phase
+percentiles. The tail can be a single request or even the entire group.
+This is a relative ranking, not a latency objective or a timeout.
+
+**Inference.** `inference.slowest_phase` and `inference.p95_tail_phase`
+name a duration field only if it accounts for **more than half** the
+corresponding observed time. The tail is weighted by duration, not by
+number of requests. A field is null for a split, exactly half, or zero
+total time. The entire attribution is null if there are no completions
+or the sums cannot be represented.
+
+An upload interval (`request_body_ns`) can include waiting for 100 Continue.
+`final_ttfb_ns` is the wait between request completion and the first byte
+of the final response, not a measurement of server CPU time.
+`response_body_ns` includes framing and may include waiting for FIN.
+These observations alone cannot assign fault to the client, network,
+proxy or upstream service.
+
+**Incomplete captures.** Check the report's `incomplete` flag even when
+`pending_requests` is zero. A TCP sequence fault withholds the affected
+socket's transactions entirely. In timing mode a `sequence_discontinuity`
+row includes `sequence_context.client` (request direction) or
+`sequence_context.server` (response direction) for each affected side.
+It records the first rejected segment's signed `delta_from_expected`,
+`payload_octets`, `tcp_flags` and `previous_close_flags` (prior FIN/RST
+bits), not absolute sequence numbers or payload bytes. An overlap or gap
+at the observer does not by itself prove a retransmission or packet loss.
+
+**Linux evidence.** [Two final Caddy runs](fixtures/gewyvern_http_attribution_linux_x86_64_20261212.json)
+each exercised 128 requests on 16 connections. The client independently
+isolated the slowest member and the P95 tail using non-overlapping bounds
+at each cutoff. The first run measured:
+
+| Controlled case | Slowest total | Dominant phase on that request | Share of time in that phase across the two tail requests |
+| --- | ---: | --- | ---: |
+| POST 200, delayed upload | 130.81 ms | Request body, 130.10 ms | 99.3% |
+| GET 201, delayed first byte | 175.91 ms | Final TTFB, 175.52 ms | 99.8% |
+| GET 503, delayed body suffix | 231.81 ms | Response body, 226.42 ms | 96.8% |
+| POST 500, split delay | 272.98 ms | None | No majority |
+
+The timing test below checks all 17 populations and saves the overall
+and method/class comparisons in `attribution.json`. The fixture also
+records an earlier, separate mixed test with 512 client completions but
+504 counted requests. One socket was withheld (exit 3); that build did
+not yet record the direction or offset. Its cause is unknown. A later
+[continuity test](#request-segment-repeats) reproduced the same count
+with independent TCP evidence.
+
+### Request Segment Repeats
+
+In `--request-timing`, a connection can include a positive
+`repeated_request_segments` count. This is a count of repeated outbound
+TCP ranges, not HTTP retries. A new HTTP request consumes new sequence
+space and still gets its own transaction.
+
+Only an exact repeat of the immediately preceding client segment qualifies:
+ACK with optional PSH, same start and length, ending one request without
+crossing from an earlier request. The local TCP socket must still have
+that entire range outstanding and its send frontier must agree with the
+observer. GeWyvern keeps the first completion time, counts no extra body
+bytes and does not restart an idle timer. It compares sequence ranges, not
+payload contents. No copy or fingerprint of request data is retained.
+Partial overlaps, gaps, data after close, unsupported flags, unavailable
+sender state and repeated response payloads do not get this exception.
+
+The [Linux continuity comparison](fixtures/gewyvern_http_continuity_linux_x86_64_20261212.json)
+uses one isolated network namespace, fresh Caddy and CLI processes per
+round, and 64 connections with eight GET/POST exchanges each. Only the
+test uses tcpdump (54-byte loopback headers), TCP_INFO and, in separate
+controls, tc. The production command does not need those utilities.
+The client records socket cookies and ports for local correlation; the
+published evidence uses zero-based socket and transaction indexes.
+
+To repeat with the same Linux prerequisites as the timing test below:
+
+```sh
+base=$(mktemp -d /tmp/gw-continuity.XXXXXXXX)
+sudo GEWY_HTTP_CONTINUITY_OUT="$base/natural" GEWY_HTTP_ROUNDS=24 \
+  "${TEST_EXE:?set TEST_EXE}" --ignored --exact \
+  http_status::packages::continuity::production_http_continuity --nocapture
+```
+
+Use a fresh output directory for each control, adding
+`GEWY_HTTP_CONTROL=body` or `GEWY_HTTP_CONTROL=header` and setting
+`GEWY_HTTP_ROUNDS=2`. The control delays ACKs on one connection after
+the handshake. It fails if the expected repeat does not occur. Inspect
+`rounds.json` for all exits and `trace-summary.json` for the independent
+comparison. Keep the temporary packet headers private.
+
+### Keep-Alive Reuse
+
+With `--request-timing`, inspect `open_state.phases` at capture stop. For
+example, a connection that has finished two exchanges and has seen no
+HTTP payload for 100 ms can include:
+
+```json
+{"outcome":"framed","open_state":{"phases":["idle"],"quiet_ns":100000000}}
+```
+
+| Phase | What was observed | What to check next |
+| --- | --- | --- |
+| `idle` | All observed exchanges completed. Neither side sent FIN or RST. | Normal between requests. No pending signal; the socket alone does not cause exit 3. |
+| `awaiting_final` | At least one fully sent request still lacks a final response. | Check the first pending transaction and any interim replies. |
+| `upload` | Request headers complete; request body or chunk framing incomplete. | See [upload_progress](#interrupted-uploads). |
+| `response_body` | Response headers complete; fixed-length or chunked body incomplete. | See [body_progress](#interrupted-response-bodies). |
+| `request_headers`, `response_headers` | A start line or header section is incomplete. | Do not infer body length or completion. |
+| `awaiting_eof` | A close-delimited response still needs server FIN. | See [close-delimited responses](#close-delimited-responses). |
+
+The phases can overlap on a pipeline. A later upload can be in progress
+while an earlier response is arriving. Optional `quiet_ns` measures the
+time from the last accepted TCP payload **in either direction** to observer
+detach, not time spent in each phase. Pure ACKs do not reset it. It is
+omitted if the timestamp cannot be placed in the observation window.
+There is no built-in stall threshold: compare with the application's
+deadline. No observed FIN or RST does not guarantee future reuse.
+Closed, half-closed, unpaired and failed parses do not report `open_state`.
+
+The [Linux reuse comparison](fixtures/gewyvern_http_reuse_linux_x86_64_20261212.json)
+read a complete 200 through Caddy before reusing the same client socket.
+Stops after a second complete reply, a fully sent POST without a reply,
+8,192 of 16,384 upload bytes and 5 of 9 response bytes gave the four
+distinct phases above. A fifth control paused at all three unfinished
+stages, finished the 203, then read a 404 on the same connection. It was
+idle again. In both runs each quiet interval fell within independent
+client timing bounds. Run the timing comparison below to repeat.
+
+### Pending Requests
+
+For `--request-timing`, check the connection's optional `pending_signal`
+alongside its `outcome`. The signal is evidence about the connection,
+not a status for every request in the queue. Pending transactions keep
+null `status` and `final_ttfb_ns`. Completed transactions stay visible.
+
+| Outcome | Signal | What was observed |
+| --- | --- | --- |
+| `awaiting_final` | `open_at_stop` | No FIN or reset by the time capture stopped. |
+| `awaiting_final` | `client_fin_only` | Client closed its write side; a response was still possible. |
+| `awaiting_final` | `server_fin` | The server ended its stream before all requests got a final response. |
+| `awaiting_final` | `client_reset`, `server_reset`, `both_reset` | Reset flags observed in the indicated direction(s); not proof of cancellation intent. |
+| `unmatched_response` | `early_error_headers` | A 4xx/5xx response began with an ACK covering the request headers but not the entire upload, before observed upload completion. The error is not assigned to the request. |
+
+The [Linux comparison](fixtures/gewyvern_http_pending_linux_x86_64_20261212.json)
+used two requests per controlled socket. After a complete 204, the client
+hit an 80 ms read timeout. Keeping the socket open until capture stopped
+yielded `open_at_stop`. In a separate run the client read again **without
+resending** and received 200 on that socket, with a final TTFB of about
+89 ms. A read timeout is local to the caller; use application logs to
+confirm it. Neither a FIN nor a reset proves that a timer fired.
+
+Caddy was configured to return 408, 504, 413 after a complete PUT, then
+200. These are ordinary framed HTTP responses with timings, not simulations
+of a slow upstream. A separate peer started a 413 before upload completion
+and produced `early_error_headers` instead. Run the timing test below to
+repeat these cases.
+
+### Interrupted Response Bodies
+
+Both `--response-sequence` and `--request-timing` can add a connection-level
+`body_progress` object to an incomplete report. It describes the last
+unfinished response, not every queued request. `observed_bytes` counts
+payload seen at client ingress, **not** bytes read by the application.
+It excludes HTTP headers, chunk sizes, delimiters and trailers.
+
+| Framing | Phase | How to interpret the counts |
+| --- | --- | --- |
+| `content_length` | `data` | `remaining_bytes` is the shortfall against Content-Length. |
+| `chunked` | `data` | `observed_bytes` spans all chunks. `chunk_remaining_bytes` is only for the current chunk. The total is unknown. |
+| `chunked` | `chunk_size`, `chunk_delimiter`, `trailers` | Still waiting for framing. No remaining length is inferred. |
+| `close_delimited` | `awaiting_fin` | Bytes observed before reset or capture stop, with no confirmed server FIN. |
+
+In timing mode, `pending_signal` also reports the observed socket state for
+`partial_response`, `awaiting_eof` and `reset_before_eof`. For example, when
+the client resets during the second chunk, the row can include:
+
+```json
+{"outcome":"partial_response","pending_signal":"client_reset","body_progress":{"framing":"chunked","phase":"data","observed_bytes":5,"chunk_remaining_bytes":4}}
+```
+
+The [Linux comparison](fixtures/gewyvern_http_body_linux_x86_64_20261212.json)
+confirmed a 203 header and five of nine declared bytes through Caddy
+before the upstream closed. The client saw EOF. The CLI reported
+`server_fin` and four bytes missing, not a completed 203. Controlled
+peers delivered the same five data bytes before a client reset, a server
+reset or a server FIN. The prior 204 stayed visible. In another case the
+client timed out reading the second chunk, then read the rest and the
+following response without resending: the result was 204, 200, 204.
+The 80 ms pause did not shift the second response's first-byte time.
+Truncated headers, malformed framing and limit stops do not produce
+body counts. The default first-prefix mode is unchanged.
+
+To repeat, run the timing comparison below and the sequence and
+close-delimited tests above. Only timing observes both TCP directions.
+
+### Interrupted Uploads
+
+With `--request-timing`, look for `upload_progress` beside `transactions`.
+It describes a request with complete headers but an unfinished fixed-length
+or chunked body. For example, this client had sent three bytes in one chunk
+and two in the next when the server reset the connection:
+
+```json
+{"outcome":"partial_request","pending_signal":"server_reset","transactions":[{"method":"GET","interim_statuses":[],"status":204,"reuse_idle_ns":null,"request_headers_ns":4100,"request_body_ns":0,"final_ttfb_ns":120000,"response_headers_ns":7100,"response_body_ns":0}],"upload_progress":{"method":"PATCH","interim_statuses":[100,103],"framing":"chunked","phase":"data","observed_bytes":5,"chunk_remaining_bytes":4}}
+```
+
+The byte fields and phases follow the response table above, but count
+**client egress**, not bytes the server read. A partial header alone has
+no upload counts. Both progress objects can appear on one connection:
+an earlier response can still be arriving during a later upload.
+
+An interim reply acknowledging the headers belongs to the upload without
+starting a timer. An early 413 can produce `unmatched_response` with
+`early_error_headers`; neither the 413 nor a time is assigned to the upload.
+After the last request byte, the method and interim replies appear in
+`transactions` instead. Only then can final-response timing start.
+
+The [Linux comparison](fixtures/gewyvern_http_upload_linux_x86_64_20261212.json)
+sent 8,192 of 16,384 declared bytes through a Caddy reverse proxy. The
+upstream verified the header and body prefix. Capture stopped with
+`open_at_stop` and no transaction. A controlled peer also tested both reset
+directions, half-close and incomplete chunk framing. After a separate
+80 ms read timeout the client finished the PATCH and sent a GET on the same
+socket. The CLI reported 201 then 204, excluding the pause from PATCH TTFB.
 
 ### Additional HTTP Methods
 

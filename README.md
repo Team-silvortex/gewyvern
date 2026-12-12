@@ -175,7 +175,7 @@ is [project/product/open-source-core.json](project/product/open-source-core.json
 `gewyvern` is no longer just a convergence story. The current line is:
 
 - historical validation baseline: `v0.10.0`
-- current release line: `v2.8.x`, with `v2.8.2` as the current shared release
+- current release line: `v2.8.x`, with `v2.8.3` as the current shared release
 - completed seal: the ten-slot `v1.20.0` through `v1.20.9` stabilization window
 - current focus: make Linux capture loss and shutdown visible and preserve
   committed history across interruptions. See the [field results](docs/field-findings.md)

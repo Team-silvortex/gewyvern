@@ -87,7 +87,7 @@ pub fn observe_smtp(
     let extra = tcp_observer::ClientEgress {
         program: c"smtp_out",
         rows: c"client_flows",
-        render_pair: pair,
+        render_pair: |k, s, c, _| pair(k, s, c),
     };
     // SAFETY: Both maps use socket cookie keys and integer-only smtp_flow values.
     unsafe {

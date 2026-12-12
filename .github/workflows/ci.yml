@@ -35,6 +35,7 @@ jobs:
         run: |
           cargo +1.98.0 fetch --locked
           cargo +1.98.0 fetch --manifest-path tests/fixtures/leselang-product-hir-boundary/Cargo.toml --locked
+          cargo +1.98.0 run --locked --profile lean -p gewyvern-dev -- check leselang --fetch-only
 
       - name: Verify immutable source identity and recorded acceptance inventory
         run: cargo +1.98.0 test -p gewyvern --locked --offline --test leselang_repository_tdd --test leselang_source_ownership_tdd --test project_status_inventory_tdd
@@ -402,6 +403,7 @@ jobs:
         run: |
           cargo fetch --locked
           cargo fetch --manifest-path tests/fixtures/leselang-product-hir-boundary/Cargo.toml --locked
+          cargo run --locked --profile lean -p gewyvern-dev -- check leselang --fetch-only
 
       - name: Install RustSec audit tool
         run: cargo install cargo-audit --locked --version 0.22.2

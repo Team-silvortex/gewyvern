@@ -136,7 +136,7 @@ background cleanup.
 | `v2.5.x` | Shared release alignment with command-adapter separation and preserved native transaction authority | historical snapshot | [docs/history/v2.5.x.md](v2.5.x.md) |
 | `v2.6.x` | Formal CLI and installed UDP capture, network fault and service recovery evidence | historical snapshot | [docs/history/v2.6.x.md](v2.6.x.md) |
 | `v2.7.x` | Linux capture shutdown, write failures and index-bound archive recovery | historical snapshot | [docs/history/v2.7.x.md](v2.7.x.md) |
-| `v2.8.x` | Protocol capability mapping, DHCPv6 Reply attribution, HTTP/1.1 sequences and SNMP read outcomes | active line | [docs/history/v2.8.x.md](v2.8.x.md) |
+| `v2.8.x` | Protocol capability mapping, DHCPv6 Reply attribution, HTTP/1.1 sequences and request timing, SNMP read outcomes | active line | [docs/history/v2.8.x.md](v2.8.x.md) |
 | `v1.0.0 release` | Formal stable-release note for the first sealed mainline ship | release note | [docs/history/v1.0.0-release-notes.md](v1.0.0-release-notes.md) |
 | `v0.15.x -> v1.0.0` | Forward roadmap through `v0.20.x` with `v1.0.0` as the intended direct successor | completed roadmap | [docs/history/v0.15-to-v1-roadmap.md](v0.15-to-v1-roadmap.md) |
 

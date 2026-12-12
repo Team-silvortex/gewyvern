@@ -1,0 +1,461 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-12",
+  "source_base_commit": "36f9ff837a089a748d5c8dd40209197530d3fcd5",
+  "scope": "Workspace CLI, not package binaries. Linux 7.0.0-48-generic x86_64 isolated IPv4 loopback; Caddy 2.6.2 reverse proxy; tcpdump 4.99.6, libpcap 1.10.6.",
+  "harness": {
+    "profile": "lean",
+    "rust": "1.98.0",
+    "sha256": "5f7834429e160f4c36efaad1795a357eef94d44f70a6e1664ef60d5f3338d74f",
+    "workspace_changes_from_base_sha256": {
+      "ebpf/production/http_responses.bpf.c": "e1013851c2795de97ef98e3ae28f3d398a9f8d78d026c34af2a922f76fc959e9",
+      "src/live_capture/linux/http_responses.rs": "6c31754237ff7a450f2041864d73c71226a92a6923138bc0f951b3c3f0472886",
+      "src/live_capture/linux/http_responses/timing.rs": "1b8664fff3a4f8d4b27befd6581831637231d08b065f0aeb81f1ffae98978a72",
+      "src/main/http_status_cli.rs": "0f9be774daaf30cce4eabd88ec0ab7714e9e3a25ae9d54153150f92b6b7763d1",
+      "ebpf/production/scoped_stream.inc.c": "d2fe7c8c64ea52e19e2290d4296a0da1f3eda0ffb025919580d93e2a5ac84e34",
+      "src/live_capture/linux/tcp_observer.rs": "aa1632f9a53d3892c722285c0a34527c0c08907ebf0a4a08baf7a4e421eebcbf",
+      "src/live_capture/linux/dns_tcp.rs": "f26751efda4139d7b5679cddcca313bdce4bcf6366293e4abab6c7c6c47ffdab",
+      "src/live_capture/linux/smtp.rs": "753f16ec457d7f20ea51b95af2558dc0aed08d28632bd143b32731ea913c6153",
+      "src/live_capture/linux/redis_resp/timing.rs": "b986437df86fbc5a1c2e73286f6f9a7d32a87aaa64abb73aa2b966c80f353324",
+      "src/live_capture/linux/http2.rs": "b0c73c1b191eb304c834696d75608bce41a57277631f2fd06769a93072332850",
+      "tests/production_capture_linux_tdd/http_status_timing.rs": "d2170ee59ddf01117f3bd64d32018634a8efe70bd966abe074958be35e8e39ee",
+      "tests/production_capture_linux_tdd/http_status_packages.rs": "701f56acd709932bda046a2cbab9becd4c1079fc47ef162d3b0f60d3a0b71e3e",
+      "tests/production_capture_linux_tdd/http_status_sequence.rs": "9b7392d8524bdca1185881431e35d6ffd92b5cf19fc7926ca32f0323cddd1c18",
+      "tests/production_capture_linux_tdd/http_status_eof.rs": "9fdd08a0a2e1a8a2b870dc399cfa076a81c28e0371f2529c4ed49721bd515b64",
+      "tests/production_capture_linux_tdd/http_status_chunked.rs": "76e58a790e97dd2b6fd538f950b993a7b5ee270d4f716073c4379f9ceda380ba",
+      "tests/production_capture_linux_tdd/http_status_body.rs": "99dfc51d9533e9c6df01458e732617ef2a319d793ab1e7bd4bbf399f8ec29467",
+      "tests/production_capture_linux_tdd/http_status_upload.rs": "e80f7e54ad9bd3eb1c255b70ec094a73f226ef6444c0eef55514e0f53bf1350d",
+      "tests/production_capture_linux_tdd/http_status_reuse.rs": "a1bc03b4a72931a48aa9ad23f9ed8a565260136099fd4d18547808041a88b2df",
+      "tests/production_capture_linux_tdd/http_status_phases.rs": "22500af6f104c9f3d21c38db214ebe7a2c70f762bf832ec44d5031e0b22b07dc",
+      "ebpf/production/http_timing.bpf.c": "d4655ec0f1111c7e17dc616fd1f695cd98e01acb5316a96963bdbeca77211207",
+      "src/main/http_timing_summary.rs": "730f4681ece64da1c7ea1b18c2b55f9e226b0a276d413a8202d46ae6b01e13c1",
+      "tests/production_capture_linux_tdd/http_status_aggregate.rs": "ea39e84b8fb76c28ec909f6addd69ce8205e3477f02231e9addd4b862eb00c92",
+      "tests/production_capture_linux_tdd/http_status_attribution.rs": "662ca31563878242ed7094fb60c805b97398ce3a856e81b14afce13c46d009f8",
+      "tests/production_capture_linux_tdd/http_status_continuity.rs": "0f028e9d15bdf197e21a06c672e2a9077ab445df1329bae34e1111107de4858a"
+    }
+  },
+  "checks": {
+    "full_runs": 1,
+    "connections": {
+      "timing": 64,
+      "eof": 24,
+      "sequence": 66,
+      "aggregate": 16,
+      "groups": 64,
+      "attribution": 16
+    },
+    "summary_sha256": {
+      "timing": "baf780cd3017e5c233ca16622f52e211df09306dbfcfcd00ad64a302634b4d8a",
+      "eof": "2675f458b798e1274cd15498ce45301f4c7fb084ccf353042b2c7ae25ac3191e",
+      "sequence": "afe254253af9c0c62ac9df3990701fdf215f4992980642a26e52f97c964182e3"
+    },
+    "normalization": "Replace product in the attribution evidence's normalized regression reports. The independent continuity runs below do not alter those reports."
+  },
+  "product": {
+    "cli_sha256": "6f1b7af9f5c7b4ccf4b4580d58e43d88202af6543bac7255d18d46fd5f3fbe34",
+    "version": "gewyvern 2.8.2"
+  },
+  "added": {
+    "timing": {},
+    "eof": {},
+    "sequence": {}
+  },
+  "observations": {
+    "workload": "64 new client sockets per round with eight alternating GET/POST exchanges each. TCP directions are paired by port in the namespace and the CLI by socket cookie. All counts include incomplete rounds. A sequence fault withholds all eight requests of the affected socket.",
+    "comparison": "Per round: no kernel trace drops, no CLI capture counter errors. TCP header snaplen 54. Payload segments [client,server]. A repeated_range matches a prior range, not necessarily identical bytes. Time since the same range is in microseconds; positions are zero-based. Only final tests record client TCP_INFO total_retrans. No headers, addresses, cookies or packet contents included.",
+    "controls": "Separate tests delayed ACKs on socket index 19 by 40 ms after the handshake and held the upstream response for 70 ms. POST body in slot 0 or GET header suffix in slot 1. Any off-target events are retained. A prior untraced 504/512 report cannot be diagnosed retrospectively.",
+    "before": {
+      "cli_sha256": "82a90a59d8ab1886901cc614a0538f71f7ba17f5bdba4af40f023b02f64567d4",
+      "rounds_sha256": "c0522e1f883db540392b240ecc597bcb3b2b6263c755f31ac612cd707a6f94f2",
+      "client_requests": 12288,
+      "counted_requests": 12280,
+      "incomplete_rounds": [
+        22
+      ],
+      "trace": {
+        "anomalies": [
+          {
+            "cli": {
+              "delta_from_expected": -18,
+              "payload_octets": 18,
+              "previous_close_flags": 0,
+              "tcp_flags": 24
+            },
+            "direction": "client",
+            "repeats": 0,
+            "round": 22,
+            "socket_index": 19,
+            "trace": [
+              {
+                "delta_from_expected": -18,
+                "kind": "repeated_range",
+                "payload_octets": 18,
+                "previous_close_flags": 0,
+                "since_same_range_us": 4888,
+                "tcp_flags": 24,
+                "transaction_index": 6,
+                "whole_body": true
+              }
+            ]
+          }
+        ],
+        "payload_segments": [30721,24637],
+        "rounds": 24
+      }
+    },
+    "before_body_control": {
+      "cli_sha256": "82a90a59d8ab1886901cc614a0538f71f7ba17f5bdba4af40f023b02f64567d4",
+      "rounds_sha256": "7b7d2871150fcc0f12222b49aca15ceb582cb8430dd800667fd196416d668e5f",
+      "client_requests": 512,
+      "counted_requests": 504,
+      "incomplete_rounds": [
+        1
+      ],
+      "trace": {
+        "anomalies": [
+          {
+            "cli": {
+              "delta_from_expected": -18,
+              "payload_octets": 18,
+              "previous_close_flags": 0,
+              "tcp_flags": 24
+            },
+            "direction": "client",
+            "repeats": 0,
+            "round": 1,
+            "socket_index": 19,
+            "trace": [
+              {
+                "delta_from_expected": -18,
+                "kind": "repeated_range",
+                "payload_octets": 18,
+                "previous_close_flags": 0,
+                "since_same_range_us": 4028,
+                "tcp_flags": 24,
+                "transaction_index": 0,
+                "whole_body": true
+              }
+            ]
+          }
+        ],
+        "payload_segments": [1281,1026],
+        "rounds": 1
+      }
+    },
+    "body_only": {
+      "cli_sha256": "dd30dfdc49c4b1b887ee0c50c43c4d2d52b4a2fda612ae30dd043e169735843d",
+      "rounds_sha256": "6a765eadfff4de66aaed86902a0e88ef622addb45e11318f7975d4b5cd58f599",
+      "client_requests": 12288,
+      "counted_requests": 12280,
+      "incomplete_rounds": [
+        24
+      ],
+      "trace": {
+        "anomalies": [
+          {
+            "cli": null,
+            "direction": "client",
+            "repeats": 1,
+            "round": 2,
+            "socket_index": 10,
+            "trace": [
+              {
+                "delta_from_expected": -18,
+                "kind": "repeated_range",
+                "payload_octets": 18,
+                "previous_close_flags": 0,
+                "since_same_range_us": 3591,
+                "tcp_flags": 24,
+                "transaction_index": 1,
+                "whole_body": true
+              }
+            ]
+          },
+          {
+            "cli": null,
+            "direction": "client",
+            "repeats": 1,
+            "round": 17,
+            "socket_index": 12,
+            "trace": [
+              {
+                "delta_from_expected": -18,
+                "kind": "repeated_range",
+                "payload_octets": 18,
+                "previous_close_flags": 0,
+                "since_same_range_us": 4931,
+                "tcp_flags": 24,
+                "transaction_index": 3,
+                "whole_body": true
+              }
+            ]
+          },
+          {
+            "cli": {
+              "delta_from_expected": -99,
+              "payload_octets": 99,
+              "previous_close_flags": 0,
+              "tcp_flags": 24
+            },
+            "direction": "client",
+            "repeats": 0,
+            "round": 24,
+            "socket_index": 28,
+            "trace": [
+              {
+                "delta_from_expected": -99,
+                "kind": "repeated_range",
+                "payload_octets": 99,
+                "previous_close_flags": 0,
+                "since_same_range_us": 5294,
+                "tcp_flags": 24,
+                "transaction_index": 6,
+                "whole_body": false
+              }
+            ]
+          }
+        ],
+        "payload_segments": [30723,24652],
+        "rounds": 24
+      }
+    },
+    "body_only_header_control": {
+      "cli_sha256": "dd30dfdc49c4b1b887ee0c50c43c4d2d52b4a2fda612ae30dd043e169735843d",
+      "rounds_sha256": "5cee3b4cb52e4646a11d30ea4da34ab23baa3fd1fc3490ff1b519f507af316dd",
+      "client_requests": 512,
+      "counted_requests": 496,
+      "incomplete_rounds": [
+        1
+      ],
+      "trace": {
+        "anomalies": [
+          {
+            "cli": {
+              "delta_from_expected": -99,
+              "payload_octets": 99,
+              "previous_close_flags": 0,
+              "tcp_flags": 24
+            },
+            "direction": "client",
+            "repeats": 0,
+            "round": 1,
+            "socket_index": 14,
+            "trace": [
+              {
+                "delta_from_expected": -99,
+                "kind": "repeated_range",
+                "payload_octets": 99,
+                "previous_close_flags": 0,
+                "since_same_range_us": 4380,
+                "tcp_flags": 24,
+                "transaction_index": 6,
+                "whole_body": false
+              }
+            ]
+          },
+          {
+            "cli": {
+              "delta_from_expected": -99,
+              "payload_octets": 99,
+              "previous_close_flags": 0,
+              "tcp_flags": 24
+            },
+            "direction": "client",
+            "repeats": 0,
+            "round": 1,
+            "socket_index": 19,
+            "trace": [
+              {
+                "delta_from_expected": -99,
+                "kind": "repeated_range",
+                "payload_octets": 99,
+                "previous_close_flags": 0,
+                "since_same_range_us": 4994,
+                "tcp_flags": 24,
+                "transaction_index": 1,
+                "whole_body": false
+              }
+            ]
+          }
+        ],
+        "payload_segments": [1282,1027],
+        "rounds": 1
+      }
+    },
+    "after": {
+      "cli_sha256": "6f1b7af9f5c7b4ccf4b4580d58e43d88202af6543bac7255d18d46fd5f3fbe34",
+      "rounds_sha256": "b301a5f03912f591b1826164e2efbf72c0aee3ba43e584a41adee9bcc3d988e7",
+      "client_requests": 12288,
+      "counted_requests": 12288,
+      "incomplete_rounds": [],
+      "trace_sha256": "377abb25c71b401d2ae7b3694f1e8fcbe2a3b60a0c7b9c034fa31c942d31f602",
+      "first_repeat_timing": {
+        "status": 200,
+        "method": "GET",
+        "retrans": 1,
+        "repeats": 1,
+        "txs": 8,
+        "body_ns": 0,
+        "wait_ns": 5319259,
+        "body_bounds_ns": [0,0],
+        "wait_bounds_ns": [652,5356041]
+      },
+      "trace": {
+        "anomalies": [
+          {
+            "cli": null,
+            "direction": "client",
+            "repeats": 1,
+            "round": 13,
+            "socket_index": 21,
+            "total_retrans": 1,
+            "trace": [
+              {
+                "delta_from_expected": -99,
+                "kind": "repeated_range",
+                "payload_octets": 99,
+                "previous_close_flags": 0,
+                "since_same_range_us": 4917,
+                "tcp_flags": 24,
+                "transaction_index": 3,
+                "whole_body": false
+              }
+            ]
+          }
+        ],
+        "payload_segments": [30721,24704],
+        "rounds": 24
+      }
+    },
+    "after_body_control": {
+      "cli_sha256": "6f1b7af9f5c7b4ccf4b4580d58e43d88202af6543bac7255d18d46fd5f3fbe34",
+      "rounds_sha256": "cd69a3fe4eef0df7d4051bc3b4629018f1ca33259497a8b2b6ca88635c668d7f",
+      "client_requests": 1024,
+      "counted_requests": 1024,
+      "incomplete_rounds": [],
+      "trace_sha256": "c6719d68196a99a3e445b4a7cc89741c867131e203299bb5d464422ee555fcf3",
+      "first_repeat_timing": {
+        "status": 503,
+        "method": "POST",
+        "retrans": 1,
+        "repeats": 1,
+        "txs": 8,
+        "body_ns": 18627,
+        "wait_ns": 75589836,
+        "body_bounds_ns": [161,5265201],
+        "wait_bounds_ns": [70067608,75621408]
+      },
+      "trace": {
+        "anomalies": [
+          {
+            "cli": null,
+            "direction": "client",
+            "repeats": 1,
+            "round": 1,
+            "socket_index": 19,
+            "total_retrans": 1,
+            "trace": [
+              {
+                "delta_from_expected": -18,
+                "kind": "repeated_range",
+                "payload_octets": 18,
+                "previous_close_flags": 0,
+                "since_same_range_us": 4985,
+                "tcp_flags": 24,
+                "transaction_index": 0,
+                "whole_body": true
+              }
+            ]
+          },
+          {
+            "cli": null,
+            "direction": "client",
+            "repeats": 1,
+            "round": 2,
+            "socket_index": 19,
+            "total_retrans": 1,
+            "trace": [
+              {
+                "delta_from_expected": -18,
+                "kind": "repeated_range",
+                "payload_octets": 18,
+                "previous_close_flags": 0,
+                "since_same_range_us": 3249,
+                "tcp_flags": 24,
+                "transaction_index": 0,
+                "whole_body": true
+              }
+            ]
+          }
+        ],
+        "payload_segments": [2562,2067],
+        "rounds": 2
+      }
+    },
+    "after_header_control": {
+      "cli_sha256": "6f1b7af9f5c7b4ccf4b4580d58e43d88202af6543bac7255d18d46fd5f3fbe34",
+      "rounds_sha256": "cd69a3fe4eef0df7d4051bc3b4629018f1ca33259497a8b2b6ca88635c668d7f",
+      "client_requests": 1024,
+      "counted_requests": 1024,
+      "incomplete_rounds": [],
+      "trace_sha256": "fe594cb3941e7612d8364b6701035856b703c9222135a402b8c5c8f4ccfc6966",
+      "first_repeat_timing": {
+        "status": 200,
+        "method": "GET",
+        "retrans": 1,
+        "repeats": 1,
+        "txs": 8,
+        "body_ns": 0,
+        "wait_ns": 75626686,
+        "body_bounds_ns": [0,0],
+        "wait_bounds_ns": [70086013,75682981]
+      },
+      "trace": {
+        "anomalies": [
+          {
+            "cli": null,
+            "direction": "client",
+            "repeats": 1,
+            "round": 1,
+            "socket_index": 19,
+            "total_retrans": 1,
+            "trace": [
+              {
+                "delta_from_expected": -99,
+                "kind": "repeated_range",
+                "payload_octets": 99,
+                "previous_close_flags": 0,
+                "since_same_range_us": 3744,
+                "tcp_flags": 24,
+                "transaction_index": 1,
+                "whole_body": false
+              }
+            ]
+          },
+          {
+            "cli": null,
+            "direction": "client",
+            "repeats": 1,
+            "round": 2,
+            "socket_index": 19,
+            "total_retrans": 1,
+            "trace": [
+              {
+                "delta_from_expected": -99,
+                "kind": "repeated_range",
+                "payload_octets": 99,
+                "previous_close_flags": 0,
+                "since_same_range_us": 3209,
+                "tcp_flags": 24,
+                "transaction_index": 1,
+                "whole_body": false
+              }
+            ]
+          }
+        ],
+        "payload_segments": [2562,2054],
+        "rounds": 2
+      }
+    }
+  }
+}

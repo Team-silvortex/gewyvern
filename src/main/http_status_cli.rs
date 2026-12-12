@@ -1,7 +1,11 @@
 use super::{ErrorCategory, MachineError};
 use std::path::PathBuf;
 
-pub(super) const HELP: &str = "gewyvern capture-http-status --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--response-sequence | --request-timing] [--json]\n  Linux IPv4 loopback only. JSON: first HTTP/1.1 response status per new connection, never headers or body. --response-sequence reports up to 32 framed statuses per socket (no HEAD). --request-timing observes both directions for GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS (path or OPTIONS *), pairing interim and final statuses in order; final TTFB starts at request completion. 8 frames per direction including interim responses, no URLs. Content-Length, chunked, bodyless or close-delimited (server FIN required); no CONNECT, upgrades or stacked transfer codings. 64 connections maximum; exit 3 means incomplete.";
+#[cfg(any(target_os = "linux", test))]
+#[path = "http_timing_summary.rs"]
+mod timing_summary;
+
+pub(super) const HELP: &str = "gewyvern capture-http-status --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--response-sequence | --request-timing] [--json]\n  Linux IPv4 loopback only. JSON: first HTTP/1.1 response status per new connection, never headers or body. --response-sequence reports up to 32 framed statuses per socket (no HEAD). --request-timing observes both directions for GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS (path or OPTIONS *), pairing interim and final statuses in order; final TTFB starts at request completion. Reports request and response header/body durations in ns; reuse_idle_ns is null for first or overlapping requests. timing_summary: nearest-rank P50/P95/P99 and slowest request per phase and total (completed only; total excludes idle). Global and by_method summaries include by_status (503) and by_status_class (5xx). Each group's phase_attribution separates observed durations from a >50% time-share inference for the slowest request and totals >= P95; not a root cause. For open sockets, open_state reports phases and optional quiet_ns since the last HTTP payload in either direction, not a timeout. Incomplete uploads report upload_progress separately from completed requests. Optional pending_signal describes observed close/reset, an open wait or early error headers, not an inferred application timeout. 8 frames per direction including interim responses, no URLs. Both detailed modes can report body_progress for incomplete response bodies; chunk_remaining_bytes applies only to the current chunk. Content-Length, chunked, bodyless or close-delimited (server FIN required); no CONNECT, upgrades or stacked transfer codings. 64 connections maximum; exit 3 means incomplete.";
 
 pub(super) const REDIS_HELP: &str = "gewyvern capture-redis-resp --capture-cgroup <absolute-client-cgroup-v2> --capture-tcp-port <port> --capture-seconds <1..300> [--request-timing] [--json]\n  Linux IPv4 loopback only. JSON: ordered RESP2 reply types, lengths and array error counts, no keys or values; no commands by default. Optional --request-timing reports allowlisted command classes and elapsed time only for isolated serial requests (8/socket); otherwise timing is unavailable. 64 connections, 32 replies each, up to two array levels; exit 3 means incomplete.";
 #[derive(Clone, Copy)]
@@ -244,6 +248,11 @@ pub(super) fn run(mode: Mode, args: &[String]) -> Result<i32, MachineError> {
                         &stop,
                         || eprintln!("capture-http-status: ready"),
                     )
+                    .map(|(mut report, incomplete)| {
+                        report["timing_summary"] =
+                            timing_summary::summarize(&report["connections"]);
+                        (report, incomplete)
+                    })
                 }
                 Mode::Http if opts.3 == Detail::ResponseSequence => {
                     gewyvern::live_capture::observe_http_response_sequence(

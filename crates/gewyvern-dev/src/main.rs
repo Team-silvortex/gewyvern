@@ -34,6 +34,7 @@ const USAGE: &str = r#"Usage:
   cargo dev version set VERSION [--dry-run]
   cargo dev check [--scope core|control|desktop|all] [--restore] [--dry-run]
   cargo dev check leselang [--dry-run]
+  cargo dev check leselang --fetch-only
   cargo dev build [--scope core|control|desktop|all] [--release] [--restore] [--dry-run]
   cargo dev package linux [--format layout|deb|rpm|all] [--skip-build] [--out-dir PATH] [--dry-run]
   cargo dev package control [--output DIR] [--dry-run]

@@ -1,0 +1,239 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-12",
+  "source_base_commit": "36f9ff837a089a748d5c8dd40209197530d3fcd5",
+  "scope": "Workspace CLI, not package binaries. Serial HTTP/1.1 reuse through Caddy 2.6.2 in isolated Linux 7.0.0-48-generic x86_64 IPv4 loopback namespaces. The original client socket stayed open through observer detach.",
+  "harness": {
+    "profile": "lean",
+    "rust": "1.98.0",
+    "sha256": "127d08c5f7ef54f937e4b12520295f020beef21605bea8227c86aa6a1c96c4a6",
+    "workspace_changes_from_base_sha256": {
+      "ebpf/production/http_responses.bpf.c": "b69a1737cf31bdfd76a6943c21066bfa0e98bc6b61fed87a498b5fa06f6a97b4",
+      "src/live_capture/linux/http_responses.rs": "6c31754237ff7a450f2041864d73c71226a92a6923138bc0f951b3c3f0472886",
+      "src/live_capture/linux/http_responses/timing.rs": "e9379387a10007f1d941ebd6ba6c0a00cfc582d5afaadc5e7bdf1e6a03aa88e8",
+      "src/main/http_status_cli.rs": "a3ca519f01bba4e040473c57237274071ac7fa0e0d05f5e78584d0f625e090f0",
+      "ebpf/production/scoped_stream.inc.c": "0ec411f440021dace039eba0126e931c53f782a1724a5945dcdecf67f84143df",
+      "src/live_capture/linux/tcp_observer.rs": "aa1632f9a53d3892c722285c0a34527c0c08907ebf0a4a08baf7a4e421eebcbf",
+      "src/live_capture/linux/dns_tcp.rs": "f26751efda4139d7b5679cddcca313bdce4bcf6366293e4abab6c7c6c47ffdab",
+      "src/live_capture/linux/smtp.rs": "753f16ec457d7f20ea51b95af2558dc0aed08d28632bd143b32731ea913c6153",
+      "src/live_capture/linux/redis_resp/timing.rs": "b986437df86fbc5a1c2e73286f6f9a7d32a87aaa64abb73aa2b966c80f353324",
+      "src/live_capture/linux/http2.rs": "b0c73c1b191eb304c834696d75608bce41a57277631f2fd06769a93072332850",
+      "tests/production_capture_linux_tdd/http_status_timing.rs": "795fb4fa974bf69b1532ddf5298c40e9768eaa8f7c1fb122f45c1d55b2f2cc02",
+      "tests/production_capture_linux_tdd/http_status_packages.rs": "a8431576b9403b8ccc51fac2a74a281e6e7fb2b8a1b29fcbfc51cb5a44b296b7",
+      "tests/production_capture_linux_tdd/http_status_sequence.rs": "9b7392d8524bdca1185881431e35d6ffd92b5cf19fc7926ca32f0323cddd1c18",
+      "tests/production_capture_linux_tdd/http_status_eof.rs": "4e0959dd6a009f70dad1a1f7ab368f94f12efec0900e8cd1a813be1cf7ccc95a",
+      "tests/production_capture_linux_tdd/http_status_chunked.rs": "dacd0d42901a0f10aac6198b903751b5c7766228a02dab78fc6a376a27628f4d",
+      "tests/production_capture_linux_tdd/http_status_body.rs": "99dfc51d9533e9c6df01458e732617ef2a319d793ab1e7bd4bbf399f8ec29467",
+      "tests/production_capture_linux_tdd/http_status_upload.rs": "e80f7e54ad9bd3eb1c255b70ec094a73f226ef6444c0eef55514e0f53bf1350d",
+      "tests/production_capture_linux_tdd/http_status_reuse.rs": "a68a7d5ad93fd6afe7d4339911e0eb6f2d14021cbe0f93fbac15359cf0fa73cc"
+    }
+  },
+  "checks": {
+    "full_runs": 1,
+    "timing_runs": 2,
+    "connections": {
+      "timing": 63,
+      "eof": 24,
+      "sequence": 66
+    },
+    "summary_sha256": {
+      "timing": "c2c401760143b7704092c68a6ee45cc447a3b6b1bf670df638b3006f7b2de1c4",
+      "eof": "f2a94ee424b978fcbfa77f0d0cc0ba0dfb1ba6f1641a1e0bc6a10bb4dd9e880f",
+      "sequence": "8d2515b6a0d76d84dae92dc9f7f55b10248da476b1ef1f29d824e73fb3508a03"
+    },
+    "normalization": "Start with the interrupted upload reports, replace product and insert the new members under each JSON pointer. Both timing runs had the same normalized SHA-256. The summaries retain open_state.phases as open_phases. Durations for the five reuse controls are below, without endpoints, cookies or message text."
+  },
+  "observations": {
+    "bounds": "Lower: duration of the final client read that timed out with no more data. Upper: from just before the last request through confirmed observer detach. quiet_ns is measured from the most recent HTTP payload in either direction.",
+    "recovery": "A complete 200 preceded the next upload. The client paused after sending half, after the upstream confirmed all bytes and after receiving 5 of 9 response bytes. It then completed the 203 and read 404 for the third request on the original socket.",
+    "read_timeout_ms": 80,
+    "samples": {
+      "reuse-idle": [
+        {
+          "quiet_ns": 94708028,
+          "client_bounds_ns": [86612179,148431670]
+        },
+        {
+          "quiet_ns": 99604882,
+          "client_bounds_ns": [87554682,144271185]
+        }
+      ],
+      "reuse-wait": [
+        {
+          "quiet_ns": 104960635,
+          "client_bounds_ns": [87962657,113508566]
+        },
+        {
+          "quiet_ns": 99527757,
+          "client_bounds_ns": [88935487,114353502]
+        }
+      ],
+      "reuse-upload": [
+        {
+          "quiet_ns": 100286570,
+          "client_bounds_ns": [89026504,109438250]
+        },
+        {
+          "quiet_ns": 100497907,
+          "client_bounds_ns": [86983124,112484076]
+        }
+      ],
+      "reuse-response": [
+        {
+          "quiet_ns": 97760216,
+          "client_bounds_ns": [83134220,113465055]
+        },
+        {
+          "quiet_ns": 95904783,
+          "client_bounds_ns": [86877015,109338614]
+        }
+      ],
+      "reuse-recovered": [
+        {
+          "quiet_ns": 108265429,
+          "client_bounds_ns": [85921047,116955058],
+          "final_ttfb_ns": [148660,91569941,92534]
+        },
+        {
+          "quiet_ns": 99733285,
+          "client_bounds_ns": [85476814,111379644],
+          "final_ttfb_ns": [131498,91663174,88597]
+        }
+      ]
+    }
+  },
+  "product": {
+    "cli_sha256": "8e59e0aba283ec7ee918af3444b61a7c07f5e43bba68537511c3659e7edf7bb9",
+    "version": "gewyvern 2.8.2"
+  },
+  "added": {
+    "timing": {
+      "/cases": {
+        "timing-reuse-idle": {
+          "cases": {
+            "reuse-idle": {
+              "client_statuses": [200,404],
+              "open_phases": ["idle"],
+              "outcome": "framed",
+              "transactions": [
+                ["POST",[],200],
+                ["POST",[],404]
+              ]
+            }
+          },
+          "detached": true,
+          "elapsed_bounds_checked": true,
+          "exit": 0,
+          "incomplete": false,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "timing-reuse-recovered": {
+          "cases": {
+            "reuse-recovered": {
+              "client_statuses": [200,203,404],
+              "open_phases": ["idle"],
+              "outcome": "framed",
+              "transactions": [
+                ["POST",[],200],
+                ["POST",[],203],
+                ["POST",[],404]
+              ]
+            }
+          },
+          "detached": true,
+          "elapsed_bounds_checked": true,
+          "exit": 0,
+          "incomplete": false,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "timing-reuse-response": {
+          "cases": {
+            "reuse-response": {
+              "body_progress": {
+                "framing": "content_length",
+                "observed_bytes": 5,
+                "phase": "data",
+                "remaining_bytes": 4
+              },
+              "client_statuses": [200],
+              "open_phases": ["response_body"],
+              "outcome": "partial_response",
+              "pending_signal": "open_at_stop",
+              "transactions": [
+                ["POST",[],200],
+                ["POST",[],null]
+              ]
+            }
+          },
+          "detached": true,
+          "elapsed_bounds_checked": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "timing-reuse-upload": {
+          "cases": {
+            "reuse-upload": {
+              "client_statuses": [200],
+              "open_phases": ["upload"],
+              "outcome": "partial_request",
+              "pending_signal": "open_at_stop",
+              "transactions": [["POST",[],200]],
+              "upload_progress": {
+                "framing": "content_length",
+                "interim_statuses": [],
+                "method": "POST",
+                "observed_bytes": 8192,
+                "phase": "data",
+                "remaining_bytes": 8192
+              }
+            }
+          },
+          "detached": true,
+          "elapsed_bounds_checked": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        },
+        "timing-reuse-wait": {
+          "cases": {
+            "reuse-wait": {
+              "client_statuses": [200],
+              "open_phases": ["awaiting_final"],
+              "outcome": "awaiting_final",
+              "pending_signal": "open_at_stop",
+              "transactions": [
+                ["POST",[],200],
+                ["POST",[],null]
+              ]
+            }
+          },
+          "detached": true,
+          "elapsed_bounds_checked": true,
+          "exit": 3,
+          "incomplete": true,
+          "private_fields_absent": true,
+          "zero_counters": true
+        }
+      },
+      "/cases/timing-body-wait/cases/chunk-wait": {
+        "open_phases": ["response_body"]
+      },
+      "/cases/timing-upload-caddy/cases/upload-proxy": {
+        "open_phases": ["upload"]
+      },
+      "/cases/timing-upload-wait/cases/upload-wait": {
+        "open_phases": ["upload"]
+      },
+      "/cases/timing-wait/cases/read-timeout": {
+        "open_phases": ["awaiting_final"]
+      }
+    },
+    "eof": {},
+    "sequence": {}
+  }
+}

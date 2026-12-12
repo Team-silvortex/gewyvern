@@ -133,6 +133,7 @@ fn lean_validation_is_opt_in_and_does_not_change_default_profiles() {
     assert!(lean.contains("inherits = \"dev\""));
     assert!(lean.contains("debug = 0"));
     assert!(lean.contains("incremental = false"));
+    assert!(lean.contains("strip = \"symbols\""));
     assert!(!lean.contains("debug-assertions = false"));
     assert!(!lean.contains("overflow-checks = false"));
     assert!(workspace.matches("debug = \"line-tables-only\"").count() >= 2);
@@ -177,6 +178,14 @@ impl DiskTrimFixture {
             "target/debug/cache",
             "target/lean/cache",
             "target/release/keep",
+            "target/release/deps/cache",
+            "target/release/build/cache",
+            "target/release/incremental/cache",
+            "target/release/.fingerprint/cache",
+            "target/dev-workflow/desktop/dotnet-artifacts/bin/cache",
+            "target/dev-workflow/control/dotnet-artifacts/obj/cache",
+            "target/dev-workflow/desktop/publish/keep",
+            "target/dev-workflow/control/publish/keep",
             "target/validation/keep",
             "target/package/keep",
             "artifacts/release/keep",
@@ -300,6 +309,9 @@ fn disk_trim_requires_apply_and_preserves_evidence_shared_and_tracked_paths() {
     }
     for retained in [
         "target/release/keep",
+        "target/release/deps/cache",
+        "target/dev-workflow/desktop/dotnet-artifacts/bin/cache",
+        "target/dev-workflow/control/dotnet-artifacts/obj/cache",
         "target/validation/keep",
         "target/package/keep",
         "artifacts/release/keep",
@@ -330,6 +342,79 @@ fn disk_trim_requires_apply_and_preserves_evidence_shared_and_tracked_paths() {
 
 #[cfg(unix)]
 #[test]
+fn disk_trim_intermediates_are_opt_in_and_exclude_deliverables() {
+    let fixture = DiskTrimFixture::new();
+    let paths = [
+        "target/release/deps",
+        "target/release/build",
+        "target/release/incremental",
+        "target/release/.fingerprint",
+        "target/dev-workflow/desktop/dotnet-artifacts/bin",
+        "target/dev-workflow/control/dotnet-artifacts/obj",
+    ];
+    let preview = fixture.run(&["--include-intermediates"]);
+    assert!(preview.status.success(), "{preview:?}");
+    let listing = String::from_utf8(preview.stdout).unwrap();
+    for path in paths {
+        assert!(listing.contains(path), "{listing}");
+        assert!(fixture.root.join(path).exists());
+    }
+    assert!(!fixture.base.join("cargo.log").exists());
+    let applied = fixture.run(&["--apply", "--include-intermediates"]);
+    assert!(applied.status.success(), "{applied:?}");
+    for path in paths {
+        assert!(!fixture.root.join(path).exists(), "{path}");
+    }
+    for retained in [
+        "target/release/keep",
+        "target/dev-workflow/desktop/publish/keep",
+        "target/dev-workflow/control/publish/keep",
+        "target/validation/keep",
+        "target/package/keep",
+        "artifacts/release/keep",
+    ] {
+        assert!(fixture.root.join(retained).exists(), "{retained}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn disk_trim_skips_linked_parents_and_protected_cache_sets() {
+    let fixture = DiskTrimFixture::new();
+    let linked = fixture
+        .root
+        .join("target/dev-workflow/desktop/dotnet-artifacts");
+    let outside = fixture.base.join("outside");
+    fs::rename(&linked, &outside).unwrap();
+    std::os::unix::fs::symlink(&outside, linked).unwrap();
+    fixture.git(&["add", "-f", "target/release/build/cache"]);
+    fixture.write("apps/unusual\nproject/bin/cache", "keep");
+    fixture.write("apps/unusual\nproject/App.csproj", "fixture");
+    let output = fixture.run(&["--include-intermediates", "--apply"]);
+    assert!(output.status.success(), "{output:?}");
+    assert!(outside.join("bin/cache").exists());
+    assert!(
+        fixture
+            .root
+            .join("apps/unusual\nproject/bin/cache")
+            .exists()
+    );
+    assert!(fixture.root.join("target/release/build/cache").exists());
+    assert!(fixture.root.join("target/release/deps/cache").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn disk_trim_refuses_tracked_cargo_profiles_before_cleaning_anything() {
+    let fixture = DiskTrimFixture::new();
+    fixture.git(&["add", "-f", "target/lean/cache"]);
+    assert_eq!(fixture.run(&["--apply"]).status.code(), Some(2));
+    assert!(!fixture.base.join("cargo.log").exists());
+    assert!(fixture.root.join("target/lean/cache").exists());
+}
+
+#[cfg(unix)]
+#[test]
 fn disk_trim_rejects_unknown_arguments_and_symlinked_cargo_outputs() {
     let fixture = DiskTrimFixture::new();
     for arguments in [&["--all"][..], &["--apply", "--dry-run"][..]] {
@@ -348,23 +433,32 @@ fn disk_trim_rejects_unknown_arguments_and_symlinked_cargo_outputs() {
 
 #[test]
 fn protocol_runtime_ir_cases_share_one_cargo_integration_target() {
+    check_shared_target("protocol_runtime_ir_tdd", "protocol_runtime_cases", 24);
+}
+
+#[test]
+fn protocol_behavior_cases_share_one_cargo_integration_target() {
+    check_shared_target("protocol_runtime_tdd", "protocol_behavior_cases", 9);
+}
+
+fn check_shared_target(target: &str, directory: &str, min_cases: usize) {
     let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let filename = format!("{target}.rs");
     let mut targets = fs::read_dir(&tests)
         .unwrap()
         .map(|entry| entry.unwrap().path())
         .filter(|path| path.is_file())
         .filter_map(|path| {
             let name = path.file_name()?.to_str()?;
-            name.ends_with("protocol_runtime_ir_tdd.rs")
-                .then(|| name.to_string())
+            name.ends_with(&filename).then(|| name.to_string())
         })
         .collect::<Vec<_>>();
     targets.sort();
-    assert_eq!(targets, ["protocol_runtime_ir_tdd.rs"]);
+    assert_eq!(targets, [filename.as_str()]);
 
-    let harness = read_repo_file("tests/protocol_runtime_ir_tdd.rs");
+    let harness = read_repo_file(&format!("tests/{filename}")).replace("\r\n", "\n");
     assert!(harness.contains("mod support;"));
-    let cases = tests.join("protocol_runtime_cases");
+    let cases = tests.join(directory);
     let mut case_count = 0;
     for entry in fs::read_dir(cases).unwrap() {
         let path = entry.unwrap().path();
@@ -374,21 +468,21 @@ fn protocol_runtime_ir_cases_share_one_cargo_integration_target() {
         let stem = path.file_stem().unwrap().to_str().unwrap();
         let source = fs::read_to_string(&path).unwrap();
         assert!(
-            harness.contains(&format!("mod {stem};")),
+            harness.contains(&format!("#[path = \"{directory}/{stem}.rs\"]\nmod {stem};")),
             "{stem} is not registered"
         );
         assert!(
             !source.contains("mod support;"),
             "{stem} declares a separate support module"
         );
-        if stem.ends_with("_protocol_runtime_ir_tdd") {
+        if stem != "local_name_fixture" {
             assert!(source.contains("#[test]"), "{stem} has no tests");
             case_count += 1;
         }
     }
     assert!(
-        case_count >= 24,
-        "protocol runtime case shelf became vacuous"
+        case_count >= min_cases,
+        "{directory} has only {case_count} protocol case modules"
     );
 }
 

@@ -2,14 +2,14 @@
 #include <bpf/bpf_helpers.h>
 
 #define HTTP_TIMING
-/* Anchor creation and its caller share a 512-byte BPF stack budget. */
 #define HTTP_CAP 8
 /* A pipeline can coalesce several request lines and header sets in one skb. */
 #define STREAM_STEP_LIMIT 2048
 #define STREAM_INGRESS http_timed_in
 #define STREAM_EGRESS http_timed_out
 #define STREAM_CURSOR_ACK
-#define STREAM_INSERT_ATTR __noinline
+/* A timing row plus the packet parser exceeds the BPF stack. */
+#define STREAM_ANCHOR_SCRATCH
 
 /* One bit per method, shared with the Rust timing reader. Include the
  * delimiter in each match so neither a prefix nor a suffix can commit. */

@@ -169,6 +169,10 @@ pub(super) fn client_records(
                 stream.read_exact(&mut bytes).unwrap();
                 assert!(bytes == block);
             }
+            if case.name == "empty-body" {
+                timing::wait_for_read_timeout(&mut stream);
+                fs::write(dir.join("allow-fin"), []).unwrap();
+            }
             match mode {
                 "eof-reset" => {
                     fs::write(dir.join("read-before-reset"), []).unwrap();
@@ -212,6 +216,9 @@ pub(super) fn peer(listener: TcpListener, mode: &str, dir: &Path) -> Option<TcpS
         stream.write_all(case.wire.as_bytes()).unwrap();
         for block in extra_body(case.name) {
             stream.write_all(block).unwrap();
+        }
+        if case.name == "empty-body" {
+            until(|| dir.join("allow-fin").is_file());
         }
         match mode {
             "eof-reset" => {
@@ -268,6 +275,10 @@ pub(super) fn compare(
         assert_eq!(row["outcome"], case.outcome, "{}", case.name);
         let mut expected = json!({"socket_cookie":client["socket_cookie"],"local_port":client["local_port"],"outcome":case.outcome});
         let mut summary = json!({"outcome":case.outcome,"statuses":case.statuses});
+        if let Some(progress) = expected_progress(case.name) {
+            expected["body_progress"] = progress.clone();
+            summary["body_progress"] = progress;
+        }
         if mode == "eof-caddy" {
             assert_eq!(client["client_statuses"], json!(case.statuses));
             summary["client_statuses"] = client["client_statuses"].clone();
@@ -292,12 +303,22 @@ pub(super) fn compare(
                 } else {
                     assert!(elapsed.is_null());
                 }
-                assert_eq!(
-                    tx[i],
-                    json!({"method":method,"interim_statuses":[],"status":status,"final_ttfb_ns":elapsed})
-                );
+                timing::phases::check(&tx[i], client, i, mode == "eof-caddy");
+                assert_eq!(tx[i]["method"], method);
+                assert_eq!(tx[i]["interim_statuses"], json!([]));
+                assert_eq!(tx[i]["status"], json!(status));
             }
             expected["transactions"] = json!(tx);
+            let signal = match case.outcome {
+                "awaiting_final" | "partial_response" => Some("server_fin"),
+                "reset_before_eof" => Some("server_reset"),
+                "awaiting_eof" => Some("client_fin_only"),
+                _ => None,
+            };
+            if let Some(signal) = signal {
+                expected["pending_signal"] = json!(signal);
+                summary["pending_signal"] = json!(signal);
+            }
             summary["pending_without_time"] = json!(tx.len() - case.statuses.len());
         }
         assert!(row == &expected, "unexpected fields for {}", case.name);

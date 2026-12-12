@@ -1,15 +1,13 @@
-mod support;
-
+use crate::support::{
+    packet_fact_with_dir_and_payload_bytes, route_fact, sock_lineage_fact,
+    tcp_state_fact_with_ports,
+};
 use gewyvern::dsl::compile_file;
 use gewyvern::export::ExportBundle;
 use gewyvern::flow::ProgramOperation;
 use gewyvern::ledger::PacketDir;
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
 use std::time::{Duration, SystemTime};
-use support::{
-    packet_fact_with_dir_and_payload_bytes, route_fact, sock_lineage_fact,
-    tcp_state_fact_with_ports,
-};
 
 fn dsl_fixture_path(name: &str) -> String {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

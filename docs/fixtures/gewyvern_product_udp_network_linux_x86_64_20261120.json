@@ -35,20 +35,12 @@
     "architecture": "x86_64",
     "build_image": "rust:1.98",
     "build_location": "remote Linux temporary unprivileged container",
-    "build_limits": {
-      "cpus": 2,
-      "memory_gib": 4,
-      "pids": 512
-    },
+    "build_limits": {"cpus": 2, "memory_gib": 4, "pids": 512},
     "build_profile": "dev/test, gewyvern opt-level=2, debug=0, incremental=0",
     "runtime": "root native host CLI, private MTU-1500 veth pair, two worker network namespaces sharing one selected cgroup",
     "evidence_root": "/home/chiharukiryu/.cache/gewyvern/evidence/20261120-product-udp-netns",
     "test_selector": "--ignored --exact network::production_capture_network_namespaces --nocapture",
-    "run_directories": [
-      "final-1",
-      "final-2",
-      "final-3"
-    ],
+    "run_directories": ["final-1", "final-2", "final-3"],
     "docker_runtime_targets": false,
     "host_network_configuration_changed": false
   },
@@ -84,13 +76,7 @@
             "decode_rejected": "0",
             "final_accounted": true,
             "incomplete": false,
-            "kernel": {
-              "malformed": "0",
-              "matched": "72",
-              "no_cookie": "0",
-              "ring_dropped": "0",
-              "unsupported": "0"
-            },
+            "kernel": {"malformed": "0", "matched": "72", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
             "received": "72",
             "retained": "72",
             "run_id": "3398669-92804386402458",
@@ -103,17 +89,11 @@
           "fragmentation": false,
           "hooks_detached": true,
           "mtu": 1500,
-          "namespace_ids": [
-            1,
-            2
-          ],
+          "namespace_ids": [1, 2],
           "ok": true,
           "oracles": [
             {
-              "cookies": [
-                "20",
-                "21"
-              ],
+              "cookies": ["20", "21"],
               "fragment_counters_delta": {
                 "Ip6FragCreates": 0,
                 "Ip6FragFails": 0,
@@ -134,140 +114,29 @@
               "namespace": "net:[4026534049]",
               "native_io_verified": true,
               "observations": [
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 128,
-                  "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 128,
-                  "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 129,
-                  "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 129,
-                  "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1400,
-                  "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1400,
-                  "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1452,
-                  "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1452,
-                  "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"
-                }
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1, "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1, "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 128, "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 128, "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 129, "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 129, "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1400, "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1400, "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1452, "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1452, "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1, "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1, "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 32, "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 32, "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"}
               ],
               "role": "client"
             },
             {
-              "cookies": [
-                "4117",
-                "4118"
-              ],
+              "cookies": ["4117", "4118"],
               "fragment_counters_delta": {
                 "Ip6FragCreates": 0,
                 "Ip6FragFails": 0,
@@ -288,149 +157,31 @@
               "namespace": "net:[4026534225]",
               "native_io_verified": true,
               "observations": [
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 128,
-                  "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 128,
-                  "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 129,
-                  "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 129,
-                  "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1400,
-                  "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1400,
-                  "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1452,
-                  "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1452,
-                  "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"
-                }
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1, "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1, "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 128, "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 128, "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 129, "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 129, "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1400, "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1400, "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1452, "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1452, "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1, "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1, "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 32, "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 32, "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"}
               ],
               "role": "server"
             }
           ],
           "owned_cgroups_removed": true,
           "owned_namespaces_removed": true,
-          "payload_lengths": [
-            0,
-            1,
-            128,
-            129,
-            1400,
-            1452,
-            1,
-            0,
-            32
-          ],
+          "payload_lengths": [0, 1, 128, 129, 1400, 1452, 1, 0, 32],
           "prefix_and_lengths_match": true,
           "replay_identical": true
         },
@@ -440,13 +191,7 @@
             "decode_rejected": "0",
             "final_accounted": true,
             "incomplete": false,
-            "kernel": {
-              "malformed": "0",
-              "matched": "48",
-              "no_cookie": "0",
-              "ring_dropped": "0",
-              "unsupported": "0"
-            },
+            "kernel": {"malformed": "0", "matched": "48", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
             "received": "48",
             "retained": "48",
             "run_id": "3398746-92805666141320",
@@ -459,17 +204,11 @@
           "fragmentation": true,
           "hooks_detached": true,
           "mtu": 1500,
-          "namespace_ids": [
-            1,
-            2
-          ],
+          "namespace_ids": [1, 2],
           "ok": true,
           "oracles": [
             {
-              "cookies": [
-                "57347",
-                "57348"
-              ],
+              "cookies": ["57347", "57348"],
               "fragment_counters_delta": {
                 "Ip6FragCreates": 47,
                 "Ip6FragFails": 0,
@@ -490,98 +229,23 @@
               "namespace": "net:[4026534277]",
               "native_io_verified": true,
               "observations": [
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1473,
-                  "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1473,
-                  "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 4096,
-                  "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 4096,
-                  "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 60000,
-                  "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 60000,
-                  "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"
-                }
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1473, "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1473, "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 4096, "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 4096, "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 60000, "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 60000, "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1, "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1, "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 32, "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 32, "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"}
               ],
               "role": "client"
             },
             {
-              "cookies": [
-                "36871",
-                "36872"
-              ],
+              "cookies": ["36871", "36872"],
               "fragment_counters_delta": {
                 "Ip6FragCreates": 47,
                 "Ip6FragFails": 0,
@@ -602,115 +266,31 @@
               "namespace": "net:[4026534334]",
               "native_io_verified": true,
               "observations": [
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1473,
-                  "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1473,
-                  "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 4096,
-                  "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 4096,
-                  "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 60000,
-                  "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 60000,
-                  "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"
-                }
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1473, "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1473, "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 4096, "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 4096, "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 60000, "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 60000, "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1, "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1, "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 32, "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 32, "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"}
               ],
               "role": "server"
             }
           ],
           "owned_cgroups_removed": true,
           "owned_namespaces_removed": true,
-          "payload_lengths": [
-            1473,
-            4096,
-            60000,
-            1,
-            0,
-            32
-          ],
+          "payload_lengths": [1473, 4096, 60000, 1, 0, 32],
           "prefix_and_lengths_match": true,
           "replay_identical": true
         }
       ],
       "host_network_changed": false,
-      "limits": [
-        "single_host_private_veth",
-        "prefix_only_above_128",
-        "no_raw_fragment_archival",
-        "no_high_load_or_physical_link_claim"
-      ],
+      "limits": ["single_host_private_veth", "prefix_only_above_128", "no_raw_fragment_archival", "no_high_load_or_physical_link_claim"],
       "ok": true,
       "owned_resources_removed": true,
       "production_cli": true,
@@ -726,13 +306,7 @@
             "decode_rejected": "0",
             "final_accounted": true,
             "incomplete": false,
-            "kernel": {
-              "malformed": "0",
-              "matched": "72",
-              "no_cookie": "0",
-              "ring_dropped": "0",
-              "unsupported": "0"
-            },
+            "kernel": {"malformed": "0", "matched": "72", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
             "received": "72",
             "retained": "72",
             "run_id": "3400932-92839535301180",
@@ -745,17 +319,11 @@
           "fragmentation": false,
           "hooks_detached": true,
           "mtu": 1500,
-          "namespace_ids": [
-            1,
-            2
-          ],
+          "namespace_ids": [1, 2],
           "ok": true,
           "oracles": [
             {
-              "cookies": [
-                "22",
-                "23"
-              ],
+              "cookies": ["22", "23"],
               "fragment_counters_delta": {
                 "Ip6FragCreates": 0,
                 "Ip6FragFails": 0,
@@ -776,140 +344,29 @@
               "namespace": "net:[4026534049]",
               "native_io_verified": true,
               "observations": [
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 128,
-                  "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 128,
-                  "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 129,
-                  "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 129,
-                  "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1400,
-                  "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1400,
-                  "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1452,
-                  "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1452,
-                  "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"
-                }
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1, "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1, "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 128, "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 128, "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 129, "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 129, "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1400, "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1400, "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1452, "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1452, "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1, "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1, "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 32, "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 32, "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"}
               ],
               "role": "client"
             },
             {
-              "cookies": [
-                "20497",
-                "20498"
-              ],
+              "cookies": ["20497", "20498"],
               "fragment_counters_delta": {
                 "Ip6FragCreates": 0,
                 "Ip6FragFails": 0,
@@ -930,149 +387,31 @@
               "namespace": "net:[4026534225]",
               "native_io_verified": true,
               "observations": [
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 128,
-                  "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 128,
-                  "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 129,
-                  "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 129,
-                  "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1400,
-                  "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1400,
-                  "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1452,
-                  "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1452,
-                  "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"
-                }
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1, "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1, "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 128, "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 128, "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 129, "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 129, "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1400, "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1400, "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1452, "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1452, "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1, "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1, "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 32, "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 32, "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"}
               ],
               "role": "server"
             }
           ],
           "owned_cgroups_removed": true,
           "owned_namespaces_removed": true,
-          "payload_lengths": [
-            0,
-            1,
-            128,
-            129,
-            1400,
-            1452,
-            1,
-            0,
-            32
-          ],
+          "payload_lengths": [0, 1, 128, 129, 1400, 1452, 1, 0, 32],
           "prefix_and_lengths_match": true,
           "replay_identical": true
         },
@@ -1082,13 +421,7 @@
             "decode_rejected": "0",
             "final_accounted": true,
             "incomplete": false,
-            "kernel": {
-              "malformed": "0",
-              "matched": "48",
-              "no_cookie": "0",
-              "ring_dropped": "0",
-              "unsupported": "0"
-            },
+            "kernel": {"malformed": "0", "matched": "48", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
             "received": "48",
             "retained": "48",
             "run_id": "3401020-92840878471594",
@@ -1101,17 +434,11 @@
           "fragmentation": true,
           "hooks_detached": true,
           "mtu": 1500,
-          "namespace_ids": [
-            1,
-            2
-          ],
+          "namespace_ids": [1, 2],
           "ok": true,
           "oracles": [
             {
-              "cookies": [
-                "24",
-                "25"
-              ],
+              "cookies": ["24", "25"],
               "fragment_counters_delta": {
                 "Ip6FragCreates": 47,
                 "Ip6FragFails": 0,
@@ -1132,98 +459,23 @@
               "namespace": "net:[4026534277]",
               "native_io_verified": true,
               "observations": [
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1473,
-                  "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1473,
-                  "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 4096,
-                  "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 4096,
-                  "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 60000,
-                  "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 60000,
-                  "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"
-                }
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1473, "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1473, "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 4096, "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 4096, "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 60000, "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 60000, "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1, "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1, "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 32, "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 32, "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"}
               ],
               "role": "client"
             },
             {
-              "cookies": [
-                "57349",
-                "57350"
-              ],
+              "cookies": ["57349", "57350"],
               "fragment_counters_delta": {
                 "Ip6FragCreates": 47,
                 "Ip6FragFails": 0,
@@ -1244,115 +496,31 @@
               "namespace": "net:[4026534334]",
               "native_io_verified": true,
               "observations": [
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1473,
-                  "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1473,
-                  "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 4096,
-                  "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 4096,
-                  "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 60000,
-                  "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 60000,
-                  "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"
-                }
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1473, "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1473, "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 4096, "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 4096, "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 60000, "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 60000, "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1, "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1, "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 32, "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 32, "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"}
               ],
               "role": "server"
             }
           ],
           "owned_cgroups_removed": true,
           "owned_namespaces_removed": true,
-          "payload_lengths": [
-            1473,
-            4096,
-            60000,
-            1,
-            0,
-            32
-          ],
+          "payload_lengths": [1473, 4096, 60000, 1, 0, 32],
           "prefix_and_lengths_match": true,
           "replay_identical": true
         }
       ],
       "host_network_changed": false,
-      "limits": [
-        "single_host_private_veth",
-        "prefix_only_above_128",
-        "no_raw_fragment_archival",
-        "no_high_load_or_physical_link_claim"
-      ],
+      "limits": ["single_host_private_veth", "prefix_only_above_128", "no_raw_fragment_archival", "no_high_load_or_physical_link_claim"],
       "ok": true,
       "owned_resources_removed": true,
       "production_cli": true,
@@ -1368,13 +536,7 @@
             "decode_rejected": "0",
             "final_accounted": true,
             "incomplete": false,
-            "kernel": {
-              "malformed": "0",
-              "matched": "72",
-              "no_cookie": "0",
-              "ring_dropped": "0",
-              "unsupported": "0"
-            },
+            "kernel": {"malformed": "0", "matched": "72", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
             "received": "72",
             "retained": "72",
             "run_id": "3401176-92842159740549",
@@ -1387,17 +549,11 @@
           "fragmentation": false,
           "hooks_detached": true,
           "mtu": 1500,
-          "namespace_ids": [
-            1,
-            2
-          ],
+          "namespace_ids": [1, 2],
           "ok": true,
           "oracles": [
             {
-              "cookies": [
-                "40975",
-                "40976"
-              ],
+              "cookies": ["40975", "40976"],
               "fragment_counters_delta": {
                 "Ip6FragCreates": 0,
                 "Ip6FragFails": 0,
@@ -1418,140 +574,29 @@
               "namespace": "net:[4026534049]",
               "native_io_verified": true,
               "observations": [
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 128,
-                  "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 128,
-                  "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 129,
-                  "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 129,
-                  "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1400,
-                  "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1400,
-                  "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1452,
-                  "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1452,
-                  "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"
-                }
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1, "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1, "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 128, "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 128, "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 129, "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 129, "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1400, "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1400, "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1452, "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1452, "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1, "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1, "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 32, "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 32, "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"}
               ],
               "role": "client"
             },
             {
-              "cookies": [
-                "26",
-                "27"
-              ],
+              "cookies": ["26", "27"],
               "fragment_counters_delta": {
                 "Ip6FragCreates": 0,
                 "Ip6FragFails": 0,
@@ -1572,149 +617,31 @@
               "namespace": "net:[4026534225]",
               "native_io_verified": true,
               "observations": [
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 128,
-                  "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 128,
-                  "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 129,
-                  "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 129,
-                  "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1400,
-                  "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1400,
-                  "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1452,
-                  "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1452,
-                  "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"
-                }
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1, "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1, "sha256": "ab897fbdedfa502b2d839b6a56100887dccdc507555c282e59589e06300a62e2"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 128, "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 128, "sha256": "0ba28ee159e01319074f559f7246f1b3645ed2cf583b8b1fec3dd1779e270b41"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 129, "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 129, "sha256": "7a0062e5eac98c837c7ff7339834d2e9caf336d08ca8ab535d07afc74b6b93ff"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1400, "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1400, "sha256": "93543ea56aada66648669e9b726d850dd25aad35a52cbc97fbbb189d9304cd31"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1452, "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1452, "sha256": "e96545f376771534e441c00da31caab0568063b4f7a6829f1fe2ead652fb59b9"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1, "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1, "sha256": "454349e422f05297191ead13e21d3db520e5abef52055e4964b82fb213f593a1"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 32, "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 32, "sha256": "1d4be89954bc402cf1ed5e19e31585c558d605d80bc1efad6af51a30e0b557bc"}
               ],
               "role": "server"
             }
           ],
           "owned_cgroups_removed": true,
           "owned_namespaces_removed": true,
-          "payload_lengths": [
-            0,
-            1,
-            128,
-            129,
-            1400,
-            1452,
-            1,
-            0,
-            32
-          ],
+          "payload_lengths": [0, 1, 128, 129, 1400, 1452, 1, 0, 32],
           "prefix_and_lengths_match": true,
           "replay_identical": true
         },
@@ -1724,13 +651,7 @@
             "decode_rejected": "0",
             "final_accounted": true,
             "incomplete": false,
-            "kernel": {
-              "malformed": "0",
-              "matched": "48",
-              "no_cookie": "0",
-              "ring_dropped": "0",
-              "unsupported": "0"
-            },
+            "kernel": {"malformed": "0", "matched": "48", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
             "received": "48",
             "retained": "48",
             "run_id": "3401266-92843411099070",
@@ -1743,17 +664,11 @@
           "fragmentation": true,
           "hooks_detached": true,
           "mtu": 1500,
-          "namespace_ids": [
-            1,
-            2
-          ],
+          "namespace_ids": [1, 2],
           "ok": true,
           "oracles": [
             {
-              "cookies": [
-                "8201",
-                "8202"
-              ],
+              "cookies": ["8201", "8202"],
               "fragment_counters_delta": {
                 "Ip6FragCreates": 47,
                 "Ip6FragFails": 0,
@@ -1774,98 +689,23 @@
               "namespace": "net:[4026534277]",
               "native_io_verified": true,
               "observations": [
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1473,
-                  "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1473,
-                  "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 4096,
-                  "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 4096,
-                  "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 60000,
-                  "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 60000,
-                  "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"
-                }
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1473, "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1473, "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 4096, "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 4096, "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 60000, "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 60000, "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1, "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1, "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 32, "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 32, "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"}
               ],
               "role": "client"
             },
             {
-              "cookies": [
-                "28",
-                "29"
-              ],
+              "cookies": ["28", "29"],
               "fragment_counters_delta": {
                 "Ip6FragCreates": 47,
                 "Ip6FragFails": 0,
@@ -1886,115 +726,31 @@
               "namespace": "net:[4026534334]",
               "native_io_verified": true,
               "observations": [
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1473,
-                  "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1473,
-                  "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 4096,
-                  "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 4096,
-                  "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 60000,
-                  "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 60000,
-                  "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 1,
-                  "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 0,
-                  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 4,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"
-                },
-                {
-                  "captured_prefix_limit": 128,
-                  "family": 6,
-                  "full_native_io": true,
-                  "length": 32,
-                  "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"
-                }
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1473, "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1473, "sha256": "aba65c0c7a4cd751be1e0a8f1573e0fea641f185596193522824d022fa0ac573"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 4096, "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 4096, "sha256": "118b2f9d1424fa74b81c9a8b2567b229739aa86471526f86bc9a3ecbe944d164"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 60000, "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 60000, "sha256": "dff3016f333b754b17b0157106bd9a3cd72b1434a241e8dfa73919fcccbde57d"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 1, "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 1, "sha256": "19581e27de7ced00ff1ce50b2047e7a567c76b1cbaebabe5ef03f7c3017bb5b7"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+                {"captured_prefix_limit": 128, "family": 4, "full_native_io": true, "length": 32, "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"},
+                {"captured_prefix_limit": 128, "family": 6, "full_native_io": true, "length": 32, "sha256": "e291df7769841479a770468d79a44934e74509a0b3f2ab11f2aef64db6c1c2dc"}
               ],
               "role": "server"
             }
           ],
           "owned_cgroups_removed": true,
           "owned_namespaces_removed": true,
-          "payload_lengths": [
-            1473,
-            4096,
-            60000,
-            1,
-            0,
-            32
-          ],
+          "payload_lengths": [1473, 4096, 60000, 1, 0, 32],
           "prefix_and_lengths_match": true,
           "replay_identical": true
         }
       ],
       "host_network_changed": false,
-      "limits": [
-        "single_host_private_veth",
-        "prefix_only_above_128",
-        "no_raw_fragment_archival",
-        "no_high_load_or_physical_link_claim"
-      ],
+      "limits": ["single_host_private_veth", "prefix_only_above_128", "no_raw_fragment_archival", "no_high_load_or_physical_link_claim"],
       "ok": true,
       "owned_resources_removed": true,
       "production_cli": true,
@@ -2012,13 +768,7 @@
           "decode_rejected": "0",
           "final_accounted": true,
           "incomplete": false,
-          "kernel": {
-            "malformed": "0",
-            "matched": "60",
-            "no_cookie": "0",
-            "ring_dropped": "0",
-            "unsupported": "0"
-          },
+          "kernel": {"malformed": "0", "matched": "60", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
           "received": "60",
           "retained": "60",
           "run_id": "3401288-92844642364563",
@@ -2029,30 +779,10 @@
         },
         "capture_role": "client",
         "excluded": [
-          {
-            "cookie": "8203",
-            "family": 4,
-            "kind": "preexisting_socket_outside_scope",
-            "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"
-          },
-          {
-            "cookie": "8207",
-            "family": 4,
-            "kind": "different_udp_port",
-            "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"
-          },
-          {
-            "cookie": "8204",
-            "family": 6,
-            "kind": "preexisting_socket_outside_scope",
-            "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"
-          },
-          {
-            "cookie": "8208",
-            "family": 6,
-            "kind": "different_udp_port",
-            "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"
-          }
+          {"cookie": "8203", "family": 4, "kind": "preexisting_socket_outside_scope", "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"},
+          {"cookie": "8207", "family": 4, "kind": "different_udp_port", "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"},
+          {"cookie": "8204", "family": 6, "kind": "preexisting_socket_outside_scope", "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"},
+          {"cookie": "8208", "family": 6, "kind": "different_udp_port", "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"}
         ],
         "facts": 60,
         "full_payload_claim_above_128": false,
@@ -2063,10 +793,7 @@
         "port": 50703,
         "prefix_and_lengths_match": true,
         "replay_identical": true,
-        "selected_cookies": [
-          "8205",
-          "8206"
-        ],
+        "selected_cookies": ["8205", "8206"],
         "workload_scope": "/sys/fs/cgroup/gewyvern-production-test-boundaries-3401282-1795171669694817198"
       },
       {
@@ -2075,13 +802,7 @@
           "decode_rejected": "0",
           "final_accounted": true,
           "incomplete": false,
-          "kernel": {
-            "malformed": "0",
-            "matched": "60",
-            "no_cookie": "0",
-            "ring_dropped": "0",
-            "unsupported": "0"
-          },
+          "kernel": {"malformed": "0", "matched": "60", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
           "received": "60",
           "retained": "60",
           "run_id": "3401364-92844887777750",
@@ -2092,30 +813,10 @@
         },
         "capture_role": "client",
         "excluded": [
-          {
-            "cookie": "40977",
-            "family": 4,
-            "kind": "preexisting_socket_outside_scope",
-            "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"
-          },
-          {
-            "cookie": "40981",
-            "family": 4,
-            "kind": "different_udp_port",
-            "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"
-          },
-          {
-            "cookie": "40978",
-            "family": 6,
-            "kind": "preexisting_socket_outside_scope",
-            "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"
-          },
-          {
-            "cookie": "40982",
-            "family": 6,
-            "kind": "different_udp_port",
-            "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"
-          }
+          {"cookie": "40977", "family": 4, "kind": "preexisting_socket_outside_scope", "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"},
+          {"cookie": "40981", "family": 4, "kind": "different_udp_port", "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"},
+          {"cookie": "40978", "family": 6, "kind": "preexisting_socket_outside_scope", "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"},
+          {"cookie": "40982", "family": 6, "kind": "different_udp_port", "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"}
         ],
         "facts": 60,
         "full_payload_claim_above_128": false,
@@ -2126,10 +827,7 @@
         "port": 40895,
         "prefix_and_lengths_match": true,
         "replay_identical": true,
-        "selected_cookies": [
-          "40979",
-          "40980"
-        ],
+        "selected_cookies": ["40979", "40980"],
         "workload_scope": "/sys/fs/cgroup/gewyvern-production-test-boundaries-3401282-1795171669944647344"
       },
       {
@@ -2138,13 +836,7 @@
           "decode_rejected": "0",
           "final_accounted": true,
           "incomplete": false,
-          "kernel": {
-            "malformed": "0",
-            "matched": "60",
-            "no_cookie": "0",
-            "ring_dropped": "0",
-            "unsupported": "0"
-          },
+          "kernel": {"malformed": "0", "matched": "60", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
           "received": "60",
           "retained": "60",
           "run_id": "3401376-92845078775828",
@@ -2155,30 +847,10 @@
         },
         "capture_role": "client",
         "excluded": [
-          {
-            "cookie": "20503",
-            "family": 4,
-            "kind": "preexisting_socket_outside_scope",
-            "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"
-          },
-          {
-            "cookie": "32",
-            "family": 4,
-            "kind": "different_udp_port",
-            "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"
-          },
-          {
-            "cookie": "20504",
-            "family": 6,
-            "kind": "preexisting_socket_outside_scope",
-            "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"
-          },
-          {
-            "cookie": "33",
-            "family": 6,
-            "kind": "different_udp_port",
-            "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"
-          }
+          {"cookie": "20503", "family": 4, "kind": "preexisting_socket_outside_scope", "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"},
+          {"cookie": "32", "family": 4, "kind": "different_udp_port", "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"},
+          {"cookie": "20504", "family": 6, "kind": "preexisting_socket_outside_scope", "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"},
+          {"cookie": "33", "family": 6, "kind": "different_udp_port", "reply_sha256": "f1b07bf56f495f7c08da67afd48b35e785e56bf303ea8717c4200ed721479a70"}
         ],
         "facts": 60,
         "full_payload_claim_above_128": false,
@@ -2189,10 +861,7 @@
         "port": 58833,
         "prefix_and_lengths_match": true,
         "replay_identical": true,
-        "selected_cookies": [
-          "30",
-          "31"
-        ],
+        "selected_cookies": ["30", "31"],
         "workload_scope": "/sys/fs/cgroup/gewyvern-production-test-boundaries-3401282-1795171670130647991/workload"
       },
       {
@@ -2201,13 +870,7 @@
           "decode_rejected": "0",
           "final_accounted": true,
           "incomplete": false,
-          "kernel": {
-            "malformed": "0",
-            "matched": "60",
-            "no_cookie": "0",
-            "ring_dropped": "0",
-            "unsupported": "0"
-          },
+          "kernel": {"malformed": "0", "matched": "60", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
           "received": "60",
           "retained": "60",
           "run_id": "3401390-92845351126863",
@@ -2227,43 +890,16 @@
         "port": 43638,
         "prefix_and_lengths_match": true,
         "replay_identical": true,
-        "selected_cookies": [
-          "20511",
-          "20512"
-        ],
+        "selected_cookies": ["20511", "20512"],
         "workload_scope": "/sys/fs/cgroup/gewyvern-production-test-boundaries-3401282-1795171670382678782"
       }
     ],
     "loopback_mtu": 65536,
     "native_peers_not_protocol_servers": true,
-    "not_proven": [
-      "full_payload_above_128",
-      "fragmentation",
-      "GSO_GRO",
-      "external_interfaces",
-      "protocol_conformance",
-      "high_load",
-      "multiple_hosts_or_kernels"
-    ],
+    "not_proven": ["full_payload_above_128", "fragmentation", "GSO_GRO", "external_interfaces", "protocol_conformance", "high_load", "multiple_hosts_or_kernels"],
     "ok": true,
     "owned_resources_removed": true,
-    "payload_lengths": [
-      0,
-      1,
-      2,
-      3,
-      4,
-      127,
-      128,
-      129,
-      512,
-      1400,
-      4096,
-      60000,
-      1,
-      0,
-      32
-    ],
+    "payload_lengths": [0, 1, 2, 3, 4, 127, 128, 129, 512, 1400, 4096, 60000, 1, 0, 32],
     "production_cli": true,
     "schema_version": 1,
     "validation_capture_used": false
@@ -2279,15 +915,7 @@
     "evidence_guard_status": "passed",
     "native_validation_harness_tests_passed": 55,
     "native_validation_harness_tests_failed": 0,
-    "status_validation": {
-      "schema_version": 4,
-      "status": "valid",
-      "cells": 39,
-      "coverage_requirements": 37,
-      "gui_operations": 35,
-      "gui_chains": 11,
-      "gui_target_score": 100
-    },
+    "status_validation": {"schema_version": 4, "status": "valid", "cells": 39, "coverage_requirements": 37, "gui_operations": 35, "gui_chains": 11, "gui_target_score": 100},
     "status_validation_scope": "Catalog consistency and declared GUI target coverage, not overall product readiness."
   },
   "raw_evidence_sha256": {
@@ -2304,18 +932,8 @@
   "cleanup": {
     "docker_inventory_restored": true,
     "network_namespace_inventory_restored": true,
-    "before": {
-      "containers": 15,
-      "networks": 6,
-      "volumes": 54,
-      "named_network_namespaces": 0
-    },
-    "after": {
-      "containers": 15,
-      "networks": 6,
-      "volumes": 54,
-      "named_network_namespaces": 0
-    },
+    "before": {"containers": 15, "networks": 6, "volumes": 54, "named_network_namespaces": 0},
+    "after": {"containers": 15, "networks": 6, "volumes": 54, "named_network_namespaces": 0},
     "owned_cgroups_remaining": 0,
     "bpf_temporary_paths_remaining": 0,
     "temporary_build_container_removed": true,

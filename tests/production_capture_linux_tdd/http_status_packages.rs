@@ -3,8 +3,15 @@ use super::*;
 use crate::boundaries::hash;
 use std::net::SocketAddrV4;
 
+#[path = "http_status_aggregate.rs"]
+mod aggregate;
+#[path = "http_status_body.rs"]
+mod body;
 #[path = "http_status_chunked.rs"]
 mod chunked;
+#[path = "http_status_continuity.rs"]
+mod continuity;
+use body::expected_progress;
 #[path = "http_status_eof.rs"]
 mod eof;
 #[path = "http_status_sequence.rs"]
@@ -18,6 +25,7 @@ const REQUEST_HEADER: &str = "private-client-375";
 const REQUEST_BODY: &str = "private-upload-698";
 const RESPONSE_HEADER: &str = "private-server-834";
 const RESPONSE_BODY: &str = "HTTP/1.1 599 private-content-612";
+
 type Sequence = (&'static str, &'static [u16]);
 fn caddy_sequences(mode: &str) -> &'static [Sequence] {
     match mode {
@@ -82,7 +90,7 @@ fn responses(mode: &str) -> &'static [Response] {
 }
 
 fn caddy(addr: SocketAddrV4, dir: &Path, upstream: Option<&TcpListener>, mode: &str) -> Process {
-    let mut routes: Vec<_> = [200, 404, 503].map(|status| json!({
+    let mut routes: Vec<_> = [200, 404, 408, 413, 503, 504].map(|status| json!({
         "match":[{"path":[format!("/{PATH_MARKER}/{status}")],"header":{"X-Lab":[REQUEST_HEADER]}}],
         "handle":[{"handler":"static_response","status_code":status,
             "headers":{"X-Lab":[RESPONSE_HEADER]},"body":RESPONSE_BODY}],
@@ -226,13 +234,19 @@ fn client() {
     let mode = std::env::var("GEWY_HTTP_MODE").unwrap();
     let mut records = Vec::new();
     let record = |name: &str, stream: &TcpStream, statuses: Vec<u16>| {
-        json!({
+        let mut record = json!({
             "name":name,"client_statuses":statuses,"local_port":stream.local_addr().unwrap().port(),
             "socket_cookie":socket2::SockRef::from(stream).cookie().unwrap().to_string(),
-        })
+        });
+        if mode.starts_with("timing-continuity") {
+            record["total_retrans"] = json!(continuity::retransmits(stream));
+        }
+        record
     };
     let sequences = caddy_sequences(&mode);
-    if mode.starts_with("eof-") {
+    if let Some(workload) = aggregate::workload(&mode) {
+        records = aggregate::clients(port, record, workload);
+    } else if mode.starts_with("eof-") {
         records = eof::client_records(&mode, &dir, port, record);
     } else if mode.starts_with("timing-") {
         records = timing::client_records(&mode, &dir, port, record);
@@ -351,10 +365,47 @@ fn compare(
             "unexpected content in {mode}"
         );
     }
-    let report: Value = serde_json::from_str(&raw).unwrap();
+    let mut report: Value = serde_json::from_str(&raw).unwrap();
+    let summary = if observation == Observation::Timing {
+        let summary = report
+            .as_object_mut()
+            .unwrap()
+            .remove("timing_summary")
+            .unwrap();
+        aggregate::check_summary(&summary, &report["connections"]);
+        Some(summary)
+    } else {
+        None
+    };
+    if observation == Observation::Timing && !mode.starts_with("timing-continuity") {
+        for row in report["connections"].as_array_mut().unwrap() {
+            if let Some(count) = row
+                .as_object_mut()
+                .unwrap()
+                .remove("repeated_request_segments")
+            {
+                assert!(count.as_u64().unwrap() > 0);
+                assert!(!row["transactions"].as_array().unwrap().is_empty());
+            }
+        }
+    }
     let rows = report["connections"].as_array().unwrap();
     let clients: Vec<Value> =
         serde_json::from_slice(&fs::read(dir.join("client.json")).unwrap()).unwrap();
+    if mode.starts_with("timing-continuity") {
+        return continuity::compare(exit, &report, summary.as_ref().unwrap(), &clients);
+    }
+    if let Some(workload) = aggregate::workload(mode) {
+        return aggregate::compare(
+            scope,
+            port,
+            exit,
+            &report,
+            summary.unwrap(),
+            &clients,
+            workload,
+        );
+    }
     if mode.starts_with("eof-") {
         return eof::compare(mode, scope, port, exit, observation, &report, &clients);
     }
@@ -445,10 +496,18 @@ fn run_case(
     fs::create_dir(dir).unwrap();
     let mut listener = Some(TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap());
     let port = listener.as_ref().unwrap().local_addr().unwrap().port();
-    let upstream =
-        (mode == "caddy-chunked").then(|| TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap());
+    let reuse = mode.starts_with("timing-reuse-");
+    let workload = aggregate::workload(mode);
+    let upstream = (workload.is_some()
+        || matches!(
+            mode,
+            "caddy-chunked" | "timing-caddy-cut" | "timing-upload-caddy"
+        )
+        || (reuse && mode != "timing-reuse-idle"))
+        .then(|| TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap());
     let server = (!caddy_sequences(mode).is_empty()
-        || matches!(mode, "timing-caddy" | "eof-caddy"))
+        || upstream.is_some()
+        || matches!(mode, "timing-caddy" | "timing-reuse-idle" | "eof-caddy"))
     .then(|| {
         drop(listener.take());
         caddy(
@@ -469,6 +528,10 @@ fn run_case(
         // A client outside this cgroup reaches the same server during capture.
         read_response(&mut connect(port), 503, true, dir);
     }
+    let control = workload.map(|workload| (aggregate::control(port), workload));
+    let trace = mode
+        .starts_with("timing-continuity")
+        .then(|| continuity::start(dir, port));
     let mut worker = Process(
         Command::new(std::env::current_exe().unwrap())
             .args([
@@ -489,15 +552,28 @@ fn run_case(
         if mode.starts_with("eof-") {
             held = eof::peer(listener, mode, dir);
         } else if observation == Observation::Timing {
-            timing::peer(listener, mode, dir);
+            held = timing::peer(listener, mode, dir);
         } else {
             controlled_peer(listener, mode, dir);
         }
     }
-    if let Some(listener) = upstream {
-        chunked::serve_stream(listener, dir);
+    if let (Some(listener), Some((control, workload))) = (upstream.as_ref(), control) {
+        aggregate::serve(listener, control, workload);
+    } else if let Some(listener) = upstream {
+        let partial = matches!(
+            mode,
+            "timing-upload-caddy" | "timing-reuse-upload" | "timing-reuse-recovered"
+        );
+        let mut stream = chunked::accept_post(&listener, partial);
+        match mode {
+            "timing-caddy-cut" => body::send_proxy_prefix(&mut stream, dir),
+            "timing-upload-caddy" => held = Some(stream),
+            _ if reuse => held = Some(timing::reuse::upstream(stream, mode, dir)),
+            _ => chunked::serve_stream(stream, dir),
+        }
     }
-    if held.is_some() {
+    let proxy_wait = reuse || mode == "timing-upload-caddy";
+    if held.is_some() || proxy_wait {
         until(|| dir.join("stop-before-fin").is_file());
     } else {
         assert!(wait(&mut worker, 15).success(), "{mode}");
@@ -505,8 +581,14 @@ fn run_case(
     signal(&capture, libc::SIGTERM);
     let exit = wait(&mut capture, 10).code().unwrap();
     detached(scope);
-    if let Some(stream) = held {
-        drop(stream);
+    if let Some(trace) = trace {
+        continuity::stop(dir, trace);
+    }
+    if held.is_some() || proxy_wait {
+        if proxy_wait {
+            fs::write(dir.join("detached"), []).unwrap();
+        }
+        drop(held);
         assert!(wait(&mut worker, 10).success(), "{mode}");
     }
     compare(dir, mode, scope, port, exit, observation)
