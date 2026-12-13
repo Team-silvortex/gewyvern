@@ -29,18 +29,36 @@ Then extend the binding with Elixir-style pipeline steps:
 - `|> operation :datagram_exchange`
 - `|> param :sock_lineage_fragment.capture_comm, true`
 - `|> evidence :sock_lineage, :core_requirement`
+- `|> sequence :socket, :hello, :ask, :answer` (or `:flow`)
+- `|> transaction :coalesce` (or `:ambiguous`)
+- `|> branch :flow` (or `:socket`), then `|> optional :context` if needed
+  and at least two paths such as `|> when :ok, :context, :accepted` and
+  `|> when :no, :context, :rejected`
+- `|> timing timeout_ms: 1000` (only with a sequence or supported transaction)
+- `|> observe pred: ..., stage: ..., event: ..., narr: ..., dedupe: ...`
 - `|> program_rule pred: ..., stage: ..., narr: ..., dedupe: ...`
 - `|> reason_rule pred: ..., event: ..., narr: ..., dedupe: ...`
 - `|> include "./module.gewy"`
 - `|> use :network_module`
 - `|> use :network_module, :demo_app_model, :datagram_exchange`
 
+A program may contain one [completion policy](gewylang-llm-guide.md#completion-policies)
+after expansion. Completion steps use positional arguments. The optional
+[timing step](gewylang-llm-guide.md#window-and-timing) uses a named `timeout_ms` field.
+
 Rule steps also accept a compact keyword surface for the longest field names:
 
 - `pred` as an alias for `predicate`
 - `narr` as an alias for `narrative`
 - `mod` as an alias for `module`
-- `event` as an alias for `key_event` in `reason_rule(...)`
+- `event` as an alias for `key_event` in `reason_rule` and `observe`
+
+[Paired observations](gewylang-llm-guide.md#rule-calls) require both signals
+and named arguments. Each expands to two semantic calls at the original
+source line. No partially compiled pair is returned on an invalid field.
+For single rules use only `stage` on `program_rule` and only `event` on
+`reason_rule`. A stray `stage` on a reason rule is now rejected instead
+of silently ignored.
 
 Canonical rule calls use named compact fields in the order documented by
 [the style standard](gewylang-style.md). Positional rule fields are migration
@@ -230,7 +248,7 @@ The current recommended stable subset is intentionally small:
 - trailing default parameters for function units
 - local immutable `let` bindings inside function units
 - `include(...)` for file composition
-- named-field `program_rule` and `reason_rule` calls
+- named-field `observe`, `program_rule` and `reason_rule` calls
 - compact rule aliases such as `pred`, `narr`, `mod`, and `event`
 - `$name` placeholders
 

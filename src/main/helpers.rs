@@ -231,6 +231,12 @@ pub(crate) fn filter_export_by_pid(export: &ExportBundle, pid: u32) -> ExportBun
     filtered.debug_summary.accepted_facts = filtered.facts.len() as u64;
     filtered.debug_summary.rejected_facts = filtered.rejected_facts.len() as u64;
     filtered.debug_summary.flows = filtered.flows.len() as u64;
+    // Window-wide percentiles cannot be projected onto a subset of flows.
+    if filtered.program_flows.len() != export.program_flows.len()
+        || filtered.facts.len() != export.facts.len()
+    {
+        filtered.program_timing = None;
+    }
     filtered.debug_summary.program_flows = filtered.program_flows.len() as u64;
     filtered.debug_summary.program_findings = filtered.program_findings.len() as u64;
     filtered.debug_summary.module_findings = filtered.module_findings.len() as u64;

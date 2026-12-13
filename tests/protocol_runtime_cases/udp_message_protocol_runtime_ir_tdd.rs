@@ -37,6 +37,182 @@ fn udp_message_context_and_legacy_prefixes_are_not_exchange_evidence() {
 }
 
 #[test]
+fn udp_pairing_uses_declared_roles_not_conventional_phase_names() {
+    use gewyvern::dsl::compile_str;
+    use gewyvern::runtime::{RuntimeSession, SessionConfig};
+
+    let source = include_str!("../../protocols/coap/get/main.gewy")
+        .replace("phase: :send_request", "phase: :ask")
+        .replace("phase: :receive_response", "phase: :answer");
+    let run = |source: &str, token: u8| {
+        let binding = compile_str(source).unwrap();
+        let mut session =
+            RuntimeSession::start(SessionConfig::for_binding(binding).unwrap()).unwrap();
+        session.ingest(coap(3, Egress, &[0x41, 1, 0, 2, 7]));
+        session.ingest(coap(4, Ingress, &[0x61, 0x45, 0, 2, token]));
+        session.into_export_bundle()
+    };
+    let paired = run(&source, 7);
+    assert_eq!(paired.protocol_ir.len(), 1);
+    assert_eq!(paired.protocol_ir[0].operation, "coap_get");
+    let names: Vec<_> = paired.program_flows[0]
+        .stages
+        .iter()
+        .filter_map(|stage| stage.phase.as_deref())
+        .collect();
+    assert_eq!(names, ["ask", "answer"]);
+    assert!(run(&source, 8).protocol_ir.is_empty());
+    let partial = source
+        .lines()
+        .filter(|line| !line.contains("phase: :answer"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let different_scope = source.replace(
+        "mod: $module_name, phase: :answer",
+        "mod: :other, phase: :answer",
+    );
+    let collision = source.replace("phase: :resolve_upstream", "phase: :ask");
+    for invalid in [partial, different_scope, collision] {
+        assert!(compile_str(&invalid).is_err());
+        // Sources without an explicit contract still export incomplete stages.
+        let legacy = invalid
+            .replace("|> transaction :coalesce", "")
+            .replace("|> timing timeout_ms: 1000", "");
+        let result = run(&legacy, 7);
+        assert!(!result.program_flows[0].stages.is_empty());
+        assert!(result.protocol_ir.is_empty());
+    }
+}
+
+#[test]
+fn declared_retry_policy_changes_only_overlapping_requests() {
+    use gewyvern::dsl::compile_str;
+    use gewyvern::runtime::{RuntimeSession, SessionConfig};
+
+    let source = include_str!("../../protocols/coap/get/main.gewy");
+    let strict = source.replace("transaction :coalesce", "transaction :ambiguous");
+    let legacy = source
+        .replace("|> transaction :coalesce", "")
+        .replace("|> timing timeout_ms: 1000", "");
+    let run = |source: &str, retry: bool, independent: bool| {
+        let binding = compile_str(source).unwrap();
+        let mut session =
+            RuntimeSession::start(SessionConfig::for_binding(binding).unwrap()).unwrap();
+        session.ingest(coap(3, Egress, &[0x41, 1, 0, 2, 7]));
+        if retry {
+            session.ingest(coap(4, Egress, &[0x41, 1, 0, 2, 7]));
+        }
+        session.ingest(coap(5, Ingress, &[0x61, 0x45, 0, 2, 7]));
+        if independent {
+            session.ingest(coap(6, Egress, &[0x41, 1, 0, 3, 8]));
+            session.ingest(coap(7, Ingress, &[0x61, 0x45, 0, 3, 8]));
+        }
+        session.into_export_bundle()
+    };
+    let combined = run(source, true, false);
+    assert_eq!(combined.protocol_ir.len(), 1);
+    assert_eq!(combined.protocol_ir, run(&legacy, true, false).protocol_ir);
+    let blocked = run(&strict, true, false);
+    assert_eq!(combined.program_flows, blocked.program_flows);
+    assert!(blocked.protocol_ir.is_empty());
+    let mixed = run(&strict, true, true).program_timing.unwrap();
+    assert_eq!(
+        (mixed.ambiguous, mixed.completed, mixed.timed_out),
+        (1, 1, 0)
+    );
+    let retried = combined.program_timing.unwrap();
+    assert_eq!(
+        (retried.coalesced, retried.completed, retried.total),
+        (1, 0, None)
+    );
+    assert_eq!(run(&strict, false, false).protocol_ir.len(), 1);
+    assert_eq!(run(&strict, true, true).protocol_ir.len(), 1);
+    let forward = source.replace(
+        "transaction :coalesce",
+        "sequence :flow, :send_request, :receive_response",
+    );
+    let reversed = forward.replace(
+        ":send_request, :receive_response",
+        ":receive_response, :send_request",
+    );
+    assert_eq!(run(&forward, false, false).protocol_ir.len(), 1);
+    assert!(run(&reversed, false, false).protocol_ir.is_empty());
+}
+
+#[test]
+fn timed_coap_uses_keys_and_freeze_horizon_not_admission_cutoff() {
+    use gewyvern::dsl::compile_str;
+    use gewyvern::runtime::{RuntimeSession, SessionConfig};
+    use std::time::{Duration, UNIX_EPOCH};
+    let src = include_str!("../../protocols/coap/get/main.gewy");
+    let mut session =
+        RuntimeSession::start(SessionConfig::for_binding(compile_str(src).unwrap()).unwrap())
+            .unwrap();
+    let base = UNIX_EPOCH + Duration::from_secs(100);
+    let packet = |id, time, dir, token| {
+        let msg = if dir == Egress {
+            [0x41, 1, 0, 2, token]
+        } else {
+            [0x61, 0x45, 0, 2, token]
+        };
+        let mut f = coap(id, dir, &msg);
+        f.ts = base + Duration::from_millis(time);
+        f
+    };
+    session.ingest(packet(1, 0, Egress, 1));
+    session.ingest(packet(2, 50, Egress, 2));
+    session.ingest(packet(3, 60, Ingress, 2));
+    session.ingest(packet(4, 80, Ingress, 9));
+    let open = session.export_bundle().program_timing.unwrap();
+    assert_eq!((open.completed, open.pending, open.timed_out), (1, 1, 0));
+    assert_eq!(open.total.unwrap().max_ns, 10_000_000);
+    session.freeze(base + Duration::from_millis(1000));
+    let exact = session.export_bundle().program_timing.unwrap();
+    assert_eq!((exact.pending, exact.timed_out), (1, 0));
+    session.freeze(base + Duration::from_millis(1001));
+    let elapsed = session.export_bundle().program_timing.unwrap();
+    assert_eq!((elapsed.pending, elapsed.timed_out), (0, 1));
+    session.ingest(packet(5, 1202, Ingress, 1));
+    assert_eq!(session.export_bundle().program_timing.unwrap().timed_out, 1);
+    session.ingest(packet(6, 1201, Ingress, 1));
+    let export = session.into_export_bundle();
+    let timing = export.program_timing.as_ref().unwrap();
+    assert_eq!((timing.completed, timing.late, timing.timed_out), (2, 1, 0));
+    let total = timing.total.as_ref().unwrap();
+    assert_eq!((total.p50_ns, total.p95_ns), (10_000_000, 1_201_000_000));
+    assert_eq!(timing.transitions[0].elapsed, timing.total);
+    let saved = export.to_json();
+    let restored = gewyvern::export::ExportBundle::from_json(&saved).unwrap();
+    assert_eq!(
+        restored.replay().unwrap().program_timing,
+        export.program_timing
+    );
+    let bad = saved.replace("\"late\":1", "\"late\":3");
+    assert!(gewyvern::export::ExportBundle::from_json(&bad).is_err());
+}
+
+#[test]
+fn udp_single_direction_uses_a_unique_declared_phase_not_its_spelling() {
+    use gewyvern::dsl::compile_str;
+    use gewyvern::runtime::{RuntimeSession, SessionConfig};
+
+    let source = include_str!("../../protocols/ssdp/notify/main.gewy")
+        .replace("phase: :send_notify", "phase: :publish");
+    let run = |source: &str| {
+        let binding = compile_str(source).unwrap();
+        let mut session =
+            RuntimeSession::start(SessionConfig::for_binding(binding).unwrap()).unwrap();
+        session.ingest(ssdp(3, 42, Egress, NOTIFY));
+        session.into_export_bundle()
+    };
+    let observed = run(&source);
+    assert_eq!(observed.protocol_ir.len(), 1);
+    assert_eq!(observed.protocol_ir[0].operation, "ssdp_notify");
+    let collision = source.replace("phase: :resolve_multicast", "phase: :publish");
+    assert!(run(&collision).protocol_ir.is_empty());
+}
+
+#[test]
 fn coap_piggybacked_ack_needs_both_message_id_and_exact_token() {
     for (name, method, result, phase, op) in [
         ("get", 1, 0x45, "receive_response", "coap_get"),

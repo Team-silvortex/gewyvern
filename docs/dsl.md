@@ -146,7 +146,7 @@ The current recommended stable subset is:
 - trailing default parameters for function units
 - local immutable `let` bindings inside function units
 - `include(...)` for package/file composition
-- named-field `program_rule` and `reason_rule` calls
+- named-field `observe`, `program_rule` and `reason_rule` calls
 
 This is the best target if you want DSLs that are likely to remain stable
 through the current hardening path.

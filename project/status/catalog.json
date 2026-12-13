@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "project": "gewyvern",
-  "checkpoint": "v2.8.6-community-release",
+  "checkpoint": "v2.8.7-community-release",
   "calibration": {
     "model": "priority-weighted-strength-v1",
     "as_of": "2026-12-07"
@@ -1156,6 +1156,11 @@
         { "kind": "test", "path": "tests/udp_offload_provenance_tdd.rs", "state": "present" },
         { "kind": "test", "path": "tests/udp_offload_provenance_tdd/groups.rs", "state": "present" },
         { "kind": "documentation", "path": "docs/live-udp-capture.md", "state": "present" },
+        { "kind": "documentation", "path": "docs/live-syslog.md", "state": "present" },
+        { "kind": "source", "path": "src/ir/syslog.rs", "state": "present" },
+        { "kind": "test", "path": "src/main/tests/syslog_summary.rs", "state": "present" },
+        { "kind": "test", "path": "tests/production_capture_linux_tdd/syslog.rs", "state": "present" },
+        { "kind": "test", "path": "docs/fixtures/gewyvern_syslog_udp_linux_x86_64_20261213.json", "state": "present" },
         { "kind": "source", "path": "src/socket_input/unix_socket.rs", "state": "present" },
         { "kind": "test", "path": "tests/ipv6_capture_ingest_tdd.rs", "state": "present" },
         { "kind": "test", "path": "docs/fixtures/gewyvern_ipv6_product_ingest_linux_x86_64_20261113.json", "state": "present" },

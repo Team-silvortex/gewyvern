@@ -206,6 +206,26 @@ pub fn validate_binding_ir(binding: &BindingReport) -> IrValidationReport {
     if let Some(model) = &binding.program_model {
         require_text(&mut report, "program_model.id", &model.id);
         require_text(&mut report, "program_model.operation", &model.operation);
+        if let Some(ms) = model.timeout_ms
+            && binding
+                .window
+                .as_ref()
+                .is_none_or(|window| ms > window.duration_ms)
+        {
+            report.push(
+                IrInvariantCode::OperationShapeMismatch,
+                "program_model.timeout_ms",
+                "timeout requires a window at least as long",
+            );
+        }
+        validate_completion(
+            &mut report,
+            "program_model",
+            model.completion.as_deref(),
+            model.timeout_ms,
+            true,
+            None,
+        );
     }
 
     let fragments = binding
@@ -426,6 +446,61 @@ fn validate_analysis_model_kind(
     }
 }
 
+fn validate_completion(
+    report: &mut IrValidationReport,
+    path: &str,
+    policy: Option<&str>,
+    timeout_ms: Option<u64>,
+    program: bool,
+    rules: Option<&[IrRuleReport]>,
+) {
+    if let Some(ms) = timeout_ms
+        && (policy.is_none() || ms == 0 || ms > i64::MAX as u64)
+    {
+        report.push(
+            IrInvariantCode::OperationShapeMismatch,
+            format!("{path}.timeout_ms"),
+            "timing requires a completion and a positive duration",
+        );
+    }
+    let Some(label) = policy else { return };
+    let Some(policy) = gewylang_contract::Completion::from_label(label).filter(|_| program) else {
+        report.push(
+            IrInvariantCode::OperationShapeMismatch,
+            format!("{path}.completion"),
+            "expected a valid program completion policy",
+        );
+        return;
+    };
+    let phases = match &policy {
+        gewylang_contract::Completion::Transaction(_) => return,
+        gewylang_contract::Completion::Sequence { phases, .. } => phases.as_slice(),
+        gewylang_contract::Completion::Branch(plan) => {
+            if timeout_ms.is_some() {
+                report.push(
+                    IrInvariantCode::OperationShapeMismatch,
+                    format!("{path}.timeout_ms"),
+                    "timing cannot be combined with branch",
+                );
+            }
+            plan.phases()
+        }
+    };
+    if let Some(rules) = rules {
+        let emitting = rules
+            .iter()
+            .filter(|r| r.signal.is_some())
+            .map(|r| (r.module.as_deref(), r.phase.as_deref(), ()));
+        if let Err(message) = crate::validate_sequence(phases, emitting, |_, ()| Ok(())) {
+            report.push(
+                IrInvariantCode::PhaseShapeMismatch,
+                format!("{path}.completion"),
+                message,
+            );
+        }
+    }
+}
+
 fn validate_analysis_model(
     report: &mut IrValidationReport,
     path: &str,
@@ -442,6 +517,14 @@ fn validate_analysis_model(
             format!("expected '{expected_kind}', found '{}'", model.kind),
         );
     }
+    validate_completion(
+        report,
+        path,
+        model.completion.as_deref(),
+        model.timeout_ms,
+        expects_operation,
+        Some(&model.rules),
+    );
     match (&model.operation, expects_operation) {
         (Some(operation), true) => {
             require_text(report, format!("{path}.operation"), operation);
@@ -561,6 +644,19 @@ fn validate_program_stage_shape(
                 Some(binding_model.operation.as_str()),
                 analysis_model.operation.as_deref(),
             );
+            compare_option_text(
+                report,
+                "analysis.program_model.completion",
+                binding_model.completion.as_deref(),
+                analysis_model.completion.as_deref(),
+            );
+            if binding_model.timeout_ms != analysis_model.timeout_ms {
+                report.push(
+                    IrInvariantCode::StageShapeMismatch,
+                    "analysis.program_model.timeout_ms",
+                    "timeout differs from Binding IR",
+                );
+            }
             compare_count(
                 report,
                 "analysis.program_model.rules",
@@ -891,6 +987,8 @@ mod tests {
                 program_model: Some(ProgramModelReport {
                     id: "dns_model".into(),
                     operation: "dns_query".into(),
+                    completion: None,
+                    timeout_ms: None,
                     rules: 1,
                 }),
                 fragment_params: vec![FragmentParamReport {
@@ -926,6 +1024,8 @@ mod tests {
                     kind: "program_model".into(),
                     id: "dns_model".into(),
                     operation: Some("dns_query".into()),
+                    completion: None,
+                    timeout_ms: None,
                     rules: vec![rule],
                 }),
                 reason_model: None,
@@ -1007,6 +1107,8 @@ mod tests {
             kind: "declarative_reason_model".into(),
             id: "udp_datagram_l1".into(),
             operation: None,
+            completion: None,
+            timeout_ms: None,
             rules: Vec::new(),
         });
 

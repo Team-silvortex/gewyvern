@@ -12,6 +12,10 @@
     }
   ],
   "$defs": {
+    "completion": {
+      "type": "string",
+      "pattern": "^(transaction:(coalesce|ambiguous)|sequence:(flow|socket)(:[^:\\s]+){2,64}|branch:(flow|socket)(:[?][A-Za-z0-9_.-]{1,128}){0,64}(:[A-Za-z0-9_.-]{1,128}=[A-Za-z0-9_.-]{1,128}(,[A-Za-z0-9_.-]{1,128}){0,63}){2,32})$"
+    },
     "fingerprint": {
       "type": "object",
       "additionalProperties": false,
@@ -160,6 +164,8 @@
           "type": "string",
           "minLength": 1
         },
+        "completion": { "$ref": "#/$defs/completion" },
+        "timeout_ms": { "type": "integer", "minimum": 1, "maximum": 9223372036854775807 },
         "operation": {
           "type": "string",
           "minLength": 1
@@ -451,6 +457,8 @@
           "type": "string",
           "minLength": 1
         },
+        "completion": { "$ref": "#/$defs/completion" },
+        "timeout_ms": { "type": "integer", "minimum": 1, "maximum": 9223372036854775807 },
         "operation": {
           "type": [
             "string",

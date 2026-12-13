@@ -4,7 +4,9 @@ use crate::ledger::{FactEnvelope, FactId};
 use crate::protocol_profiles::{
     ProtocolSummary, ProtocolSurfaceSummary, protocol_summaries, protocol_surface_from_summaries,
 };
+use gewylang_ir::{TimingCollector, TimingReport};
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::SystemTime;
 
 mod dhcpv6;
 mod exchange;
@@ -29,21 +31,33 @@ pub struct ProtocolIr {
 }
 
 pub(crate) fn infer_protocol_ir(
+    model: &crate::program::ProgramModel,
     program_flows: &mut [ProgramFlow],
     transports: &[FlowSnapshot],
     facts: &[FactEnvelope],
     summaries: Option<&[ProtocolSummary]>,
-) -> Vec<ProtocolIr> {
+    end: Option<SystemTime>,
+) -> (Vec<ProtocolIr>, Option<TimingReport>) {
     // Stage annotations and operation qualification must use the same retained window.
     dhcpv6::mark_uncertain_renew_replies(program_flows, facts);
-    let operations = protocol_operations(program_flows, transports, facts);
-    if operations.is_empty() {
-        return Vec::new();
+    let Ok(plan) = model.resolve_completion() else {
+        return (Vec::new(), None);
+    };
+    if let Some(branch) = plan.branch {
+        let machine = gewylang_ir::BranchMachine::new(branch);
+        for flow in program_flows.iter_mut() {
+            flow.outcome = exchange::branch_outcome(flow, facts, branch.scope(), &machine);
+        }
     }
-    match summaries {
+    let mut timer = model.timeout_ms.and_then(|ms| plan.timing(ms, end));
+    let operations = protocol_operations(&plan, program_flows, transports, facts, timer.as_mut());
+    let timing = timer.map(TimingCollector::finish);
+    let results = match summaries {
+        _ if operations.is_empty() => Vec::new(),
         Some(snapshot) => infer_operations(operations, snapshot),
         None => infer_operations(operations, &protocol_summaries()),
-    }
+    };
+    (results, timing)
 }
 
 fn lookup(facts: &[FactEnvelope], id: FactId) -> Option<&FactEnvelope> {
@@ -53,16 +67,26 @@ fn lookup(facts: &[FactEnvelope], id: FactId) -> Option<&FactEnvelope> {
 }
 
 fn protocol_operations<'a>(
+    plan: &crate::program::CompletionPlan<'_>,
     program_flows: &'a [ProgramFlow],
     transports: &[FlowSnapshot],
     facts: &[FactEnvelope],
+    mut timing: Option<&mut TimingCollector>,
 ) -> BTreeSet<&'a str> {
     program_flows
         .iter()
+        .filter(|flow| plan.branch.is_none() || flow.outcome.is_some())
         .filter_map(|flow| {
             let operation = operation_id(&flow.operation)?;
-            (protocol_flow_has_required_phases(flow, operation, facts)
-                && exchange::qualified(operation, flow, transports, facts)
+            (protocol_flow_has_required_phases(plan, flow, operation, facts, timing.as_deref_mut())
+                && exchange::qualified(
+                    operation,
+                    flow,
+                    transports,
+                    facts,
+                    plan.udp.as_ref(),
+                    timing.as_deref_mut().filter(|_| plan.sequence.is_none()),
+                )
                 && socks5::qualified(operation, flow, facts)
                 && rpc::qualified(operation, flow, transports, facts)
                 && dhcpv6::Exchange::for_operation(operation)
@@ -106,10 +130,43 @@ fn infer_operations(
 }
 
 fn protocol_flow_has_required_phases(
+    plan: &crate::program::CompletionPlan<'_>,
     flow: &ProgramFlow,
     operation: &str,
     facts: &[FactEnvelope],
+    timing: Option<&mut TimingCollector>,
 ) -> bool {
+    use gewylang_contract::SequenceScope;
+    let observed = || {
+        flow.stages
+            .iter()
+            .filter_map(|stage| stage.phase.as_deref())
+    };
+    if let Some((scope, phases)) = plan.sequence {
+        let complete = match scope {
+            SequenceScope::Flow => match timing {
+                None => gewylang_ir::ordered_phases(observed(), phases),
+                Some(timer) => timer.ordered(
+                    phases,
+                    flow.stages.iter().filter_map(|stage| {
+                        Some((
+                            stage.phase.as_deref()?,
+                            lookup(facts, stage.at).map(|f| f.ts),
+                        ))
+                    }),
+                ),
+            },
+            SequenceScope::Socket => exchange::socket_ordered(flow, facts, phases, timing),
+        };
+        if !complete {
+            return false;
+        }
+        // For IMAP the compiled socket sequence already validates the typed
+        // messages; the old phase spellings apply only to undeclared programs.
+        if matches!(operation, "imap_auth" | "imap_auth_denied" | "imap_select") {
+            return true;
+        }
+    }
     let Some(required_phases) = required_protocol_ir_phases(operation) else {
         return true;
     };
@@ -121,17 +178,9 @@ fn protocol_flow_has_required_phases(
             phases.iter().any(|phase| flow_has_phase(flow, phase))
         }
         RequiredProtocolPhases::SocketOrdered(phases) => {
-            exchange::socket_ordered(flow, facts, phases)
+            exchange::socket_ordered(flow, facts, phases, None)
         }
-        RequiredProtocolPhases::Ordered(phases) => {
-            let mut observed = flow
-                .stages
-                .iter()
-                .filter_map(|stage| stage.phase.as_deref());
-            phases
-                .iter()
-                .all(|phase| observed.any(|actual| actual == *phase))
-        }
+        RequiredProtocolPhases::Ordered(phases) => gewylang_ir::ordered_phases(observed(), phases),
     }
 }
 
@@ -291,7 +340,6 @@ fn required_protocol_ir_phases(operation: &str) -> Option<RequiredProtocolPhases
         ])),
         "nbns_query" => Some(RequiredProtocolPhases::All(&["send_query"])),
         "nbns_response" => Some(RequiredProtocolPhases::All(&["receive_response"])),
-        "ssdp_notify" => Some(RequiredProtocolPhases::All(&["send_notify"])),
         "ipsec_esp" => Some(RequiredProtocolPhases::Any(&[
             "send_esp_packet",
             "receive_esp_packet",
@@ -436,7 +484,6 @@ fn required_protocol_ir_phases(operation: &str) -> Option<RequiredProtocolPhases
         "snmp_inform" => Some(RequiredProtocolPhases::All(&["receive_inform_response"])),
         "snmp_set" => Some(RequiredProtocolPhases::All(&["receive_set_response"])),
         "snmp_v3_priv" => Some(RequiredProtocolPhases::All(&["receive_v3_priv_response"])),
-        "sip_response" => Some(RequiredProtocolPhases::All(&["receive_response"])),
         "sip_denied" => Some(RequiredProtocolPhases::Any(&[
             "receive_4xx",
             "receive_5xx",
@@ -454,7 +501,6 @@ fn required_protocol_ir_phases(operation: &str) -> Option<RequiredProtocolPhases
         "stun_refresh" => Some(RequiredProtocolPhases::All(&["receive_refresh_response"])),
         "syslog_tcp_message" => Some(RequiredProtocolPhases::All(&["send_syslog_frame"])),
         "syslog_tls_transport" => Some(RequiredProtocolPhases::All(&["send_tls_client_hello"])),
-        "syslog_udp_message" => Some(RequiredProtocolPhases::All(&["send_syslog_message"])),
         "tls_alert" => Some(RequiredProtocolPhases::Any(&[
             "send_alert",
             "receive_alert",

@@ -8,8 +8,8 @@ use gewylang_syntax::{
     PipelineUseCall, SyntaxError, format_pipeline_function_signature, is_pipeline_identifier,
     looks_like_pipeline_keyword_arg, parse_pipeline_literal, parse_pipeline_literal_cow,
     parse_pipeline_single_arg, parse_pipeline_use_call, pipeline_available_steps_message,
-    pipeline_declared_functions_message, pipeline_declared_params_message,
-    pipeline_unknown_placeholder_message,
+    pipeline_declared_functions_message, pipeline_declared_params_message, pipeline_rule_field,
+    pipeline_rule_positionals, pipeline_unknown_placeholder_message,
 };
 use std::collections::BTreeMap;
 
@@ -27,6 +27,9 @@ struct LoweringContext<'a, H: SemanticHost> {
 #[derive(Default)]
 struct ExpansionState {
     steps: usize,
+    has_completion: bool,
+    branch: Option<(usize, usize, gewylang_syntax::BranchBuilder)>,
+    timing_line: Option<usize>,
     use_stack: Vec<String>,
 }
 
@@ -74,6 +77,32 @@ pub fn lower_pipeline_module<H: SemanticHost>(
         &BTreeMap::new(),
         "entry pipeline",
     )?;
+    if let Some((index, line, builder)) = expansion.branch {
+        if let Some(at) = expansion.timing_line {
+            return Err(SyntaxError::InvalidValue(
+                "timing requires a linear sequence or transaction, not branch".into(),
+            )
+            .at_line(at));
+        }
+        let plan = builder
+            .finish()
+            .map_err(|message| SyntaxError::InvalidValue(message.into()).at_line(line))?;
+        output.insert(
+            index,
+            CanonicalAssignment::new(
+                CanonicalAssignmentValue::Completion(gewylang_syntax::Completion::Branch(plan)),
+                line,
+            ),
+        );
+    }
+    if !expansion.has_completion
+        && let Some(line) = expansion.timing_line
+    {
+        return Err(
+            SyntaxError::InvalidValue("timing requires a sequence or transaction".into())
+                .at_line(line),
+        );
+    }
     Ok(output)
 }
 
@@ -256,6 +285,93 @@ fn lower_pipeline_call<H: SemanticHost>(
                 line_no,
             ));
         }
+        "timing" => {
+            if expansion.timing_line.replace(line_no).is_some() {
+                return Err(
+                    SyntaxError::InvalidValue("only one timing policy per program".into())
+                        .at_line_column(line_no, Some(column_no)),
+                );
+            }
+            let fields = parse_pipeline_keywords_with_columns(args, &call.arg_columns, "timing")
+                .map_err(|err| err.at_line(line_no))?;
+            let Some(timeout) = fields.get("timeout_ms").filter(|_| fields.len() == 1) else {
+                return Err(
+                    SyntaxError::InvalidValue("timing requires only timeout_ms".into())
+                        .at_line_column(line_no, Some(column_no)),
+                );
+            };
+            let value =
+                parse_pipeline_u64(timeout, "timeout_ms").map_err(|e| e.at_line(line_no))?;
+            if value == 0 || value > i64::MAX as u64 {
+                return Err(SyntaxError::InvalidValue(
+                    "timeout_ms must be a positive signed 64-bit duration".into(),
+                )
+                .at_line_column(line_no, Some(timeout.value_column)));
+            }
+            output.push(CanonicalAssignment::new(
+                CanonicalAssignmentValue::Timing(value),
+                line_no,
+            ));
+        }
+        "when" | "optional" => {
+            let invalid = |message: &str| {
+                SyntaxError::InvalidValue(message.into()).at_line_column(line_no, Some(column_no))
+            };
+            let Some((_, _, builder)) = &mut expansion.branch else {
+                return Err(invalid("when and optional require a preceding branch"));
+            };
+            let values = args
+                .iter()
+                .map(|arg| parse_pipeline_literal_cow(arg))
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|err| err.reanchor_line_column(line_no, column_no))?;
+            match (call.name.as_str(), values.as_slice()) {
+                ("optional", [phase]) => builder.optional(phase),
+                ("when", [terminal, phases @ ..]) => builder.when(terminal, phases),
+                _ => Err("expected optional phase or when terminal, phase, ..."),
+            }
+            .map_err(invalid)?;
+        }
+        "branch" | "sequence" | "transaction" => {
+            if expansion.has_completion {
+                return Err(SyntaxError::InvalidValue(
+                    "only one sequence, transaction or branch per program".into(),
+                )
+                .at_line_column(line_no, Some(column_no)));
+            }
+            let values = args
+                .iter()
+                .map(|arg| parse_pipeline_literal_cow(arg))
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|err| err.reanchor_line_column(line_no, column_no))?;
+            if call.name == "branch" {
+                let [scope] = values.as_slice() else {
+                    return Err(SyntaxError::InvalidValue(
+                        "branch requires exactly one scope".into(),
+                    )
+                    .at_line(line_no));
+                };
+                let builder = gewylang_syntax::BranchBuilder::new(scope).map_err(|message| {
+                    SyntaxError::InvalidValue(message.into()).at_line(line_no)
+                })?;
+                expansion.branch = Some((output.len(), line_no, builder));
+                expansion.has_completion = true;
+                return Ok(());
+            }
+            let policy = gewylang_syntax::Completion::parse(&call.name, &values).map_err(
+                |(index, message)| {
+                    SyntaxError::InvalidValue(message.into()).at_line_column(
+                        line_no,
+                        Some(call.arg_columns.get(index).copied().unwrap_or(column_no)),
+                    )
+                },
+            )?;
+            expansion.has_completion = true;
+            output.push(CanonicalAssignment::new(
+                CanonicalAssignmentValue::Completion(policy),
+                line_no,
+            ));
+        }
         "param" => output.push(CanonicalAssignment::new(
             lower_pipeline_param(context.host, args)
                 .map_err(|err| err.reanchor_line_column(line_no, column_no))?,
@@ -266,20 +382,14 @@ fn lower_pipeline_call<H: SemanticHost>(
                 .map_err(|err| err.reanchor_line_column(line_no, column_no))?,
             line_no,
         )),
-        "program_rule" => output.push(CanonicalAssignment::new(
-            CanonicalAssignmentValue::ProgramRule(
-                lower_pipeline_program_rule(context.host, args, &call.arg_columns, column_no)
-                    .map_err(|err| err.at_line(line_no))?,
-            ),
-            line_no,
-        )),
-        "reason_rule" => output.push(CanonicalAssignment::new(
-            CanonicalAssignmentValue::ReasonRule(
-                lower_pipeline_reason_rule(context.host, args, &call.arg_columns, column_no)
-                    .map_err(|err| err.at_line(line_no))?,
-            ),
-            line_no,
-        )),
+        "program_rule" | "reason_rule" | "observe" => {
+            if call.name == "observe" {
+                // Charge both canonical rules against the existing expansion budget.
+                expansion.consume(line_no)?;
+            }
+            lower_pipeline_rules(context.host, call, args, output)
+                .map_err(|err| err.at_line(line_no))?;
+        }
         other => {
             return Err(SyntaxError::InvalidValue(format!(
                 "unknown pipeline DSL step '{other}'. {}",
@@ -600,7 +710,7 @@ fn parse_pipeline_keywords_with_columns<'a>(
             .at_line_column(0, Some(*arg_column)));
         }
         if keywords.contains_key(key) {
-            let message = if matches!(step, "program_rule" | "reason_rule") {
+            let message = if matches!(step, "program_rule" | "reason_rule" | "observe") {
                 format!("pipeline rule received duplicate field '{key}'")
             } else {
                 format!("pipeline step '{step}' received duplicate field '{key}'")
@@ -622,25 +732,16 @@ fn parse_pipeline_keywords_with_columns<'a>(
 
 fn canonicalize_pipeline_rule_keywords<'a>(
     keywords: BTreeMap<&str, PipelineKeywordArg<'a>>,
-    reason_rule: bool,
+    step: &str,
     call_column: usize,
 ) -> Result<BTreeMap<&'static str, PipelineKeywordArg<'a>>, SyntaxError> {
     let mut canonical = BTreeMap::new();
     for (key, value) in keywords {
-        let normalized = match key {
-            "predicate" | "pred" => "predicate",
-            "stage" => "stage",
-            "key_event" | "event" if reason_rule => "key_event",
-            "narrative" | "narr" => "narrative",
-            "dedupe" => "dedupe",
-            "module" | "mod" => "module",
-            "phase" => "phase",
-            _ => {
-                return Err(SyntaxError::InvalidValue(format!(
-                    "pipeline rule received unknown field '{key}'"
-                ))
-                .at_line_column(0, Some(value.value_column)));
-            }
+        let Some((normalized, _)) = pipeline_rule_field(step, key) else {
+            return Err(SyntaxError::InvalidValue(format!(
+                "pipeline rule received unknown field '{key}'"
+            ))
+            .at_line_column(0, Some(value.value_column)));
         };
         if canonical.insert(normalized, value).is_some() {
             return Err(SyntaxError::InvalidValue(format!(
@@ -655,16 +756,15 @@ fn canonicalize_pipeline_rule_keywords<'a>(
 fn normalize_pipeline_rule_args<'a>(
     args: &'a [String],
     arg_columns: &[usize],
-    reason_rule: bool,
+    step: &str,
     call_column: usize,
 ) -> Result<BTreeMap<&'static str, PipelineKeywordArg<'a>>, SyntaxError> {
-    let signal_key = if reason_rule { "key_event" } else { "stage" };
-    let step = if reason_rule {
-        "reason_rule"
-    } else {
-        "program_rule"
-    };
-    let positional_limit = 4usize;
+    let fields = pipeline_rule_positionals(step);
+    if fields.is_empty() {
+        let named = parse_pipeline_keywords_with_columns(args, arg_columns, step)?;
+        return canonicalize_pipeline_rule_keywords(named, step, call_column);
+    }
+    let positional_limit = fields.len();
     let has_keywords = args.iter().any(|arg| looks_like_pipeline_keyword_arg(arg));
     if !has_keywords {
         if args.len() != positional_limit {
@@ -674,7 +774,6 @@ fn normalize_pipeline_rule_args<'a>(
             .at_line_column(0, Some(call_column)));
         }
         let mut keywords = BTreeMap::new();
-        let fields = ["predicate", signal_key, "narrative", "dedupe"];
         for ((field, arg), arg_column) in fields.iter().zip(args.iter()).zip(arg_columns.iter()) {
             keywords.insert(
                 *field,
@@ -709,7 +808,6 @@ fn normalize_pipeline_rule_args<'a>(
     }
 
     let mut keywords = BTreeMap::new();
-    let fields = ["predicate", signal_key, "narrative", "dedupe"];
     for ((field, arg), arg_column) in fields
         .iter()
         .zip(args.iter().take(positional_count))
@@ -736,7 +834,7 @@ fn normalize_pipeline_rule_args<'a>(
             .at_line_column(0, Some(call_column)));
         }
     }
-    canonicalize_pipeline_rule_keywords(keywords, reason_rule, call_column)
+    canonicalize_pipeline_rule_keywords(keywords, step, call_column)
 }
 
 fn lower_pipeline_window<H: SemanticHost>(
@@ -833,78 +931,80 @@ fn lower_pipeline_evidence<H: SemanticHost>(
     Ok(CanonicalAssignmentValue::EvidenceOverride { fact_kind, tier })
 }
 
-fn lower_pipeline_program_rule<H: SemanticHost>(
+// The host still owns the two signal vocabularies. Share the field validation
+// and source locations, and do not emit half an observation on a host error.
+fn lower_pipeline_rules<H: SemanticHost>(
     host: &H,
+    call: &PipelineCall,
     args: &[String],
-    arg_columns: &[usize],
-    call_column: usize,
-) -> Result<H::ProgramRule, SyntaxError> {
-    let keywords = normalize_pipeline_rule_args(args, arg_columns, false, call_column)?;
-    let predicate = keywords
-        .get("predicate")
-        .ok_or(SyntaxError::MissingField("predicate").at_line_column(0, Some(call_column)))?;
-    let signal = keywords
-        .get("stage")
-        .ok_or(SyntaxError::MissingField("stage").at_line_column(0, Some(call_column)))?;
-    let narrative = keywords
-        .get("narrative")
-        .ok_or(SyntaxError::MissingField("narrative").at_line_column(0, Some(call_column)))?;
-    let dedupe = keywords
-        .get("dedupe")
-        .ok_or(SyntaxError::MissingField("dedupe").at_line_column(0, Some(call_column)))?;
-    let scope = lower_rule_scope(&keywords)?;
-    let dedupe = parse_bool(dedupe.value.as_ref())
-        .map_err(|err| err.reanchor_line_column(0, dedupe.value_column))?;
-    host.build_program_rule(ProgramRuleInput {
-        predicate: LocatedSemanticValue {
-            value: predicate.value.as_ref(),
-            column: predicate.value_column,
-        },
-        stage: LocatedSemanticValue {
-            value: signal.value.as_ref(),
-            column: signal.value_column,
-        },
-        narrative: narrative.value.as_ref(),
-        dedupe,
-        scope,
-    })
-}
-
-fn lower_pipeline_reason_rule<H: SemanticHost>(
-    host: &H,
-    args: &[String],
-    arg_columns: &[usize],
-    call_column: usize,
-) -> Result<H::ReasonRule, SyntaxError> {
-    let keywords = normalize_pipeline_rule_args(args, arg_columns, true, call_column)?;
-    let predicate = keywords
-        .get("predicate")
-        .ok_or(SyntaxError::MissingField("predicate").at_line_column(0, Some(call_column)))?;
-    let key_event = keywords
-        .get("key_event")
-        .ok_or(SyntaxError::MissingField("key_event").at_line_column(0, Some(call_column)))?;
-    let narrative = keywords
-        .get("narrative")
-        .ok_or(SyntaxError::MissingField("narrative").at_line_column(0, Some(call_column)))?;
-    let dedupe = keywords
-        .get("dedupe")
-        .ok_or(SyntaxError::MissingField("dedupe").at_line_column(0, Some(call_column)))?;
-    let scope = lower_rule_scope(&keywords)?;
-    let dedupe = parse_bool(dedupe.value.as_ref())
-        .map_err(|err| err.reanchor_line_column(0, dedupe.value_column))?;
-    host.build_reason_rule(ReasonRuleInput {
-        predicate: LocatedSemanticValue {
-            value: predicate.value.as_ref(),
-            column: predicate.value_column,
-        },
-        key_event: LocatedSemanticValue {
-            value: key_event.value.as_ref(),
-            column: key_event.value_column,
-        },
-        narrative: narrative.value.as_ref(),
-        dedupe,
-        scope,
-    })
+    output: &mut Vec<CanonicalAssignment<H>>,
+) -> Result<(), SyntaxError> {
+    let step = call.name.as_str();
+    let column = call.column_no;
+    let fields = normalize_pipeline_rule_args(args, &call.arg_columns, step, column)?;
+    let required = |name: &'static str| {
+        fields
+            .get(name)
+            .map(|arg| LocatedSemanticValue {
+                value: arg.value.as_ref(),
+                column: arg.value_column,
+            })
+            .ok_or_else(|| SyntaxError::MissingField(name).at_line_column(0, Some(column)))
+    };
+    let predicate = required("predicate")?;
+    let stage = (step != "reason_rule")
+        .then(|| required("stage"))
+        .transpose()?;
+    let event = (step != "program_rule")
+        .then(|| required("key_event"))
+        .transpose()?;
+    let narrative = required("narrative")?.value;
+    let dedupe = required("dedupe")?;
+    let scope = lower_rule_scope(&fields)?;
+    let dedupe =
+        parse_bool(dedupe.value).map_err(|err| err.reanchor_line_column(0, dedupe.column))?;
+    let program_rule = |stage, scope| {
+        host.build_program_rule(ProgramRuleInput {
+            predicate,
+            stage,
+            narrative,
+            dedupe,
+            scope,
+        })
+    };
+    let reason_rule = |key_event, scope| {
+        host.build_reason_rule(ReasonRuleInput {
+            predicate,
+            key_event,
+            narrative,
+            dedupe,
+            scope,
+        })
+    };
+    let (program, reason) = match (stage, event) {
+        (Some(stage), Some(event)) => (
+            Some(program_rule(stage, scope.clone())?),
+            Some(reason_rule(event, scope)?),
+        ),
+        (Some(stage), None) => (Some(program_rule(stage, scope)?), None),
+        (None, Some(event)) => (None, Some(reason_rule(event, scope)?)),
+        (None, None) => {
+            return Err(SyntaxError::MissingField("stage").at_line_column(0, Some(column)));
+        }
+    };
+    if let Some(rule) = program {
+        output.push(CanonicalAssignment::new(
+            CanonicalAssignmentValue::ProgramRule(rule),
+            call.line_no,
+        ));
+    }
+    if let Some(rule) = reason {
+        output.push(CanonicalAssignment::new(
+            CanonicalAssignmentValue::ReasonRule(rule),
+            call.line_no,
+        ));
+    }
+    Ok(())
 }
 
 fn lower_rule_scope(
@@ -999,7 +1099,7 @@ mod tests {
             "narrative: :process_bound".to_string(),
             "dedupe: true".to_string(),
         ];
-        let err = normalize_pipeline_rule_args(&args, &[1; 5], false, 1)
+        let err = normalize_pipeline_rule_args(&args, &[1; 5], "program_rule", 1)
             .expect_err("canonical aliases must still be rejected as duplicates");
         assert!(matches!(
             err.root(),

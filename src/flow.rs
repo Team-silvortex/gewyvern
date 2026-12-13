@@ -25,6 +25,8 @@ pub struct ProgramFlow {
     pub operation: ProgramOperation,
     pub transport_flows: Vec<FlowId>,
     pub stages: Vec<ProgramStage>,
+    /// First unambiguous branch in the retained window, not a protocol verdict.
+    pub outcome: Option<gewylang_ir::BranchOutcome>,
     pub narrative: Vec<String>,
 }
 

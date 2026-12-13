@@ -10,13 +10,12 @@ fn rdp_denied_rules() =
   |> reason_model :rdp_denied_path_reason
   |> program_model :rdp_denied_path_model
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: :route_resolved, dedupe: true, mod: $module_name, phase: :resolve_desktop_host
-  |> program_rule pred: "packet_observed:tcp:remote:rdp:local_to_remote:byte_at:0:0xff:0x03:byte_at:5:0xff:0xe0", stage: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :send_x224_connect
-  |> program_rule pred: "packet_observed:tcp:remote:rdp:remote_to_local:byte_at:0:0xff:0x03:byte_at:5:0xff:0x80", stage: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :receive_x224_disconnect
-  |> program_rule pred: "packet_observed:tcp:remote:rdp:remote_to_local:byte_at:0:0xff:0x03:byte_at:11:0xff:0x03", stage: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :receive_negotiation_failure
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_desktop_host
-  |> reason_rule pred: "packet_observed:tcp:remote:rdp:remote_to_local:byte_at:0:0xff:0x03:byte_at:5:0xff:0x80", event: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :receive_x224_disconnect
-  |> reason_rule pred: "packet_observed:tcp:remote:rdp:remote_to_local:byte_at:0:0xff:0x03:byte_at:11:0xff:0x03", event: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :receive_negotiation_failure
+  |> program_rule pred: "tcp_message_observed:rdp_request", stage: :packet_observed, narr: :transport_payload_sent, dedupe: false, mod: $module_name, phase: :send_x224_connect
+  |> observe pred: "tcp_message_observed:rdp_disconnect", stage: :packet_observed, event: :packet_observed, narr: $narrative, dedupe: false, mod: $module_name, phase: :receive_x224_disconnect
+  |> observe pred: "tcp_message_observed:rdp_failure", stage: :packet_observed, event: :packet_observed, narr: $narrative, dedupe: false, mod: $module_name, phase: :receive_negotiation_failure
 
 template :rdp_denied_path
 |> window :default_5s
 |> use :rdp_denied_rules
+|> param :tcp_packet_meta_fragment.sample_payload_offsets, "0..19"

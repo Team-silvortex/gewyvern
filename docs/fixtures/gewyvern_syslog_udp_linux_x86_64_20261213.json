@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "environment": "Isolated QEMU guest, Linux 7.0.0-48-generic x86_64, loopback only",
+  "source": "Workspace CLI, lean profile, not a packaged release",
+  "identical_guest_runs": 2,
+  "report": {
+    "cli_sha256": "6b9d2898cb3f5a5bd28297348583994f2e050a4e48a765b219eaa89a6c2ee4ef",
+    "cli_version": "gewyvern 2.8.6",
+    "full": {
+      "detached": true,
+      "final_accounted": true,
+      "loss": false,
+      "matched": 8,
+      "message_stages": 6,
+      "operation": "syslog_udp_message",
+      "prefixes_matched": 8,
+      "received": 8,
+      "receiver_datagrams": 8,
+      "reconciles": true,
+      "retained": 8
+    },
+    "logger": "logger from util-linux 2.41.3",
+    "package_main_sha256": "9d412b2664dce61759be8a9988259c75de678d69a1ddffe8491ef9d64f971003",
+    "schema_version": 1,
+    "summary": {
+      "detached": true,
+      "final_accounted": true,
+      "fixture_marker_present": false,
+      "loss": false,
+      "matched": 8,
+      "primary_failure_mode": "none",
+      "received": 8,
+      "receiver_datagrams": 8,
+      "reconciles": true,
+      "retained": 8,
+      "syslog_udp_counts": {
+        "bsd_headers": 1,
+        "outbound_datagrams": 8,
+        "partial_samples": 2,
+        "rfc5424_headers": 5,
+        "severity_counts": [
+          0,
+          0,
+          0,
+          1,
+          0,
+          4,
+          0,
+          1
+        ],
+        "unclassified": 2
+      }
+    },
+    "test": "syslog::udp_logger"
+  }
+}

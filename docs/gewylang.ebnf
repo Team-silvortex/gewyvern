@@ -90,7 +90,20 @@ string_escape       = "\\", ( '"' | "\\" | "n" | "r" | "t" ) ;
 - Source values outside the five declared lexical families are invalid.
 - Strings are opaque values and never interpolate `$name` placeholders.
 - Positional call arguments precede named arguments.
+- At most one completion policy survives expansion. `sequence` takes a flow
+  or socket scope followed by 2..64 distinct phase names. `transaction` takes
+  one retry policy (coalesce or ambiguous). These arguments are positional.
+- `branch` takes one flow or socket scope. Each following `when` takes a
+  terminal name and one or more ordered phases; `optional` takes a single
+  non-terminal phase name. All arguments are positional. After expansion
+  require 2..32 distinct terminals and at most 64 distinct phases in a
+  prefix tree. Branch names are 1..128 ASCII letters, digits, _, . or -.
+- A program with a sequence or transaction may have one `timing` step. Its
+  single named `timeout_ms` must be positive and fit the observation window.
 - Rules use named compact fields in canonical order.
+- The `observe` step requires named `pred`, `stage`, `event`, `narr` and
+  `dedupe` fields or their long aliases. Both rules share optional `mod`
+  and `phase`; a phase requires a module.
 - Complex colon-delimited predicates are quoted strings or local bindings.
 - `let` is local and immutable inside a function unit.
 - Expression functions end at the next non-comment, non-empty line that is not

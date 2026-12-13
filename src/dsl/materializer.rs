@@ -23,6 +23,8 @@ pub(super) fn build_binding_from_canonical_assignments(
     let mut fragment_set = Vec::new();
     let mut program_model_id = None;
     let mut operation = None;
+    let mut completion = None;
+    let mut timing = None;
     let mut rules = Vec::new();
     let mut fragment_params = Vec::new();
     let mut evidence_overrides = Vec::new();
@@ -43,6 +45,10 @@ pub(super) fn build_binding_from_canonical_assignments(
             CanonicalAssignmentValue::Fragment(value) => fragment_set.push(value),
             CanonicalAssignmentValue::ProgramModel(value) => program_model_id = Some(value),
             CanonicalAssignmentValue::Operation(value) => operation = Some(value),
+            CanonicalAssignmentValue::Timing(ms) => timing = Some((ms, assignment.line_no)),
+            CanonicalAssignmentValue::Completion(value) => {
+                completion = Some((value, assignment.line_no))
+            }
             CanonicalAssignmentValue::ProgramRule(value) => rules.push(value),
             CanonicalAssignmentValue::FragmentParam {
                 fragment_id,
@@ -63,13 +69,29 @@ pub(super) fn build_binding_from_canonical_assignments(
     )?;
     let reason_profile =
         build_reason_profile(&template_id, reason_profile, reason_model_id, reason_rules)?;
-    let program_model = build_program_model(
+    let mut program_model = build_program_model(
         &template_id,
         &reason_profile,
         program_model_id,
         operation,
         rules,
     )?;
+
+    if let Some((ms, line)) = timing {
+        if !window_profile.accepts_timeout(ms) {
+            return Err(
+                DslError::InvalidValue("timeout_ms exceeds the observation window".into())
+                    .at_line(line),
+            );
+        }
+        program_model.timeout_ms = Some(ms);
+    }
+    if let Some((policy, line)) = completion {
+        program_model.completion = Some(policy);
+        program_model
+            .resolve_completion()
+            .map_err(|message| DslError::InvalidValue(message.into()).at_line(line))?;
+    }
 
     let template = Template {
         id: template_id,
@@ -122,6 +144,8 @@ fn build_program_model(
             Ok(ProgramModel {
                 id,
                 operation,
+                completion: None,
+                timeout_ms: None,
                 rules,
             })
         }

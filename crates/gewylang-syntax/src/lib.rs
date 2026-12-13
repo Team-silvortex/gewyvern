@@ -34,11 +34,14 @@ pub use frontend::{
     summarize_frontend_file, summarize_frontend_str, summarize_frontend_str_with_package,
     summarize_pipeline_module,
 };
-pub use function_types::{format_pipeline_function_signature, pipeline_value_kind_text};
+pub use function_types::{
+    format_pipeline_function_signature, pipeline_rule_field, pipeline_rule_positionals,
+    pipeline_value_kind_text,
+};
 pub use gewylang_contract::{
-    GEWYLANG_SYNTAX_VERSION, MAX_GEWYLANG_EXPANDED_VALUE_BYTES, MAX_GEWYLANG_EXPANSION_STEPS,
-    MAX_GEWYLANG_FUNCTION_EXPANSION_DEPTH, MAX_GEWYLANG_INCLUDE_DEPTH,
-    MAX_GEWYLANG_PACKAGE_MANIFEST_BYTES, MAX_GEWYLANG_SOURCE_BYTES,
+    BranchBuilder, Completion, GEWYLANG_SYNTAX_VERSION, MAX_GEWYLANG_EXPANDED_VALUE_BYTES,
+    MAX_GEWYLANG_EXPANSION_STEPS, MAX_GEWYLANG_FUNCTION_EXPANSION_DEPTH,
+    MAX_GEWYLANG_INCLUDE_DEPTH, MAX_GEWYLANG_PACKAGE_MANIFEST_BYTES, MAX_GEWYLANG_SOURCE_BYTES,
     MAX_GEWYLANG_SOURCE_GRAPH_BYTES, MAX_GEWYLANG_SOURCE_GRAPH_FILES, PACKAGE_MANIFEST_FILE,
 };
 pub use package::{PackageContext, build_lockfile};

@@ -153,6 +153,17 @@ pub(crate) fn parse_process_view(value: &JsonValue) -> Result<Option<ProcessView
 
 pub(crate) fn parse_program_flow(value: &JsonValue) -> Result<ProgramFlow, ExportError> {
     let object = value.as_object()?;
+    let stages = object
+        .get("stages")
+        .ok_or_else(|| ExportError::InvalidShape("program_flow.stages".into()))?
+        .as_array()?
+        .iter()
+        .map(parse_program_stage)
+        .collect::<Result<Vec<_>, _>>()?;
+    let outcome = object
+        .get("outcome")
+        .map(|v| parse_outcome(v, &stages))
+        .transpose()?;
     Ok(ProgramFlow {
         id: ProgramFlowId(
             object
@@ -174,13 +185,8 @@ pub(crate) fn parse_program_flow(value: &JsonValue) -> Result<ProgramFlow, Expor
             .iter()
             .map(|item| Ok(FlowId(item.as_i64()? as u64)))
             .collect::<Result<Vec<_>, _>>()?,
-        stages: object
-            .get("stages")
-            .ok_or_else(|| ExportError::InvalidShape("program_flow.stages".into()))?
-            .as_array()?
-            .iter()
-            .map(parse_program_stage)
-            .collect::<Result<Vec<_>, _>>()?,
+        stages,
+        outcome,
         narrative: object
             .get("narrative")
             .ok_or_else(|| ExportError::InvalidShape("program_flow.narrative".into()))?
@@ -189,6 +195,35 @@ pub(crate) fn parse_program_flow(value: &JsonValue) -> Result<ProgramFlow, Expor
             .map(|item| Ok(item.as_str()?.to_string()))
             .collect::<Result<Vec<_>, _>>()?,
     })
+}
+
+fn parse_outcome(
+    value: &JsonValue,
+    stages: &[ProgramStage],
+) -> Result<gewylang_ir::BranchOutcome, ExportError> {
+    let invalid = || ExportError::InvalidValue("inconsistent program_flow.outcome".into());
+    let outcome: gewylang_ir::BranchOutcome =
+        serde_json::from_str(&value.render()).map_err(|_| invalid())?;
+    if !gewylang_contract::BranchPlan::valid_name(&outcome.terminal)
+        || !(1..=gewylang_contract::Completion::MAX_PHASES).contains(&outcome.stages.len())
+    {
+        return Err(invalid());
+    }
+    let mut previous = None;
+    let mut phases = std::collections::BTreeSet::new();
+    for &index in &outcome.stages {
+        let stage = stages.get(index).ok_or_else(invalid)?;
+        let phase = stage.phase.as_deref().ok_or_else(invalid)?;
+        if stage.reply_attribution_uncertain
+            || !gewylang_contract::BranchPlan::valid_name(phase)
+            || !phases.insert(phase)
+            || previous.is_some_and(|(i, at)| i >= index || at >= stage.at)
+        {
+            return Err(invalid());
+        }
+        previous = Some((index, stage.at));
+    }
+    Ok(outcome)
 }
 
 fn parse_program_stage(value: &JsonValue) -> Result<ProgramStage, ExportError> {

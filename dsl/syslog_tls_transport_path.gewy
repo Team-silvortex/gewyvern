@@ -10,10 +10,8 @@ fn syslog_tls_transport_rules() =
   |> fragment :sock_lineage_fragment
   |> operation :syslog_tls_transport
   |> reason_model :syslog_tls_transport_path_reason
-  |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
-  |> program_rule pred: $send_tls_client_hello_match, stage: :packet_observed, narr: $tls_narrative, dedupe: true, mod: $module_name, phase: :send_tls_client_hello
-  |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
-  |> reason_rule pred: $send_tls_client_hello_match, event: :packet_observed, narr: $tls_narrative, dedupe: true, mod: $module_name, phase: :send_tls_client_hello
+  |> observe pred: :process_bound, stage: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
+  |> observe pred: $send_tls_client_hello_match, stage: :packet_observed, event: :packet_observed, narr: $tls_narrative, dedupe: true, mod: $module_name, phase: :send_tls_client_hello
 
 template :syslog_tls_transport_path
 |> window(duration_ms: 5000, lateness_ms: 200)

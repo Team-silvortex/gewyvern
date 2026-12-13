@@ -154,6 +154,43 @@ fn report_hash(mut report: Value) -> String {
 }
 
 #[test]
+fn syslog_udp_proof_separates_sample_coverage_from_loss_and_delivery() {
+    let evidence = read_json("docs/fixtures/gewyvern_syslog_udp_linux_x86_64_20261213.json");
+    let report = &evidence["report"];
+    for mode in ["full", "summary"] {
+        let run = &report[mode];
+        assert_eq!(run["receiver_datagrams"], 8);
+        for field in ["matched", "received", "retained"] {
+            assert_eq!(run[field], run["receiver_datagrams"]);
+        }
+        assert_eq!(run["loss"], false);
+        for field in ["reconciles", "final_accounted", "detached"] {
+            assert_eq!(run[field], true);
+        }
+    }
+    let full = &report["full"];
+    assert_eq!(full["prefixes_matched"], full["retained"]);
+    assert_eq!(full["operation"], "syslog_udp_message");
+    let summary = &report["summary"];
+    assert_eq!(summary["fixture_marker_present"], false);
+    assert_eq!(summary["primary_failure_mode"], "none");
+    let counts = &summary["syslog_udp_counts"];
+    let recognized =
+        counts["rfc5424_headers"].as_u64().unwrap() + counts["bsd_headers"].as_u64().unwrap();
+    assert_eq!(full["message_stages"], recognized);
+    assert_eq!(
+        counts["outbound_datagrams"],
+        recognized + counts["unclassified"].as_u64().unwrap()
+    );
+    assert_eq!(counts["outbound_datagrams"], summary["retained"]);
+    assert_eq!(counts["partial_samples"], 2);
+    assert_eq!(
+        counts["severity_counts"],
+        serde_json::json!([0, 0, 0, 1, 0, 4, 0, 1])
+    );
+}
+
+#[test]
 fn packaged_mdns_evidence_reconstructs_each_original_summary() {
     let evidence: Value = read_json("docs/fixtures/gewyvern_mdns_ci108_linux_x86_64_20261212.json");
     let baseline: Value = read_json("docs/fixtures/gewyvern_mdns_avahi_linux_x86_64_20261207.json");

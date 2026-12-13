@@ -22,6 +22,7 @@ mod dhcp;
 pub mod identity;
 pub mod messages;
 pub mod proxy;
+pub mod remote_storage;
 mod snmp;
 pub mod tunnel;
 pub mod udp_message;

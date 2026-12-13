@@ -24,6 +24,9 @@ Default entry: `udp`
 
 Operator notes:
 
+- [Live UDP/514](../live-syslog.md) counts matching outbound headers by
+  format and severity. Partial prefixes are reported separately. Use
+  `--summary-only` to avoid exporting the raw log prefix.
 - [Offline classification](../dsl-reference.md#imap-sip-and-syslog-observations)
   requires PRI 0 to 191 and a version 1 or classic BSD header. A leading
   angle bracket or port alone is insufficient.

@@ -24,8 +24,10 @@ The current RDP family models:
 - data TPDU channel traffic after setup
 - X.224 disconnect and negotiation failure signals
 
-The matcher is intentionally lightweight and suitable for early debugger
-classification before a full RDP decoder exists.
+The [offline predicates](../dsl-reference.md#rdp-smb-and-s3-observations)
+match an X.224 request and first reply by client reference or two directions
+of MCS data by channel ID. A failure inside a confirm is not a successful
+confirmation. No login, desktop interaction or live capture is established.
 
 ## RDP Surface Map
 

@@ -118,6 +118,13 @@ These are the complete current step names:
 | `program_model` | Name the program-flow model. |
 | `reason_model` | Name the declarative reason model. |
 | `operation` | Name the program operation. |
+| `sequence` | Require an ordered subsequence on a flow or one socket. |
+| `branch` | Choose one named path within a flow or socket. |
+| `when` | Name the terminal first, then list its ordered observation phases. |
+| `optional` | Allow one non-terminal phase to be absent wherever it appears. |
+| `timing` | Measure a sequence or supported transaction and compare elapsed time with an observation threshold. |
+| `transaction` | Correlate two directional observations with a retry policy. |
+| `observe` | Emit one program rule and one reason rule from a single observation. |
 | `program_rule` | Add one program-flow rule. |
 | `reason_rule` | Add one reason rule. |
 | `param` | Bind one declared fragment parameter. |
@@ -130,7 +137,36 @@ condition, loop, class, import, macro, or mutation statement.
 
 ## Rule Calls
 
-Prefer named rule fields:
+A single observation can drive both the program timeline and its explanation.
+Use `observe` when the predicate, narrative, dedupe flag, module and phase are
+the same. Give the program signal as `stage` and the reason signal as `event`.
+Use named fields only. Keep separate rules for different narratives, scopes,
+ordering or deduplication. As with `reason_rule`, this builds a declarative
+reason model; it does not append to a built-in reason profile.
+
+```gewy compile
+fn record(match: predicate, text: narrative, name: phase) =
+  |> observe pred: $match, stage: :datagram_observed, event: :udp_datagram_seen, narr: $text, dedupe: false, mod: :client, phase: $name
+
+template :coap_get_path
+|> window :default_5s
+|> fragment :udp_packet_meta_fragment
+|> operation :coap_get
+|> transaction :coalesce
+|> timing timeout_ms: 1000
+|> reason_model :coap_get_path_reason
+|> use :record, "udp_message_observed:local_to_remote:coap_get", :udp_datagram_sent, :send_request
+|> use :record, "udp_message_observed:remote_to_local:coap_get", :udp_datagram_received, :receive_response
+|> param :udp_packet_meta_fragment.sample_payload_offsets, "0..128"
+```
+
+One `observe` describes one direction, not a complete exchange. For
+[typed UDP exchanges](dsl-reference.md#udp-message-observations), choose
+distinct phases within one module. Keep conventional phase names when
+you want the existing phase labels in reports. The protocol still checks
+the packet structure and transaction key.
+
+Named fields for independent rules:
 
 ```text
 |> program_rule pred: PREDICATE, stage: SIGNAL, narr: NARRATIVE, dedupe: BOOL, mod: :module, phase: :phase
@@ -142,10 +178,81 @@ Aliases are canonical and mean:
 - `pred` -> `predicate`
 - `narr` -> `narrative`
 - `mod` -> `module`
-- `event` -> `key_event` for `reason_rule`
+- `event` -> `key_event` for `reason_rule` and `observe`
 
-The first four fields may be positional, but named fields are safer for model
-generation. `mod` and `phase` are optional.
+Only the two separate rule steps accept positional shorthand for their first
+four fields. Always generate named fields. `mod` and `phase` are optional.
+
+## Completion Policies
+
+Put at most one completion policy after `operation`, including expanded functions.
+It gates the exported protocol result. It does not discard individual stages,
+change rules' `dedupe` settings, schedule retries or send traffic.
+
+- `|> sequence :flow, :begin, :progress, :end` matches a subsequence of the
+  retained stages in one flow. Other stages may occur between these.
+- `|> sequence :socket, :receive_banner, :send_auth_request, :receive_auth_ok`
+  requires packet stages on one socket with nondecreasing timestamps. A new
+  first stage restarts only that socket. See [IMAP](../protocols/imap/auth/main.gewy).
+- `|> transaction :coalesce` preserves the first pending request on a repeated
+  key, as in the compiled CoAP example above. It does not identify which
+  attempt produced the reply or calculate per-attempt latency.
+- `|> transaction :ambiguous` disqualifies an overlapping key for the rest of
+  this window, without blocking other keys. See [TFTP](../protocols/tftp/read/main.gewy).
+
+For a sequence, declare 2 to 64 distinct phases, each with one emitting rule
+in a single named module. Use `phase` parameters for phase names and `atom`
+for scope or retry policy. For a transaction, use two non-deduplicating
+typed observations. Do not specify a key expression or repeat the phase names:
+the adapter provides keys and direction. [Supported policies](dsl-reference.md#completion-policies)
+cannot bypass the host's minimum evidence checks.
+
+### Conditional Paths
+
+Use existing predicates to emit phases, then describe the alternatives.
+For example, in [SIP denied](../protocols/sip/denied/main.gewy):
+
+```text
+|> branch :flow
+|> optional :resolve_peer
+|> when :client_error, :resolve_peer, :receive_4xx
+|> when :server_error, :resolve_peer, :receive_5xx
+|> when :global_failure, :resolve_peer, :receive_6xx
+```
+
+A 503 without route context selects `server_error`. A route by itself
+selects nothing. If another response follows, both stages remain visible,
+but only the first completed path sets `program_flows[].outcome`.
+For [WebSocket close](../protocols/websocket/close/main.gewy), `branch :socket`
+records the first observed direction, not who initiated the close.
+
+Use `atom` parameters for scope and terminal labels and `phase` parameters
+for observations. Each phase must have one emitting program rule, all in
+one named module. Share prefixes, not suffixes. Never mark a leaf optional
+or use a leaf as a prefix. Do not add `timing` to a branch.
+
+## Window And Timing
+
+Use the [CoAP example](#rule-calls) above for direct request/reply timing.
+For multi-step sessions use a sequence instead:
+
+```text
+|> window(duration_ms: 5000, lateness_ms: 200)
+|> sequence :socket, :hello, :request, :answer
+|> timing timeout_ms: 1000
+```
+
+The three names must resolve to emitting rules in the same module. The
+threshold applies to the whole path, not each transition. It is a positive
+`u64` argument no larger than window duration. Omit `timing` for ordinary
+qualification without a distribution. It is not a sleep, timer or retry.
+
+Read [program_timing](export-format.md#program_timing) separately from
+`protocol_ir`. A route can be timed without proving a successful exchange.
+An incomplete path is pending until the frozen event-time horizon is strictly
+past its deadline. The lateness allowance never advances the horizon. A
+retained late reply replaces the missing-result classification on re-export.
+Do not infer a server failure from a missing observation.
 
 ## Function And Package Rules
 
@@ -184,6 +291,11 @@ with an explicit direction. Follow [GRE](../protocols/gre/keepalive/main.gewy),
 [Geneve](../protocols/geneve/options/main.gewy). A remote port on ingress
 is the source, not the overlay destination. Do not infer health or tenant
 identity from a matching header.
+
+For [RDP, SMB and S3](dsl-reference.md#rdp-smb-and-s3-observations),
+use the packaged TCP message predicates, not single-byte flags or an HTTP
+method prefix. Preserve both directions. An RDP disconnect is not a user
+decision, an SMB command is not share access and an S3 status can be an error.
 
 For [Kerberos and RADIUS](dsl-reference.md#kerberos-and-radius-observations),
 use [AS errors](../protocols/kerberos/as-error/main.gewy) or

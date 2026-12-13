@@ -401,17 +401,17 @@ pub(super) fn smb_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanticsS
     let (category, operator_focus, typical_signal) = match entry {
         "negotiate" => (
             "file-share-negotiate-path",
-            "SMB2 dialect negotiation on TCP port 445 before authentication or tree access",
+            "SMB2 NEGOTIATE headers paired by MessageId, not a decoded dialect",
             Some("SMB2 NEGOTIATE"),
         ),
         "session" => (
             "file-share-session-path",
-            "SMB2 session setup for user or machine access to a file share endpoint",
+            "SMB2 SESSION_SETUP headers paired by MessageId, not proof of identity",
             Some("SMB2 SESSION_SETUP"),
         ),
         "tree" => (
             "file-share-tree-path",
-            "SMB2 tree connect selecting the concrete share path after session setup",
+            "SMB2 TREE_CONNECT headers paired by MessageId, not proof of share access",
             Some("SMB2 TREE_CONNECT"),
         ),
         _ => return None,

@@ -5,27 +5,27 @@ pub(super) fn s3_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanticsSu
     let (category, operator_focus, typical_signal) = match entry {
         "list-buckets" => (
             "s3-list-buckets-path",
-            "S3-compatible bucket inventory request over an HTTP-style object-storage endpoint",
+            "S3 service-root GET and final HTTP status, not a bucket inventory",
             Some("GET service root"),
         ),
         "head-object" => (
             "s3-head-object-path",
-            "object metadata probe used to verify existence, permissions, and cache validators",
+            "S3 object HEAD and final HTTP status, not proof of object existence",
             Some("HEAD bucket/object"),
         ),
         "put-object" => (
             "s3-put-object-path",
-            "object upload or replacement request where authorization and body transfer both matter",
+            "S3 object PUT and final HTTP status, not proof of a stored object",
             Some("PUT bucket/object"),
         ),
         "get-object" => (
             "s3-get-object-path",
-            "object download request where status, range handling, and identity policy are primary",
+            "S3 object GET and final HTTP status, not proof of a download",
             Some("GET bucket/object"),
         ),
         "delete-object" => (
             "s3-delete-object-path",
-            "object delete request where idempotency, versioning, and permission denials are common",
+            "S3 object DELETE and final HTTP status, not proof of deletion",
             Some("DELETE bucket/object"),
         ),
         _ => return None,

@@ -27,5 +27,8 @@ the concern.
 
 ## Limits
 
-This surface is HTTP-method-aware, not SigV4-aware yet. It does not parse
-bucket names, object keys, XML error bodies, version IDs, or range semantics.
+The [offline predicates](../dsl-reference.md#rdp-smb-and-s3-observations)
+require an AWS-shaped Host and a service-root or object target followed by
+a final HTTP/1.1 response. An alias such as `minio` selects a package, not
+support for custom endpoints. Queries, signatures, TLS, object outcomes
+and live capture are outside this evidence.

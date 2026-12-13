@@ -2,6 +2,11 @@
 
 //! Stable, product-independent GewyLang language and compiler-stage contract.
 
+mod branch;
+pub use branch::{BranchBuilder, BranchPlan};
+mod completion;
+pub use completion::{Completion, RetryPolicy, SequenceScope};
+
 /// Stable language identifier carried by every public GewyLang stage stamp.
 pub const GEWYLANG_LANGUAGE_ID: &str = "gewylang";
 /// Canonical `.gewy` source syntax version accepted by the current compiler.

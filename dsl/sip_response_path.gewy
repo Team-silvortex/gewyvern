@@ -9,12 +9,10 @@ fn sip_response_rules() =
   |> fragment :sock_lineage_fragment
   |> operation :sip_response
   |> reason_model :sip_response_path_reason
-  |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
+  |> observe pred: :process_bound, stage: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: $route_narrative, dedupe: true, mod: $module_name, phase: :resolve_peer
-  |> program_rule pred: $receive_response_match, stage: :datagram_observed, narr: :udp_datagram_received, dedupe: false, mod: $module_name, phase: :receive_response
-  |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_peer
-  |> reason_rule pred: $receive_response_match, event: :udp_datagram_seen, narr: :udp_datagram_received, dedupe: false, mod: $module_name, phase: :receive_response
+  |> observe pred: $receive_response_match, stage: :datagram_observed, event: :udp_datagram_seen, narr: :udp_datagram_received, dedupe: false, mod: $module_name, phase: :receive_response
 
 template :sip_response_path
 |> window(duration_ms: 5000, lateness_ms: 200)

@@ -29,6 +29,8 @@ fn dsl_fixture_path(name: &str) -> String {
         .into_owned()
 }
 
+#[path = "dsl_tdd/observe.rs"]
+mod observe;
 #[path = "dsl_tdd/part_001.rs"]
 mod part_001;
 #[path = "dsl_tdd/part_002.rs"]

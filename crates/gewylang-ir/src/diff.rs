@@ -730,6 +730,20 @@ fn compare_program_model(
             );
             compare_serialized(
                 diff,
+                "program_model.completion",
+                IrChangeImpact::Execution,
+                &before.completion,
+                &after.completion,
+            );
+            compare_serialized(
+                diff,
+                "program_model.timeout_ms",
+                IrChangeImpact::Execution,
+                &before.timeout_ms,
+                &after.timeout_ms,
+            );
+            compare_serialized(
+                diff,
                 "program_model.rules",
                 IrChangeImpact::Execution,
                 &before.rules,
@@ -927,6 +941,20 @@ fn compare_analysis_model(
                 semantic_impact,
                 &before.operation,
                 &after.operation,
+            );
+            compare_serialized(
+                diff,
+                &format!("{label}.completion"),
+                semantic_impact,
+                &before.completion,
+                &after.completion,
+            );
+            compare_serialized(
+                diff,
+                &format!("{label}.timeout_ms"),
+                semantic_impact,
+                &before.timeout_ms,
+                &after.timeout_ms,
             );
             compare_analysis_rules(diff, label, &before.rules, &after.rules, semantic_impact);
         }
@@ -1163,6 +1191,8 @@ mod tests {
             program_model: Some(ProgramModelReport {
                 id: "dns_program".into(),
                 operation: "dns_query".into(),
+                completion: None,
+                timeout_ms: None,
                 rules: 1,
             }),
             fragment_params: vec![FragmentParamReport {
@@ -1202,12 +1232,16 @@ mod tests {
                 kind: "program_model".into(),
                 id: "dns_program".into(),
                 operation: Some("dns_query".into()),
+                completion: None,
+                timeout_ms: None,
                 rules: vec![rule("packet_observed", "query_sent", "query observed")],
             }),
             reason_model: Some(IrModelReport {
                 kind: "declarative_reason_model".into(),
                 id: "dns_reason".into(),
                 operation: None,
+                completion: None,
+                timeout_ms: None,
                 rules: vec![rule("response_observed", "reply_seen", "reply observed")],
             }),
         }

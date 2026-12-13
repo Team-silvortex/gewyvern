@@ -237,17 +237,17 @@ pub(super) fn rdp_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanticsS
     let (category, operator_focus, typical_signal) = match entry {
         "connect" => (
             "remote-desktop-connect-path",
-            "RDP TPKT/X.224 connection establishment on TCP port 3389",
+            "RDP TPKT/X.224 request and matching confirmation, not proof of login",
             Some("X.224 connection request"),
         ),
         "channel" => (
             "remote-desktop-channel-path",
-            "RDP data TPDU channel traffic after desktop session setup",
+            "RDP MCS data in both directions on one channel, not proof of desktop activity",
             Some("X.224 data TPDU"),
         ),
         "denied" => (
             "remote-desktop-denied-path",
-            "RDP connection attempt ended by X.224 disconnect or negotiation failure",
+            "RDP setup answered by X.224 disconnect or negotiation failure, not a user access decision",
             Some("X.224 disconnect or negotiation failure"),
         ),
         _ => return None,

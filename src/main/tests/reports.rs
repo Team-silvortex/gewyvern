@@ -33,6 +33,7 @@ fn live_capture_note_does_not_claim_socket_input_or_pid_identity() {
     });
     let json = summary_json(TARGET_NAME, &export);
     assert!(json.contains("local kernel UDP capture"));
+    assert!(!json.contains("syslog_udp_counts"));
     assert!(json.contains("PID lineage is not established"));
     assert!(!json.contains("local socket source"));
     assert!(json.contains("\"pid_attribution_status\":\"unverified\""));

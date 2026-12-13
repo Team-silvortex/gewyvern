@@ -83,6 +83,12 @@ fn ir_model_text_lines(model: &IrModelReport, label: &str) -> Vec<String> {
     if let Some(operation) = &model.operation {
         lines.push(format!("{label}_operation={operation}"));
     }
+    if let Some(policy) = &model.completion {
+        lines.push(format!("{label}_completion={policy}"));
+    }
+    if let Some(ms) = model.timeout_ms {
+        lines.push(format!("{label}_timeout_ms={ms}"));
+    }
     if model.rules.is_empty() {
         lines.push(format!("{label}_rules=none"));
         return lines;
@@ -118,7 +124,7 @@ fn ir_model_text_lines(model: &IrModelReport, label: &str) -> Vec<String> {
 fn ir_model_json(model: &IrModelReport) -> String {
     let fingerprint = model.fingerprint();
     format!(
-        "{{\"kind\":{},\"id\":{},\"fingerprint\":{},\"operation\":{},\"rules\":[{}]}}",
+        "{{\"kind\":{},\"id\":{},\"fingerprint\":{},\"operation\":{}{}{},\"rules\":[{}]}}",
         json_string(&model.kind),
         json_string(&model.id),
         ir_fingerprint_json(&fingerprint),
@@ -127,6 +133,15 @@ fn ir_model_json(model: &IrModelReport) -> String {
             .as_ref()
             .map(|operation| json_string(operation))
             .unwrap_or_else(|| "null".into()),
+        model
+            .completion
+            .as_ref()
+            .map(|p| format!(",\"completion\":{}", json_string(p)))
+            .unwrap_or_default(),
+        model
+            .timeout_ms
+            .map(|ms| format!(",\"timeout_ms\":{ms}"))
+            .unwrap_or_default(),
         model
             .rules
             .iter()

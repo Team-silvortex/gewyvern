@@ -8,6 +8,9 @@ fn websocket_close_rules() =
   |> fragment :route_meta_fragment
   |> fragment :sock_lineage_fragment
   |> operation :websocket_close
+  |> branch :socket
+  |> when :outbound_close, :send_close
+  |> when :inbound_close, :receive_close
   |> reason_model :websocket_close_path_reason
   |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: :route_resolved, dedupe: true, mod: $module_name, phase: :resolve_endpoint

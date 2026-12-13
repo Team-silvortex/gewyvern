@@ -41,6 +41,10 @@ pub enum ReasonProfileReport {
 pub struct ProgramModelReport {
     pub id: String,
     pub operation: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completion: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeout_ms: Option<u64>,
     pub rules: usize,
 }
 

@@ -97,7 +97,7 @@ impl<'a> JsonParser<'a> {
     }
 }
 
-fn convert_json_value(value: serde_json::Value) -> Result<JsonValue, ExportError> {
+pub(super) fn convert_json_value(value: serde_json::Value) -> Result<JsonValue, ExportError> {
     match value {
         serde_json::Value::Null => Ok(JsonValue::Null),
         serde_json::Value::Bool(value) => Ok(JsonValue::Bool(value)),

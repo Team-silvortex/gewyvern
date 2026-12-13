@@ -160,6 +160,8 @@ mod ssh_tls;
 mod support_external;
 #[path = "tests/support_facts.rs"]
 mod support_facts;
+#[path = "tests/syslog_summary.rs"]
+mod syslog_summary;
 #[path = "tests/training_surface.rs"]
 mod training_surface;
 

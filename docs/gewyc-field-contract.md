@@ -130,6 +130,8 @@ Recommended first reads:
 | `payload.window` | `compat` | `0.19.x` | Exact binding detail. |
 | `payload.reason_profile` | `compat` | `0.19.x` | Exact binding detail. |
 | `payload.program_model` | `compat` | `0.19.x` | Exact binding detail. |
+| `payload.program_model.timeout_ms` | `compat` | optional | Whole-path observation threshold in milliseconds. |
+| `payload.program_model.completion` | `compat` | optional | [Declared completion policy](gewylang-contract.md#completion-policies); absent on older programs. |
 | `payload.fragment_params` | `compat` | `0.19.x` | Exact binding detail. |
 | `payload.evidence_overrides` | `compat` | `0.19.x` | Exact binding detail. |
 
@@ -248,6 +250,8 @@ These reads apply to the direct `gewyc.ir` surface:
 | `payload.analysis.history_snapshot` | `blessed` | `1.0.0+` | Preferred grouped archival shelf. |
 | `payload.template_id` | `compat` | `0.19.x` | Exact detail identity. |
 | `payload.program_model` | `compat` | `0.19.x` | Exact lowered model detail. |
+| `payload.program_model.timeout_ms` | `compat` | optional | Whole-path observation threshold in milliseconds. |
+| `payload.program_model.completion` | `compat` | optional | [Declared completion policy](gewylang-contract.md#completion-policies); absent on older programs. |
 | `payload.reason_model` | `compat` | `0.19.x` | Exact lowered model detail. |
 | `payload.model_compare` | `compat` | `0.19.x` | Exact comparison detail. |
 | `payload.history_snapshot` | `compat` | `0.19.x` | Exact archival detail. |

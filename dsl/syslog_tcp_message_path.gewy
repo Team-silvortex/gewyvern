@@ -10,10 +10,8 @@ fn syslog_tcp_message_rules() =
   |> fragment :sock_lineage_fragment
   |> operation :syslog_tcp_message
   |> reason_model :syslog_tcp_message_path_reason
-  |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
-  |> program_rule pred: $send_syslog_frame_match, stage: :packet_observed, narr: $message_narrative, dedupe: true, mod: $module_name, phase: :send_syslog_frame
-  |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
-  |> reason_rule pred: $send_syslog_frame_match, event: :packet_observed, narr: $message_narrative, dedupe: true, mod: $module_name, phase: :send_syslog_frame
+  |> observe pred: :process_bound, stage: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
+  |> observe pred: $send_syslog_frame_match, stage: :packet_observed, event: :packet_observed, narr: $message_narrative, dedupe: true, mod: $module_name, phase: :send_syslog_frame
 
 template :syslog_tcp_message_path
 |> window(duration_ms: 5000, lateness_ms: 200)

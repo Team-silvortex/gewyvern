@@ -85,6 +85,14 @@
       "evidence": ["docs/fixtures/gewyvern_product_management_udp_linux_x86_64_20261113.json"]
     },
     {
+      "families": ["syslog"],
+      "route": "product_udp",
+      "surface": "--capture-udp-port",
+      "observed": "Linux workspace CLI: outbound UDP/514 headers from util-linux logger on IPv4 and one reused IPv6 socket. Per-observation stages, format and severity counts, partial prefixes and unclassified datagrams checked against loopback receivers.",
+      "limit": "Isolated guest, 128-byte sample, no proof of delivery, storage, TCP/TLS, production load or packaged binaries. Full exports can contain log bytes.",
+      "evidence": ["docs/fixtures/gewyvern_syslog_udp_linux_x86_64_20261213.json"]
+    },
+    {
       "families": ["snmp"],
       "route": "product_udp",
       "surface": "--capture-udp-port",
@@ -131,6 +139,30 @@
       "observed": "Real RTSP control exchanges and session recovery.",
       "limit": "Validation collector, not a shipped RTSP observer.",
       "evidence": ["docs/fixtures/gewyvern_rtsp_linux_x86_64_20261113.json"]
+    },
+    {
+      "families": ["rdp"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared TCP/3389 facts distinguish TPKT/X.224 confirm from disconnect or negotiation failure by client reference. Bidirectional MCS data must share a channel ID.",
+      "limit": "Aligned fixed headers only. No cookies, encrypted session, interactive desktop, user denial or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/remote_storage_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["smb"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared TCP/445 facts pair synchronous SMB2 NEGOTIATE, SESSION_SETUP or TREE_CONNECT by command and full MessageId. Check Direct TCP length, header and body StructureSize.",
+      "limit": "Single command with zero-status response only. No share name, user identity, access decision, encrypted traffic or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/remote_storage_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["s3"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared TCP/80 facts distinguish service-root GET from object GET, HEAD, PUT and DELETE by HTTP/1.1 method, Host and target. Require a subsequent final response on the same socket.",
+      "limit": "AWS-style endpoint shape only. No queries, custom endpoints, HTTP pipelining, TLS, signature verification, object outcome or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/remote_storage_protocol_runtime_ir_tdd.rs"]
     },
     {
       "families": ["kerberos"],
@@ -193,7 +225,7 @@
       "route": "fixture_ir",
       "surface": null,
       "observed": "Prepared UDP/514 or framed TCP/514 facts require PRI and a recognizable version 1 or BSD header. TCP/6514 has a distinct ClientHello header candidate.",
-      "limit": "No TCP reassembly, log delivery, severity extraction, established TLS, decryption or live capture.",
+      "limit": "No TCP reassembly, log delivery, established TLS or decryption. The separate live evidence is UDP only.",
       "evidence": ["tests/protocol_runtime_cases/message_frame_protocol_runtime_ir_tdd.rs"]
     },
     {
@@ -549,7 +581,5 @@
       "evidence": ["tests/protocol_runtime_cases/identity_access_protocol_runtime_ir_tdd.rs"]
     }
   ],
-  "needs_audit": [
-    "rdp", "s3", "smb"
-  ]
+  "needs_audit": []
 }

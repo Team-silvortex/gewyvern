@@ -22,13 +22,12 @@ Aliases:
 Intent:
 
 - resolve the desktop host
-- observe an X.224 disconnect request
-- observe an RDP negotiation failure response
+- observe an X.224 connection request
+- match its first reply to an X.224 disconnect or negotiation failure
 - keep setup rejection separate from normal channel data
 
-This is a debugger surface, not a full RDP security decoder. It gives operators
-an early breakpoint for “the service answered, but the desktop session did not
-start.”
+A disconnect after normal confirmation does not qualify. This is a setup
+signal, not a claim that a user was denied access.
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

@@ -9,16 +9,14 @@ fn s3_list_buckets_rules() =
   |> fragment :sock_lineage_fragment
   |> operation :s3_list_buckets
   |> reason_model :s3_list_buckets_path_reason
-  |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
+  |> observe pred: :process_bound, stage: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: :route_resolved, dedupe: true, mod: $module_name, phase: :resolve_endpoint
-  |> program_rule pred: "packet_observed:tcp:remote:http:local_to_remote:prefix4:0x47455420", stage: :packet_observed, narr: $request_narrative, dedupe: true, mod: $module_name, phase: :send_list_buckets
-  |> program_rule pred: "packet_observed:tcp:remote:http:remote_to_local:prefix4:0x48545450", stage: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_response
-  |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_endpoint
-  |> reason_rule pred: "packet_observed:tcp:remote:http:local_to_remote:prefix4:0x47455420", event: :packet_observed, narr: $request_narrative, dedupe: true, mod: $module_name, phase: :send_list_buckets
-  |> reason_rule pred: "packet_observed:tcp:remote:http:remote_to_local:prefix4:0x48545450", event: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_response
+  |> observe pred: "tcp_message_observed:s3_list_buckets", stage: :packet_observed, event: :packet_observed, narr: $request_narrative, dedupe: false, mod: $module_name, phase: :send_list_buckets
+  |> observe pred: "tcp_message_observed:s3_response", stage: :packet_observed, event: :packet_observed, narr: :transport_payload_received, dedupe: false, mod: $module_name, phase: :receive_response
 
 template :s3_list_buckets_path
 |> window :default_5s
 |> use :s3_list_buckets_rules
 |> param :sock_lineage_fragment.capture_comm, true
+|> param :tcp_packet_meta_fragment.sample_payload_offsets, "0..512"

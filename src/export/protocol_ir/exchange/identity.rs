@@ -1,5 +1,6 @@
 use super::{
-    BTreeMap, FactEnvelope, FactKind, FlowSnapshot, PacketDir, ProgramFlow, UdpMessageKind, lookup,
+    FactEnvelope, FactKind, FlowSnapshot, PacketDir, ProgramFlow, Progress, Transactions, UdpPlan,
+    lookup,
 };
 
 // Inspect all retained datagrams on this transport, not just the stages
@@ -9,18 +10,10 @@ pub(super) fn qualified(
     flow: &ProgramFlow,
     transports: &[FlowSnapshot],
     facts: &[FactEnvelope],
-    kind: UdpMessageKind,
+    plan: &UdpPlan<'_>,
+    sent: &str,
+    received: &str,
 ) -> bool {
-    use UdpMessageKind::*;
-    let (sent, received) = match kind {
-        KerberosAs => ("send_as_request", "receive_as_reply"),
-        KerberosTgs => ("send_tgs_request", "receive_tgs_reply"),
-        KerberosAsError => ("send_as_request", "receive_error"),
-        RadiusAccess => ("send_access_request", "receive_access_accept"),
-        RadiusDenied => ("send_access_request", "receive_access_reject"),
-        RadiusChallenge => ("send_access_request", "receive_access_challenge"),
-        _ => return false,
-    };
     let [id] = flow.transport_flows.as_slice() else {
         return false;
     };
@@ -34,7 +27,10 @@ pub(super) fn qualified(
             .take_while(|s| s.at == at)
             .any(|s| s.phase.as_deref() == Some(phase))
     };
-    let mut pending = BTreeMap::new();
+    let Some(retry) = plan.retry else {
+        return false;
+    };
+    let mut pending = Transactions::new(retry);
     for &id in &transports[index].evidence.packet_facts {
         let Some(fact) = lookup(facts, id) else {
             return false;
@@ -42,7 +38,7 @@ pub(super) fn qualified(
         let FactKind::PacketMeta(p) = &fact.kind else {
             return false;
         };
-        let Some(header) = kind.identity_observation(p) else {
+        let Some(header) = plan.kind.identity_observation(p) else {
             continue;
         };
         let Some(cookie) = p.sk_cookie.filter(|&c| c != 0) else {
@@ -60,24 +56,16 @@ pub(super) fn qualified(
             header.identifier,
         );
         if p.dir == PacketDir::Egress {
-            if let Some(slot) = pending.get_mut(&key) {
-                *slot = None;
-            } else if pending.len() < 64 {
-                pending.insert(
-                    key,
-                    Some((fact.ts, header, header.selected && observed(id, sent))),
-                );
-            } else {
+            let selected = header.selected && observed(id, sent);
+            if pending.request(key, fact.ts, (header, selected)) == Progress::LimitExceeded {
                 return false;
             }
-        } else if let Some(Some((ts, request, matched))) = pending.get(&key).copied()
-            && ts <= fact.ts
-            && header.answers(request)
+        } else if let Some((_, true)) =
+            pending.reply(&key, fact.ts, |(request, _)| header.answers(*request))
+            && header.selected
+            && observed(id, received)
         {
-            pending.remove(&key);
-            if matched && header.selected && observed(id, received) {
-                return true;
-            }
+            return true;
         }
     }
     false

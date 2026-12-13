@@ -66,6 +66,7 @@ pub struct ExportBundle {
     pub flows: Vec<FlowSnapshot>,
     pub program_flows: Vec<ProgramFlow>,
     pub protocol_ir: Vec<ProtocolIr>,
+    pub program_timing: Option<gewylang_ir::TimingReport>,
     pub program_findings: Vec<ProgramFinding>,
     pub module_findings: Vec<ModuleFinding>,
     pub reasons: Vec<ReasonChain>,
@@ -161,6 +162,7 @@ impl ExportBundle {
         replay.rejected_fact_summary = summarize_rejected_facts(&replay.rejected_facts);
         replay.program_flows = self.program_flows.clone();
         replay.protocol_ir = self.protocol_ir.clone();
+        replay.program_timing = self.program_timing.clone();
         replay.program_findings = self.program_findings.clone();
         replay.module_findings = self.module_findings.clone();
         Ok(replay)
@@ -300,6 +302,13 @@ impl ExportBundle {
         if let (Some(capture), JsonValue::Object(fields)) = (&self.capture, &mut root) {
             fields.insert("capture".into(), capture_codec::encode(capture));
         }
+        if let (Some(timing), JsonValue::Object(fields)) = (&self.program_timing, &mut root) {
+            let value = serde_json::to_value(timing)
+                .ok()
+                .and_then(|value| json::convert_json_value(value).ok())
+                .unwrap_or(JsonValue::Null);
+            fields.insert("program_timing".into(), value);
+        }
         root.render()
     }
 
@@ -413,6 +422,13 @@ impl ExportBundle {
                 .iter()
                 .map(parse_program_flow)
                 .collect::<Result<Vec<_>, _>>()?,
+            program_timing: root
+                .get("program_timing")
+                .map(|value| {
+                    serde_json::from_str(&value.render())
+                        .map_err(|err| ExportError::InvalidValue(format!("program_timing: {err}")))
+                })
+                .transpose()?,
             protocol_ir: root
                 .get("protocol_ir")
                 .unwrap_or(&JsonValue::Array(vec![]))
@@ -442,6 +458,13 @@ impl ExportBundle {
                 .map(parse_reason)
                 .collect::<Result<Vec<_>, _>>()?,
         };
+        if let Some(timing) = &bundle.program_timing
+            && (!timing.valid() || timing.timeout_ms > bundle.window_profile.duration_ms)
+        {
+            return Err(ExportError::InvalidValue(
+                "inconsistent program_timing".into(),
+            ));
+        }
         validate_offload_groups(&bundle.facts)?;
         Ok(bundle)
     }

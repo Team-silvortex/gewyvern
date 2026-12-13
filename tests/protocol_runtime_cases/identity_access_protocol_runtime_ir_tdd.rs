@@ -1,4 +1,5 @@
 use crate::support;
+use crate::support::remote_storage::{smb, x224};
 
 use gewyvern::dsl::compile_file;
 use gewyvern::export::{ExportBundle, ProtocolIr};
@@ -163,15 +164,14 @@ fn ssh_auth_denied_runtime_ir_does_not_materialize_for_auth_success() {
 
 #[test]
 fn smb_tree_runtime_path_materializes_share_ir() {
-    let export = run_tcp_path(
-        "smb_tree_path.gewy",
-        0x5b44,
-        445,
-        "smbclient",
+    let export = crate::control_fixture::check(
+        &crate::package_fixture::Entry::new("smb", "tree", 445),
         &[
-            (PacketDir::Egress, &[(4, 0xfe), (16, 0x03)][..]),
-            (PacketDir::Ingress, &[(4, 0xfe)][..]),
+            support::messages::tcp(3, 42, 45000, 445, PacketDir::Egress, &smb(3, false, 42)),
+            support::messages::tcp(4, 42, 45000, 445, PacketDir::Ingress, &smb(3, true, 42)),
         ],
+        &["send_tree_connect", "receive_tree_connect"],
+        Some("smb_tree"),
     );
 
     assert_operation(&export, "smb_tree");
@@ -189,15 +189,14 @@ fn smb_tree_runtime_path_materializes_share_ir() {
 
 #[test]
 fn rdp_denied_runtime_path_materializes_denied_ir() {
-    let export = run_tcp_path(
-        "rdp_denied_path.gewy",
-        0x8d09,
-        3389,
-        "xfreerdp",
+    let export = crate::control_fixture::check(
+        &crate::package_fixture::Entry::new("rdp", "denied", 3389),
         &[
-            (PacketDir::Egress, &[(0, 0x03), (5, 0xe0)][..]),
-            (PacketDir::Ingress, &[(0, 0x03), (5, 0x80)][..]),
+            support::messages::tcp(3, 42, 45000, 3389, PacketDir::Egress, &x224(0xe0, None)),
+            support::messages::tcp(4, 42, 45000, 3389, PacketDir::Ingress, &x224(0x80, None)),
         ],
+        &["send_x224_connect", "receive_x224_disconnect"],
+        Some("rdp_denied"),
     );
 
     assert_operation(&export, "rdp_denied");
@@ -215,15 +214,14 @@ fn rdp_denied_runtime_path_materializes_denied_ir() {
 
 #[test]
 fn rdp_denied_runtime_ir_does_not_materialize_without_denial_frame() {
-    let export = run_tcp_path(
-        "rdp_denied_path.gewy",
-        0x8d0a,
-        3389,
-        "xfreerdp",
+    let export = crate::control_fixture::check(
+        &crate::package_fixture::Entry::new("rdp", "denied", 3389),
         &[
-            (PacketDir::Egress, &[(0, 0x03), (5, 0xe0)][..]),
-            (PacketDir::Ingress, &[(0, 0x03), (5, 0xd0)][..]),
+            support::messages::tcp(3, 42, 45000, 3389, PacketDir::Egress, &x224(0xe0, None)),
+            support::messages::tcp(4, 42, 45000, 3389, PacketDir::Ingress, &x224(0xd0, None)),
         ],
+        &["send_x224_connect"],
+        None,
     );
 
     assert_operation(&export, "rdp_denied");

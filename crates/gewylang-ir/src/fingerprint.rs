@@ -89,6 +89,7 @@ impl BindingReport {
         encoder.optional(self.program_model.as_ref(), |encoder, model| {
             encoder.text(&model.id);
             encoder.text(&model.operation);
+            encoder.completion(model.completion.as_deref(), model.timeout_ms);
             encoder.integer(model.rules as u128);
         });
         encoder.field("fragment_params");
@@ -181,6 +182,7 @@ fn encode_analysis_model(encoder: &mut FingerprintEncoder, model: &IrModelReport
     encoder.text(&model.kind);
     encoder.text(&model.id);
     encoder.optional_text(model.operation.as_deref());
+    encoder.completion(model.completion.as_deref(), model.timeout_ms);
     encoder.list(&model.rules, encode_analysis_rule);
 }
 
@@ -254,6 +256,19 @@ impl FingerprintEncoder {
         }
     }
 
+    fn completion(&mut self, policy: Option<&str>, timeout_ms: Option<u64>) {
+        // Absent policies retain the original byte stream. The next value
+        // is a usize rule count, so this marker cannot collide with it.
+        if let Some(policy) = policy {
+            self.integer(u128::MAX);
+            self.text(policy);
+        }
+        if let Some(ms) = timeout_ms {
+            self.integer(u128::MAX - 1);
+            self.integer(ms);
+        }
+    }
+
     fn optional_text(&mut self, value: Option<&str>) {
         self.optional(value, |encoder, value| encoder.text(value));
     }
@@ -297,6 +312,8 @@ mod tests {
             program_model: Some(ProgramModelReport {
                 id: "dns_probe_program".into(),
                 operation: "dns_query".into(),
+                completion: None,
+                timeout_ms: None,
                 rules: 1,
             }),
             fragment_params: vec![FragmentParamReport {
@@ -318,6 +335,8 @@ mod tests {
                 kind: "program_model".into(),
                 id: "dns_probe_program".into(),
                 operation: Some("dns_query".into()),
+                completion: None,
+                timeout_ms: None,
                 rules: vec![IrRuleReport {
                     rule_index: 0,
                     predicate: "udp_datagram_observed".into(),

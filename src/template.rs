@@ -8,12 +8,7 @@ use crate::reason::{
 };
 use std::collections::BTreeMap;
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct WindowProfile {
-    pub id: String,
-    pub duration_ms: u64,
-    pub lateness_ms: u64,
-}
+pub use gewylang_ir::WindowProfile;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Template {
@@ -44,6 +39,7 @@ pub enum TemplateError {
     MissingWindowProfile,
     MissingReasonProfile,
     MissingProgramModel,
+    InvalidTiming,
 }
 
 impl Template {
@@ -51,14 +47,23 @@ impl Template {
         if self.fragment_set.is_empty() {
             return Err(TemplateError::MissingFragmentSet);
         }
-        if self.window_profile.is_none() {
-            return Err(TemplateError::MissingWindowProfile);
-        }
+        let window = self
+            .window_profile
+            .as_ref()
+            .ok_or(TemplateError::MissingWindowProfile)?;
         if self.reason_profile.is_none() {
             return Err(TemplateError::MissingReasonProfile);
         }
-        if self.program_model.is_none() {
-            return Err(TemplateError::MissingProgramModel);
+        let model = self
+            .program_model
+            .as_ref()
+            .ok_or(TemplateError::MissingProgramModel)?;
+        if let Some(ms) = model.timeout_ms
+            && (!window.accepts_timeout(ms)
+                || model.completion.is_none()
+                || model.resolve_completion().is_err())
+        {
+            return Err(TemplateError::InvalidTiming);
         }
         Ok(())
     }
@@ -100,6 +105,8 @@ pub fn connect_flow_model() -> ProgramModel {
     ProgramModel {
         id: "connect_flow_v1".into(),
         operation: ProgramOperation::ConnectFlow,
+        completion: None,
+        timeout_ms: None,
         rules: vec![
             ProgramRule {
                 predicate: ProgramPredicate::ProcessBound,
@@ -139,6 +146,8 @@ pub fn datagram_exchange_model() -> ProgramModel {
     ProgramModel {
         id: "datagram_exchange_v1".into(),
         operation: ProgramOperation::DatagramExchange,
+        completion: None,
+        timeout_ms: None,
         rules: vec![
             ProgramRule {
                 predicate: ProgramPredicate::ProcessBound,
@@ -193,6 +202,8 @@ pub fn default_program_model_for_reason_profile(profile: &ReasonProfile) -> Prog
         ReasonProfile::Declarative(model) => ProgramModel {
             id: format!("{}_program_default", model.id),
             operation: ProgramOperation::Unknown,
+            completion: None,
+            timeout_ms: None,
             rules: Vec::new(),
         },
     }

@@ -9,15 +9,13 @@ fn ssdp_discovery_rules() =
   |> fragment :route_meta_fragment
   |> fragment :sock_lineage_fragment
   |> operation :ssdp_discovery
+  |> transaction :coalesce
   |> reason_model :ssdp_discovery_path_reason
-  |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
+  |> observe pred: :process_bound, stage: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: $route_narrative, dedupe: true, mod: $module_name, phase: :resolve_upstream
-  |> program_rule pred: $send_match, stage: :datagram_observed, narr: :udp_datagram_sent, dedupe: false, mod: $module_name, phase: :send_search
-  |> program_rule pred: $receive_match, stage: :datagram_observed, narr: :udp_datagram_received, dedupe: false, mod: $module_name, phase: :receive_response
-  |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_upstream
-  |> reason_rule pred: $send_match, event: :udp_datagram_seen, narr: :udp_datagram_sent, dedupe: false, mod: $module_name, phase: :send_search
-  |> reason_rule pred: $receive_match, event: :udp_datagram_seen, narr: :udp_datagram_received, dedupe: false, mod: $module_name, phase: :receive_response
+  |> observe pred: $send_match, stage: :datagram_observed, event: :udp_datagram_seen, narr: :udp_datagram_sent, dedupe: false, mod: $module_name, phase: :send_search
+  |> observe pred: $receive_match, stage: :datagram_observed, event: :udp_datagram_seen, narr: :udp_datagram_received, dedupe: false, mod: $module_name, phase: :receive_response
 
 template :ssdp_discovery_path
 |> window(duration_ms: 5000, lateness_ms: 200)

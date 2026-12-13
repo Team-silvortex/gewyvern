@@ -23,8 +23,10 @@ The current SMB family models the first useful SMB2 surfaces:
 - session setup
 - tree connect into a concrete share
 
-The matcher uses lightweight SMB2 direct-TCP command hints. It is not a full
-SMB decoder yet, but it gives the debugger a stable file-share lifecycle.
+The [offline predicates](../dsl-reference.md#rdp-smb-and-s3-observations)
+match synchronous Direct TCP requests and zero-status responses by command
+and 64-bit MessageId. They do not establish a user, share path or access
+decision, or add a live SMB decoder.
 
 ## SMB Surface Map
 

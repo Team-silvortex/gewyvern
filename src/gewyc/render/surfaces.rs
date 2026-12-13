@@ -25,6 +25,12 @@ pub(super) fn binding_text(report: &BindingReport) -> String {
             "program_model={} operation={} rules={}",
             model.id, model.operation, model.rules
         ));
+        if let Some(policy) = &model.completion {
+            lines.push(format!("program_model_completion={policy}"));
+        }
+        if let Some(ms) = model.timeout_ms {
+            lines.push(format!("program_model_timeout_ms={ms}"));
+        }
     }
 
     for param in &report.fragment_params {
@@ -130,9 +136,18 @@ pub(super) fn binding_json(report: &BindingReport) -> String {
             .program_model
             .as_ref()
             .map_or("null".into(), |model| format!(
-                "{{\"id\":{},\"operation\":{},\"rules\":{}}}",
+                "{{\"id\":{},\"operation\":{}{}{},\"rules\":{}}}",
                 json_string(&model.id),
                 json_string(&model.operation),
+                model
+                    .completion
+                    .as_ref()
+                    .map(|p| format!(",\"completion\":{}", json_string(p)))
+                    .unwrap_or_default(),
+                model
+                    .timeout_ms
+                    .map(|ms| format!(",\"timeout_ms\":{ms}"))
+                    .unwrap_or_default(),
                 model.rules
             )),
         fragment_params,

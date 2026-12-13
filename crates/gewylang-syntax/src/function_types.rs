@@ -163,59 +163,35 @@ fn infer_call_placeholder_kinds(
                 note_placeholders(function_signature, output, arg, PipelineValueKind::Atom)?;
             }
         }
-        "program_rule" | "reason_rule" => {
-            let reason_rule = call.name == "reason_rule";
-            for (index, arg) in call.args.iter().enumerate() {
-                if let Some((name, value)) = split_keyword_arg(arg) {
-                    match canonical_pipeline_rule_keyword(name, reason_rule) {
-                        "predicate" => note_placeholders(
-                            function_signature,
-                            output,
-                            value,
-                            PipelineValueKind::Predicate,
-                        )?,
-                        "stage" => note_placeholders(
-                            function_signature,
-                            output,
-                            value,
-                            PipelineValueKind::Stage,
-                        )?,
-                        "key_event" => note_placeholders(
-                            function_signature,
-                            output,
-                            value,
-                            PipelineValueKind::KeyEvent,
-                        )?,
-                        "module" => note_placeholders(
-                            function_signature,
-                            output,
-                            value,
-                            PipelineValueKind::Atom,
-                        )?,
-                        "phase" => note_placeholders(
-                            function_signature,
-                            output,
-                            value,
-                            PipelineValueKind::Phase,
-                        )?,
-                        "narrative" => note_placeholders(
-                            function_signature,
-                            output,
-                            value,
-                            PipelineValueKind::Narrative,
-                        )?,
-                        "dedupe" => note_placeholders(
-                            function_signature,
-                            output,
-                            value,
-                            PipelineValueKind::Bool,
-                        )?,
-                        _ => {}
-                    }
-                    continue;
+        "timing" => {
+            for arg in &call.args {
+                if let Some(("timeout_ms", value)) = split_keyword_arg(arg) {
+                    note_placeholders(function_signature, output, value, PipelineValueKind::U64)?;
                 }
-                if let Some(kind) = positional_rule_kind(index, reason_rule) {
-                    note_placeholders(function_signature, output, arg, kind)?;
+            }
+        }
+        "transaction" | "sequence" | "branch" | "when" | "optional" => {
+            for (index, arg) in call.args.iter().enumerate() {
+                let kind = if index == 0 && call.name != "optional" {
+                    PipelineValueKind::Atom
+                } else {
+                    PipelineValueKind::Phase
+                };
+                note_placeholders(function_signature, output, arg, kind)?;
+            }
+        }
+        "program_rule" | "reason_rule" | "observe" => {
+            let positional = pipeline_rule_positionals(&call.name);
+            for (index, arg) in call.args.iter().enumerate() {
+                let (name, value) = if let Some(pair) = split_keyword_arg(arg) {
+                    pair
+                } else if let Some(&field) = positional.get(index) {
+                    (field, arg.as_str())
+                } else {
+                    continue;
+                };
+                if let Some((_, kind)) = pipeline_rule_field(&call.name, name) {
+                    note_placeholders(function_signature, output, value, kind)?;
                 }
             }
         }
@@ -224,25 +200,31 @@ fn infer_call_placeholder_kinds(
     Ok(())
 }
 
-fn canonical_pipeline_rule_keyword(name: &str, reason_rule: bool) -> &str {
-    match name {
-        "pred" => "predicate",
-        "event" if reason_rule => "key_event",
-        "narr" => "narrative",
-        "mod" => "module",
-        other => other,
+/// Legacy shorthand is defined only for single-output rules.
+pub fn pipeline_rule_positionals(step: &str) -> &'static [&'static str] {
+    match step {
+        "program_rule" => &["predicate", "stage", "narrative", "dedupe"],
+        "reason_rule" => &["predicate", "key_event", "narrative", "dedupe"],
+        _ => &[],
     }
 }
 
-fn positional_rule_kind(index: usize, reason_rule: bool) -> Option<PipelineValueKind> {
-    match (index, reason_rule) {
-        (0, _) => Some(PipelineValueKind::Predicate),
-        (1, false) => Some(PipelineValueKind::Stage),
-        (1, true) => Some(PipelineValueKind::KeyEvent),
-        (2, _) => Some(PipelineValueKind::Narrative),
-        (3, _) => Some(PipelineValueKind::Bool),
-        _ => None,
+/// Return the same canonical name and parameter kind for inference and lowering.
+pub fn pipeline_rule_field(step: &str, name: &str) -> Option<(&'static str, PipelineValueKind)> {
+    use PipelineValueKind::*;
+    if !matches!(step, "program_rule" | "reason_rule" | "observe") {
+        return None;
     }
+    Some(match name {
+        "predicate" | "pred" => ("predicate", Predicate),
+        "stage" if step != "reason_rule" => ("stage", Stage),
+        "key_event" | "event" if step != "program_rule" => ("key_event", KeyEvent),
+        "narrative" | "narr" => ("narrative", Narrative),
+        "dedupe" => ("dedupe", Bool),
+        "module" | "mod" => ("module", Atom),
+        "phase" => ("phase", Phase),
+        _ => return None,
+    })
 }
 
 fn note_placeholders(

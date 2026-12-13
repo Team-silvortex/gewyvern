@@ -1,3 +1,6 @@
+mod completion;
+pub(crate) use completion::{CompletionPlan, UdpPlan};
+
 use crate::flow::{FlowSnapshot, ProgramFlow, ProgramFlowId, ProgramOperation, ProgramStage};
 use crate::ir::{
     FlowPredicate, NarrativeSurface, NarrativeTemplate, RuleTemplate, matches_flow_predicate_refs,
@@ -9,6 +12,8 @@ use crate::ledger::{FactEnvelope, FactIndex};
 pub struct ProgramModel {
     pub id: String,
     pub operation: ProgramOperation,
+    pub completion: Option<gewylang_contract::Completion>,
+    pub timeout_ms: Option<u64>,
     pub rules: Vec<ProgramRule>,
 }
 
@@ -85,6 +90,7 @@ fn build_program_flow(
         operation: model.operation.clone(),
         transport_flows: vec![flow.id],
         stages,
+        outcome: None,
         narrative,
     }
 }

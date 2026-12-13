@@ -252,6 +252,13 @@ pub(super) fn summary_json_with_analysis(
     json.push_str(&export.template_id);
     json.push_str("\",");
     append_analysis_context_json(&mut json, export, analysis);
+    // Unclassified-only windows must also report their sample coverage.
+    if export.template_id == "syslog_udp_message_path" {
+        let counts = gewyvern::ir::SyslogUdpCounts::from_facts(&export.facts);
+        if let Ok(value) = serde_json::to_string(&counts) {
+            let _ = write!(json, ",\"syslog_udp_counts\":{value}");
+        }
+    }
     if export.protocol_ir.iter().any(|ir| {
         matches!(
             ir.operation.as_str(),

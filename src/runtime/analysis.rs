@@ -162,6 +162,13 @@ fn alternative_observed(
     let crate::flow::ProgramOperation::Custom(operation) = &model.operation else {
         return false;
     };
+    if let Some(gewylang_contract::Completion::Branch(plan)) = &model.completion
+        && let Some(phase) = rule.phase.as_deref()
+        && plan.phases().iter().any(|p| p == phase)
+    {
+        // Without a selected path only the mandatory common prefix is owed.
+        return !plan.required_on_every_path(phase);
+    }
     let Some(phases) = crate::protocol_profiles::alternative_phases(operation) else {
         return false;
     };

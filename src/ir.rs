@@ -32,6 +32,7 @@ pub use self::routing::RoutingPacketKind;
 pub use self::rpc::RpcFrameKind;
 pub use self::snmp::SnmpResponseCounts;
 pub use self::socks5::Socks5FrameKind;
+pub use self::syslog::SyslogUdpCounts;
 pub use self::tcp_message::TcpMessageKind;
 pub use self::tunnel::TunnelPacketKind;
 pub use self::udp_message::UdpMessageKind;

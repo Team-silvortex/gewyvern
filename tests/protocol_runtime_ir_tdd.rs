@@ -48,6 +48,8 @@ mod network_control_protocol_runtime_ir_tdd;
 mod overlay_tunnel_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/quic_http3_protocol_runtime_ir_tdd.rs"]
 mod quic_http3_protocol_runtime_ir_tdd;
+#[path = "protocol_runtime_cases/remote_storage_protocol_runtime_ir_tdd.rs"]
+mod remote_storage_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/rip_protocol_runtime_ir_tdd.rs"]
 mod rip_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/routing_packet_protocol_runtime_ir_tdd.rs"]

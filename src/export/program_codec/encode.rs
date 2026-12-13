@@ -128,7 +128,7 @@ pub(crate) fn process_view_json(process: Option<&ProcessView>) -> JsonValue {
 }
 
 pub(crate) fn program_flow_json(flow: &ProgramFlow) -> JsonValue {
-    JsonValue::Object(BTreeMap::from([
+    let mut fields = BTreeMap::from([
         ("id".into(), JsonValue::Number(flow.id.0 as i64)),
         ("process".into(), process_view_json(flow.process.as_ref())),
         (
@@ -157,7 +157,29 @@ pub(crate) fn program_flow_json(flow: &ProgramFlow) -> JsonValue {
                     .collect(),
             ),
         ),
-    ]))
+    ]);
+    if let Some(outcome) = &flow.outcome {
+        fields.insert(
+            "outcome".into(),
+            JsonValue::Object(BTreeMap::from([
+                (
+                    "terminal".into(),
+                    JsonValue::String(outcome.terminal.clone()),
+                ),
+                (
+                    "stages".into(),
+                    JsonValue::Array(
+                        outcome
+                            .stages
+                            .iter()
+                            .map(|&i| JsonValue::Number(i as i64))
+                            .collect(),
+                    ),
+                ),
+            ])),
+        );
+    }
+    JsonValue::Object(fields)
 }
 
 fn program_stage_json(stage: &ProgramStage) -> JsonValue {

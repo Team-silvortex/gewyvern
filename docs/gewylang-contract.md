@@ -358,6 +358,63 @@ In particular, export `protocol_ir` classifies the protocol-facing result of a
 lowered flow. Its name does not make it a replacement for Binding IR or
 Analysis IR.
 
+## Observation Lowering
+
+`observe` is an additive named pipeline call using the existing call grammar.
+It requires a compiler with this step in its vocabulary. For older tools,
+write the [equivalent separate rules](gewylang-style.md#rules). The compiler
+validates both host signals at their original columns, charges two semantic
+steps and emits the existing program and reason assignments. A source graph
+can show fewer calls; equivalent bindings and analysis rules retain the same
+order and fingerprints. No new wire field or stage version is needed.
+
+`gewylang_ir::observation_phases` resolves a borrowed view of emitting rules
+using roles supplied by the host. It rejects missing scopes, duplicate roles,
+ambiguous phase names and cross-module pairs. It does not infer roles from
+human-readable phase names, decode packet bytes or assert transaction success.
+
+## Completion Policies
+
+The optional `program_model.completion` in Binding IR and Analysis IR
+is the canonical label of the single expanded policy:
+`sequence:flow:phase1:phase2`, `sequence:socket:phase1:phase2` (additional
+phases follow in order), `transaction:coalesce`, `transaction:ambiguous` or
+a branch label as described below.
+Both projections must agree. A reason model cannot carry this field.
+Analysis IR also checks named phase references for sequences and branches. The semantic
+host validates message roles and protocol-specific compatibility.
+
+Branch labels start with `branch:flow` or `branch:socket`, followed by sorted
+`?phase` segments and then sorted `terminal=phase,phase,...` segments, all
+colon-separated. Example: `branch:flow:?wait:no=ask,wait,reject:ok=ask,wait,accept`.
+Sorting uses ASCII name order, never path order. The reader reconstructs the
+same bounded prefix tree as the compiler and rejects noncanonical encodings.
+Changing declaration order alone does not change a fingerprint.
+`BranchMachine` receives the stages emitted by **one fact per call** and
+returns at most one terminal and the zero-based stage indices that prove it.
+The caller supplies key and ordering; the language never parses packet bytes.
+
+This is an additive field for programs using the new steps. Programs without
+a declaration omit it and keep their original fingerprint encoding. When
+present, a reserved u128::MAX marker and the policy text precede the rule
+count. Policy changes are execution differences. Older strict wire readers
+reject the new field; use a matching compiler and reader rather than dropping
+the constraint or trusting an old fingerprint.
+
+## Timing Projection
+
+`program_model.timeout_ms` is optional, paired with a sequence or transaction
+and identical in Binding and Analysis IR. The binding window bounds it.
+Changing it is an execution difference. The fingerprint encoding adds
+a reserved u128::MAX - 1 marker and the millisecond value after completion
+and before the rule count, only when present. Untimed fingerprints and
+payloads are unchanged. Older strict readers must be updated for timed models.
+
+The language IR exposes `WindowProfile::at`, `EventWindow::outside` and
+`TimingCollector`. They operate on caller-supplied event timestamps. The
+host supplies packet facts, transaction keys and the freeze horizon, not
+the timeout classification or percentile calculation.
+
 ## Versioning Rules
 
 Increase `syntax_version` when a change alters canonical accepted grammar or

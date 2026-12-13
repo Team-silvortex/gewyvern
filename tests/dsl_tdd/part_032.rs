@@ -290,7 +290,7 @@ template(:pipeline_unknown_step)
     let message = format!("{:?}", err.root());
     assert!(message.contains("unknown pipeline DSL step 'operashun'"));
     assert!(message.contains(
-        "Available pipeline steps: template, window, reason, reason_model, fragment, operation, program_model, param, evidence, program_rule, reason_rule, include, use."
+        "Available pipeline steps: template, window, reason, reason_model, fragment, operation, program_model, param, evidence, observe, sequence, transaction, branch, when, optional, timing, program_rule, reason_rule, include, use."
     ));
 }
 

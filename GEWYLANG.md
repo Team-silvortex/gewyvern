@@ -36,6 +36,8 @@ Follow `use` up to `fn cassandra_error_rules()`. The function selects
 four fragments and names three phases: `bind`, `resolve_cluster` and
 `receive_error`. A `program_rule` describes a step in the flow. A
 `reason_rule` describes the event that supports an explanation.
+When the two share a predicate, narrative, deduplication policy and scope, use
+[`observe`](docs/gewylang-llm-guide.md#rule-calls) to declare them together.
 
 ```bash
 cargo run --locked -q -p gewyc -- frontend protocols/cassandra/error/main.gewy --focus graph

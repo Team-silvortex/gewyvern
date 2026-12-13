@@ -145,6 +145,36 @@ fn websocket_frame_and_close_distinguish_direction_length_and_mask() {
         &["send_binary_frame", "receive_text_frame"],
         Some("websocket_frame"),
     );
+    for (first, second, terminal, phases) in [
+        (
+            Ingress,
+            Egress,
+            "inbound_close",
+            ["receive_close", "send_close"],
+        ),
+        (
+            Egress,
+            Ingress,
+            "outbound_close",
+            ["send_close", "receive_close"],
+        ),
+    ] {
+        let close_frame = |id, dir| match dir {
+            Ingress => web(id, dir, &[0x88, 2, 3, 232]),
+            Egress => web(id, dir, &[0x88, 128, 1, 2, 3, 4]),
+        };
+        let export = check(
+            &close,
+            &[close_frame(3, first), close_frame(4, second)],
+            &phases,
+            Some("websocket_close"),
+        );
+        let flow = &export.program_flows[0];
+        let outcome = flow.outcome.as_ref().unwrap();
+        assert_eq!(outcome.terminal, terminal);
+        assert_eq!(outcome.stages, [2]);
+        assert_eq!(flow.stages[2].phase.as_deref(), Some(phases[0]));
+    }
     check(
         &close,
         &[web(3, Ingress, &[0x88, 2, 3, 232])],

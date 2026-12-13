@@ -388,6 +388,51 @@ Its payload qualifier surface includes:
 `type:<packet-type>`, `byte_at`, and `bytes_at`. Use compiler findings rather
 than guessing unsupported packet or frame names.
 
+### RDP, SMB and S3 Observations
+
+Use `tcp_message_observed:<kind>` with the indicated
+`tcp_packet_meta_fragment.sample_payload_offsets`. Keep packet stages
+non-deduplicating. A [qualified operation](protocol-capability-map.md#rdp-smb-and-s3-evidence)
+requires ordered evidence on one client socket, not just a stage or port.
+
+| Entry | Outbound kind | Inbound kind | Sample |
+| --- | --- | --- | --- |
+| RDP connect | `rdp_request` | `rdp_confirm` | `0..19` |
+| RDP denied | `rdp_request` | `rdp_disconnect` or `rdp_failure` | `0..19` |
+| RDP channel | `rdp_send_channel` | `rdp_receive_channel` | `0..19` |
+| SMB negotiate | `smb_send_negotiate` | `smb_receive_negotiate` | `0..70` |
+| SMB session | `smb_send_session_setup` | `smb_receive_session_setup` | `0..70` |
+| SMB tree | `smb_send_tree_connect` | `smb_receive_tree_connect` | `0..70` |
+| S3 list-buckets | `s3_list_buckets` | `s3_response` | `0..512` |
+| S3 get/head/put/delete-object | `s3_get_object`, `s3_head_object`, `s3_put_object`, `s3_delete_object` | `s3_response` | `0..512` |
+
+**RDP, TCP/3389.** Match the TPKT length, X.224 length indicator and client
+reference of an aligned [request](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpbcgr/e78db616-689f-4b8a-8a99-525f7a433ee2)
+and its first reply. Accept an 11-byte header or one additional eight-byte
+negotiation structure. A failure inside a [confirm](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpbcgr/13757f8f-66db-4273-9d2c-385c33b1e483)
+is not a normal confirm. A later disconnect cannot undo a prior confirm.
+[Channel data](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpbcgr/d5624241-aa4d-465a-b66d-698b19d0d826)
+checks the unsegmented Send Data length and channel ID in each direction.
+No cookies, routing tokens, desktop activity or credential decisions.
+
+**SMB, TCP/445.** Require [Direct TCP framing](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-smb2/1dfacde4-b5c7-4494-8a14-a09d3ab4cc83)
+and a [synchronous SMB2 header](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-smb2/fb188936-5050-48d3-b350-dc43059638a4).
+Check direction, command, structure sizes and the full 64-bit MessageId.
+Only zero-status responses qualify. No compound, asynchronous, encrypted
+or intermediate authentication exchanges. Variable fields are not decoded.
+
+**S3, TCP/80.** Require a single HTTP/1.1 Host matching
+[service or virtual-hosted addressing](https://docs.aws.amazon.com/AmazonS3/latest/userguide/VirtualHosting.html)
+on `s3[.<region>].amazonaws.com`, optionally with a bucket prefix and port 80.
+Only a [service-root GET](https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListBuckets.html)
+matches list-buckets. Objects need a bucket and nonempty key. Require a
+complete header within 512 bytes, a single aligned request and a final
+HTTP/1.1 status (200 through 599). Isolated informational replies other
+than a protocol switch leave the request pending. Omit queries, copy requests, chunked
+or split uploads, pipelining and custom endpoints. Do not interpret an
+exchange as success. Use synthetic inputs; raw packet samples may include
+header values or body bytes.
+
 ### Kerberos and RADIUS Observations
 
 Use `udp_message_observed:<direction>:<kind>` with
@@ -509,6 +554,9 @@ Offset ranges below are end-exclusive, relative to the transport payload.
   TCP/514 use `"0..512"`. Require PRI 0 to 191 and a recognizable
   [version 1](https://www.rfc-editor.org/rfc/rfc5424.html#section-6) or
   [BSD](https://www.rfc-editor.org/rfc/rfc3164.html#section-4.1) header.
+  The [live UDP producer](live-syslog.md) supplies at most 128 bytes.
+  Keep the UDP packet and reason rules non-deduplicating so repeated
+  sends on the same socket remain separate observations.
   [TCP framing](https://www.rfc-editor.org/rfc/rfc6587.html#section-3.4)
   requires a single frame with the exact declared octet count or a
   fully visible LF or CRLF terminator. No structured-data value decoding.
@@ -516,6 +564,63 @@ Offset ranges below are end-exclusive, relative to the transport payload.
   uses `"0..11"` for a [ClientHello](https://www.rfc-editor.org/rfc/rfc8446.html#section-4.1.2)
   header with compatible record and handshake lengths. This is only a
   transport candidate, not a verified handshake or a log message.
+
+### Completion Policies
+
+[Sequence, transaction and branch steps](gewylang-llm-guide.md#completion-policies)
+are optional program constraints. Programs without them retain the host's
+existing protocol requirements. They are not new capture capabilities.
+
+| Declaration | Current use | Required evidence |
+| --- | --- | --- |
+| `sequence :flow` | Additional flow constraint | Ordered retained stages; not a clock, key or socket guarantee. |
+| `sequence :socket` | IMAP auth, denial and select | Ordered packet observations on one session, namespace, nonzero socket cookie, IP family and port pair. IMAP also checks the typed messages in order. |
+| `branch :flow` | [SIP denied](../protocols/sip/denied/main.gewy) | First path supported by retained stages in fact order; optional route context. |
+| `branch :socket` | [WebSocket close](../protocols/websocket/close/main.gewy) | Packet or datagram stages on the same socket with nondecreasing timestamps. |
+| `transaction :coalesce` | CoAP, SSDP discovery and SIP requests | Shared host key and compatible reply; the stricter `:ambiguous` is also available. |
+| `transaction :ambiguous` | TFTP, Kerberos and RADIUS | Never merge overlapping requests. An attempted upgrade to `:coalesce` is a compile error. |
+
+The keyed matchers retain at most 64 concurrent keys per window and flow.
+On overflow the current match fails rather than evicting a pending request.
+A reply earlier than its request cannot complete it. The host still validates
+protocol-specific keys and can consume a matching but unselected result.
+There is no cross-window carry, retransmission timer or implicit success.
+One-way events such as Syslog UDP do not accept a transaction declaration.
+
+#### Conditional Paths
+
+`branch` is a completion policy, not an action or a value expression.
+Declare 2..32 `when` paths. The first argument is a unique terminal name;
+the remaining arguments name phases in observation order. Use at most 64
+distinct phases, each with exactly one emitting program rule in the same
+module. Names use 1..128 ASCII letters, digits, underscores, dots or hyphens.
+Paths can share prefixes but cannot repeat phases, rejoin, or end at a
+prefix of another path. `optional` applies to a named non-leaf everywhere.
+
+A fact can advance only one step. Only optional ancestors can be skipped.
+Unrelated stages do not advance the path. Once a path diverges, its sibling
+cannot finish it. The first leaf wins for that flow in the current window.
+If one fact offers multiple eligible steps, or the key limit is exceeded,
+no terminal is selected. There is no declaration-order fallback.
+[Exported outcomes](export-format.md#program_flows) do not assert causality.
+Fixed-transition `timing` is not available on branches.
+
+### Event-time Measurement
+
+Use `|> timing timeout_ms: 1000` once with a sequence or a direct paired
+CoAP, TFTP or SIP request transaction. The example threshold is an author
+choice, not a protocol timeout. See the shipped [CoAP GET](../protocols/coap/get/main.gewy),
+[TFTP read](../protocols/tftp/read/main.gewy), [SIP register](../protocols/sip/register/main.gewy)
+and [IMAP select](../protocols/imap/select/main.gewy) programs. SSDP wildcard
+responses and Kerberos/RADIUS outcome selection do not support transaction
+timing; the compiler rejects that combination instead of guessing a pair.
+
+The observation window retains both endpoints of
+`[end - duration_ms, end + lateness_ms]`. Timeout age is measured to `end`,
+not the admission cutoff or the machine's current time. A request exactly
+at the deadline is still pending. A reply exactly at the deadline is on
+time. Thresholds do not suppress an otherwise qualified protocol result.
+See [the export contract](export-format.md#program_timing) for counters.
 
 ### UDP Message Observations
 
@@ -531,6 +636,16 @@ header. Use plain IPv4/IPv6 or normalized UDP segment metadata. Set
 | `ssdp_discovery` | `"0..512"` | [UPnP Device Architecture 1.1, section 1](https://openconnectivity.org/upnp-specs/UPnP-arch-DeviceArchitecture-v1.1.pdf). Remote 1900. M-SEARCH with multicast HOST, quoted discovery MAN, positive MX and ST. A 200 response needs a specific ST and matching USN. An exact target or the search target `ssdp:all` qualifies. |
 | `ssdp_notify` | `"0..512"` | Outbound NOTIFY on remote 1900 with multicast HOST, specific NT, compatible USN and NTS `ssdp:alive` or `ssdp:byebye`. One direction only. |
 | `tftp_read`, `tftp_write`, `tftp_error` | `"0..128"` | [Base TFTP](https://www.rfc-editor.org/rfc/rfc1350) to remote 69. Nonempty filename and terminated octet or netascii mode, no options. RRQ pairs with DATA 1 (0 to 512 data bytes) or a terminated ERROR (code 0 to 7); WRQ pairs with an exact four-byte ACK 0. |
+
+Use [observe](gewylang-llm-guide.md#rule-calls) or separate rules. The
+compiled program's directional predicates, not the spelling of the phases,
+select the roles for CoAP, SSDP discovery, TFTP, SIP request exchanges,
+Kerberos and RADIUS. Use exactly one `datagram_observed` signal for each
+direction of the selected kind, with distinct nonempty phases in one module.
+Do not reuse either phase on another emitting rule: a stage alone cannot
+distinguish their origins. Missing or ambiguous roles leave individual stages
+visible but cannot qualify the exchange. Syslog UDP and SSDP NOTIFY need
+only the send role; SIP response needs only the receive role.
 
 Keep both directions non-deduplicating. The paired entries require the
 request before its reply in one transport flow with matching session,

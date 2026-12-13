@@ -7,6 +7,7 @@ fn kerberos_tgs_rules() =
   |> fragment :route_meta_fragment
   |> fragment :sock_lineage_fragment
   |> operation :kerberos_tgs
+  |> transaction :ambiguous
   |> reason_model :kerberos_tgs_path_reason
   |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: $route_narrative, dedupe: true, mod: $module_name, phase: :resolve_upstream

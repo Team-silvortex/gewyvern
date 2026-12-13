@@ -16,6 +16,10 @@ pub struct IrModelReport {
     pub kind: String,
     pub id: String,
     pub operation: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completion: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeout_ms: Option<u64>,
     pub rules: Vec<IrRuleReport>,
 }
 
@@ -331,12 +335,16 @@ mod tests {
                 kind: "program".into(),
                 id: "program".into(),
                 operation: Some("connect".into()),
+                completion: None,
+                timeout_ms: None,
                 rules: vec![rule("shared", "bind", true), rule("program", "send", false)],
             }),
             reason_model: Some(IrModelReport {
                 kind: "reason".into(),
                 id: "reason".into(),
                 operation: None,
+                completion: None,
+                timeout_ms: None,
                 rules: vec![rule("shared", "bind", true)],
             }),
         };

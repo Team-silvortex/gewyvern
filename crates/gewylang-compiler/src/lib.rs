@@ -157,6 +157,8 @@ pub enum CanonicalAssignmentValue<H: SemanticHost> {
     Fragment(String),
     ProgramModel(String),
     Operation(H::ProgramOperation),
+    Completion(gewylang_syntax::Completion),
+    Timing(u64),
     ProgramRule(H::ProgramRule),
     FragmentParam {
         fragment_id: String,
@@ -294,6 +296,42 @@ template(:standalone)
             CanonicalAssignmentValue::ProgramRule(rule)
                 if rule == "process_bound:process_bound:true"
         )));
+    }
+
+    #[test]
+    fn observe_preserves_host_signals_source_and_semantic_budget() {
+        let source = "fn f0() =\n  |> observe pred: :seen, stage: :step, event: :evidence, narr: :detail, dedupe: false\n";
+        let compiled = compile_str(
+            &format!("{source}template :sample\n|> use :f0\n"),
+            &TestHost,
+        )
+        .unwrap();
+        assert_eq!(compiled.len(), 3);
+        assert_eq!((compiled[1].line_no, compiled[2].line_no), (2, 2));
+        assert!(
+            matches!(&compiled[1].value, CanonicalAssignmentValue::ProgramRule(s) if s == "seen:step:false")
+        );
+        assert!(
+            matches!(&compiled[2].value, CanonicalAssignmentValue::ReasonRule(s) if s == "seen:evidence:false")
+        );
+
+        // 8191 uses, 4096 observations (8192 rules), one final call.
+        let mut tree = source.to_owned();
+        for depth in 1..=12 {
+            let previous = depth - 1;
+            tree.push_str(&format!(
+                "fn f{depth}() =\n  |> use :f{previous}\n  |> use :f{previous}\n"
+            ));
+        }
+        tree.push_str("template :bounded\n|> use :f12\n|> operation :one\n");
+        assert!(compile_str(&tree, &TestHost).is_ok());
+        tree.push_str("|> operation :two\n");
+        let error = compile_str(&tree, &TestHost)
+            .err()
+            .expect("must charge both rules");
+        assert!(
+            matches!(error.root(), SyntaxError::InvalidValue(message) if message.contains("expansion exceeds"))
+        );
     }
 
     #[test]

@@ -15,6 +15,8 @@ pub(super) fn ir_report_from_binding(
                 kind: "program_model".into(),
                 id: model.id.to_string(),
                 operation: Some(program_operation_text(&model.operation).to_string()),
+                completion: model.completion.as_ref().map(ToString::to_string),
+                timeout_ms: model.timeout_ms,
                 rules: model
                     .rules
                     .iter()
@@ -42,6 +44,8 @@ pub(super) fn ir_report_from_binding(
                 kind: kind.into(),
                 id: id.into(),
                 operation: None,
+                completion: None,
+                timeout_ms: None,
                 rules: rules
                     .iter()
                     .enumerate()

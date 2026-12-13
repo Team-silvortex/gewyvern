@@ -178,9 +178,12 @@ impl UdpMessageKind {
         }
     }
 
-    // Return only the part needed for correlation. No URI, filename, error
-    // text or transfer payload participates in the key.
-    fn inspect<'a>(self, dir: PacketDir, p: &PacketMetaFact, buf: &'a mut [u8]) -> Option<Key<'a>> {
+    pub(super) fn sample<'a>(
+        self,
+        dir: PacketDir,
+        p: &PacketMetaFact,
+        buf: &'a mut [u8],
+    ) -> Option<(&'a [u8], usize)> {
         if p.dir != dir
             || p.l4_proto != 17
             || p.local_port? == 0
@@ -207,6 +210,13 @@ impl UdpMessageKind {
             return None;
         }
         let bytes = read_prefix(p, buf.get_mut(..len.min(self.sample_len().into()))?);
+        Some((bytes, len))
+    }
+
+    // Return only the part needed for correlation. No URI, filename, error
+    // text or transfer payload participates in the key.
+    fn inspect<'a>(self, dir: PacketDir, p: &PacketMetaFact, buf: &'a mut [u8]) -> Option<Key<'a>> {
+        let (bytes, len) = self.sample(dir, p, buf)?;
         match self {
             Self::KerberosAs
             | Self::KerberosTgs
@@ -226,7 +236,7 @@ impl UdpMessageKind {
                 return sip::parse(self, dir, bytes, len).map(Key::Sip);
             }
             Self::SyslogUdp => {
-                (dir == PacketDir::Egress && super::syslog::message(bytes)).then_some(&[][..])
+                (dir == PacketDir::Egress && super::syslog::message(bytes, len)).then_some(&[][..])
             }
             Self::CoapGet => coap::key(dir, bytes, len, 1, 0x45),
             Self::CoapPost => coap::key(dir, bytes, len, 2, 0x41),

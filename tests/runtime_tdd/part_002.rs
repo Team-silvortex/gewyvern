@@ -7,6 +7,8 @@ fn program_flow_operation_supports_custom_model_ids() {
     template.program_model = Some(ProgramModel {
         id: "dns_lookup_v1".into(),
         operation: ProgramOperation::Custom("dns_lookup".into()),
+        completion: None,
+        timeout_ms: None,
         rules: vec![
             ProgramRule {
                 predicate: ProgramPredicate::ProcessBound,
@@ -84,6 +86,8 @@ fn program_model_supports_all_and_any_predicates() {
     template.program_model = Some(ProgramModel {
         id: "compound_rules_v1".into(),
         operation: ProgramOperation::Custom("compound_udp_activity".into()),
+        completion: None,
+        timeout_ms: None,
         rules: vec![
             ProgramRule {
                 predicate: ProgramPredicate::All(vec![

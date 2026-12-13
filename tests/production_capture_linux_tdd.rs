@@ -35,6 +35,8 @@ mod redis_resp;
 mod smtp;
 #[path = "production_capture_linux_tdd/snmp.rs"]
 mod snmp;
+#[path = "production_capture_linux_tdd/syslog.rs"]
+mod syslog;
 #[path = "production_capture_linux_tdd/tcp_campaign.rs"]
 mod tcp_campaign;
 use gewyvern::export::ExportBundle;

@@ -12,8 +12,9 @@ use crate::reason::{ReasonChain, ReasonProfile, build_reason_chains_indexed};
 use crate::template::{
     FragmentParamValue, Template, TemplateBinding, TemplateError, WindowProfile,
 };
+use gewylang_ir::{EventWindow, OutsideWindow};
 use std::collections::BTreeMap;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 mod analysis;
 mod flows;
@@ -67,8 +68,7 @@ pub struct RuntimeSession {
     evidence_overrides: BTreeMap<FactKindTag, EvidenceTier>,
     facts: Vec<FactEnvelope>,
     rejected_facts: Vec<RejectedFact>,
-    window_end: Option<SystemTime>,
-    frozen_at: Option<SystemTime>,
+    window: Option<EventWindow>,
     has_udp_offload: bool,
 }
 
@@ -91,6 +91,7 @@ struct ExportAnalysis {
     flows: Vec<FlowSnapshot>,
     program_flows: Vec<crate::flow::ProgramFlow>,
     protocol_ir: Vec<crate::export::ProtocolIr>,
+    program_timing: Option<gewylang_ir::TimingReport>,
     program_findings: Vec<crate::flow::ProgramFinding>,
     module_findings: Vec<crate::flow::ModuleFinding>,
     reasons: Vec<ReasonChain>,
@@ -170,6 +171,15 @@ pub enum RejectedFactReason {
     IncompleteUdpOffload,
     ConflictingUdpOffload,
     DuplicateUdpOffload,
+}
+
+impl From<OutsideWindow> for RejectedFactReason {
+    fn from(outside: OutsideWindow) -> Self {
+        match outside {
+            OutsideWindow::BeforeStart => Self::BeforeWindowStart,
+            OutsideWindow::AfterCutoff => Self::AfterLatenessCutoff,
+        }
+    }
 }
 
 impl RejectedFactReason {
@@ -330,8 +340,7 @@ impl RuntimeSession {
             evidence_overrides: config.evidence_overrides,
             facts: Vec::new(),
             rejected_facts: Vec::new(),
-            window_end: None,
-            frozen_at: None,
+            window: None,
             has_udp_offload: false,
         })
     }
@@ -358,14 +367,8 @@ impl RuntimeSession {
             });
             return;
         }
-        if let Some(window_start) = self.window_start()
-            && fact.ts < window_start
-        {
-            self.reject_fact(fact, RejectedFactReason::BeforeWindowStart);
-            return;
-        }
-        if self.frozen_at.is_some_and(|freeze_at| fact.ts > freeze_at) {
-            self.reject_fact(fact, RejectedFactReason::AfterLatenessCutoff);
+        if let Some(reason) = self.window.and_then(|window| window.outside(fact.ts)) {
+            self.reject_fact(fact, reason.into());
             return;
         }
         if fact.fragment_id == "sock_lineage_fragment"
@@ -387,21 +390,12 @@ impl RuntimeSession {
     }
 
     pub fn freeze(&mut self, end: SystemTime) {
-        let freeze_at = end
-            .checked_add(Duration::from_millis(self.window_profile.lateness_ms))
-            .unwrap_or(end);
-        self.window_end = Some(end);
-        self.frozen_at = Some(freeze_at);
-
-        let window_start = end
-            .checked_sub(Duration::from_millis(self.window_profile.duration_ms))
-            .unwrap_or(SystemTime::UNIX_EPOCH);
+        let window = self.window_profile.at(end);
+        self.window = Some(window);
         let mut retained = Vec::with_capacity(self.facts.len());
         for fact in std::mem::take(&mut self.facts) {
-            if fact.ts < window_start {
-                self.reject_fact(fact, RejectedFactReason::BeforeWindowStart);
-            } else if fact.ts > freeze_at {
-                self.reject_fact(fact, RejectedFactReason::AfterLatenessCutoff);
+            if let Some(reason) = window.outside(fact.ts) {
+                self.reject_fact(fact, reason.into());
             } else {
                 retained.push(fact);
             }
@@ -458,11 +452,13 @@ impl RuntimeSession {
         let fact_index = FactIndex::new(&self.facts);
         let mut program_flows =
             build_program_flows_indexed(&self.program_model, &flows, &fact_index);
-        let protocol_ir = crate::export::infer_protocol_ir(
+        let (protocol_ir, program_timing) = crate::export::infer_protocol_ir(
+            &self.program_model,
             &mut program_flows,
             &flows,
             &self.facts,
             context.map(|ctx| ctx.protocol_summaries.as_slice()),
+            self.window.map(|w| w.end),
         );
         let reasons = build_reason_chains_indexed(&self.reason_profile, &flows, &fact_index);
         let program_findings = build_program_findings(
@@ -482,6 +478,7 @@ impl RuntimeSession {
             flows,
             program_flows,
             protocol_ir,
+            program_timing,
             program_findings,
             module_findings,
             reasons,
@@ -520,14 +517,6 @@ impl RuntimeSession {
 
     pub fn seed_rejected_facts(&mut self, rejected_facts: Vec<RejectedFact>) {
         self.rejected_facts = rejected_facts;
-    }
-
-    fn window_start(&self) -> Option<SystemTime> {
-        self.window_end.map(|window_end| {
-            window_end
-                .checked_sub(Duration::from_millis(self.window_profile.duration_ms))
-                .unwrap_or(SystemTime::UNIX_EPOCH)
-        })
     }
 
     fn reject_fact(&mut self, fact: FactEnvelope, reason: RejectedFactReason) {
@@ -624,6 +613,7 @@ fn build_export_bundle(state: ExportState, analysis: ExportAnalysis) -> ExportBu
         flows: analysis.flows,
         program_flows: analysis.program_flows,
         protocol_ir: analysis.protocol_ir,
+        program_timing: analysis.program_timing,
         program_findings: analysis.program_findings,
         module_findings: analysis.module_findings,
         reasons: analysis.reasons,

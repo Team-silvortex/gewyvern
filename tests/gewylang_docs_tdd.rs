@@ -598,21 +598,22 @@ fn assert_canonical_call(line: &str, source_path: &Path) {
 }
 
 fn assert_canonical_rule(line: &str, source_path: &Path) {
-    let expected_signal = if line.starts_with("|> program_rule") {
-        Some(", stage:")
-    } else if line.starts_with("|> reason_rule") {
-        Some(", event:")
+    let (prefix, signals): (_, &[&str]) = if line.starts_with("|> observe ") {
+        ("|> observe pred:", &[", stage:", ", event:"])
+    } else if line.starts_with("|> program_rule ") {
+        ("|> program_rule pred:", &[", stage:"])
+    } else if line.starts_with("|> reason_rule ") {
+        ("|> reason_rule pred:", &[", event:"])
     } else {
-        None
-    };
-    let Some(expected_signal) = expected_signal else {
         return;
     };
+    let mut fields = signals.iter().copied().chain([", narr:", ", dedupe:"]);
     assert!(
-        (line.starts_with("|> program_rule pred:") || line.starts_with("|> reason_rule pred:"))
-            && line.contains(expected_signal)
-            && line.contains(", narr:")
-            && line.contains(", dedupe:"),
+        line.strip_prefix(prefix).is_some_and(|tail| {
+            fields
+                .try_fold(tail, |rest, key| rest.split_once(key).map(|(_, next)| next))
+                .is_some()
+        }),
         "non-canonical rule in {}: {line}",
         source_path.display()
     );

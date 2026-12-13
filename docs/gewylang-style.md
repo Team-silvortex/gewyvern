@@ -97,7 +97,15 @@ predicates in maintained source.
 
 ## Rules
 
-Program and reason rules always use named compact fields:
+Prefer `observe` for a matching pair. It requires named fields, with
+`stage` immediately followed by `event` in canonical style:
+
+```text
+|> observe pred: $predicate, stage: :packet_observed, event: :packet_observed, narr: :transport_payload_sent, dedupe: true, mod: $module_name, phase: :send_request
+```
+
+This is equivalent to the two separate rules below. Use those when only
+one rule is needed or their narrative, deduplication or scope differs:
 
 ```text
 |> program_rule pred: $predicate, stage: :packet_observed, narr: :transport_payload_sent, dedupe: true, mod: $module_name, phase: :send_request
@@ -107,7 +115,7 @@ Program and reason rules always use named compact fields:
 Required field order is:
 
 1. `pred`
-2. `stage` for program rules or `event` for reason rules
+2. `stage` for program rules, `event` for reason rules, both in that order for `observe`
 3. `narr`
 4. `dedupe`
 5. optional `mod`

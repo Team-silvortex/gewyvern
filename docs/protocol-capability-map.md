@@ -10,10 +10,10 @@ Start with the question you want to answer:
 | Question | Evidence currently indexed | Boundary |
 | --- | --- | --- |
 | What can the CLI identify on a TCP connection? | Ten scoped commands: [HTTP/1.1](live-http-status.md), [HTTP/2](live-http2.md), [Redis RESP2](live-redis-resp.md), [PostgreSQL](live-postgres.md), [Memcached binary](live-memcached.md), [MySQL Classic](live-mysql.md), [MQTT 3.1.1](live-mqtt.md), [Core NATS](live-nats.md), [DNS/TCP](live-dns-tcp.md), [SMTP DATA](live-smtp.md). | Nine families: both HTTP commands map to `http`. These are bounded plaintext Linux observations, not complete decoders or encrypted-session support. |
-| For which UDP protocols were product observations compared with a real peer? | [Direct UDP capture](live-udp-capture.md): DNS over IPv4/IPv6; NTP, SNMP, STUN and [Avahi mDNS startup and ordinary lookup](live-mdns.md) over IPv4; [DHCPv6 client exchanges](book/reference-dhcpv6-surface.md) over IPv6. | Six families. Packet exports include at most the first 128 payload bytes. An mDNS announcement does not prove a local query. DHCPv6 transaction matching does not prove the server's lease decision. |
+| For which UDP protocols were product observations compared with a real peer? | [Direct UDP capture](live-udp-capture.md): DNS over IPv4/IPv6; NTP, SNMP, STUN and [Avahi mDNS startup and ordinary lookup](live-mdns.md) over IPv4; [DHCPv6 client exchanges](book/reference-dhcpv6-surface.md) over IPv6; [outbound Syslog](live-syslog.md) over IPv4/IPv6. | Seven families. Packet exports include at most the first 128 payload bytes. An mDNS announcement does not prove a local query. DHCPv6 transaction matching does not prove the server's lease decision. |
 | Which other real peers have evidence, but no dedicated product observer indexed here? | FTP, LDAP, POP3 and RTSP. | Four families tested through validation tooling. Do not advertise the lab procedure as a shipped command. |
-| What can the runtime recognize from prepared inputs? | [Kerberos and RADIUS](#kerberos-and-radius-evidence), [HTTPS, WebSocket and HY2](#https-websocket-and-hy2-evidence), [IMAP, SIP and Syslog](#imap-sip-and-syslog-evidence), [CoAP, SSDP and TFTP](#udp-message-evidence), [IPsec, WireGuard and SOCKS5](#security-and-proxy-evidence), [GTP-U, L2TP and PPTP](#tunnel-session-evidence), [GRE, VXLAN and Geneve](#tunnel-header-evidence), [BGP, OSPF and RIP](#routing-message-evidence), [ARP, ICMP, ICMPv6 and NDP](#link-and-icmp-evidence), [OTLP, gRPC and HTTP/3](#rpc-and-stream-evidence), [GraphQL, Prometheus, Loki and Jaeger](#operations-on-shared-endpoints), [etcd, Consul and Elasticsearch](#http-api-request-evidence), [Kafka, AMQP and ZooKeeper](#broker-and-coordination-evidence), [Cassandra, MongoDB and SQL Server](#database-packet-evidence), TLS ClientHello/Alert, QUIC Retry/Close, SSH channel/authentication, [DHCPv4 lease message types](book/reference-dhcp-lease-surface.md), [DHCPv6 client exchanges](book/reference-dhcpv6-surface.md), and [mDNS](book/reference-mdns-surface.md), [LLMNR](book/reference-llmnr-surface.md) and [NBNS](book/reference-nbns-surface.md) header signals. | Fifty-one families indexed at fixture level. This shows how inputs are interpreted, not live detection, query success, lease installation or decryption. |
-| What about the other 3 families? | Each is listed by canonical name in `needs_audit`. | Evidence has not been classified here. This is neither proof of live support nor a claim that these families lack tests. |
+| What can the runtime recognize from prepared inputs? | [RDP, SMB and S3](#rdp-smb-and-s3-evidence), [Kerberos and RADIUS](#kerberos-and-radius-evidence), [HTTPS, WebSocket and HY2](#https-websocket-and-hy2-evidence), [IMAP, SIP and Syslog](#imap-sip-and-syslog-evidence), [CoAP, SSDP and TFTP](#udp-message-evidence), [IPsec, WireGuard and SOCKS5](#security-and-proxy-evidence), [GTP-U, L2TP and PPTP](#tunnel-session-evidence), [GRE, VXLAN and Geneve](#tunnel-header-evidence), [BGP, OSPF and RIP](#routing-message-evidence), [ARP, ICMP, ICMPv6 and NDP](#link-and-icmp-evidence), [OTLP, gRPC and HTTP/3](#rpc-and-stream-evidence), [GraphQL, Prometheus, Loki and Jaeger](#operations-on-shared-endpoints), [etcd, Consul and Elasticsearch](#http-api-request-evidence), [Kafka, AMQP and ZooKeeper](#broker-and-coordination-evidence), [Cassandra, MongoDB and SQL Server](#database-packet-evidence), TLS ClientHello/Alert, QUIC Retry/Close, SSH channel/authentication, [DHCPv4 lease message types](book/reference-dhcp-lease-surface.md), [DHCPv6 client exchanges](book/reference-dhcpv6-surface.md), and [mDNS](book/reference-mdns-surface.md), [LLMNR](book/reference-llmnr-surface.md) and [NBNS](book/reference-nbns-surface.md) header signals. | Fifty-four families indexed at fixture level. This shows how inputs are interpreted, not live detection, query success, lease installation or decryption. |
+| What remains unclassified? | All 70 canonical families have at least one evidence classification. `needs_audit` is empty. | Evidence routes overlap. This is not live coverage of all 70 families or individual verification of all 363 entries. |
 
 The [machine-readable map](../project/status/protocol-capability-map.json)
 indexes each observation, its limit, and the dated Linux result or fixture test. It is an
@@ -113,6 +113,21 @@ The [close-delimited comparison](live-http-status.md#close-delimited-responses)
 checks both modes with identical response bytes: a server FIN confirms
 the last status, while a reset or a client-only FIN does not.
 
+## RDP, SMB and S3 Evidence
+
+The [offline cases](../tests/protocol_runtime_cases/remote_storage_protocol_runtime_ir_tdd.rs) use
+synthetic TCP facts with the shipped package bindings and replay the exported
+JSON. Route-only context or a response in isolation cannot qualify an operation.
+
+| Family | What qualifies | Not established |
+| --- | --- | --- |
+| [RDP](book/reference-rdp-surface.md) | X.224 request and matching confirm, disconnect or negotiation failure; separately, two directions of MCS data on one channel. | User denial, successful login or an interactive desktop. |
+| [SMB](book/reference-smb-surface.md) | A single synchronous SMB2 negotiate, session setup or tree connect command followed by a zero-status response with the same command and full MessageId. | Negotiated dialect, user identity or share access. |
+| [S3](book/reference-s3-surface.md) | HTTP/1.1 service-root GET or an object GET, HEAD, PUT or DELETE on an AWS-shaped endpoint followed by a final status. | Service identity, authorization or successful object access. A 404 still completes the exchange. |
+
+See [predicates, bounds and pairing](dsl-reference.md#rdp-smb-and-s3-observations).
+No live observer, TCP reassembly or decryption is implied.
+
 ## Kerberos and RADIUS Evidence
 
 The [offline cases](../tests/protocol_runtime_cases/identity_udp_protocol_runtime_ir_tdd.rs)
@@ -158,7 +173,7 @@ replay. None qualifies on a route, port or short magic prefix alone.
 | [Syslog](book/reference-syslog-surface.md) | UDP header, one framed TCP message, or a separate ClientHello header candidate on TCP/6514. | Neither TLS establishment nor log delivery is established. |
 
 See [predicate names and bounds](dsl-reference.md#imap-sip-and-syslog-observations).
-These results do not extend live capture coverage.
+The separate [Linux Syslog check](live-syslog.md) covers outbound UDP/514 only.
 
 ## UDP Message Evidence
 

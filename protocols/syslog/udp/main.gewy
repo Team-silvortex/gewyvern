@@ -2,19 +2,16 @@
 
 fn syslog_udp_message_rules() =
   let module_name = :syslog_udp_message_path
-  let message_narrative = "static:program emitted a syslog datagram beginning with PRI"
+  let message_narrative = "static:observed an outbound UDP datagram with a syslog header"
   let send_syslog_message_match = "udp_message_observed:local_to_remote:syslog_udp"
   |> fragment :udp_packet_meta_fragment
   |> fragment :route_meta_fragment
   |> fragment :sock_lineage_fragment
   |> operation :syslog_udp_message
   |> reason_model :syslog_udp_message_path_reason
-  |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
-  |> program_rule pred: :route_resolved, stage: :route_resolved, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_route
-  |> program_rule pred: $send_syslog_message_match, stage: :datagram_observed, narr: $message_narrative, dedupe: true, mod: $module_name, phase: :send_syslog_message
-  |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
-  |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_route
-  |> reason_rule pred: $send_syslog_message_match, event: :udp_datagram_seen, narr: $message_narrative, dedupe: true, mod: $module_name, phase: :send_syslog_message
+  |> observe pred: :process_bound, stage: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
+  |> observe pred: :route_resolved, stage: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_route
+  |> observe pred: $send_syslog_message_match, stage: :datagram_observed, event: :udp_datagram_seen, narr: $message_narrative, dedupe: false, mod: $module_name, phase: :send_syslog_message
 
 template :syslog_udp_message_path
 |> window(duration_ms: 5000, lateness_ms: 200)

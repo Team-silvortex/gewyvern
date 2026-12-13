@@ -171,6 +171,8 @@ fn registry_rejects_bindings_whose_rules_require_missing_fragment_evidence() {
         program_model: Some(ProgramModel {
             id: "invalid_program_model".into(),
             operation: ProgramOperation::DatagramExchange,
+            completion: None,
+            timeout_ms: None,
             rules: vec![ProgramRule {
                 predicate: ProgramPredicate::ProcessBound,
                 signal: Some(ProgramStageKind::ProcessBound),

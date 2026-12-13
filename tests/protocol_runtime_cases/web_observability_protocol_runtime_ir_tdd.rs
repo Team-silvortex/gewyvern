@@ -70,15 +70,28 @@ fn http_connect_denied_runtime_ir_does_not_materialize_for_success_response() {
 
 #[test]
 fn s3_get_object_runtime_path_materializes_object_read_ir() {
-    let export = run_tcp_path(
-        "s3_get_object_path.gewy",
-        0x5331,
-        80,
-        "aws",
+    let export = crate::control_fixture::check(
+        &crate::package_fixture::Entry::new("s3", "get-object", 80),
         &[
-            (PacketDir::Egress, http_get()),
-            (PacketDir::Ingress, http_response()),
+            support::messages::tcp(
+                3,
+                42,
+                45000,
+                80,
+                PacketDir::Egress,
+                support::remote_storage::OBJECT,
+            ),
+            support::messages::tcp(
+                4,
+                42,
+                45000,
+                80,
+                PacketDir::Ingress,
+                support::remote_storage::OK,
+            ),
         ],
+        &["send_get_object", "receive_response"],
+        Some("s3_get_object"),
     );
 
     assert_operation(&export, "s3_get_object");
@@ -159,14 +172,6 @@ fn run_tcp_path(
 
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(110));
     session.export_bundle()
-}
-
-fn http_get() -> &'static [(u16, u8)] {
-    &[(0, 0x47), (1, 0x45), (2, 0x54), (3, 0x20)]
-}
-
-fn http_response() -> &'static [(u16, u8)] {
-    &[(0, 0x48), (1, 0x54), (2, 0x54), (3, 0x50)]
 }
 
 fn connect_prefix() -> &'static [(u16, u8)] {

@@ -39,6 +39,8 @@ impl CompilerProjectionHost for GewyvernProjectionHost {
                 ProgramModelReport {
                     id: model.id.to_string(),
                     operation: program_operation_text(&model.operation).to_string(),
+                    completion: model.completion.as_ref().map(ToString::to_string),
+                    timeout_ms: model.timeout_ms,
                     rules: model.rules.len(),
                 }
             }),

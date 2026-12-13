@@ -7,6 +7,8 @@ fn ir_model_report_helpers_summarize_supported_rules_and_metadata() {
         kind: "program_model".into(),
         id: "demo_model".into(),
         operation: Some("demo_op".into()),
+        completion: None,
+        timeout_ms: None,
         rules: vec![
             IrRuleReport {
                 rule_index: 0,
@@ -75,6 +77,8 @@ fn ir_report_compare_models_summarizes_alignment_and_deltas() {
         kind: "program_model".into(),
         id: "program_demo".into(),
         operation: Some("demo_op".into()),
+        completion: None,
+        timeout_ms: None,
         rules: vec![IrRuleReport {
             rule_index: 0,
             predicate: "process_bound".into(),
@@ -95,6 +99,8 @@ fn ir_report_compare_models_summarizes_alignment_and_deltas() {
         kind: "declarative_reason_model".into(),
         id: "reason_demo".into(),
         operation: None,
+        completion: None,
+        timeout_ms: None,
         rules: vec![
             IrRuleReport {
                 rule_index: 0,

@@ -544,8 +544,13 @@ fn pid_filter_keeps_only_target_process_view() {
         &other,
     );
 
-    let combined = merge_exports_for_tests(vec![target_export, other_export]);
+    let mut combined = merge_exports_for_tests(vec![target_export, other_export]);
+    let mut timing = gewylang_ir::TimingCollector::new(10, None, &["start", "finish"]).unwrap();
+    let at = std::time::SystemTime::UNIX_EPOCH;
+    timing.complete(&[at, at + std::time::Duration::from_millis(7)]);
+    combined.program_timing = Some(timing.finish());
     let filtered = filter_export_by_pid(&combined, target.pid);
+    assert!(filtered.program_timing.is_none());
 
     assert!(
         !combined.program_flows.is_empty()

@@ -316,6 +316,8 @@ mod tests {
             program_model: Some(ProgramModelReport {
                 id: "dns_model".into(),
                 operation: "dns_query".into(),
+                completion: None,
+                timeout_ms: None,
                 rules: 1,
             }),
             fragment_params: vec![
@@ -349,6 +351,8 @@ mod tests {
                 kind: "program_model".into(),
                 id: "dns_model".into(),
                 operation: Some("dns_query".into()),
+                completion: None,
+                timeout_ms: None,
                 rules: vec![IrRuleReport {
                     rule_index: 0,
                     predicate: "packet_observed".into(),
@@ -367,6 +371,116 @@ mod tests {
             }),
             reason_model: None,
         }
+    }
+
+    #[test]
+    fn completion_round_trips_and_is_execution_evidence_for_diffs() {
+        let mut binding = binding_report();
+        let mut analysis = analysis_report();
+        let old_binding = binding.clone();
+        let old_analysis = analysis.clone();
+        let label = Some("transaction:ambiguous".to_owned());
+        binding.program_model.as_mut().unwrap().completion = label.clone();
+        analysis.program_model.as_mut().unwrap().completion = label;
+        assert_ne!(old_binding.fingerprint(), binding.fingerprint());
+        assert_ne!(old_analysis.fingerprint(), analysis.fingerprint());
+        assert_eq!(
+            decode_binding_ir_json(&encode_binding_ir_json(&binding).unwrap()).unwrap(),
+            binding
+        );
+        assert_eq!(
+            decode_analysis_ir_json(&encode_analysis_ir_json(&analysis).unwrap()).unwrap(),
+            analysis
+        );
+        for diff in [
+            crate::diff_binding_ir(&old_binding, &binding).unwrap(),
+            crate::diff_analysis_ir(&old_analysis, &analysis).unwrap(),
+        ] {
+            assert_eq!(diff.changes.len(), 1);
+            assert_eq!(diff.changes[0].path, "program_model.completion");
+            assert_eq!(diff.changes[0].impact, crate::IrChangeImpact::Execution);
+        }
+        assert!(!crate::validate_binding_analysis_ir(&old_binding, &analysis).is_valid());
+        binding.program_model.as_mut().unwrap().completion = Some("transaction:unknown".into());
+        assert!(encode_binding_ir_json(&binding).is_err());
+        analysis.program_model.as_mut().unwrap().completion =
+            Some("sequence:flow:query:absent".into());
+        assert!(encode_analysis_ir_json(&analysis).is_err());
+    }
+
+    #[test]
+    fn branch_ir_checks_canonical_form_and_emitting_rules() {
+        let mut binding = binding_report();
+        let mut analysis = analysis_report();
+        binding.reason_profile = None;
+        let label = Some("branch:flow:received=response:sent=query".to_string());
+        let model = binding.program_model.as_mut().unwrap();
+        model.rules = 2;
+        model.completion = label.clone();
+        analysis.program_model.as_mut().unwrap().completion = label;
+        assert!(encode_analysis_ir_json(&analysis).is_err());
+        let rules = &mut analysis.program_model.as_mut().unwrap().rules;
+        let mut response = rules[0].clone();
+        response.rule_index = 1;
+        response.phase = Some("response".into());
+        rules.push(response);
+        assert!(crate::validate_binding_analysis_ir(&binding, &analysis).is_valid());
+        assert_eq!(
+            decode_analysis_ir_json(&encode_analysis_ir_json(&analysis).unwrap()).unwrap(),
+            analysis
+        );
+        assert_eq!(
+            decode_binding_ir_json(&encode_binding_ir_json(&binding).unwrap()).unwrap(),
+            binding
+        );
+        binding.program_model.as_mut().unwrap().timeout_ms = Some(50);
+        assert!(encode_binding_ir_json(&binding).is_err());
+        binding.program_model.as_mut().unwrap().timeout_ms = None;
+        for invalid in [
+            "branch:flow:sent=query:received=response",
+            "branch:flow:a=x:b=x",
+            "branch:flow:?x:a=x:b=y",
+            "branch:flow:a=x:b=x,y",
+            "branch:flow:a=x,z:b=y,z",
+        ] {
+            binding.program_model.as_mut().unwrap().completion = Some(invalid.into());
+            assert!(encode_binding_ir_json(&binding).is_err(), "{invalid}");
+        }
+    }
+
+    #[test]
+    fn timing_changes_both_fingerprints_and_must_fit_the_binding_window() {
+        let mut binding = binding_report();
+        let mut analysis = analysis_report();
+        let label = Some("transaction:coalesce".to_string());
+        binding.program_model.as_mut().unwrap().completion = label.clone();
+        analysis.program_model.as_mut().unwrap().completion = label;
+        let untimed = (binding.clone(), analysis.clone());
+        binding.program_model.as_mut().unwrap().timeout_ms = Some(500);
+        analysis.program_model.as_mut().unwrap().timeout_ms = Some(500);
+        assert_ne!(untimed.0.fingerprint(), binding.fingerprint());
+        assert_ne!(untimed.1.fingerprint(), analysis.fingerprint());
+        for diff in [
+            crate::diff_binding_ir(&untimed.0, &binding).unwrap(),
+            crate::diff_analysis_ir(&untimed.1, &analysis).unwrap(),
+        ] {
+            assert_eq!(diff.changes.len(), 1);
+            assert_eq!(diff.changes[0].path, "program_model.timeout_ms");
+            assert_eq!(diff.changes[0].impact, crate::IrChangeImpact::Execution);
+        }
+        assert!(!crate::validate_binding_analysis_ir(&untimed.0, &analysis).is_valid());
+        assert_eq!(
+            decode_binding_ir_json(&encode_binding_ir_json(&binding).unwrap()).unwrap(),
+            binding
+        );
+        assert_eq!(
+            decode_analysis_ir_json(&encode_analysis_ir_json(&analysis).unwrap()).unwrap(),
+            analysis
+        );
+        binding.program_model.as_mut().unwrap().timeout_ms = Some(5001);
+        assert!(encode_binding_ir_json(&binding).is_err());
+        analysis.program_model.as_mut().unwrap().timeout_ms = Some(0);
+        assert!(encode_analysis_ir_json(&analysis).is_err());
     }
 
     #[test]

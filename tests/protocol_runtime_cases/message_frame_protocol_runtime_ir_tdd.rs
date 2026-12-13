@@ -15,6 +15,39 @@ fn mail(id: u64, dir: PacketDir, bytes: &[u8]) -> FactEnvelope {
 }
 
 #[test]
+fn imap_declared_sequence_accepts_renaming_but_not_a_split_socket() {
+    use gewyvern::dsl::compile_str;
+    use gewyvern::runtime::{RuntimeSession, SessionConfig};
+
+    let original = include_str!("../../protocols/imap/auth/main.gewy");
+    let source = original
+        .replace(":receive_banner", ":hello")
+        .replace(":send_auth_request", ":ask")
+        .replace(":receive_auth_ok", ":accepted");
+    let run = |src: &str, port| {
+        let binding = compile_str(src).unwrap();
+        let mut session =
+            RuntimeSession::start(SessionConfig::for_binding(binding).unwrap()).unwrap();
+        session.ingest(edit(mail(3, Ingress, b"* OK ready\r\n"), |p| {
+            p.local_port = Some(port)
+        }));
+        session.ingest(mail(4, Egress, b"tag.z-7 lOgIn "));
+        session.ingest(mail(5, Ingress, b"tag.z-7 oK done\r\n"));
+        session.into_export_bundle()
+    };
+    let result = run(&source, 50000);
+    assert_eq!(result.protocol_ir.len(), 1);
+    assert_eq!(result.protocol_ir, run(original, 50000).protocol_ir);
+    assert_eq!(
+        result.program_flows[0].stages[0].phase.as_deref(),
+        Some("hello")
+    );
+    assert!(run(&source, 50001).protocol_ir.is_empty());
+    assert!(compile_str(&source.replace("sequence :socket", "sequence :flow")).is_err());
+    assert!(compile_str(&source.replace(":hello, :ask", ":ask, :hello")).is_err());
+}
+
+#[test]
 fn imap_dynamic_tags_distinguish_login_and_selection() {
     let login = Entry::new("imap", "auth", 143);
     let denied = Entry::new("imap", "auth-denied", 143);
@@ -82,7 +115,11 @@ fn imap_dynamic_tags_distinguish_login_and_selection() {
     ];
     check(&select, &facts, &selected[..4], None);
     facts.push(mail(8, Ingress, b"other42 OK done\r\n"));
-    check(&select, &facts, &selected, Some("imap_select"));
+    let selected_report = check(&select, &facts, &selected, Some("imap_select"));
+    let timer = selected_report.program_timing.unwrap();
+    assert_eq!((timer.completed, timer.transitions.len()), (1, 4));
+    assert_eq!(timer.transitions[0].from, "receive_banner");
+    assert_eq!(timer.transitions[3].to, "receive_mailbox_selected");
     for idx in [3, 5] {
         facts[idx] = edit(facts[idx].clone(), |p| p.local_port = Some(50001));
     }
@@ -223,13 +260,100 @@ fn sip_standalone_response_is_not_transaction_success() {
             &["receive_response"],
             Some("sip_response"),
         );
-        check(
+        let export = check(
             &denied,
             &facts,
             phase.as_slice(),
             phase.map(|_| "sip_denied"),
         );
+        let flow = &export.program_flows[0];
+        let expected = match code {
+            403 => Some("client_error"),
+            503 => Some("server_error"),
+            603 => Some("global_failure"),
+            _ => None,
+        };
+        assert_eq!(flow.outcome.as_ref().map(|o| o.terminal.as_str()), expected);
+        if let Some(outcome) = &flow.outcome {
+            assert_eq!(outcome.stages, [1, 2]);
+            assert_eq!(flow.stages[1].phase.as_deref(), Some("resolve_peer"));
+            assert_eq!(flow.stages[2].phase.as_deref(), phase);
+        }
     }
+}
+
+#[test]
+fn sip_branch_skips_missing_context_and_commits_only_the_first_response() {
+    use gewyvern::export::ExportBundle;
+    let mut session = Entry::new("sip", "denied", 5060).start();
+    for (i, code) in [(1, 503), (2, 403)] {
+        session.ingest(signal(i, Ingress, &sip("INVITE", Some(code))));
+    }
+    let export = session.into_export_bundle();
+    let flow = &export.program_flows[0];
+    let outcome = flow.outcome.as_ref().unwrap();
+    assert_eq!(outcome.terminal, "server_error");
+    assert_eq!(outcome.stages, [0]);
+    assert_eq!(flow.stages.len(), 2);
+    assert!(
+        export
+            .program_findings
+            .iter()
+            .all(|f| !matches!(f.phase.as_deref(), Some("resolve_peer" | "receive_6xx")))
+    );
+    assert_eq!(export.protocol_ir[0].operation, "sip_denied");
+    let json = export.to_json();
+    assert_eq!(
+        ExportBundle::from_json(&json)
+            .unwrap()
+            .replay()
+            .unwrap()
+            .program_flows,
+        export.program_flows
+    );
+    let mut value: serde_json::Value = serde_json::from_str(&json).unwrap();
+    for bad in [
+        serde_json::json!([]),
+        serde_json::json!([2]),
+        serde_json::json!([0, 0]),
+        serde_json::json!([1, 0]),
+    ] {
+        value["program_flows"][0]["outcome"]["stages"] = bad;
+        assert!(ExportBundle::from_json(&value.to_string()).is_err());
+    }
+}
+
+#[test]
+fn branch_rejects_tied_conditions_and_does_not_replace_protocol_proof() {
+    use gewyvern::dsl::compile_str;
+    use gewyvern::runtime::{RuntimeSession, SessionConfig};
+    let source = include_str!("../../protocols/sip/denied/main.gewy");
+    let run = |src: &str, fact| {
+        let binding = compile_str(src).unwrap();
+        let mut session =
+            RuntimeSession::start(SessionConfig::for_binding(binding).unwrap()).unwrap();
+        session.ingest(fact);
+        session.into_export_bundle()
+    };
+    let conflict = run(
+        &source.replace("remote_to_local:sip_5xx", "remote_to_local:sip_4xx"),
+        signal(1, Ingress, &sip("INVITE", Some(403))),
+    );
+    assert_eq!(conflict.program_flows[0].stages.len(), 2);
+    assert!(conflict.program_flows[0].outcome.is_none());
+    assert!(conflict.protocol_ir.is_empty());
+    let context = run(
+        &source.replace(
+            "when :client_error, :resolve_peer, :receive_4xx",
+            "when :local_only, :bind",
+        ),
+        crate::support::sock_lineage_fact(1, 42, 0, "control"),
+    );
+    assert_eq!(
+        context.program_flows[0].outcome.as_ref().unwrap().terminal,
+        "local_only"
+    );
+    assert!(context.protocol_ir.is_empty());
 }
 
 const LOG: &str = "<191>1 2026-10-02T10:20:30.123+08:00 node app - ID7 [sample] event";

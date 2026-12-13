@@ -60,6 +60,7 @@ The current top-level object contains:
 - `rejected_fact_summary`
 - `flows`
 - `program_flows`
+- `program_timing` (optional, only when declared)
 - `reasons`
 
 ## Field Notes
@@ -369,7 +370,17 @@ Each program flow currently exports:
 - `operation`
 - `transport_flows`
 - `stages`
+- `outcome` (optional, only for a completed [branch](dsl-reference.md#conditional-paths))
 - `narrative`
+
+For example, `"outcome":{"terminal":"server_error","stages":[1,3]}` refers
+to the second and fourth elements of this flow's `stages`, **not** fact IDs.
+Indices are strictly increasing, refer to distinct observations and exclude
+skipped optional phases. Only the first unambiguous terminal is recorded.
+The full stage list, including later observations, is retained. A missing
+outcome does not imply failure. Replay preserves the recorded path and
+checks its references; it does not rerun the original program. An outcome
+is not proof of a protocol operation: check `protocol_ir` separately.
 
 Current built-in `operation` values are:
 
@@ -383,6 +394,35 @@ Templates may also export custom operation ids. Callers should therefore treat
 This layer is driven by the template's embedded `program_model`, which is the
 current IR-like rule surface for reconstructing program behavior from fragment
 evidence.
+
+### `program_timing`
+
+Optional [GewyLang timing](dsl-reference.md#event-time-measurement) for this
+retained window. Aggregation spans program flows **after** each flow has
+been matched separately. No keys, payloads or raw timestamp arrays are
+included. PID filtering drops a summary if it removes facts or flows.
+JSON replay preserves the original summary; it does not re-time the
+millisecond-serialized facts against today's clock.
+
+- `timeout_ms` is the program threshold. `frozen` means the host supplied an
+  event-time horizon, not that the network was lossless.
+- `completed` counts unambiguous timed paths. `late` is the subset whose total
+  exceeds the threshold. Both on-time and late completions enter distributions.
+- `pending` counts unmatched starts not yet past the deadline, including
+  unfrozen analysis. `timed_out` means no matching completion **observed**
+  by the threshold at this snapshot, not proof of remote failure.
+- `ambiguous` and `coalesced` count overlapping keys excluded from both
+  single-attempt latency and timeout attribution. `invalid_clock` counts
+  paths with unusable timestamps, not zero-latency samples.
+- `total` and each `transitions[]` entry's `elapsed` use raw sample count
+  `samples`, `min_ns`, `p50_ns`, `p95_ns`, `p99_ns`, and `max_ns`.
+  Each transition names its `from` and `to` phases. Durations come from
+  complete paths, not sums of percentiles. Percentiles use ascending nearest
+  rank. Empty distributions are null. Nanoseconds are units, not a guarantee
+  of clock precision.
+- `truncated` means the matcher could not finish or the shared 65,536-value
+  budget for totals plus transitions was exceeded. Counts can be partial;
+  all distributions are null rather than biased prefix statistics.
 
 ### `reasons`
 

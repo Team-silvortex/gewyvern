@@ -1,5 +1,7 @@
 //! RFC 5424 and classic BSD header candidates. Message content and
 //! structured data values are deliberately outside this classification.
+use crate::ledger::{FactEnvelope, FactKind, PacketDir};
+
 pub(super) const MAX_SAMPLE: usize = 512;
 
 fn number(bytes: &[u8]) -> Option<usize> {
@@ -9,29 +11,44 @@ fn number(bytes: &[u8]) -> Option<usize> {
     std::str::from_utf8(bytes).ok()?.parse().ok()
 }
 
-pub(super) fn message(bytes: &[u8]) -> bool {
-    let Some(rest) = bytes.strip_prefix(b"<") else {
-        return false;
-    };
-    let Some(end) = rest.iter().take(4).position(|&b| b == b'>') else {
-        return false;
-    };
-    if (end > 1 && rest[0] == b'0') || !matches!(number(&rest[..end]), Some(0..=191)) {
-        return false;
+enum Format {
+    Modern,
+    Classic,
+}
+
+struct Header {
+    format: Format,
+    severity: usize,
+}
+
+fn parse(bytes: &[u8], len: usize) -> Option<Header> {
+    let rest = bytes.strip_prefix(b"<")?;
+    let end = rest.iter().take(4).position(|&b| b == b'>')?;
+    let priority = number(&rest[..end])?;
+    if (end > 1 && rest[0] == b'0') || priority > 191 {
+        return None;
     }
     let body = &rest[end + 1..];
-    if let Some(header) = body.strip_prefix(b"1 ") {
-        modern(header)
+    let format = if let Some(header) = body.strip_prefix(b"1 ") {
+        modern(header, bytes.len() == len).then_some(Format::Modern)?
     } else {
-        classic(body)
-    }
+        classic(body).then_some(Format::Classic)?
+    };
+    Some(Header {
+        format,
+        severity: priority % 8,
+    })
+}
+
+pub(super) fn message(bytes: &[u8], len: usize) -> bool {
+    parse(bytes, len).is_some()
 }
 
 fn field(bytes: &[u8], max: usize) -> bool {
     (1..=max).contains(&bytes.len()) && bytes.iter().all(u8::is_ascii_graphic)
 }
 
-fn modern(mut bytes: &[u8]) -> bool {
+fn modern(mut bytes: &[u8], complete: bool) -> bool {
     for (i, max) in [32, 255, 48, 128, 32].into_iter().enumerate() {
         let Some(end) = bytes.iter().position(|&b| b == b' ') else {
             return false;
@@ -44,7 +61,9 @@ fn modern(mut bytes: &[u8]) -> bool {
     }
     // Check the structured-data boundary, not the contents of SD-PARAM.
     match bytes {
-        b"-" | [b'-', b' ', ..] => true,
+        // A '-' exactly at the end of a prefix may be followed by a non-space.
+        b"-" => complete,
+        [b'-', b' ', ..] => true,
         [b'[', id, tail @ ..] => {
             id.is_ascii_graphic() && !b"=\"]".contains(id) && tail.contains(&b']')
         }
@@ -128,14 +147,17 @@ pub(super) fn tcp(bytes: &[u8], len: usize) -> bool {
         };
         return bytes[0] != b'0'
             && number(&bytes[..n]) == Some(len - n - 1)
-            && message(&bytes[n + 1..]);
+            && message(&bytes[n + 1..], len - n - 1);
     }
     // Non-transparent framing requires the delimiter itself in the sample.
     let Some(frame) = bytes.strip_suffix(b"\n") else {
         return false;
     };
     let frame = frame.strip_suffix(b"\r").unwrap_or(frame);
-    bytes.len() == len && !frame.contains(&b'\n') && !frame.contains(&b'\r') && message(frame)
+    bytes.len() == len
+        && !frame.contains(&b'\n')
+        && !frame.contains(&b'\r')
+        && message(frame, frame.len())
 }
 
 // One complete leading TLS record containing a ClientHello-shaped handshake.
@@ -148,4 +170,45 @@ pub(super) fn client_hello(bytes: &[u8], len: usize) -> bool {
     let record = usize::from(u16::from_be_bytes([*hi, *lo]));
     let hello = usize::from(u16::from_be_bytes([*a, *b]));
     (41..=16380).contains(&hello) && hello + 4 == record && record + 5 <= len
+}
+
+/// Counts observations, not unique messages or proof of delivery. No free-form
+/// field from the header, structured data or message enters the summary.
+#[derive(Default, serde::Serialize)]
+pub struct SyslogUdpCounts {
+    outbound_datagrams: usize,
+    rfc5424_headers: usize,
+    bsd_headers: usize,
+    unclassified: usize,
+    partial_samples: usize,
+    severity_counts: [usize; 8],
+}
+
+impl SyslogUdpCounts {
+    pub fn from_facts(facts: &[FactEnvelope]) -> Self {
+        let mut counts = Self::default();
+        let mut buf = [0; MAX_SAMPLE];
+        for fact in facts {
+            let FactKind::PacketMeta(packet) = &fact.kind else {
+                continue;
+            };
+            let Some((bytes, len)) =
+                super::UdpMessageKind::SyslogUdp.sample(PacketDir::Egress, packet, &mut buf)
+            else {
+                continue;
+            };
+            counts.outbound_datagrams += 1;
+            counts.partial_samples += usize::from(bytes.len() < len);
+            if let Some(header) = parse(bytes, len) {
+                match header.format {
+                    Format::Modern => counts.rfc5424_headers += 1,
+                    Format::Classic => counts.bsd_headers += 1,
+                }
+                counts.severity_counts[header.severity] += 1;
+            } else {
+                counts.unclassified += 1;
+            }
+        }
+        counts
+    }
 }

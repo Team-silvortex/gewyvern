@@ -8,7 +8,11 @@ use gewyvern::protocol_profiles::{
 };
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
 use std::time::{Duration, SystemTime};
-use support::{packet_fact_with_dir_and_payload_bytes, route_fact, tcp_state_fact_with_ports};
+use support::{
+    messages::tcp,
+    remote_storage::{channel, smb, x224},
+    route_fact, tcp_state_fact_with_ports,
+};
 
 fn dsl_fixture_path(name: &str) -> String {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -146,8 +150,8 @@ fn smb_tree_runtime_path_materializes_share_stages() {
     let export = run_remote_access_path(
         &dsl_fixture_path("smb_tree_path.gewy"),
         445,
-        &[(4, 0xfe), (16, 0x03)],
-        &[(4, 0xfe)],
+        &smb(3, false, 42),
+        &smb(3, true, 42),
     );
     assert_eq!(
         export.program_flows[0].operation,
@@ -172,8 +176,8 @@ fn rdp_channel_runtime_path_materializes_desktop_stages() {
     let export = run_remote_access_path(
         &dsl_fixture_path("rdp_channel_path.gewy"),
         3389,
-        &[(0, 0x03), (5, 0xf0)],
-        &[(0, 0x03), (5, 0xf0)],
+        &channel(0x64, 1003),
+        &channel(0x68, 1003),
     );
     assert_eq!(
         export.program_flows[0].operation,
@@ -198,8 +202,8 @@ fn rdp_denied_runtime_path_materializes_failure_stages() {
     let export = run_remote_access_path(
         &dsl_fixture_path("rdp_denied_path.gewy"),
         3389,
-        &[(0, 0x03), (5, 0xe0)],
-        &[(0, 0x03), (5, 0x80)],
+        &x224(0xe0, None),
+        &x224(0x80, None),
     );
     assert_eq!(
         export.program_flows[0].operation,
@@ -216,8 +220,8 @@ fn rdp_denied_runtime_path_materializes_failure_stages() {
 fn run_remote_access_path(
     path: &str,
     port: u16,
-    send_payload: &[(u16, u8)],
-    receive_payload: &[(u16, u8)],
+    send_payload: &[u8],
+    receive_payload: &[u8],
 ) -> gewyvern::export::ExportBundle {
     let binding = compile_file(path).unwrap();
     let config = SessionConfig::for_template(binding.template).unwrap();
@@ -227,24 +231,8 @@ fn run_remote_access_path(
         route_fact(1, cookie, 2),
         tcp_state_fact_with_ports(2, cookie, 1, 2, 45000, port),
         tcp_state_fact_with_ports(3, cookie, 2, 3, 45000, port),
-        packet_fact_with_dir_and_payload_bytes(
-            4,
-            cookie,
-            0x18,
-            PacketDir::Egress,
-            Some(45000),
-            Some(port),
-            send_payload,
-        ),
-        packet_fact_with_dir_and_payload_bytes(
-            5,
-            cookie,
-            0x18,
-            PacketDir::Ingress,
-            Some(45000),
-            Some(port),
-            receive_payload,
-        ),
+        tcp(4, cookie, 45000, port, PacketDir::Egress, send_payload),
+        tcp(5, cookie, 45000, port, PacketDir::Ingress, receive_payload),
     ] {
         session.ingest(fact);
     }
