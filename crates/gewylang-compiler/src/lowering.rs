@@ -97,6 +97,19 @@ pub fn lower_pipeline_module<H: SemanticHost>(
         )
         .at_line(line));
     }
+    // Check after expansion: timing and reply may be declared in either order.
+    if let Some(assignment) = expansion.completion_index.and_then(|i| output.get(i))
+        && let CanonicalAssignmentValue::Completion(gewylang_syntax::Completion::Transaction(plan)) =
+            &assignment.value
+    {
+        let timeout = output.iter().find_map(|a| match a.value {
+            CanonicalAssignmentValue::Timing(ms) => Some(ms),
+            _ => None,
+        });
+        plan.validate_timing(timeout).map_err(|message| {
+            SyntaxError::InvalidValue(message.into()).at_line(assignment.line_no)
+        })?;
+    }
     Ok(output)
 }
 
@@ -307,7 +320,7 @@ fn lower_pipeline_call<H: SemanticHost>(
                 line_no,
             ));
         }
-        "key" => {
+        "key" | "reply" | "follow" | "assert" => {
             let invalid = |message: &str| {
                 SyntaxError::InvalidValue(message.into()).at_line_column(line_no, Some(column_no))
             };
@@ -318,14 +331,113 @@ fn lower_pipeline_call<H: SemanticHost>(
                 .and_then(|i| output.get_mut(i))
                 .map(|a| &mut a.value)
             else {
-                return Err(invalid("key requires a preceding transaction"));
+                return Err(invalid(
+                    "key, reply, follow and assert require a preceding transaction",
+                ));
+            };
+            if call.name == "assert" {
+                if plan.follow().is_none() {
+                    return Err(invalid("assert requires a preceding follow"));
+                }
+                let Some((kind, values)) = args.split_first() else {
+                    return Err(invalid("expected assert terminal, path or latency"));
+                };
+                let kind = parse_pipeline_literal_cow(kind)
+                    .map_err(|err| err.reanchor_line_column(line_no, column_no))?;
+                return match kind.as_ref() {
+                    "terminal" | "path" => {
+                        let replies = values
+                            .iter()
+                            .map(|arg| parse_pipeline_literal_cow(arg))
+                            .collect::<Result<Vec<_>, _>>()
+                            .map_err(|err| err.reanchor_line_column(line_no, column_no))?;
+                        if kind == "path" {
+                            plan.assert_path(&replies)
+                        } else {
+                            plan.assert_terminals(&replies)
+                        }
+                    }
+                    "latency" => {
+                        let fields = parse_pipeline_keywords_with_columns(
+                            values,
+                            call.arg_columns.get(1..).unwrap_or_default(),
+                            "assert",
+                        )
+                        .map_err(|e| e.at_line(line_no))?;
+                        let numeric = |name: &str| {
+                            fields
+                                .get(name)
+                                .map(|field| parse_pipeline_u64(field, name))
+                                .transpose()
+                                .map_err(|e| e.at_line(line_no))
+                        };
+                        let limits = [
+                            numeric("total_ms")?,
+                            numeric("wait_ms")?,
+                            numeric("gap_ms")?,
+                        ];
+                        if fields.len() != limits.iter().flatten().count() {
+                            return Err(invalid(
+                                "assert latency accepts only total_ms, wait_ms and gap_ms",
+                            ));
+                        }
+                        plan.assert_latency(limits[0], limits[1], limits[2])
+                    }
+                    _ => Err("expected assert terminal, path or latency"),
+                }
+                .map_err(invalid);
+            }
+            let arity = match call.name.as_str() {
+                "reply" => 3,
+                "follow" => 4,
+                _ => args.len(),
+            };
+            let (args, timeout, rounds) = if args.len() > arity {
+                let fields = parse_pipeline_keywords_with_columns(
+                    &args[arity..],
+                    call.arg_columns.get(arity..).unwrap_or_default(),
+                    &call.name,
+                )
+                .map_err(|e| e.at_line(line_no))?;
+                let numeric = |name: &str| {
+                    fields
+                        .get(name)
+                        .map(|field| parse_pipeline_u64(field, name))
+                        .transpose()
+                        .map_err(|e| e.at_line(line_no))
+                };
+                let timeout = numeric("timeout_ms")?;
+                let rounds = if call.name == "follow" {
+                    numeric("max_rounds")?
+                } else {
+                    None
+                };
+                if fields.len() != usize::from(timeout.is_some()) + usize::from(rounds.is_some()) {
+                    return Err(invalid(
+                        "reply accepts timeout_ms; follow accepts timeout_ms and max_rounds",
+                    ));
+                }
+                (&args[..arity], timeout, rounds)
+            } else {
+                (args, None, None)
             };
             let names = args
                 .iter()
                 .map(|arg| parse_pipeline_literal_cow(arg))
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|err| err.reanchor_line_column(line_no, column_no))?;
-            plan.set_key(&names).map_err(invalid)?;
+            match (call.name.as_str(), names.as_slice()) {
+                ("key", fields) => plan.set_key(fields),
+                ("follow", [source, result, next, field]) => {
+                    plan.set_follow_with_limits(source, result, next, field, timeout, rounds)
+                }
+                ("follow", _) => Err("expected follow request, reply, next_request, marker_field"),
+                ("reply", [request, reply, action]) => {
+                    plan.add_reply_with_timeout(request, reply, action, timeout)
+                }
+                _ => Err("expected reply request, response, action"),
+            }
+            .map_err(invalid)?;
         }
         "when" | "optional" | "repeat" | "bind" | "compare" | "partition" => {
             let invalid = |message: &str| {

@@ -460,7 +460,7 @@ impl ExportBundle {
         };
         if let Some(timing) = &bundle.program_timing
             && (!timing.valid()
-                || timing.timeout_ms > bundle.window_profile.duration_ms
+                || !timing.fits_window(bundle.window_profile.duration_ms)
                 || bundle.program_flows.iter().any(|flow| {
                     flow.partitions.as_ref().is_some_and(|batch| {
                         timing.branches.is_none() || (batch.truncated && !timing.truncated)

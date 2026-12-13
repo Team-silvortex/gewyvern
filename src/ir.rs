@@ -74,6 +74,9 @@ pub enum RtspResponseKind {
 }
 
 impl RtspResponseKind {
+    pub(crate) const ALL: &'static [Self] =
+        &[Self::Options, Self::Describe, Self::Setup, Self::Play];
+
     pub fn label(&self) -> &'static str {
         match self {
             Self::Options => "options_ok",
@@ -103,14 +106,11 @@ impl SnmpPduKind {
         }
     }
 
+    pub(crate) const ALL: &'static [Self] =
+        &[Self::Get, Self::GetNext, Self::GetBulk, Self::Response];
+
     pub fn from_label(label: &str) -> Option<Self> {
-        match label {
-            "get" => Some(Self::Get),
-            "get_next" => Some(Self::GetNext),
-            "get_bulk" => Some(Self::GetBulk),
-            "response" => Some(Self::Response),
-            _ => None,
-        }
+        Self::ALL.iter().copied().find(|kind| kind.label() == label)
     }
 
     pub fn direction(self) -> PacketDir {
@@ -139,13 +139,10 @@ impl StunBindingKind {
         }
     }
 
+    pub(crate) const ALL: &'static [Self] = &[Self::Request, Self::Response, Self::Error];
+
     pub fn from_label(label: &str) -> Option<Self> {
-        match label {
-            "request" => Some(Self::Request),
-            "response" => Some(Self::Response),
-            "error" => Some(Self::Error),
-            _ => None,
-        }
+        Self::ALL.iter().copied().find(|kind| kind.label() == label)
     }
 
     pub fn direction(self) -> PacketDir {
@@ -174,13 +171,10 @@ impl NtpMessageKind {
         }
     }
 
+    pub(crate) const ALL: &'static [Self] = &[Self::Request, Self::Response, Self::TimeReply];
+
     pub fn from_label(label: &str) -> Option<Self> {
-        match label {
-            "request" => Some(Self::Request),
-            "response" => Some(Self::Response),
-            "time_reply" => Some(Self::TimeReply),
-            _ => None,
-        }
+        Self::ALL.iter().copied().find(|kind| kind.label() == label)
     }
 
     pub fn direction(self) -> PacketDir {

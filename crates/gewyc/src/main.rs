@@ -1,16 +1,16 @@
 use gewyvern::dsl::build_lockfile;
 use gewyvern::gewyc::{
-    CompilerEnvelope, CompilerFindingSeverity, ExplainFocus, FrontendFocus, RenderFormat,
-    compile_binding_file, compile_envelope_file, compile_explain_report_file,
-    compile_frontend_report_file, compile_ir_report_file, render_binding_report,
+    CompilerEnvelope, CompilerFindingSeverity, ExplainFocus, FrontendFocus, MAX_PREFLIGHT_BYTES,
+    RenderFormat, compile_binding_file, compile_envelope_file, compile_explain_report_file,
+    compile_frontend_report_file, compile_ir_report_file, render_binding_report, render_catalog,
     render_diagnostics_report, render_envelope_report, render_explain_report_with_options,
     render_findings_report, render_frontend_report_with_options, render_ir_report,
-    render_predicate_diff, render_rule_predicates, render_stages_report,
+    render_predicate_diff, render_preflight, render_rule_predicates, render_stages_report,
 };
-use silvortex_bounded_io::atomic_write_bounded_private_file;
+use silvortex_bounded_io::{atomic_write_bounded_private_file, read_bounded_utf8_regular_file};
 use std::env;
 use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::Path;
 
 const MAX_COMPILER_OUTPUT_BYTES: u64 = 64 * 1024 * 1024;
@@ -84,6 +84,8 @@ impl UiLocale {
                 "用法: gewyc <compile|binding|explain|frontend|ir|diagnostics|findings|stages|envelope> <path.gewy> [--json] [--out path]\n\
                  用法: gewyc lock [dir|gewy.pkg] [--out path]\n\
                  用法: gewyc init [dir]\n\
+                 用法: gewyc catalog [all|分类 [名称]] [--json] [--out path]\n\
+                 用法: gewyc preflight <草案.json|-> [--json] [--out path]\n\
                  用法: gewyc ir <path.gewy> --predicates [--against baseline.gewy] [--json] [--out path]\n\
                  用法: gewyc <path.gewy> [--json] [--emit binding|explain|frontend|ir|diagnostics|findings|stages|envelope] [--out path]"
             }
@@ -91,6 +93,8 @@ impl UiLocale {
                 "usage: gewyc <compile|binding|explain|frontend|ir|diagnostics|findings|stages|envelope> <path.gewy> [--json] [--out path]\n\
                  usage: gewyc lock [dir|gewy.pkg] [--out path]\n\
                  usage: gewyc init [dir]\n\
+                 usage: gewyc catalog [all|section [name]] [--json] [--out path]\n\
+                 usage: gewyc preflight <draft.json|-> [--json] [--out path]\n\
                  usage: gewyc ir <path.gewy> --predicates [--against baseline.gewy] [--json] [--out path]\n\
                  usage: gewyc <path.gewy> [--json] [--emit binding|explain|frontend|ir|diagnostics|findings|stages|envelope] [--out path]"
             }
@@ -161,6 +165,16 @@ fn main() {
         println!("{output}");
         return;
     }
+    if matches!(
+        args.get(1).map(String::as_str),
+        Some("catalog" | "preflight")
+    ) {
+        if let Err(err) = run_authoring(&args[1], &args[2..], locale) {
+            eprintln!("{err}");
+            std::process::exit(2);
+        }
+        return;
+    }
     let cli = parse_cli(args, locale).unwrap_or_else(|err| {
         eprintln!("{err}");
         std::process::exit(2);
@@ -178,6 +192,56 @@ fn main() {
         EmitTarget::Stages => run_stages(cli, locale),
         EmitTarget::Envelope => run_envelope(cli, locale),
     }
+}
+
+fn run_authoring(command: &str, args: &[String], locale: UiLocale) -> Result<(), String> {
+    let mut format = RenderFormat::Text;
+    let mut output = None;
+    let mut query = Vec::new();
+    let mut iter = args.iter().map(String::as_str);
+    while let Some(arg) = iter.next() {
+        match arg {
+            "--json" if format == RenderFormat::Text => format = RenderFormat::Json,
+            "--out" if output.is_none() => {
+                let path = iter
+                    .next()
+                    .filter(|p| !p.is_empty() && !p.starts_with('-'))
+                    .ok_or_else(|| locale.msg("missing_out").to_owned())?;
+                output = Some(path);
+            }
+            "-" if command == "preflight" => query.push(arg),
+            name if !name.starts_with('-') && query.len() < 2 => query.push(name),
+            _ => {
+                return Err(format!(
+                    "{}: {arg}\n{}",
+                    locale.msg("unknown_arg"),
+                    locale.usage()
+                ));
+            }
+        }
+    }
+    let report = if command == "preflight" {
+        let [path] = query.as_slice() else {
+            return Err(locale.usage().into());
+        };
+        let input = if *path == "-" {
+            let mut input = String::new();
+            std::io::stdin()
+                .lock()
+                .take(MAX_PREFLIGHT_BYTES as u64 + 1)
+                .read_to_string(&mut input)
+                .map_err(|e| format!("preflight stdin: {e}"))?;
+            input
+        } else {
+            read_bounded_utf8_regular_file(Path::new(path), MAX_PREFLIGHT_BYTES as u64)
+                .map_err(|e| format!("preflight input: {e}"))?
+        };
+        render_preflight(&input, format)?
+    } else {
+        render_catalog(query.first().copied(), query.get(1).copied(), format)?
+    };
+    emit_output(&report, output, locale);
+    Ok(())
 }
 
 fn informational_output(args: &[String], locale: UiLocale) -> Option<String> {

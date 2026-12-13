@@ -20,6 +20,7 @@ supplied data and shows where the evidence runs out.
 
 **[Try GewyLang in your browser](https://team-silvortex.github.io/gewyvern/)** ·
 [Run the CLI](#run-it-locally) · [Tour the language](GEWYLANG.md) ·
+[Write .gewy with an AI agent](docs/gewylang-agent.md) ·
 [See live capture coverage](docs/protocol-capability-map.md)
 
 ## Start Here
@@ -190,7 +191,7 @@ is [project/product/open-source-core.json](project/product/open-source-core.json
 
 ## Current Release Line
 
-- current release line: `v2.8.x`, with `v2.8.8` as the shared workspace version.
+- current release line: `v2.8.x`, with `v2.8.9` as the shared workspace version.
 - [Current maintenance notes](docs/history/v2.8.x.md) · [Release history](docs/history/index.md)
 - [Build the CLIs from source](#run-it-locally) or
   [package them for Debian or RPM-based systems](docs/packaging.md).

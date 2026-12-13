@@ -20,6 +20,27 @@ a daemon or connecting to a server. [See a real report](README.md#start-here)
 or [build the two CLIs](README.md#run-it-locally). Run the commands below
 from the repository root.
 
+## Write With an Agent
+
+Give the model [this one-page guide](docs/gewylang-agent.md) and just the
+entry you want to change. Specify the evidence that should count **and**
+one near miss. For example:
+
+> In the guide's CoAP demo, flag a reply only if it takes longer than
+> 29 ms. Keep both matched exchanges. Compare with the 30 ms version,
+> report the completed and late counts, and distinguish synthetic input
+> from observations of a real server. If you cannot run it, say so.
+
+Ask the [compiler catalog](docs/gewyc-json.md#catalog-surface) which fields
+are available before writing the program. For example,
+`./target/lean/gewyc catalog transactions coap_get --json` returns the
+required key and accepted retry policies without reading a source file.
+Then run `./target/lean/gewyc preflight docs/examples/coap-get.preflight.json --json`.
+Check [the draft report](docs/gewyc-json.md#preflight-surface) before writing
+source; still compile and exercise the resulting program.
+Use the [task index](docs/gewylang-llm-guide.md#task-index) for specific
+syntax or compiler findings.
+
 ## Read a Program
 
 Open the [Cassandra ERROR program](protocols/cassandra/error/main.gewy).

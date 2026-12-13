@@ -55,7 +55,7 @@ pub(crate) enum UdpObservation<'a> {
         number: u32,
     },
     Ssdp(&'a [u8]),
-    Identity(identity::Observation),
+    Identity(identity::Observation<'a>),
     Plain,
 }
 
@@ -88,34 +88,34 @@ impl UdpMessageKind {
         }
     }
 
+    pub(crate) const ALL: &'static [Self] = &[
+        Self::CoapGet,
+        Self::CoapPost,
+        Self::CoapPut,
+        Self::CoapDelete,
+        Self::SsdpDiscovery,
+        Self::SsdpNotify,
+        Self::TftpRead,
+        Self::TftpWrite,
+        Self::TftpError,
+        Self::SipRegister,
+        Self::SipInvite,
+        Self::SipBye,
+        Self::SipResponse,
+        Self::Sip4xx,
+        Self::Sip5xx,
+        Self::Sip6xx,
+        Self::KerberosAs,
+        Self::KerberosTgs,
+        Self::KerberosAsError,
+        Self::RadiusAccess,
+        Self::RadiusDenied,
+        Self::RadiusChallenge,
+        Self::SyslogUdp,
+    ];
+
     pub fn from_label(label: &str) -> Option<Self> {
-        [
-            Self::CoapGet,
-            Self::CoapPost,
-            Self::CoapPut,
-            Self::CoapDelete,
-            Self::SsdpDiscovery,
-            Self::SsdpNotify,
-            Self::TftpRead,
-            Self::TftpWrite,
-            Self::TftpError,
-            Self::SipRegister,
-            Self::SipInvite,
-            Self::SipBye,
-            Self::SipResponse,
-            Self::Sip4xx,
-            Self::Sip5xx,
-            Self::Sip6xx,
-            Self::KerberosAs,
-            Self::KerberosTgs,
-            Self::KerberosAsError,
-            Self::RadiusAccess,
-            Self::RadiusDenied,
-            Self::RadiusChallenge,
-            Self::SyslogUdp,
-        ]
-        .into_iter()
-        .find(|k| k.label() == label)
+        Self::ALL.iter().copied().find(|kind| kind.label() == label)
     }
 
     pub(super) fn scope(self, dir: PacketDir) -> ObservationScope {
@@ -144,7 +144,7 @@ impl UdpMessageKind {
         }
     }
 
-    pub(super) fn sample_len(self) -> u16 {
+    pub(crate) fn sample_len(self) -> u16 {
         match self {
             Self::KerberosAs
             | Self::KerberosTgs

@@ -9,6 +9,11 @@ fn kerberos_tgs_rules() =
   |> operation :kerberos_tgs
   |> transaction :ambiguous
   |> key :local_port
+  |> timing timeout_ms: 1000
+  |> reply :as_request, :as_reply, :consume
+  |> reply :tgs_request, :tgs_reply, :complete
+  |> reply :as_request, :error, :consume
+  |> reply :tgs_request, :error, :consume
   |> reason_model :kerberos_tgs_path_reason
   |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: $route_narrative, dedupe: true, mod: $module_name, phase: :resolve_upstream

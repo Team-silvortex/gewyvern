@@ -92,6 +92,31 @@ schema is
 | `payload.language_contract.stage` | `blessed` | `1.20.x` | `expanded_ast`, `binding_ir`, or `analysis_ir`. |
 | `payload.language_contract.stage_version` | `blessed` | `1.20.x` | Independent version for the selected stage. |
 
+## Catalog Surface
+
+The [source-free catalog](gewyc-json.md#catalog-surface) is a discovery
+surface, not an IR stage. Use the wrapper above.
+
+| Field | Status | Notes |
+| --- | --- | --- |
+| `payload.language`, `payload.syntax_version`, `payload.compiler_version` | `blessed` | Build and syntax context. |
+| `payload.index` | `blessed` | Section to entry names; only on an unfiltered query. |
+| `payload.sections` | `blessed` | Selected section and entry maps for detail queries, including `all`. |
+| `payload.sections.*.*` | `evolving` | Per-entry metadata depends on the section; tolerate new names and fields. |
+
+## Preflight Surface
+
+The [draft check](gewyc-json.md#preflight-surface) uses the catalog's build
+and syntax fields. It is not a compiler IR stage or a runtime result.
+
+| Field | Status | Notes |
+| --- | --- | --- |
+| `payload.valid`, `payload.finding_count`, `payload.findings` | `blessed` | Boolean decision, length and array. All reported findings block this draft. |
+| `payload.findings[].code`, `payload.findings[].path` | `blessed` | Machine key and JSON pointer in the draft, not a source position. Allow new codes. |
+| `payload.findings[].details` | `evolving` | Optional structured data specific to the finding. |
+| `payload.findings[].message`, `payload.findings[].suggestion` | `evolving` | Explanatory text, not a routing key or executable patch. |
+| `payload.effective_key` | `blessed` | Sorted transaction field names or null when no key was resolved. Does not imply validity. |
+
 ## Frontend Surface
 
 Recommended first reads:

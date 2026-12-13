@@ -5,17 +5,68 @@ use PacketDir::{Egress, Ingress};
 use UdpMessageKind::*;
 
 #[derive(Clone, Copy)]
-pub(crate) struct Observation {
-    code: u8,
+pub(crate) struct Observation<'a> {
+    pub code: u8,
     pub identifier: Option<u8>,
+    pub marker: Option<&'a [u8]>,
     pub selected: bool,
 }
 
-impl Observation {
-    pub(crate) fn answers(self, request: Self) -> bool {
-        match request.identifier {
-            Some(id) => self.identifier == Some(id),
-            None => matches!((request.code, self.code), (10, 11 | 30) | (12, 13 | 30)),
+pub(crate) struct Pair {
+    pub request: (&'static str, u8),
+    pub reply: (&'static str, u8),
+    pub operation: Option<UdpMessageKind>,
+}
+
+impl UdpMessageKind {
+    // The same catalog checks packet direction, identifies visible stages,
+    // and tells the language which other results must retire requests.
+    pub(crate) fn identity_pairs(self) -> &'static [Pair] {
+        const ACCESS: (&str, u8) = ("access_request", 1);
+        const AS: (&str, u8) = ("as_request", 10);
+        const TGS: (&str, u8) = ("tgs_request", 12);
+        const ERROR: (&str, u8) = ("error", 30);
+        match self {
+            RadiusAccess | RadiusDenied | RadiusChallenge => &[
+                Pair {
+                    request: ACCESS,
+                    reply: ("access_accept", 2),
+                    operation: Some(RadiusAccess),
+                },
+                Pair {
+                    request: ACCESS,
+                    reply: ("access_reject", 3),
+                    operation: Some(RadiusDenied),
+                },
+                Pair {
+                    request: ACCESS,
+                    reply: ("access_challenge", 11),
+                    operation: Some(RadiusChallenge),
+                },
+            ],
+            KerberosAs | KerberosTgs | KerberosAsError => &[
+                Pair {
+                    request: AS,
+                    reply: ("as_reply", 11),
+                    operation: Some(KerberosAs),
+                },
+                Pair {
+                    request: AS,
+                    reply: ERROR,
+                    operation: Some(KerberosAsError),
+                },
+                Pair {
+                    request: TGS,
+                    reply: ("tgs_reply", 13),
+                    operation: Some(KerberosTgs),
+                },
+                Pair {
+                    request: TGS,
+                    reply: ERROR,
+                    operation: None,
+                },
+            ],
+            _ => &[],
         }
     }
 }
@@ -25,44 +76,40 @@ pub(super) fn parse(
     dir: PacketDir,
     bytes: &[u8],
     len: usize,
-) -> Option<Observation> {
-    let (request, reply) = match kind {
-        KerberosAs => (10, 11),
-        KerberosTgs => (12, 13),
-        KerberosAsError => (10, 30),
-        RadiusAccess => (1, 2),
-        RadiusDenied => (1, 3),
-        RadiusChallenge => (1, 11),
-        _ => return None,
-    };
+) -> Option<Observation<'_>> {
     // Keep other valid exchanges visible to correlation even when they are
     // not stages of this entry. A Challenge can retire a pending Access, etc.
-    let (code, identifier) = if matches!(kind, RadiusAccess | RadiusDenied | RadiusChallenge) {
-        let (code, id) = radius(bytes, len)?;
-        if !matches!((dir, code), (Egress, 1) | (Ingress, 2 | 3 | 11)) {
-            return None;
+    let (code, identifier, marker) =
+        if matches!(kind, RadiusAccess | RadiusDenied | RadiusChallenge) {
+            let (code, id, marker) = radius(bytes, len)?;
+            (code, Some(id), marker)
+        } else {
+            if bytes.len() != len {
+                return None;
+            }
+            (kerberos(bytes)?, None, None)
+        };
+    let mut selected = None;
+    for pair in kind.identity_pairs() {
+        let expected = match dir {
+            Egress => pair.request.1,
+            Ingress => pair.reply.1,
+        };
+        if code == expected {
+            selected = Some(selected.unwrap_or(false) || pair.operation == Some(kind));
         }
-        (code, Some(id))
-    } else {
-        if bytes.len() != len {
-            return None;
-        }
-        let code = kerberos(bytes)?;
-        if !matches!((dir, code), (Egress, 10 | 12) | (Ingress, 11 | 13 | 30)) {
-            return None;
-        }
-        (code, None)
-    };
+    }
     Some(Observation {
         code,
         identifier,
-        selected: code == if dir == Egress { request } else { reply },
+        marker,
+        selected: selected?,
     })
 }
 
 // RFC 2865 sections 3 and 5: ignore trailing datagram padding, but require
 // every declared attribute to be within the sampled message.
-fn radius(bytes: &[u8], wire_len: usize) -> Option<(u8, u8)> {
+fn radius(bytes: &[u8], wire_len: usize) -> Option<(u8, u8, Option<&[u8]>)> {
     let [code, id, hi, lo, ..] = bytes else {
         return None;
     };
@@ -71,6 +118,8 @@ fn radius(bytes: &[u8], wire_len: usize) -> Option<(u8, u8)> {
         return None;
     }
     let mut attrs = bytes.get(20..len)?;
+    let mut marker = None;
+    let mut duplicate = false;
     while !attrs.is_empty() {
         let [ty, n, ..] = attrs else {
             return None;
@@ -78,9 +127,17 @@ fn radius(bytes: &[u8], wire_len: usize) -> Option<(u8, u8)> {
         if *ty == 0 || *n < 3 {
             return None;
         }
-        attrs = attrs.get(usize::from(*n)..)?;
+        let (attribute, rest) = attrs.split_at_checked(usize::from(*n))?;
+        // RFC 2865 section 5.24: compare one opaque State, never interpret
+        // its contents. Duplicates invalidate the link, not the envelope.
+        if *ty == 24 && matches!(*code, 1 | 11) {
+            duplicate |= marker.replace(&attribute[2..]).is_some();
+        }
+        attrs = rest;
     }
-    Some((*code, *id))
+    // Empty is an unusable projection, distinct from a first request with
+    // no marker. An ambiguous carry-in must not start a whole-chain clock.
+    Some((*code, *id, if duplicate { Some(&[][..]) } else { marker }))
 }
 
 // The sample bound rules out any canonical DER length wider than two octets.

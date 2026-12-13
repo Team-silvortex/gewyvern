@@ -99,7 +99,7 @@ impl UdpPlan<'_> {
                 | RadiusChallenge,
                 Some(Exchange { send, receive }),
             ) => {
-                return identity::qualified(flow, transports, facts, self, send, receive);
+                return identity::qualified(flow, transports, facts, self, (send, receive), timing);
             }
             (
                 CoapGet | CoapPost | CoapPut | CoapDelete | SsdpDiscovery | SipRegister | SipInvite

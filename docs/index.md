@@ -8,6 +8,7 @@ that owns your question; do not scan the repository by filename.
 - Choose a working outcome: [tutorial shelf](book/tutorials.md)
 - CLI operator: [first real run](book/tutorial-first-run.md)
 - GewyLang overview: [compile and compare two protocol programs](../GEWYLANG.md)
+- AI-assisted GewyLang: [write and verify one .gewy file](gewylang-agent.md)
 - Browser demo: [open GewyLang Playground](https://team-silvortex.github.io/gewyvern/) · [offline build](../apps/gewylang-playground/README.md)
 - Leserpent overview: [product page](../LESERPENT.md)
 - Desktop operator: [first Leserpent session](book/tutorial-leserpent-desktop.md)

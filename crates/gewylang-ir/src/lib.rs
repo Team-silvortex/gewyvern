@@ -12,6 +12,7 @@ mod matching;
 mod observation;
 mod timing;
 mod transaction_key;
+mod transaction_reply;
 
 pub use branch::*;
 pub use clock::*;
@@ -19,6 +20,7 @@ pub use matching::*;
 pub use observation::*;
 pub use timing::*;
 pub use transaction_key::*;
+pub use transaction_reply::*;
 
 #[cfg(feature = "std")]
 mod analysis;

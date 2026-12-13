@@ -32,6 +32,10 @@ Then extend the binding with Elixir-style pipeline steps:
 - `|> sequence :socket, :hello, :ask, :answer` (or `:flow`)
 - `|> transaction :coalesce` (or `:ambiguous`); optional `, overflow: :stop` (default) or `, overflow: :drain_known`
 - `|> key :local_port, :coap_message_id, :coap_token` (once after `transaction`; [supported fields](dsl-reference.md#transaction-keys))
+- `|> reply :access_request, :access_accept, :complete` (or `:consume`; optional `, timeout_ms: 250` with `timing`; [reply rules](dsl-reference.md#transaction-replies))
+- `|> follow :access_request, :access_challenge, :access_request, :radius_state` (once after the reply table, with `timing`; [linked rounds](dsl-reference.md#following-transactions))
+- `|> assert :terminal, :access_accept`, `|> assert :path, :access_challenge, :access_accept`, `|> assert :latency, total_ms: 90, gap_ms: 10` (after `follow`; [chain assertions](dsl-reference.md#chain-assertions))
+  Optional [chain limits](dsl-reference.md#chain-limits): `, timeout_ms: 3000, max_rounds: 4`.
 - `|> branch :flow` (or `:socket`), then `|> optional :context` if needed
   and at least two paths such as `|> when :ok, :context, :accepted` and
   `|> when :no, :context, :rejected`

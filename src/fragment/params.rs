@@ -2,22 +2,25 @@ use crate::template::FragmentParamValue;
 
 use super::{FragmentParamSpec, FragmentParamType};
 
-pub(super) fn fragment_param_type_matches(
+pub(crate) fn fragment_param_type_matches(
     spec: &FragmentParamSpec,
     value: &FragmentParamValue,
 ) -> bool {
-    if spec.key == "sample_payload_offsets" {
-        return matches!(
-            value,
-            FragmentParamValue::String(_) | FragmentParamValue::U64(_)
-        );
+    spec.accepted_types().contains(&match value {
+        FragmentParamValue::Bool(_) => FragmentParamType::Bool,
+        FragmentParamValue::U64(_) => FragmentParamType::U64,
+        FragmentParamValue::String(_) => FragmentParamType::String,
+    })
+}
+
+impl FragmentParamSpec {
+    pub(crate) fn accepted_types(&self) -> &[FragmentParamType] {
+        if self.key == "sample_payload_offsets" {
+            &[FragmentParamType::String, FragmentParamType::U64]
+        } else {
+            std::slice::from_ref(&self.value_type)
+        }
     }
-    matches!(
-        (&spec.value_type, value),
-        (FragmentParamType::Bool, FragmentParamValue::Bool(_))
-            | (FragmentParamType::U64, FragmentParamValue::U64(_))
-            | (FragmentParamType::String, FragmentParamValue::String(_))
-    )
 }
 
 impl FragmentParamType {

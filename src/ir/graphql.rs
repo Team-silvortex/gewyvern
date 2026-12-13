@@ -14,6 +14,13 @@ pub enum GraphqlRequestKind {
 }
 
 impl GraphqlRequestKind {
+    pub(crate) const ALL: &'static [Self] = &[
+        Self::QueryGet,
+        Self::QueryPost,
+        Self::MutationPost,
+        Self::SubscriptionPost,
+    ];
+
     pub fn label(self) -> &'static str {
         match self {
             Self::QueryGet => "query_get",
@@ -38,13 +45,10 @@ impl FlowPredicate {
         label: &str,
         path: &str,
     ) -> Option<Self> {
-        let kind = match label {
-            "query_get" => GraphqlRequestKind::QueryGet,
-            "query_post" => GraphqlRequestKind::QueryPost,
-            "mutation_post" => GraphqlRequestKind::MutationPost,
-            "subscription_post" => GraphqlRequestKind::SubscriptionPost,
-            _ => return None,
-        };
+        let kind = GraphqlRequestKind::ALL
+            .iter()
+            .copied()
+            .find(|k| k.label() == label)?;
         let Self::HttpRequestObserved { path, .. } =
             Self::http_request_observed(remote_port, kind.method(), path)?
         else {

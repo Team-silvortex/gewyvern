@@ -2,9 +2,9 @@
 
 Use this page when you need the stable map of `.gewy` itself.
 
-If you are providing context to a language model or want the shortest precise
-generation contract, start with
-[GewyLang Guide For Humans And Language Models](gewylang-llm-guide.md).
+For model context start with the [one-page agent guide](gewylang-agent.md)
+and the target entry. Use the [task index](gewylang-llm-guide.md#task-index)
+to look up a specific generation rule or diagnostic.
 The normative repository source style is
 [GewyLang Canonical Style Standard](gewylang-style.md).
 

@@ -10,6 +10,120 @@ fn gewyc(argument: &str) -> std::process::Output {
 }
 
 #[test]
+fn catalog_is_source_free_selective_and_rejects_invalid_queries_before_writing() {
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_gewyc"))
+            .arg("catalog")
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let index = run(&["--json"]);
+    assert!(index.status.success());
+    let json = String::from_utf8(index.stdout).unwrap();
+    assert!(json.contains("\"surface_id\":\"gewyc.catalog\""));
+    assert!(json.contains("\"index\":"));
+    assert!(!json.contains("\"sections\":"));
+    let focused = run(&["transactions", "coap_get", "--json"]);
+    assert!(focused.status.success());
+    let json = String::from_utf8(focused.stdout).unwrap();
+    assert!(json.contains("\"coap_token\":\"opaque\""));
+    assert!(!json.contains("sip_invite"));
+    let dir = std::env::temp_dir().join(format!("gewyc-catalog-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let target = dir.join("result.json");
+    let path = target.to_str().unwrap();
+    assert!(
+        run(&["--json", "transactions", "coap_get", "--out", path])
+            .status
+            .success()
+    );
+    let saved = std::fs::read_to_string(&target).unwrap();
+    assert_eq!(saved.trim(), json.trim());
+    for args in [
+        &["unknown"][..],
+        &["transactions", "syslog_udp"],
+        &["all", "key"],
+        &["--emit", "ir"],
+        &["parameters", "unknown", "--out", path],
+        &["types", "atom", "extra"],
+        &["--out", "--json"],
+    ] {
+        let bad = run(args);
+        assert_eq!(bad.status.code(), Some(2), "{args:?}");
+        assert!(bad.stdout.is_empty() && !bad.stderr.is_empty());
+    }
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), saved);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn preflight_reads_the_same_draft_from_file_and_stdin_without_replacing_on_input_error() {
+    use std::io::Write;
+    use std::process::Stdio;
+    let run = |input: &str, extra: &[&str]| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_gewyc"))
+            .args(["preflight", "-", "--json"])
+            .args(extra)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(input.as_bytes())
+            .unwrap();
+        child.wait_with_output().unwrap()
+    };
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/examples/coap-get.preflight.json");
+    let source = std::fs::read_to_string(&path).unwrap();
+    let file = Command::new(env!("CARGO_BIN_EXE_gewyc"))
+        .arg("preflight")
+        .arg(&path)
+        .arg("--json")
+        .output()
+        .unwrap();
+    assert!(file.status.success() && file.stderr.is_empty());
+    let stdin = run(&source, &[]);
+    assert!(stdin.status.success());
+    assert_eq!(file.stdout, stdin.stdout);
+    let valid = String::from_utf8(file.stdout).unwrap();
+    assert!(valid.contains("\"surface_id\":\"gewyc.preflight\""));
+    assert!(valid.contains("\"valid\":true"));
+    let dir = std::env::temp_dir().join(format!("gewyc-draft-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let target = dir.join("result.json");
+    let out = ["--out", target.to_str().unwrap()];
+    let invalid = run(&source.replace("coap_token", "other_field"), &out);
+    assert!(invalid.status.success() && invalid.stdout.is_empty());
+    let saved = std::fs::read_to_string(&target).unwrap();
+    assert!(saved.contains("\"valid\":false") && saved.contains("\"code\":\"transaction_key\""));
+    for input in ["{", &" ".repeat(65537)] {
+        let bad = run(input, &out);
+        assert_eq!(bad.status.code(), Some(2));
+        assert!(bad.stdout.is_empty() && !bad.stderr.is_empty());
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), saved);
+    }
+    for args in [
+        &["preflight"][..],
+        &["preflight", "one", "two"],
+        &["preflight", "--emit", "ir"],
+    ] {
+        let bad = Command::new(env!("CARGO_BIN_EXE_gewyc"))
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(bad.status.code(), Some(2));
+        assert!(bad.stdout.is_empty() && !bad.stderr.is_empty());
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn help_flags_write_usage_to_stdout_and_succeed() {
     for argument in ["-h", "--help"] {
         let output = gewyc(argument);

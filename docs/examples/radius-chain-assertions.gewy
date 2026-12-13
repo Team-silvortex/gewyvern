@@ -1,0 +1,20 @@
+# Inert demo: challenge, challenge, accept. All three limits are inclusive.
+template :radius_chain_assertions
+|> window(duration_ms: 5000, lateness_ms: 200)
+|> fragment :udp_packet_meta_fragment
+|> operation :radius_access
+|> transaction :ambiguous
+|> key :local_port, :radius_identifier
+|> timing timeout_ms: 1000
+|> reply :access_request, :access_accept, :complete
+|> reply :access_request, :access_reject, :consume
+|> reply :access_request, :access_challenge, :consume
+|> follow :access_request, :access_challenge, :access_request, :radius_state
+|> assert :terminal, :access_accept, :access_reject
+|> assert :path, :access_challenge, :access_reject
+|> assert :path, :access_challenge, :access_challenge, :access_accept
+|> assert :latency, total_ms: 90, wait_ms: 20, gap_ms: 10
+|> reason_model :radius_access_path_reason
+|> observe pred: "udp_message_observed:local_to_remote:radius_access", stage: :datagram_observed, event: :udp_datagram_seen, narr: :udp_datagram_sent, dedupe: false, mod: :radius_access_path, phase: :send_access_request
+|> observe pred: "udp_message_observed:remote_to_local:radius_access", stage: :datagram_observed, event: :udp_datagram_seen, narr: :udp_datagram_received, dedupe: false, mod: :radius_access_path, phase: :receive_access_accept
+|> param :udp_packet_meta_fragment.sample_payload_offsets, "0..512"

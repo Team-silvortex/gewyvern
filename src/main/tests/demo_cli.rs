@@ -51,6 +51,159 @@ fn registered_udp_demos_exercise_the_declared_transaction_keys() {
 }
 
 #[test]
+fn reply_demos_render_terminal_timing_in_text_and_summary_json() {
+    for (protocol, entry, pair, p50, p95, completed, consumed) in [
+        (
+            "radius",
+            "access",
+            "access_request->access_accept",
+            10,
+            10,
+            2,
+            3,
+        ),
+        (
+            "radius",
+            "denied",
+            "access_request->access_reject",
+            30,
+            30,
+            1,
+            4,
+        ),
+        (
+            "radius",
+            "challenge",
+            "access_request->access_challenge",
+            10,
+            50,
+            2,
+            3,
+        ),
+        ("kerberos", "as", "as_request->as_reply", 10, 10, 1, 3),
+        ("kerberos", "tgs", "tgs_request->tgs_reply", 10, 10, 1, 3),
+        ("kerberos", "as-error", "as_request->error", 10, 10, 1, 3),
+    ] {
+        let path = protocol_dsl_path(protocol, Some(entry)).unwrap();
+        let bundle = run_binding_demo(compile_file(&path).unwrap());
+        let line = super::summary_line(entry, &bundle);
+        assert!(
+            line.contains(&format!("consumed={consumed} consumed_late=0")),
+            "{line}"
+        );
+        assert!(
+            line.contains(&format!(
+                "{pair}(complete observed={completed} late=0 timeout_ms=1000 p50={p50}ms p95={p95}ms p99={p95}ms)"
+            )),
+            "{line}"
+        );
+        let summary: serde_json::Value =
+            serde_json::from_str(&super::summary_json(entry, &bundle)).unwrap();
+        assert_eq!(
+            summary["program_timing"],
+            serde_json::to_value(&bundle.program_timing).unwrap()
+        );
+        assert!(summary["program_timing"]["total"].is_null());
+        assert!(summary.get("facts").is_none());
+        let t = bundle.program_timing.unwrap();
+        assert_eq!((t.completed, t.ambiguous, t.pending), (completed, 0, 0));
+        let replies = t.replies.unwrap();
+        assert!(line.contains("percentiles=per_terminal"));
+        if protocol == "radius" {
+            assert!(line.contains("follow=access_challenge->access_request(linked=2 max_rounds=3 ambiguous=0 truncated=false"));
+            let f = replies.follow.unwrap();
+            assert!(
+                line.contains("chains(completed=1 open=0 partial=0 gap_p50=10ms"),
+                "{line}"
+            );
+            assert!(
+                line.contains("access_accept(observed=1 end_to_end_p50=90ms"),
+                "{line}"
+            );
+            assert!(line.contains("wait_total_p50=20ms"), "{line}");
+            let chains = f.chains.unwrap();
+            assert_eq!(chains.wait.unwrap().samples, 2);
+            assert_eq!(chains.terminals.len(), 1);
+            assert_eq!(chains.terminals["access_accept"].observed, 1);
+            assert_eq!(
+                (f.outcomes["access_challenge"], f.outcomes["access_accept"]),
+                (1, 1)
+            );
+        } else {
+            assert!(replies.follow.is_none());
+        }
+    }
+}
+
+#[test]
+fn radius_chain_assertions_demo_reports_equality_and_budget_failures() {
+    let src = include_str!("../../../docs/examples/radius-chain-assertions.gewy");
+    let run = |src: &str| {
+        let bundle = run_binding_demo(gewyvern::dsl::compile_str(src).unwrap());
+        assert!(bundle.program_timing.as_ref().unwrap().valid());
+        super::summary_line("radius", &bundle)
+    };
+    let line = run(src);
+    assert!(
+        line.contains("assertions(verdict=pass passed=1 failed=0"),
+        "{line}"
+    );
+    assert!(line.contains("path=3:access_accept(matched=1)"));
+    assert!(line.contains(
+        "total_ms=90 total_exceeded=0 wait_ms=20 wait_exceeded=0 gap_ms=10 gap_exceeded=0"
+    ));
+    let line = run(&src.replace("90, wait_ms: 20, gap_ms: 10", "89, wait_ms: 19, gap_ms: 9"));
+    assert!(
+        line.contains("assertions(verdict=fail passed=0 failed=1"),
+        "{line}"
+    );
+    assert!(line.contains(
+        "total_ms=89 total_exceeded=1 wait_ms=19 wait_exceeded=1 gap_ms=9 gap_exceeded=1"
+    ));
+}
+
+#[test]
+fn radius_chain_limits_demo_preserves_results_and_reports_the_first_breach() {
+    let source = include_str!("../../../docs/examples/radius-chain-limits.gewy");
+    let bundle = run_binding_demo(gewyvern::dsl::compile_str(source).unwrap());
+    let line = super::summary_line("radius", &bundle);
+    assert!(
+        line.contains(
+            "policy(pending=0 timed_out=0 late=1 over_limit=1 timeout_ms=75 max_rounds=2"
+        ),
+        "{line}"
+    );
+    assert!(
+        line.contains("round=3:await_request(late=1 timed_out=0)"),
+        "{line}"
+    );
+    let t = bundle.program_timing.unwrap();
+    assert_eq!((t.completed, t.late, t.timed_out), (2, 0, 0));
+    let chains = t.replies.unwrap().follow.unwrap().chains.unwrap();
+    assert_eq!(
+        chains.terminals["access_accept"]
+            .total
+            .as_ref()
+            .unwrap()
+            .p50_ns,
+        90_000_000
+    );
+}
+
+#[test]
+fn reply_demo_override_classifies_a_late_reject_without_changing_access() {
+    let src = include_str!("../../../protocols/radius/access/main.gewy").replace(
+        ":access_reject, :consume",
+        ":access_reject, :consume, timeout_ms: 25",
+    );
+    let bundle = run_binding_demo(gewyvern::dsl::compile_str(&src).unwrap());
+    let line = super::summary_line("radius", &bundle);
+    assert!(line.contains("program_timing=[completed=2 late=0"));
+    assert!(line.contains("consumed=3 consumed_late=1"));
+    assert!(line.contains("access_reject(consume observed=1 late=1 timeout_ms=25 p50=30ms"));
+}
+
+#[test]
 fn coap_packages_time_interleaved_exchanges_on_the_registered_cli_path() {
     for (entry, phase) in [
         ("get", "receive_response"),

@@ -421,8 +421,9 @@ millisecond-serialized facts against today's clock.
 
 Single-target `--summary-only --json` includes the same `program_timing`
 object as the full JSON export, without the underlying facts. The text
-summary shows counts and available total percentiles. For branches it
-reports `percentiles=per_terminal` rather than pooling different paths.
+summary shows counts and available total percentiles. For branches and
+multi-result transactions it reports `percentiles=per_terminal` rather
+than pooling different paths.
 
 - `timeout_ms` is the program threshold. `frozen` means the host supplied an
   event-time horizon, not that the network was lossless.
@@ -448,6 +449,118 @@ reports `percentiles=per_terminal` rather than pooling different paths.
   (used by CoAP), only new admissions stop for this flow. The matcher still
   processes repeats and replies for admitted keys. A freed slot is not
   reused after overflow: a new start might be a retry of a dropped request.
+
+#### Reply Statistics
+
+Timed [multi-result transactions](dsl-reference.md#transaction-replies)
+add `program_timing.replies`. Top-level `total` is null and `transitions`
+is empty. The text summary lists observed pairs; JSON includes unused pairs.
+
+- `replies.terminals[]` is sorted by `(request, reply)`, not by reply alone.
+  Each row names its `action`, effective `timeout_ms`, timed match count
+  `observed`, strictly over-threshold subset `late`, and its own `total`
+  distribution. All rows share one sample budget. An empty or truncated
+  row has a null distribution.
+- Top-level `completed` and `late` sum only `complete` rows.
+  `replies.consumed` and `replies.consumed_late` sum only `consume` rows.
+  Both retire the request once. An extra reply without a new request
+  contributes nothing. The counters describe observable envelopes, not
+  authentication results or the number of exported protocol flows.
+- `replies.waits` maps each request name with unresolved waits to its
+  `pending` and `timed_out` counts. These sum to the top-level wait counts.
+  Use the program timeout until a reply identifies a terminal. Ambiguous,
+  coalesced and invalid-clock cases do not populate terminal distributions.
+
+With [linked rounds](dsl-reference.md#following-transactions),
+`replies.follow` names the rule (`request`, `reply`, `next_request`, `field`).
+It contains no marker bytes, identifiers or payloads. This applies to
+the summary, not to raw packet facts in a full export.
+
+- `linked` counts confirmed edges. `outcomes` counts the successor replies,
+  including intermediate replies, and sums to `linked`. Neither count is
+  added to `completed` or `consumed`.
+- `max_rounds` is zero without links. Otherwise it is the longest confirmed
+  chain, including its first round. Challenge, Challenge, Accept produces
+  two links, three rounds and one successor of each reply kind.
+- `ambiguous` counts disputed scoped markers, including conflicting claims,
+  unchanged round IDs or reversed time. It is separate from overlapping
+  single-round keys. `truncated` flags incomplete coverage; a marker-only
+  overflow need not truncate the single-round distributions.
+
+#### Chain Statistics
+
+`program_timing.replies.follow.chains` is produced automatically for a
+timed `follow` rule. An older snapshot without this object has **unknown**
+chain timing. Replay does not manufacture samples from its link counts.
+
+- `wait` measures the gap from the previous matched reply to the next
+  request, one sample per confirmed link. This includes zero-length gaps
+  and confirmed links within open or partial paths. It excludes the next
+  request's own response time. It does not establish why the wait occurred.
+- Each maximal path with at least one confirmed link is counted once.
+  `completed` requires an observed start and a final reply pair different
+  from the rule's source pair. `open` means a known start but the last
+  confirmed round still ends in that source pair. `partial` means the start
+  is missing or disputed, even if the last reply looks final. A standalone
+  round belongs only to the single-round report.
+- `terminals[reply].observed` counts completed chains ending in that reply;
+  the sum is `chains.completed`. A consumed reply can end a chain. A selected
+  intermediate reply cannot. Each terminal has separate `total` (first
+  request to final reply) and `wait_total` (sum of gaps on that chain)
+  distributions in nanoseconds. Calculate each value before ranking, never
+  add percentiles. Neither metric reuses the single-round late threshold.
+- Each link costs one raw value and each completed chain costs two more
+  from the shared 65,536-value budget. Single-round samples have priority.
+  On `follow.truncated`, all three chain distributions are null, not prefix
+  percentiles. Chain counters remain visible but may be partial.
+
+#### Chain Policy
+
+`program_timing.replies.follow.chains.policy` is present only with explicit
+[chain limits](dsl-reference.md#chain-limits). An absent policy is not
+evidence of compliance. Each omitted limit is null.
+
+- `pending` and `timed_out` count unresolved paths with a known start and
+  an identifiable wait. A first matched continuation with a usable marker
+  can already be waiting for request 2, even when `follow.linked` is zero.
+  A frozen event horizon strictly past the chain deadline is required for
+  `timed_out`. Admission lateness is not a clock. Missing or contested
+  predecessor evidence does not justify a timeout.
+- `late` counts completed chains whose final reply crossed the deadline.
+  In a new snapshot that reply replaces the unresolved timeout, not the
+  first observed breach location. It still contributes to terminal timing.
+- `attributions[]` groups by `round` (one-based) and `phase`. Round N
+  `await_request` is the gap before request N. `await_reply` is the time
+  from request N until its response. Events at the deadline count as
+  already observed. Only the first breach is charged. The two column sums
+  match `late` and `timed_out` respectively.
+- `over_limit` counts paths starting more than the configured `max_rounds`,
+  at most once each. It can overlap a deadline breach. Do not confuse that
+  configured bound with `follow.max_rounds`, the longest confirmed path.
+  A missing later marker does not erase an observed excess round.
+
+#### Chain Assertions
+
+`program_timing.replies.follow.chains.assertions` exists only for an explicit
+[assertion set](dsl-reference.md#chain-assertions). Absence means no assertion
+result, not a pass. These are observations, not authentication decisions.
+
+- `passed + failed = chains.completed`. Each complete chain counts once.
+  `verdict` is `fail` if any such chain violates a check. Otherwise it is
+  `unknown` for no complete chains, an unmatched continuation, open or partial
+  paths, ambiguity, coalescing, invalid clocks or truncation. Only complete
+  evidence with no violations yields `pass`.
+- `allowed_terminals` and `expected_paths` are empty when unrestricted.
+  Each path has `rounds`, `terminal` and `matched`; the first `rounds - 1`
+  replies are `follow.reply`. With paths configured, the sum of matches plus
+  `unexpected_path` equals `chains.completed`. A disallowed terminal increments
+  `unexpected_terminal` even when the same chain already failed its path check.
+- `total`, `wait` and `gap` are null or contain `limit_ms` and `exceeded`.
+  They check end-to-end, cumulative waiting and maximum gap respectively.
+  Counts are **chains** above each threshold, not events or percentile tests.
+  Causes can overlap; do not sum them to compute failures. Unfinished chains
+  are not charged a latency violation; use [chain policy](#chain-policy)
+  for deadlines before the final reply.
 
 #### Branch Statistics
 

@@ -170,13 +170,15 @@ pub(super) fn descriptor_sampled_payload_offsets(
     offsets
 }
 
+pub(crate) const MAX_SAMPLE_PREFIX: u16 = 512;
+
 fn parse_sample_payload_offsets(value: &str) -> Vec<u16> {
     // Only a single prefix may expand, bounded by the largest packet-local header.
     if let Some(end) = value.trim().strip_prefix("0..")
         && !end.contains(',')
     {
         return match end.parse::<u16>() {
-            Ok(n @ 1..=512) => (0..n).collect(),
+            Ok(n @ 1..=MAX_SAMPLE_PREFIX) => (0..n).collect(),
             _ => Vec::new(),
         };
     }

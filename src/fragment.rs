@@ -8,6 +8,7 @@ mod diagnostics;
 mod params;
 pub use self::builtin::builtin_registry;
 pub(crate) use self::builtin::builtin_registry_ref;
+pub(crate) use self::diagnostics::MAX_SAMPLE_PREFIX;
 pub use self::diagnostics::{
     BindingDiagnostics, ModelDiagnostics, PayloadOffsetSupportSummary, RuleDiagnostics, RuleTier,
 };
@@ -15,7 +16,7 @@ use self::diagnostics::{
     build_rule_diagnostics, descriptor_sampled_payload_offsets, predicate_payload_offsets,
     validate_model_diagnostics,
 };
-use self::params::fragment_param_type_matches;
+pub(crate) use self::params::fragment_param_type_matches;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FragmentDescriptor {
@@ -246,6 +247,10 @@ impl FragmentRegistry {
 
     pub fn descriptor(&self, id: &str) -> Option<&FragmentDescriptor> {
         self.descriptors.get(id)
+    }
+
+    pub(crate) fn descriptors(&self) -> impl Iterator<Item = &FragmentDescriptor> {
+        self.descriptors.values()
     }
 
     pub fn plan<'a, I>(&self, fragment_ids: I) -> Result<AttachPlan, RegistryError>

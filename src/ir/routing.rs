@@ -40,22 +40,22 @@ impl RoutingPacketKind {
         }
     }
 
+    pub(crate) const ALL: &'static [Self] = &[
+        Self::BgpSendOpen,
+        Self::BgpReceiveOpen,
+        Self::BgpSendKeepalive,
+        Self::BgpReceiveKeepalive,
+        Self::OspfSendHello,
+        Self::OspfReceiveHello,
+        Self::OspfSendDbdesc,
+        Self::OspfReceiveDbdesc,
+        Self::RipRequest,
+        Self::RipResponse,
+        Self::RipUnreachable,
+    ];
+
     pub fn from_label(label: &str) -> Option<Self> {
-        [
-            Self::BgpSendOpen,
-            Self::BgpReceiveOpen,
-            Self::BgpSendKeepalive,
-            Self::BgpReceiveKeepalive,
-            Self::OspfSendHello,
-            Self::OspfReceiveHello,
-            Self::OspfSendDbdesc,
-            Self::OspfReceiveDbdesc,
-            Self::RipRequest,
-            Self::RipResponse,
-            Self::RipUnreachable,
-        ]
-        .into_iter()
-        .find(|kind| kind.label() == label)
+        Self::ALL.iter().copied().find(|kind| kind.label() == label)
     }
 
     pub(super) fn scope(self) -> ObservationScope {

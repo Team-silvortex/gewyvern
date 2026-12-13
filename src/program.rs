@@ -1,8 +1,9 @@
 mod completion;
 mod fields;
 mod transaction;
-pub(crate) use completion::{CompletionPlan, UdpPlan};
+pub(crate) use completion::{CompletionPlan, IMAP_SEQUENCES, UdpPlan};
 pub(crate) use fields::FieldProjection;
+pub(crate) use transaction::UdpTransactionSpec;
 
 use crate::flow::{FlowSnapshot, ProgramFlow, ProgramFlowId, ProgramOperation, ProgramStage};
 use crate::ir::{

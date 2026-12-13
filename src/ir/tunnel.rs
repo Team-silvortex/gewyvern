@@ -59,26 +59,26 @@ impl TunnelPacketKind {
         }
     }
 
+    pub(crate) const ALL: &'static [Self] = &[
+        Self::GreEncap,
+        Self::GreKeepalive,
+        Self::Vxlan,
+        Self::GeneveEncap,
+        Self::GeneveOptions,
+        Self::GtpuEcho,
+        Self::L2tpControl,
+        Self::L2tpSession,
+        Self::PptpControl,
+        Self::PptpData,
+        Self::IpsecEsp,
+        Self::IpsecAh,
+        Self::WireguardHandshake,
+        Self::WireguardCookie,
+        Self::WireguardTransport,
+    ];
+
     pub fn from_label(label: &str) -> Option<Self> {
-        [
-            Self::GreEncap,
-            Self::GreKeepalive,
-            Self::Vxlan,
-            Self::GeneveEncap,
-            Self::GeneveOptions,
-            Self::GtpuEcho,
-            Self::L2tpControl,
-            Self::L2tpSession,
-            Self::PptpControl,
-            Self::PptpData,
-            Self::IpsecEsp,
-            Self::IpsecAh,
-            Self::WireguardHandshake,
-            Self::WireguardCookie,
-            Self::WireguardTransport,
-        ]
-        .into_iter()
-        .find(|kind| kind.label() == label)
+        Self::ALL.iter().copied().find(|kind| kind.label() == label)
     }
 
     pub(super) fn scope(self, dir: PacketDir) -> ObservationScope {

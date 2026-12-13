@@ -87,6 +87,15 @@ pub(super) fn build_binding_from_canonical_assignments(
         program_model.timeout_ms = Some(ms);
     }
     if let Some((policy, line)) = completion {
+        if let gewylang_contract::Completion::Transaction(plan) = &policy
+            && let Some(ms) = plan.follow().and_then(|f| f.required_window_ms())
+            && !window_profile.accepts_timeout(ms)
+        {
+            return Err(DslError::InvalidValue(
+                "follow timeout_ms or assertion budget exceeds the observation window".into(),
+            )
+            .at_line(line));
+        }
         program_model.completion = Some(policy);
         program_model
             .resolve_completion()

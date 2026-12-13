@@ -22,6 +22,8 @@ macro_rules! tcp_messages {
         }
 
         impl TcpMessageKind {
+            pub(crate) const ALL: &'static [Self] = &[$(Self::$kind,)+];
+
             pub fn label(self) -> &'static str {
                 match self { $(Self::$kind => $label,)+ }
             }

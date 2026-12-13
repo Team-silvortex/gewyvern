@@ -1,0 +1,14 @@
+{
+  "operation": "coap_get",
+  "fragments": ["udp_packet_meta_fragment"],
+  "parameters": {"udp_packet_meta_fragment.sample_payload_offsets": "0..128"},
+  "observations": [
+    {"pred": "udp_message_observed:local_to_remote:coap_get", "stage": "datagram_observed", "mod": "client", "phase": "send"},
+    {"pred": "udp_message_observed:remote_to_local:coap_get", "stage": "datagram_observed", "mod": "client", "phase": "receive"}
+  ],
+  "steps": [
+    {"step": "transaction", "args": ["coalesce"], "options": {"overflow": "drain_known"}},
+    {"step": "key", "args": ["local_port", "coap_message_id", "coap_token"]},
+    {"step": "timing", "options": {"timeout_ms": 30}}
+  ]
+}

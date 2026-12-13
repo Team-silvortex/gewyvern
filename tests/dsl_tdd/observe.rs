@@ -310,6 +310,204 @@ fn timing_requires_a_single_valid_in_window_threshold_and_completion() {
 }
 
 #[test]
+fn transaction_replies_are_typed_canonical_and_checked_against_the_operation() {
+    let src = include_str!("../../protocols/radius/access/main.gewy");
+    let accept = "reply :access_request, :access_accept, :complete";
+    let reject = "reply :access_request, :access_reject, :consume";
+    let typed = format!(
+        "fn route(request: atom, response: atom, result: atom) =\n  |> reply $request, $response, $result\n\n{}",
+        src.replace(
+            &format!("{accept}\n  |> {reject}"),
+            &format!("{reject}\n  |> use :route, :access_request, :access_accept, :complete")
+        )
+    );
+    let original = compile_str(src).unwrap();
+    assert_eq!(original, compile_str(&typed).unwrap());
+    assert_eq!(
+        original
+            .template
+            .program_model
+            .unwrap()
+            .completion
+            .unwrap()
+            .to_string(),
+        "transaction:ambiguous:+local_port,radius_identifier:>access_request,access_accept,complete:>access_request,access_challenge,consume:>access_request,access_reject,consume:~access_request,access_challenge,access_request,radius_state,timeout_ms=3000,max_rounds=4"
+    );
+    let other = include_str!("../../protocols/coap/get/main.gewy");
+    for invalid in [
+        typed.replace("result: atom", "result: phase"),
+        src.replace(accept, "reply :access_request, :access_accept"),
+        src.replace(":complete", ":guess"),
+        src.replace(reject, "reply :access_request, :access_reject, :complete"),
+        src.replace(reject, "reply :as_request, :error, :consume"),
+        src.replace(reject, "reply :access_request, :access_accept, :consume"),
+        src.replace(&format!("  |> {reject}\n"), ""),
+        src.replace(accept, &format!("{accept}\n  |> {accept}")),
+        src.replace("transaction :ambiguous", accept),
+        other.replace("timing timeout_ms: 1000", accept),
+    ] {
+        let err = compile_str(&invalid).unwrap_err();
+        assert!(err.line().is_some(), "{err:?}");
+    }
+}
+
+#[test]
+fn transaction_follow_requires_typed_declared_pairs_and_a_host_marker() {
+    let raw = include_str!("../../protocols/radius/access/main.gewy")
+        .replace(", timeout_ms: 3000, max_rounds: 4", "");
+    let src = raw.as_str();
+    let rule = "follow :access_request, :access_challenge, :access_request, :radius_state";
+    let typed = format!(
+        "fn next(field: atom) =\n  |> follow :access_request, :access_challenge, :access_request, $field\n\n{}",
+        src.replace(rule, "use :next, :radius_state")
+    );
+    assert_eq!(compile_str(src).unwrap(), compile_str(&typed).unwrap());
+    for invalid in [
+        typed.replace("field: atom", "field: u64"),
+        src.replace("  |> timing timeout_ms: 1000\n", ""),
+        src.replace(rule, &format!("{rule}\n  |> {rule}")),
+        src.replace(
+            rule,
+            "follow :access_request, :access_challenge, :different, :radius_state",
+        ),
+        src.replace(
+            rule,
+            "follow :access_request, :access_accept, :access_request, :radius_state",
+        ),
+        src.replace(
+            rule,
+            "follow :access_request, :access_challenge, :access_request",
+        ),
+        src.replace(":radius_state", ":radius_identifier"),
+        include_str!("../../protocols/kerberos/as/main.gewy").replace(
+            "  |> reason_model",
+            "  |> follow :as_request, :as_reply, :tgs_request, :radius_state\n  |> reason_model",
+        ),
+    ] {
+        let err = compile_str(&invalid).unwrap_err();
+        assert!(err.line().is_some(), "{err:?}");
+    }
+}
+
+#[test]
+fn transaction_follow_limits_are_independent_typed_and_canonical() {
+    let src = include_str!("../../protocols/radius/access/main.gewy");
+    let rule = "follow :access_request, :access_challenge, :access_request, :radius_state";
+    let limits = ", timeout_ms: 3000, max_rounds: 4";
+    let typed = format!(
+        "fn chain(ms: u64, n: u64) =\n  |> {rule}, max_rounds: $n, timeout_ms: $ms\n\n{}",
+        src.replace(&format!("{rule}{limits}"), "use :chain, 3000, 4")
+    );
+    assert_eq!(compile_str(src).unwrap(), compile_str(&typed).unwrap());
+    assert!(compile_str(&typed.replace("n: u64", "n: atom")).is_err());
+    for ok in [
+        "",
+        ", timeout_ms: 5000",
+        ", max_rounds: 64",
+        ", max_rounds: 2, timeout_ms: 1",
+    ] {
+        compile_str(&src.replace(limits, ok)).unwrap();
+    }
+    for bad in [
+        ", max_rounds: 1",
+        ", max_rounds: 65",
+        ", timeout_ms: 0",
+        ", timeout_ms: 5001",
+        ", timeout_ms: 4, timeout_ms: 5",
+        ", max_rounds: 3, max_rounds: 4",
+        ", rounds: 3",
+        ", 5",
+        ", max_rounds: :three",
+    ] {
+        let err = compile_str(&src.replace(limits, bad)).unwrap_err();
+        assert!(err.line().is_some(), "{bad}: {err:?}");
+    }
+}
+
+#[test]
+fn transaction_chain_assertions_are_typed_canonical_and_reachable() {
+    let src = include_str!("../../docs/examples/radius-chain-assertions.gewy");
+    let terminal = "assert :terminal, :access_accept, :access_reject";
+    let path = "assert :path, :access_challenge, :access_reject";
+    let latency = "assert :latency, total_ms: 90, wait_ms: 20, gap_ms: 10";
+    let typed = format!(
+        "fn check(name: atom, limit: u64) =\n  |> assert :terminal, :access_reject, $name\n  |> assert :latency, gap_ms: 10, total_ms: $limit, wait_ms: 20\n\n{}",
+        src.replace(terminal, "use :check, :access_accept, 90")
+            .replace(&format!("|> {latency}\n"), "")
+    );
+    let expected = compile_str(src).unwrap();
+    assert_eq!(expected, compile_str(&typed).unwrap());
+    assert!(compile_str(&typed.replace("limit: u64", "limit: atom")).is_err());
+    assert!(compile_str(&typed.replace("name: atom", "name: u64")).is_err());
+    for valid in ["gap_ms: 5000", "wait_ms: 5000", "total_ms: 5000"] {
+        compile_str(&src.replace(latency, &format!("assert :latency, {valid}"))).unwrap();
+    }
+    for bad in [
+        src.replace("|> follow", "|> assert :latency, total_ms: 1\n|> follow"),
+        src.replace(terminal, "assert :terminal, :access_challenge"),
+        src.replace(terminal, "assert :terminal, :access_accept, :access_accept"),
+        src.replace(terminal, "assert :terminal, :access_accept"),
+        src.replace(terminal, "assert :terminal, :unknown"),
+        src.replace(
+            terminal,
+            &format!("{path}\n|> assert :terminal, :access_accept"),
+        ),
+        src.replace(path, "assert :path, :access_accept"),
+        src.replace(path, "assert :path, :access_accept, :access_reject"),
+        src.replace(path, "assert :path, :access_challenge, :access_challenge"),
+        src.replace(path, &format!("{path}\n|> {path}")),
+        src.replace(latency, "assert :latency, wait_ms: 5001"),
+        src.replace(latency, "assert :latency, total_ms: 0"),
+        src.replace(latency, "assert :latency, gap_ms: 1, gap_ms: 2"),
+        src.replace(latency, "assert :latency, timeout_ms: 20"),
+        src.replace(latency, "assert :latency"),
+        src.replace(latency, &format!("{latency}\n|> {latency}")),
+        src.replace(latency, "assert :unknown, :access_accept"),
+    ] {
+        let e = compile_str(&bad).unwrap_err();
+        assert!(e.line().is_some(), "{bad}: {e:?}");
+    }
+}
+
+#[test]
+fn reply_thresholds_are_typed_and_cannot_extend_the_transaction_deadline() {
+    let src = include_str!("../../protocols/radius/access/main.gewy");
+    let accept = "reply :access_request, :access_accept, :complete";
+    let timed = src.replace(accept, &format!("{accept}, timeout_ms: 50"));
+    let typed = format!(
+        "fn choose(limit: u64) =\n  |> {accept}, timeout_ms: $limit\n\n{}",
+        src.replace(accept, "use :choose, 50")
+    );
+    let original = compile_str(&timed).unwrap();
+    assert_eq!(original, compile_str(&typed).unwrap());
+    let after = timed.replace("  |> timing timeout_ms: 1000\n", "").replace(
+        "  |> reason_model",
+        "  |> timing timeout_ms: 1000\n  |> reason_model",
+    );
+    assert_eq!(original, compile_str(&after).unwrap());
+    let model = original.template.program_model.unwrap();
+    assert_eq!(model.timeout_ms, Some(1000));
+    assert!(
+        model
+            .completion
+            .unwrap()
+            .to_string()
+            .contains(":>access_request,access_accept,complete,50:")
+    );
+    for invalid in [
+        typed.replace("limit: u64", "limit: atom"),
+        timed.replace("timeout_ms: 50", "timeout_ms: 0"),
+        timed.replace("timeout_ms: 50", "timeout_ms: 1001"),
+        timed.replace("timeout_ms: 50", "timeout_ms: 40, timeout_ms: 50"),
+        timed.replace("timeout_ms: 50", "unknown: 50"),
+        timed.replace("  |> timing timeout_ms: 1000\n", ""),
+    ] {
+        let err = compile_str(&invalid).unwrap_err();
+        assert!(err.line().is_some(), "{err:?}");
+    }
+}
+
+#[test]
 fn transaction_keys_are_canonical_typed_and_require_the_host_minimum() {
     let src = include_str!("../../protocols/coap/get/main.gewy");
     let key = "key :local_port, :coap_message_id, :coap_token";

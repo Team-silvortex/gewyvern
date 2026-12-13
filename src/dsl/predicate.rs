@@ -4,6 +4,7 @@ use crate::reason::{ReasonKeyEvent, ReasonNarrative};
 use super::{DslError, parse_bool, split_top_level_with_columns};
 
 mod qualifier;
+pub(crate) use qualifier::NAMED_PORTS;
 
 use self::qualifier::{
     QualifierPartsCursor, parse_named_port, parse_payload_byte_match,
@@ -122,17 +123,11 @@ pub(crate) fn parse_flow_predicate(value: &str) -> Result<FlowPredicate, DslErro
             ));
         };
         let remote_port = parse_named_port(port, "rtsp_response_observed")?;
-        let kind = match kind {
-            "options_ok" => crate::ir::RtspResponseKind::Options,
-            "describe_ok" => crate::ir::RtspResponseKind::Describe,
-            "setup_ok" => crate::ir::RtspResponseKind::Setup,
-            "play_ok" => crate::ir::RtspResponseKind::Play,
-            _ => {
-                return Err(DslError::InvalidValue(
-                    "unknown RTSP response candidate kind".into(),
-                ));
-            }
-        };
+        let kind = crate::ir::RtspResponseKind::ALL
+            .iter()
+            .copied()
+            .find(|k| k.label() == kind)
+            .ok_or_else(|| DslError::InvalidValue("unknown RTSP response candidate kind".into()))?;
         return Ok(FlowPredicate::RtspResponseObserved { remote_port, kind });
     }
     if let Some(inner) = value
@@ -669,21 +664,42 @@ pub(crate) fn parse_reason_narrative(value: &str) -> ReasonNarrative {
     parse_narrative_template(value)
 }
 
+pub(crate) const BUILTIN_NARRATIVES: &[(&str, NarrativeTemplate)] = &[
+    ("none", NarrativeTemplate::None),
+    ("process_bound", NarrativeTemplate::ProcessBound),
+    ("packet_observed", NarrativeTemplate::PacketObserved),
+    (
+        "transport_payload_sent",
+        NarrativeTemplate::TransportPayloadSent,
+    ),
+    (
+        "transport_payload_received",
+        NarrativeTemplate::TransportPayloadReceived,
+    ),
+    (
+        "tcp_state_transition",
+        NarrativeTemplate::TcpStateTransition,
+    ),
+    ("route_changed", NarrativeTemplate::RouteChanged),
+    (
+        "udp_datagram_observed",
+        NarrativeTemplate::UdpDatagramObserved,
+    ),
+    ("udp_datagram_sent", NarrativeTemplate::UdpDatagramSent),
+    (
+        "udp_datagram_received",
+        NarrativeTemplate::UdpDatagramReceived,
+    ),
+];
+
 pub(crate) fn parse_narrative_template(value: &str) -> NarrativeTemplate {
-    match value {
-        "none" => NarrativeTemplate::None,
-        "process_bound" => NarrativeTemplate::ProcessBound,
-        "packet_observed" => NarrativeTemplate::PacketObserved,
-        "transport_payload_sent" => NarrativeTemplate::TransportPayloadSent,
-        "transport_payload_received" => NarrativeTemplate::TransportPayloadReceived,
-        "tcp_state_transition" => NarrativeTemplate::TcpStateTransition,
-        "route_changed" => NarrativeTemplate::RouteChanged,
-        "udp_datagram_observed" => NarrativeTemplate::UdpDatagramObserved,
-        "udp_datagram_sent" => NarrativeTemplate::UdpDatagramSent,
-        "udp_datagram_received" => NarrativeTemplate::UdpDatagramReceived,
-        other if other.starts_with("static:") => NarrativeTemplate::Static(other[7..].to_string()),
-        other => NarrativeTemplate::Static(other.to_string()),
-    }
+    BUILTIN_NARRATIVES
+        .iter()
+        .find(|(name, _)| *name == value)
+        .map(|(_, template)| template.clone())
+        .unwrap_or_else(|| {
+            NarrativeTemplate::Static(value.strip_prefix("static:").unwrap_or(value).to_owned())
+        })
 }
 
 #[cfg(test)]

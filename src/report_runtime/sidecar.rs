@@ -434,9 +434,99 @@ pub(super) fn summary_line_with_analysis(
     line
 }
 
-fn append_timing(line: &mut String, timing: &gewylang_ir::TimingReport) {
+fn append_percentiles(line: &mut String, prefix: &str, total: &gewylang_ir::Distribution) {
     use std::fmt::Write;
     use std::time::Duration;
+
+    let _ = write!(
+        line,
+        " {prefix}p50={:?} {prefix}p95={:?} {prefix}p99={:?}",
+        Duration::from_nanos(total.p50_ns),
+        Duration::from_nanos(total.p95_ns),
+        Duration::from_nanos(total.p99_ns),
+    );
+}
+
+fn append_chains(line: &mut String, chains: &gewylang_ir::ChainTiming) {
+    use std::fmt::Write;
+    let _ = write!(
+        line,
+        " chains(completed={} open={} partial={}",
+        chains.completed, chains.open, chains.partial
+    );
+    if let Some(wait) = &chains.wait {
+        append_percentiles(line, "gap_", wait);
+    }
+    for (name, row) in &chains.terminals {
+        let _ = write!(line, " {name}(observed={}", row.observed);
+        if let Some(total) = &row.total {
+            append_percentiles(line, "end_to_end_", total);
+        }
+        if let Some(wait) = &row.wait_total {
+            append_percentiles(line, "wait_total_", wait);
+        }
+        line.push(')');
+    }
+    if let Some(policy) = &chains.policy {
+        let _ = write!(
+            line,
+            " policy(pending={} timed_out={} late={} over_limit={}",
+            policy.pending, policy.timed_out, policy.late, policy.over_limit
+        );
+        if let Some(ms) = policy.timeout_ms {
+            let _ = write!(line, " timeout_ms={ms}");
+        }
+        if let Some(max) = policy.max_rounds {
+            let _ = write!(line, " max_rounds={max}");
+        }
+        for row in &policy.attributions {
+            let _ = write!(
+                line,
+                " round={}:{}(late={} timed_out={})",
+                row.round,
+                row.phase.label(),
+                row.late,
+                row.timed_out
+            );
+        }
+        line.push(')');
+    }
+    if let Some(a) = &chains.assertions {
+        let _ = write!(
+            line,
+            " assertions(verdict={} passed={} failed={} unexpected_terminal={} unexpected_path={}",
+            a.verdict.label(),
+            a.passed,
+            a.failed,
+            a.unexpected_terminal,
+            a.unexpected_path
+        );
+        if !a.allowed_terminals.is_empty() {
+            let _ = write!(line, " allowed={}", a.allowed_terminals.join(","));
+        }
+        for path in &a.expected_paths {
+            let _ = write!(
+                line,
+                " path={}:{}(matched={})",
+                path.rounds, path.terminal, path.matched
+            );
+        }
+        for (name, budget) in [("total", &a.total), ("wait", &a.wait), ("gap", &a.gap)] {
+            if let Some(b) = budget {
+                let _ = write!(
+                    line,
+                    " {name}_ms={} {name}_exceeded={}",
+                    b.limit_ms, b.exceeded
+                );
+            }
+        }
+        line.push(')');
+    }
+    line.push(')');
+}
+
+fn append_timing(line: &mut String, timing: &gewylang_ir::TimingReport) {
+    use std::fmt::Write;
 
     let _ = write!(
         line,
@@ -455,15 +545,53 @@ fn append_timing(line: &mut String, timing: &gewylang_ir::TimingReport) {
     if timing.truncated {
         line.push_str(" truncated=true");
     } else if let Some(total) = &timing.total {
+        append_percentiles(line, "", total);
+    } else if timing.branches.is_some() || timing.replies.is_some() {
+        line.push_str(" percentiles=per_terminal");
+    }
+    if let Some(replies) = &timing.replies {
+        if let Some(follow) = &replies.follow {
+            let _ = write!(
+                line,
+                " follow={}->{}(linked={} max_rounds={} ambiguous={} truncated={}",
+                follow.reply,
+                follow.next_request,
+                follow.linked,
+                follow.max_rounds,
+                follow.ambiguous,
+                follow.truncated || timing.truncated
+            );
+            for (outcome, count) in &follow.outcomes {
+                let _ = write!(line, " {outcome}={count}");
+            }
+            if let Some(chains) = &follow.chains {
+                append_chains(line, chains);
+            }
+            line.push(')');
+        }
         let _ = write!(
             line,
-            " p50={:?} p95={:?} p99={:?}",
-            Duration::from_nanos(total.p50_ns),
-            Duration::from_nanos(total.p95_ns),
-            Duration::from_nanos(total.p99_ns),
+            " consumed={} consumed_late={}",
+            replies.consumed, replies.consumed_late
         );
-    } else if timing.branches.is_some() {
-        line.push_str(" percentiles=per_terminal");
+        for row in replies.terminals.iter().filter(|row| row.observed != 0) {
+            let _ = write!(
+                line,
+                " {}->{}({} observed={} late={} timeout_ms={}",
+                row.request, row.reply, row.action, row.observed, row.late, row.timeout_ms
+            );
+            if let Some(total) = &row.total {
+                append_percentiles(line, "", total);
+            }
+            line.push(')');
+        }
+        for (request, wait) in &replies.waits {
+            let _ = write!(
+                line,
+                " {request}(pending={} timed_out={})",
+                wait.pending, wait.timed_out
+            );
+        }
     }
     line.push(']');
 }

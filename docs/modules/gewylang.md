@@ -10,8 +10,9 @@ New to the language? [Read a real program and compare its predicates](../../GEWY
 2. [Canonical style](../gewylang-style.md)
 3. [Language and model guide](../gewylang-llm-guide.md)
 
-For a minimal LLM context, provide only the canonical style, model guide, and
-the nearest real `.gewy` example.
+For an AI agent, start with [one page](../gewylang-agent.md) and the target
+`main.gewy`. Use the [task index](../gewylang-llm-guide.md#task-index) for
+individual rules, not as required prompt context.
 
 ## Authoring
 
@@ -24,6 +25,8 @@ the nearest real `.gewy` example.
 
 ## Compiler
 
+- [Query this build's capabilities without a source file](../gewyc-json.md#catalog-surface)
+- [Check a proposed combination and repair missing dependencies](../gewyc-json.md#preflight-surface)
 - [Language and IR contract](../gewylang-contract.md)
 - [`gewylang-syntax` frontend](../../crates/gewylang-syntax)
 - [`gewylang-compiler` semantic-host and materializer boundaries](../../crates/gewylang-compiler)

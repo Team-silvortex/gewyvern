@@ -98,6 +98,23 @@ string_escape       = "\\", ( '"' | "\\" | "n" | "r" | "t" ) ;
   field names (atom parameters; 1..128 ASCII letters, digits, _, . or -).
   Order is insignificant. The host checks the operation's required fields
   and which additional fields are available in both directions.
+- After `transaction`, zero or 1..16 `reply` steps take three positional
+  atoms: request name, response name and action (complete or consume).
+  An optional trailing keyword timeout_ms: takes a positive u64 no larger
+  than the program's timing threshold and requires that timing step.
+  Names follow the key field spelling rules. Pairs are unique; source order
+  is insignificant. An explicit table must cover all host-compatible pairs.
+- A timed transaction may end its explicit reply table with one `follow`
+  step. Its four positional atoms name a declared request/reply pair, a
+  declared successor request and an available opaque marker field.
+  Optional trailing u64 keywords in either order, each at most once:
+  timeout_ms: (positive, within the window) and max_rounds: (2..64).
+- After follow, assert takes one positional kind atom. terminal takes
+  1..16 distinct allowed final reply atoms; path takes 2..65 ordered
+  reply atoms matching the continuation rule and ending in an allowed
+  final reply; latency takes one or more distinct u64 keywords total_ms:,
+  wait_ms:, gap_ms: (positive, within the window). At most one terminal,
+  one latency and 16 distinct path alternatives in any declaration order.
 - `branch` takes one flow or socket scope. Each following `when` takes a
   terminal name and one or more ordered phases; `optional` takes a single
   non-terminal phase name. All arguments are positional. After expansion

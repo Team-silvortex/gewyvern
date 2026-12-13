@@ -4,7 +4,7 @@ use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 use gewylang_contract::{OverflowPolicy, RetryPolicy, TransactionPolicy};
 
-pub(crate) const MAX_KEYS: usize = 64;
+pub const MAX_KEYS: usize = 64;
 
 /// Stages outside the requested subsequence do not advance it.
 pub fn ordered_phases<'a>(
@@ -139,10 +139,10 @@ pub struct Transactions<K, T, R> {
     admission_closed: bool,
 }
 
-struct Request<T, R> {
-    sent: T,
-    value: R,
-    repeated: bool,
+pub(crate) struct Request<T, R> {
+    pub(crate) sent: T,
+    pub(crate) value: R,
+    pub(crate) repeated: bool,
     reversed: bool,
 }
 
@@ -200,7 +200,7 @@ impl<K: Ord, T: Ord, R> Transactions<K, T, R> {
             .map(|request| request.value)
     }
 
-    fn take_reply(
+    pub(crate) fn take_reply(
         &mut self,
         key: &K,
         at: T,
@@ -232,6 +232,14 @@ impl<K: Ord, T: EventTime, R> Transactions<K, T, R> {
     }
 
     pub fn finish_timing(self, timing: &mut TimingCollector<T>) {
+        self.finish_with(timing, |timer, sent, _| timer.unanswered(sent));
+    }
+
+    pub(crate) fn finish_with(
+        self,
+        timing: &mut TimingCollector<T>,
+        mut unanswered: impl FnMut(&mut TimingCollector<T>, T, R),
+    ) {
         if self.is_draining() {
             timing.truncate();
         }
@@ -240,7 +248,7 @@ impl<K: Ord, T: EventTime, R> Transactions<K, T, R> {
                 None => timing.ambiguous(),
                 Some(request) if request.repeated => timing.coalesced(),
                 Some(request) if request.reversed => timing.invalid_clock(),
-                Some(request) => timing.unanswered(request.sent),
+                Some(request) => unanswered(timing, request.sent, request.value),
             }
         }
     }

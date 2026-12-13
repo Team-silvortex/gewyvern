@@ -414,6 +414,9 @@ mod tests {
                 let keyed = format!("{prefix}:+channel,id");
                 check_completion_change(Some(&prefix), &keyed);
                 check_completion_change(Some(&keyed), &format!("{prefix}:+channel,id,port"));
+                let routed = format!("{keyed}:>ask,ok,complete:>ask,other,consume");
+                check_completion_change(Some(&keyed), &routed);
+                check_completion_change(Some(&routed), &routed.replace(",complete", ",consume"));
             }
         }
     }
@@ -435,6 +438,12 @@ mod tests {
             "transaction:coalesce:+a,b:drain_known",
             "transaction:coalesce:stop:+id",
             "transaction:ambiguous:drain_known:+id:+channel",
+            "transaction:ambiguous:>ask,ok",
+            "transaction:ambiguous:>ask,ok,unknown",
+            "transaction:ambiguous:>ask,,consume",
+            "transaction:ambiguous:>ask,ok,consume:>ask,ok,complete",
+            "transaction:ambiguous:>b,ok,consume:>a,ok,complete",
+            "transaction:ambiguous:>a,ok,complete:+key",
         ] {
             binding.program_model.as_mut().unwrap().completion = Some(invalid.into());
             analysis.program_model.as_mut().unwrap().completion = Some(invalid.into());
@@ -583,6 +592,198 @@ mod tests {
             changed.program_model.as_mut().unwrap().completion =
                 Some(format!("branch:flow:{label}:finished=query,response"));
             assert!(encode_analysis_ir_json(&changed).is_err(), "{label}");
+        }
+    }
+
+    #[test]
+    fn follow_limits_are_canonical_execution_metadata_and_fit_the_binding_window() {
+        let base = "transaction:ambiguous:>ask,more,consume:>ask,ok,complete:~ask,more,ask,tag";
+        let mut binding = binding_report();
+        let mut analysis = analysis_report();
+        binding.program_model.as_mut().unwrap().timeout_ms = Some(100);
+        analysis.program_model.as_mut().unwrap().timeout_ms = Some(100);
+        for suffix in [
+            "",
+            ",timeout_ms=5000",
+            ",max_rounds=64",
+            ",timeout_ms=5000,max_rounds=2",
+        ] {
+            let label = format!("{base}{suffix}");
+            binding.program_model.as_mut().unwrap().completion = Some(label.clone());
+            analysis.program_model.as_mut().unwrap().completion = Some(label);
+            assert_eq!(
+                decode_binding_ir_json(&encode_binding_ir_json(&binding).unwrap()).unwrap(),
+                binding
+            );
+            assert_eq!(
+                decode_analysis_ir_json(&encode_analysis_ir_json(&analysis).unwrap()).unwrap(),
+                analysis
+            );
+        }
+        for suffix in [
+            ",timeout_ms=4999,max_rounds=2",
+            ",timeout_ms=5000,max_rounds=3",
+        ] {
+            let mut other = analysis.clone();
+            other.program_model.as_mut().unwrap().completion = Some(format!("{base}{suffix}"));
+            assert_ne!(analysis.fingerprint(), other.fingerprint());
+            assert_eq!(
+                crate::diff_analysis_ir(&analysis, &other).unwrap().changes[0].impact,
+                crate::IrChangeImpact::Execution
+            );
+        }
+        binding.program_model.as_mut().unwrap().completion =
+            Some(format!("{base},timeout_ms=5001"));
+        assert!(encode_binding_ir_json(&binding).is_err());
+        for suffix in [
+            ",timeout_ms=0",
+            ",timeout_ms=01",
+            ",timeout_ms=+5",
+            ",max_rounds=1",
+            ",max_rounds=65",
+            ",max_rounds=2,timeout_ms=500",
+            ",max_rounds=2,max_rounds=3",
+            ",timeout_ms=20,unknown=3",
+        ] {
+            analysis.program_model.as_mut().unwrap().completion = Some(format!("{base}{suffix}"));
+            assert!(encode_analysis_ir_json(&analysis).is_err(), "{suffix}");
+        }
+    }
+
+    #[test]
+    fn chain_assertions_roundtrip_only_in_canonical_order_and_change_execution() {
+        let base = "transaction:ambiguous:>ask,more,consume:>ask,ok,complete:~ask,more,ask,tag";
+        let mut binding = binding_report();
+        let mut analysis = analysis_report();
+        binding.program_model.as_mut().unwrap().timeout_ms = Some(100);
+        analysis.program_model.as_mut().unwrap().timeout_ms = Some(100);
+        analysis.program_model.as_mut().unwrap().completion = Some(base.into());
+        for suffix in [
+            ":!terminal,ok",
+            ":!path,2,ok:!path,65,ok",
+            ":!latency,gap_ms=1",
+            ":!terminal,ok:!path,3,ok:!latency,total_ms=5000,wait_ms=10,gap_ms=5",
+        ] {
+            let mut other = analysis.clone();
+            let label = format!("{base}{suffix}");
+            other.program_model.as_mut().unwrap().completion = Some(label.clone());
+            binding.program_model.as_mut().unwrap().completion = Some(label);
+            assert_eq!(
+                decode_binding_ir_json(&encode_binding_ir_json(&binding).unwrap()).unwrap(),
+                binding
+            );
+            assert_eq!(
+                decode_analysis_ir_json(&encode_analysis_ir_json(&other).unwrap()).unwrap(),
+                other
+            );
+            assert_ne!(analysis.fingerprint(), other.fingerprint());
+            assert_eq!(
+                crate::diff_analysis_ir(&analysis, &other).unwrap().changes[0].impact,
+                crate::IrChangeImpact::Execution
+            );
+        }
+        binding.program_model.as_mut().unwrap().completion =
+            Some(format!("{base}:!latency,gap_ms=5001"));
+        assert!(encode_binding_ir_json(&binding).is_err());
+        for suffix in [
+            ":!path,2,ok:!terminal,ok",
+            ":!terminal,more",
+            ":!terminal,ok,ok",
+            ":!path,3,ok:!path,2,ok",
+            ":!path,2,ok:!path,2,ok",
+            ":!path,1,ok",
+            ":!path,66,ok",
+            ":!path,02,ok",
+            ":!path,2,other",
+            ":!path,2,ok,extra",
+            ":!latency",
+            ":!latency,total_ms=01",
+            ":!latency,gap_ms=1,total_ms=2",
+            ":!latency,wait_ms=0",
+            ":!latency,wait_ms=1,wait_ms=2",
+            ":!latency,x=1",
+        ] {
+            analysis.program_model.as_mut().unwrap().completion = Some(format!("{base}{suffix}"));
+            assert!(encode_analysis_ir_json(&analysis).is_err(), "{suffix}");
+        }
+    }
+
+    #[test]
+    fn follow_rule_is_canonical_and_part_of_execution_identity() {
+        let base = "transaction:ambiguous:>ask,more,consume:>ask,ok,complete";
+        let mut analysis = analysis_report();
+        let model = analysis.program_model.as_mut().unwrap();
+        model.completion = Some(base.into());
+        model.timeout_ms = Some(50);
+        let mut linked = analysis.clone();
+        let label = format!("{base}:~ask,more,ask,marker");
+        linked.program_model.as_mut().unwrap().completion = Some(label.clone());
+        assert_eq!(
+            decode_analysis_ir_json(&encode_analysis_ir_json(&linked).unwrap()).unwrap(),
+            linked
+        );
+        assert_ne!(analysis.fingerprint(), linked.fingerprint());
+        let diff = crate::diff_analysis_ir(&analysis, &linked).unwrap();
+        assert_eq!(diff.changes[0].impact, crate::IrChangeImpact::Execution);
+        for suffix in [
+            "~ask,more,ask,",
+            "~ask,more,unknown,key",
+            "~ask,other,ask,key",
+            "~ask,more,ask,key,extra",
+            "~ask,more,ask,key:~ask,more,ask,key",
+            "~ask,more,ask,key:>ask,z,consume",
+        ] {
+            linked.program_model.as_mut().unwrap().completion = Some(format!("{base}:{suffix}"));
+            assert!(encode_analysis_ir_json(&linked).is_err(), "{suffix}");
+        }
+        let mut binding = binding_report();
+        let model = binding.program_model.as_mut().unwrap();
+        model.completion = Some(label);
+        assert!(encode_binding_ir_json(&binding).is_err());
+        binding.program_model.as_mut().unwrap().timeout_ms = Some(50);
+        assert_eq!(
+            decode_binding_ir_json(&encode_binding_ir_json(&binding).unwrap()).unwrap(),
+            binding
+        );
+    }
+
+    #[test]
+    fn reply_thresholds_are_checked_and_change_execution_on_both_wires() {
+        let mut binding = binding_report();
+        let mut analysis = analysis_report();
+        let label = "transaction:ambiguous:>ask,ok,complete,50";
+        binding.program_model.as_mut().unwrap().completion = Some(label.into());
+        analysis.program_model.as_mut().unwrap().completion = Some(label.into());
+        for timeout in [None, Some(49)] {
+            binding.program_model.as_mut().unwrap().timeout_ms = timeout;
+            analysis.program_model.as_mut().unwrap().timeout_ms = timeout;
+            assert!(encode_binding_ir_json(&binding).is_err());
+            assert!(encode_analysis_ir_json(&analysis).is_err());
+        }
+        binding.program_model.as_mut().unwrap().timeout_ms = Some(50);
+        analysis.program_model.as_mut().unwrap().timeout_ms = Some(50);
+        assert_eq!(
+            decode_binding_ir_json(&encode_binding_ir_json(&binding).unwrap()).unwrap(),
+            binding
+        );
+        assert_eq!(
+            decode_analysis_ir_json(&encode_analysis_ir_json(&analysis).unwrap()).unwrap(),
+            analysis
+        );
+        let mut other = binding.clone();
+        let mut changed = analysis.clone();
+        other.program_model.as_mut().unwrap().completion = Some(label.replace("50", "40"));
+        changed.program_model.as_mut().unwrap().completion = Some(label.replace("50", "40"));
+        for diff in [
+            crate::diff_binding_ir(&binding, &other).unwrap(),
+            crate::diff_analysis_ir(&analysis, &changed).unwrap(),
+        ] {
+            assert_eq!(diff.changes.len(), 1);
+            assert_eq!(diff.changes[0].impact, crate::IrChangeImpact::Execution);
+        }
+        for invalid in ["", "0", "01", "+1", "1,2"] {
+            other.program_model.as_mut().unwrap().completion = Some(label.replace("50", invalid));
+            assert!(encode_binding_ir_json(&other).is_err(), "{invalid}");
         }
     }
 

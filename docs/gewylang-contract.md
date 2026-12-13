@@ -449,6 +449,75 @@ opaque bytes. A missing or oversized component cannot produce a key.
 Component boundaries and types are significant; raw values have no IR
 or report encoding. Use the same plan for both directions.
 
+After the optional key, transaction labels can append up to 16
+`:>request,reply,action` segments with an optional fourth field for the
+pair's threshold in milliseconds. The action is `complete` or `consume`.
+For example, `transaction:ambiguous:+id:>ask,ok,complete,50:>ask,other,consume`
+requires a program timeout of at least 50 ms. Use canonical positive
+decimal integers without a sign or leading zeros.
+Canonical order is by the pair (request, reply), not the joined text or the
+action. Readers reject duplicates and noncanonical order. A changed action or threshold
+changes the execution fingerprint. Omission leaves the original label intact.
+
+An optional `:~request,reply,next_request,field` segment declares one
+`follow` rule. It requires timing and an explicit table containing both the
+source pair and a row for the successor request. The host must validate
+projection availability. Changing the rule changes execution identity,
+not probe requirements. No observed marker is part of the label.
+
+If present, append `,timeout_ms=N` then `,max_rounds=M` to that same
+segment, in this canonical order regardless of source keyword order.
+Both values use unsigned decimal without leading zeroes. The chain
+timeout must be positive, fit signed 64-bit milliseconds and fit the
+binding window. It is independent of `program_model.timeout_ms`.
+The 2..64 round bound leaves space to observe the first excess request.
+Omitted limits leave old labels and fingerprints unchanged.
+
+Optional [chain assertions](dsl-reference.md#chain-assertions) follow that
+segment in canonical order: `:!terminal,name,...` (sorted unique names),
+then up to 16 distinct `:!path,rounds,terminal` segments sorted by numeric
+round count then name, then `:!latency,total_ms=N,wait_ms=W,gap_ms=G`
+(omit unset keywords). The single continuation rule fixes all replies but
+the last, so the path representation is lossless. Counts and positive
+budgets use canonical decimal; budgets must fit the binding window.
+Assertions affect execution identity but not capture requirements. An
+absent assertion set has no suffix or result object.
+
+Bind `TransactionReplies` once with the host's compatible message pairs.
+Explicit tables must cover the catalog exactly and can only narrow the
+selectable outcomes. With no rules, selectable pairs default to complete,
+other compatible pairs to consume. Feed all compatible observations, not
+only those shown in the current view. `resolve` uses the same pending map
+and timestamp check as ordinary replies. It preserves incompatible requests,
+retires compatible ones and returns metadata only for complete pairs.
+
+For a timed table, construct one collector with `TransactionReplies::timing`
+per window. Call `resolve_timed` **instead of** `resolve`, including after
+the first selected result. Call `TransactionReplies::finish_timing` once per
+fully scanned flow before finishing the collector. The same match both
+retires the request and assigns a sample to one terminal. An unanswered
+request uses the program threshold, not the shortest terminal threshold.
+See [reply statistics](export-format.md#reply-statistics).
+
+For `follow`, use `TransactionReplies::rounds` per flow instead of directly
+driving `Transactions`. Supply an optional `RoundMarker` to `request` and
+`resolve` with an equality scope, round identifier and 1..512 opaque bytes.
+Only a matched source reply opens a slot. A successor must have a different
+identifier, the same scope and bytes, and a nondecreasing timestamp.
+Call `finish_timing` on the rounds matcher to finalize the links after
+all competing observations. Parent references only point backwards.
+At most 64 distinct scoped markers are retained per flow, including spent
+or disputed markers. Overflow discards that flow's links and sets
+`follow.truncated` without discarding ordinary timings.
+
+The rounds matcher also finalizes [chain statistics](export-format.md#chain-statistics)
+in the same traversal. Preserve the distinction between no incoming marker
+and a present but unusable marker: a missing predecessor must not reset
+the start clock. The host passes no marker for an initial request and may
+project an empty slice for conflicting marker attributes. The runtime
+never links an empty slice. It uses only caller-supplied event times and
+does not retain or export a list of timestamps.
+
 Pass the resolved `TransactionPolicy` to `Transactions::new`. A new key
 beyond the 64-key capacity returns `Progress::LimitExceeded`. Stop this flow
 unless `is_draining()` is true. When draining, admission stays closed even

@@ -12,7 +12,7 @@ pub(super) fn parse_window_profile(value: &str) -> Result<WindowProfile, DslErro
     }
 }
 
-pub(super) fn parse_operation(value: &str) -> ProgramOperation {
+pub(crate) fn parse_operation(value: &str) -> ProgramOperation {
     match value {
         "connect_flow" => ProgramOperation::ConnectFlow,
         "datagram_exchange" => ProgramOperation::DatagramExchange,

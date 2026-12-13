@@ -41,20 +41,36 @@ pub fn format_pipeline_function_signature(function_name: &str, params: &[Pipelin
     format!("{function_name}({params})")
 }
 
+impl PipelineValueKind {
+    pub const ALL: &'static [Self] = &[
+        Self::Atom,
+        Self::Bool,
+        Self::U64,
+        Self::Predicate,
+        Self::Narrative,
+        Self::Stage,
+        Self::KeyEvent,
+        Self::Phase,
+    ];
+}
+
 pub(super) fn parse_pipeline_value_kind_name(value: &str) -> Result<PipelineValueKind, DslError> {
-    match value.trim() {
-        "atom" => Ok(PipelineValueKind::Atom),
-        "bool" => Ok(PipelineValueKind::Bool),
-        "u64" => Ok(PipelineValueKind::U64),
-        "predicate" => Ok(PipelineValueKind::Predicate),
-        "narrative" => Ok(PipelineValueKind::Narrative),
-        "stage" => Ok(PipelineValueKind::Stage),
-        "key_event" => Ok(PipelineValueKind::KeyEvent),
-        "phase" => Ok(PipelineValueKind::Phase),
-        other => Err(DslError::InvalidValue(format!(
-            "unknown pipeline parameter kind '{other}'. Expected one of: atom, bool, u64, predicate, narrative, stage, key_event, phase"
-        ))),
-    }
+    let name = value.trim();
+    PipelineValueKind::ALL
+        .iter()
+        .copied()
+        .find(|&kind| pipeline_value_kind_text(kind) == name)
+        .ok_or_else(|| {
+            let names = PipelineValueKind::ALL
+                .iter()
+                .copied()
+                .map(pipeline_value_kind_text)
+                .collect::<Vec<_>>();
+            DslError::InvalidValue(format!(
+                "unknown pipeline parameter kind '{name}'. Expected one of: {}",
+                names.join(", ")
+            ))
+        })
 }
 
 pub(super) fn resolve_pipeline_param_kind(
@@ -161,6 +177,23 @@ fn infer_call_placeholder_kinds(
             }
             if let Some(arg) = call.args.get(1) {
                 note_placeholders(function_signature, output, arg, PipelineValueKind::Atom)?;
+            }
+        }
+        "reply" | "follow" | "assert" => {
+            for arg in &call.args {
+                let (value, kind) = match split_keyword_arg(arg) {
+                    Some(("timeout_ms", value)) if call.name != "assert" => {
+                        (value, PipelineValueKind::U64)
+                    }
+                    Some(("total_ms" | "wait_ms" | "gap_ms", value)) if call.name == "assert" => {
+                        (value, PipelineValueKind::U64)
+                    }
+                    Some(("max_rounds", value)) if call.name == "follow" => {
+                        (value, PipelineValueKind::U64)
+                    }
+                    _ => (arg.as_str(), PipelineValueKind::Atom),
+                };
+                note_placeholders(function_signature, output, value, kind)?;
             }
         }
         "partition" | "key" => {

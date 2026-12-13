@@ -80,6 +80,8 @@ entrypoints before the compatibility shell wrappers.
 
 ## Add Or Debug Protocol Packages
 
+- [Write and verify one .gewy file with an agent](../gewylang-agent.md)
+  Check a complete example, a changed threshold and a rejected argument.
 - [docs/book/how-to-add-or-debug-protocol-package.md](docs/book/how-to-add-or-debug-protocol-package.md)
   Build or repair a registry package without guessing where drift entered.
 - [docs/dsl.md](docs/dsl.md)

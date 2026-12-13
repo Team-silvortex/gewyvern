@@ -27,15 +27,19 @@ impl CompletionPlan<'_> {
         if let Some((_, phases)) = self.sequence {
             return gewylang_ir::TimingCollector::new(timeout_ms, end, phases);
         }
-        let ObservationPhases::Exchange { send, receive } = self.udp.as_ref()?.phases? else {
+        let udp = self.udp.as_ref()?;
+        let ObservationPhases::Exchange { send, receive } = udp.phases? else {
             return None;
         };
+        if !udp.kind.identity_pairs().is_empty() {
+            return udp.transaction.as_ref()?.replies.timing(timeout_ms, end);
+        }
         gewylang_ir::TimingCollector::new(timeout_ms, end, &[send, receive])
     }
 }
 
 impl ProgramModel {
-    fn udp_phases(&self, kind: UdpMessageKind) -> Option<ObservationPhases<'_>> {
+    pub(crate) fn udp_phases(&self, kind: UdpMessageKind) -> Option<ObservationPhases<'_>> {
         observation_phases(self.rules.iter().filter(|r| r.signal.is_some()).map(|r| {
             let role = match (&r.predicate, &r.signal) {
                 (
@@ -91,7 +95,8 @@ impl ProgramModel {
         };
         match &self.completion {
             None => {}
-            Some(Completion::Transaction(_)) => {
+            Some(Completion::Transaction(transaction)) => {
+                transaction.validate_timing(self.timeout_ms)?;
                 let Some(udp) = plan.udp.as_ref().filter(|udp| udp.transaction.is_some()) else {
                     return Err("transaction requires a paired UDP message operation");
                 };
@@ -105,24 +110,11 @@ impl ProgramModel {
                 }) {
                     return Err("transaction requires non-deduplicating observations");
                 }
-                // These adapters inspect extra outcomes or wildcard replies.
-                // Do not time their selected stages as a direct one-to-one exchange.
+                // Wildcard fallback can rescan the same stages and double-count them.
                 if self.timeout_ms.is_some()
-                    && !matches!(
-                        udp.kind,
-                        UdpMessageKind::CoapGet
-                            | UdpMessageKind::CoapPut
-                            | UdpMessageKind::CoapPost
-                            | UdpMessageKind::CoapDelete
-                            | UdpMessageKind::TftpRead
-                            | UdpMessageKind::TftpWrite
-                            | UdpMessageKind::TftpError
-                            | UdpMessageKind::SipRegister
-                            | UdpMessageKind::SipInvite
-                            | UdpMessageKind::SipBye
-                    )
+                    && udp.transaction.as_ref().is_some_and(|t| !t.supports_timing)
                 {
-                    return Err("timing requires a direct one-to-one transaction adapter");
+                    return Err("timing does not support wildcard transaction replies");
                 }
             }
             Some(Completion::Branch(branch)) => {
@@ -188,12 +180,20 @@ impl ProgramModel {
 }
 
 // Protocol evidence cannot be weakened by declaring a shorter sequence.
-fn imap_messages(operation: &str) -> Option<&'static [TcpMessageKind]> {
+pub(crate) const IMAP_SEQUENCES: &[(&str, &[TcpMessageKind])] = {
     use TcpMessageKind::*;
-    match operation {
-        "imap_auth" => Some(&[ImapBanner, ImapLogin, ImapLoginOk]),
-        "imap_auth_denied" => Some(&[ImapBanner, ImapLogin, ImapLoginNo]),
-        "imap_select" => Some(&[ImapBanner, ImapLogin, ImapLoginOk, ImapSelect, ImapSelectOk]),
-        _ => None,
-    }
+    &[
+        ("imap_auth", &[ImapBanner, ImapLogin, ImapLoginOk]),
+        ("imap_auth_denied", &[ImapBanner, ImapLogin, ImapLoginNo]),
+        (
+            "imap_select",
+            &[ImapBanner, ImapLogin, ImapLoginOk, ImapSelect, ImapSelectOk],
+        ),
+    ]
+};
+
+fn imap_messages(operation: &str) -> Option<&'static [TcpMessageKind]> {
+    IMAP_SEQUENCES
+        .iter()
+        .find_map(|&(name, kinds)| (name == operation).then_some(kinds))
 }

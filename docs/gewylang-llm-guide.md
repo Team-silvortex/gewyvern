@@ -1,13 +1,75 @@
 # GewyLang Guide For Humans And Language Models
 
-This is the shortest authoritative context for generating or reviewing current
-GewyLang (`.gewy`) source. Read this page before sampling arbitrary files from
-`dsl/` or `protocols/`.
+**For a first prompt, use [the one-page agent guide](gewylang-agent.md).**
+It includes a complete program, an offline control run and a deliberate type
+error. This longer guide is for lookup. Read only the section that answers
+the current question and one relevant package entry.
+
+## Task Index
+
+| Task | Open first | Check before proceeding |
+| --- | --- | --- |
+| Discover what this build supports | [Query the compiler](#query-the-compiler) | Use the operation's key and retry constraints, not those of a similar protocol. |
+| Write a new file | [Generation contract](#generation-contract) and [syntax](#canonical-syntax) | One template; helper functions before it. |
+| Change an observation | [Rule calls](#rule-calls) and [vocabulary](#stable-value-vocabulary) | A stage and a reason event can share a predicate without proving an exchange. |
+| Match ordered stages or pair requests | [Completion policies](#completion-policies) | Pick one policy; preserve key fields and both directions. |
+| Check linked rounds | [Chain assertions](dsl-reference.md#chain-assertions) | Check a whole path, not a count of intermediate replies. |
+| Model alternatives, overlaps or repetition | [Branches](#conditional-paths), [partition](#interleaved-requests), [fields](#cross-stage-fields), [repeat](#bounded-rounds) | Use declared phases; do not introduce loops or mutable variables. |
+| Interpret elapsed time | [Window and timing](#window-and-timing) | Distinguish late, pending, timed out and missing evidence. |
+| Reuse a function across files | [Composition](#function-and-package-rules) | Check the include graph and argument kinds. |
+| Fix a rejection | [Validation loop](#validation-loop) and [repair codes](#repair-by-code) | Use the structured code, then recheck the changed file. |
+
+To edit a shipped entry start from `protocols/<family>/<entry>/main.gewy`.
+Read its `template :id`; if `dsl/<id>.gewy` exists, keep the two files
+byte-identical. Do not create a new mirror just because an entry lacks one.
 
 All generated source must follow the
 [GewyLang Canonical Style Standard](gewylang-style.md).
 Compiler stage names and versions are defined by the
 [GewyLang language and IR contract](gewylang-contract.md).
+
+## Query the Compiler
+
+No entry file or runtime session is needed. Use the local
+[capability catalog](gewyc-json.md#catalog-surface) before guessing IDs:
+
+```sh
+./target/lean/gewyc catalog --json
+./target/lean/gewyc catalog predicates udp_message_observed --json
+./target/lean/gewyc catalog transactions coap_get --json
+./target/lean/gewyc catalog constraints observe --json
+./target/lean/gewyc catalog parameters udp_packet_meta_fragment.sample_payload_offsets --json
+```
+
+Start with `payload.index` if the name is unknown. Otherwise request the
+single entry directly. For CoAP GET, read
+`payload.sections.transactions.coap_get.key.required` and `key.optional`.
+Use the **whole** required tuple; do not substitute `coap_message_id` alone.
+An opaque field can participate in equality without being a branch register.
+Use the entry's `sample_prefix_bytes` to size the range, then run the
+[validation loop](#validation-loop). A listed predicate does not imply
+transaction support, live collection or a successful exchange.
+
+## Preflight a Draft
+
+Before writing a new program, adapt the [CoAP JSON draft](examples/coap-get.preflight.json).
+Use bare IDs, raw predicate strings and ordered steps, not lines of DSL.
+
+```sh
+./target/lean/gewyc preflight docs/examples/coap-get.preflight.json --json
+```
+
+Use `-` instead of a path for standard input. Stop on nonzero exit. On
+success require `surface_id == "gewyc.preflight"` and `payload.valid == true`.
+If false, use each finding's `code`, `path` and `details` to change the draft
+and recheck. Never run `suggestion` as a command. For example, removing
+`coap_token` from the explicit key reports `transaction_key` at `/steps/1`;
+restore the missing field, not a token value. Shortening the prefix to
+`0..64` reports `missing_samples` and suggests `0..128`.
+
+See [draft fields and defaults](gewyc-json.md#preflight-surface). A valid
+draft is not source: fill out the actual `observe` fields and run the
+[validation loop](#validation-loop) on the resulting file.
 
 ## Language Identity
 
@@ -30,7 +92,7 @@ When generating new source, obey these rules:
 
 1. Emit exactly one `template :id` entry head.
 2. Put one pipeline call on each line.
-3. Prefer parenless calls unless named arguments improve readability.
+3. Use parenless calls except for the inline two-field `window(...)`.
 4. Put reusable behavior in pure `fn name(...) =` units before the template.
 5. Use `let` only inside a function unit; bindings are immutable and local.
 6. Use `$name` for parameters and local bindings.
@@ -38,7 +100,7 @@ When generating new source, obey these rules:
 8. Use positional arguments before named arguments; never reverse that order.
 9. Do not invent pipeline step names, fragment ids, parameter keys, signal ids,
    or built-in narratives.
-10. Run `gewyc envelope` before treating generated source as valid.
+10. Check [compiler results](#validation-loop) before reporting success.
 
 Canonical style:
 
@@ -107,7 +169,8 @@ Comments:
 
 ## Pipeline Steps
 
-These are the complete current step names:
+These are the complete current step names. `template` is the entry head,
+not a call prefixed by `|>`.
 
 | Step | Purpose |
 | --- | --- |
@@ -121,6 +184,9 @@ These are the complete current step names:
 | `sequence` | Require an ordered subsequence on a flow or one socket. |
 | `branch` | Choose the first completed path by default. |
 | `key` | Compose a transaction key from 1..4 approved fields. |
+| `reply` | Retire a matching request with or without selecting the result. |
+| `follow` | Link resolved rounds using a declared pair, successor request and shared marker. |
+| `assert` | After `follow`, check allowed terminals, exact alternative reply paths and per-chain latency budgets. |
 | `partition` | Track overlapping paths by socket plus 1..4 fields. |
 | `when` | Name the terminal first, then list its ordered observation phases. |
 | `bind` | Remember one host-projected unsigned field on a required branch phase. |
@@ -220,6 +286,45 @@ non-deduplicating typed observations. Add a single `key` step after
 Do not drop required fields, use byte offsets, or repeat phase names.
 Omitting `key` keeps the host minimum. Use `partition` instead for branches;
 opaque transaction fields cannot be projected into branch variables.
+
+For RADIUS and Kerberos, use the [reply table](dsl-reference.md#transaction-replies).
+For example, `|> reply :access_request, :access_challenge, :consume`
+prevents a stale reply from completing the request in the access view.
+Use `:complete` only for the entry's selected result. Supply the complete
+table or omit all reply rules. Do not add them to direct one-to-one exchanges.
+
+For per-result latency, use `|> timing timeout_ms: 1000` and optionally
+shorten one rule's threshold, e.g.
+`|> reply :access_request, :access_challenge, :consume, timeout_ms: 250`.
+Read [reply statistics](export-format.md#reply-statistics) by **both**
+`request` and `reply`. Count only `:complete` in the selected result.
+Assign unanswered waits to the request, never to a predicted outcome.
+
+For a [linked RADIUS exchange](dsl-reference.md#following-transactions), put
+`|> follow :access_request, :access_challenge, :access_request, :radius_state`
+after the full reply table. Keep the normal per-round key. Read
+`program_timing.replies.follow` separately: two links in a three-round
+chain are **not** two extra completed requests. Never invent a link from
+ordering, timing or a reused Identifier.
+
+For [chain statistics](export-format.md#chain-statistics), read
+`program_timing.replies.follow.chains`. Use `wait` for individual gaps,
+`terminals[reply].wait_total` for cumulative wait per completed chain and
+`terminals[reply].total` for its end-to-end time. Do not count intermediate
+`follow.outcomes` as final results, impute missing starts, or sum percentiles.
+
+To constrain the whole chain, append `, timeout_ms: 3000, max_rounds: 4`
+to `follow`, **not** to `timing` or `reply`. Read
+[`chains.policy.attributions`](export-format.md#chain-policy) by one-based
+round and phase. A missing next request and an unanswered request are
+different observations. Do not infer a root cause or add `over_limit` to
+timeouts. See the [offline example](examples/radius-chain-limits.gewy).
+
+For explicit expectations, add [assertions](examples/radius-chain-assertions.gewy)
+after `follow`. Use one `assert :terminal` allowlist, one `assert :path` per
+alternative (reply names, not requests), and/or one `assert :latency` with
+`total_ms`, `wait_ms` or `gap_ms`. Read `chains.assertions.verdict` rather than
+inferring success from zero failures. Missing or `unknown` is not `pass`.
 
 ### Conditional Paths
 
@@ -358,11 +463,11 @@ entry=main.gewy
 Do not infer vocabulary from names alone. Use the exact tables in
 [DSL Reference](dsl-reference.md), especially for:
 
-- predicates and payload qualifiers
-- signal/stage and reason-event ids
-- narrative templates
-- built-in fragments and fragment parameters
-- evidence tiers
+- [predicates and payload qualifiers](dsl-reference.md#predicates)
+- [signal/stage and reason-event ids](dsl-reference.md#stages)
+- [narrative templates](dsl-reference.md#narrative-values)
+- [fragment parameters](dsl-reference.md#fragment-parameter-schema)
+- [evidence tiers](dsl-reference.md#evidence)
 
 For [tunnel fixtures](protocol-capability-map.md#tunnel-header-evidence),
 use [tunnel_packet_observed](dsl-reference.md#tunnel-packet-observations)
@@ -487,28 +592,44 @@ input must be converted, use [the migration guide](gewylang-migration.md).
 
 ## Validation Loop
 
-For generated or modified source, use this order:
+From the repository root, replace `path/to/main.gewy` with the entry file.
+For a [lean build](../README.md#run-it-locally) the commands below use the
+same binaries as the [agent guide](gewylang-agent.md).
 
 ```bash
-cargo run -p gewyc -- envelope path/to/main.gewy --json
-cargo run -p gewyc -- findings path/to/main.gewy --json
-cargo run -p gewyc -- frontend path/to/main.gewy --focus graph
-cargo run -p gewyc -- path/to/main.gewy --json
-cargo run -p gewyc -- ir path/to/main.gewy --json
+./target/lean/gewyc findings path/to/main.gewy --json
+./target/lean/gewyc envelope path/to/main.gewy --json
 ```
 
-Interpretation:
+1. During edits use the small `gewyc.findings` report. Inspect
+   `payload.findings[]` even on exit code 0. For an error, repair the first
+   cause before evaluating downstream messages. Rerun on the same entry.
+2. Before claiming a clean compile, check `gewyc.envelope`:
+   `payload.status.has_binding` and `has_diagnostics` must be true and
+   `payload.status.finding_count` must be zero. A tool failure, absent
+   field or unreadable JSON is not a clean result. Keep just this status
+   in the model context unless investigating a specific surface.
+3. To test behavior on macOS or Linux, use
+   `./target/lean/gewyvern --dsl path/to/main.gewy --log-file /dev/null --summary-only --json`
+   and label the built-in input as synthetic. The runtime uses root fields,
+   **not** the [compiler wrapper](gewyc-json.md#json-wrapper). For the
+   retained stages or `protocol_ir`, omit `--summary-only`. Report what
+   changed versus a control and which expectations were not tested.
 
-1. `envelope` gives the shortest overall status and next step.
-2. `findings` gives stable machine-readable failures.
-3. `frontend --focus graph` verifies include and use composition.
-4. normal compile confirms the validated Binding IR (`TemplateBinding`).
-5. `ir` verifies the explicit Analysis IR and supportability projection.
+For deeper inspection choose **one** extra command, not every report:
 
-Never claim a generated file is valid only because it resembles another
-protocol file.
+| Question | Arguments after `./target/lean/gewyc` |
+| --- | --- |
+| Which line failed? | `explain path/to/main.gewy` |
+| What did `include` or `use` expand? | `frontend path/to/main.gewy --focus graph` |
+| Which fragments and parameters did I select? | `binding path/to/main.gewy --json` |
+| What did the analysis model retain? | `ir path/to/main.gewy --json` |
+| Did a predicate change? | `ir path/to/main.gewy --predicates --against baseline.gewy` (not a full IR diff) |
 
-For automatic repair, branch on `findings[].code`, not the English message:
+### Repair By Code
+
+For `gewyc findings FILE --json`, branch on `payload.findings[].code`, not
+the English message. Use `stage`, `line` and `column` when available.
 
 | Finding code | Repair action |
 | --- | --- |
@@ -574,7 +695,7 @@ For automatic repair, branch on `findings[].code`, not the English message:
 | `GEWYC-PARSE-UNRESOLVED-INCLUDE` | Resolve includes through a filesystem-backed package entry before lowering. |
 | `GEWYC-PARSE-UNSUPPORTED-SYNTAX` | Rewrite the input using the pipeline stable subset. |
 | `GEWYC-PARSE-UNKNOWN-TRANSPORT-PROTOCOL` | Use `tcp`, `udp`, or a numeric IP protocol value. |
-| `GEWYC-PARSE-UNKNOWN-PREDICATE` | Replace the predicate with one from the Predicate Vocabulary table. |
+| `GEWYC-PARSE-UNKNOWN-PREDICATE` | Look up the exact [predicate](dsl-reference.md#predicates) and required fragments; do not invent a spelling. |
 | `GEWYC-PARSE-MISSING-PREDICATE-QUALIFIER` | Add the qualifier named by the finding before regenerating the rule. |
 | `GEWYC-PARSE-INVALID-PREDICATE-QUALIFIER` | Replace the reported qualifier with a valid port, type, width, or suffix value. |
 

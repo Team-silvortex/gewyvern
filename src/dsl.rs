@@ -14,10 +14,14 @@ pub use self::entry::{
     parse_str_unvalidated, parse_str_with_frontend_unvalidated,
 };
 pub(crate) use self::entry::{
-    load_file_with_package_context, parse_str_unvalidated_with_package,
+    load_file_with_package_context, lower_completion_calls, parse_str_unvalidated_with_package,
     parse_str_with_frontend_unvalidated_with_package,
 };
-pub(crate) use self::predicate::{parse_flow_predicate, parse_reason_key_event};
+pub(crate) use self::predicate::{
+    BUILTIN_NARRATIVES, NAMED_PORTS, parse_flow_predicate, parse_narrative_template,
+    parse_reason_key_event,
+};
+pub(crate) use self::semantic_values::{parse_operation, parse_stage};
 pub use gewylang_contract::{
     GEWYLANG_ANALYSIS_IR_VERSION, GEWYLANG_BINDING_IR_VERSION, GEWYLANG_EXPANDED_AST_VERSION,
     GEWYLANG_LANGUAGE_ID, GEWYLANG_SYNTAX_VERSION, GewyLangContractStamp, GewyLangStage,

@@ -24,6 +24,38 @@ pub fn parse_str_unvalidated(input: &str) -> Result<TemplateBinding, DslError> {
     gewylang_compiler::compile_binding_str(input, &GewyvernSemanticHost)
 }
 
+/// Lower an already isolated list of completion calls. No includes or source loader.
+pub(crate) fn lower_completion_calls(
+    calls: Vec<gewylang_syntax::PipelineCall>,
+    model: &mut crate::program::ProgramModel,
+) -> Result<(), DslError> {
+    use gewylang_compiler::CanonicalAssignmentValue::{Completion, Timing};
+    let module = PipelineModule {
+        body: calls,
+        template: None,
+        module_doc: None,
+        template_doc: None,
+        package_scope: String::new(),
+        functions: Default::default(),
+        include_sources: Vec::new(),
+        include_edges: Vec::new(),
+        use_edges: Vec::new(),
+    };
+    for assignment in
+        gewylang_compiler::lower_pipeline_module(&module, &GewyvernSemanticHost, false)?
+    {
+        match assignment.value {
+            Completion(plan) => model.completion = Some(plan),
+            Timing(ms) => model.timeout_ms = Some(ms),
+            _ => {
+                return Err(DslError::InvalidValue("expected a completion step".into())
+                    .at_line(assignment.line_no));
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn parse_str_with_frontend_unvalidated(
     input: &str,
 ) -> Result<(TemplateBinding, FrontendModuleSummary), DslError> {

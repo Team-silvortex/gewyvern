@@ -61,59 +61,69 @@ pub(super) fn qualifier_part_opt(parts: &[(usize, String)], index: usize) -> Opt
         .map(|(column, value)| (*column, value.as_str()))
 }
 
-pub(crate) fn parse_named_port(value: &str, predicate: &str) -> Result<u16, DslError> {
-    match value {
-        "quic" | "https" | "hy2" | "hysteria2" => Ok(443),
-        "http" => Ok(80),
-        "dhcp_client" | "bootpc" => Ok(68),
-        "dhcp_server" | "bootps" | "dhcp" => Ok(67),
-        "dhcpv6_client" | "dhcp6_client" => Ok(546),
-        "dhcpv6_server" | "dhcp6_server" | "dhcpv6" | "dhcp6" => Ok(547),
-        "llmnr" => Ok(5355),
-        "nbns" | "netbios-ns" => Ok(137),
-        "mdns" => Ok(5353),
-        "ssdp" => Ok(1900),
-        "wireguard" => Ok(51820),
-        "coap" => Ok(5683),
-        "tftp" => Ok(69),
-        "syslog" => Ok(514),
-        "syslog_tls" | "syslog-tls" => Ok(6514),
-        "ntp" => Ok(123),
-        "stun" => Ok(3478),
-        "postgres" => Ok(5432),
-        "mysql" => Ok(3306),
-        "memcached" => Ok(11211),
-        "amqp" => Ok(5672),
-        "kafka" => Ok(9092),
-        "nats" => Ok(4222),
-        "ldap" => Ok(389),
-        "redis" => Ok(6379),
-        "mqtt" => Ok(1883),
-        "radius" => Ok(1812),
-        "gtpu" => Ok(2152),
-        "vxlan" => Ok(4789),
-        "geneve" => Ok(6081),
-        "l2tp" => Ok(1701),
-        "pptp" => Ok(1723),
-        "bgp" => Ok(179),
-        "rip" => Ok(520),
-        "sip" => Ok(5060),
-        "rtsp" => Ok(554),
-        "socks" | "socks5" => Ok(1080),
-        "ftp" => Ok(21),
-        "smb" | "smb2" | "cifs" => Ok(445),
-        "rdp" => Ok(3389),
-        "smtp" => Ok(25),
-        "imap" => Ok(143),
-        "pop3" => Ok(110),
-        "ssh" => Ok(22),
-        "snmp" => Ok(161),
-        "snmp_trap" | "snmptrap" => Ok(162),
-        "kerberos" => Ok(88),
-        other => other
-            .parse::<u16>()
-            .map_err(|_| DslError::InvalidValue(format!("unknown {predicate} port '{other}'"))),
-    }
+// Export the accepted aliases without replacing the parser's direct match.
+macro_rules! named_ports {
+    ($($port:literal => $($name:literal)|+),+ $(,)?) => {
+        pub(crate) const NAMED_PORTS: &[(&str, u16)] = &[$($(($name, $port),)+)+];
+        pub(crate) fn parse_named_port(value: &str, predicate: &str) -> Result<u16, DslError> {
+            match value {
+                $($($name)|+ => Ok($port),)+
+                other => other.parse::<u16>().map_err(|_| {
+                    DslError::InvalidValue(format!("unknown {predicate} port '{other}'"))
+                }),
+            }
+        }
+    };
+}
+
+named_ports! {
+    443 => "quic" | "https" | "hy2" | "hysteria2",
+    80 => "http",
+    68 => "dhcp_client" | "bootpc",
+    67 => "dhcp_server" | "bootps" | "dhcp",
+    546 => "dhcpv6_client" | "dhcp6_client",
+    547 => "dhcpv6_server" | "dhcp6_server" | "dhcpv6" | "dhcp6",
+    5355 => "llmnr",
+    137 => "nbns" | "netbios-ns",
+    5353 => "mdns",
+    1900 => "ssdp",
+    51820 => "wireguard",
+    5683 => "coap",
+    69 => "tftp",
+    514 => "syslog",
+    6514 => "syslog_tls" | "syslog-tls",
+    123 => "ntp",
+    3478 => "stun",
+    5432 => "postgres",
+    3306 => "mysql",
+    11211 => "memcached",
+    5672 => "amqp",
+    9092 => "kafka",
+    4222 => "nats",
+    389 => "ldap",
+    6379 => "redis",
+    1883 => "mqtt",
+    1812 => "radius",
+    2152 => "gtpu",
+    4789 => "vxlan",
+    6081 => "geneve",
+    1701 => "l2tp",
+    1723 => "pptp",
+    179 => "bgp",
+    520 => "rip",
+    5060 => "sip",
+    554 => "rtsp",
+    1080 => "socks" | "socks5",
+    21 => "ftp",
+    445 => "smb" | "smb2" | "cifs",
+    3389 => "rdp",
+    25 => "smtp",
+    143 => "imap",
+    110 => "pop3",
+    22 => "ssh",
+    161 => "snmp",
+    162 => "snmp_trap" | "snmptrap",
+    88 => "kerberos",
 }
 
 fn parse_u8_literal(value: &str, predicate: &str, field: &str) -> Result<u8, DslError> {

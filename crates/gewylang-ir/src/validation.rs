@@ -225,6 +225,7 @@ pub fn validate_binding_ir(binding: &BindingReport) -> IrValidationReport {
             model.timeout_ms,
             true,
             None,
+            binding.window.as_ref().map(|w| w.duration_ms),
         );
     }
 
@@ -453,6 +454,7 @@ fn validate_completion(
     timeout_ms: Option<u64>,
     program: bool,
     rules: Option<&[IrRuleReport]>,
+    window_ms: Option<u64>,
 ) {
     if let Some(ms) = timeout_ms
         && (policy.is_none() || ms == 0 || ms > i64::MAX as u64)
@@ -473,7 +475,25 @@ fn validate_completion(
         return;
     };
     let phases = match &policy {
-        gewylang_contract::Completion::Transaction(_) => return,
+        gewylang_contract::Completion::Transaction(plan) => {
+            if let Some(limit) = plan.follow().and_then(|f| f.required_window_ms())
+                && window_ms.is_some_and(|window| limit > window)
+            {
+                report.push(
+                    IrInvariantCode::OperationShapeMismatch,
+                    format!("{path}.completion"),
+                    "follow timeout or assertion budget exceeds the observation window",
+                );
+            }
+            if let Err(message) = plan.validate_timing(timeout_ms) {
+                report.push(
+                    IrInvariantCode::OperationShapeMismatch,
+                    format!("{path}.completion"),
+                    message,
+                );
+            }
+            return;
+        }
         gewylang_contract::Completion::Sequence { phases, .. } => phases.as_slice(),
         gewylang_contract::Completion::Branch(plan) => plan.phases(),
     };
@@ -532,6 +552,7 @@ fn validate_analysis_model(
         model.timeout_ms,
         expects_operation,
         Some(&model.rules),
+        None,
     );
     match (&model.operation, expects_operation) {
         (Some(operation), true) => {

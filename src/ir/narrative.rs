@@ -4,6 +4,20 @@ use crate::ledger::{FactEnvelope, FactKind, FactKindTag};
 use super::{NarrativeSurface, NarrativeTemplate, SignalKind};
 
 impl SignalKind {
+    pub(crate) const ALL: &'static [Self] = &[
+        Self::ProcessBound,
+        Self::SocketStateTransition,
+        Self::PacketObserved,
+        Self::DatagramObserved,
+        Self::RouteResolved,
+        Self::SynSeen,
+        Self::UdpDatagramSeen,
+        Self::ProcessIdentified,
+        Self::StateChange,
+        Self::RouteChanged,
+        Self::FinOrRst,
+    ];
+
     pub fn id(&self) -> &'static str {
         match self {
             SignalKind::ProcessBound => "process_bound",
@@ -21,20 +35,7 @@ impl SignalKind {
     }
 
     pub fn from_id(id: &str) -> Option<Self> {
-        match id {
-            "process_bound" => Some(Self::ProcessBound),
-            "socket_state_transition" => Some(Self::SocketStateTransition),
-            "packet_observed" => Some(Self::PacketObserved),
-            "datagram_observed" => Some(Self::DatagramObserved),
-            "route_resolved" => Some(Self::RouteResolved),
-            "syn_seen" => Some(Self::SynSeen),
-            "udp_datagram_seen" => Some(Self::UdpDatagramSeen),
-            "process_identified" => Some(Self::ProcessIdentified),
-            "state_change" => Some(Self::StateChange),
-            "route_changed" => Some(Self::RouteChanged),
-            "fin_or_rst" => Some(Self::FinOrRst),
-            _ => None,
-        }
+        Self::ALL.iter().find(|kind| kind.id() == id).cloned()
     }
 
     pub fn required_fact_kinds(&self) -> Vec<FactKindTag> {

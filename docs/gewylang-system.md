@@ -11,8 +11,8 @@ older stable link without maintaining a second language map.
   [canonical style](gewylang-style.md) ->
   [syntax](dsl-syntax.md)
 - Generate with a language model:
-  [model guide](gewylang-llm-guide.md) +
-  [canonical style](gewylang-style.md)
+  [one-page agent guide](gewylang-agent.md) + the target entry ->
+  [task index](gewylang-llm-guide.md#task-index) as needed
 - Look up exact values:
   [vocabulary reference](dsl-reference.md) +
   [EBNF](gewylang.ebnf)

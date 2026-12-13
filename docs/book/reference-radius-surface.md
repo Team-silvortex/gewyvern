@@ -35,6 +35,30 @@ and socket. Reuse while outstanding is ambiguous. A Challenge ends the
 current request, not necessarily the conversation. No server identity or
 access decision is verified.
 
+Run `gewyvern --protocol radius --entry access --summary-only --json` to
+inspect the offline [linked rounds](../dsl-reference.md#following-transactions).
+The demo includes two independent results and a three-round path.
+`program_timing.replies.follow` shows two links and a longest path of
+three rounds. Switching to `challenge` or `denied` preserves those links.
+
+In [chain statistics](../export-format.md#chain-statistics), the linked
+path ends in one Accept. The first round takes 50 ms, the next two take
+10 ms each, and there are two 10 ms gaps. That gives 90 ms end to end,
+including 20 ms of cumulative wait. The demo uses synthetic event times,
+not measured server latency.
+
+Compare the [strict chain example](../examples/radius-chain-limits.gewy)
+using `gewyvern --dsl docs/examples/radius-chain-limits.gewy --summary-only --json`.
+The same final Accept is retained. With 75 ms and two rounds configured,
+the [policy](../export-format.md#chain-policy) reports one late chain and
+one excess-round violation, both on that same chain.
+
+For a separate check on completed chains, run
+`gewyvern --dsl docs/examples/radius-chain-assertions.gewy --summary-only --json`.
+The [assertion example](../examples/radius-chain-assertions.gewy) accepts
+either a two-round Reject or a three-round Accept. The latter matches once,
+at exactly the 90 ms total, 20 ms cumulative wait and 10 ms gap limits.
+
 ## RADIUS Surface Map
 
 ### Access

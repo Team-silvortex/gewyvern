@@ -5,16 +5,16 @@ use std::collections::BTreeMap;
 pub(super) const MAX_LINE_BYTES: u16 = 128;
 
 impl FlowPredicate {
+    pub(crate) const HTTP_METHODS: &'static [&'static str] =
+        &["GET", "POST", "PUT", "HEAD", "PATCH", "DELETE", "OPTIONS"];
+
     pub(crate) fn http_request_observed(
         remote_port: u16,
         method: &str,
         path: &str,
     ) -> Option<Self> {
         if remote_port == 0
-            || !matches!(
-                method,
-                "GET" | "POST" | "PUT" | "HEAD" | "PATCH" | "DELETE" | "OPTIONS"
-            )
+            || !Self::HTTP_METHODS.contains(&method)
             || method.len() + path.len() + "  HTTP/1.1\r\n".len() > usize::from(MAX_LINE_BYTES)
         {
             return None;

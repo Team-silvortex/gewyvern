@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 const AUTHORITATIVE_DOCS: &[&str] = &[
     "GEWYLANG.md",
+    "docs/gewylang-agent.md",
     "docs/gewylang-llm-guide.md",
     "docs/gewylang-style.md",
     "docs/gewylang-migration.md",
@@ -314,6 +315,83 @@ fn authoritative_gewylang_docs_have_no_broken_local_links() {
     assert!(checked >= 25, "expected a meaningful local-link contract");
 }
 
+fn run_doc_demo(dir: &Path, entry: &Path, args: &[&str]) -> String {
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_gewyvern"));
+    for key in ["CONFIG", "DATA", "STATE", "CACHE"] {
+        command.env(format!("GEWY_{key}_HOME"), dir.join(key));
+    }
+    let output = command
+        .current_dir(repository_root())
+        .env_remove("GEWY_CONFIG_FILE")
+        .env("LC_ALL", "C")
+        .env("LC_MESSAGES", "C")
+        .env("LANG", "C")
+        .arg("--dsl")
+        .arg(entry)
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn agent_guide_example_matches_compiler_reports_and_offline_controls() {
+    use gewyvern::gewyc::{
+        RenderFormat, compile_envelope_str, render_envelope_report, render_findings_report,
+    };
+    use serde_json::Value;
+
+    let guide = fs::read_to_string(repository_root().join("docs/gewylang-agent.md")).unwrap();
+    assert!(guide.len() <= 4096, "keep the first prompt within 4 KiB");
+    let examples = fenced_blocks(&guide, "gewy compile");
+    assert_eq!(examples.len(), 1);
+    let source = &examples[0];
+    let call = "|> use :coap_get_rules, 30";
+    assert_eq!(source.matches(call).count(), 1);
+    let dir = std::env::temp_dir().join(format!("gewyvern-agent-guide-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let path = dir.join("demo.gewy");
+    for (limit, late) in [(30, 0), (29, 1)] {
+        let program = source.replace(call, &format!("|> use :coap_get_rules, {limit}"));
+        let compiler = compile_envelope_str(&program);
+        let envelope: Value =
+            serde_json::from_str(&render_envelope_report(&compiler, RenderFormat::Json)).unwrap();
+        let status = &envelope["payload"]["status"];
+        assert_eq!(status["has_binding"], true);
+        assert_eq!(status["has_diagnostics"], true);
+        assert_eq!(status["finding_count"], 0);
+        fs::write(&path, program).unwrap();
+        let demo: Value =
+            serde_json::from_str(&run_doc_demo(&dir, &path, &["--summary-only", "--json"]))
+                .unwrap();
+        assert_eq!(demo["ingest_mode"], "demo");
+        let timing = &demo["program_timing"];
+        assert_eq!(timing["timeout_ms"], limit);
+        assert_eq!(timing["completed"], 2);
+        assert_eq!(timing["late"], late);
+        assert_eq!(timing["total"]["min_ns"], 10_000_000);
+        assert_eq!(timing["total"]["max_ns"], 30_000_000);
+        assert!(guide.contains(&format!("| `{limit}` | 2 | {late} |")));
+    }
+    fs::remove_dir_all(dir).unwrap();
+    let invalid = source.replace(call, "|> use :coap_get_rules, true");
+    let compiler = compile_envelope_str(&invalid);
+    let report: Value = serde_json::from_str(&render_findings_report(
+        &compiler.findings,
+        RenderFormat::Json,
+    ))
+    .unwrap();
+    let code = report["payload"]["findings"][0]["code"].as_str().unwrap();
+    assert_eq!(code, "GEWYC-PARSE-ARGUMENT-TYPE-MISMATCH");
+    assert!(guide.contains(code));
+    assert!(compiler.binding.is_none());
+}
+
 #[test]
 fn first_program_pages_follow_the_real_cassandra_entry_and_demo() {
     let root = repository_root();
@@ -333,26 +411,11 @@ fn first_program_pages_follow_the_real_cassandra_entry_and_demo() {
     let dir = std::env::temp_dir().join(format!("gewyvern-first-run-{}", std::process::id()));
     fs::create_dir(&dir).unwrap();
     let run = |path: &str, args: &[&str]| {
-        let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_gewyvern"));
-        for key in ["CONFIG", "DATA", "STATE", "CACHE"] {
-            command.env(format!("GEWY_{key}_HOME"), dir.join(key));
-        }
-        let output = command
-            .current_dir(&root)
-            .env_remove("GEWY_CONFIG_FILE")
-            .env("LC_ALL", "C")
-            .env("LC_MESSAGES", "C")
-            .env("LANG", "C")
-            .args(["--dsl", &format!("protocols/cassandra/{path}/main.gewy")])
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8(output.stdout).unwrap()
+        run_doc_demo(
+            &dir,
+            Path::new(&format!("protocols/cassandra/{path}/main.gewy")),
+            args,
+        )
     };
     for path in ["error", "result"] {
         let console = run(path, &["--debugger-console"]);
@@ -419,7 +482,12 @@ fn first_program_pages_follow_the_real_cassandra_entry_and_demo() {
 #[test]
 fn marked_gewylang_examples_compile() {
     let mut checked = 0usize;
-    for relative_doc in ["docs/gewylang-llm-guide.md", "docs/gewylang-style.md"] {
+    for relative_doc in [
+        "GEWYLANG.md",
+        "docs/gewylang-agent.md",
+        "docs/gewylang-llm-guide.md",
+        "docs/gewylang-style.md",
+    ] {
         let source = fs::read_to_string(repository_root().join(relative_doc))
             .expect("compiled-example doc must be readable");
         for (index, example) in fenced_blocks(&source, "gewy compile").iter().enumerate() {

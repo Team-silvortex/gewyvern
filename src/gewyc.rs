@@ -12,23 +12,27 @@ use crate::fragment::{
 use crate::reason::ReasonProfile;
 use crate::template::{FragmentParamValue, TemplateBinding};
 
+mod catalog;
 mod explain;
 mod explain_support;
 mod frontend;
 mod frontend_focus;
 mod ir_focus;
 mod predicates;
+mod preflight;
 mod projection_host;
 mod render;
 mod render_support;
 mod report_types;
 
+pub use self::catalog::render_catalog;
 use self::explain::*;
 use self::explain_support::*;
 use self::frontend::*;
 use self::frontend_focus::*;
 use self::ir_focus::*;
 pub use self::predicates::{render_predicate_diff, render_rule_predicates, rule_predicates};
+pub use self::preflight::{MAX_PREFLIGHT_BYTES, render_preflight};
 use self::projection_host::GewyvernProjectionHost;
 pub use self::render::*;
 use self::render_support::*;

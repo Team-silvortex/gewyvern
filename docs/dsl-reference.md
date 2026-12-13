@@ -633,6 +633,162 @@ To inspect the canonical key and run an offline example, try
 have synthetic request/reply observations. The examples exercise matching,
 not live traffic, authentication or server behavior.
 
+#### Transaction Replies
+
+A reply can retire a request without proving the result selected by this
+entry. For example, [RADIUS access](../protocols/radius/access/main.gewy)
+uses these steps:
+
+```gewy
+|> transaction :ambiguous
+|> key :local_port, :radius_identifier
+|> timing timeout_ms: 1000
+|> reply :access_request, :access_accept, :complete
+|> reply :access_request, :access_reject, :consume
+|> reply :access_request, :access_challenge, :consume
+|> follow :access_request, :access_challenge, :access_request, :radius_state, timeout_ms: 3000, max_rounds: 4
+```
+
+The first compatible reply for an unambiguous pending key consumes it.
+`:complete` also qualifies the result if the corresponding send and receive
+stages were observed. `:consume` only retires the request. A Challenge
+therefore prevents a later Accept from completing the same request.
+A fresh request can reuse that identifier. A reply for a different key,
+an incompatible message type or a reply timestamped before the request
+cannot retire it. The rules do not filter observed stages or send traffic.
+
+The six supported entries use the following vocabularies:
+
+| Request | Compatible replies | Entry eligible for `:complete`, in the same order |
+| --- | --- | --- |
+| `access_request` | `access_accept`, `access_reject`, `access_challenge` | RADIUS `access`, `denied`, `challenge` |
+| `as_request` | `as_reply`, `error` | Kerberos `as`, `as-error` |
+| `tgs_request` | `tgs_reply`, `error` | Kerberos `tgs`, none |
+
+Omitting all rules keeps the adapter's default selection. With explicit
+rules, declare **all three RADIUS pairs or all four Kerberos pairs** once
+each, including those not displayed in this entry. In particular, a TGS
+error retires a pending TGS request, not an AS request. An eligible pair
+can be restricted to `:consume`; a different pair cannot be promoted to
+`:complete`. These outcomes describe observed envelopes, not proof of
+authentication or authorization.
+
+With `timing`, every compatible pair has a separate clock distribution,
+including `:consume` outcomes. For example, replace the Reject rule above
+with `|> reply :access_request, :access_reject, :consume, timeout_ms: 250`.
+A 300 ms Reject now counts as a late Reject, not a completed Access or
+a missing response. Without a reply, the same request is still pending at
+300 ms: there is no basis for guessing which result will arrive.
+
+The optional `timeout_ms` keyword is a positive `u64` no greater than the
+program's `timing` threshold. Without an override, the pair inherits that
+threshold. Omitting `timing` disables measurement and forbids overrides.
+Inspect [reply statistics](export-format.md#reply-statistics) with
+`gewyvern --protocol radius --entry access --summary-only --json`.
+The offline demo answers three identifiers in reverse order (Accept 10 ms,
+Reject 30 ms, Challenge 50 ms), then adds another Challenge and an Accept
+at 10 ms each. Switch to `--entry denied` or `--entry challenge`: only the
+selected pair changes, not the samples. These are synthetic timestamps.
+
+#### Following Transactions
+
+After all explicit `reply` rules, one optional `follow` takes four atoms:
+the source request, its reply, the next request and a host-projected marker.
+Declare `timing` in the same program. The source may be `:consume` or
+`:complete`. This adds evidence to [reply statistics](export-format.md#reply-statistics);
+it does not change the selected result, wait threshold, or single-round key.
+
+The three RADIUS views support the rule above. Within each round, the
+request and reply must match by Identifier. Between rounds require a **new**
+Identifier and the same single, nonempty, opaque
+[State](https://www.rfc-editor.org/rfc/rfc2865.html#section-5.24) on a
+matched Challenge and a later Access-Request. Compare exact bytes, including
+leading zeroes, in one retained transport, session, namespace, socket, IP
+family and port pair. Peer IP is not established by these facts. Order,
+proximity, and a shared socket alone never establish a link.
+
+Only count a link once the successor has its own unambiguous reply. Missing
+or duplicate attributes supply no marker. Competing uses of a marker in
+the same scope invalidate that link even if a later conflict arrives after
+the first successor's reply. There is no cross-window state. A missing
+link does not prove that the conversation ended. No Kerberos continuation
+marker is exposed by the current envelope checks.
+
+No extra step is needed for [chain timing](export-format.md#chain-statistics).
+A matched Challenge followed by another matched Challenge and an Accept
+contributes two gaps but just one end-to-end Accept duration. A request
+carrying a marker whose origin is outside the retained window can still
+start a measurable suffix, not a complete chain. These measurements do
+not alter single-round timeout or result selection.
+
+#### Chain Limits
+
+Two optional `u64` keywords on `follow` set independent observation
+limits. Use either, both or neither. Neither is a protocol default.
+
+- `timeout_ms` is a positive duration no longer than the observation
+  window. It runs from the **first request**, without resetting on replies
+  or subsequent requests. It may be longer or shorter than the per-round
+  `timing` value. Exactly on the deadline is still on time.
+- `max_rounds` is 2..64 including the first request. The first unambiguous
+  start beyond the bound counts once, even before its reply. This does not
+  discard later observations, prevent a final result or change the 64-marker
+  storage limit.
+
+Run the [strict example](examples/radius-chain-limits.gewy):
+
+```sh
+gewyvern --dsl docs/examples/radius-chain-limits.gewy --summary-only --json
+```
+
+It uses the same 90 ms demo with a 75 ms deadline and a two-round limit.
+At 75 ms the second reply has arrived, but request 3 has not. The eventual
+Accept is late, attributed to round 3 `await_request`. Moving the deadline
+to 80 ms, exactly when request 3 arrives, gives `await_reply` instead.
+See [chain policy counters](export-format.md#chain-policy).
+
+#### Chain Assertions
+
+After a timed `follow`, optionally declare what would satisfy the observer.
+These checks apply **per complete, anchored chain**, including final replies
+marked `consume`. They do not select results, stop processing, impose a deadline
+or change the CLI exit status. Omit them to keep the original report.
+
+```gewy
+|> assert :terminal, :access_accept, :access_reject
+|> assert :path, :access_challenge, :access_reject
+|> assert :path, :access_challenge, :access_challenge, :access_accept
+|> assert :latency, total_ms: 90, wait_ms: 20, gap_ms: 10
+```
+
+- `terminal` lists 1..16 distinct final replies to the successor request.
+  The continuation pair itself cannot end the chain.
+- Each `path` is an exact sequence of **reply names**, including the first
+  continuation and the last reply. Declare up to 16 alternatives. Any one
+  suffices; this is not a coverage requirement. A two-round Accept above
+  fails the path check even though its terminal is allowed. Only a follow
+  back to the same request can have more than two rounds. At most 64 links
+  can be confirmed, so a path can name 2..65 replies.
+- `latency` accepts any nonempty subset of `total_ms` (first request to
+  final reply), `wait_ms` (sum of gaps) and `gap_ms` (longest single gap).
+  Each gap runs from a continuation reply to its successor request.
+  Use positive integer milliseconds within the observation window. Equality
+  passes; comparisons use the event clock, not rounded percentiles.
+
+Use at most one terminal list and one latency declaration. All configured
+categories must hold. A known violation wins over missing evidence; without
+one, incomplete evidence gives `unknown`, not success. See
+[assertion results](export-format.md#chain-assertions).
+
+Run the [offline example](examples/radius-chain-assertions.gewy):
+
+```sh
+gewyvern --dsl docs/examples/radius-chain-assertions.gewy --summary-only --json
+```
+
+Its three-round Accept meets all three budgets exactly. Reducing `gap_ms`
+to 9 fails one chain, not two, even though both gaps exceed the budget.
+
 #### Conditional Paths
 
 `branch` is a completion policy, not an action or a value expression.
@@ -738,15 +894,16 @@ It is a sample constraint, not a rule imposed on normal WebSocket traffic.
 
 ### Event-time Measurement
 
-Use `|> timing timeout_ms: 1000` once with a sequence, a branch or a direct paired
-CoAP, TFTP or SIP request transaction. The example threshold is an author
+Use `|> timing timeout_ms: 1000` once with a sequence, a branch, a direct
+CoAP, TFTP or SIP request transaction, or a [multi-result transaction](#transaction-replies)
+for Kerberos or RADIUS. The example threshold is an author
 choice, not a protocol timeout. See the shipped [CoAP GET](../protocols/coap/get/main.gewy),
 [POST](../protocols/coap/post/main.gewy), [PUT](../protocols/coap/put/main.gewy),
 [DELETE](../protocols/coap/delete/main.gewy),
 [TFTP read](../protocols/tftp/read/main.gewy), [SIP register](../protocols/sip/register/main.gewy)
 and [IMAP select](../protocols/imap/select/main.gewy) programs. SSDP wildcard
-responses and Kerberos/RADIUS outcome selection do not support transaction
-timing; the compiler rejects that combination instead of guessing a pair.
+responses do not support transaction timing; the compiler rejects that
+combination instead of guessing a pair.
 
 For a [timed branch](../protocols/sip/denied/main.gewy), one timeout
 threshold applies from the first **observed** phase, not from the last

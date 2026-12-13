@@ -36,21 +36,21 @@ impl ControlPacketKind {
         }
     }
 
+    pub(crate) const ALL: &'static [Self] = &[
+        Self::ArpRequest,
+        Self::ArpReply,
+        Self::IcmpEchoRequest,
+        Self::IcmpEchoReply,
+        Self::IcmpUnreachable,
+        Self::Icmpv6EchoRequest,
+        Self::Icmpv6EchoReply,
+        Self::Icmpv6Unreachable,
+        Self::NdpSolicit,
+        Self::NdpAdvertise,
+    ];
+
     pub fn from_label(label: &str) -> Option<Self> {
-        [
-            Self::ArpRequest,
-            Self::ArpReply,
-            Self::IcmpEchoRequest,
-            Self::IcmpEchoReply,
-            Self::IcmpUnreachable,
-            Self::Icmpv6EchoRequest,
-            Self::Icmpv6EchoReply,
-            Self::Icmpv6Unreachable,
-            Self::NdpSolicit,
-            Self::NdpAdvertise,
-        ]
-        .into_iter()
-        .find(|kind| kind.label() == label)
+        Self::ALL.iter().copied().find(|kind| kind.label() == label)
     }
 
     pub(super) fn direction(self) -> PacketDir {

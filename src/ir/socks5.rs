@@ -37,21 +37,21 @@ impl Socks5FrameKind {
         }
     }
 
+    pub(crate) const ALL: &'static [Self] = &[
+        Self::OfferNone,
+        Self::OfferPassword,
+        Self::SelectNone,
+        Self::SelectPassword,
+        Self::AuthRequest,
+        Self::AuthOk,
+        Self::AuthDenied,
+        Self::ConnectRequest,
+        Self::ConnectSuccess,
+        Self::ConnectDenied,
+    ];
+
     pub fn from_label(label: &str) -> Option<Self> {
-        [
-            Self::OfferNone,
-            Self::OfferPassword,
-            Self::SelectNone,
-            Self::SelectPassword,
-            Self::AuthRequest,
-            Self::AuthOk,
-            Self::AuthDenied,
-            Self::ConnectRequest,
-            Self::ConnectSuccess,
-            Self::ConnectDenied,
-        ]
-        .into_iter()
-        .find(|kind| kind.label() == label)
+        Self::ALL.iter().copied().find(|kind| kind.label() == label)
     }
 
     pub(super) fn scope(self) -> ObservationScope {

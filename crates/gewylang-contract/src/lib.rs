@@ -9,10 +9,11 @@ mod branch;
 pub use branch::{BranchBuilder, BranchPlan, CompareOp, PhaseRepeat};
 mod completion;
 pub use completion::{
-    Completion, OverflowPolicy, RetryPolicy, SequenceScope, TransactionPlan, TransactionPolicy,
+    ChainAssertions, Completion, FollowRule, LatencyBudget, OverflowPolicy, ReplyAction, ReplyRule,
+    RetryPolicy, SequenceScope, TransactionPlan, TransactionPolicy,
 };
 
-fn valid_component_name(name: &str) -> bool {
+pub fn valid_component_name(name: &str) -> bool {
     (1..=128).contains(&name.len())
         && name
             .bytes()

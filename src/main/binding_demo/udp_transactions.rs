@@ -25,12 +25,8 @@ pub(super) fn samples(operation: &str) -> Option<Vec<Sample>> {
         TftpRead => tftp(1, &[0, 3, 0, 1, 42]),
         TftpWrite => tftp(2, &[0, 4, 0, 0]),
         TftpError => tftp(1, b"\0\x05\0\x01missing\0"),
-        RadiusAccess => radius(2),
-        RadiusDenied => radius(3),
-        RadiusChallenge => radius(11),
-        KerberosAs => kerberos(10, 11),
-        KerberosTgs => kerberos(12, 13),
-        KerberosAsError => kerberos(10, 30),
+        RadiusAccess | RadiusDenied | RadiusChallenge => radius(),
+        KerberosAs | KerberosTgs | KerberosAsError => kerberos(),
         _ => return None,
     })
 }
@@ -70,16 +66,34 @@ fn sip(method: &str) -> Vec<Sample> {
 }
 
 // Only synthetic outer envelopes. No valid authenticators, identities or tickets.
-fn radius(reply: u8) -> Vec<Sample> {
-    let header = |code| {
+fn radius() -> Vec<Sample> {
+    let header = |code, id| {
         let mut bytes = vec![0; 20];
-        bytes[..4].copy_from_slice(&[code, 42, 0, 20]);
+        bytes[..4].copy_from_slice(&[code, id, 0, 20]);
         bytes
     };
-    vec![(Egress, 1812, header(1)), (Ingress, 1812, header(reply))]
+    let marked = |code, id, tag| {
+        let mut bytes = header(code, id);
+        bytes[3] = 23;
+        bytes.extend([24, 3, tag]);
+        bytes
+    };
+    // Three requests answered in reverse order, then two linked rounds.
+    vec![
+        (Egress, 1812, header(1, 40)),
+        (Egress, 1812, header(1, 41)),
+        (Egress, 1812, header(1, 42)),
+        (Ingress, 1812, header(2, 42)),
+        (Ingress, 1812, header(3, 41)),
+        (Ingress, 1812, marked(11, 40, 1)),
+        (Egress, 1812, marked(1, 43, 1)),
+        (Ingress, 1812, marked(11, 43, 2)),
+        (Egress, 1812, marked(1, 44, 2)),
+        (Ingress, 1812, header(2, 44)),
+    ]
 }
 
-fn kerberos(request: u8, reply: u8) -> Vec<Sample> {
+fn kerberos() -> Vec<Sample> {
     fn envelope(code: u8) -> Vec<u8> {
         let (first, rest): (u8, &[u8]) = match code {
             10 | 12 => (0xa1, b"\xa4\x04\x30\x02\x05\0"),
@@ -106,10 +120,16 @@ fn kerberos(request: u8, reply: u8) -> Vec<Sample> {
         bytes.extend(rest);
         bytes
     }
-    vec![
-        (Egress, 88, envelope(request)),
-        (Ingress, 88, envelope(reply)),
-    ]
+    // No echoed ID: keep these sequential, including both kinds of error.
+    [(10, 11), (12, 13), (10, 30), (12, 30)]
+        .into_iter()
+        .flat_map(|(request, reply)| {
+            [
+                (Egress, 88, envelope(request)),
+                (Ingress, 88, envelope(reply)),
+            ]
+        })
+        .collect()
 }
 
 pub(super) fn facts(

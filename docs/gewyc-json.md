@@ -37,6 +37,8 @@ Representative fixture snapshots for this page:
 
 This page covers the JSON emitted by the compiler-facing `gewyc` surfaces:
 
+- [`catalog`](#catalog-surface) (no source input)
+- [`preflight`](#preflight-surface) (JSON draft, no source input)
 - `frontend`
 - `binding`
 - `diagnostics`
@@ -145,6 +147,131 @@ The stamp schema is
 [`docs/contracts/gewylang-language-contract-v1.schema.json`](contracts/gewylang-language-contract-v1.schema.json).
 It versions language semantics independently from the outer
 `schema_hint.schema_version` renderer envelope.
+
+## Catalog Surface
+
+`gewyc catalog [all|SECTION [NAME]] [--json] [--out PATH]` queries the
+compiler and its built-in host. No source file, installed protocol packages,
+live capture, elevated privileges or server are required. Run from the
+repository root after [building the CLIs](../README.md#run-it-locally):
+
+```sh
+./target/lean/gewyc catalog --json
+./target/lean/gewyc catalog types --json
+./target/lean/gewyc catalog predicates udp_message_observed --json
+./target/lean/gewyc catalog parameters udp_packet_meta_fragment.sample_payload_offsets --json
+./target/lean/gewyc catalog transactions coap_get --json
+./target/lean/gewyc catalog constraints assert --json
+./target/lean/gewyc catalog all --json --out target/gewylang-catalog.json
+```
+
+Require `surface_id: "gewyc.catalog"` and `schema_hint.schema_version: 1`.
+The payload includes `language`, `syntax_version` and `compiler_version`.
+It describes the running build, not the contents of an input file or an
+IR stage. Cache per build, not just per syntax version.
+
+- No arguments: `payload.index` maps section names to sorted lists of IDs.
+- A section, optionally followed by an exact ID: read
+  `payload.sections[section][id]`. Only selected entries are returned.
+  IDs have no leading colon. A dot in a parameter ID is part of the key.
+- `all`: the same `payload.sections` map with all entries. Prefer focused
+  reads for model context. Unknown names, extra arguments or incompatible
+  options exit 2 with a diagnostic on stderr and no replacement report.
+  Check the exit status before reading an existing `--out` file.
+
+| Section | Entry ID example | Meaning |
+| --- | --- | --- |
+| `predicates` | `udp_message_observed` | Canonical syntax pattern and raw example before quoting; check `kinds`, `methods` or `qualifiers` where present. |
+| `ports` | `coap` | Numeric value for a named port in the predicate grammar, not proof of protocol support. |
+| `fragments` | `udp_packet_meta_fragment` | Emitted and required fact **kinds**, plus fully qualified parameter IDs. |
+| `parameters` | `udp_packet_meta_fragment.sample_payload_offsets` | Registry `declared_type` versus `accepted_types`. A prefix `0..128` covers offsets 0 through 127. |
+| `types` | `phase` | Function parameter kinds. Fragment value types such as `string` are not necessarily valid function annotations. |
+| `transactions` | `coap_get` | Paired operation, minimum and optional key fields, allowed retries, timing support, compatible replies, follow marker and sample prefix. |
+| `constraints` | `observe` | Step-specific arguments, aliases, prerequisites, limits or exclusions. `after` means a prior step, not necessarily adjacent. |
+
+For predicates with `kinds`, read `requirements_by_kind[kind]`; otherwise
+read `requirements`. Match `fact_kinds` to fragment `emits`, then check the
+fragment's own `requires`. A `sample_prefix_bytes` of N means offsets
+`0..N` (exclusive). For `offsets_from: "qualifiers"`, compute offsets from
+the actual byte tests. For `derive_from: "children"`, inspect **all** nested
+predicates, including both sides of `any`. These are evidence requirements,
+not an assurance that a particular collector supplies those facts.
+
+For example, `transactions.coap_get.key` requires `local_port`,
+`coap_message_id` and `coap_token`. Field order does not matter.
+`optional` excludes refinements that cannot fit. Opaque key values are
+never returned. An empty `replies` array means no explicit reply table;
+otherwise omit the table or cover every pair with an allowed action.
+`follow: null` means no chain marker for this operation. Only
+`constraints.assert` describes the assertion syntax; it does **not** enable
+assertions on an operation without a timed `follow`.
+
+Patterns show canonical forms, not every legacy spelling. Consult
+[the reference](dsl-reference.md) for detailed restrictions and validate
+the actual program with [findings and envelope](gewylang-llm-guide.md#validation-loop).
+Catalog membership is not a runtime result or a live-support claim.
+
+## Preflight Surface
+
+`gewyc preflight <draft.json|-> [--json] [--out PATH]` checks a proposed
+combination against this build's host and completion rules. It never loads
+packages, follows includes, attaches probes or writes a source file.
+Use the [complete CoAP example](examples/coap-get.preflight.json) or
+start with a single predicate:
+
+```json
+{
+  "fragments": ["sock_lineage_fragment"],
+  "observations": [{"pred": "process_bound"}]
+}
+```
+
+```sh
+./target/lean/gewyc preflight docs/examples/coap-get.preflight.json --json
+```
+
+Use a regular UTF-8 file or `-` for stdin. Send one JSON object, at most
+64 KiB, with no unknown or repeated fields. Names are bare, without `:`.
+
+| Field | Meaning |
+| --- | --- |
+| `observations` | 1 to 128 objects. `pred` is the raw predicate, at most 4096 bytes and 12 levels of nesting. `stage`, `event` and `narr` default to `none`; `dedupe` defaults to false. Use `mod` with `phase`. Set an emitting stage for each phase in a completion. |
+| `fragments` | Up to 32 selected IDs. No implicit selection. Resolve both observation requirements and dependencies of the fragments themselves. |
+| `parameters` | Up to 32 fully qualified keys mapped to JSON booleans, unsigned integers or strings. The owning fragment must be selected. |
+| `operation` | Required with steps. Use a paired operation from `catalog transactions` for transaction matching. |
+| `window_ms` | Positive duration in milliseconds, default 5000. Bounds timing and chain budgets. |
+| `steps` | Up to 128 ordered objects: `step` is a name, `args` is an array of positional atom names, `options` maps keyword names to unsigned integers or an `overflow` policy name. Omit empty arguments or options. |
+
+Use [catalog constraints](#catalog-surface) for `sequence`, `transaction`,
+`branch`, `timing` and their dependent steps: `key`, `reply`, `follow`,
+`assert`, `when`, `optional`, `repeat`, `partition`, `bind`, `compare`.
+For example, `{"step":"sequence","args":["socket","send","receive"]}`
+requires one emitter per named phase in a single module. Omitting a
+transaction's `key` uses its default fields; an explicit empty key is invalid.
+
+**Read the decision, not just the exit status.** A well-formed report
+exits 0 even with findings. Require `surface_id: "gewyc.preflight"`,
+`schema_hint.schema_version: 1` and `payload.valid: true`. The payload also
+includes the catalog build fields, `effective_key` (names only or null),
+`finding_count` and `findings`. Each finding has a `code`, JSON pointer
+`path` (zero-based indices, possibly a missing field), `message`,
+`suggestion` and optional `details`. Examples:
+
+| Code | How to repair |
+| --- | --- |
+| `invalid_predicate`, `unknown_signal` | Look up the family or type and use a supported spelling. |
+| `missing_fact` | Select **one** of `details.producers` for `details.fact`; check its own dependencies. |
+| `missing_samples` | Extend the selected producer's parameter from `details.parameters` using `suggested_offsets`. |
+| `transaction_key` | Add `details.missing` and remove `details.unsupported`. |
+| `transaction_phases` | Add `details.missing_predicates` or fix stage emission, module and phase collisions. |
+| `step_constraint`, `completion_constraint` | Fix step order or arguments, then check `details.missing_phases` when present. |
+
+Preflight checks **every** proposed observation, including its event and
+narrative requirements. Independent issues can appear together; an invalid
+step can block later checks. Recheck after repairs. Input/usage failures
+(exit 2) do not replace an existing report; output failures exit 1.
+Passing does not check source syntax, includes, package context or runtime
+traffic. Always validate the final source with `gewyc findings` and `envelope`.
 
 ## Frontend Surface
 

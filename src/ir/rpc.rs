@@ -54,26 +54,27 @@ impl RpcFrameKind {
         }
     }
 
+    pub(crate) const ALL: &'static [Self] = &[
+        Self::GrpcRequest,
+        Self::GrpcSend,
+        Self::GrpcReceive,
+        Self::GrpcStatus,
+        Self::OtlpPartial,
+        Self::OtlpError,
+        Self::Http3SendRequest,
+        Self::Http3ReceiveRequest,
+        Self::Http3SendResponse,
+        Self::Hy2AuthRequest,
+        Self::Hy2AuthResponse,
+        Self::Hy2TcpRequest,
+        Self::Hy2TcpResponse,
+        Self::Hy2UdpSend,
+        Self::Hy2UdpReceive,
+        Self::Http3ReceiveResponse,
+    ];
+
     pub fn from_label(label: &str) -> Option<Self> {
-        match label {
-            "grpc_request" => Some(Self::GrpcRequest),
-            "grpc_send" => Some(Self::GrpcSend),
-            "grpc_receive" => Some(Self::GrpcReceive),
-            "grpc_status" => Some(Self::GrpcStatus),
-            "otlp_partial" => Some(Self::OtlpPartial),
-            "otlp_error" => Some(Self::OtlpError),
-            "http3_send_request" => Some(Self::Http3SendRequest),
-            "http3_receive_request" => Some(Self::Http3ReceiveRequest),
-            "http3_send_response" => Some(Self::Http3SendResponse),
-            "hy2_auth_request" => Some(Self::Hy2AuthRequest),
-            "hy2_auth_response" => Some(Self::Hy2AuthResponse),
-            "hy2_tcp_request" => Some(Self::Hy2TcpRequest),
-            "hy2_tcp_response" => Some(Self::Hy2TcpResponse),
-            "hy2_udp_send" => Some(Self::Hy2UdpSend),
-            "hy2_udp_receive" => Some(Self::Hy2UdpReceive),
-            "http3_receive_response" => Some(Self::Http3ReceiveResponse),
-            _ => None,
-        }
+        Self::ALL.iter().copied().find(|kind| kind.label() == label)
     }
 
     pub(super) fn fact_kind(self) -> FactKindTag {

@@ -1,10 +1,19 @@
 //! Event-time analysis. Only the host advances the observation horizon.
+mod assertions;
+pub use assertions::{AssertionReport, AssertionVerdict, BudgetResult, ExpectedPath};
+mod chains;
+mod policy;
+pub use policy::{ChainPolicyReport, ChainTimeout, ChainWait};
+mod replies;
 use crate::{DefaultEventTime, EventTime};
 use alloc::borrow::ToOwned;
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
+pub(crate) use chains::ChainEnd;
+pub use chains::{ChainTerminal, ChainTiming};
 use core::time::Duration;
+pub use replies::{FollowReport, ReplyTerminal, ReplyTiming, ReplyWait};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WindowProfile {
@@ -135,9 +144,32 @@ pub struct TimingReport {
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub branches: Option<crate::BranchTiming>,
+    #[cfg_attr(
+        feature = "std",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub replies: Option<ReplyTiming>,
 }
 
 impl TimingReport {
+    pub fn fits_window(&self, duration_ms: u64) -> bool {
+        self.timeout_ms <= duration_ms
+            && self
+                .replies
+                .as_ref()
+                .and_then(|r| r.follow.as_ref())
+                .and_then(|f| f.chains.as_ref())
+                .is_none_or(|c| {
+                    c.policy
+                        .as_ref()
+                        .and_then(|p| p.timeout_ms)
+                        .is_none_or(|limit| limit <= duration_ms)
+                        && c.assertions
+                            .as_ref()
+                            .is_none_or(|a| a.fits_window(duration_ms))
+                })
+    }
+
     pub(crate) fn empty(timeout_ms: u64, frozen: bool) -> Option<Self> {
         if timeout_ms == 0 || timeout_ms > i64::MAX as u64 {
             return None;
@@ -156,6 +188,7 @@ impl TimingReport {
             total: None,
             transitions: Vec::new(),
             branches: None,
+            replies: None,
         })
     }
 
@@ -166,6 +199,9 @@ impl TimingReport {
             || (!self.frozen && self.timed_out > 0)
         {
             return false;
+        }
+        if let Some(replies) = &self.replies {
+            return self.branches.is_none() && replies.valid(self);
         }
         if let Some(branches) = &self.branches {
             return branches.valid(self);
@@ -196,6 +232,7 @@ pub struct TimingCollector<T = DefaultEventTime> {
     timeout: Duration,
     report: TimingReport,
     samples: Vec<Vec<u64>>,
+    chain_samples: Option<alloc::boxed::Box<chains::ChainSamples>>,
 }
 
 impl TimingCollector {
@@ -210,6 +247,10 @@ impl TimingCollector {
 }
 
 impl<T: EventTime> TimingCollector<T> {
+    pub(crate) fn horizon(&self) -> Option<T> {
+        self.end
+    }
+
     pub fn with_event_time(
         timeout_ms: u64,
         end: Option<T>,
@@ -234,6 +275,7 @@ impl<T: EventTime> TimingCollector<T> {
                 ..TimingReport::empty(timeout_ms, end.is_some())?
             },
             samples: vec![Vec::new(); phases.len()],
+            chain_samples: None,
         })
     }
 
@@ -274,7 +316,8 @@ impl<T: EventTime> TimingCollector<T> {
     }
 
     pub fn complete(&mut self, times: &[T]) {
-        if times.len() != self.samples.len() || !times.is_sorted() {
+        if self.report.replies.is_some() || times.len() != self.samples.len() || !times.is_sorted()
+        {
             self.report.invalid_clock += 1;
             return;
         }
@@ -319,19 +362,44 @@ impl<T: EventTime> TimingCollector<T> {
 
     pub fn truncate(&mut self) {
         self.report.truncated = true;
+        if let Some(follow) = self.follow_report() {
+            follow.truncated = true;
+        }
     }
 
     pub fn finish(mut self) -> TimingReport {
         if !self.report.truncated {
-            self.report.total = Distribution::from_samples(&mut self.samples[0]);
-            for (edge, values) in self
-                .report
-                .transitions
-                .iter_mut()
-                .zip(&mut self.samples[1..])
-            {
-                edge.elapsed = Distribution::from_samples(values);
+            if let Some(replies) = &mut self.report.replies {
+                for (terminal, samples) in replies.terminals.iter_mut().zip(&mut self.samples) {
+                    terminal.total = Distribution::from_samples(samples);
+                }
+                if let (Some(follow), Some(raw)) = (&mut replies.follow, self.chain_samples)
+                    && !follow.truncated
+                {
+                    raw.finish(follow);
+                }
+            } else {
+                self.report.total = Distribution::from_samples(&mut self.samples[0]);
+                for (edge, values) in self
+                    .report
+                    .transitions
+                    .iter_mut()
+                    .zip(&mut self.samples[1..])
+                {
+                    edge.elapsed = Distribution::from_samples(values);
+                }
             }
+        }
+        if let Some(verdict) = self.report.assertion_verdict()
+            && let Some(checks) = self
+                .report
+                .replies
+                .as_mut()
+                .and_then(|r| r.follow.as_mut())
+                .and_then(|f| f.chains.as_mut())
+                .and_then(|c| c.assertions.as_mut())
+        {
+            checks.verdict = verdict;
         }
         self.report
     }
