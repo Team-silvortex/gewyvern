@@ -8,7 +8,7 @@
       "families": ["http"],
       "route": "scoped_tcp",
       "surface": "capture-http-status",
-      "observed": "First HTTP/1.1 status prefix by default (CI #108 DEB, RPM and workspace). --response-sequence reports complete statuses in order including interim responses. Version 2.8.3 adds --request-timing for pipelined GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS (including OPTIONS *) with interim statuses and separate durations for reuse idle time, request headers and body, final TTFB, response headers and body. Timing can report pending close/reset direction, open waits and early error headers. CLI timing_summary reports nearest-rank P50/P95/P99 and the slowest completed request per phase and total, globally and by method, exact status and status class, including method/status combinations. phase_attribution separates observed time from a majority-phase inference for the slowest request and P95 tail. An exact repeat of the last outstanding request-ending segment keeps the original timing and increments a socket count. On open connections it distinguishes idle, awaiting a final reply, uploading and receiving a body, with optional time since the last HTTP payload. Unfinished uploads have separate method, interim statuses and egress payload counts. Since 2.8.4, --request-timing --rolling retires completed FIFO pairs and reports their count separately from the retained window. lifetime_summary includes retired and retained completions, exact counts and slowest locators, and nearest-rank P50/P95/P99 intervals per phase and total plus totals by method. Workspace builds after 2.8.4 also count lifetime completions by exact final status and report total latency by status class. Both detailed modes show incomplete body progress for fixed-length, chunked and server-FIN-delimited responses.",
+      "observed": "First HTTP/1.1 status prefix by default (CI #108 DEB, RPM and workspace). --response-sequence reports complete statuses in order including interim responses. Version 2.8.3 adds --request-timing for pipelined GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS (including OPTIONS *) with interim statuses and separate durations for reuse idle time, request headers and body, final TTFB, response headers and body. Timing can report pending close/reset direction, open waits and early error headers. CLI timing_summary reports nearest-rank P50/P95/P99 and the slowest completed request per phase and total, globally and by method, exact status and status class, including method/status combinations. phase_attribution separates observed time from a majority-phase inference for the slowest request and P95 tail. An exact repeat of the last outstanding request-ending segment keeps the original timing and increments a socket count. On open connections it distinguishes idle, awaiting a final reply, uploading and receiving a body, with optional time since the last HTTP payload. Unfinished uploads have separate method, interim statuses and egress payload counts. Since 2.8.4, --request-timing --rolling retires completed FIFO pairs and reports their count separately from the retained window. lifetime_summary includes retired and retained completions, exact counts and slowest locators, and nearest-rank P50/P95/P99 intervals per phase and total plus totals by method. Version 2.8.5 also counts lifetime completions by exact final status and reports total latency by status class. Both detailed modes show incomplete body progress for fixed-length, chunked and server-FIN-delimited responses.",
       "limit": "IPv4 loopback only. Neither prefix nor FIN proves application delivery. Reset and client-only FIN cannot confirm a close-delimited response. Ingress sequence: 32 statuses/socket, no HEAD. Bidirectional timing: 8 frames/direction including interim responses, TTFB for complete requests only, not server processing time. Egress does not prove delivery. First and overlapping requests have no reuse interval. Total excludes idle. No root cause inference. The 2.8.4 coverage summary distinguishes sockets without latency samples from nonzero capture counters, and early final headers do not establish a completed upload. In rolling mode timing_summary percentiles and slowest locators only cover retained samples. Lifetime distributions cover verified completions during this capture, not the entire socket before attachment; their bounds are inclusive, not point estimates. Exact-code latency and method/status breakdowns are window-only. Even with rolling, outstanding requests and interim frames can still fill the window. The frame_limit field identifies the request or response direction that received more payload after eight frames, not a number of lost requests. A discontinuity withholds the socket and reports relative sequence context. Quiet time is connection-wide. No inferred client timeout or cancellation intent. Neither option is in CI #108. No CONNECT, stacked transfer codings, upgrades or HTTPS.",
       "evidence": ["docs/fixtures/gewyvern_http_status_cli_linux_x86_64_20261127.json", "docs/fixtures/gewyvern_http_status_ci108_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_sequence_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_chunked_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_timing_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_eof_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_methods_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_pending_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_body_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_upload_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_reuse_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_phases_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_aggregate_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_groups_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_attribution_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_continuity_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_coverage_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_frame_limit_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_rolling_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_lifetime_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_load_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_read_window_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_spans_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_classes_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_classes_load_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_field_lines_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_stage_cost_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_status_line_linux_x86_64_20261212.json", "docs/fixtures/gewyvern_http_content_length_linux_x86_64_20261212.json"]
     },
@@ -133,6 +133,182 @@
       "evidence": ["docs/fixtures/gewyvern_rtsp_linux_x86_64_20261113.json"]
     },
     {
+      "families": ["bgp"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared TCP facts on remote port 179 distinguish aligned BGP-4 OPEN and KEEPALIVE messages in either direction by marker, frame length, type and body shape.",
+      "limit": "One complete leading message only. No reassembly, extended OPEN parameters, session state, peer health, UPDATE processing or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/routing_packet_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["ospf"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared IPv4 protocol 89 facts distinguish OSPFv2 Hello and Database Description messages in either direction using declared length, fixed fields and neighbor or LSA header widths.",
+      "limit": "Unauthenticated base format up to 512 bytes without IP options. No checksum verification, OSPFv3, adjacency, database equality or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/routing_packet_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["rip"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared IPv4 UDP facts on remote port 520 distinguish outbound RIPv2 requests from inbound responses. Metric 16 in any complete IPv4 response entry qualifies unreachable; a whole-table request does not.",
+      "limit": "Requires a complete unauthenticated base datagram without IP options, at most 25 entries. No route installation, withdrawal confirmation, RIPng or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/routing_packet_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["arp"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared Ethernet/IPv4 ARP bodies separate an outbound who-has from an inbound is-at by direction, address widths and opcode.",
+      "limit": "Independent observations, not verified ownership, a matched answer, neighbor cache state or live link capture.",
+      "evidence": ["tests/protocol_runtime_cases/link_control_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["icmp", "icmpv6"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared Echo pairs require a matching socket, identifier and sequence in order. Destination Unreachable candidates require a recognized code and a quote of the corresponding IP family.",
+      "limit": "No checksum, peer or payload validation. No application attribution from a quote, no diagnosis from silence and no live ICMP collector.",
+      "evidence": ["tests/protocol_runtime_cases/link_control_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["ndp"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared ICMPv6 headers separate outbound solicitation from inbound advertisement by direction, type, code and a complete nonzero, non-multicast target.",
+      "limit": "No hop-limit, checksum, option or sender verification; not proof of ownership, duplicate address detection, cache update or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/link_control_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["otlp"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared OTLP/HTTP POST request lines on port 4318 or 80 separate traces, metrics and logs. A following HTTP error or complete HTTP 200 JSON partialSuccess with a positive count for the requested signal qualifies the corresponding response entry.",
+      "limit": "Single outstanding export in aligned packet facts, not pipelining, OTLP/gRPC, protobuf, delivery confirmation or live capture. A zero-count warning does not prove rejection.",
+      "evidence": ["tests/protocol_runtime_cases/rpc_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["grpc"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared plaintext HTTP/2 frames on TCP 50051, 4317 or 443. Static or literal request headers and same-stream length-delimited messages distinguish a single exchange from repeated messages. Terminal grpc-status trailers require matching request headers.",
+      "limit": "One frame per fact, up to 512 bytes, restricted HPACK and up to 64 stream IDs. No Huffman or dynamic table, continuation, decryption, RPC schema, deduplication or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/rpc_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["http3"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared decoded QUIC STREAM bytes on UDP 443 contain static QPACK HTTP/3 request and response headers on the same client-originated bidirectional stream. Peer and local close paths have different direction and order requirements.",
+      "limit": "Already-decoded STREAM facts, offset zero, explicit length, restricted static fields and up to 64 stream IDs. Not UDP decryption, stream reassembly, proof of failure or live HTTP/3 detection.",
+      "evidence": ["tests/protocol_runtime_cases/rpc_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["graphql"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared outbound TCP facts on ports 80 and 4000: a complete GET query parameter or length-delimited JSON POST to /graphql distinguishes a simple query, mutation or subscription declaration.",
+      "limit": "One aligned HTTP/1 request, 128-byte line and 256-byte sample. No schema validation, multiple definitions, WebSocket frames, successful execution or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/observability_api_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["prometheus"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared outbound HTTP/1 request lines up to 128 bytes distinguish /metrics, remote write, instant and range queries, rule or alert reads and Alertmanager submission on selected ports.",
+      "limit": "Compatible endpoint candidates only. No PromQL or protobuf decoding, server identification, evaluation, notification delivery or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/observability_api_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["loki"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared TCP facts on ports 3100 and 80 distinguish Loki push, queries, tail, label and series reads and ruler operations by HTTP/1 method and path in the first 128 bytes.",
+      "limit": "No log payloads decoded, response pairing, WebSocket frame delivery, rule persistence or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/observability_api_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["jaeger"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared outbound TCP facts distinguish HTTP/1 collector, trace query, dependency and sampling requests by method, port and path. UDP 6831 requires a compact Thrift oneway emitBatch prefix with a one-byte sequence ID and initial struct marker.",
+      "limit": "First 128 bytes for HTTP and a 14-byte UDP header candidate. No gRPC, decoded span batches, sampling result, storage confirmation or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/observability_api_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["etcd"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared TCP facts on port 2379: a complete outbound HTTP/1 request line in the first 128 bytes matches health, status, KV Range or Put, Watch or selected lease gateway endpoints.",
+      "limit": "Plaintext candidates only. No native gRPC, TLS, watch events, lease state, response correlation or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/search_control_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["consul"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared TCP facts on port 8500 or 80: a complete outbound HTTP/1 request line in the first 128 bytes distinguishes selected health, catalog, service discovery, KV and session paths by method and path segments.",
+      "limit": "No stream reassembly, URL decoding, query interpretation, lock state, response correlation or live capture. Method alone is insufficient.",
+      "evidence": ["tests/protocol_runtime_cases/search_control_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["elasticsearch"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared TCP facts on port 9200 or 80: a complete outbound HTTP/1 request line in the first 128 bytes distinguishes cluster health, search, document indexing and bulk requests.",
+      "limit": "Selected literal and single-segment paths only. No service identification, query body, response correlation, per-item outcome or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/search_control_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["kafka"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared outbound TCP facts on remote port 9092: both API key bytes at offsets 4-5 distinguish Produce, Fetch, Metadata and ApiVersions requests. Inbound data alone does not qualify an operation.",
+      "limit": "Assumes a frame-aligned prefix. No frame length validation, correlation ID matching, topic or response decoding, acknowledgement or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/broker_coordination_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["amqp"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared TCP facts on remote port 5672: ordered AMQP startup markers, Basic.Publish then Basic.Ack, Basic.Consume then Basic.Deliver, and startup followed by publish and ack. The denial path requires Connection.Close code 403 after startup. Checks method frame type, class and method IDs.",
+      "limit": "Order within one flow, not channel, delivery tag or message correlation. A 403 marker does not identify the cause. No full frame decoding, message contents or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/broker_coordination_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["zookeeper"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared TCP facts on remote port 2181: ordered connect prefixes, selected read, write and watch opcodes, notification header with event type position present, and header-only NoAuth or AuthFailed replies. Success and unrelated errors do not qualify a denial.",
+      "limit": "Fixed offsets, not stream framing, XID correlation, session establishment, successful mutations, watch delivery or a live peer. Connect covers the version-zero shape with a 16-byte buffer length only.",
+      "evidence": ["tests/protocol_runtime_cases/broker_coordination_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["cassandra"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared TCP facts on remote port 9042: byte 4 distinguishes outbound STARTUP and QUERY from inbound AUTHENTICATE, RESULT and ERROR. Route-only demo input produces no RESULT or ERROR IR.",
+      "limit": "Fixed-offset opcode tests, not frame validation, stream matching, CQL decoding, query success or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/document_store_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["mongodb"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared TCP facts on remote port 27017: bytes 12-15 distinguish outbound OP_MSG or OP_QUERY and inbound OP_MSG or OP_REPLY. Legacy QueryFailure additionally requires the flag at byte 16.",
+      "limit": "No message reassembly, BSON parsing, request/reply correlation, command outcome or live capture. The generic reply entry is not a success signal.",
+      "evidence": ["tests/protocol_runtime_cases/document_store_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["mssql"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared TCP facts on remote port 1433 distinguish outbound PRELOGIN, LOGIN and SQL batch from inbound tabular responses. Token entries also check byte 8 for COLMETADATA, ROW/NBCROW, DONE/DONEPROC/DONEINPROC, ENVCHANGE or ERROR.",
+      "limit": "Only the first token position is tested. No token stream parsing, DONE status bits, query success or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/document_store_protocol_runtime_ir_tdd.rs"]
+    },
+    {
       "families": ["dhcp"],
       "route": "fixture_ir",
       "surface": null,
@@ -214,14 +390,12 @@
     }
   ],
   "needs_audit": [
-    "amqp", "arp", "bgp", "cassandra", "coap", "consul",
-    "elasticsearch", "etcd", "geneve", "graphql",
-    "gre", "grpc", "gtpu", "http3", "https", "hy2",
-    "icmp", "icmpv6", "imap", "ipsec", "jaeger", "kafka",
-    "kerberos", "l2tp", "loki", "mongodb",
-    "mssql", "ndp", "ospf", "otlp", "pptp",
-    "prometheus", "radius", "rdp", "rip", "s3", "sip",
+    "coap", "geneve",
+    "gre", "gtpu", "https", "hy2",
+    "imap", "ipsec",
+    "kerberos", "l2tp", "pptp",
+    "radius", "rdp", "s3", "sip",
     "smb", "socks5", "ssdp", "syslog", "tftp", "vxlan",
-    "websocket", "wireguard", "zookeeper"
+    "websocket", "wireguard"
   ]
 }

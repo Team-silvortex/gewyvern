@@ -162,52 +162,22 @@ pub fn packet_fact_with_dir_and_payload_and_byte1(
     }
 }
 
-pub fn packet_fact_with_dir_and_payload_and_byte10(
-    id: u64,
-    cookie: u64,
-    tcp_flags: u16,
-    dir: PacketDir,
-    local_port: Option<u16>,
-    remote_port: Option<u16>,
-    payload_byte0: Option<u8>,
-    payload_byte10: Option<u8>,
-    payload_prefix2: Option<u16>,
-    payload_prefix4: Option<u32>,
-) -> FactEnvelope {
-    FactEnvelope {
-        id: FactId(id),
-        ts: SystemTime::UNIX_EPOCH + Duration::from_millis(id * 10),
-        cpu: CpuId(0),
-        ifindex: Some(2),
-        session: SessionId(1),
-        fragment_id: "tcp_packet_meta_fragment".into(),
-        kind: FactKind::PacketMeta(PacketMetaFact {
-            udp_offload: None,
-            dhcpv6_endpoint: None,
-            netns: 1,
-            sk_cookie: Some(cookie),
-            dir,
-            local_port: local_port.or(Some(42310)),
-            remote_port: remote_port.or(Some(443)),
-            payload_byte0,
-            payload_byte1: None,
-            payload_prefix2,
-            payload_prefix4,
-            payload_byte4: None,
-            payload_byte5: None,
-            payload_byte9: None,
-            payload_byte10,
-            payload_byte13: None,
-            payload_bytes: std::collections::BTreeMap::new(),
-            l3_proto: 0x0800,
-            l4_proto: 6,
-            tot_len: 60,
-            tcp_flags,
-            seq: Some(id as u32),
-            ack: None,
-            window: Some(65535),
-        }),
-    }
+pub fn amqp_method_bytes(class: u16, method: u16) -> [(u16, u8); 5] {
+    let [class_hi, class_lo] = class.to_be_bytes();
+    let [method_hi, method_lo] = method.to_be_bytes();
+    [
+        (0, 1),
+        (7, class_hi),
+        (8, class_lo),
+        (9, method_hi),
+        (10, method_lo),
+    ]
+}
+
+pub fn amqp_access_refused() -> Vec<(u16, u8)> {
+    let mut bytes = amqp_method_bytes(10, 50).to_vec();
+    bytes.extend([(11, 0x01), (12, 0x93)]);
+    bytes
 }
 
 pub fn packet_fact_with_dir_and_payload_and_byte4(

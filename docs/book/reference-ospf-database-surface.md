@@ -20,9 +20,11 @@ routers form or repair adjacency.
 
 ## Runtime Shape
 
-- OSPF version `2` is expected at payload offset `0`
-- OSPF packet type `2` identifies Database Description traffic
-- use this when neighbors appear but link-state database sync is suspect
+- Require OSPFv2 type `2` with 32 fixed bytes. The initial I/M/MS packet
+  carries no summaries. Later descriptions may carry 20-byte LSA headers.
+- The LSA length describes the original advertisement, not the number of
+  bytes to skip in this packet. A partial header does not qualify.
+- Either direction can qualify. See [routing evidence limits](../protocol-capability-map.md#routing-message-evidence).
 
 ## Related Pages
 

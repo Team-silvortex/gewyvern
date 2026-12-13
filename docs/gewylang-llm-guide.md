@@ -177,6 +177,39 @@ Do not infer vocabulary from names alone. Use the exact tables in
 - built-in fragments and fragment parameters
 - evidence tiers
 
+For [routing fixtures](protocol-capability-map.md#routing-message-evidence),
+use [routing_packet_observed](dsl-reference.md#routing-packet-observations).
+Start from [BGP OPEN](../protocols/bgp/open/main.gewy),
+[OSPF Hello](../protocols/ospf/hello/main.gewy) or
+[RIP unreachable](../protocols/rip/unreachable/main.gewy). Do not substitute
+a socket state, type byte or low metric byte for a complete message.
+
+For [link and ICMP fixtures](protocol-capability-map.md#link-and-icmp-evidence),
+use [control_packet_observed](dsl-reference.md#control-packet-observations)
+without a port. Follow the [Echo package](../protocols/icmp/echo/main.gewy):
+do not deduplicate request or reply stages before pairing. A route, a type
+byte or two unrelated stages cannot establish an exchange.
+
+For [RPC fixtures](protocol-capability-map.md#rpc-and-stream-evidence), start
+from the [call package](../protocols/grpc/call/main.gewy) and use
+`rpc_frame_observed` with `"0..512"` sampling. A frame candidate is not an
+exchange. Never infer an RPC from a frame type byte, an OTLP rejection
+from END_STREAM flags, or HTTP/3 from a QUIC STREAM tag alone.
+
+For GraphQL, a POST path is not enough. Use e.g.
+`graphql_request_observed:remote:4000:query_post:/graphql` and declare
+`sample_payload_offsets` as `"0..256"`. The
+[query template](../protocols/graphql/query/main.gewy) separates GET from
+JSON POST. Never infer an operation from a word in variables or from a
+WebSocket upgrade. Sampled packet bytes are not redacted.
+
+For an HTTP/1 endpoint candidate use a method **and** path, for example
+`http_request_observed:remote:8500:GET:/v1/kv/**`. Follow the
+[KV template](../protocols/consul/kv/main.gewy) for sampling offsets 0-127.
+Require an aligned complete request line. Do not infer an operation from a
+TLS record, a port, a bare method or a response prefix. Use separate evidence
+for success. See the [predicate reference](dsl-reference.md) for path limits.
+
 For RTSP response candidates, use the reference's bounded
 `rtsp_response_observed:remote:rtsp:<kind>` vocabulary, not fixed offsets for
 header names or a bare `200` match. Check the collector's payload coverage;

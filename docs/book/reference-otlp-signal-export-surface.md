@@ -9,10 +9,9 @@ Canonical entries: `traces`, `metrics`, `logs`
 
 ## Debugging Focus
 
-- Trace export batches and span delivery posture.
-- Metrics export batches, aggregation direction, and route/process lineage.
-- Logs export batches where volume and resource attribution often explain drops.
-- Collector endpoint selection across OTLP/gRPC and OTLP/HTTP deployments.
+- POST request lines distinguish traces, metrics and logs by endpoint.
+- A request does not show whether the collector accepted a batch.
+- These fixtures cover plaintext OTLP/HTTP, not OTLP/gRPC.
 
 ## Typical Question
 

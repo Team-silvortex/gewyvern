@@ -12,7 +12,7 @@ fn protocol_entry_surface_endpoint_exposes_http3_close_semantics() {
     assert!(body.contains("\"category\":\"failure-path\""));
     assert!(
         body.contains(
-            "\"operator_focus\":\"application-layer HTTP/3 request path terminated by peer connection close before steady response completion\""
+            "\"operator_focus\":\"HTTP/3 request headers followed by a peer connection close; response completion is unknown\""
         )
     );
     assert!(body.contains("\"typical_signal\":\"CONNECTION_CLOSE\""));
@@ -34,7 +34,7 @@ fn protocol_entry_surface_endpoint_exposes_http3_server_close_semantics() {
     assert!(body.contains("\"category\":\"failure-path\""));
     assert!(
         body.contains(
-            "\"operator_focus\":\"HTTP/3 server response path ended with a locally emitted connection close after request handling and response delivery had already started\""
+            "\"operator_focus\":\"HTTP/3 request and response headers on one stream followed by a local connection close\""
         )
     );
     assert!(body.contains("\"typical_signal\":\"CONNECTION_CLOSE\""));

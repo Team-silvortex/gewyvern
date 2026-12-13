@@ -24,17 +24,18 @@ Intent:
 - send the protocol header
 - receive `start`
 - send `start-ok`
-- open broker connection or channel state before message transfer
+- observe a publish followed by an acknowledgement
 
 ## Response Shape
 
 1. process binding
 2. route resolution
 3. AMQP socket connect and establish
-4. optional start negotiation
-5. connection or channel opening readiness
+4. protocol header, connection.start and connection.start-ok
+5. basic.publish followed by basic.ack
 
-`session` keeps the broader broker session framing. Use the sibling
+`session` requires the last two groups in order on the same flow. It does
+not check connection.open or channel.open. Use the sibling
 [AMQP publish surface](docs/book/reference-amqp-publish-surface.md) when the
 question is specifically about `basic.publish` and broker acknowledgement.
 

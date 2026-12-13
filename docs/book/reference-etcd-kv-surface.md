@@ -15,9 +15,8 @@ expectations.
 
 ## Signals
 
-- KV read requests.
-- KV write requests.
-- Response direction after the selected KV operation.
+- Plaintext HTTP/1 `POST /v3/kv/range` or `POST /v3/kv/put` on TCP 2379.
+- An inbound `HTTP/` prefix is not tied to a particular request or revision.
 
 ## Operator Notes
 

@@ -86,6 +86,8 @@ fn http3_request_demo_produces_healthy_quic_path() {
     let binding = compile_file(&dsl_fixture_path("http3_request_path.gewy"))
         .expect("http3_request_path DSL should compile");
     let bundle = run_binding_demo(binding);
+    assert_eq!(bundle.protocol_ir.len(), 1);
+    assert_eq!(bundle.protocol_ir[0].entry, "request");
     assert_eq!(bundle.program_findings.len(), 0);
     assert_eq!(bundle.module_findings.len(), 0);
     assert!(
@@ -111,6 +113,8 @@ fn http3_server_response_demo_produces_healthy_quic_server_path() {
     let binding = compile_file(&dsl_fixture_path("http3_server_response_path.gewy"))
         .expect("http3_server_response_path DSL should compile");
     let bundle = run_binding_demo(binding);
+    assert_eq!(bundle.protocol_ir.len(), 1);
+    assert_eq!(bundle.protocol_ir[0].entry, "server");
     assert_eq!(bundle.program_findings.len(), 0);
     assert_eq!(bundle.module_findings.len(), 0);
     assert!(

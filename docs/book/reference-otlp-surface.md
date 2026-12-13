@@ -13,17 +13,22 @@ Protocol aliases: `otlp`, `opentelemetry`, `otel`, `otlp-traces`,
 
 ## What This Shelf Covers
 
-The current OTLP family models five stable debugger-facing paths:
+The [offline checks](../protocol-capability-map.md#rpc-and-stream-evidence)
+cover a plaintext [OTLP/HTTP](https://opentelemetry.io/docs/specs/otlp/) subset on TCP 4318 or 80.
 
-- trace export batches sent to a collector
-- metrics export batches sent to a collector
-- logs export batches sent to a collector
-- partial-success responses where data was accepted but some items were dropped
-- export-error responses where the collector or gateway rejected the request
+- `traces`, `metrics` and `logs` require an aligned HTTP/1 POST request line
+  for `/v1/traces`, `/v1/metrics` or `/v1/logs` within 128 bytes.
+- `partial-success` requires an HTTP 200 JSON response with `partialSuccess`
+  and a positive `rejectedSpans`, `rejectedDataPoints` or `rejectedLogRecords`
+  matching the requested signal. A warning with zero rejected items is not
+  a drop. This deliberately narrower entry does not cover warning-only replies.
+- `export-error` requires an HTTP 4xx or 5xx status line after an export.
+  The status alone cannot identify the component that sent it.
 
-This is intentionally not a full protobuf decoder. The 0.18.x behavior is to
-identify signal type, collector route, export direction, and failure posture
-without making payload decoding a dependency.
+Response entries require a single outstanding request followed by the next
+inbound sample on the same connection. JSON requires a complete unencoded,
+length-delimited body within a 512-byte response sample. No TCP reassembly,
+pipelining, protobuf, OTLP/gRPC or delivery confirmation.
 
 ## OTLP Surface Map
 

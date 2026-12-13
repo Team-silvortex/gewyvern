@@ -18,19 +18,9 @@ server-side HTTP/3 response behavior.
 
 ## Operational Shape
 
-The current `server` flow models:
-
-1. bind the local server process
-2. receive a remote QUIC Initial packet
-3. receive Initial-stage CRYPTO
-4. send a QUIC Handshake packet
-5. send Handshake-stage CRYPTO
-6. receive a request stream
-7. send a response stream
-8. send connection close
-
-This is the narrowest HTTP/3 page to use when you want to distinguish local
-server response posture from outbound client request behavior.
+Client request HEADERS must precede local response HEADERS on the same
+stream. The server operation `http3_server_response` maps to `server`.
+See the [decoded frame requirements](reference-http3-surface.md).
 
 ## Operator Reading Order
 

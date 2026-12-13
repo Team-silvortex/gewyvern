@@ -8,9 +8,8 @@ Canonical entry: `mutation`
 
 ## Debugging Focus
 
-- Mutation candidate request path.
-- HTTP response receipt.
-- Process and route context for write failures.
+- A complete JSON POST must declare `mutation` in the top-level `query` field.
+- A query and a mutation may use the same endpoint. Neither proves success.
 
 ## Typical Question
 

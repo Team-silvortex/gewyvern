@@ -45,22 +45,22 @@ pub(super) fn elasticsearch_entry_semantics(entry: &str) -> Option<ProtocolEntry
         "health" => (
             "elasticsearch-health-path",
             "Elasticsearch-compatible cluster health probe over the HTTP API",
-            Some("GET _cluster/health"),
+            Some("GET /_cluster/health"),
         ),
         "search" => (
             "elasticsearch-search-path",
             "search query request where query shape, routing, and response status matter",
-            Some("GET/POST _search"),
+            Some("GET/POST /_search or /{index}/_search"),
         ),
         "index" => (
             "elasticsearch-index-path",
-            "single-document index or update request over the HTTP document API",
-            Some("PUT/POST index/_doc"),
+            "single-document indexing request over the HTTP document API",
+            Some("PUT/POST /{index}/_doc/{id} or POST /{index}/_doc"),
         ),
         "bulk" => (
             "elasticsearch-bulk-path",
             "bulk indexing request where partial failures can hide behind HTTP success",
-            Some("POST _bulk"),
+            Some("POST/PUT /_bulk or /{index}/_bulk"),
         ),
         _ => return None,
     };
@@ -79,27 +79,27 @@ pub(super) fn etcd_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantics
         "health" => (
             "etcd-health-path",
             "etcd cluster health probe used before trusting KV or watch results",
-            Some("GET /health or Maintenance/Status"),
+            Some("GET /health or POST /v3/maintenance/status"),
         ),
         "range" => (
             "etcd-range-path",
             "etcd KV range request where revision, quorum, and key prefix shape matter",
-            Some("RangeRequest"),
+            Some("POST /v3/kv/range"),
         ),
         "put" => (
             "etcd-put-path",
             "etcd KV write request where revision advancement and compare failures matter",
-            Some("PutRequest"),
+            Some("POST /v3/kv/put"),
         ),
         "watch" => (
             "etcd-watch-path",
-            "etcd watch stream where compaction, cancel, and progress notifications matter",
-            Some("WatchCreateRequest"),
+            "etcd Watch gateway request, not a stream event or acknowledgement",
+            Some("POST /v3/watch"),
         ),
         "lease" => (
             "etcd-lease-path",
             "etcd lease grant, keepalive, revoke, or TTL flow tied to key liveness",
-            Some("LeaseGrant/KeepAlive"),
+            Some("POST /v3/lease/{grant,keepalive,revoke,timetolive}"),
         ),
         _ => return None,
     };
@@ -157,27 +157,27 @@ pub(super) fn consul_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanti
         "health" => (
             "consul-health-path",
             "Consul health check query used to decide service availability",
-            Some("GET /v1/health"),
+            Some("GET /v1/health/{checks,node,state}/{name}"),
         ),
         "catalog" => (
             "consul-catalog-path",
             "Consul catalog lookup for nodes, services, and datacenters",
-            Some("GET /v1/catalog"),
+            Some("GET /v1/catalog/services or other selected catalog routes"),
         ),
         "service" => (
             "consul-service-path",
             "Consul service discovery query for resolving instances and tags",
-            Some("GET /v1/agent/service or /v1/health/service"),
+            Some("GET /v1/health/service/{name}, /v1/agent/service/{id} or /v1/agent/services"),
         ),
         "kv" => (
             "consul-kv-path",
             "Consul KV read or write request used for lightweight coordination state",
-            Some("GET/PUT /v1/kv"),
+            Some("GET/PUT /v1/kv/{key}"),
         ),
         "session" => (
             "consul-session-path",
-            "Consul session create, renew, destroy, or lock lifecycle flow",
-            Some("PUT /v1/session"),
+            "Consul session create, renew or destroy request",
+            Some("PUT /v1/session/create or /v1/session/{renew,destroy}/{id}"),
         ),
         _ => return None,
     };

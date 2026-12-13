@@ -1,7 +1,7 @@
 # Reference: BGP Session Surface
 
-BGP session surfaces expose the first practical routing-control health signals:
-OPEN negotiation and KEEPALIVE liveness.
+The session shelf identifies BGP-4 OPEN and KEEPALIVE messages. Neither
+message proves the state of the peer.
 
 ## Canonical Entries
 
@@ -24,10 +24,14 @@ OPEN negotiation and KEEPALIVE liveness.
 
 ## Runtime Shape
 
-- TCP remote port `179` identifies the BGP peer side
-- BGP message type `1` models OPEN
-- BGP message type `4` models KEEPALIVE
-- payload offset `18` carries the BGP message type after the marker and length
+- Require a complete leading message on remote TCP port `179`. The first
+  16 bytes must be the all-ones marker. Offset 18 alone is insufficient.
+- Type `1` requires a classic OPEN of 29 to 284 bytes. The optional parameter
+  length and every parameter envelope must fit. Capabilities are not decoded.
+- Type `4` requires a declared length of 19 bytes. A following message does
+  not invalidate a complete leading KEEPALIVE.
+- Both directions qualify separately. No reassembly, session confirmation
+  or liveness claim follows from these [offline observations](../protocol-capability-map.md#routing-message-evidence).
 
 ## Related Pages
 

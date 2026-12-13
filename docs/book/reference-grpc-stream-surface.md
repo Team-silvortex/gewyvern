@@ -7,11 +7,9 @@ single unary call.
 
 ### `stream`
 
-The `stream` entry tracks:
-
-- RPC stream opening through gRPC HTTP/2 headers
-- repeated outbound DATA continuation
-- repeated inbound DATA continuation
+Request headers and message envelopes must share a stream. At least one
+message is required in each direction, with multiple envelopes on one side.
+See [fixture limits](reference-grpc-surface.md).
 
 Useful aliases:
 

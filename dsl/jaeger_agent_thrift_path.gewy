@@ -2,7 +2,8 @@
 
 fn jaeger_agent_thrift_rules() =
   let module_name = :jaeger_agent_thrift_path
-  let agent_narrative = "static:observed a Jaeger agent compact-thrift UDP span packet"
+  let agent_narrative = "static:observed a Jaeger compact Thrift emitBatch header candidate"
+  let send_agent_packet_match = "datagram_observed:udp:remote:6831:local_to_remote:bytes_at:0:0x82,0x81:byte_at:2:0x80:0x00:bytes_at:3:0x09,0x65,0x6d,0x69,0x74,0x42,0x61,0x74,0x63,0x68,0x1c"
   |> fragment :udp_packet_meta_fragment
   |> fragment :route_meta_fragment
   |> fragment :sock_lineage_fragment
@@ -10,12 +11,13 @@ fn jaeger_agent_thrift_rules() =
   |> reason_model :jaeger_agent_thrift_path_reason
   |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: :route_resolved, dedupe: true, mod: $module_name, phase: :resolve_agent
-  |> program_rule pred: "datagram_observed:udp:local_to_remote", stage: :datagram_observed, narr: $agent_narrative, dedupe: false, mod: $module_name, phase: :send_agent_packet
+  |> program_rule pred: $send_agent_packet_match, stage: :datagram_observed, narr: $agent_narrative, dedupe: false, mod: $module_name, phase: :send_agent_packet
   |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_agent
-  |> reason_rule pred: "datagram_observed:udp:local_to_remote", event: :udp_datagram_seen, narr: $agent_narrative, dedupe: false, mod: $module_name, phase: :send_agent_packet
+  |> reason_rule pred: $send_agent_packet_match, event: :udp_datagram_seen, narr: $agent_narrative, dedupe: false, mod: $module_name, phase: :send_agent_packet
 
 template :jaeger_agent_thrift_path
 |> window(duration_ms: 10000, lateness_ms: 300)
 |> use :jaeger_agent_thrift_rules
 |> param :sock_lineage_fragment.capture_comm, true
+|> param :udp_packet_meta_fragment.sample_payload_offsets, "0..14"

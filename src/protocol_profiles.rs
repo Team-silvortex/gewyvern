@@ -30,6 +30,27 @@ use surface::built_in_protocol_surface;
 
 const MAX_PROTOCOL_TEMPLATE_DIRECTORY_ENTRIES: usize = 1024;
 
+/// These phases occupy one slot in a flow, not consecutive required steps.
+pub(crate) fn alternative_phases(operation: &str) -> Option<&'static [&'static str]> {
+    match operation {
+        "dns_error" | "dns_tcp_error" => Some(&[
+            "receive_formerr",
+            "receive_servfail",
+            "receive_nxdomain",
+            "receive_refused",
+        ]),
+        "etcd_health" => Some(&["send_health", "send_status"]),
+        "consul_kv" => Some(&["send_kv_get", "send_kv_put"]),
+        "elasticsearch_search" => Some(&["send_search_get", "send_search_post"]),
+        "elasticsearch_index" => Some(&["send_index_put", "send_index_post"]),
+        "graphql_query" | "prometheus_query" | "loki_query" => {
+            Some(&["send_query_get", "send_query_post"])
+        }
+        "loki_rules" => Some(&["read_rules", "write_rules"]),
+        _ => None,
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ResolvedProtocolProfile {
     pub protocol: String,

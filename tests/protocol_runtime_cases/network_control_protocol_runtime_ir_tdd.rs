@@ -1,15 +1,15 @@
 use crate::support;
+use crate::support::control::{
+    arp_packet_fact, bgp_packet_fact, icmp_packet_fact, icmpv6_packet_fact, ospf_packet_fact,
+};
 
 use gewyvern::dsl::compile_file;
 use gewyvern::export::{ExportBundle, ProtocolIr};
 use gewyvern::flow::ProgramOperation;
-use gewyvern::ledger::{
-    CpuId, FactEnvelope, FactId, FactKind, PacketDir, PacketMetaFact, SessionId,
-};
+use gewyvern::ledger::PacketDir;
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
-use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
-use support::{packet_fact_with_dir_and_payload_bytes, route_fact, sock_lineage_fact};
+use support::{route_fact, sock_lineage_fact};
 
 fn dsl_fixture_path(name: &str) -> String {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -209,153 +209,6 @@ fn ospf_dbdesc_runtime_path_materializes_link_state_ir() {
         Some("link-state-database-sync")
     );
     assert_json_replay(&export);
-}
-
-fn arp_packet_fact(id: u64, dir: PacketDir, opcode: u8) -> FactEnvelope {
-    FactEnvelope {
-        id: FactId(id),
-        ts: SystemTime::UNIX_EPOCH + Duration::from_millis(id * 10),
-        cpu: CpuId(0),
-        ifindex: Some(2),
-        session: SessionId(1),
-        fragment_id: "udp_packet_meta_fragment".into(),
-        kind: FactKind::PacketMeta(PacketMetaFact {
-            udp_offload: None,
-            dhcpv6_endpoint: None,
-            netns: 1,
-            sk_cookie: None,
-            dir,
-            local_port: None,
-            remote_port: None,
-            payload_byte0: Some(0x00),
-            payload_byte1: Some(0x01),
-            payload_prefix2: Some(0x0001),
-            payload_prefix4: Some(0x00010800),
-            payload_byte4: Some(0x06),
-            payload_byte5: Some(0x04),
-            payload_byte9: None,
-            payload_byte10: None,
-            payload_byte13: None,
-            payload_bytes: BTreeMap::from([(6, 0x00), (7, opcode)]),
-            l3_proto: 0x0806,
-            l4_proto: 0,
-            tot_len: 28,
-            tcp_flags: 0,
-            seq: None,
-            ack: None,
-            window: None,
-        }),
-    }
-}
-
-fn icmp_packet_fact(id: u64, cookie: u64, dir: PacketDir, type_byte: u8) -> FactEnvelope {
-    reachability_packet_fact(id, cookie, dir, type_byte, 0x0800, 1, 84)
-}
-
-fn icmpv6_packet_fact(id: u64, cookie: u64, dir: PacketDir, type_byte: u8) -> FactEnvelope {
-    reachability_packet_fact(id, cookie, dir, type_byte, 0x86dd, 58, 96)
-}
-
-fn reachability_packet_fact(
-    id: u64,
-    cookie: u64,
-    dir: PacketDir,
-    type_byte: u8,
-    l3_proto: u16,
-    l4_proto: u8,
-    tot_len: u32,
-) -> FactEnvelope {
-    FactEnvelope {
-        id: FactId(id),
-        ts: SystemTime::UNIX_EPOCH + Duration::from_millis(id * 10),
-        cpu: CpuId(0),
-        ifindex: Some(2),
-        session: SessionId(1),
-        fragment_id: "udp_packet_meta_fragment".into(),
-        kind: FactKind::PacketMeta(PacketMetaFact {
-            udp_offload: None,
-            dhcpv6_endpoint: None,
-            netns: 1,
-            sk_cookie: Some(cookie),
-            dir,
-            local_port: None,
-            remote_port: None,
-            payload_byte0: Some(type_byte),
-            payload_byte1: Some(0),
-            payload_prefix2: Some(u16::from_be_bytes([type_byte, 0])),
-            payload_prefix4: None,
-            payload_byte4: None,
-            payload_byte5: None,
-            payload_byte9: None,
-            payload_byte10: None,
-            payload_byte13: None,
-            payload_bytes: BTreeMap::new(),
-            l3_proto,
-            l4_proto,
-            tot_len,
-            tcp_flags: 0,
-            seq: None,
-            ack: None,
-            window: None,
-        }),
-    }
-}
-
-fn bgp_packet_fact(id: u64, cookie: u64, dir: PacketDir, msg_type: u8) -> FactEnvelope {
-    packet_fact_with_dir_and_payload_bytes(
-        id,
-        cookie,
-        0x18,
-        dir,
-        Some(50179),
-        Some(179),
-        &[
-            (0, 0xff),
-            (1, 0xff),
-            (2, 0xff),
-            (3, 0xff),
-            (16, 0x00),
-            (17, 0x13),
-            (18, msg_type),
-        ],
-    )
-}
-
-fn ospf_packet_fact(id: u64, dir: PacketDir, packet_type: u8) -> FactEnvelope {
-    FactEnvelope {
-        id: FactId(id),
-        ts: SystemTime::UNIX_EPOCH + Duration::from_millis(id * 10),
-        cpu: CpuId(0),
-        ifindex: Some(2),
-        session: SessionId(1),
-        fragment_id: "udp_packet_meta_fragment".into(),
-        kind: FactKind::PacketMeta(PacketMetaFact {
-            udp_offload: None,
-            dhcpv6_endpoint: None,
-            netns: 1,
-            sk_cookie: None,
-            dir,
-            local_port: None,
-            remote_port: None,
-            payload_byte0: Some(0x02),
-            payload_byte1: Some(packet_type),
-            payload_prefix2: Some(u16::from_be_bytes([0x02, packet_type])),
-            payload_prefix4: None,
-            payload_byte4: None,
-            payload_byte5: None,
-            payload_byte9: None,
-            payload_byte10: None,
-            payload_byte13: None,
-            payload_bytes: BTreeMap::from([(1, packet_type)]),
-            l3_proto: 0x0800,
-            l4_proto: 89,
-            tot_len: 64,
-            tcp_flags: 0,
-            seq: None,
-            ack: None,
-            window: None,
-        }),
-    }
 }
 
 fn assert_operation(export: &ExportBundle, operation: &str) {

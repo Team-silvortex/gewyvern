@@ -12,8 +12,8 @@ Start with the question you want to answer:
 | What can the CLI identify on a TCP connection? | Ten scoped commands: [HTTP/1.1](live-http-status.md), [HTTP/2](live-http2.md), [Redis RESP2](live-redis-resp.md), [PostgreSQL](live-postgres.md), [Memcached binary](live-memcached.md), [MySQL Classic](live-mysql.md), [MQTT 3.1.1](live-mqtt.md), [Core NATS](live-nats.md), [DNS/TCP](live-dns-tcp.md), [SMTP DATA](live-smtp.md). | Nine families: both HTTP commands map to `http`. These are bounded plaintext Linux observations, not complete decoders or encrypted-session support. |
 | For which UDP protocols were product observations compared with a real peer? | [Direct UDP capture](live-udp-capture.md): DNS over IPv4/IPv6; NTP, SNMP, STUN and [Avahi mDNS startup and ordinary lookup](live-mdns.md) over IPv4; [DHCPv6 client exchanges](book/reference-dhcpv6-surface.md) over IPv6. | Six families. Packet exports include at most the first 128 payload bytes. An mDNS announcement does not prove a local query. DHCPv6 transaction matching does not prove the server's lease decision. |
 | Which other real peers have evidence, but no dedicated product observer indexed here? | FTP, LDAP, POP3 and RTSP. | Four families tested through validation tooling. Do not advertise the lab procedure as a shipped command. |
-| What can the runtime recognize from prepared inputs? | TLS ClientHello/Alert, QUIC Retry/Close, SSH channel/authentication, [DHCPv4 lease message types](book/reference-dhcp-lease-surface.md), [DHCPv6 client exchanges](book/reference-dhcpv6-surface.md), and [mDNS](book/reference-mdns-surface.md), [LLMNR](book/reference-llmnr-surface.md) and [NBNS](book/reference-nbns-surface.md) header signals. | Eight families indexed at fixture level. This shows how inputs are interpreted, not live detection, successful name resolution, lease installation or decryption. |
-| What about the other 46 families? | Each is listed by canonical name in `needs_audit`. | Evidence has not been classified here. This is neither proof of live support nor a claim that these families lack tests. |
+| What can the runtime recognize from prepared inputs? | [BGP, OSPF and RIP](#routing-message-evidence), [ARP, ICMP, ICMPv6 and NDP](#link-and-icmp-evidence), [OTLP, gRPC and HTTP/3](#rpc-and-stream-evidence), [GraphQL, Prometheus, Loki and Jaeger](#operations-on-shared-endpoints), [etcd, Consul and Elasticsearch](#http-api-request-evidence), [Kafka, AMQP and ZooKeeper](#broker-and-coordination-evidence), [Cassandra, MongoDB and SQL Server](#database-packet-evidence), TLS ClientHello/Alert, QUIC Retry/Close, SSH channel/authentication, [DHCPv4 lease message types](book/reference-dhcp-lease-surface.md), [DHCPv6 client exchanges](book/reference-dhcpv6-surface.md), and [mDNS](book/reference-mdns-surface.md), [LLMNR](book/reference-llmnr-surface.md) and [NBNS](book/reference-nbns-surface.md) header signals. | Thirty-one families indexed at fixture level. This shows how inputs are interpreted, not live detection, query success, lease installation or decryption. |
+| What about the other 23 families? | Each is listed by canonical name in `needs_audit`. | Evidence has not been classified here. This is neither proof of live support nor a claim that these families lack tests. |
 
 The [machine-readable map](../project/status/protocol-capability-map.json)
 indexes each observation, its limit, and the dated Linux result or fixture test. It is an
@@ -60,7 +60,7 @@ keeps the newest exchanges instead and counts retired pairs separately.
 Only retained samples contribute to exact window percentiles. The separate
 [lifetime summary](live-http-status.md#lifetime-summary) includes retired
 completions, with bounded P50/P95/P99 intervals and exact maxima by phase
-and total, plus total latency by method. The workspace
+and total, plus total latency by method. The 2.8.5
 [lifetime status breakdown](live-http-status.md#lifetime-status-breakdown)
 counts each verified final code and reports total latency by status
 class, even when only successful replies remain in the window.
@@ -112,6 +112,142 @@ shortfall in a chunk is not a shortfall for the entire response.
 The [close-delimited comparison](live-http-status.md#close-delimited-responses)
 checks both modes with identical response bytes: a server FIN confirms
 the last status, while a reset or a client-only FIN does not.
+
+## Routing Message Evidence
+
+The [offline cases](../tests/protocol_runtime_cases/routing_packet_protocol_runtime_ir_tdd.rs)
+exercise seven packaged entries and their standalone templates. One complete
+message is evidence of that message, not of a working routing relationship.
+A process, route or TCP state alone does not qualify.
+
+| Entry | Positive observation | What it cannot tell you |
+| --- | --- | --- |
+| [BGP](book/reference-bgp-session-surface.md) open / keepalive | A leading BGP-4 OPEN or 19-byte KEEPALIVE in either direction on remote TCP/179. | Negotiated capabilities, established BGP state, liveness or advertised routes. |
+| [OSPF](book/reference-ospf-surface.md) hello / dbdesc | An OSPFv2 Hello with whole neighbor IDs or Database Description with whole LSA headers, in either direction. | Two-way adjacency, database equality or completed synchronization. |
+| [RIP](book/reference-rip-surface.md) request / response / unreachable | An outbound RIPv2 request or inbound response on remote UDP/520. Any response route with metric 16 also qualifies for the unreachable entry. | A request for the whole table also contains 16. Neither a request nor an announcement proves a local routing table change. |
+
+The [routing predicate](dsl-reference.md#routing-packet-observations) needs
+complete, consistent samples. The 25-entry RIP case supplies 504 bytes directly
+as a fixture. A 128-byte prefix of that update is insufficient, even if an
+early entry appears unreachable. These are not live capture commands.
+
+## Link And ICMP Evidence
+
+These eight entries use [prepared packet facts](../tests/protocol_runtime_cases/link_control_protocol_runtime_ir_tdd.rs),
+not a live link-layer capture command. Selecting an entry, binding a process
+or observing a route cannot produce protocol IR by itself.
+
+| Entry | Evidence needed | Not established |
+| --- | --- | --- |
+| [ARP](book/reference-arp-surface.md) request / reply | Outbound who-has or inbound is-at with a complete Ethernet/IPv4 ARP body. | That the two messages are related, an address is owned or a cache changed. |
+| [ICMP](book/reference-icmp-surface.md) / [ICMPv6](book/reference-icmpv6-surface.md) echo | Ordered request and reply on one flow with the same session, namespace, nonzero socket cookie, identifier and sequence. | Peer identity, echoed payload equality or application availability. |
+| ICMP / ICMPv6 unreachable | Inbound error with a recognized code and a quote of the corresponding IP family. | Which application failed, or whether an absent reply means failure. |
+| [NDP](book/reference-ndp-surface.md) solicit / advertise | Outbound NS or inbound NA with a complete eligible target. | Hop limit, options, duplicate address detection or neighbor cache state. |
+
+An unmatched Echo reply remains a stage, not an exchange. A later reply can
+match a different outstanding request. The [predicate contract](dsl-reference.md#control-packet-observations)
+lists the sampling bounds and the limit on outstanding keys.
+
+## RPC And Stream Evidence
+
+The [12 offline entry checks](../tests/protocol_runtime_cases/rpc_protocol_runtime_ir_tdd.rs)
+separate packet stages from exchanges. For example, gRPC DATA on stream 3
+can still appear in `program_flows` when the request used stream 1. It cannot
+complete that call in `protocol_ir`. The same applies to HTTP/3 headers.
+
+| Package | Evidence needed | Counterexample |
+| --- | --- | --- |
+| [OTLP](book/reference-otlp-surface.md) | POST to a signal path. A response entry also needs an HTTP error or a positive JSON rejection count for that signal. | A successful reply followed by an unrelated 503, a zero-count warning, or rejected metrics after a trace request. |
+| [gRPC](book/reference-grpc-surface.md) | HTTP/2 request headers, then framed messages or a terminal status on that same stream. | A DATA type byte, END_STREAM flags, mismatched stream ID or truncated message. |
+| [HTTP/3](book/reference-http3-surface.md) | Already-decoded QUIC STREAM payload with an HTTP/3 HEADERS block and supported static QPACK fields. | A bare STREAM tag, ciphertext, response on another stream or a close in place of a response. |
+
+Try `--protocol http3 --entry server --json` with the built-in demo. Its
+prepared request and response produce `http3_server_response` under `server`.
+This is not evidence that a live UDP collector decrypted a session. Raw
+packet samples can contain private values even when the IR does not.
+
+## Operations On Shared Endpoints
+
+These [18 entries](../tests/protocol_runtime_cases/observability_api_runtime_ir_tdd.rs)
+use prepared packet facts, not live peers. Outbound HTTP/1 requests need an
+aligned request line including CRLF in the first 128 bytes. Where present,
+`receive_http_prefix` means only an inbound `HTTP/` prefix. It does not
+pair the response with a request or prove that the operation succeeded.
+
+| Package | What distinguishes the request | What is insufficient |
+| --- | --- | --- |
+| [GraphQL](book/reference-graphql-surface.md) | A simple operation in a GET query parameter or a complete JSON POST to `/graphql` within 256 bytes. | A bare POST, an ambiguous document, a 101 response or a WebSocket text frame. |
+| [Prometheus](book/reference-prometheus-surface.md) | Metrics scrape, write, query, rules and alert routes. GET on `/api/v1/alerts` is a read, not alert submission. | A request cannot show evaluation or delivery. Other software can also serve `/metrics`. |
+| [Loki](book/reference-loki-surface.md) | Push, query, label, series, tail and ruler paths. Rule writes require a namespace. | A tail request does not establish stream continuity or a delivered log line. |
+| [Jaeger](book/reference-jaeger-surface.md) | GET versus POST on `/api/traces`, dependency and sampling routes, or an outbound compact Thrift `emitBatch` prefix on UDP 6831. | A generic UDP datagram or a collector request does not establish ingest. |
+
+The classification fields do not copy actual queries, operation names or
+trace IDs. **Raw packet facts can contain sampled request bytes.** Do not
+treat a full fixture export as redacted.
+
+## HTTP API Request Evidence
+
+The [offline matrix](../tests/protocol_runtime_cases/search_control_protocol_runtime_ir_tdd.rs)
+checks all 14 entries against other requests on the same port. Each requires
+an aligned outbound HTTP/1.0 or HTTP/1.1 request line, including CRLF, in
+the first 128 bytes of one packet. The [predicate](dsl-reference.md) matches
+the method and path, not the query string or body.
+
+| Package | Request evidence | What it cannot establish |
+| --- | --- | --- |
+| [etcd](book/reference-etcd-surface.md) | TCP 2379: health or status, Range, Put, Watch, selected lease endpoints. | Native gRPC, encrypted operations, delivered watch events or lease renewal. |
+| [Consul](book/reference-consul-surface.md) | TCP 8500 or 80: selected health, catalog, service, KV and session endpoints. | Health results, stored values or lock ownership. |
+| [Elasticsearch](book/reference-elasticsearch-surface.md) | TCP 9200 or 80: health, search, indexing and bulk endpoints. | Query results, document persistence or per-item status. |
+
+With route-only demo input, `--protocol etcd --entry watch --json` shows
+`resolve_member` but no `protocol_ir`. A matching request line qualifies even
+if a later response is a 503. Where present, `receive_http_prefix` means
+only an inbound `HTTP/` prefix, not a paired response. These fixtures do
+not identify the peer software or demonstrate a live capture path.
+
+## Broker And Coordination Evidence
+
+The [offline checks](../tests/protocol_runtime_cases/broker_coordination_protocol_runtime_ir_tdd.rs)
+cover 14 entries across three families. They compare the registered packages
+with their standalone DSL files. The examples use aligned packet prefixes,
+not live connections or reassembled TCP streams.
+
+| Package | Evidence required for `protocol_ir` | Counterexample |
+| --- | --- | --- |
+| [Kafka](book/reference-kafka-surface.md) | Both outbound API key bytes at offsets 4 and 5 match the selected request on TCP 9092. | Inbound data does not identify the API. Matching only the low byte is not enough. |
+| [AMQP](book/reference-amqp-surface.md) | Method frames on TCP 5672 match the class, method and direction in order. A denial requires a 403 close after startup. | ACK before publish, delivery without consume, or a normal close cannot complete those paths. |
+| [ZooKeeper](book/reference-zookeeper-surface.md) | On TCP 2181, ordered connect prefixes, selected request opcodes, watch notification markers or explicit denial codes, depending on the entry. | An ordinary reply cannot establish a read, write, watch notification or denial. |
+
+For example, a publish without an ACK remains visible as `send_publish`
+in `program_flows`. An ACK seen earlier does not count. A later ACK can
+qualify the ordered pair, but the order alone cannot identify the message.
+Kafka and ZooKeeper now use `receive_broker_data` and `receive_ensemble_data`
+for uncorrelated inbound data rather than naming a specific reply.
+
+## Database Packet Evidence
+
+Selecting an entry asks a question. It does not establish that the packet
+arrived. For example, run the CLI with its built-in demo facts:
+
+```bash
+cargo run --locked -q -- --protocol cassandra --entry result --json
+```
+
+`program_flows` shows the selected operation and the `resolve_cluster`
+stage. With no matching reply, `protocol_ir` is empty. An ERROR opcode
+would not qualify RESULT either. These are independent packet signals,
+not request/reply matches or a live database capture.
+
+| Package | What qualifies the selected entry | What the signal cannot tell you |
+| --- | --- | --- |
+| [Cassandra](book/reference-cassandra-surface.md) | On remote TCP port 9042, byte 4 matches outbound STARTUP or QUERY, or inbound AUTHENTICATE, RESULT or ERROR. | Whether a whole frame arrived or which query it belongs to. |
+| [MongoDB](book/reference-mongodb-surface.md) | On 27017, bytes 12–15 match outbound OP_MSG or OP_QUERY, or inbound OP_MSG or OP_REPLY. QueryFailure also checks bit `0x02` at byte 16 of OP_REPLY. | What the BSON document says or whether the command succeeded. |
+| [SQL Server](book/reference-mssql-surface.md) | On 1433, byte 0 identifies the request type or a tabular response. Token entries also check byte 8, including both row variants and all three DONE variants. | Later tokens and DONE status bits. A DONE marker alone does not establish success. |
+
+The [package tests](../tests/protocol_runtime_cases/document_store_protocol_runtime_ir_tdd.rs)
+exercise all 18 entries with prepared TCP facts. They check that missing
+bytes, reversed direction, a different port and connection context alone
+do not produce the selected IR, including after a JSON round trip.
 
 ## Work To 2.10.0
 

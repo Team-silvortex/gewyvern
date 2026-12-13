@@ -3,7 +3,7 @@
 Use this page when you want the AMQP portion of the built-in protocol shelf as
 stable lookup material instead of a tutorial.
 
-This shelf groups the current AMQP coverage into three narrower
+This shelf groups the current AMQP coverage into four narrower
 operator-facing surfaces:
 
 - connection start and negotiation
@@ -20,6 +20,15 @@ The current built-in AMQP family models a staged broker conversation:
 - receive `start`
 - send `start-ok`
 - publish or consume over the established session
+
+The [offline checks](../protocol-capability-map.md#broker-and-coordination-evidence)
+use [AMQP 0-9-1](https://github.com/rabbitmq/amqp-0.9.1-spec/blob/main/xml/amqp0-9-1.xml)
+method frames on TCP 5672. Both class and method IDs must match.
+The start path requires the `AMQP` prefix, Start and Start-Ok in order.
+Publish requires Publish then Ack; consume requires Consume then Deliver.
+These are ordered markers on a flow, not channel or delivery-tag matches.
+An unconfirmed publish stays visible in the stages without qualifying
+the publish pair in `protocol_ir`.
 
 Across the subpages, the lookup contract focuses on:
 
@@ -63,7 +72,7 @@ Typical entries:
 ### Session
 
 - [docs/book/reference-amqp-session-surface.md](docs/book/reference-amqp-session-surface.md)
-  Broader broker session framing before message transfer.
+  Startup followed by publish and acknowledgement markers.
 
 Typical entries:
 

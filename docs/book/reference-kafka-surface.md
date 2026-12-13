@@ -20,9 +20,13 @@ The current Kafka family models four lightweight broker paths:
 - produce requests that write records to broker topic partitions
 - fetch requests that read records from broker topic partitions
 
-The implementation intentionally starts with stable packet-shape hints rather
-than a full Kafka decoder. That keeps the eBPF-facing path cheap while still
-giving the debugger useful protocol intent.
+The [offline checks](../protocol-capability-map.md#broker-and-coordination-evidence)
+require both bytes of the outbound [request API key](https://kafka.apache.org/44/design/protocol/)
+at offsets 4 and 5: Produce 0, Fetch 1, Metadata 3 or ApiVersions 18.
+An inbound prefix reaching byte 7 is recorded as `receive_broker_data`.
+It cannot identify the API or qualify an operation without an outbound
+request. There is no length validation, correlation ID matching or outcome
+decoding.
 
 ## Kafka Surface Map
 

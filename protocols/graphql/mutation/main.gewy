@@ -2,7 +2,9 @@
 
 fn graphql_mutation_rules() =
   let module_name = :graphql_mutation_path
-  let mutation_narrative = "static:observed a GraphQL mutation-style HTTP POST request path"
+  let mutation_narrative = "static:observed a GraphQL mutation candidate in an HTTP POST request"
+  let send_mutation_match = "any(graphql_request_observed:remote:80:mutation_post:/graphql,graphql_request_observed:remote:4000:mutation_post:/graphql)"
+  let receive_http_prefix_match = "any(packet_observed:tcp:remote:80:remote_to_local:prefix4:0x48545450:byte_at:4:0xff:0x2f,packet_observed:tcp:remote:4000:remote_to_local:prefix4:0x48545450:byte_at:4:0xff:0x2f)"
   |> fragment :tcp_packet_meta_fragment
   |> fragment :tcp_state_fragment
   |> fragment :route_meta_fragment
@@ -11,14 +13,15 @@ fn graphql_mutation_rules() =
   |> reason_model :graphql_mutation_path_reason
   |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: :route_resolved, dedupe: true, mod: $module_name, phase: :resolve_endpoint
-  |> program_rule pred: "packet_observed:tcp:remote:http:local_to_remote:prefix4:0x504f5354", stage: :packet_observed, narr: $mutation_narrative, dedupe: true, mod: $module_name, phase: :send_mutation
-  |> program_rule pred: "packet_observed:tcp:remote:http:remote_to_local:prefix4:0x48545450", stage: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_mutation_response
+  |> program_rule pred: $send_mutation_match, stage: :packet_observed, narr: $mutation_narrative, dedupe: true, mod: $module_name, phase: :send_mutation
+  |> program_rule pred: $receive_http_prefix_match, stage: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_http_prefix
   |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_endpoint
-  |> reason_rule pred: "packet_observed:tcp:remote:http:local_to_remote:prefix4:0x504f5354", event: :packet_observed, narr: $mutation_narrative, dedupe: true, mod: $module_name, phase: :send_mutation
-  |> reason_rule pred: "packet_observed:tcp:remote:http:remote_to_local:prefix4:0x48545450", event: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_mutation_response
+  |> reason_rule pred: $send_mutation_match, event: :packet_observed, narr: $mutation_narrative, dedupe: true, mod: $module_name, phase: :send_mutation
+  |> reason_rule pred: $receive_http_prefix_match, event: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_http_prefix
 
 template :graphql_mutation_path
 |> window :default_5s
 |> use :graphql_mutation_rules
 |> param :sock_lineage_fragment.capture_comm, true
+|> param :tcp_packet_meta_fragment.sample_payload_offsets, "0..256"

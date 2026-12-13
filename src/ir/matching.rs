@@ -109,6 +109,45 @@ where
                     && packet.remote_port == Some(*remote_port)
                     && super::snmp::matches(packet, *kind))
         }
+        FlowPredicate::ControlPacketObserved { kind } => {
+            flow.evidence.packet_facts.contains(&fact.id)
+                && matches!(&fact.kind, FactKind::PacketMeta(packet) if kind.matches(packet))
+        }
+        FlowPredicate::RoutingPacketObserved { kind } => {
+            flow.evidence.packet_facts.contains(&fact.id)
+                && matches!(&fact.kind, FactKind::PacketMeta(packet) if kind.matches(packet))
+        }
+        FlowPredicate::RpcFrameObserved { port, kind } => {
+            let evidence = if kind.fact_kind() == crate::ledger::FactKindTag::QuicMeta {
+                &flow.evidence.quic_facts
+            } else {
+                &flow.evidence.packet_facts
+            };
+            evidence.contains(&fact.id) && kind.matches(*port, &fact.kind)
+        }
+        FlowPredicate::GraphqlRequestObserved {
+            remote_port,
+            kind,
+            path,
+        } => {
+            flow.evidence.packet_facts.contains(&fact.id)
+                && matches!(&fact.kind, FactKind::PacketMeta(packet) if packet.l4_proto == 6
+                    && packet.dir == crate::ledger::PacketDir::Egress
+                    && packet.remote_port == Some(*remote_port)
+                    && super::graphql::matches(&packet.payload_bytes, *kind, path))
+        }
+        FlowPredicate::HttpRequestObserved {
+            remote_port,
+            method,
+            path,
+        } => {
+            flow.evidence.packet_facts.contains(&fact.id)
+                && matches!(&fact.kind,
+                FactKind::PacketMeta(packet) if packet.l4_proto == 6
+                    && packet.dir == crate::ledger::PacketDir::Egress
+                    && packet.remote_port == Some(*remote_port)
+                    && super::http_request::matches(&packet.payload_bytes, method, path))
+        }
         FlowPredicate::RtspResponseObserved { remote_port, kind } => {
             flow.evidence.packet_facts.contains(&fact.id)
                 && matches!(&fact.kind,

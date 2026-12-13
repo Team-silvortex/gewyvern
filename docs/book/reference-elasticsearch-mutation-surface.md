@@ -9,10 +9,8 @@ Canonical entries: `index`, `bulk`
 
 ## Debugging Focus
 
-- Single-document index or update requests.
-- Bulk mutation requests where individual item failures may be embedded in a
-  successful HTTP response.
-- Route, process, and TCP lineage around write-heavy search datastore traffic.
+- HTTP/1 document indexing (`_doc`) and bulk (`_bulk`) request lines on TCP 9200 or 80.
+- Neither an inbound `HTTP/` prefix nor the request itself establishes item outcomes.
 
 ## Typical Question
 

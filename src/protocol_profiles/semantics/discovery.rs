@@ -8,7 +8,7 @@ pub(super) fn arp_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanticsS
             Some("ARP opcode 1 who-has"),
         ),
         "reply" => (
-            "local-link address resolution answer mapping an IPv4 address to a MAC address",
+            "inbound ARP reply advertising an IPv4 to MAC mapping, not proof of ownership",
             Some("ARP opcode 2 is-at"),
         ),
         _ => return None,
@@ -68,7 +68,7 @@ pub(super) fn ndp_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanticsS
             Some("ICMPv6 type 135 neighbor solicitation"),
         ),
         "advertise" => (
-            "IPv6 neighbor advertisement returning link-layer reachability",
+            "inbound IPv6 neighbor advertisement, not proof of reachability or ownership",
             Some("ICMPv6 type 136 neighbor advertisement"),
         ),
         _ => return None,
@@ -86,11 +86,11 @@ pub(super) fn ndp_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanticsS
 pub(super) fn bgp_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanticsSummary> {
     let (operator_focus, typical_signal) = match entry {
         "open" => (
-            "BGP peer session establishment exchanging OPEN messages on TCP/179",
+            "BGP-4 OPEN message on TCP/179, not proof of session establishment",
             Some("BGP message type 1 OPEN"),
         ),
         "keepalive" => (
-            "BGP peer liveness confirmation after a session is established",
+            "BGP KEEPALIVE message on TCP/179, not proof of peer health",
             Some("BGP message type 4 KEEPALIVE"),
         ),
         _ => return None,
@@ -109,12 +109,12 @@ pub(super) fn ospf_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantics
     let (category, operator_focus, typical_signal) = match entry {
         "hello" => (
             "link-state-neighbor-discovery",
-            "OSPF neighbor discovery and liveness on IP protocol 89",
+            "OSPFv2 Hello on IP protocol 89, not proof of neighbor adjacency",
             Some("OSPF packet type 1 Hello"),
         ),
         "dbdesc" => (
             "link-state-database-sync",
-            "OSPF database description exchange during adjacency formation",
+            "OSPFv2 Database Description message, not proof of database synchronization",
             Some("OSPF packet type 2 Database Description"),
         ),
         _ => return None,
@@ -131,7 +131,7 @@ pub(super) fn rip_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanticsS
         ),
         "response" => (
             "distance-vector-route-update",
-            "RIP route update response advertising distance-vector reachability",
+            "RIPv2 response carrying route metrics, not proof of route installation",
             Some("RIP command 2 on UDP/520"),
         ),
         "unreachable" => (

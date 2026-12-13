@@ -40,6 +40,57 @@ pub(crate) fn parse_flow_predicate(value: &str) -> Result<FlowPredicate, DslErro
             .ok_or_else(|| DslError::InvalidValue("unknown SNMP PDU candidate kind".into()))?;
         return Ok(FlowPredicate::SnmpPduObserved { remote_port, kind });
     }
+    if let Some(label) = value.strip_prefix("control_packet_observed:") {
+        let kind = crate::ir::ControlPacketKind::from_label(label)
+            .ok_or_else(|| DslError::InvalidValue("unknown control packet kind".into()))?;
+        return Ok(FlowPredicate::ControlPacketObserved { kind });
+    }
+    if let Some(label) = value.strip_prefix("routing_packet_observed:") {
+        let kind = crate::ir::RoutingPacketKind::from_label(label)
+            .ok_or_else(|| DslError::InvalidValue("unknown routing packet kind".into()))?;
+        return Ok(FlowPredicate::RoutingPacketObserved { kind });
+    }
+    if let Some(rest) = value.strip_prefix("rpc_frame_observed:") {
+        let invalid = || {
+            DslError::InvalidValue(
+                "RPC frame requires a nonzero service port and known candidate kind".into(),
+            )
+        };
+        let (port, label) = rest.split_once(':').ok_or_else(invalid)?;
+        let port = parse_named_port(port, "rpc_frame_observed")?;
+        if port == 0 {
+            return Err(invalid());
+        }
+        let kind = crate::ir::RpcFrameKind::from_label(label).ok_or_else(invalid)?;
+        return Ok(FlowPredicate::RpcFrameObserved { port, kind });
+    }
+    if let Some(rest) = value.strip_prefix("graphql_request_observed:remote:") {
+        let invalid = || {
+            DslError::InvalidValue(
+            "GraphQL request requires a nonzero remote port, request kind and bounded path pattern".into(),
+        )
+        };
+        let mut fields = rest.splitn(3, ':');
+        let port = parse_named_port(
+            fields.next().ok_or_else(invalid)?,
+            "graphql_request_observed",
+        )?;
+        let kind = fields.next().ok_or_else(invalid)?;
+        let path = fields.next().ok_or_else(invalid)?;
+        return FlowPredicate::graphql_request_observed(port, kind, path).ok_or_else(invalid);
+    }
+    if let Some(rest) = value.strip_prefix("http_request_observed:remote:") {
+        let invalid = || {
+            DslError::InvalidValue(
+            "HTTP request requires a nonzero remote port, supported method and bounded path pattern".into(),
+        )
+        };
+        let mut fields = rest.splitn(3, ':');
+        let port = parse_named_port(fields.next().ok_or_else(invalid)?, "http_request_observed")?;
+        let method = fields.next().ok_or_else(invalid)?;
+        let path = fields.next().ok_or_else(invalid)?;
+        return FlowPredicate::http_request_observed(port, method, path).ok_or_else(invalid);
+    }
     if let Some(rest) = value.strip_prefix("rtsp_response_observed:remote:") {
         let Some((port, kind)) = rest.split_once(':') else {
             return Err(DslError::InvalidValue(

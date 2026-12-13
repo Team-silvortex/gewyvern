@@ -9,10 +9,9 @@ Canonical entries: `collector`, `agent-thrift`
 
 ## Debugging Focus
 
-- Instrumented process lineage.
-- Agent versus collector route selection.
-- Collector response status.
-- UDP agent packet posture when spans disappear before collector ingest.
+- POST `/api/traces` identifies an HTTP collector request.
+- The UDP agent fixture requires a compact Thrift `emitBatch` header on 6831.
+- Neither candidate establishes ingestion or storage.
 
 ## Typical Question
 

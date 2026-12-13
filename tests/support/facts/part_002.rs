@@ -174,6 +174,39 @@ pub fn udp_quic_meta_fact(
     }
 }
 
+// Decoded QUIC STREAM with LEN+FIN, offset zero and a static QPACK HEADERS block.
+pub fn http3_stream_fact(
+    id: u64,
+    cookie: u64,
+    dir: PacketDir,
+    local: Option<u16>,
+    remote: Option<u16>,
+    stream: u8,
+    request: bool,
+) -> FactEnvelope {
+    let request_bytes = [
+        0x0b, stream, 10, 1, 8, 0, 0, 0xd1, 0xd7, 0xc1, 0x50, 1, b'x',
+    ];
+    let response_bytes = [0x0b, stream, 5, 1, 3, 0, 0, 0xd9];
+    let data: &[u8] = if request {
+        &request_bytes
+    } else {
+        &response_bytes
+    };
+    let offsets = (0..).zip(data.iter().copied()).collect::<Vec<_>>();
+    udp_quic_meta_fact_with_payload_bytes(
+        id,
+        cookie,
+        dir,
+        local,
+        remote,
+        false,
+        None,
+        vec![QuicFrameType::Stream],
+        &offsets,
+    )
+}
+
 pub fn udp_quic_meta_fact_with_payload_bytes(
     id: u64,
     cookie: u64,

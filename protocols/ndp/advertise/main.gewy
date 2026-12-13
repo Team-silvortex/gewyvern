@@ -3,12 +3,14 @@
 fn ndp_advertise_rules() =
   let module_name = :ndp_advertise_path
   let advertise_narrative = "static:observed an IPv6 neighbor advertisement on the local link"
+  let packet_match = "control_packet_observed:ndp_advertise"
   |> fragment :udp_packet_meta_fragment
   |> operation :ndp_advertise
   |> reason_model :ndp_advertise_path_reason
-  |> program_rule pred: "packet_observed:58:remote_to_local:byte0_mask:0xff:0x88", stage: :packet_observed, narr: $advertise_narrative, dedupe: true, mod: $module_name, phase: :receive_neighbor_advertisement
-  |> reason_rule pred: "packet_observed:58:remote_to_local:byte0_mask:0xff:0x88", event: :packet_observed, narr: $advertise_narrative, dedupe: true, mod: $module_name, phase: :receive_neighbor_advertisement
+  |> program_rule pred: $packet_match, stage: :packet_observed, narr: $advertise_narrative, dedupe: true, mod: $module_name, phase: :receive_neighbor_advertisement
+  |> reason_rule pred: $packet_match, event: :packet_observed, narr: $advertise_narrative, dedupe: true, mod: $module_name, phase: :receive_neighbor_advertisement
 
 template :ndp_advertise_path
 |> window(duration_ms: 5000, lateness_ms: 200)
 |> use :ndp_advertise_rules
+|> param :udp_packet_meta_fragment.sample_payload_offsets, "0..24"

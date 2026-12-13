@@ -347,6 +347,17 @@ protocol-surface registry. It lets downstream tools ask "which protocol family
 did this lowered flow become?" without re-reading package manifests or
 reconstructing alias rules.
 
+For [Cassandra, MongoDB and SQL Server](../protocol-capability-map.md#database-packet-evidence),
+the selected operation in `program_flows` is not sufficient. A matching
+packet phase must occur in that flow before the operation appears in
+`protocol_ir`. A route without a reply remains visible in the flow.
+Reading an archived bundle preserves its original classification.
+
+[Kafka, AMQP and ZooKeeper](../protocol-capability-map.md#broker-and-coordination-evidence)
+also require operation-specific evidence. For an ordered path, the phases
+must occur in order within one program flow. The presence of both phases
+on different flows or in reverse order does not qualify the path.
+
 Each `protocol_ir` entry currently keeps:
 
 - `operation`

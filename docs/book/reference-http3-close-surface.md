@@ -17,19 +17,9 @@ not because the request and response semantics completed cleanly.
 
 ## Operational Shape
 
-The current `close` flow models:
-
-1. bind the process and resolve the upstream route
-2. send a QUIC Initial packet
-3. send Initial-stage CRYPTO
-4. receive a QUIC Handshake packet
-5. receive Handshake-stage CRYPTO
-6. send a request stream
-7. receive `CONNECTION_CLOSE`
-
-This is the narrowest HTTP/3 page to use when the request advanced far enough
-to look real, but the peer terminated before the session settled into a steady
-response exchange.
+A peer close following a local request is a connection-level observation.
+It does not prove that the request failed or that no reply arrived.
+See the [decoded frame requirements](reference-http3-surface.md).
 
 ## Failure Semantics
 

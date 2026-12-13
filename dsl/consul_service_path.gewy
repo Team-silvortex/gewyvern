@@ -3,6 +3,8 @@
 fn consul_service_rules() =
   let module_name = :consul_service_path
   let narrative = "static:observed a Consul service discovery request"
+  let send_service_query_match = "any(http_request_observed:remote:8500:GET:/v1/health/service/*,http_request_observed:remote:8500:GET:/v1/agent/service/*,http_request_observed:remote:8500:GET:/v1/agent/services,http_request_observed:remote:80:GET:/v1/health/service/*,http_request_observed:remote:80:GET:/v1/agent/service/*,http_request_observed:remote:80:GET:/v1/agent/services)"
+  let receive_http_prefix_match = "any(packet_observed:tcp:remote:8500:remote_to_local:prefix4:0x48545450:byte_at:4:0xff:0x2f,packet_observed:tcp:remote:80:remote_to_local:prefix4:0x48545450:byte_at:4:0xff:0x2f)"
   |> fragment :tcp_packet_meta_fragment
   |> fragment :tcp_state_fragment
   |> fragment :route_meta_fragment
@@ -11,14 +13,15 @@ fn consul_service_rules() =
   |> reason_model :consul_service_path_reason
   |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: :route_resolved, dedupe: true, mod: $module_name, phase: :resolve_agent
-  |> program_rule pred: "packet_observed:tcp:remote:http:local_to_remote:prefix4:0x47455420", stage: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :send_service_query
-  |> program_rule pred: "packet_observed:tcp:remote:http:remote_to_local:prefix4:0x48545450", stage: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_service
+  |> program_rule pred: $send_service_query_match, stage: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :send_service_query
+  |> program_rule pred: $receive_http_prefix_match, stage: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_http_prefix
   |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_agent
-  |> reason_rule pred: "packet_observed:tcp:remote:http:local_to_remote:prefix4:0x47455420", event: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :send_service_query
-  |> reason_rule pred: "packet_observed:tcp:remote:http:remote_to_local:prefix4:0x48545450", event: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_service
+  |> reason_rule pred: $send_service_query_match, event: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :send_service_query
+  |> reason_rule pred: $receive_http_prefix_match, event: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_http_prefix
 
 template :consul_service_path
 |> window :default_5s
 |> use :consul_service_rules
 |> param :sock_lineage_fragment.capture_comm, true
+|> param :tcp_packet_meta_fragment.sample_payload_offsets, "0..128"

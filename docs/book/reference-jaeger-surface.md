@@ -14,17 +14,20 @@ Protocol aliases: `jaeger`, `jaeger-collector`, `jaeger_collector`,
 
 ## What This Shelf Covers
 
-The current Jaeger family models five debugger-facing paths:
+The [offline checks](../protocol-capability-map.md#operations-on-shared-endpoints)
+cover selected [Jaeger HTTP routes](https://www.jaegertracing.io/docs/1.76/architecture/apis/)
+and a compact [Thrift agent](https://github.com/jaegertracing/jaeger-idl/blob/main/thrift/agent.thrift)
+header. HTTP entries also recognize port 80 except for the legacy `/sampling` path.
 
-- collector span ingest
-- agent compact-thrift UDP span emission
-- query API reads
-- sampling strategy reads
-- dependency graph reads
+- `collector`: POST `/api/traces` on TCP 14268.
+- `agent-thrift`: outbound UDP 6831, compact Thrift v1 oneway, one-byte
+  sequence ID, length-prefixed `emitBatch` and the first struct field marker.
+- `query`: GET `/api/traces` or `/api/traces/{id}` on TCP 16686.
+- `sampling`: GET `/api/sampling` on TCP 14268 or `/sampling` on TCP 5778.
+- `dependencies`: GET `/api/dependencies` on TCP 16686.
 
-This is not a full thrift, protobuf, or trace-storage decoder. The 0.18.x
-behavior is to identify trace ingest, read, sampling, and service graph posture
-without making payload decoding a dependency.
+These candidates do not validate trace IDs, decode spans, correlate responses
+or prove storage. Native gRPC and binary Thrift are outside this fixture.
 
 ## Jaeger Surface Map
 

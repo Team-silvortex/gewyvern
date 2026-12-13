@@ -9,9 +9,8 @@ Canonical entries: `sampling`
 
 ## Debugging Focus
 
-- Sampling strategy route selection.
-- Whether clients receive current sampling posture before emitting spans.
-- Distinguishing sampling suppression from ingest or query failures.
+- GET `/api/sampling` and the legacy agent GET `/sampling` use different ports.
+- Inspect client or agent state separately for the returned sampling policy.
 
 ## Typical Question
 

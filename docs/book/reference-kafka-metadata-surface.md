@@ -21,7 +21,7 @@ Intent:
 
 - resolve the broker route
 - observe a Metadata API request
-- observe the broker metadata response
+- check for inbound broker data
 
 ### `api-versions`
 
@@ -38,7 +38,7 @@ Intent:
 
 - resolve the broker route
 - observe an ApiVersions API request
-- observe the broker compatibility response
+- check for inbound broker data
 
 ## Runtime Shape
 
@@ -46,18 +46,18 @@ The metadata path emits these phases when evidence exists:
 
 1. `resolve_broker`
 2. `send_metadata_request`
-3. `receive_metadata_response`
+3. `receive_broker_data`
 
 The ApiVersions path emits:
 
 1. `resolve_broker`
 2. `send_api_versions_request`
-3. `receive_api_versions_response`
+3. `receive_broker_data`
 
 ## Notes
 
-The current matcher keys on the Kafka request API key byte after the length
-prefix. It is a compact protocol-intent hint, not a complete Kafka parser.
+Both request API key bytes must match. The inbound stage does not identify
+the response or prove compatibility.
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

@@ -51,7 +51,7 @@ Intent:
 - send the protocol header
 - receive `start`
 - send `start-ok`
-- receive broker `connection.close`
+- receive broker `connection.close` with reply code 403 (ACCESS_REFUSED)
 
 Coarse response shape:
 
@@ -73,7 +73,11 @@ Read the current AMQP start family in this order:
 4. protocol header send
 5. `start` receive
 6. `start-ok` send
-7. if negotiation fails, broker `close` receive
+7. after that sequence, a broker close with code 403
+
+A normal close, a partial reply code or a 403 close without the preceding
+startup sequence does not qualify `auth-denied`. These markers do not
+explain the cause of the refusal.
 
 ## Machine-Readable Surface Semantics
 

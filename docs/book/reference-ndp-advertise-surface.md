@@ -19,9 +19,13 @@ NDP advertisement models an IPv6 Neighbor Advertisement response.
 
 ## Runtime Shape
 
-- ICMPv6 type `136` is the Neighbor Advertisement signal
-- direction is modeled as remote-to-local
+- Inbound ICMPv6 type `136`, code zero and a 24-byte fixed body with
+  a nonzero, non-multicast target are required.
+- The advertisement can be unsolicited. It does not prove ownership,
+  neighbor cache state or reachability.
 - category: `neighbor-resolution-path`
+
+See the [offline evidence limits](../protocol-capability-map.md#link-and-icmp-evidence).
 
 ## Related Pages
 

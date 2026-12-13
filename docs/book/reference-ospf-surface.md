@@ -19,8 +19,9 @@ earliest practical signals when an adjacency is unhealthy.
 
 ## Operator Model
 
-Use the OSPF shelf when a route is missing because routers may not have become
-neighbors or may not have synchronized link-state database descriptions.
+These [offline observations](../protocol-capability-map.md#routing-message-evidence)
+require one complete, unauthenticated OSPFv2 message in either direction
+on IPv4 protocol 89. They do not establish adjacency or database equality.
 
 ## Book Path
 

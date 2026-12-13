@@ -9,9 +9,8 @@ Canonical entries: `alertmanager`, `rule-eval`
 
 ## Debugging Focus
 
-- Alertmanager notification and alert API request posture.
-- Rule and alert-state API reads.
-- Route/process lineage around alert delivery or rule inspection.
+- POST `/api/v2/alerts` is submission intent, not notification delivery.
+- GET `/api/v1/rules` and `/api/v1/alerts` read state; neither proves evaluation.
 
 ## Typical Question
 

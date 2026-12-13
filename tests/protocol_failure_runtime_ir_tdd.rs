@@ -31,9 +31,9 @@ fn amqp_auth_denied_runtime_path_materializes_broker_failure_ir() {
                 PacketDir::Egress,
                 &[(0, 0x41), (1, 0x4d), (2, 0x51), (3, 0x50)][..],
             ),
-            (PacketDir::Ingress, &[(0, 0x01), (10, 0x0a)][..]),
-            (PacketDir::Egress, &[(0, 0x01), (10, 0x0b)][..]),
-            (PacketDir::Ingress, &[(0, 0x01), (10, 0x32)][..]),
+            (PacketDir::Ingress, &support::amqp_method_bytes(10, 10)),
+            (PacketDir::Egress, &support::amqp_method_bytes(10, 11)),
+            (PacketDir::Ingress, &support::amqp_access_refused()),
         ],
     );
 
@@ -65,9 +65,9 @@ fn amqp_auth_denied_runtime_ir_does_not_materialize_without_close() {
                 PacketDir::Egress,
                 &[(0, 0x41), (1, 0x4d), (2, 0x51), (3, 0x50)][..],
             ),
-            (PacketDir::Ingress, &[(0, 0x01), (10, 0x0a)][..]),
-            (PacketDir::Egress, &[(0, 0x01), (10, 0x0b)][..]),
-            (PacketDir::Ingress, &[(0, 0x01), (10, 0x14)][..]),
+            (PacketDir::Ingress, &support::amqp_method_bytes(10, 10)),
+            (PacketDir::Egress, &support::amqp_method_bytes(10, 11)),
+            (PacketDir::Ingress, &support::amqp_method_bytes(10, 20)),
         ],
     );
 
@@ -177,7 +177,7 @@ fn stun_binding_error_runtime_ir_does_not_materialize_for_success_response() {
 }
 
 #[test]
-fn otlp_export_error_runtime_path_materializes_collector_failure_ir() {
+fn otlp_export_error_is_not_an_http2_flags_byte() {
     let export = run_tcp_path(
         "otlp_export_error_path.gewy",
         0x071f,
@@ -187,21 +187,8 @@ fn otlp_export_error_runtime_path_materializes_collector_failure_ir() {
     );
 
     assert_operation(&export, "otlp_export_error");
-    assert_stage(&export, "receive_error_headers");
-    assert_stage(&export, "receive_error_status");
-
-    let ir = protocol_ir(&export, "otlp_export_error");
-    assert_surface(
-        ir,
-        "otlp",
-        "export-error",
-        "collector-response",
-        "web-proxy-request-response",
-    );
-    assert_eq!(
-        ir.semantics_category.as_deref(),
-        Some("otlp-export-error-path")
-    );
+    assert_no_stage(&export, "receive_error_status");
+    assert_no_protocol_ir(&export, "otlp_export_error");
     assert_json_replay(&export);
 }
 
@@ -216,7 +203,6 @@ fn otlp_export_error_runtime_ir_does_not_materialize_for_success_status() {
     );
 
     assert_operation(&export, "otlp_export_error");
-    assert_no_stage(&export, "receive_error_headers");
     assert_no_stage(&export, "receive_error_status");
     assert_no_protocol_ir(&export, "otlp_export_error");
     assert_json_replay(&export);

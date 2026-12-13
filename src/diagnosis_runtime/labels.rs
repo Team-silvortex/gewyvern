@@ -146,6 +146,18 @@ pub(crate) fn failure_mode_label(
     failure_mode_label_normalized(&module, &stage, suspect_areas)
 }
 
+// Peer messages need not be replies to one specific transmission. Only a
+// reported missing transition qualifies, never a standalone send stage.
+fn missing_peer_message(stage: &str) -> bool {
+    matches!(
+        stage,
+        "send_open->receive_open"
+            | "send_keepalive->receive_keepalive"
+            | "send_hello->receive_hello"
+            | "send_dbdesc->receive_dbdesc"
+    )
+}
+
 fn failure_mode_label_normalized(
     module: &str,
     stage: &str,
@@ -168,6 +180,9 @@ fn failure_mode_label_normalized(
     }
     if stage.contains("close") {
         return "peer_closed";
+    }
+    if missing_peer_message(stage) {
+        return "no_response";
     }
     if let Some((left, right)) = stage.split_once("->") {
         if left.starts_with("send")
@@ -356,6 +371,9 @@ fn failure_detail_label_normalized(
     if stage.contains("close") {
         return "peer_closed";
     }
+    if missing_peer_message(stage) {
+        return "peer_message_not_observed";
+    }
     if let Some((left, right)) = stage.split_once("->") {
         if left.starts_with("send")
             && (left.contains("request")
@@ -494,7 +512,7 @@ pub(crate) fn failure_detail_family_label(detail: &str) -> &'static str {
         "dns_unresolved" => "dns",
         "route_or_connect_blocked" => "connect",
         "handshake_incomplete" => "handshake",
-        "request_sent_no_reply" => "timeout",
+        "request_sent_no_reply" | "peer_message_not_observed" => "timeout",
         "request_not_sent" | "followup_not_sent" => "blocked",
         "protocol_error" | "protocol_constraint_violation" => "semantic",
         "access_denied" | "auth_required" | "request_rejected" => "denied",

@@ -22,8 +22,14 @@ fn amqp_publish_runtime_path_materializes_ack_and_protocol_ir() {
     let export = run_amqp_path(
         "amqp_basic_publish_path.gewy",
         &[
-            (PacketDir::Egress, &[(0, 0x01), (10, 0x28)][..]),
-            (PacketDir::Ingress, &[(0, 0x01), (10, 0x50)][..]),
+            (
+                PacketDir::Egress,
+                &crate::support::amqp_method_bytes(60, 40),
+            ),
+            (
+                PacketDir::Ingress,
+                &crate::support::amqp_method_bytes(60, 80),
+            ),
         ],
     );
 
@@ -47,8 +53,14 @@ fn amqp_consume_runtime_path_materializes_delivery_and_protocol_ir() {
     let export = run_amqp_path(
         "amqp_basic_consume_path.gewy",
         &[
-            (PacketDir::Egress, &[(0, 0x01), (10, 0x14)][..]),
-            (PacketDir::Ingress, &[(0, 0x01), (10, 0x3c)][..]),
+            (
+                PacketDir::Egress,
+                &crate::support::amqp_method_bytes(60, 20),
+            ),
+            (
+                PacketDir::Ingress,
+                &crate::support::amqp_method_bytes(60, 60),
+            ),
         ],
     );
 
@@ -75,9 +87,15 @@ fn amqp_auth_denied_runtime_path_keeps_failure_semantics() {
                 PacketDir::Egress,
                 &[(0, b'A'), (1, b'M'), (2, b'Q'), (3, b'P')][..],
             ),
-            (PacketDir::Ingress, &[(0, 0x01), (10, 0x0a)][..]),
-            (PacketDir::Egress, &[(0, 0x01), (10, 0x0b)][..]),
-            (PacketDir::Ingress, &[(0, 0x01), (10, 0x32)][..]),
+            (
+                PacketDir::Ingress,
+                &crate::support::amqp_method_bytes(10, 10),
+            ),
+            (
+                PacketDir::Egress,
+                &crate::support::amqp_method_bytes(10, 11),
+            ),
+            (PacketDir::Ingress, &crate::support::amqp_access_refused()),
         ],
     );
 

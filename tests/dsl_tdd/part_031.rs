@@ -20,53 +20,41 @@ fn amqp_publish_session_can_span_startup_and_publish_in_one_module() {
         None,
         Some(0x414d5150),
     ));
-    session.ingest(packet_fact_with_dir_and_payload_and_byte10(
+    session.ingest(packet_fact_with_dir_and_payload_bytes(
         6,
         524,
         0,
         PacketDir::Ingress,
         Some(43143),
         Some(5672),
-        Some(0x01),
-        Some(0x0a),
-        None,
-        None,
+        &support::amqp_method_bytes(10, 10),
     ));
-    session.ingest(packet_fact_with_dir_and_payload_and_byte10(
+    session.ingest(packet_fact_with_dir_and_payload_bytes(
         7,
         524,
         0,
         PacketDir::Egress,
         Some(43143),
         Some(5672),
-        Some(0x01),
-        Some(0x0b),
-        None,
-        None,
+        &support::amqp_method_bytes(10, 11),
     ));
-    session.ingest(packet_fact_with_dir_and_payload_and_byte10(
+    session.ingest(packet_fact_with_dir_and_payload_bytes(
         8,
         524,
         0,
         PacketDir::Egress,
         Some(43143),
         Some(5672),
-        Some(0x01),
-        Some(0x28),
-        None,
-        None,
+        &support::amqp_method_bytes(60, 40),
     ));
-    session.ingest(packet_fact_with_dir_and_payload_and_byte10(
+    session.ingest(packet_fact_with_dir_and_payload_bytes(
         9,
         524,
         0,
         PacketDir::Ingress,
         Some(43143),
         Some(5672),
-        Some(0x01),
-        Some(0x50),
-        None,
-        None,
+        &support::amqp_method_bytes(60, 80),
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(100));
 
@@ -119,29 +107,23 @@ fn amqp_publish_session_missing_publish_produces_start_ok_to_publish_transition(
         None,
         Some(0x414d5150),
     ));
-    session.ingest(packet_fact_with_dir_and_payload_and_byte10(
+    session.ingest(packet_fact_with_dir_and_payload_bytes(
         6,
         525,
         0,
         PacketDir::Ingress,
         Some(43144),
         Some(5672),
-        Some(0x01),
-        Some(0x0a),
-        None,
-        None,
+        &support::amqp_method_bytes(10, 10),
     ));
-    session.ingest(packet_fact_with_dir_and_payload_and_byte10(
+    session.ingest(packet_fact_with_dir_and_payload_bytes(
         7,
         525,
         0,
         PacketDir::Egress,
         Some(43144),
         Some(5672),
-        Some(0x01),
-        Some(0x0b),
-        None,
-        None,
+        &support::amqp_method_bytes(10, 11),
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(90));
 

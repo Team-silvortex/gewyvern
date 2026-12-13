@@ -202,8 +202,8 @@ fn kafka_api_versions_runtime_path_materializes_capability_stages() {
     let export = run_stream_path(
         &dsl_fixture_path("kafka_api_versions_path.gewy"),
         9092,
-        &[(5, 0x12)],
-        &[(0, 0x00)],
+        &[(4, 0x00), (5, 0x12)],
+        &[(7, 0x00)],
     );
     assert_eq!(
         export.program_flows[0].operation,
@@ -219,7 +219,7 @@ fn kafka_api_versions_runtime_path_materializes_capability_stages() {
         export.program_flows[0]
             .stages
             .iter()
-            .any(|stage| stage.phase.as_deref() == Some("receive_api_versions_response"))
+            .any(|stage| stage.phase.as_deref() == Some("receive_broker_data"))
     );
 
     let protocol_ir = export
@@ -241,8 +241,8 @@ fn kafka_produce_runtime_path_materializes_broker_stages() {
     let export = run_stream_path(
         &dsl_fixture_path("kafka_produce_path.gewy"),
         9092,
-        &[(5, 0x00)],
-        &[(0, 0x00)],
+        &[(4, 0x00), (5, 0x00)],
+        &[(7, 0x00)],
     );
     assert_eq!(
         export.program_flows[0].operation,
@@ -258,7 +258,7 @@ fn kafka_produce_runtime_path_materializes_broker_stages() {
         export.program_flows[0]
             .stages
             .iter()
-            .any(|stage| stage.phase.as_deref() == Some("receive_produce_response"))
+            .any(|stage| stage.phase.as_deref() == Some("receive_broker_data"))
     );
 
     let protocol_ir = export

@@ -1,8 +1,7 @@
 # Reference: BGP Protocol Surface
 
-BGP gives gewyvern a routing-control session shelf for border and internal
-peer debugging. The first surface focuses on session opening and keepalive
-liveness before route UPDATE semantics are introduced.
+The BGP shelf distinguishes OPEN and KEEPALIVE messages in prepared
+TCP packet facts. It does not inspect UPDATE messages.
 
 ## Registry Lookup
 
@@ -18,9 +17,8 @@ liveness before route UPDATE semantics are introduced.
 
 ## Operator Model
 
-Use the BGP shelf when the question is whether a peer can establish and
-maintain a routing-control session on TCP/179. Route advertisement and
-withdrawal semantics should layer on top of this session footing.
+A single message in either direction is enough to identify its type. A TCP
+connection to port 179 alone is not. See the [routing evidence limits](../protocol-capability-map.md#routing-message-evidence).
 
 ## Book Path
 

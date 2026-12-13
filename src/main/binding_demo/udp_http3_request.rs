@@ -109,7 +109,7 @@
                         long_header: false,
                         packet_type: None,
                         frame_types: vec![QuicFrameType::Stream],
-                        payload_bytes: std::collections::BTreeMap::new(),
+                        payload_bytes: (0..).zip([0x0b, 0, 10, 1, 8, 0, 0, 0xd1, 0xd7, 0xc1, 0x50, 1, b'x']).collect(),
                     }),
                 },
                 FactEnvelope {
@@ -128,7 +128,7 @@
                         long_header: false,
                         packet_type: None,
                         frame_types: vec![QuicFrameType::Stream],
-                        payload_bytes: std::collections::BTreeMap::new(),
+                        payload_bytes: (0..).zip([0x0b, 0, 5, 1, 3, 0, 0, 0xd9]).collect(),
                     }),
                 },
                 FactEnvelope {

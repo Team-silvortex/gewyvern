@@ -376,6 +376,21 @@ fn failure_confidence_and_basis_distinguish_direct_and_inferred_failures() {
 }
 
 #[test]
+fn missing_routing_peer_message_is_not_a_local_send_failure() {
+    for phase in ["open", "keepalive", "hello", "dbdesc"] {
+        let transition = format!("send_{phase}->receive_{phase}");
+        let labels = crate::failure_labels("attention", "network_module", &transition, &[]);
+        assert_eq!(labels.mode, "no_response");
+        assert_eq!(labels.detail, "peer_message_not_observed");
+        assert_eq!(labels.basis, "missing_transition");
+        let lone =
+            crate::failure_labels("healthy", "network_module", &format!("send_{phase}"), &[]);
+        assert_eq!(lone.mode, "none");
+        assert_eq!(lone.detail, "none");
+    }
+}
+
+#[test]
 fn combined_failure_labels_match_the_single_field_contract() {
     let cases = vec![
         (

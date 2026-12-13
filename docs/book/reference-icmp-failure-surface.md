@@ -26,12 +26,12 @@ Package aliases:
 
 Operator interpretation:
 
-- `receive_unreachable` means the network or peer returned an explicit
-  reachability failure signal
-- this is stronger than silence, because the path produced a concrete ICMP
-  response
-- the current surface does not yet split ICMP code values into separate
-  canonical entries; keep code-level analysis as a drill-down concern
+- `receive_unreachable` needs inbound type 3, code 0 through 15, and a
+  quoted IPv4 header including any options plus eight bytes of data.
+- The code does not select a separate entry. A quote does not attribute the
+  error to a specific application or prove that the peer generated it.
+
+See the [offline evidence limits](../protocol-capability-map.md#link-and-icmp-evidence).
 
 Read this alongside:
 

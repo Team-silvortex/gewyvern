@@ -13,15 +13,15 @@ pub(super) fn amqp_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantics
         ),
         "session" => summary(
             "amqp-session-path",
-            "AMQP connection and channel setup before message transfer",
-            Some("connection.open + channel.open"),
+            "AMQP startup followed by publish and acknowledgement markers",
+            Some("connection.start-ok + basic.publish + basic.ack"),
             None,
             None,
             Some("protocol_entry_signal"),
         ),
         "publish" => summary(
             "amqp-publish-path",
-            "AMQP basic.publish flow acknowledged by the broker",
+            "AMQP basic.publish followed by a broker basic.ack on the same flow",
             Some("basic.publish + basic.ack"),
             None,
             None,
@@ -29,7 +29,7 @@ pub(super) fn amqp_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantics
         ),
         "consume" => summary(
             "amqp-consume-path",
-            "AMQP basic.consume request followed by message delivery",
+            "AMQP basic.consume followed by a broker basic.deliver on the same flow",
             Some("basic.consume + basic.deliver"),
             None,
             None,

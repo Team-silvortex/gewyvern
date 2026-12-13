@@ -14,9 +14,8 @@ state behaves unexpectedly.
 
 ## Signals
 
-- KV read or write request and response direction.
-- Session create, renew, destroy, or lock lifecycle request direction.
-- Route and process lineage for the client using Consul as coordination state.
+- GET or PUT on a nonempty KV path, or PUT on a create, renew or destroy session route.
+- A matching HTTP/1 request on TCP 8500 or 80 does not prove lock ownership.
 
 ## Operator Notes
 

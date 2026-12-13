@@ -58,7 +58,7 @@ fn protocol_phase_hint(protocol: Option<&str>, phase: &str) -> Option<String> {
         ("bgp", "send_open") => Some("the BGP OPEN message should leave here; inspect ASN, hold timer, capability set, and whether the local speaker advertised the expected session parameters".into()),
         ("bgp", "receive_open") => Some("the peer BGP OPEN should arrive here; inspect ASN mismatch, capability rejection, or whether the peer dropped the session before negotiation completed".into()),
         ("bgp", "send_keepalive") => Some("the BGP KEEPALIVE should leave here once the session is established; inspect hold-timer cadence and whether the local speaker is actually sustaining the session".into()),
-        ("bgp", "receive_keepalive") => Some("the peer BGP KEEPALIVE should arrive here to prove liveness; inspect hold-timer expiry, upstream stalls, or peer teardown after session bring-up".into()),
+        ("bgp", "receive_keepalive") => Some("look for an inbound BGP KEEPALIVE here; check the observation window and negotiated timers before inferring a peer failure".into()),
         ("ospf", "send_hello") => Some("the OSPF hello packet should leave here to start or maintain neighbor discovery; inspect interface scope, area membership, and whether IP protocol 89 traffic is actually being emitted".into()),
         ("ospf", "receive_hello") => Some("the peer OSPF hello should arrive here; inspect multicast reachability, area mismatch, authentication drift, or whether the neighbor is silent on protocol 89".into()),
         ("ospf", "send_dbdesc") => Some("the OSPF database-description packet should leave here during adjacency sync; inspect MTU agreement, master-slave negotiation, and whether the local router is advancing exchange state".into()),

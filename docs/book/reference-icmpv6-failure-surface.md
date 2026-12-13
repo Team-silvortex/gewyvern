@@ -22,9 +22,12 @@ traffic.
 
 ## Runtime Shape
 
-- ICMPv6 type `1` is treated as the canonical destination-unreachable signal
+- Inbound ICMPv6 type `1`, code 0 through 9 and a quoted IPv6 base header
+  are required. This is a signal, not attribution to an application.
 - primary failure mode: `network_unreachable`
 - failure basis: `remote_or_path_rejected`
+
+See the [offline evidence limits](../protocol-capability-map.md#link-and-icmp-evidence).
 
 ## Related Pages
 

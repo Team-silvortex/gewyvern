@@ -7,10 +7,9 @@ than the request body.
 
 ### `status`
 
-The `status` entry tracks response trailers that carry:
-
-- `grpc-status`
-- optional `grpc-message`
+A literal `grpc-status` must occur in terminal HEADERS on the stream of
+a prior request. A trailer status is not inferred from END_STREAM alone.
+See [fixture limits](reference-grpc-surface.md).
 
 Useful aliases:
 

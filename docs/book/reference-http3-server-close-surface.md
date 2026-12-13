@@ -18,20 +18,9 @@ server emitted a close after request and response handling had already started.
 
 ## Operational Shape
 
-The current `server-close` flow models:
-
-1. bind the server process
-2. receive a QUIC Initial packet
-3. receive Initial-stage CRYPTO
-4. send a QUIC Handshake packet
-5. send Handshake-stage CRYPTO
-6. receive a request stream
-7. send a response stream
-8. send `CONNECTION_CLOSE`
-
-This is the narrowest HTTP/3 page to use when the server side did real work,
-returned bytes, and then actively terminated the QUIC session instead of
-leaving it open for reuse.
+A local close must follow the request and response on the same stream.
+This does not prove that the client received or processed the response.
+See the [decoded frame requirements](reference-http3-surface.md).
 
 ## Failure Semantics
 

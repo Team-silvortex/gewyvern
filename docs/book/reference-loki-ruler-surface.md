@@ -9,9 +9,8 @@ Canonical entries: `rules`
 
 ## Debugging Focus
 
-- Ruler API route selection.
-- Rule group reads and writes.
-- Log-derived alerting posture.
+- Rule reads support the collection, namespace or group path.
+- A POST candidate requires a namespace. It does not prove persistence.
 
 ## Typical Question
 

@@ -14,8 +14,11 @@ unexpected behavior around path existence and mutation ordering.
 
 ## Signals
 
-- Znode read request and response direction.
-- Znode mutation request and response direction.
+- Read: outbound exists, getData, getChildren or getChildren2 opcode.
+- Write: outbound create, delete or setData opcode.
+- Both entries check all four opcode bytes at offsets 8–11. Inbound
+  data reaching byte 19 is labeled `receive_ensemble_data`, not a
+  confirmed read or write response.
 - Route and process context for the client issuing the operation.
 
 ## Operator Notes

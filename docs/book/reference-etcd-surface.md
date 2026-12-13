@@ -1,8 +1,8 @@
 # Reference: etcd Surface
 
-etcd support gives gewyvern a control-plane datastore view for Kubernetes-style
-coordination traffic, including cluster health, KV range reads, writes, watch
-streams, and lease lifecycle activity.
+The etcd fixtures recognize plaintext HTTP/1 requests on TCP 2379, including
+selected [v3 gateway routes](https://github.com/etcd-io/etcd/blob/main/api/etcdserverpb/rpc.proto).
+They do not identify native gRPC calls or encrypted traffic.
 
 Default entry: `range`
 
@@ -12,11 +12,11 @@ Navigation: [protocol surface](docs/book/reference-protocol-surface.md), [IR low
 
 ## Entries
 
-- [`health`](docs/book/reference-etcd-health-surface.md) tracks member or cluster health probes.
-- [`range`](docs/book/reference-etcd-kv-surface.md) tracks KV reads and prefix scans.
-- [`put`](docs/book/reference-etcd-kv-surface.md) tracks KV writes.
-- [`watch`](docs/book/reference-etcd-stream-lifecycle-surface.md) tracks watch stream creation and event flow.
-- [`lease`](docs/book/reference-etcd-stream-lifecycle-surface.md) tracks lease grant, keepalive, revoke, and TTL flows.
+- [`health`](docs/book/reference-etcd-health-surface.md) matches `GET /health` or `POST /v3/maintenance/status`.
+- [`range`](docs/book/reference-etcd-kv-surface.md) matches `POST /v3/kv/range`.
+- [`put`](docs/book/reference-etcd-kv-surface.md) matches `POST /v3/kv/put`.
+- [`watch`](docs/book/reference-etcd-stream-lifecycle-surface.md) matches `POST /v3/watch`, not event delivery.
+- [`lease`](docs/book/reference-etcd-stream-lifecycle-surface.md) matches `POST /v3/lease/` followed by `grant`, `revoke`, `keepalive` or `timetolive`.
 
 ## Operator Use
 
@@ -27,6 +27,8 @@ TTL refreshes stop, or service discovery liveness looks unstable.
 
 ## Limits
 
-This surface identifies the etcd operation family and transport direction. It
-does not decode protobuf request bodies, key names, revision numbers, watch IDs,
-or lease IDs yet.
+The [offline checks](../protocol-capability-map.md#http-api-request-evidence)
+require a complete request line in the first 128 bytes of one packet. An
+inbound `HTTP/` prefix is not a correlated response or a success signal.
+The request alone does not establish member health, revision, quorum, a
+successful write, stream creation or lease renewal.

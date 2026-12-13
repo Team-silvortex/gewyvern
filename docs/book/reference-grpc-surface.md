@@ -1,7 +1,6 @@
 # Reference: gRPC Protocol Surface
 
-Use this page when HTTP/2 traffic should be interpreted as RPC intent rather
-than only generic encrypted or proxied request/response traffic.
+Use this page for prepared plaintext HTTP/2 request and response facts.
 
 Default entry: `call`
 
@@ -11,15 +10,23 @@ Protocol aliases: `grpc-bidi`, `grpc-call`, `grpc-status`, `grpc-stream`,
 
 ## What This Shelf Covers
 
-The current gRPC family models three stable debugger-facing paths:
+The [offline checks](../protocol-capability-map.md#rpc-and-stream-evidence)
+use aligned, plaintext HTTP/2 frames on TCP 50051, 4317 or 443. A request
+needs an odd client stream ID, POST, a scheme, a service/method path,
+a supported gRPC content type and `te: trailers`. Only a small static and
+non-Huffman literal [HPACK](https://www.rfc-editor.org/rfc/rfc7541.html)
+subset is accepted. Each fact supplies one complete frame within 512 bytes.
 
-- unary RPC calls carrying `application/grpc` HTTP/2 headers and DATA frames
-- response trailers carrying `grpc-status` and optional `grpc-message`
-- streaming RPCs with repeated DATA-frame continuation
+- `call`: one complete length-prefixed message in each direction in the window.
+- `stream`: messages in both directions, at least two in one direction.
+- `status`: terminal HEADERS with a literal `grpc-status` from 0 through 16.
+  Status zero qualifies too. This entry records presence, not the code.
 
-This is intentionally not a Protobuf decoder. The useful 0.18.x behavior is to
-identify RPC shape, direction, continuation, and terminal status without making
-payload decoding a dependency.
+Each entry requires matching request headers on the same connection and
+stream, tracking at most 64 streams. These are [gRPC framing](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-HTTP2.md)
+candidates. No TLS decryption, HPACK dynamic state, fragmented messages,
+retransmission deduplication or schema inference. A single exchange does not
+prove a unary service definition.
 
 ## gRPC Surface Map
 
@@ -35,7 +42,7 @@ Typical entries:
 ### Status Trailer
 
 - [docs/book/reference-grpc-status-surface.md](docs/book/reference-grpc-status-surface.md)
-  Response trailer status and message metadata.
+  Presence of a terminal status on the matching stream.
 
 Typical entries:
 
@@ -44,7 +51,7 @@ Typical entries:
 ### Streaming RPC
 
 - [docs/book/reference-grpc-stream-surface.md](docs/book/reference-grpc-stream-surface.md)
-  Client, server, or bidirectional repeated DATA-frame flow.
+  Repeated message envelopes, including multiple messages in a DATA frame.
 
 Typical entries:
 

@@ -234,6 +234,69 @@ fn parse_reason_predicate(value: &JsonValue) -> Result<ReasonPredicate, ExportEr
                     .ok_or_else(|| ExportError::InvalidValue("unknown SNMP PDU".into()))?;
                 Ok(ReasonPredicate::SnmpPduObserved { remote_port, kind })
             }
+            "control_packet_observed" => {
+                let invalid = || ExportError::InvalidShape("control_packet_observed fields".into());
+                if object.len() != 2 {
+                    return Err(invalid());
+                }
+                let label = object.get("packet").ok_or_else(invalid)?.as_str()?;
+                let kind = crate::ir::ControlPacketKind::from_label(label).ok_or_else(invalid)?;
+                Ok(ReasonPredicate::ControlPacketObserved { kind })
+            }
+            "routing_packet_observed" => {
+                let invalid = || ExportError::InvalidShape("routing_packet_observed fields".into());
+                if object.len() != 2 {
+                    return Err(invalid());
+                }
+                let label = object.get("packet").ok_or_else(invalid)?.as_str()?;
+                let kind = crate::ir::RoutingPacketKind::from_label(label).ok_or_else(invalid)?;
+                Ok(ReasonPredicate::RoutingPacketObserved { kind })
+            }
+            "rpc_frame_observed" => {
+                let invalid = || ExportError::InvalidShape("rpc_frame_observed fields".into());
+                if object.len() != 3 {
+                    return Err(invalid());
+                }
+                let port = object.get("port").ok_or_else(invalid)?.as_i64()?;
+                let port = u16::try_from(port)
+                    .ok()
+                    .filter(|p| *p != 0)
+                    .ok_or_else(invalid)?;
+                let label = object.get("frame").ok_or_else(invalid)?.as_str()?;
+                let kind = crate::ir::RpcFrameKind::from_label(label).ok_or_else(invalid)?;
+                Ok(ReasonPredicate::RpcFrameObserved { port, kind })
+            }
+            "graphql_request_observed" => {
+                let invalid =
+                    || ExportError::InvalidShape("graphql_request_observed fields".into());
+                if object.len() != 4 {
+                    return Err(invalid());
+                }
+                let port = object.get("remote_port").ok_or_else(invalid)?.as_i64()?;
+                let remote_port = u16::try_from(port).map_err(|_| {
+                    ExportError::InvalidValue("GraphQL remote port out of range".into())
+                })?;
+                let request = object.get("request").ok_or_else(invalid)?.as_str()?;
+                let path = object.get("path").ok_or_else(invalid)?.as_str()?;
+                ReasonPredicate::graphql_request_observed(remote_port, request, path).ok_or_else(
+                    || ExportError::InvalidValue("invalid GraphQL request predicate".into()),
+                )
+            }
+            "http_request_observed" => {
+                let invalid = || ExportError::InvalidShape("http_request_observed fields".into());
+                if object.len() != 4 {
+                    return Err(invalid());
+                }
+                let port = object.get("remote_port").ok_or_else(invalid)?.as_i64()?;
+                let remote_port = u16::try_from(port).map_err(|_| {
+                    ExportError::InvalidValue("HTTP remote port out of range".into())
+                })?;
+                let method = object.get("method").ok_or_else(invalid)?.as_str()?;
+                let path = object.get("path").ok_or_else(invalid)?.as_str()?;
+                ReasonPredicate::http_request_observed(remote_port, method, path).ok_or_else(|| {
+                    ExportError::InvalidValue("invalid HTTP request predicate".into())
+                })
+            }
             "rtsp_response_observed" => {
                 if object
                     .keys()

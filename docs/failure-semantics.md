@@ -68,12 +68,21 @@ Current common details include:
 - `protocol_error`
 - `protocol_constraint_violation`
 - `request_sent_no_reply`
+- `peer_message_not_observed`
 - `request_not_sent`
 - `followup_not_sent`
 - `route_or_connect_blocked`
 - `handshake_incomplete`
 - `dns_unresolved`
 - `peer_closed`
+
+For [routing messages](protocol-capability-map.md#routing-message-evidence),
+an explicit missing transition such as `send_open->receive_open` or
+`send_hello->receive_hello` uses `no_response` with
+`peer_message_not_observed`. The same applies to matching KEEPALIVE and
+Database Description transitions. This is a gap in the observation window,
+not a claim that the local message was never sent or that the peer failed.
+A one-sided packet candidate alone does not create a missing transition.
 
 ## Confidence And Basis
 

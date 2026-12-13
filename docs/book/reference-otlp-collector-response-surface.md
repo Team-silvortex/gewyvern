@@ -9,9 +9,9 @@ Canonical entries: `partial-success`, `export-error`
 
 ## Debugging Focus
 
-- Partial-success responses that indicate accepted requests with dropped items.
-- gRPC status, HTTP status, or gateway rejection around telemetry export.
-- Collector-side quota, retryability, and backpressure posture.
+- HTTP 200 with a positive rejection count for the same exported signal.
+- HTTP 4xx or 5xx after a matching request, not a diagnosis of quota or transport failure.
+- Warning-only responses are not evidence of rejected telemetry.
 
 ## Typical Question
 

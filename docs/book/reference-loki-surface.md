@@ -12,17 +12,19 @@ Protocol aliases: `loki`, `loki-push`, `loki_push`, `log-push`,
 
 ## What This Shelf Covers
 
-The current Loki family models five debugger-facing paths:
+The [offline checks](../protocol-capability-map.md#operations-on-shared-endpoints)
+match plaintext HTTP/1 requests on TCP 3100 or 80. Under `/loki/api/v1/`
+the following paths are recognized:
 
-- log batch push requests
-- LogQL query and range-query requests
-- live tail streams
-- label and series metadata reads
-- ruler API traffic for log-derived alerting rules
+- `push`: POST `push`.
+- `query`: GET or POST attempts on `query` or `query_range`.
+- `tail`: GET `tail`, not a successful upgrade or frame.
+- `labels`: GET `labels`, `label/{name}/values` or `series`.
+- `rules`: GET `rules`, `rules/{namespace}` or `rules/{namespace}/{group}`; POST `rules/{namespace}`.
 
-This is not a LogQL evaluator or compressed payload decoder. The 0.18.x
-behavior is to identify log ingest, read, metadata, and ruler posture without
-making payload decoding a dependency.
+A matching request does not establish that the [Loki API](https://grafana.com/docs/loki/latest/reference/loki-http-api/)
+accepts the method or that results arrived. No LogQL or compressed payload
+is decoded.
 
 ## Loki Surface Map
 

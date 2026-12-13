@@ -9,10 +9,8 @@ Canonical entries: `push`
 
 ## Debugging Focus
 
-- Agent or bridge process lineage.
-- Receiver route selection.
-- Push response status and retry posture.
-- Distinguishing log ingest failures from later query or label issues.
+- POST `/loki/api/v1/push` identifies the requested endpoint.
+- Inspect receiver logs separately for ingest status, retries and rejection.
 
 ## Typical Question
 

@@ -26,6 +26,9 @@ miss updates. Use `auth-denied` when ACLs or auth schemes reject an operation.
 
 ## Limits
 
-This surface identifies ZooKeeper family intent and direction over the stable
-tcp/2181 path. It does not decode binary opcodes, zxid values, paths, ACL
-records, or watch event payloads yet.
+The [offline checks](../protocol-capability-map.md#broker-and-coordination-evidence)
+use fixed positions in aligned TCP 2181 prefixes. They distinguish selected
+[request opcodes](https://github.com/apache/zookeeper/blob/master/zookeeper-server/src/main/java/org/apache/zookeeper/ZooDefs.java)
+and [reply fields](https://github.com/apache/zookeeper/blob/master/zookeeper-jute/src/main/resources/zookeeper.jute).
+They do not reassemble records, match XIDs or decode paths, ACLs and watch
+event bodies. A request marker says nothing about the operation's outcome.

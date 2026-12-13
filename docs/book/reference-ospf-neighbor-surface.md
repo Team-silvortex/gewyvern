@@ -18,9 +18,11 @@ adjacency on IP protocol 89.
 
 ## Runtime Shape
 
-- OSPF version `2` is expected at payload offset `0`
-- OSPF packet type `1` identifies Hello traffic
-- direction is modeled bidirectionally for sent and received Hello packets
+- Require an OSPFv2 type `1` packet with matching declared length, nonzero
+  router ID, Hello interval and dead interval. The fixed portion is 44 bytes.
+- Zero or more complete four-byte neighbor IDs may follow. A partial ID
+  rejects the candidate. A sent or received Hello does not prove adjacency.
+- See [routing evidence limits](../protocol-capability-map.md#routing-message-evidence).
 
 ## Related Pages
 

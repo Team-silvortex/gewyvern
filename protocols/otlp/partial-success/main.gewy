@@ -2,19 +2,23 @@
 
 fn otlp_partial_success_rules() =
   let module_name = :otlp_partial_success_path
-  let partial_narrative = "static:observed OTLP export response that may contain partial success"
+  let send_export_match = "any(http_request_observed:remote:4318:POST:/v1/traces,http_request_observed:remote:4318:POST:/v1/metrics,http_request_observed:remote:4318:POST:/v1/logs,http_request_observed:remote:80:POST:/v1/traces,http_request_observed:remote:80:POST:/v1/metrics,http_request_observed:remote:80:POST:/v1/logs)"
+  let send_export_text = "static:observed OTLP/HTTP export endpoint request"
+  let receive_partial_rejection_match = "any(rpc_frame_observed:4318:otlp_partial,rpc_frame_observed:80:otlp_partial)"
+  let receive_partial_rejection_text = "static:observed HTTP 200 JSON partialSuccess with a positive rejection count"
   |> fragment :tcp_packet_meta_fragment
   |> fragment :tcp_state_fragment
   |> fragment :route_meta_fragment
   |> operation :otlp_partial_success
   |> reason_model :otlp_partial_success_path_reason
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: :route_resolved, dedupe: true, mod: $module_name, phase: :resolve_collector
-  |> program_rule pred: "packet_observed:tcp:remote:https:remote_to_local:byte_at:3:0xff:0x00", stage: :packet_observed, narr: $partial_narrative, dedupe: false, mod: $module_name, phase: :receive_response_body
-  |> program_rule pred: "packet_observed:tcp:remote:https:remote_to_local:byte_at:3:0xff:0x01", stage: :packet_observed, narr: $partial_narrative, dedupe: true, mod: $module_name, phase: :receive_response_headers
+  |> program_rule pred: $send_export_match, stage: :packet_observed, narr: $send_export_text, dedupe: false, mod: $module_name, phase: :send_export
+  |> program_rule pred: $receive_partial_rejection_match, stage: :packet_observed, narr: $receive_partial_rejection_text, dedupe: false, mod: $module_name, phase: :receive_partial_rejection
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_collector
-  |> reason_rule pred: "packet_observed:tcp:remote:https:remote_to_local:byte_at:3:0xff:0x00", event: :packet_observed, narr: $partial_narrative, dedupe: false, mod: $module_name, phase: :receive_response_body
-  |> reason_rule pred: "packet_observed:tcp:remote:https:remote_to_local:byte_at:3:0xff:0x01", event: :packet_observed, narr: $partial_narrative, dedupe: true, mod: $module_name, phase: :receive_response_headers
+  |> reason_rule pred: $send_export_match, event: :packet_observed, narr: $send_export_text, dedupe: false, mod: $module_name, phase: :send_export
+  |> reason_rule pred: $receive_partial_rejection_match, event: :packet_observed, narr: $receive_partial_rejection_text, dedupe: false, mod: $module_name, phase: :receive_partial_rejection
 
 template :otlp_partial_success_path
 |> window :default_5s
 |> use :otlp_partial_success_rules
+|> param :tcp_packet_meta_fragment.sample_payload_offsets, "0..512"

@@ -16,9 +16,9 @@ addresses.
 
 ## Signals
 
-- Health API request and response direction.
-- Catalog query request and response direction.
-- Service discovery query request and response direction.
+- On TCP 8500 or 80 the fixture matches the method and selected HTTP/1 paths.
+- `/v1/health/service/{name}` is a service lookup, not a check or catalog query.
+- `HTTP/` on ingress says nothing about availability or service membership.
 
 ## Operator Notes
 

@@ -171,10 +171,43 @@ pub(super) fn descriptor_sampled_payload_offsets(
 }
 
 fn parse_sample_payload_offsets(value: &str) -> Vec<u16> {
+    // Only a single prefix may expand, bounded by the largest packet-local header.
+    if let Some(end) = value.trim().strip_prefix("0..")
+        && !end.contains(',')
+    {
+        return match end.parse::<u16>() {
+            Ok(n @ 1..=512) => (0..n).collect(),
+            _ => Vec::new(),
+        };
+    }
     value
         .split(',')
         .filter_map(|item| item.trim().parse::<u16>().ok())
         .collect()
+}
+
+#[test]
+fn sample_prefix_is_exclusive_and_bounded() {
+    for end in [1, 128, 256, 512] {
+        let csv = (0..end)
+            .map(|n| n.to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+        assert_eq!(
+            parse_sample_payload_offsets(&format!("0..{end}")),
+            parse_sample_payload_offsets(&csv)
+        );
+    }
+    for invalid in [
+        "0..0",
+        "0..513",
+        "0..65536",
+        "0..=127",
+        "1..12",
+        "0..4,0..16",
+    ] {
+        assert!(parse_sample_payload_offsets(invalid).is_empty());
+    }
 }
 
 pub(super) fn predicate_payload_offsets(predicate: &FlowPredicate) -> Vec<u16> {

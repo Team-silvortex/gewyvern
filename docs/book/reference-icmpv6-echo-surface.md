@@ -22,9 +22,12 @@ ICMPv6 echo models IPv6 ping-style reachability checks.
 
 ## Runtime Shape
 
-- route and process context are optional but preferred when available
-- ICMPv6 type `128` is the outbound echo request
-- ICMPv6 type `129` is the inbound echo reply
+- A route or process alone is not an Echo observation. The outbound type
+  `128` request and inbound type `129` reply need eight-byte headers and code zero.
+- Only an ordered pair on the same socket with matching identifier and
+  sequence qualifies for IR. The echoed data and peer address are not checked.
+
+See the [offline evidence limits](../protocol-capability-map.md#link-and-icmp-evidence).
 
 ## Related Pages
 

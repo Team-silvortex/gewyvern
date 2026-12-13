@@ -270,29 +270,23 @@ fn amqp_connection_start_path_materializes_header_start_and_start_ok_phases() {
         None,
         Some(0x414d5150),
     ));
-    session.ingest(packet_fact_with_dir_and_payload_and_byte10(
+    session.ingest(packet_fact_with_dir_and_payload_bytes(
         6,
         520,
         0,
         PacketDir::Ingress,
         Some(43139),
         Some(5672),
-        Some(0x01),
-        Some(0x0a),
-        None,
-        None,
+        &support::amqp_method_bytes(10, 10),
     ));
-    session.ingest(packet_fact_with_dir_and_payload_and_byte10(
+    session.ingest(packet_fact_with_dir_and_payload_bytes(
         7,
         520,
         0,
         PacketDir::Egress,
         Some(43139),
         Some(5672),
-        Some(0x01),
-        Some(0x0b),
-        None,
-        None,
+        &support::amqp_method_bytes(10, 11),
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(80));
 
@@ -349,29 +343,23 @@ fn amqp_connection_start_path_does_not_match_wrong_server_method_id() {
         None,
         Some(0x414d5150),
     ));
-    session.ingest(packet_fact_with_dir_and_payload_and_byte10(
+    session.ingest(packet_fact_with_dir_and_payload_bytes(
         6,
         521,
         0,
         PacketDir::Ingress,
         Some(43140),
         Some(5672),
-        Some(0x01),
-        Some(0x14),
-        None,
-        None,
+        &support::amqp_method_bytes(10, 20),
     ));
-    session.ingest(packet_fact_with_dir_and_payload_and_byte10(
+    session.ingest(packet_fact_with_dir_and_payload_bytes(
         7,
         521,
         0,
         PacketDir::Egress,
         Some(43140),
         Some(5672),
-        Some(0x01),
-        Some(0x0b),
-        None,
-        None,
+        &support::amqp_method_bytes(10, 11),
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(80));
 
@@ -393,29 +381,23 @@ fn amqp_basic_publish_path_materializes_publish_and_ack_phases() {
     session.ingest(tcp_state_fact_with_ports(2, 522, 1, 2, 43141, 5672));
     session.ingest(tcp_state_fact_with_ports(3, 522, 2, 3, 43141, 5672));
     session.ingest(route_fact(4, 522, 6));
-    session.ingest(packet_fact_with_dir_and_payload_and_byte10(
+    session.ingest(packet_fact_with_dir_and_payload_bytes(
         5,
         522,
         0,
         PacketDir::Egress,
         Some(43141),
         Some(5672),
-        Some(0x01),
-        Some(0x28),
-        None,
-        None,
+        &support::amqp_method_bytes(60, 40),
     ));
-    session.ingest(packet_fact_with_dir_and_payload_and_byte10(
+    session.ingest(packet_fact_with_dir_and_payload_bytes(
         6,
         522,
         0,
         PacketDir::Ingress,
         Some(43141),
         Some(5672),
-        Some(0x01),
-        Some(0x50),
-        None,
-        None,
+        &support::amqp_method_bytes(60, 80),
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(70));
 
@@ -455,29 +437,23 @@ fn amqp_basic_publish_path_does_not_match_wrong_ack_method_id() {
     session.ingest(tcp_state_fact_with_ports(2, 523, 1, 2, 43142, 5672));
     session.ingest(tcp_state_fact_with_ports(3, 523, 2, 3, 43142, 5672));
     session.ingest(route_fact(4, 523, 6));
-    session.ingest(packet_fact_with_dir_and_payload_and_byte10(
+    session.ingest(packet_fact_with_dir_and_payload_bytes(
         5,
         523,
         0,
         PacketDir::Egress,
         Some(43142),
         Some(5672),
-        Some(0x01),
-        Some(0x28),
-        None,
-        None,
+        &support::amqp_method_bytes(60, 40),
     ));
-    session.ingest(packet_fact_with_dir_and_payload_and_byte10(
+    session.ingest(packet_fact_with_dir_and_payload_bytes(
         6,
         523,
         0,
         PacketDir::Ingress,
         Some(43142),
         Some(5672),
-        Some(0x01),
-        Some(0x0a),
-        None,
-        None,
+        &support::amqp_method_bytes(60, 10),
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(70));
 

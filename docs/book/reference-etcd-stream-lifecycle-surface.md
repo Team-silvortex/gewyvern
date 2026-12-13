@@ -14,9 +14,9 @@ events, or a client appears connected but does not maintain key liveness.
 
 ## Signals
 
-- Watch stream open and response/event direction.
-- Lease grant, keepalive, revoke, or TTL request direction.
-- Route and process lineage for the client maintaining the stream or lease.
+- `POST /v3/watch` identifies a gateway request, not a delivered notification.
+- `POST /v3/lease/{grant,keepalive,revoke,timetolive}` identifies a lease request.
+- Both use plaintext HTTP/1 on TCP 2379. A reply prefix cannot prove renewal.
 
 ## Operator Notes
 

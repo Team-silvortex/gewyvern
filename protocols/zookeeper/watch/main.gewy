@@ -2,7 +2,11 @@
 
 fn zookeeper_watch_rules() =
   let module_name = :zookeeper_watch_path
-  let narrative = "static:observed a ZooKeeper watch registration or event flow"
+  let narrative = "static:observed a ZooKeeper watch registration opcode"
+  let set_watches = "packet_observed:tcp:remote:2181:local_to_remote:bytes_at:8:0x00,0x00,0x00,0x65"
+  let set_watches2 = "packet_observed:tcp:remote:2181:local_to_remote:bytes_at:8:0x00,0x00,0x00,0x69"
+  let add_watch = "packet_observed:tcp:remote:2181:local_to_remote:bytes_at:8:0x00,0x00,0x00,0x6a"
+  let notification = "packet_observed:tcp:remote:2181:remote_to_local:bytes_at:4:0xff,0xff,0xff,0xff:bytes_at:16:0x00,0x00,0x00,0x00:byte_at:23:0x00:0x00"
   |> fragment :tcp_packet_meta_fragment
   |> fragment :tcp_state_fragment
   |> fragment :route_meta_fragment
@@ -11,14 +15,19 @@ fn zookeeper_watch_rules() =
   |> reason_model :zookeeper_watch_path_reason
   |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: :route_resolved, dedupe: true, mod: $module_name, phase: :resolve_ensemble
-  |> program_rule pred: "packet_observed:tcp:remote:2181:local_to_remote", stage: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :register_watch
-  |> program_rule pred: "packet_observed:tcp:remote:2181:remote_to_local", stage: :packet_observed, narr: :transport_payload_received, dedupe: false, mod: $module_name, phase: :watch_event
+  |> program_rule pred: $set_watches, stage: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :register_watch
+  |> program_rule pred: $set_watches2, stage: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :register_watch
+  |> program_rule pred: $add_watch, stage: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :register_watch
+  |> program_rule pred: $notification, stage: :packet_observed, narr: :transport_payload_received, dedupe: false, mod: $module_name, phase: :watch_event
   |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_ensemble
-  |> reason_rule pred: "packet_observed:tcp:remote:2181:local_to_remote", event: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :register_watch
-  |> reason_rule pred: "packet_observed:tcp:remote:2181:remote_to_local", event: :packet_observed, narr: :transport_payload_received, dedupe: false, mod: $module_name, phase: :watch_event
+  |> reason_rule pred: $set_watches, event: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :register_watch
+  |> reason_rule pred: $set_watches2, event: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :register_watch
+  |> reason_rule pred: $add_watch, event: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :register_watch
+  |> reason_rule pred: $notification, event: :packet_observed, narr: :transport_payload_received, dedupe: false, mod: $module_name, phase: :watch_event
 
 template :zookeeper_watch_path
 |> window :default_5s
 |> use :zookeeper_watch_rules
 |> param :sock_lineage_fragment.capture_comm, true
+|> param :tcp_packet_meta_fragment.sample_payload_offsets, "6,7,8,11,16,17,18,19,23"

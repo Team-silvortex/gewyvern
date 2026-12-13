@@ -13,22 +13,26 @@ surfaces:
 
 ## What This Shelf Covers
 
-The current built-in HTTP/3 family models application behavior on top of QUIC:
+The [offline checks](../protocol-capability-map.md#rpc-and-stream-evidence)
+use prepared `QuicMeta` facts on UDP 443, not encrypted UDP payloads.
+The supplied bytes must start with a decoded QUIC STREAM frame with a
+length and no offset field. The client-initiated bidirectional stream
+must start with an [HTTP/3 HEADERS frame](https://www.rfc-editor.org/rfc/rfc9114.html).
+A bare STREAM marker, a handshake or a close cannot identify HTTP/3.
 
-- progress from QUIC Initial into Handshake and CRYPTO exchange
-- observe request stream activity
-- observe response stream activity
-- observe connection close
-- observe locally emitted close after server response work
+The first 512 bytes must contain the complete frame. The supported
+[QPACK](https://www.rfc-editor.org/rfc/rfc9204.html) subset uses zero
+dynamic state, static methods and schemes, a short literal authority,
+a root or short literal path, and a static final status for the response.
+No decryption, reassembly or dynamic table. Up to 64 request streams are
+tracked per flow.
 
-Across the subpages, the lookup contract focuses on:
-
-- canonical entry names
-- client versus server posture
-- operator reading order
-- validation and lowering posture
-- companion jumps into `quic initial` when transport setup is more informative
-  than request semantics
+- `request` and `server` require request then response on the same stream,
+  viewed from the client or server respectively.
+- `close` requires request headers then a peer connection close.
+- `server-close` requires a matching exchange then a local connection close.
+  A close applies to the connection, not a specific stream. It cannot
+  establish delivery, completion or failure of a particular request.
 
 ## Family Aliases
 

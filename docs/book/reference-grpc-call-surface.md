@@ -7,12 +7,9 @@ traffic.
 
 ### `call`
 
-The `call` entry tracks:
-
-- process and route binding
-- outbound HTTP/2 headers with `content-type: application/grpc`
-- outbound request DATA frame
-- inbound response DATA frame
+The request headers and both DATA messages must share a stream. One
+message per direction describes only the retained observation window.
+See [fixture limits](reference-grpc-surface.md).
 
 Useful aliases:
 

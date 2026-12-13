@@ -13,8 +13,10 @@ events in a surprising order after session movement.
 
 ## Signals
 
-- Watch registration direction.
-- Watch event delivery direction.
+- Registration: an outbound setWatches, setWatches2 or addWatch opcode.
+- Notification candidate: an inbound XID of -1, zero error and a prefix
+  reaching the event type field at byte 23. Either marker qualifies the
+  watch path. They are not matched to one another.
 - Process and route lineage for the watching client.
 
 ## Operator Notes

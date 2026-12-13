@@ -54,13 +54,13 @@ pub(super) fn https_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantic
 pub(super) fn http3_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanticsSummary> {
     match entry {
         "close" => failure(
-            "application-layer HTTP/3 request path terminated by peer connection close before steady response completion",
+            "HTTP/3 request headers followed by a peer connection close; response completion is unknown",
             Some("CONNECTION_CLOSE"),
             Some("peer_closed"),
             Some("transport_terminated"),
         ),
         "server-close" => failure(
-            "HTTP/3 server response path ended with a locally emitted connection close after request handling and response delivery had already started",
+            "HTTP/3 request and response headers on one stream followed by a local connection close",
             Some("CONNECTION_CLOSE"),
             Some("local_closed"),
             Some("server_terminated_session"),
@@ -73,7 +73,7 @@ pub(super) fn grpc_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantics
     match entry {
         "call" => summary(
             "rpc-call-path",
-            "gRPC unary call over HTTP/2 with :path, content-type, and DATA frames",
+            "gRPC request headers and one complete message per direction on the same observed HTTP/2 stream",
             Some("content-type: application/grpc"),
             None,
             None,
@@ -81,7 +81,7 @@ pub(super) fn grpc_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantics
         ),
         "status" => summary(
             "rpc-status-path",
-            "gRPC response trailer carrying grpc-status and optional grpc-message",
+            "gRPC request followed by a matching terminal grpc-status trailer, including status zero",
             Some("grpc-status trailer"),
             None,
             None,
@@ -89,8 +89,8 @@ pub(super) fn grpc_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantics
         ),
         "stream" => summary(
             "rpc-stream-path",
-            "gRPC streaming RPC with repeated HTTP/2 DATA frames",
-            Some("HTTP/2 DATA continuation"),
+            "Multiple framed messages in one direction and a message in the other on one gRPC stream",
+            Some("repeated gRPC message envelopes"),
             None,
             None,
             Some("protocol_entry_signal"),
@@ -168,7 +168,7 @@ pub(super) fn graphql_entry_semantics(entry: &str) -> Option<ProtocolEntrySemant
         "query" => summary(
             "graphql-query-path",
             "GraphQL read-style operation transported over HTTP GET or POST",
-            Some("HTTP GraphQL query request"),
+            Some("GET /graphql with query parameter or POST /graphql with a JSON query document"),
             None,
             None,
             Some("protocol_entry_signal"),
@@ -176,15 +176,15 @@ pub(super) fn graphql_entry_semantics(entry: &str) -> Option<ProtocolEntrySemant
         "mutation" => summary(
             "graphql-mutation-path",
             "GraphQL write-style operation transported over HTTP POST",
-            Some("HTTP POST GraphQL mutation candidate"),
+            Some("POST /graphql with a JSON mutation document"),
             None,
             None,
             Some("protocol_entry_signal"),
         ),
         "subscription" => summary(
             "graphql-subscription-path",
-            "GraphQL subscription setup over HTTP upgrade or streaming WebSocket traffic",
-            Some("HTTP upgrade + WebSocket frame"),
+            "GraphQL subscription declaration, not stream setup or delivery",
+            Some("POST /graphql with a JSON subscription document"),
             None,
             None,
             Some("protocol_entry_signal"),
@@ -333,14 +333,14 @@ pub(super) fn icmp_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantics
     match entry {
         "echo" => summary(
             "reachability-path",
-            "ICMP echo probe and echo reply reachability check",
+            "ICMP echo request and reply with matching socket, identifier and sequence",
             Some("type 8 request / type 0 reply"),
             None,
             None,
             None,
         ),
         "unreachable" => failure(
-            "network, host, or port reachability failed with an ICMP unreachable response",
+            "inbound ICMP unreachable signal quoting IPv4, not attributed to an application",
             Some("type 3 unreachable"),
             Some("network_unreachable"),
             Some("remote_or_path_rejected"),
@@ -353,14 +353,14 @@ pub(super) fn icmpv6_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanti
     match entry {
         "echo" => summary(
             "reachability-path",
-            "ICMPv6 echo probe and echo reply reachability check",
+            "ICMPv6 echo request and reply with matching socket, identifier and sequence",
             Some("type 128 request / type 129 reply"),
             None,
             None,
             None,
         ),
         "unreachable" => failure(
-            "IPv6 reachability failed with an ICMPv6 destination unreachable response",
+            "inbound ICMPv6 unreachable signal quoting IPv6, not attributed to an application",
             Some("type 1 destination unreachable"),
             Some("network_unreachable"),
             Some("remote_or_path_rejected"),

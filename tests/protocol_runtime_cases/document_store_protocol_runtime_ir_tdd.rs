@@ -4,6 +4,8 @@ use gewyvern::dsl::compile_file;
 use gewyvern::export::{ExportBundle, ProtocolIr};
 use gewyvern::flow::ProgramOperation;
 use gewyvern::ledger::PacketDir;
+use gewyvern::ledger::PacketDir::{Egress, Ingress};
+use gewyvern::protocol_profiles::protocol_dsl_path;
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
 use std::time::{Duration, SystemTime};
 use support::{
@@ -252,6 +254,125 @@ fn mssql_error_runtime_ir_does_not_materialize_for_done_token() {
     assert_json_replay(&export);
 }
 
+#[test]
+fn cassandra_packages_require_the_selected_opcode_and_direction() {
+    for (entry, dir, opcode, phase) in [
+        ("startup", Egress, 0x01, "send_startup"),
+        ("authenticate", Ingress, 0x03, "receive_authenticate"),
+        ("query", Egress, 0x07, "send_query"),
+        ("result", Ingress, 0x08, "receive_result"),
+        ("error", Ingress, 0x00, "receive_error"),
+    ] {
+        check_package("cassandra", 9042, entry, dir, &[(4, opcode)], phase);
+    }
+}
+
+#[test]
+fn mongodb_packages_distinguish_requests_replies_and_failure_flags() {
+    for (entry, dir, opcode, phase) in [
+        ("command", Egress, 0x07dd_u32, "send_op_msg"),
+        ("legacy-query", Egress, 0x07d4, "send_op_query"),
+        ("reply", Ingress, 0x07dd, "receive_op_msg"),
+        ("reply", Ingress, 0x0001, "receive_op_reply"),
+        ("query-failure", Ingress, 0x0001, "receive_query_failure"),
+    ] {
+        let mut bytes: Vec<_> = (12..).zip(opcode.to_le_bytes()).collect();
+        if entry == "query-failure" {
+            bytes.push((16, 0x02));
+        }
+        check_package("mongodb", 27017, entry, dir, &bytes, phase);
+    }
+}
+
+#[test]
+fn mssql_packages_distinguish_packet_types_and_first_token_variants() {
+    for (entry, dir, packet, phase) in [
+        ("prelogin", Egress, 0x12, "send_prelogin"),
+        ("login", Egress, 0x10, "send_login"),
+        ("query", Egress, 0x01, "send_sql_batch"),
+        ("response", Ingress, 0x04, "receive_tabular_response"),
+    ] {
+        check_package("mssql", 1433, entry, dir, &[(0, packet)], phase);
+    }
+    for (entry, token, phase) in [
+        ("colmetadata", 0x81, "receive_colmetadata"),
+        ("row", 0xd1, "receive_row"),
+        ("row", 0xd2, "receive_nbcrow"),
+        ("done", 0xfd, "receive_done"),
+        ("done", 0xfe, "receive_doneproc"),
+        ("done", 0xff, "receive_doneinproc"),
+        ("envchange", 0xe3, "receive_envchange"),
+        ("error", 0xaa, "receive_error_token"),
+    ] {
+        check_package(
+            "mssql",
+            1433,
+            entry,
+            Ingress,
+            &[(0, 0x04), (8, token)],
+            phase,
+        );
+    }
+}
+
+#[test]
+fn other_inbound_messages_do_not_count_as_the_selected_reply() {
+    let check = |family: &str, entry: &str, port, bytes: &[(u16, u8)]| {
+        let config = package_config(family, entry);
+        let export = run_session(config, 42, port, "db-client", &[(Ingress, bytes)]);
+        assert_stage(&export, "bind");
+        assert!(export.protocol_ir.is_empty(), "{family}/{entry}");
+        assert_json_replay(&export);
+    };
+    check("cassandra", "result", 9042, &[(4, 0x00)]); // ERROR
+    check("mssql", "done", 1433, &[(0, 0x04), (8, 0xaa)]); // ERROR
+    let op_query = [(12, 0xd4), (13, 7), (14, 0), (15, 0)];
+    check("mongodb", "reply", 27017, &op_query);
+}
+
+fn package_config(family: &str, entry: &str) -> SessionConfig {
+    let path = protocol_dsl_path(family, Some(entry)).unwrap();
+    SessionConfig::for_binding(compile_file(&path).unwrap()).unwrap()
+}
+
+fn check_package(
+    family: &str,
+    port: u16,
+    entry: &str,
+    dir: PacketDir,
+    bytes: &[(u16, u8)],
+    phase: &str,
+) {
+    let config = package_config(family, entry);
+    let operation = format!("{family}_{}", entry.replace('-', "_"));
+    let run = |port, packets: &[(PacketDir, &[(u16, u8)])]| {
+        run_session(config.clone(), 42, port, "db-client", packets)
+    };
+    let matched = run(port, &[(dir, bytes)]);
+    assert_stage(&matched, phase);
+    let ir = protocol_ir(&matched, &operation);
+    assert_eq!(ir.protocol, family);
+    assert_eq!(ir.entry, entry);
+    assert_json_replay(&matched);
+
+    let reverse = match dir {
+        Ingress => Egress,
+        Egress => Ingress,
+    };
+    // Ledger context must survive even when the selected packet never arrived.
+    for export in [
+        run(port, &[]),
+        run(port, &[(reverse, bytes)]),
+        run(port + 1, &[(dir, bytes)]),
+        run(port, &[(dir, &bytes[..bytes.len() - 1])]),
+    ] {
+        assert_stage(&export, "bind");
+        assert_no_stage(&export, phase);
+        assert_no_protocol_ir(&export, &operation);
+        assert_json_replay(&export);
+    }
+}
+
 fn run_protocol_path(
     fixture: &str,
     cookie: u64,
@@ -261,6 +382,16 @@ fn run_protocol_path(
 ) -> ExportBundle {
     let binding = compile_file(&dsl_fixture_path(fixture)).unwrap();
     let config = SessionConfig::for_template(binding.template).unwrap();
+    run_session(config, cookie, server_port, process_name, packets)
+}
+
+fn run_session(
+    config: SessionConfig,
+    cookie: u64,
+    server_port: u16,
+    process_name: &str,
+    packets: &[(PacketDir, &[(u16, u8)])],
+) -> ExportBundle {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, cookie, 7900, process_name));
     session.ingest(tcp_state_fact_with_ports(

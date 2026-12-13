@@ -9,9 +9,8 @@ Canonical entries: `query`
 
 ## Debugging Focus
 
-- Query API reachability and response status.
-- Query frontend route/process lineage.
-- Distinguishing query failures from scrape or storage failures.
+- GET or POST on `/api/v1/query` or `/api/v1/query_range`.
+- The request does not establish PromQL validity, HTTP status or result count.
 
 ## Typical Question
 

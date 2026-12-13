@@ -1,13 +1,11 @@
+use crate::support::control::arp_packet_fact;
 use gewyvern::dsl::compile_file;
 use gewyvern::flow::ProgramOperation;
-use gewyvern::ledger::{
-    CpuId, FactEnvelope, FactId, FactKind, PacketDir, PacketMetaFact, SessionId,
-};
+use gewyvern::ledger::PacketDir;
 use gewyvern::protocol_profiles::{
     protocol_default_entry, protocol_dsl_path, protocol_entries, protocol_surface,
 };
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
-use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
 
 fn dsl_fixture_path(name: &str) -> String {
@@ -25,43 +23,6 @@ fn protocol_fixture_path(relative: &str) -> String {
         .to_string_lossy()
         .into_owned()
 }
-fn arp_packet_fact(id: u64, dir: PacketDir, opcode: u8) -> FactEnvelope {
-    FactEnvelope {
-        id: FactId(id),
-        ts: SystemTime::UNIX_EPOCH + Duration::from_millis(id * 10),
-        cpu: CpuId(0),
-        ifindex: Some(2),
-        session: SessionId(1),
-        fragment_id: "udp_packet_meta_fragment".into(),
-        kind: FactKind::PacketMeta(PacketMetaFact {
-            udp_offload: None,
-            dhcpv6_endpoint: None,
-            netns: 1,
-            sk_cookie: None,
-            dir,
-            local_port: None,
-            remote_port: None,
-            payload_byte0: Some(0x00),
-            payload_byte1: Some(0x01),
-            payload_prefix2: Some(0x0001),
-            payload_prefix4: Some(0x00010800),
-            payload_byte4: Some(0x06),
-            payload_byte5: Some(0x04),
-            payload_byte9: None,
-            payload_byte10: None,
-            payload_byte13: None,
-            payload_bytes: BTreeMap::from([(6, 0x00), (7, opcode)]),
-            l3_proto: 0x0806,
-            l4_proto: 0,
-            tot_len: 28,
-            tcp_flags: 0,
-            seq: None,
-            ack: None,
-            window: None,
-        }),
-    }
-}
-
 #[test]
 fn arp_registry_entries_resolve_to_packaged_paths() {
     assert_eq!(

@@ -447,13 +447,11 @@ fn anomaly_flow_route_uses_rip_specific_phase_hints() {
                     7,
                     SessionId(1),
                 ),
-                udp_packet_fact_with_payload_bytes_for_tests(
+                control_fixture::rip_packet_fact(
                     3,
                     93001,
                     PacketDir::Egress,
-                    44020,
-                    520,
-                    &[(0, 0x01), (1, 0x02)],
+                    &control_fixture::rip_message(1, &[1]),
                 ),
             ],
         ),
@@ -466,13 +464,13 @@ fn anomaly_flow_route_uses_rip_specific_phase_hints() {
         "rip_request_path",
         "rip_request",
         "receive_response",
-        "receive_payload",
+        "receive_datagram",
         "send_request->receive_response",
-        "emit_payload->receive_payload",
-        "transport_io",
+        "emit_datagram->receive_datagram",
+        "datagram_io",
         "synthetic missing rip response",
         "udp_packet_meta_fragment",
-        "missing_signal:packet_observed",
+        "missing_signal:datagram_observed",
     );
     let analysis = analysis_snapshot(&export);
     let state = Arc::new(Mutex::new(Arc::new(ApiSnapshot::default())));
@@ -552,23 +550,7 @@ fn anomaly_flow_route_uses_bgp_specific_phase_hints() {
                 ),
                 tcp_state_fact_with_ports_for_tests(3, 93179, 1, 2, 50179, 179),
                 tcp_state_fact_with_ports_for_tests(4, 93179, 2, 3, 50179, 179),
-                packet_fact_with_dir_and_payload_bytes_for_tests(
-                    5,
-                    93179,
-                    0x18,
-                    PacketDir::Egress,
-                    Some(50179),
-                    Some(179),
-                    &[
-                        (0, 0xff),
-                        (1, 0xff),
-                        (2, 0xff),
-                        (3, 0xff),
-                        (16, 0x00),
-                        (17, 0x13),
-                        (18, 0x01),
-                    ],
-                ),
+                control_fixture::bgp_packet_fact(5, 93179, PacketDir::Egress, 1),
             ],
         ),
         &Cli::from_args(["--demo".to_string(), "tcp".to_string()]).unwrap(),
@@ -653,13 +635,7 @@ fn anomaly_flow_route_uses_ospf_specific_phase_hints() {
     let mut export = annotate_export_trust(
         export_from_test_facts(
             binding,
-            vec![packet_fact_with_l4_proto_and_payload_bytes_for_tests(
-                1,
-                None,
-                PacketDir::Egress,
-                89,
-                &[(0, 0x02), (1, 0x01)],
-            )],
+            vec![control_fixture::ospf_packet_fact(1, PacketDir::Egress, 1)],
         ),
         &Cli::from_args(["--demo".to_string(), "udp".to_string()]).unwrap(),
     );

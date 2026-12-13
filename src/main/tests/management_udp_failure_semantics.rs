@@ -288,13 +288,11 @@ fn summary_json_carries_rip_request_timeout_detail() {
                     7,
                     SessionId(1),
                 ),
-                udp_packet_fact_with_payload_bytes_for_tests(
+                control_fixture::rip_packet_fact(
                     3,
                     92011,
                     PacketDir::Egress,
-                    44020,
-                    520,
-                    &[(0, 0x01), (1, 0x02)],
+                    &control_fixture::rip_message(1, &[1]),
                 ),
             ],
         ),
@@ -307,13 +305,13 @@ fn summary_json_carries_rip_request_timeout_detail() {
         "rip_request_path",
         "rip_request",
         "receive_response",
-        "receive_payload",
+        "receive_datagram",
         "send_request->receive_response",
-        "emit_payload->receive_payload",
-        "transport_io",
+        "emit_datagram->receive_datagram",
+        "datagram_io",
         "synthetic missing rip response",
         "udp_packet_meta_fragment",
-        "missing_signal:packet_observed",
+        "missing_signal:datagram_observed",
     );
     let json = summary_json(RIP_REQUEST_TARGET_NAME, &export);
     assert!(
@@ -361,23 +359,7 @@ fn summary_json_carries_bgp_open_timeout_detail() {
                 ),
                 tcp_state_fact_with_ports_for_tests(3, 92012, 1, 2, 50179, 179),
                 tcp_state_fact_with_ports_for_tests(4, 92012, 2, 3, 50179, 179),
-                packet_fact_with_dir_and_payload_bytes_for_tests(
-                    5,
-                    92012,
-                    0x18,
-                    PacketDir::Egress,
-                    Some(50179),
-                    Some(179),
-                    &[
-                        (0, 0xff),
-                        (1, 0xff),
-                        (2, 0xff),
-                        (3, 0xff),
-                        (16, 0x00),
-                        (17, 0x13),
-                        (18, 0x01),
-                    ],
-                ),
+                control_fixture::bgp_packet_fact(5, 92012, PacketDir::Egress, 1),
             ],
         ),
         &Cli::from_args(["--demo".to_string(), "tcp".to_string()]).unwrap(),
@@ -404,12 +386,12 @@ fn summary_json_carries_bgp_open_timeout_detail() {
         json
     );
     assert!(
-        json.contains("\"primary_failure_mode\":\"not_sent\""),
+        json.contains("\"primary_failure_mode\":\"no_response\""),
         "json={}",
         json
     );
     assert!(
-        json.contains("\"primary_failure_detail\":\"request_not_sent\""),
+        json.contains("\"primary_failure_detail\":\"peer_message_not_observed\""),
         "json={}",
         json
     );
@@ -437,13 +419,7 @@ fn summary_json_carries_ospf_hello_timeout_detail() {
     let mut export = annotate_export_trust(
         export_from_test_facts(
             binding,
-            vec![packet_fact_with_l4_proto_and_payload_bytes_for_tests(
-                1,
-                None,
-                PacketDir::Egress,
-                89,
-                &[(0, 0x02), (1, 0x01)],
-            )],
+            vec![control_fixture::ospf_packet_fact(1, PacketDir::Egress, 1)],
         ),
         &Cli::from_args(["--demo".to_string(), "udp".to_string()]).unwrap(),
     );
@@ -463,6 +439,14 @@ fn summary_json_carries_ospf_hello_timeout_detail() {
         "missing_signal:packet_observed",
     );
     let json = summary_json(OSPF_HELLO_TARGET_NAME, &export);
+    assert!(
+        json.contains("\"primary_failure_mode\":\"no_response\""),
+        "json={json}"
+    );
+    assert!(
+        json.contains("\"primary_failure_detail\":\"peer_message_not_observed\""),
+        "json={json}"
+    );
     assert!(
         json.contains("\"operations\":[\"ospf_hello\"]"),
         "json={}",

@@ -1,13 +1,11 @@
 use crate::support;
+use crate::support::control::{rip_message, rip_packet_fact};
 
 use gewyvern::dsl::compile_file;
 use gewyvern::export::{ExportBundle, ProtocolIr};
 use gewyvern::flow::ProgramOperation;
-use gewyvern::ledger::{
-    CpuId, FactEnvelope, FactId, FactKind, PacketDir, PacketMetaFact, SessionId,
-};
+use gewyvern::ledger::PacketDir;
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
-use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
 use support::{route_fact, sock_lineage_fact};
 
@@ -117,61 +115,12 @@ fn run_rip_path(fixture: &str, cookie: u64, packets: &[(PacketDir, u8, u8, u8)])
     session.ingest(sock_lineage_fact(1, cookie, 520, "ripd"));
     session.ingest(route_fact(2, cookie, 7));
     for (index, (dir, command, version, metric)) in packets.iter().enumerate() {
-        session.ingest(udp_payload_fact(
-            3 + index as u64,
-            cookie,
-            *dir,
-            *command,
-            *version,
-            *metric,
-        ));
+        let mut bytes = rip_message(*command, &[u32::from(*metric)]);
+        bytes[1] = *version;
+        session.ingest(rip_packet_fact(3 + index as u64, cookie, *dir, &bytes));
     }
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(100));
     session.export_bundle()
-}
-
-fn udp_payload_fact(
-    id: u64,
-    cookie: u64,
-    dir: PacketDir,
-    command: u8,
-    version: u8,
-    metric: u8,
-) -> FactEnvelope {
-    FactEnvelope {
-        id: FactId(id),
-        ts: SystemTime::UNIX_EPOCH + Duration::from_millis(id * 10),
-        cpu: CpuId(0),
-        ifindex: Some(2),
-        session: SessionId(1),
-        fragment_id: "udp_packet_meta_fragment".into(),
-        kind: FactKind::PacketMeta(PacketMetaFact {
-            udp_offload: None,
-            dhcpv6_endpoint: None,
-            netns: 1,
-            sk_cookie: Some(cookie),
-            dir,
-            local_port: Some(49152),
-            remote_port: Some(520),
-            payload_byte0: Some(command),
-            payload_byte1: Some(version),
-            payload_prefix2: Some(u16::from_be_bytes([command, version])),
-            payload_prefix4: Some(u32::from_be_bytes([command, version, 0, 0])),
-            payload_byte4: None,
-            payload_byte5: None,
-            payload_byte9: None,
-            payload_byte10: None,
-            payload_byte13: None,
-            payload_bytes: BTreeMap::from([(0, command), (1, version), (23, metric)]),
-            l3_proto: 0x0800,
-            l4_proto: 17,
-            tot_len: 180,
-            tcp_flags: 0,
-            seq: None,
-            ack: None,
-            window: None,
-        }),
-    }
 }
 
 fn assert_operation(export: &ExportBundle, operation: &str) {

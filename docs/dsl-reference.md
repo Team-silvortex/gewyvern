@@ -235,6 +235,11 @@ Current predicate families are:
 - `route_resolved`
 - `datagram_observed:<proto>`
 - `packet_observed:<proto>`
+- `control_packet_observed:<kind>`
+- `routing_packet_observed:<kind>`
+- `rpc_frame_observed:<service_port|name>:<kind>`
+- `graphql_request_observed:remote:<port|name>:<query_get|query_post|mutation_post|subscription_post>:<path>`
+- `http_request_observed:remote:<port|name>:<method>:<path>`
 - `rtsp_response_observed:remote:<port|name>:<options_ok|describe_ok|setup_ok|play_ok>`
 - `snmp_pdu_observed:remote:<port|name>:<get|get_next|get_bulk|response>`
 - `ntp_message_observed:remote:<port|name>:<request|response|time_reply>`
@@ -295,6 +300,50 @@ Only the read packages use this predicate; SET/notifications/v3 remain separate
 unvalidated breadth work. Protocol shape follows [RFC 3416](https://www.rfc-editor.org/rfc/rfc3416)
 and the community envelope in [RFC 1901](https://www.rfc-editor.org/rfc/rfc1901).
 
+`rpc_frame_observed` uses an aligned prefix of up to 512 bytes. Declare
+`sample_payload_offsets` as `"0..512"` on the corresponding fragment. The
+kind determines direction and whether the service port is local or remote:
+
+- TCP, remote: `grpc_request` and `grpc_send` are outbound; `grpc_receive`,
+  `grpc_status`, `otlp_partial` and `otlp_error` are inbound.
+- Decoded QUIC, remote: `http3_send_request`, `http3_receive_response`.
+- Decoded QUIC, local: `http3_receive_request`, `http3_send_response`.
+
+For example, `rpc_frame_observed:50051:grpc_receive` checks a complete
+HTTP/2 DATA frame containing length-delimited message candidates. It cannot
+identify gRPC by itself. The [packaged operations](protocol-capability-map.md#rpc-and-stream-evidence)
+also check the preceding evidence, direction, connection and stream. Preserve
+repeated frames with `dedupe: false` when counts or stream IDs matter.
+
+`graphql_request_observed:remote:4000:mutation_post:/graphql` reuses the
+HTTP/1 request line and path rules below, then checks the operation itself.
+Declare `sample_payload_offsets` as `"0..256"`. GET requires a form-encoded
+`query` parameter in the line. POST requires a target without a query
+string, a single `Content-Length`, `Content-Type: application/json` and the
+complete JSON body within 256 bytes. Transfer and content encodings are
+unsupported. The top-level `query` must contain a single simple operation;
+a nonempty `operationName` must agree. Shorthand selections are queries.
+The bounded matcher skips documents with comments, quoted selections,
+variable definitions or multiple operations. It does not validate GraphQL
+syntax, infer WebSocket subscriptions or establish execution. See the
+[query template](../protocols/graphql/query/main.gewy).
+
+`http_request_observed:remote:9200:POST:/*/_search` matches, for example,
+`POST /books/_search?q=red HTTP/1.1` followed by CRLF. It requires outbound
+TCP, the specified remote port, and a complete HTTP/1.0 or HTTP/1.1 request
+line at byte zero in one packet. Declare offsets 0 through 127 in
+`tcp_packet_meta_fragment.sample_payload_offsets` (see the
+[search template](../protocols/elasticsearch/search/main.gewy)). Missing bytes
+before LF or a line longer than 128 bytes including CRLF do not match.
+
+Use uppercase `GET`, `POST`, `PUT`, `DELETE`, `HEAD`, `OPTIONS` or `PATCH`.
+Paths start with `/` and have one or more nonempty segments of ASCII letters,
+digits, or `-._~`, excluding `.` and `..`. A whole `*` segment matches one such
+segment; a final `**` matches one or more. Paths are case sensitive. No URL
+decoding, fragment identifiers, absolute URLs or stream reassembly. A query
+does not participate in path matching. The predicate stores the pattern, not
+the observed target. Raw packet facts can still contain sensitive bytes.
+
 `rtsp_response_observed` is an ingress TCP response candidate, not a dialogue
 decoder. It requires a complete RTSP/1.0 `200` header at packet offset zero,
 ending within 512 bytes, with a decimal `CSeq`. Header names are case-insensitive
@@ -333,6 +382,57 @@ Its payload qualifier surface includes:
 `quic_frame_observed` requires `frame:<type>` and accepts scope qualifiers,
 `type:<packet-type>`, `byte_at`, and `bytes_at`. Use compiler findings rather
 than guessing unsupported packet or frame names.
+
+### Routing Packet Observations
+
+`routing_packet_observed:<kind>` matches one aligned message in a prepared
+`PacketMeta` fact. Direction and port scope are part of the kind. Use the
+same predicate in program and reason rules. The ranges below are exclusive
+at the upper end and configure the fragment's `sample_payload_offsets`.
+The actual message may be shorter, but all bytes it requires must agree
+across compact fields and sampled offsets.
+
+| Kind | Fragment and range | Supported evidence |
+| --- | --- | --- |
+| `bgp_send_open`, `bgp_receive_open` | TCP `"0..284"` | Remote 179, IPv4 or IPv6. Classic BGP-4 OPEN, marker, length, version, hold time, nonzero identifier and bounded optional parameter envelopes. |
+| `bgp_send_keepalive`, `bgp_receive_keepalive` | TCP `"0..19"` | Same scope. Type 4 with all-ones marker and exactly 19 declared bytes. |
+| `ospf_send_hello`, `ospf_receive_hello` | UDP metadata fragment `"0..512"` | Portless IP protocol 89. OSPFv2 Hello, nonzero timers, 44 fixed bytes plus whole four-byte neighbor IDs. |
+| `ospf_send_dbdesc`, `ospf_receive_dbdesc` | UDP metadata fragment `"0..512"` | Same scope. 32 fixed bytes plus whole 20-byte LSA headers. Initial DD requires I/M/MS and no summaries. |
+| `rip_request` | UDP `"0..504"` | Remote 520, outbound RIPv2 IPv4 query or single whole-table request with AFI zero and metric 16. |
+| `rip_response`, `rip_unreachable` | UDP `"0..504"` | Remote 520, inbound RIPv2 response. Require 1 to 25 IPv4 entries and all 32-bit metrics in 1 through 16. Unreachable additionally requires at least one 16. |
+
+[BGP](https://www.rfc-editor.org/rfc/rfc4271) checks the leading message
+only. A following frame does not extend its length. There is no TCP
+reassembly, capability negotiation or extended OPEN support.
+[OSPFv2](https://www.rfc-editor.org/rfc/rfc2328) and
+[RIPv2](https://www.rfc-editor.org/rfc/rfc2453) use unauthenticated base
+messages with a 20-byte IPv4 header. OSPF uses `udp_packet_meta_fragment`
+as a packet source, not as a UDP encapsulation. No checksum or routing
+state is verified. See the [evidence limits](protocol-capability-map.md#routing-message-evidence).
+
+### Control Packet Observations
+
+`control_packet_observed:<kind>` reads a single portless `PacketMeta` fact.
+Offset zero is the ARP or ICMP header, not the Ethernet or IP header. Declare
+`sample_payload_offsets` on `udp_packet_meta_fragment` as below. The fragment
+name does not imply UDP or live capture. Compact fields and sampled offsets
+can supply the same byte but must agree. Required bytes cannot contain gaps.
+
+| Kind | Sample range (end excluded) | Shape |
+| --- | --- | --- |
+| `arp_request`, `arp_reply` | `"0..28"` | [Ethernet/IPv4 ARP](https://www.rfc-editor.org/rfc/rfc826), address lengths 6/4, outbound opcode 1 or inbound 2. |
+| `icmp_echo_request`, `icmp_echo_reply` | `"0..8"` | [ICMP](https://www.rfc-editor.org/rfc/rfc792) outbound type 8 or inbound 0, code 0. |
+| `icmpv6_echo_request`, `icmpv6_echo_reply` | `"0..8"` | [ICMPv6](https://www.rfc-editor.org/rfc/rfc4443) outbound type 128 or inbound 129, code 0. |
+| `icmp_unreachable` | `"0..76"` | Inbound type 3, [codes 0 to 15](https://www.iana.org/assignments/icmp-parameters/icmp-parameters.xhtml). Require 8 bytes, the quoted IPv4 header including options, and 8 quoted data bytes (36 to 76 total). |
+| `icmpv6_unreachable` | `"0..48"` | Inbound type 1, [codes 0 to 9](https://www.iana.org/assignments/icmpv6-parameters/icmpv6-parameters.xhtml), and a quoted IPv6 base header. |
+| `ndp_solicit`, `ndp_advertise` | `"0..24"` | [NDP](https://www.rfc-editor.org/rfc/rfc4861) outbound type 135 or inbound 136, code 0. Excludes unspecified and multicast targets. |
+
+The packaged Echo operations keep both stages (`dedupe: false`) and require
+an ordered pair on one flow. Up to 64 outstanding keys are tracked by session,
+namespace, nonzero socket cookie, identifier and sequence. Identifier and
+sequence may be zero. Repeated outstanding keys are ambiguous; another request
+at capacity stops the search without inferring a match. Candidates do not
+verify checksums, peer addresses, Echo data or a quoted application's fate.
 
 ## Stages
 
@@ -414,9 +514,11 @@ param=udp_packet_meta_fragment.min_len=80
 param=tcp_packet_meta_fragment.sample_payload_offsets=0,1,4,9
 ```
 
-`sample_payload_offsets` is a comma-separated string of payload offsets. The
-registry validates the value family; runtime diagnostics validate whether the
-selected offsets cover the predicates used by the binding.
+`sample_payload_offsets` accepts a comma-separated list of offsets or one
+exclusive prefix `"0..N"` with N from 1 through 512. For example, `"0..128"`
+declares offsets 0-127. Do not combine a prefix with a list. Diagnostics check
+whether the declared offsets cover the predicates used by the binding.
+Declarations do not recover bytes missing from the supplied packet facts.
 
 Invalid examples:
 

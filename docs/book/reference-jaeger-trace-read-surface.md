@@ -8,9 +8,8 @@ Canonical entries: `query`, `dependencies`
 
 ## Debugging Focus
 
-- Query service route selection.
-- Trace search and trace detail response posture.
-- Service dependency graph reads used to debug topology visibility.
+- Trace queries use GET, unlike collector POST on the same `/api/traces` path.
+- GET `/api/dependencies` is a separate request. No response content is decoded.
 
 ## Typical Question
 

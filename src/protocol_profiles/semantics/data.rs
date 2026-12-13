@@ -267,12 +267,12 @@ pub(super) fn kafka_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantic
         ),
         "produce" => (
             "stream-produce-path",
-            "Kafka produce request/response against broker topic partitions",
+            "Kafka Produce request API key on the client-to-broker path",
             Some("Produce API key"),
         ),
         "fetch" => (
             "stream-fetch-path",
-            "Kafka fetch request/response from broker topic partitions",
+            "Kafka Fetch request API key on the client-to-broker path",
             Some("Fetch API key"),
         ),
         _ => return None,

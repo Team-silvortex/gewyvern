@@ -174,7 +174,7 @@ fn tls_alert_runtime_ir_does_not_materialize_for_non_alert_record() {
 }
 
 #[test]
-fn grpc_call_runtime_path_materializes_rpc_ir() {
+fn grpc_call_runtime_path_rejects_sparse_frame_types() {
     let export = run_tcp_path(
         "grpc_call_path.gewy",
         0x6771,
@@ -188,31 +188,8 @@ fn grpc_call_runtime_path_materializes_rpc_ir() {
     );
 
     assert_operation(&export, "grpc_call");
-    assert_stage(&export, "send_headers");
-    assert_stage(&export, "send_message");
-    assert_stage(&export, "receive_message");
-
-    let ir = protocol_ir(&export, "grpc_call");
-    assert_surface(ir, "grpc", "call", "call", "web-proxy-request-response");
-    assert_eq!(ir.semantics_category.as_deref(), Some("rpc-call-path"));
-    assert_json_replay(&export);
-}
-
-#[test]
-fn grpc_call_runtime_ir_does_not_materialize_without_response_message() {
-    let export = run_tcp_path(
-        "grpc_call_path.gewy",
-        0x6772,
-        443,
-        "grpcurl",
-        &[
-            (PacketDir::Egress, &[(3, 0x01)][..]),
-            (PacketDir::Egress, &[(3, 0x00)][..]),
-        ],
-    );
-
-    assert_stage(&export, "send_headers");
-    assert_stage(&export, "send_message");
+    assert_no_stage(&export, "send_headers");
+    assert_no_stage(&export, "send_message");
     assert_no_stage(&export, "receive_message");
     assert_no_protocol_ir(&export, "grpc_call");
     assert_json_replay(&export);

@@ -15,8 +15,13 @@ schemes, or ensemble session handling reject the operation.
 
 ## Signals
 
-- Session connect request and response direction.
-- Auth or ACL-denial request/response direction.
+- Connect requires a request prefix then a response prefix. Both use
+  version zero and a buffer length of 16. The supported record lengths are
+  44/45 and 36/37 respectively. No buffer contents or session validity
+  are checked.
+- Denial requires a 16-byte reply header with [NoAuth or AuthFailed](https://github.com/apache/zookeeper/blob/master/zookeeper-server/src/main/java/org/apache/zookeeper/KeeperException.java)
+  at offsets 16–19 including the length prefix. The request marker for
+  auth, getACL or setACL is optional and is not matched to a reply.
 - Process and route lineage for the client talking to an ensemble member.
 
 ## Operator Notes

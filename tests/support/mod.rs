@@ -17,6 +17,7 @@ mod part_002;
 #[allow(unused_imports)]
 pub use part_001::*;
 pub use part_002::*;
+pub mod control;
 mod dhcp;
 mod snmp;
 #[allow(unused_imports)]

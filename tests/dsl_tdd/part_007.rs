@@ -47,15 +47,14 @@ fn http3_request_path_does_not_treat_close_as_response_stream() {
         Some(gewyvern::ir::QuicPacketType::Handshake),
         vec![gewyvern::ir::QuicFrameType::Crypto],
     ));
-    session.ingest(udp_quic_meta_fact(
+    session.ingest(crate::support::http3_stream_fact(
         7,
         811,
         PacketDir::Egress,
         Some(42310),
         Some(443),
-        false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Stream],
+        0,
+        true,
     ));
     session.ingest(udp_quic_meta_fact(
         8,
@@ -124,25 +123,23 @@ fn http3_server_response_path_materializes_request_response_and_close_stages() {
         Some(gewyvern::ir::QuicPacketType::Handshake),
         vec![gewyvern::ir::QuicFrameType::Crypto],
     ));
-    session.ingest(udp_quic_meta_fact(
+    session.ingest(crate::support::http3_stream_fact(
         6,
         812,
         PacketDir::Ingress,
         Some(443),
         Some(53000),
-        false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Stream],
+        0,
+        true,
     ));
-    session.ingest(udp_quic_meta_fact(
+    session.ingest(crate::support::http3_stream_fact(
         7,
         812,
         PacketDir::Egress,
         Some(443),
         Some(53000),
+        0,
         false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Stream],
     ));
     session.ingest(udp_quic_meta_fact(
         8,

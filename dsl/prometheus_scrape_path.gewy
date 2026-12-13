@@ -2,7 +2,9 @@
 
 fn prometheus_scrape_rules() =
   let module_name = :prometheus_scrape_path
-  let scrape_narrative = "static:observed a Prometheus scrape request"
+  let scrape_narrative = "static:observed a Prometheus-compatible metrics request"
+  let send_scrape_match = "any(http_request_observed:remote:9100:GET:/metrics,http_request_observed:remote:9090:GET:/metrics,http_request_observed:remote:80:GET:/metrics)"
+  let receive_http_prefix_match = "any(packet_observed:tcp:remote:9100:remote_to_local:prefix4:0x48545450:byte_at:4:0xff:0x2f,packet_observed:tcp:remote:9090:remote_to_local:prefix4:0x48545450:byte_at:4:0xff:0x2f,packet_observed:tcp:remote:80:remote_to_local:prefix4:0x48545450:byte_at:4:0xff:0x2f)"
   |> fragment :tcp_packet_meta_fragment
   |> fragment :tcp_state_fragment
   |> fragment :route_meta_fragment
@@ -11,14 +13,15 @@ fn prometheus_scrape_rules() =
   |> reason_model :prometheus_scrape_path_reason
   |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: :route_resolved, dedupe: true, mod: $module_name, phase: :resolve_target
-  |> program_rule pred: "packet_observed:tcp:remote:http:local_to_remote:prefix4:0x47455420", stage: :packet_observed, narr: $scrape_narrative, dedupe: true, mod: $module_name, phase: :send_scrape
-  |> program_rule pred: "packet_observed:tcp:remote:http:remote_to_local:prefix4:0x48545450", stage: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_metrics
+  |> program_rule pred: $send_scrape_match, stage: :packet_observed, narr: $scrape_narrative, dedupe: true, mod: $module_name, phase: :send_scrape
+  |> program_rule pred: $receive_http_prefix_match, stage: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_http_prefix
   |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_target
-  |> reason_rule pred: "packet_observed:tcp:remote:http:local_to_remote:prefix4:0x47455420", event: :packet_observed, narr: $scrape_narrative, dedupe: true, mod: $module_name, phase: :send_scrape
-  |> reason_rule pred: "packet_observed:tcp:remote:http:remote_to_local:prefix4:0x48545450", event: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_metrics
+  |> reason_rule pred: $send_scrape_match, event: :packet_observed, narr: $scrape_narrative, dedupe: true, mod: $module_name, phase: :send_scrape
+  |> reason_rule pred: $receive_http_prefix_match, event: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_http_prefix
 
 template :prometheus_scrape_path
 |> window :default_5s
 |> use :prometheus_scrape_rules
 |> param :sock_lineage_fragment.capture_comm, true
+|> param :tcp_packet_meta_fragment.sample_payload_offsets, "0..128"

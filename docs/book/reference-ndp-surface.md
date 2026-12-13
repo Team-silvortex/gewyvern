@@ -21,6 +21,9 @@ usually debug it as address ownership and link-layer reachability.
 Use NDP when the diagnostic question is "can this IPv6 address be resolved on
 this link?" rather than "can this endpoint answer an application request?"
 
+The [offline evidence limits](../protocol-capability-map.md#link-and-icmp-evidence)
+distinguish a packet candidate from an outcome. This is not a live capture command.
+
 ## Book Path
 
 Read this after:

@@ -26,10 +26,12 @@ Package aliases:
 
 Operator interpretation:
 
-- `send_who_has` means the local runtime observed an ARP request leaving the
-  host or interface
-- a missing follow-up `reply` entry can mean neighbor resolution, local-link
-  reachability, or L2 policy is the actual problem before IP traffic starts
+- `send_who_has` needs an outbound 28-byte Ethernet/IPv4 ARP body, with
+  address widths 6 and 4 and opcode 1.
+- This is a request candidate only. A missing reply does not establish
+  neighbor resolution failure.
+
+See the [offline evidence limits](../protocol-capability-map.md#link-and-icmp-evidence).
 
 Read this alongside:
 

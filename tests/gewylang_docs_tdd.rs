@@ -373,6 +373,16 @@ fn first_program_pages_follow_the_real_cassandra_entry_and_demo() {
             "Missing transition: resolve_cluster->receive_{path}"
         )));
 
+        let json: serde_json::Value = serde_json::from_str(&run(path, &["--json"])).unwrap();
+        assert!(json["protocol_ir"].as_array().unwrap().is_empty());
+        assert!(
+            json["program_flows"][0]["stages"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|stage| stage["phase"] == "resolve_cluster")
+        );
+
         let out = dir.join(format!("{path}.html"));
         run(
             path,

@@ -1,6 +1,6 @@
 # Reference: GraphQL Subscription Surface
 
-The `graphql/subscription` entry tracks live GraphQL setup and follow-on frame traffic.
+The `graphql/subscription` entry identifies an HTTP subscription declaration.
 
 Family hub: [GraphQL surface](docs/book/reference-graphql-surface.md)
 
@@ -8,13 +8,13 @@ Canonical entry: `subscription`
 
 ## Debugging Focus
 
-- HTTP upgrade or streaming setup.
-- WebSocket text-frame traffic after setup.
-- Directionality around live update delivery.
+- The JSON document must declare a simple `subscription` operation.
+- An HTTP upgrade, a 101 status or a WebSocket text frame alone does not qualify.
+- Event delivery requires independent evidence.
 
 ## Typical Question
 
-Use this entry when normal HTTP GraphQL works but subscriptions never start, stop early, or only deliver in one direction.
+Did the client request a subscription, or did it only open a connection?
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

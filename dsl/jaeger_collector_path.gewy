@@ -3,6 +3,8 @@
 fn jaeger_collector_rules() =
   let module_name = :jaeger_collector_path
   let collector_narrative = "static:observed a Jaeger collector span ingest request"
+  let send_collector_request_match = "any(http_request_observed:remote:14268:POST:/api/traces,http_request_observed:remote:80:POST:/api/traces)"
+  let receive_http_prefix_match = "any(packet_observed:tcp:remote:14268:remote_to_local:prefix4:0x48545450:byte_at:4:0xff:0x2f,packet_observed:tcp:remote:80:remote_to_local:prefix4:0x48545450:byte_at:4:0xff:0x2f)"
   |> fragment :tcp_packet_meta_fragment
   |> fragment :tcp_state_fragment
   |> fragment :route_meta_fragment
@@ -11,14 +13,15 @@ fn jaeger_collector_rules() =
   |> reason_model :jaeger_collector_path_reason
   |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: :route_resolved, dedupe: true, mod: $module_name, phase: :resolve_collector
-  |> program_rule pred: "packet_observed:tcp:remote:http:local_to_remote:prefix4:0x504f5354", stage: :packet_observed, narr: $collector_narrative, dedupe: true, mod: $module_name, phase: :send_spans
-  |> program_rule pred: "packet_observed:tcp:remote:http:remote_to_local:prefix4:0x48545450", stage: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_collector_response
+  |> program_rule pred: $send_collector_request_match, stage: :packet_observed, narr: $collector_narrative, dedupe: true, mod: $module_name, phase: :send_collector_request
+  |> program_rule pred: $receive_http_prefix_match, stage: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_http_prefix
   |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_collector
-  |> reason_rule pred: "packet_observed:tcp:remote:http:local_to_remote:prefix4:0x504f5354", event: :packet_observed, narr: $collector_narrative, dedupe: true, mod: $module_name, phase: :send_spans
-  |> reason_rule pred: "packet_observed:tcp:remote:http:remote_to_local:prefix4:0x48545450", event: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_collector_response
+  |> reason_rule pred: $send_collector_request_match, event: :packet_observed, narr: $collector_narrative, dedupe: true, mod: $module_name, phase: :send_collector_request
+  |> reason_rule pred: $receive_http_prefix_match, event: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_http_prefix
 
 template :jaeger_collector_path
 |> window(duration_ms: 10000, lateness_ms: 300)
 |> use :jaeger_collector_rules
 |> param :sock_lineage_fragment.capture_comm, true
+|> param :tcp_packet_meta_fragment.sample_payload_offsets, "0..128"

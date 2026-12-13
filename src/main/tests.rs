@@ -164,6 +164,9 @@ mod support_facts;
 mod training_surface;
 
 use self::support_external::*;
+#[allow(dead_code)]
+#[path = "../../tests/support/control.rs"]
+mod control_fixture;
 #[path = "../../tests/support/dhcp.rs"]
 mod dhcp_fixture;
 use self::support_facts::*;

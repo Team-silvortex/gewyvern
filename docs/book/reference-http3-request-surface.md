@@ -18,19 +18,9 @@ HTTP/3 request behavior.
 
 ## Operational Shape
 
-The current `request` flow models:
-
-1. bind the process and resolve the upstream route
-2. send a QUIC Initial packet
-3. send Initial-stage CRYPTO
-4. receive a QUIC Handshake packet
-5. receive Handshake-stage CRYPTO
-6. send a request stream
-7. receive a response stream
-8. receive connection close
-
-This is the narrowest HTTP/3 page to use when you want the client request path
-without switching down to the more transport-centric QUIC family shelf.
+Local request HEADERS must precede peer response HEADERS on the same
+stream. A later connection close is optional and cannot replace a response.
+See the [decoded frame requirements](reference-http3-surface.md).
 
 ## Operator Reading Order
 

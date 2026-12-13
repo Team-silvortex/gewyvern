@@ -2,8 +2,9 @@
 
 fn graphql_subscription_rules() =
   let module_name = :graphql_subscription_path
-  let upgrade_narrative = "static:observed a GraphQL subscription upgrade or streaming setup path"
-  let frame_narrative = "static:observed a GraphQL subscription payload frame after setup"
+  let subscription_narrative = "static:observed a GraphQL subscription declaration in an HTTP POST request"
+  let send_subscription_match = "any(graphql_request_observed:remote:80:subscription_post:/graphql,graphql_request_observed:remote:4000:subscription_post:/graphql)"
+  let receive_http_prefix_match = "any(packet_observed:tcp:remote:80:remote_to_local:prefix4:0x48545450:byte_at:4:0xff:0x2f,packet_observed:tcp:remote:4000:remote_to_local:prefix4:0x48545450:byte_at:4:0xff:0x2f)"
   |> fragment :tcp_packet_meta_fragment
   |> fragment :tcp_state_fragment
   |> fragment :route_meta_fragment
@@ -12,18 +13,15 @@ fn graphql_subscription_rules() =
   |> reason_model :graphql_subscription_path_reason
   |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: :route_resolved, dedupe: true, mod: $module_name, phase: :resolve_endpoint
-  |> program_rule pred: "packet_observed:tcp:remote:http:local_to_remote:prefix4:0x47455420", stage: :packet_observed, narr: $upgrade_narrative, dedupe: true, mod: $module_name, phase: :send_subscription_upgrade
-  |> program_rule pred: "packet_observed:tcp:remote:http:remote_to_local:prefix4:0x48545450:byte_at:9:0xff:0x31:byte_at:10:0xff:0x30:byte_at:11:0xff:0x31", stage: :packet_observed, narr: $upgrade_narrative, dedupe: true, mod: $module_name, phase: :receive_subscription_upgrade
-  |> program_rule pred: "packet_observed:tcp:local_to_remote:byte_at:0:0x0f:0x01", stage: :packet_observed, narr: $frame_narrative, dedupe: true, mod: $module_name, phase: :send_subscription_frame
-  |> program_rule pred: "packet_observed:tcp:remote_to_local:byte_at:0:0x0f:0x01", stage: :packet_observed, narr: $frame_narrative, dedupe: true, mod: $module_name, phase: :receive_subscription_frame
+  |> program_rule pred: $send_subscription_match, stage: :packet_observed, narr: $subscription_narrative, dedupe: true, mod: $module_name, phase: :send_subscription
+  |> program_rule pred: $receive_http_prefix_match, stage: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_http_prefix
   |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_endpoint
-  |> reason_rule pred: "packet_observed:tcp:remote:http:local_to_remote:prefix4:0x47455420", event: :packet_observed, narr: $upgrade_narrative, dedupe: true, mod: $module_name, phase: :send_subscription_upgrade
-  |> reason_rule pred: "packet_observed:tcp:remote:http:remote_to_local:prefix4:0x48545450:byte_at:9:0xff:0x31:byte_at:10:0xff:0x30:byte_at:11:0xff:0x31", event: :packet_observed, narr: $upgrade_narrative, dedupe: true, mod: $module_name, phase: :receive_subscription_upgrade
-  |> reason_rule pred: "packet_observed:tcp:local_to_remote:byte_at:0:0x0f:0x01", event: :packet_observed, narr: $frame_narrative, dedupe: true, mod: $module_name, phase: :send_subscription_frame
-  |> reason_rule pred: "packet_observed:tcp:remote_to_local:byte_at:0:0x0f:0x01", event: :packet_observed, narr: $frame_narrative, dedupe: true, mod: $module_name, phase: :receive_subscription_frame
+  |> reason_rule pred: $send_subscription_match, event: :packet_observed, narr: $subscription_narrative, dedupe: true, mod: $module_name, phase: :send_subscription
+  |> reason_rule pred: $receive_http_prefix_match, event: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_http_prefix
 
 template :graphql_subscription_path
 |> window :default_5s
 |> use :graphql_subscription_rules
 |> param :sock_lineage_fragment.capture_comm, true
+|> param :tcp_packet_meta_fragment.sample_payload_offsets, "0..256"

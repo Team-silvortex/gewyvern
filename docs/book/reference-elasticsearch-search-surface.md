@@ -9,9 +9,8 @@ Canonical entries: `search`
 
 ## Debugging Focus
 
-- Search requests using GET or POST.
-- Response direction and HTTP status framing.
-- Route, process, and TCP lineage around query traffic.
+- GET or POST on `/_search` or `/{index}/_search` over HTTP/1 on TCP 9200 or 80.
+- An inbound `HTTP/` prefix is not a paired response or status code.
 
 ## Typical Question
 

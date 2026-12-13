@@ -135,6 +135,19 @@ impl FlowPredicate {
                 local_port: None,
                 remote_port: Some(*remote_port),
             }),
+            FlowPredicate::ControlPacketObserved { kind } => Some(ObservationScope {
+                dir: Some(kind.direction()),
+                local_port: None,
+                remote_port: None,
+            }),
+            FlowPredicate::RoutingPacketObserved { kind } => Some(kind.scope()),
+            FlowPredicate::RpcFrameObserved { port, kind } => Some(kind.scope(*port)),
+            FlowPredicate::GraphqlRequestObserved { remote_port, .. }
+            | FlowPredicate::HttpRequestObserved { remote_port, .. } => Some(ObservationScope {
+                dir: Some(crate::ledger::PacketDir::Egress),
+                local_port: None,
+                remote_port: Some(*remote_port),
+            }),
             FlowPredicate::RtspResponseObserved { remote_port, .. } => Some(ObservationScope {
                 dir: Some(crate::ledger::PacketDir::Ingress),
                 local_port: None,
@@ -196,9 +209,18 @@ impl FlowPredicate {
     pub fn required_payload_offsets(&self) -> Vec<u16> {
         let mut offsets = BTreeSet::new();
         match self {
+            FlowPredicate::ControlPacketObserved { kind } => offsets.extend(0..kind.sample_len()),
+            FlowPredicate::RoutingPacketObserved { kind } => offsets.extend(0..kind.sample_len()),
+            FlowPredicate::RpcFrameObserved { .. } => offsets.extend(0..super::rpc::MAX_BYTES),
             FlowPredicate::StunBindingObserved { .. } => offsets.extend(0..super::stun::MAX_BYTES),
             FlowPredicate::NtpMessageObserved { .. } => offsets.extend(0..super::ntp::HEADER_BYTES),
             FlowPredicate::SnmpPduObserved { .. } => offsets.extend(0..super::snmp::MAX_BYTES),
+            FlowPredicate::GraphqlRequestObserved { .. } => {
+                offsets.extend(0..super::graphql::MAX_BYTES)
+            }
+            FlowPredicate::HttpRequestObserved { .. } => {
+                offsets.extend(0..super::http_request::MAX_LINE_BYTES)
+            }
             FlowPredicate::RtspResponseObserved { .. } => {
                 offsets.extend(0..super::rtsp::MAX_HEADER_BYTES)
             }
@@ -243,10 +265,15 @@ impl FlowPredicate {
     pub fn required_fact_kinds(&self) -> Vec<FactKindTag> {
         match self {
             FlowPredicate::ProcessBound => vec![FactKindTag::SockLineage],
+            FlowPredicate::ControlPacketObserved { .. }
+            | FlowPredicate::RoutingPacketObserved { .. } => vec![FactKindTag::PacketMeta],
+            FlowPredicate::RpcFrameObserved { kind, .. } => vec![kind.fact_kind()],
             FlowPredicate::StunBindingObserved { .. } => vec![FactKindTag::PacketMeta],
             FlowPredicate::NtpMessageObserved { .. } => vec![FactKindTag::PacketMeta],
             FlowPredicate::SnmpPduObserved { .. } => vec![FactKindTag::PacketMeta],
-            FlowPredicate::RtspResponseObserved { .. } => vec![FactKindTag::PacketMeta],
+            FlowPredicate::GraphqlRequestObserved { .. }
+            | FlowPredicate::HttpRequestObserved { .. }
+            | FlowPredicate::RtspResponseObserved { .. } => vec![FactKindTag::PacketMeta],
             FlowPredicate::SocketStateObserved { .. } => vec![FactKindTag::TcpState],
             FlowPredicate::PacketObserved { .. } => vec![FactKindTag::PacketMeta],
             FlowPredicate::DatagramObserved { .. } => vec![FactKindTag::PacketMeta],

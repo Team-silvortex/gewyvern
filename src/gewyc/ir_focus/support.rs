@@ -45,6 +45,32 @@ pub(super) fn predicate_summary(predicate: &FlowPredicate) -> String {
         FlowPredicate::SnmpPduObserved { remote_port, kind } => {
             format!("snmp_pdu_observed:remote:{remote_port}:{}", kind.label())
         }
+        FlowPredicate::ControlPacketObserved { kind } => {
+            format!("control_packet_observed:{}", kind.label())
+        }
+        FlowPredicate::RoutingPacketObserved { kind } => {
+            format!("routing_packet_observed:{}", kind.label())
+        }
+        FlowPredicate::RpcFrameObserved { port, kind } => {
+            format!("rpc_frame_observed:{port}:{}", kind.label())
+        }
+        FlowPredicate::GraphqlRequestObserved {
+            remote_port,
+            kind,
+            path,
+        } => {
+            format!(
+                "graphql_request_observed:remote:{remote_port}:{}:{path}",
+                kind.label()
+            )
+        }
+        FlowPredicate::HttpRequestObserved {
+            remote_port,
+            method,
+            path,
+        } => {
+            format!("http_request_observed:remote:{remote_port}:{method}:{path}")
+        }
         FlowPredicate::RtspResponseObserved { remote_port, kind } => format!(
             "rtsp_response_observed(remote_port={remote_port},kind={},max_header_bytes=512)",
             kind.label()

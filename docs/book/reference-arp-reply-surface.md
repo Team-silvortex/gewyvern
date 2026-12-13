@@ -26,10 +26,12 @@ Package aliases:
 
 Operator interpretation:
 
-- `receive_is_at` means the local runtime observed an ARP answer returning on
-  the link
-- repeated requests without replies usually points below the application layer:
-  VLAN, bridge, neighbor cache, proxy ARP, or L2 reachability first
+- `receive_is_at` needs an inbound 28-byte Ethernet/IPv4 ARP body, with
+  address widths 6 and 4 and opcode 2.
+- An advertisement may be unsolicited. The entry does not identify a matching
+  request, validate address ownership or confirm a neighbor cache update.
+
+See the [offline evidence limits](../protocol-capability-map.md#link-and-icmp-evidence).
 
 Read this alongside:
 

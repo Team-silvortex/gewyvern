@@ -1,11 +1,21 @@
 // Keep these cases in one integration crate so Cargo compiles shared fixtures and links once.
+#[path = "protocol_runtime_cases/observability_api_runtime_ir_tdd.rs"]
+mod observability_api_runtime_ir_tdd;
+#[path = "protocol_runtime_cases/package_fixture.rs"]
+mod package_fixture;
+#[path = "protocol_runtime_cases/rpc_protocol_runtime_ir_tdd.rs"]
+mod rpc_protocol_runtime_ir_tdd;
 #[path = "support/mod.rs"]
 mod support;
 
 #[path = "protocol_runtime_cases/access_proxy_protocol_runtime_ir_tdd.rs"]
 mod access_proxy_protocol_runtime_ir_tdd;
+#[path = "protocol_runtime_cases/broker_coordination_protocol_runtime_ir_tdd.rs"]
+mod broker_coordination_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/cache_coordination_protocol_runtime_ir_tdd.rs"]
 mod cache_coordination_protocol_runtime_ir_tdd;
+#[path = "protocol_runtime_cases/control_fixture.rs"]
+mod control_fixture;
 #[path = "protocol_runtime_cases/database_protocol_runtime_ir_tdd.rs"]
 mod database_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/dhcpv6_protocol_runtime_ir_tdd.rs"]
@@ -16,6 +26,8 @@ mod discovery_protocol_runtime_ir_tdd;
 mod document_store_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/identity_access_protocol_runtime_ir_tdd.rs"]
 mod identity_access_protocol_runtime_ir_tdd;
+#[path = "protocol_runtime_cases/link_control_protocol_runtime_ir_tdd.rs"]
+mod link_control_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/llmnr_protocol_runtime_ir_tdd.rs"]
 mod llmnr_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/local_name_fixture.rs"]
@@ -34,6 +46,8 @@ mod overlay_tunnel_protocol_runtime_ir_tdd;
 mod quic_http3_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/rip_protocol_runtime_ir_tdd.rs"]
 mod rip_protocol_runtime_ir_tdd;
+#[path = "protocol_runtime_cases/routing_packet_protocol_runtime_ir_tdd.rs"]
+mod routing_packet_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/search_control_protocol_runtime_ir_tdd.rs"]
 mod search_control_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/session_control_media_protocol_runtime_ir_tdd.rs"]

@@ -4,9 +4,8 @@ Navigation: [etcd surface](docs/book/reference-etcd-surface.md), [protocol surfa
 
 This shelf covers the `health` entry for etcd.
 
-Use it to separate cluster/member liveness from KV behavior. A failed health
-path means later range, put, watch, or lease observations may be stale symptoms
-rather than the root cause.
+Use this entry to check whether the client sent a probe. Missing request
+evidence is not a failed health check.
 
 ## Entries
 
@@ -14,9 +13,8 @@ rather than the root cause.
 
 ## Signals
 
-- HTTP `/health` probes.
-- Maintenance status-style probes over HTTP/2 or gRPC-like transport.
-- Response direction after a health request.
+- `GET /health` or `POST /v3/maintenance/status` over plaintext HTTP/1 on TCP 2379.
+- Neither request proves health. This entry does not decode replies, HTTP/2 or gRPC.
 
 ## Operator Notes
 

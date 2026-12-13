@@ -2,7 +2,9 @@
 
 fn etcd_put_rules() =
   let module_name = :etcd_put_path
-  let put_narrative = "static:observed an etcd KV put request"
+  let put_narrative = "static:observed an etcd KV Put gateway request line"
+  let send_put_match = "http_request_observed:remote:2379:POST:/v3/kv/put"
+  let receive_http_prefix_match = "packet_observed:tcp:remote:2379:remote_to_local:prefix4:0x48545450:byte_at:4:0xff:0x2f"
   |> fragment :tcp_packet_meta_fragment
   |> fragment :tcp_state_fragment
   |> fragment :route_meta_fragment
@@ -11,14 +13,15 @@ fn etcd_put_rules() =
   |> reason_model :etcd_put_path_reason
   |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: :route_resolved, dedupe: true, mod: $module_name, phase: :resolve_member
-  |> program_rule pred: "packet_observed:tcp:remote:https:local_to_remote", stage: :packet_observed, narr: $put_narrative, dedupe: true, mod: $module_name, phase: :send_put
-  |> program_rule pred: "packet_observed:tcp:remote:https:remote_to_local", stage: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_put
+  |> program_rule pred: $send_put_match, stage: :packet_observed, narr: $put_narrative, dedupe: true, mod: $module_name, phase: :send_put
+  |> program_rule pred: $receive_http_prefix_match, stage: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_http_prefix
   |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_member
-  |> reason_rule pred: "packet_observed:tcp:remote:https:local_to_remote", event: :packet_observed, narr: $put_narrative, dedupe: true, mod: $module_name, phase: :send_put
-  |> reason_rule pred: "packet_observed:tcp:remote:https:remote_to_local", event: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_put
+  |> reason_rule pred: $send_put_match, event: :packet_observed, narr: $put_narrative, dedupe: true, mod: $module_name, phase: :send_put
+  |> reason_rule pred: $receive_http_prefix_match, event: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_http_prefix
 
 template :etcd_put_path
 |> window :default_5s
 |> use :etcd_put_rules
 |> param :sock_lineage_fragment.capture_comm, true
+|> param :tcp_packet_meta_fragment.sample_payload_offsets, "0..128"

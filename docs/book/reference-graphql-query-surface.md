@@ -8,9 +8,9 @@ Canonical entry: `query`
 
 ## Debugging Focus
 
-- GET query-style request paths.
-- POST query-style request paths.
-- HTTP response receipt and route/process context.
+- GET requires a `query` parameter with a query or shorthand selection.
+- A JSON POST must contain that operation in the top-level `query` field.
+- A word in a variable, a bare method or an HTTP reply is insufficient.
 
 ## Typical Question
 

@@ -9,9 +9,8 @@ Canonical entries: `health`
 
 ## Debugging Focus
 
-- Client-to-server health probe request.
-- Server-to-client HTTP response framing.
-- Route and process lineage around the search cluster endpoint.
+- Plaintext HTTP/1 GET on `/_cluster/health` with an optional index on TCP 9200 or 80.
+- An inbound `HTTP/` prefix does not establish cluster or HTTP status.
 
 ## Typical Question
 

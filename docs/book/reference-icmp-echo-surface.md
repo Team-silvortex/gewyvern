@@ -25,10 +25,13 @@ Package aliases:
 
 Operator interpretation:
 
-- `send_echo_request` means the local runtime observed an ICMP request
-- `receive_echo_reply` means a reply returned before the window closed
-- missing `receive_echo_reply` is a reachability gap, not proof of a remote
-  service failure
+- `send_echo_request` and `receive_echo_reply` each require a complete
+  eight-byte Echo header with code zero.
+- Only an ordered pair with matching identifier and sequence on the same
+  socket qualifies for IR. A single stage is not evidence of a failed probe
+  or a delivered payload.
+
+See the [offline evidence limits](../protocol-capability-map.md#link-and-icmp-evidence).
 
 Read this alongside:
 

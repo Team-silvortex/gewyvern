@@ -14,17 +14,19 @@ Protocol aliases: `prometheus`, `prom`, `prom-scrape`,
 
 ## What This Shelf Covers
 
-The current Prometheus family models five debugger-facing paths:
+The [offline checks](../protocol-capability-map.md#operations-on-shared-endpoints)
+match a plaintext HTTP/1 method and path, not the server identity. Port 80 is
+also accepted for every entry. See the [Prometheus HTTP API](https://prometheus.io/docs/prometheus/latest/querying/api/)
+and [Alertmanager API](https://github.com/prometheus/alertmanager/blob/main/api/v2/openapi.yaml).
 
-- scrape requests against exporters and service metrics endpoints
-- remote-write batches sent to a compatible metrics receiver
-- query and range-query API calls
-- Alertmanager notification/API traffic
-- rule and alert state reads used to debug evaluation posture
+- `scrape`: GET `/metrics` on 9100 or 9090. This endpoint is not unique to Prometheus.
+- `remote-write`: POST `/api/v1/write` on 9090.
+- `query`: GET or POST `/api/v1/query` or `/api/v1/query_range` on 9090.
+- `alertmanager`: POST `/api/v2/alerts` on 9093.
+- `rule-eval`: GET `/api/v1/rules` or `/api/v1/alerts` on 9090.
 
-This is not a PromQL evaluator or remote-write protobuf decoder. The 0.18.x
-behavior is to identify metrics collection direction, query/control intent, and
-alerting path posture without making payload decoding a dependency.
+An inbound `HTTP/` prefix is not a paired response. No PromQL, batch decoding,
+rule evaluation or notification outcome is inferred.
 
 ## Prometheus Surface Map
 

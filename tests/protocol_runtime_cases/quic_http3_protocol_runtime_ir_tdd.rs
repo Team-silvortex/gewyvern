@@ -264,17 +264,15 @@ fn run_http3_close_path(include_peer_close: bool) -> ExportBundle {
         Some(QuicPacketType::Handshake),
         QuicFrameType::Crypto,
     );
-    ingest_quic_frame_with_ports(
-        &mut session,
+    session.ingest(crate::support::http3_stream_fact(
         7,
         cookie,
         PacketDir::Egress,
         Some(53110),
         Some(443),
-        false,
-        None,
-        QuicFrameType::Stream,
-    );
+        0,
+        true,
+    ));
     if include_peer_close {
         ingest_quic_frame_with_ports(
             &mut session,
@@ -340,28 +338,24 @@ fn run_http3_server_close_path(include_local_close: bool) -> ExportBundle {
         Some(QuicPacketType::Handshake),
         QuicFrameType::Crypto,
     );
-    ingest_quic_frame_with_ports(
-        &mut session,
+    session.ingest(crate::support::http3_stream_fact(
         6,
         cookie,
         PacketDir::Ingress,
         Some(443),
         Some(53112),
-        false,
-        None,
-        QuicFrameType::Stream,
-    );
-    ingest_quic_frame_with_ports(
-        &mut session,
+        0,
+        true,
+    ));
+    session.ingest(crate::support::http3_stream_fact(
         7,
         cookie,
         PacketDir::Egress,
         Some(443),
         Some(53112),
+        0,
         false,
-        None,
-        QuicFrameType::Stream,
-    );
+    ));
     if include_local_close {
         ingest_quic_frame_with_ports(
             &mut session,

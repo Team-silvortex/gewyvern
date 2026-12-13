@@ -1,6 +1,8 @@
 # Reference: GraphQL Surface
 
-GraphQL support gives gewyvern an application-RPC view above HTTP and WebSocket transport without requiring schema access.
+The [offline checks](../protocol-capability-map.md#operations-on-shared-endpoints)
+classify simple HTTP/1 request documents on `/graphql` (TCP 80 or 4000).
+They do not inspect WebSocket frames.
 
 Default entry: `query`
 
@@ -12,7 +14,7 @@ Navigation: [protocol surface](docs/book/reference-protocol-surface.md), [IR low
 
 - [`query`](docs/book/reference-graphql-query-surface.md) tracks read-style GraphQL request paths over HTTP GET or POST.
 - [`mutation`](docs/book/reference-graphql-mutation-surface.md) tracks write-style GraphQL request paths over HTTP POST.
-- [`subscription`](docs/book/reference-graphql-subscription-surface.md) tracks live GraphQL setup and frame traffic, usually through WebSocket.
+- [`subscription`](docs/book/reference-graphql-subscription-surface.md) matches an explicit subscription in a JSON POST, not a live stream.
 
 ## Operator Use
 
@@ -20,4 +22,10 @@ Start with `query` for read failures and general endpoint reachability. Move to 
 
 ## Limits
 
-This surface does not parse GraphQL ASTs or validate schema fields. It is a transport-aware debugger entry point for routing, lifecycle, and directionality.
+The [request predicate](../dsl-reference.md) requires an aligned HTTP/1
+line within 128 bytes. GET checks the `query` parameter. POST requires a
+complete length-delimited JSON request within 256 bytes. A nonempty
+`operationName` must match the single declaration. The matcher skips
+complex documents rather than inferring intent from the method. This
+is a subset of [GraphQL over HTTP](https://github.com/graphql/graphql-over-http/blob/main/spec/GraphQLOverHTTP.md),
+not schema validation or proof of execution.

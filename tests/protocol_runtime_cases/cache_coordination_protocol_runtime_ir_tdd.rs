@@ -192,8 +192,8 @@ fn zookeeper_read_runtime_path_materializes_znode_ir() {
         2181,
         "zkCli",
         &[
-            (PacketDir::Egress, &[(0, 0x00)][..]),
-            (PacketDir::Ingress, &[(0, 0x00)][..]),
+            (PacketDir::Egress, &[(8, 0), (9, 0), (10, 0), (11, 4)][..]),
+            (PacketDir::Ingress, &[(19, 0)][..]),
         ],
     );
 
@@ -202,7 +202,7 @@ fn zookeeper_read_runtime_path_materializes_znode_ir() {
         ProgramOperation::Custom("zookeeper_read".into())
     );
     assert_stage(&export, "send_read");
-    assert_stage(&export, "receive_read");
+    assert_stage(&export, "receive_ensemble_data");
 
     let ir = protocol_ir(&export, "zookeeper_read");
     assert_surface(
@@ -227,8 +227,20 @@ fn zookeeper_auth_denied_runtime_path_materializes_failure_ir() {
         2181,
         "zkCli",
         &[
-            (PacketDir::Egress, &[(0, 0x00)][..]),
-            (PacketDir::Ingress, &[(0, 0x00)][..]),
+            (PacketDir::Egress, &[(8, 0), (9, 0), (10, 0), (11, 100)][..]),
+            (
+                PacketDir::Ingress,
+                &[
+                    (0, 0),
+                    (1, 0),
+                    (2, 0),
+                    (3, 16),
+                    (16, 0xff),
+                    (17, 0xff),
+                    (18, 0xff),
+                    (19, 0x8d),
+                ][..],
+            ),
         ],
     );
 
@@ -260,7 +272,7 @@ fn zookeeper_auth_denied_runtime_ir_does_not_materialize_without_denial() {
         0x7a6d,
         2181,
         "zkCli",
-        &[(PacketDir::Egress, &[(0, 0x00)][..])],
+        &[(PacketDir::Egress, &[(8, 0), (9, 0), (10, 0), (11, 100)][..])],
     );
 
     assert_eq!(

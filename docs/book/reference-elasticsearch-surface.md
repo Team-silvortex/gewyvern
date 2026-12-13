@@ -1,8 +1,7 @@
 # Reference: Elasticsearch Surface
 
-Elasticsearch support gives gewyvern an HTTP-API view for search datastore
-traffic, including cluster health probes, search queries, document indexing,
-and bulk mutation flows.
+The Elasticsearch fixtures recognize selected plaintext HTTP/1 requests on
+TCP 9200 or 80. They cover a subset of the [REST API routes](https://github.com/elastic/elasticsearch/tree/main/rest-api-spec/src/main/resources/rest-api-spec/api).
 
 Default entry: `search`
 
@@ -12,10 +11,10 @@ Navigation: [protocol surface](docs/book/reference-protocol-surface.md), [IR low
 
 ## Entries
 
-- [`health`](docs/book/reference-elasticsearch-health-surface.md) tracks cluster health probes.
-- [`search`](docs/book/reference-elasticsearch-search-surface.md) tracks search query requests.
-- [`index`](docs/book/reference-elasticsearch-mutation-surface.md) tracks single-document writes.
-- [`bulk`](docs/book/reference-elasticsearch-mutation-surface.md) tracks bulk indexing and mutation requests.
+- [`health`](docs/book/reference-elasticsearch-health-surface.md) matches GET on `/_cluster/health` with an optional index segment.
+- [`search`](docs/book/reference-elasticsearch-search-surface.md) matches GET or POST on `/_search` or `/{index}/_search`.
+- [`index`](docs/book/reference-elasticsearch-mutation-surface.md) matches PUT or POST on `/{index}/_doc/{id}`, or POST on `/{index}/_doc`.
+- [`bulk`](docs/book/reference-elasticsearch-mutation-surface.md) matches POST or PUT on `/_bulk` or `/{index}/_bulk`.
 
 ## Operator Use
 
@@ -25,6 +24,8 @@ document writes and `bulk` when HTTP success may hide per-item failures.
 
 ## Limits
 
-This surface is HTTP-method-aware and route-aware, not JSON-body-aware yet. It
-does not parse Query DSL, index names, bulk item status arrays, shard routing,
-or security exception bodies.
+The [offline checks](../protocol-capability-map.md#http-api-request-evidence)
+require a complete request line in the first 128 bytes of one packet. An
+inbound `HTTP/` prefix is not a correlated response or a success signal.
+These requests do not identify the server implementation, decode Query DSL
+or establish shard health, document persistence or per-item outcomes.

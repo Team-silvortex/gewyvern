@@ -22,7 +22,7 @@ Intent:
 
 - resolve the broker route
 - observe a Fetch API request
-- observe the broker response
+- check for inbound broker data without inferring delivery
 
 ## Runtime Shape
 
@@ -30,7 +30,7 @@ The fetch path emits these phases when evidence exists:
 
 1. `resolve_broker`
 2. `send_fetch_request`
-3. `receive_fetch_response`
+3. `receive_broker_data` (not correlated to the request)
 
 ## Operator Reading Order
 

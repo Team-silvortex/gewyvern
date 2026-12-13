@@ -1,14 +1,15 @@
 use crate::support;
+use crate::support::control::bgp_packet_fact;
 
 use gewyvern::dsl::compile_file;
 use gewyvern::flow::ProgramOperation;
-use gewyvern::ledger::{FactEnvelope, PacketDir};
+use gewyvern::ledger::PacketDir;
 use gewyvern::protocol_profiles::{
     protocol_default_entry, protocol_dsl_path, protocol_entries, protocol_surface,
 };
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
 use std::time::{Duration, SystemTime};
-use support::{packet_fact_with_dir_and_payload_bytes, route_fact, sock_lineage_fact};
+use support::{route_fact, sock_lineage_fact};
 
 fn dsl_fixture_path(name: &str) -> String {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -24,25 +25,6 @@ fn protocol_fixture_path(relative: &str) -> String {
         .join(relative)
         .to_string_lossy()
         .into_owned()
-}
-fn bgp_packet_fact(id: u64, cookie: u64, dir: PacketDir, msg_type: u8) -> FactEnvelope {
-    packet_fact_with_dir_and_payload_bytes(
-        id,
-        cookie,
-        0x18,
-        dir,
-        Some(50179),
-        Some(179),
-        &[
-            (0, 0xff),
-            (1, 0xff),
-            (2, 0xff),
-            (3, 0xff),
-            (16, 0x00),
-            (17, 0x13),
-            (18, msg_type),
-        ],
-    )
 }
 
 #[test]

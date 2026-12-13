@@ -3,6 +3,8 @@
 fn prometheus_remote_write_rules() =
   let module_name = :prometheus_remote_write_path
   let write_narrative = "static:observed a Prometheus remote-write request"
+  let send_remote_write_match = "any(http_request_observed:remote:9090:POST:/api/v1/write,http_request_observed:remote:80:POST:/api/v1/write)"
+  let receive_http_prefix_match = "any(packet_observed:tcp:remote:9090:remote_to_local:prefix4:0x48545450:byte_at:4:0xff:0x2f,packet_observed:tcp:remote:80:remote_to_local:prefix4:0x48545450:byte_at:4:0xff:0x2f)"
   |> fragment :tcp_packet_meta_fragment
   |> fragment :tcp_state_fragment
   |> fragment :route_meta_fragment
@@ -11,14 +13,15 @@ fn prometheus_remote_write_rules() =
   |> reason_model :prometheus_remote_write_path_reason
   |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: :route_resolved, dedupe: true, mod: $module_name, phase: :resolve_receiver
-  |> program_rule pred: "packet_observed:tcp:remote:http:local_to_remote:prefix4:0x504f5354", stage: :packet_observed, narr: $write_narrative, dedupe: true, mod: $module_name, phase: :send_write_batch
-  |> program_rule pred: "packet_observed:tcp:remote:http:remote_to_local:prefix4:0x48545450", stage: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_write_response
+  |> program_rule pred: $send_remote_write_match, stage: :packet_observed, narr: $write_narrative, dedupe: true, mod: $module_name, phase: :send_remote_write
+  |> program_rule pred: $receive_http_prefix_match, stage: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_http_prefix
   |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_receiver
-  |> reason_rule pred: "packet_observed:tcp:remote:http:local_to_remote:prefix4:0x504f5354", event: :packet_observed, narr: $write_narrative, dedupe: true, mod: $module_name, phase: :send_write_batch
-  |> reason_rule pred: "packet_observed:tcp:remote:http:remote_to_local:prefix4:0x48545450", event: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_write_response
+  |> reason_rule pred: $send_remote_write_match, event: :packet_observed, narr: $write_narrative, dedupe: true, mod: $module_name, phase: :send_remote_write
+  |> reason_rule pred: $receive_http_prefix_match, event: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_http_prefix
 
 template :prometheus_remote_write_path
 |> window(duration_ms: 10000, lateness_ms: 300)
 |> use :prometheus_remote_write_rules
 |> param :sock_lineage_fragment.capture_comm, true
+|> param :tcp_packet_meta_fragment.sample_payload_offsets, "0..128"

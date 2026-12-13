@@ -69,35 +69,6 @@ fn http_connect_denied_runtime_ir_does_not_materialize_for_success_response() {
 }
 
 #[test]
-fn graphql_query_runtime_path_materializes_query_ir() {
-    let export = run_tcp_path(
-        "graphql_query_path.gewy",
-        0x4731,
-        80,
-        "graphql-client",
-        &[
-            (PacketDir::Egress, http_get()),
-            (PacketDir::Ingress, http_response()),
-        ],
-    );
-
-    assert_operation(&export, "graphql_query");
-    assert_stage(&export, "send_query_get");
-    assert_stage(&export, "receive_response");
-
-    let ir = protocol_ir(&export, "graphql_query");
-    assert_surface(
-        ir,
-        "graphql",
-        "query",
-        "query",
-        "web-proxy-request-response",
-    );
-    assert_eq!(ir.semantics_category.as_deref(), Some("graphql-query-path"));
-    assert_json_replay(&export);
-}
-
-#[test]
 fn s3_get_object_runtime_path_materializes_object_read_ir() {
     let export = run_tcp_path(
         "s3_get_object_path.gewy",
@@ -127,39 +98,7 @@ fn s3_get_object_runtime_path_materializes_object_read_ir() {
 }
 
 #[test]
-fn prometheus_remote_write_runtime_path_materializes_collection_ir() {
-    let export = run_tcp_path(
-        "prometheus_remote_write_path.gewy",
-        0x5031,
-        80,
-        "prometheus",
-        &[
-            (PacketDir::Egress, http_post()),
-            (PacketDir::Ingress, http_response()),
-        ],
-    );
-
-    assert_operation(&export, "prometheus_remote_write");
-    assert_stage(&export, "send_write_batch");
-    assert_stage(&export, "receive_write_response");
-
-    let ir = protocol_ir(&export, "prometheus_remote_write");
-    assert_surface(
-        ir,
-        "prometheus",
-        "remote-write",
-        "metrics-collection",
-        "web-proxy-request-response",
-    );
-    assert_eq!(
-        ir.semantics_category.as_deref(),
-        Some("prometheus-remote-write-path")
-    );
-    assert_json_replay(&export);
-}
-
-#[test]
-fn otlp_traces_runtime_path_materializes_signal_export_ir_from_export_operation() {
+fn otlp_traces_are_not_established_by_two_type_bytes() {
     let export = run_tcp_path(
         "otlp_traces_path.gewy",
         0x4f31,
@@ -172,82 +111,8 @@ fn otlp_traces_runtime_path_materializes_signal_export_ir_from_export_operation(
     );
 
     assert_operation(&export, "otlp_traces_export");
-    assert_stage(&export, "send_trace_headers");
-    assert_stage(&export, "send_trace_batch");
-
-    let ir = protocol_ir(&export, "otlp_traces_export");
-    assert_surface(
-        ir,
-        "otlp",
-        "traces",
-        "signal-export",
-        "web-proxy-request-response",
-    );
-    assert_eq!(
-        ir.semantics_category.as_deref(),
-        Some("otlp-traces-export-path")
-    );
-    assert_json_replay(&export);
-}
-
-#[test]
-fn loki_push_runtime_path_materializes_log_ingest_ir() {
-    let export = run_tcp_path(
-        "loki_push_path.gewy",
-        0x4c31,
-        80,
-        "promtail",
-        &[
-            (PacketDir::Egress, http_post()),
-            (PacketDir::Ingress, http_response()),
-        ],
-    );
-
-    assert_operation(&export, "loki_push");
-    assert_stage(&export, "send_log_batch");
-    assert_stage(&export, "receive_push_response");
-
-    let ir = protocol_ir(&export, "loki_push");
-    assert_surface(
-        ir,
-        "loki",
-        "push",
-        "log-ingest",
-        "web-proxy-request-response",
-    );
-    assert_eq!(ir.semantics_category.as_deref(), Some("loki-push-path"));
-    assert_json_replay(&export);
-}
-
-#[test]
-fn jaeger_collector_runtime_path_materializes_trace_ingest_ir() {
-    let export = run_tcp_path(
-        "jaeger_collector_path.gewy",
-        0x4a31,
-        80,
-        "jaeger-client",
-        &[
-            (PacketDir::Egress, http_post()),
-            (PacketDir::Ingress, http_response()),
-        ],
-    );
-
-    assert_operation(&export, "jaeger_collector");
-    assert_stage(&export, "send_spans");
-    assert_stage(&export, "receive_collector_response");
-
-    let ir = protocol_ir(&export, "jaeger_collector");
-    assert_surface(
-        ir,
-        "jaeger",
-        "collector",
-        "trace-ingest",
-        "web-proxy-request-response",
-    );
-    assert_eq!(
-        ir.semantics_category.as_deref(),
-        Some("jaeger-collector-path")
-    );
+    assert_no_stage(&export, "send_traces_export");
+    assert_no_protocol_ir(&export, "otlp_traces_export");
     assert_json_replay(&export);
 }
 
@@ -298,10 +163,6 @@ fn run_tcp_path(
 
 fn http_get() -> &'static [(u16, u8)] {
     &[(0, 0x47), (1, 0x45), (2, 0x54), (3, 0x20)]
-}
-
-fn http_post() -> &'static [(u16, u8)] {
-    &[(0, 0x50), (1, 0x4f), (2, 0x53), (3, 0x54)]
 }
 
 fn http_response() -> &'static [(u16, u8)] {

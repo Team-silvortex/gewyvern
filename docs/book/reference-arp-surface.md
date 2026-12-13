@@ -30,6 +30,9 @@ Operator rule:
 - use `reply` when the useful signal is a returned MAC mapping for that IPv4
   address
 
+The [offline evidence limits](../protocol-capability-map.md#link-and-icmp-evidence)
+distinguish a packet candidate from an outcome. This is not a live capture command.
+
 Read in this order:
 
 1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)

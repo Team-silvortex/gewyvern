@@ -230,7 +230,7 @@ split the version across writes in both directions and separately check
 the 8 KiB frame metadata limit across six writes. A byte beyond that
 limit is not interpreted, even if it would otherwise be malformed.
 
-In workspace builds after 2.8.4, a callback can also finish an ordinary
+Since 2.8.5, a callback can also finish an ordinary
 field through its colon, value and CRLF. It cannot cross into the next
 line. A possible `Content-Length` or `Transfer-Encoding` name is matched
 case-insensitively; its colon, framing decision and value still go through
@@ -369,7 +369,7 @@ wide, then widths double every four bins; bin 127 is open-ended. The
 observer retains only counts and the exact maximum locator per histogram.
 In 2.8.4 the two 64-entry maps have 513 KiB of value storage in rolling
 mode (128 x 4,104 bytes), excluding map overhead and per-CPU scratch space.
-The workspace status breakdown below increases this to **745 KiB**
+The 2.8.5 status breakdown below increases this to **745 KiB**
 (128 x 5,960 bytes), without changing non-rolling maps.
 Memory does not grow with the number of retired requests.
 
@@ -383,7 +383,7 @@ These delays are test inputs, not a Caddy performance benchmark.
 
 ### Lifetime Status Breakdown
 
-In workspace builds after 2.8.4, use `--request-timing --rolling` to
+With 2.8.5 or later, use `--request-timing --rolling` to
 answer **did errors occur before the last eight requests?** Compare the
 same code in both summaries. For example, if
 `lifetime_summary.by_status["503"].completed_requests` is 51 and

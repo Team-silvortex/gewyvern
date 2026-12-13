@@ -173,6 +173,60 @@ fn reason_predicate_json(predicate: &ReasonPredicate) -> JsonValue {
                 ("pdu".into(), JsonValue::String(kind.label().into())),
             ]))
         }
+        ReasonPredicate::ControlPacketObserved { kind } => JsonValue::Object(BTreeMap::from([
+            (
+                "kind".into(),
+                JsonValue::String("control_packet_observed".into()),
+            ),
+            ("packet".into(), JsonValue::String(kind.label().into())),
+        ])),
+        ReasonPredicate::RoutingPacketObserved { kind } => JsonValue::Object(BTreeMap::from([
+            (
+                "kind".into(),
+                JsonValue::String("routing_packet_observed".into()),
+            ),
+            ("packet".into(), JsonValue::String(kind.label().into())),
+        ])),
+        ReasonPredicate::RpcFrameObserved { port, kind } => JsonValue::Object(BTreeMap::from([
+            (
+                "kind".into(),
+                JsonValue::String("rpc_frame_observed".into()),
+            ),
+            ("port".into(), JsonValue::Number(i64::from(*port))),
+            ("frame".into(), JsonValue::String(kind.label().into())),
+        ])),
+        ReasonPredicate::GraphqlRequestObserved {
+            remote_port,
+            kind,
+            path,
+        } => JsonValue::Object(BTreeMap::from([
+            (
+                "kind".into(),
+                JsonValue::String("graphql_request_observed".into()),
+            ),
+            (
+                "remote_port".into(),
+                JsonValue::Number(i64::from(*remote_port)),
+            ),
+            ("request".into(), JsonValue::String(kind.label().into())),
+            ("path".into(), JsonValue::String(path.clone())),
+        ])),
+        ReasonPredicate::HttpRequestObserved {
+            remote_port,
+            method,
+            path,
+        } => JsonValue::Object(BTreeMap::from([
+            (
+                "kind".into(),
+                JsonValue::String("http_request_observed".into()),
+            ),
+            (
+                "remote_port".into(),
+                JsonValue::Number(i64::from(*remote_port)),
+            ),
+            ("method".into(), JsonValue::String(method.clone())),
+            ("path".into(), JsonValue::String(path.clone())),
+        ])),
         ReasonPredicate::RtspResponseObserved { remote_port, kind } => {
             JsonValue::Object(BTreeMap::from([
                 (

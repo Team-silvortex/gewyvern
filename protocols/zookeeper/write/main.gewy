@@ -3,6 +3,10 @@
 fn zookeeper_write_rules() =
   let module_name = :zookeeper_write_path
   let narrative = "static:observed a ZooKeeper znode write request"
+  let create = "packet_observed:tcp:remote:2181:local_to_remote:bytes_at:8:0x00,0x00,0x00,0x01"
+  let delete = "packet_observed:tcp:remote:2181:local_to_remote:bytes_at:8:0x00,0x00,0x00,0x02"
+  let set_data = "packet_observed:tcp:remote:2181:local_to_remote:bytes_at:8:0x00,0x00,0x00,0x05"
+  let ensemble_data = "packet_observed:tcp:remote:2181:remote_to_local:byte_at:19:0x00:0x00"
   |> fragment :tcp_packet_meta_fragment
   |> fragment :tcp_state_fragment
   |> fragment :route_meta_fragment
@@ -11,14 +15,19 @@ fn zookeeper_write_rules() =
   |> reason_model :zookeeper_write_path_reason
   |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: :route_resolved, dedupe: true, mod: $module_name, phase: :resolve_ensemble
-  |> program_rule pred: "packet_observed:tcp:remote:2181:local_to_remote", stage: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :send_write
-  |> program_rule pred: "packet_observed:tcp:remote:2181:remote_to_local", stage: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_write
+  |> program_rule pred: $create, stage: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :send_write
+  |> program_rule pred: $delete, stage: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :send_write
+  |> program_rule pred: $set_data, stage: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :send_write
+  |> program_rule pred: $ensemble_data, stage: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_ensemble_data
   |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_ensemble
-  |> reason_rule pred: "packet_observed:tcp:remote:2181:local_to_remote", event: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :send_write
-  |> reason_rule pred: "packet_observed:tcp:remote:2181:remote_to_local", event: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_write
+  |> reason_rule pred: $create, event: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :send_write
+  |> reason_rule pred: $delete, event: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :send_write
+  |> reason_rule pred: $set_data, event: :packet_observed, narr: $narrative, dedupe: true, mod: $module_name, phase: :send_write
+  |> reason_rule pred: $ensemble_data, event: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_ensemble_data
 
 template :zookeeper_write_path
 |> window :default_5s
 |> use :zookeeper_write_rules
 |> param :sock_lineage_fragment.capture_comm, true
+|> param :tcp_packet_meta_fragment.sample_payload_offsets, "8,11,19"

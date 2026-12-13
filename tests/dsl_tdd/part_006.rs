@@ -394,25 +394,23 @@ fn http3_request_path_materializes_request_response_and_close_stages() {
         Some(gewyvern::ir::QuicPacketType::Handshake),
         vec![gewyvern::ir::QuicFrameType::Crypto],
     ));
-    session.ingest(udp_quic_meta_fact(
+    session.ingest(crate::support::http3_stream_fact(
         7,
         810,
         PacketDir::Egress,
         Some(42310),
         Some(443),
-        false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Stream],
+        0,
+        true,
     ));
-    session.ingest(udp_quic_meta_fact(
+    session.ingest(crate::support::http3_stream_fact(
         8,
         810,
         PacketDir::Ingress,
         Some(42310),
         Some(443),
+        0,
         false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Stream],
     ));
     session.ingest(udp_quic_meta_fact(
         9,

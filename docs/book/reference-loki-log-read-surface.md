@@ -9,10 +9,8 @@ Canonical entries: `query`, `tail`, `labels`
 
 ## Debugging Focus
 
-- Query frontend route/process lineage.
-- LogQL query and range-query response posture.
-- Live tail stream continuity.
-- Label and series metadata used to debug selector mismatch.
+- Query, label and series requests are distinct from GET `/loki/api/v1/tail`.
+- A tail request and an inbound `HTTP/` prefix cannot prove stream delivery.
 
 ## Typical Question
 

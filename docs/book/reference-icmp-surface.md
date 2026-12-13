@@ -30,6 +30,9 @@ Operator rule:
 - use `unreachable` when the important signal is a returned ICMP type 3
   failure, such as destination, host, network, or port unreachable
 
+The [offline evidence limits](../protocol-capability-map.md#link-and-icmp-evidence)
+distinguish a packet candidate from an outcome. This is not a live capture command.
+
 Read in this order:
 
 1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)

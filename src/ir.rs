@@ -2,19 +2,29 @@ use crate::flow::FlowSnapshot;
 use crate::ledger::{FactEnvelope, PacketDir};
 pub use crate::ledger::{QuicFrameType, QuicPacketType};
 
+pub(crate) mod control;
+mod graphql;
+mod http_request;
 mod matching;
 mod narrative;
 mod ntp;
+mod packet_bytes;
 mod predicates;
+mod routing;
+pub(crate) mod rpc;
 mod rtsp;
 mod snmp;
 mod stun;
 #[cfg(test)]
 mod tests;
 
+pub use self::control::ControlPacketKind;
+pub use self::graphql::GraphqlRequestKind;
 pub(crate) use self::matching::matches_flow_predicate_refs;
 pub use self::narrative::{phase_kind, render_narrative_template, render_phase_transition_kind};
 pub use self::predicates::flow_predicate_satisfied_in_flow;
+pub use self::routing::RoutingPacketKind;
+pub use self::rpc::RpcFrameKind;
 pub use self::snmp::SnmpResponseCounts;
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
@@ -187,6 +197,26 @@ pub enum FlowPredicate {
     SnmpPduObserved {
         remote_port: u16,
         kind: SnmpPduKind,
+    },
+    ControlPacketObserved {
+        kind: ControlPacketKind,
+    },
+    RoutingPacketObserved {
+        kind: RoutingPacketKind,
+    },
+    RpcFrameObserved {
+        port: u16,
+        kind: RpcFrameKind,
+    },
+    GraphqlRequestObserved {
+        remote_port: u16,
+        kind: GraphqlRequestKind,
+        path: String,
+    },
+    HttpRequestObserved {
+        remote_port: u16,
+        method: String,
+        path: String,
     },
     RtspResponseObserved {
         remote_port: u16,

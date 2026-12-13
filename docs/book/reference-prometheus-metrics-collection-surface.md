@@ -10,10 +10,9 @@ Canonical entries: `scrape`, `remote-write`
 
 ## Debugging Focus
 
-- Scrape target reachability and response posture.
-- Exporter route/process lineage.
-- Remote-write sender and receiver selection.
-- Write batch response status and retry posture.
+- GET `/metrics` is a scrape candidate. Other services use this path too.
+- POST `/api/v1/write` is an attempted write, not an accepted batch.
+- Compare receiver logs for response status and retries.
 
 ## Typical Question
 

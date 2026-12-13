@@ -20,6 +20,9 @@ surface while keeping type numbers and aliases explicit.
 Use the ICMPv6 shelf when a path is IPv6-native and the useful diagnostic
 signal is reachability rather than application payload.
 
+The [offline evidence limits](../protocol-capability-map.md#link-and-icmp-evidence)
+distinguish a packet candidate from an outcome. This is not a live capture command.
+
 ## Book Path
 
 Read this after:

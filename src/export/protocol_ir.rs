@@ -1,12 +1,14 @@
 use super::{ExportError, JsonValue};
 use crate::flow::{FlowSnapshot, ProgramFlow, ProgramOperation};
-use crate::ledger::FactEnvelope;
+use crate::ledger::{FactEnvelope, FactId};
 use crate::protocol_profiles::{
     ProtocolSummary, ProtocolSurfaceSummary, protocol_summaries, protocol_surface_from_summaries,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
 mod dhcpv6;
+mod echo;
+mod rpc;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProtocolIr {
@@ -43,6 +45,12 @@ pub(crate) fn infer_protocol_ir(
     }
 }
 
+fn lookup(facts: &[FactEnvelope], id: FactId) -> Option<&FactEnvelope> {
+    let i = facts.partition_point(|f| f.id < id);
+    let fact = facts.get(i)?;
+    (fact.id == id && facts.get(i + 1).is_none_or(|next| next.id != id)).then_some(fact)
+}
+
 fn protocol_operations<'a>(
     program_flows: &'a [ProgramFlow],
     transports: &[FlowSnapshot],
@@ -53,6 +61,8 @@ fn protocol_operations<'a>(
         .filter_map(|flow| {
             let operation = operation_id(&flow.operation)?;
             (protocol_flow_has_required_phases(flow, operation)
+                && echo::qualified(operation, flow, facts)
+                && rpc::qualified(operation, flow, transports, facts)
                 && dhcpv6::Exchange::for_operation(operation)
                     .is_none_or(|exchange| exchange.observed(flow, transports, facts)))
             .then_some(operation)
@@ -129,19 +139,44 @@ fn flow_has_phase(flow: &ProgramFlow, phase: &str) -> bool {
 }
 
 fn required_protocol_ir_phases(operation: &str) -> Option<RequiredProtocolPhases> {
+    if let Some(phases) = crate::protocol_profiles::alternative_phases(operation) {
+        return Some(RequiredProtocolPhases::Any(phases));
+    }
     match operation {
+        "cassandra_startup" => Some(RequiredProtocolPhases::All(&["send_startup"])),
+        "cassandra_authenticate" => Some(RequiredProtocolPhases::All(&["receive_authenticate"])),
+        "cassandra_query" => Some(RequiredProtocolPhases::All(&["send_query"])),
+        "cassandra_result" => Some(RequiredProtocolPhases::All(&["receive_result"])),
         "cassandra_error" => Some(RequiredProtocolPhases::All(&["receive_error"])),
         "coap_delete" => Some(RequiredProtocolPhases::All(&["receive_deleted"])),
         "coap_post" => Some(RequiredProtocolPhases::All(&["receive_created"])),
         "dhcp_discover" => Some(RequiredProtocolPhases::All(&["receive_offer"])),
         "dhcp_nak" => Some(RequiredProtocolPhases::All(&["receive_nak"])),
         "dhcp_request" => Some(RequiredProtocolPhases::All(&["receive_ack"])),
-        "dns_error" | "dns_tcp_error" => Some(RequiredProtocolPhases::Any(&[
-            "receive_formerr",
-            "receive_servfail",
-            "receive_nxdomain",
-            "receive_refused",
-        ])),
+        "etcd_range" => Some(RequiredProtocolPhases::All(&["send_range"])),
+        "etcd_put" => Some(RequiredProtocolPhases::All(&["send_put"])),
+        "etcd_lease" => Some(RequiredProtocolPhases::All(&["send_lease"])),
+        "etcd_watch" => Some(RequiredProtocolPhases::All(&["open_watch"])),
+        "graphql_mutation" => Some(RequiredProtocolPhases::All(&["send_mutation"])),
+        "graphql_subscription" => Some(RequiredProtocolPhases::All(&["send_subscription"])),
+        "prometheus_scrape" => Some(RequiredProtocolPhases::All(&["send_scrape"])),
+        "prometheus_remote_write" => Some(RequiredProtocolPhases::All(&["send_remote_write"])),
+        "prometheus_rule_eval" => Some(RequiredProtocolPhases::All(&["read_rules"])),
+        "prometheus_alertmanager" => Some(RequiredProtocolPhases::All(&["send_alerts"])),
+        "loki_labels" => Some(RequiredProtocolPhases::All(&["send_metadata_query"])),
+        "loki_tail" => Some(RequiredProtocolPhases::All(&["request_tail"])),
+        "loki_push" => Some(RequiredProtocolPhases::All(&["send_push_request"])),
+        "jaeger_query" => Some(RequiredProtocolPhases::All(&["send_trace_query"])),
+        "jaeger_dependencies" => Some(RequiredProtocolPhases::All(&["read_dependencies"])),
+        "jaeger_sampling" => Some(RequiredProtocolPhases::All(&["read_sampling_strategy"])),
+        "jaeger_collector" => Some(RequiredProtocolPhases::All(&["send_collector_request"])),
+        "jaeger_agent_thrift" => Some(RequiredProtocolPhases::All(&["send_agent_packet"])),
+        "consul_catalog" => Some(RequiredProtocolPhases::All(&["send_catalog_query"])),
+        "consul_service" => Some(RequiredProtocolPhases::All(&["send_service_query"])),
+        "consul_health" => Some(RequiredProtocolPhases::All(&["send_health_query"])),
+        "consul_session" => Some(RequiredProtocolPhases::All(&["send_session_mutation"])),
+        "elasticsearch_health" => Some(RequiredProtocolPhases::All(&["send_health"])),
+        "elasticsearch_bulk" => Some(RequiredProtocolPhases::All(&["send_bulk"])),
         "dns_tcp_query" => Some(RequiredProtocolPhases::All(&["receive_response"])),
         "dhcpv6_release" => Some(RequiredProtocolPhases::All(&["send_release"])),
         "dhcpv6_rebind" => Some(RequiredProtocolPhases::Ordered(&[
@@ -161,12 +196,59 @@ fn required_protocol_ir_phases(operation: &str) -> Option<RequiredProtocolPhases
             "receive_advertise",
         ])),
         "ftp_denied" => Some(RequiredProtocolPhases::All(&["receive_auth_denied"])),
-        "grpc_call" => Some(RequiredProtocolPhases::All(&["receive_message"])),
+        "grpc_call" | "grpc_stream" => Some(RequiredProtocolPhases::Ordered(&[
+            "send_headers",
+            "send_message",
+            "receive_message",
+        ])),
+        "grpc_status" => Some(RequiredProtocolPhases::Ordered(&[
+            "send_headers",
+            "receive_status",
+        ])),
         "http_connect_denied" => Some(RequiredProtocolPhases::All(&["receive_connect_denied"])),
+        "arp_request" => Some(RequiredProtocolPhases::All(&["send_who_has"])),
+        "arp_reply" => Some(RequiredProtocolPhases::All(&["receive_is_at"])),
+        "ndp_solicit" => Some(RequiredProtocolPhases::All(&["send_neighbor_solicitation"])),
+        "ndp_advertise" => Some(RequiredProtocolPhases::All(&[
+            "receive_neighbor_advertisement",
+        ])),
+        "icmp_echo" | "icmpv6_echo" => Some(RequiredProtocolPhases::Ordered(&[
+            "send_echo_request",
+            "receive_echo_reply",
+        ])),
         "icmp_unreachable" => Some(RequiredProtocolPhases::All(&["receive_unreachable"])),
         "icmpv6_unreachable" => Some(RequiredProtocolPhases::All(&["receive_unreachable"])),
         "imap_auth_denied" => Some(RequiredProtocolPhases::All(&["receive_auth_denied"])),
-        "amqp_auth_denied" => Some(RequiredProtocolPhases::All(&["receive_connection_close"])),
+        "amqp_connection_start" => Some(RequiredProtocolPhases::Ordered(&[
+            "send_protocol_header",
+            "receive_start",
+            "send_start_ok",
+        ])),
+        "amqp_auth_denied" => Some(RequiredProtocolPhases::Ordered(&[
+            "send_protocol_header",
+            "receive_start",
+            "send_start_ok",
+            "receive_connection_close",
+        ])),
+        "amqp_basic_publish" => Some(RequiredProtocolPhases::Ordered(&[
+            "send_publish",
+            "receive_ack",
+        ])),
+        "amqp_basic_consume" => Some(RequiredProtocolPhases::Ordered(&[
+            "send_consume",
+            "receive_deliver",
+        ])),
+        "amqp_publish_session" => Some(RequiredProtocolPhases::Ordered(&[
+            "send_protocol_header",
+            "receive_start",
+            "send_start_ok",
+            "send_publish",
+            "receive_ack",
+        ])),
+        "kafka_api_versions" => Some(RequiredProtocolPhases::All(&["send_api_versions_request"])),
+        "kafka_metadata" => Some(RequiredProtocolPhases::All(&["send_metadata_request"])),
+        "kafka_produce" => Some(RequiredProtocolPhases::All(&["send_produce_request"])),
+        "kafka_fetch" => Some(RequiredProtocolPhases::All(&["send_fetch_request"])),
         "kerberos_as_error" => Some(RequiredProtocolPhases::All(&["receive_error"])),
         "ldap_bind_denied" => Some(RequiredProtocolPhases::All(&["receive_bind_denied"])),
         "ldap_modify_denied" => Some(RequiredProtocolPhases::All(&["receive_modify_denied"])),
@@ -186,10 +268,44 @@ fn required_protocol_ir_phases(operation: &str) -> Option<RequiredProtocolPhases
         ])),
         "nbns_query" => Some(RequiredProtocolPhases::All(&["send_query"])),
         "nbns_response" => Some(RequiredProtocolPhases::All(&["receive_response"])),
+        "bgp_open" => Some(RequiredProtocolPhases::Any(&["send_open", "receive_open"])),
+        "bgp_keepalive" => Some(RequiredProtocolPhases::Any(&[
+            "send_keepalive",
+            "receive_keepalive",
+        ])),
+        "ospf_hello" => Some(RequiredProtocolPhases::Any(&[
+            "send_hello",
+            "receive_hello",
+        ])),
+        "ospf_dbdesc" => Some(RequiredProtocolPhases::Any(&[
+            "send_dbdesc",
+            "receive_dbdesc",
+        ])),
         "rip_request" => Some(RequiredProtocolPhases::All(&["send_request"])),
         "rip_response" => Some(RequiredProtocolPhases::All(&["receive_response"])),
         "rip_unreachable" => Some(RequiredProtocolPhases::All(&["receive_metric16"])),
+        "mongodb_command" => Some(RequiredProtocolPhases::All(&["send_op_msg"])),
+        "mongodb_legacy_query" => Some(RequiredProtocolPhases::All(&["send_op_query"])),
+        "mongodb_reply" => Some(RequiredProtocolPhases::Any(&[
+            "receive_op_msg",
+            "receive_op_reply",
+        ])),
         "mongodb_query_failure" => Some(RequiredProtocolPhases::All(&["receive_query_failure"])),
+        "mssql_prelogin" => Some(RequiredProtocolPhases::All(&["send_prelogin"])),
+        "mssql_login" => Some(RequiredProtocolPhases::All(&["send_login"])),
+        "mssql_query" => Some(RequiredProtocolPhases::All(&["send_sql_batch"])),
+        "mssql_response" => Some(RequiredProtocolPhases::All(&["receive_tabular_response"])),
+        "mssql_colmetadata" => Some(RequiredProtocolPhases::All(&["receive_colmetadata"])),
+        "mssql_row" => Some(RequiredProtocolPhases::Any(&[
+            "receive_row",
+            "receive_nbcrow",
+        ])),
+        "mssql_done" => Some(RequiredProtocolPhases::Any(&[
+            "receive_done",
+            "receive_doneproc",
+            "receive_doneinproc",
+        ])),
+        "mssql_envchange" => Some(RequiredProtocolPhases::All(&["receive_envchange"])),
         "mssql_error" => Some(RequiredProtocolPhases::All(&["receive_error_token"])),
         "mysql_auth_denied" => Some(RequiredProtocolPhases::All(&["receive_auth_denied"])),
         "mysql_query_error" => Some(RequiredProtocolPhases::All(&["receive_error"])),
@@ -199,18 +315,42 @@ fn required_protocol_ir_phases(operation: &str) -> Option<RequiredProtocolPhases
             "send_sync_request",
             "receive_sync_response",
         ])),
-        "otlp_export_error" => Some(RequiredProtocolPhases::All(&[
-            "receive_error_headers",
+        "otlp_traces_export" | "otlp_traces" => {
+            Some(RequiredProtocolPhases::All(&["send_traces_export"]))
+        }
+        "otlp_metrics_export" | "otlp_metrics" => {
+            Some(RequiredProtocolPhases::All(&["send_metrics_export"]))
+        }
+        "otlp_logs_export" | "otlp_logs" => {
+            Some(RequiredProtocolPhases::All(&["send_logs_export"]))
+        }
+        "otlp_partial_success" => Some(RequiredProtocolPhases::Ordered(&[
+            "send_export",
+            "receive_partial_rejection",
+        ])),
+        "otlp_export_error" => Some(RequiredProtocolPhases::Ordered(&[
+            "send_export",
             "receive_error_status",
         ])),
-        "http3_close_observation" => Some(RequiredProtocolPhases::All(&[
+        "http3_request" => Some(RequiredProtocolPhases::Ordered(&[
+            "send_request_stream",
+            "receive_response_stream",
+        ])),
+        "http3_server_response" | "http3_server" => Some(RequiredProtocolPhases::Ordered(&[
+            "receive_request_stream",
+            "send_response_stream",
+        ])),
+        "http3_close_observation" | "http3_close" => Some(RequiredProtocolPhases::Ordered(&[
             "send_request_stream",
             "receive_close",
         ])),
-        "http3_server_close_observation" => Some(RequiredProtocolPhases::All(&[
-            "send_response_stream",
-            "send_close",
-        ])),
+        "http3_server_close_observation" | "http3_server_close" => {
+            Some(RequiredProtocolPhases::Ordered(&[
+                "receive_request_stream",
+                "send_response_stream",
+                "send_close",
+            ]))
+        }
         "quic_close_observation" => Some(RequiredProtocolPhases::All(&["receive_close"])),
         "quic_retry_validation" => Some(RequiredProtocolPhases::All(&["receive_retry"])),
         "radius_denied" => Some(RequiredProtocolPhases::All(&["receive_access_reject"])),
@@ -263,6 +403,16 @@ fn required_protocol_ir_phases(operation: &str) -> Option<RequiredProtocolPhases
         "websocket_upgrade" => Some(RequiredProtocolPhases::All(&[
             "receive_switching_protocols",
         ])),
+        "zookeeper_connect" => Some(RequiredProtocolPhases::Ordered(&[
+            "send_connect",
+            "receive_connect",
+        ])),
+        "zookeeper_read" => Some(RequiredProtocolPhases::All(&["send_read"])),
+        "zookeeper_write" => Some(RequiredProtocolPhases::All(&["send_write"])),
+        "zookeeper_watch" => Some(RequiredProtocolPhases::Any(&[
+            "register_watch",
+            "watch_event",
+        ])),
         "zookeeper_auth_denied" => Some(RequiredProtocolPhases::All(&["receive_denial"])),
         _ => None,
     }
@@ -310,6 +460,7 @@ fn operation_aliases(protocol: &str, entry: &str) -> &'static [&'static str] {
         ("quic", "close") => &["quic_close_observation"][..],
         ("quic", "local-close") => &["quic_local_close_observation"][..],
         ("http3", "close") => &["http3_close_observation"][..],
+        ("http3", "server") => &["http3_server_response"][..],
         ("http3", "server-close") => &["http3_server_close_observation"][..],
         ("otlp", "traces") => &["otlp_traces_export"][..],
         ("otlp", "metrics") => &["otlp_metrics_export"][..],
