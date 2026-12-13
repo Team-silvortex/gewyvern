@@ -475,23 +475,31 @@ fn validate_completion(
     let phases = match &policy {
         gewylang_contract::Completion::Transaction(_) => return,
         gewylang_contract::Completion::Sequence { phases, .. } => phases.as_slice(),
-        gewylang_contract::Completion::Branch(plan) => {
-            if timeout_ms.is_some() {
-                report.push(
-                    IrInvariantCode::OperationShapeMismatch,
-                    format!("{path}.timeout_ms"),
-                    "timing cannot be combined with branch",
-                );
-            }
-            plan.phases()
-        }
+        gewylang_contract::Completion::Branch(plan) => plan.phases(),
     };
     if let Some(rules) = rules {
         let emitting = rules
             .iter()
             .filter(|r| r.signal.is_some())
-            .map(|r| (r.module.as_deref(), r.phase.as_deref(), ()));
-        if let Err(message) = crate::validate_sequence(phases, emitting, |_, ()| Ok(())) {
+            .map(|r| (r.module.as_deref(), r.phase.as_deref(), r));
+        if let Err(message) = crate::validate_sequence(phases, emitting, |i, rule| {
+            if let gewylang_contract::Completion::Branch(plan) = &policy
+                && rule.dedupe
+            {
+                if plan.repeat_for(&phases[i]).is_some_and(|b| b.max > 1) {
+                    return Err("repeat requires non-deduplicating observations");
+                }
+                if !plan.partition().is_empty() {
+                    return Err("partition requires non-deduplicating observations");
+                }
+                if plan.bindings().any(|(_, phase, _)| phase == phases[i])
+                    || plan.comparisons().any(|(phase, ..)| phase == phases[i])
+                {
+                    return Err("bind and compare require non-deduplicating observations");
+                }
+            }
+            Ok(())
+        }) {
             report.push(
                 IrInvariantCode::PhaseShapeMismatch,
                 format!("{path}.completion"),

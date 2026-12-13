@@ -383,7 +383,7 @@ pub(super) fn summary_line_with_analysis(
         .unwrap_or("none");
     let ingest_mode_note = ingest_mode_note_for_export(export);
     let diagnosis_spine = diagnosis_spine_text(analysis);
-    format!(
+    let mut line = format!(
         "{name}: diagnosis_spine={} {}={} ingest_mode={} ingest_mode_note={} {}={} pid_attribution_status={} operator_guidance_status={} operator_guidance_action={} operator_guidance_reason={} ambiguous={} competing_hypotheses={} augmentations={} external_enrichment_hint={} external_diagnostic_opinion_hint={} external_collaboration_state={} external_operator_guidance_support={} {}={} {}={} {}={} {}={} {}={} {}={} {}={} {}={} {}={} {}={} {}={} protocol_flows={} process_network_profiles={}",
         diagnosis_spine,
         locale.label("template"),
@@ -427,7 +427,45 @@ pub(super) fn summary_line_with_analysis(
         suspect_modules,
         protocol_flows,
         process_profiles,
-    )
+    );
+    if let Some(timing) = &export.program_timing {
+        append_timing(&mut line, timing);
+    }
+    line
+}
+
+fn append_timing(line: &mut String, timing: &gewylang_ir::TimingReport) {
+    use std::fmt::Write;
+    use std::time::Duration;
+
+    let _ = write!(
+        line,
+        " program_timing=[completed={} late={} pending={} timed_out={} timeout_ms={}",
+        timing.completed, timing.late, timing.pending, timing.timed_out, timing.timeout_ms
+    );
+    for (name, count) in [
+        ("coalesced", timing.coalesced),
+        ("ambiguous", timing.ambiguous),
+        ("invalid_clock", timing.invalid_clock),
+    ] {
+        if count != 0 {
+            let _ = write!(line, " {name}={count}");
+        }
+    }
+    if timing.truncated {
+        line.push_str(" truncated=true");
+    } else if let Some(total) = &timing.total {
+        let _ = write!(
+            line,
+            " p50={:?} p95={:?} p99={:?}",
+            Duration::from_nanos(total.p50_ns),
+            Duration::from_nanos(total.p95_ns),
+            Duration::from_nanos(total.p99_ns),
+        );
+    } else if timing.branches.is_some() {
+        line.push_str(" percentiles=per_terminal");
+    }
+    line.push(']');
 }
 
 pub(super) fn diagnosis_spine_text(analysis: &AnalysisSnapshot) -> String {

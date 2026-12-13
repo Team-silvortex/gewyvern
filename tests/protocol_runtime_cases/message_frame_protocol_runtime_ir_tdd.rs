@@ -293,6 +293,15 @@ fn sip_branch_skips_missing_context_and_commits_only_the_first_response() {
     let flow = &export.program_flows[0];
     let outcome = flow.outcome.as_ref().unwrap();
     assert_eq!(outcome.terminal, "server_error");
+    let timer = export.program_timing.as_ref().unwrap();
+    let terminals = &timer.branches.as_ref().unwrap().terminals;
+    let server = &terminals["server_error"];
+    assert_eq!(
+        (server.observed, server.untimed, server.completed),
+        (1, 1, 0)
+    );
+    assert!(server.total.is_none() && server.transitions.is_empty());
+    assert_eq!(terminals["client_error"].observed, 0);
     assert_eq!(outcome.stages, [0]);
     assert_eq!(flow.stages.len(), 2);
     assert!(
@@ -317,10 +326,82 @@ fn sip_branch_skips_missing_context_and_commits_only_the_first_response() {
         serde_json::json!([2]),
         serde_json::json!([0, 0]),
         serde_json::json!([1, 0]),
+        // Valid indices, but a two-phase outcome cannot count as untimed.
+        serde_json::json!([0, 1]),
     ] {
         value["program_flows"][0]["outcome"]["stages"] = bad;
         assert!(ExportBundle::from_json(&value.to_string()).is_err());
     }
+}
+
+#[test]
+fn sip_branch_timing_separates_flows_recalculates_deadlines_and_validates_replay() {
+    use gewyvern::export::ExportBundle;
+    use std::time::{Duration, UNIX_EPOCH};
+    let mut session = Entry::new("sip", "denied", 5060).start();
+    let at = |ms| UNIX_EPOCH + Duration::from_millis(ms);
+    let reply = |id, cookie, code, time| {
+        let mut f = datagram(
+            id,
+            cookie,
+            Ingress,
+            (53000, 5060),
+            &sip("INVITE", Some(code)),
+        );
+        f.ts = at(time);
+        f
+    };
+    for (id, cookie) in [(1, 42), (2, 43), (3, 44)] {
+        let mut f = crate::support::route_fact(id, cookie, 7);
+        f.ts = at(100);
+        session.ingest(f);
+    }
+    session.ingest(reply(4, 42, 403, 150));
+    session.ingest(reply(5, 43, 503, 1100));
+    session.freeze(at(1100));
+    let exact = session.export_bundle().program_timing.unwrap();
+    assert_eq!((exact.pending, exact.timed_out, exact.late), (1, 0, 0));
+    session.freeze(at(1101));
+    let waiting = session.export_bundle().program_timing.unwrap();
+    let branches = waiting.branches.as_ref().unwrap();
+    assert_eq!(waiting.timed_out, 1);
+    let wait = &branches.waits["resolve_peer"];
+    assert_eq!(wait.timed_out, 1);
+    assert_eq!(
+        wait.candidates,
+        ["client_error", "global_failure", "server_error"]
+    );
+    assert!(branches.terminals.values().all(|t| t.timed_out == 0));
+    session.ingest(reply(6, 44, 603, 1200));
+    let export = session.into_export_bundle();
+    let timer = export.program_timing.as_ref().unwrap();
+    assert_eq!((timer.completed, timer.timed_out, timer.late), (3, 0, 1));
+    assert!(timer.total.is_none() && timer.transitions.is_empty());
+    let branches = timer.branches.as_ref().unwrap();
+    assert!(branches.waits.is_empty());
+    for (name, ns) in [
+        ("client_error", 50_000_000),
+        ("server_error", 1_000_000_000),
+        ("global_failure", 1_100_000_000),
+    ] {
+        let terminal = &branches.terminals[name];
+        assert_eq!(terminal.observed, 1);
+        assert_eq!(terminal.total.as_ref().unwrap().p95_ns, ns);
+        assert_eq!(terminal.transitions[0].elapsed, terminal.total);
+        assert_eq!(terminal.late, usize::from(name == "global_failure"));
+    }
+    let json = export.to_json();
+    let restored = ExportBundle::from_json(&json).unwrap().replay().unwrap();
+    assert_eq!(restored.program_timing, export.program_timing);
+    let mut bad: serde_json::Value = serde_json::from_str(&json).unwrap();
+    bad["program_timing"]["branches"]["terminals"]["server_error"]["total"]["samples"] = 2.into();
+    assert!(ExportBundle::from_json(&bad.to_string()).is_err());
+    let mut bad: serde_json::Value = serde_json::from_str(&json).unwrap();
+    bad["program_timing"]["timeout_ms"] = 2000.into();
+    assert!(ExportBundle::from_json(&bad.to_string()).is_err());
+    let mut bad: serde_json::Value = serde_json::from_str(&json).unwrap();
+    bad["program_flows"][0]["outcome"]["terminal"] = "unknown".into();
+    assert!(ExportBundle::from_json(&bad.to_string()).is_err());
 }
 
 #[test]
@@ -342,6 +423,11 @@ fn branch_rejects_tied_conditions_and_does_not_replace_protocol_proof() {
     assert_eq!(conflict.program_flows[0].stages.len(), 2);
     assert!(conflict.program_flows[0].outcome.is_none());
     assert!(conflict.protocol_ir.is_empty());
+    let timing = conflict.program_timing.unwrap();
+    assert_eq!(
+        (timing.ambiguous, timing.timed_out, timing.completed),
+        (1, 0, 0)
+    );
     let context = run(
         &source.replace(
             "when :client_error, :resolve_peer, :receive_4xx",

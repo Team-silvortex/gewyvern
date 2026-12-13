@@ -1,5 +1,8 @@
 mod completion;
+mod fields;
+mod transaction;
 pub(crate) use completion::{CompletionPlan, UdpPlan};
+pub(crate) use fields::FieldProjection;
 
 use crate::flow::{FlowSnapshot, ProgramFlow, ProgramFlowId, ProgramOperation, ProgramStage};
 use crate::ir::{
@@ -91,6 +94,7 @@ fn build_program_flow(
         transport_flows: vec![flow.id],
         stages,
         outcome: None,
+        partitions: None,
         narrative,
     }
 }

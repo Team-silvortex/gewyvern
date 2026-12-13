@@ -311,3 +311,74 @@ fn hy2_relay_and_close_require_prior_auth_and_same_stream_or_session() {
         check(&end, &facts, &phases, None);
     }
 }
+
+#[test]
+fn websocket_bounded_rounds_follow_the_same_socket_and_replay_actual_edges() {
+    use gewyvern::dsl::compile_str;
+    use gewyvern::export::ExportBundle;
+    use gewyvern::runtime::{RuntimeSession, SessionConfig};
+    let source = include_str!("../../docs/examples/websocket-rounds.gewy");
+    let run = |frames: &str| {
+        let mut session = RuntimeSession::start(
+            SessionConfig::for_binding(compile_str(source).unwrap()).unwrap(),
+        )
+        .unwrap();
+        for (i, name) in frames.bytes().enumerate() {
+            let id = (i + 1) as u64;
+            let frame = match name {
+                b's' => web(id, Egress, &[0x81, 128, 1, 2, 3, 4]),
+                b'r' => web(id, Ingress, &[0x81, 0]),
+                b'x' => edit(web(id, Ingress, &[0x81, 0]), |p| p.local_port = Some(60000)),
+                b'i' => web(id, Ingress, &[0x82, 0]),
+                b'o' => web(id, Egress, &[0x82, 128, 1, 2, 3, 4]),
+                _ => unreachable!(),
+            };
+            session.ingest(frame);
+        }
+        session.into_export_bundle()
+    };
+    for (frames, name, count) in [
+        ("srsrio", "inbound_binary", 2),
+        ("srsrsro", "outbound_binary", 3),
+    ] {
+        let export = run(frames);
+        assert_eq!(export.protocol_ir.len(), 1);
+        let outcome = export.program_flows[0].outcome.as_ref().unwrap();
+        assert_eq!(outcome.terminal, name);
+        assert_eq!(outcome.stages, (0..=count * 2).collect::<Vec<_>>());
+        assert_eq!(outcome.repeats[0].iterations, count);
+        let timing = export.program_timing.as_ref().unwrap();
+        assert!(timing.valid());
+        let terminal = &timing.branches.as_ref().unwrap().terminals[name];
+        assert_eq!(terminal.completed, 1);
+        let rounds = terminal
+            .transitions
+            .iter()
+            .find(|e| e.from == "send_text_frame" && e.to == "receive_text_frame")
+            .unwrap();
+        assert_eq!(rounds.elapsed.as_ref().unwrap().samples, count);
+        let json = export.to_json();
+        let replay = ExportBundle::from_json(&json).unwrap().replay().unwrap();
+        assert_eq!(replay.program_flows, export.program_flows);
+        assert_eq!(replay.program_timing, export.program_timing);
+        let mut bad: serde_json::Value = serde_json::from_str(&json).unwrap();
+        bad["program_timing"]["branches"]["terminals"][name]["transitions"][0]["from"] =
+            "not_observed".into();
+        assert!(ExportBundle::from_json(&bad.to_string()).is_err());
+        let mut bad: serde_json::Value = serde_json::from_str(&json).unwrap();
+        bad["program_flows"][0]["outcome"]["repeats"][0]["iterations"] = (5 - count).into();
+        assert!(ExportBundle::from_json(&bad.to_string()).is_err());
+        bad["program_flows"][0]["outcome"]["repeats"] = serde_json::json!([]);
+        assert!(ExportBundle::from_json(&bad.to_string()).is_err());
+    }
+    // An unrelated endpoint cannot supply or interrupt this round.
+    assert_eq!(run("srsxri").protocol_ir.len(), 1);
+    for frames in ["sri", "sxsxi", "srsrsi", "srsrsrsri", "ssrsri"] {
+        let export = run(frames);
+        assert!(export.protocol_ir.is_empty(), "{frames}");
+        assert!(export.program_flows.iter().all(|f| f.outcome.is_none()));
+        let timing = export.program_timing.unwrap();
+        assert_eq!(timing.timed_out, 0);
+        assert!(timing.branches.unwrap().repeat_rejected > 0);
+    }
+}

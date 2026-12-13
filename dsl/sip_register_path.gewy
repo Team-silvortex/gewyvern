@@ -10,6 +10,7 @@ fn sip_register_rules() =
   |> fragment :sock_lineage_fragment
   |> operation :sip_register
   |> transaction :coalesce
+  |> key :local_port, :sip_branch, :sip_call_id, :sip_cseq
   |> timing timeout_ms: 1000
   |> reason_model :sip_register_path_reason
   |> observe pred: :process_bound, stage: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind

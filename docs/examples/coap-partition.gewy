@@ -1,0 +1,13 @@
+# Independent observations by socket and Message ID; not a replacement for the full CoAP key.
+template :coap_partition
+|> window(duration_ms: 5000, lateness_ms: 200)
+|> fragment :udp_packet_meta_fragment
+|> operation :coap_get
+|> branch :socket
+|> partition :coap_message_id
+|> when :answered, :send_request, :receive_response
+|> timing timeout_ms: 1000
+|> reason_model :coap_get_path_reason
+|> observe pred: "udp_message_observed:local_to_remote:coap_get", stage: :datagram_observed, event: :udp_datagram_seen, narr: :udp_datagram_sent, dedupe: false, mod: :coap_get_path, phase: :send_request
+|> observe pred: "udp_message_observed:remote_to_local:coap_get", stage: :datagram_observed, event: :udp_datagram_seen, narr: :udp_datagram_received, dedupe: false, mod: :coap_get_path, phase: :receive_response
+|> param :udp_packet_meta_fragment.sample_payload_offsets, "0..128"

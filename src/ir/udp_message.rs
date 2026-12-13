@@ -43,10 +43,20 @@ pub enum UdpMessageKind {
     RadiusChallenge,
     SyslogUdp,
 }
-enum Key<'a> {
-    Bytes(&'a [u8]),
-    Sip(sip::Transaction<'a>),
+
+pub(crate) enum UdpObservation<'a> {
+    Coap {
+        message_id: u16,
+        token: &'a [u8],
+    },
+    Sip {
+        branch: &'a str,
+        call_id: &'a str,
+        number: u32,
+    },
+    Ssdp(&'a [u8]),
     Identity(identity::Observation),
+    Plain,
 }
 
 impl UdpMessageKind {
@@ -158,24 +168,25 @@ impl UdpMessageKind {
 
     pub(super) fn matches(self, dir: PacketDir, p: &PacketMetaFact) -> bool {
         match self.inspect(dir, p, &mut [0; MAX_SAMPLE]) {
-            Some(Key::Identity(header)) => header.selected,
+            Some(UdpObservation::Identity(header)) => header.selected,
             other => other.is_some(),
         }
     }
 
-    pub(crate) fn identity_observation(self, p: &PacketMetaFact) -> Option<identity::Observation> {
-        let Key::Identity(header) = self.inspect(p.dir, p, &mut [0; MAX_SAMPLE])? else {
-            return None;
-        };
-        Some(header)
+    pub(crate) fn is_coap(self) -> bool {
+        matches!(
+            self,
+            Self::CoapGet | Self::CoapPost | Self::CoapPut | Self::CoapDelete
+        )
     }
 
-    pub(crate) fn exchange_key(self, dir: PacketDir, p: &PacketMetaFact) -> Option<Vec<u8>> {
-        match self.inspect(dir, p, &mut [0; MAX_SAMPLE])? {
-            Key::Bytes(bytes) => Some(bytes.to_vec()),
-            Key::Sip(tx) => Some(tx.key()),
-            Key::Identity(_) => None,
-        }
+    pub(crate) fn coap_message_id(self, packet: &PacketMetaFact) -> Option<u16> {
+        let UdpObservation::Coap { message_id, .. } =
+            self.inspect(packet.dir, packet, &mut [0; MAX_SAMPLE])?
+        else {
+            return None;
+        };
+        Some(message_id)
     }
 
     pub(super) fn sample<'a>(
@@ -215,7 +226,12 @@ impl UdpMessageKind {
 
     // Return only the part needed for correlation. No URI, filename, error
     // text or transfer payload participates in the key.
-    fn inspect<'a>(self, dir: PacketDir, p: &PacketMetaFact, buf: &'a mut [u8]) -> Option<Key<'a>> {
+    pub(crate) fn inspect<'a>(
+        self,
+        dir: PacketDir,
+        p: &PacketMetaFact,
+        buf: &'a mut [u8; MAX_SAMPLE],
+    ) -> Option<UdpObservation<'a>> {
         let (bytes, len) = self.sample(dir, p, buf)?;
         match self {
             Self::KerberosAs
@@ -224,7 +240,7 @@ impl UdpMessageKind {
             | Self::RadiusAccess
             | Self::RadiusDenied
             | Self::RadiusChallenge => {
-                return identity::parse(self, dir, bytes, len).map(Key::Identity);
+                identity::parse(self, dir, bytes, len).map(UdpObservation::Identity)
             }
             Self::SipRegister
             | Self::SipInvite
@@ -232,24 +248,20 @@ impl UdpMessageKind {
             | Self::SipResponse
             | Self::Sip4xx
             | Self::Sip5xx
-            | Self::Sip6xx => {
-                return sip::parse(self, dir, bytes, len).map(Key::Sip);
-            }
-            Self::SyslogUdp => {
-                (dir == PacketDir::Egress && super::syslog::message(bytes, len)).then_some(&[][..])
-            }
-            Self::CoapGet => coap::key(dir, bytes, len, 1, 0x45),
-            Self::CoapPost => coap::key(dir, bytes, len, 2, 0x41),
-            Self::CoapPut => coap::key(dir, bytes, len, 3, 0x44),
-            Self::CoapDelete => coap::key(dir, bytes, len, 4, 0x42),
+            | Self::Sip6xx => sip::parse(self, dir, bytes, len),
+            Self::SyslogUdp => (dir == PacketDir::Egress && super::syslog::message(bytes, len))
+                .then_some(UdpObservation::Plain),
+            Self::CoapGet => coap::parse(dir, bytes, len, 1, 0x45),
+            Self::CoapPost => coap::parse(dir, bytes, len, 2, 0x41),
+            Self::CoapPut => coap::parse(dir, bytes, len, 3, 0x44),
+            Self::CoapDelete => coap::parse(dir, bytes, len, 4, 0x42),
             Self::SsdpDiscovery | Self::SsdpNotify if bytes.len() == len => {
-                ssdp::target(self, dir, p.l3_proto == 0x86dd, bytes)
+                ssdp::target(self, dir, p.l3_proto == 0x86dd, bytes).map(UdpObservation::Ssdp)
             }
             Self::SsdpDiscovery | Self::SsdpNotify => None,
             Self::TftpRead | Self::TftpWrite | Self::TftpError => {
-                tftp::matches(self, dir, bytes, len).then_some(&[][..])
+                tftp::matches(self, dir, bytes, len).then_some(UdpObservation::Plain)
             }
         }
-        .map(Key::Bytes)
     }
 }

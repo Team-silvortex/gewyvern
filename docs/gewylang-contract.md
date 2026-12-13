@@ -36,6 +36,51 @@ projections and preserves host diagnostic failures. Gewyvern remains the
 concrete adapter that maps runtime bindings and registry diagnostics into those
 values.
 
+## Portable Event Runtime
+
+`gewylang-contract` uses `core` and `alloc`. For an embedded host, depend on
+`gewylang-ir` with `default-features = false` as well. Its only dependency in
+this configuration is `gewylang-contract`. It retains observation roles,
+ordered sequences, transactions, branch machines, field guards, partitioned
+cursors, windows and timing. The default `std` feature adds the system-time
+adapter, compiler projections, diagnostics, wire codecs and fingerprints.
+Keep the compiler and tooling out of the embedded build graph: Cargo can
+unify features requested by another consumer of the same package.
+
+The host supplies observations, scalar field lookups, timestamps and the
+window horizon. No matcher reads a clock. `new` keeps the default timestamp
+type (`SystemTime` with `std`, `core::time::Duration` without it). For the
+same source in both configurations, use `with_event_time` explicitly:
+
+```rust
+use core::time::Duration;
+use gewylang_ir::TimingCollector;
+
+let mut timer = TimingCollector::with_event_time(
+    10, Some(Duration::from_millis(20)), &["start", "end"]
+).unwrap();
+timer.complete(&[Duration::from_millis(2), Duration::from_millis(12)]);
+assert_eq!(timer.finish().late, 0);
+```
+
+An embedded host can implement [`EventTime`](../crates/gewylang-ir/src/clock.rs)
+for its own counter. Use one ordered time domain throughout a window;
+normalize counter wrap and reset outside the matcher. See the
+[host parity tests](../crates/gewylang-ir/tests/host_time.rs) for sequence,
+transaction and partition timing. The host must supply an allocator: bounded
+counts do not mean allocation-free execution. This build does not implement
+a kernel loader, scheduler, hot swap or state migration.
+
+Check the standalone feature graph separately from a workspace build:
+
+```sh
+cargo test --locked -p gewylang-ir --no-default-features
+cargo build --locked -p gewylang-ir --no-default-features --lib --target aarch64-unknown-none
+```
+
+The second command requires the corresponding Rust target. It builds a
+bare-metal library, not a bootable image or a test of a particular kernel.
+
 ## Contract Identity
 
 Every public compiler-stage payload carries this shape:
@@ -384,8 +429,40 @@ Both projections must agree. A reason model cannot carry this field.
 Analysis IR also checks named phase references for sequences and branches. The semantic
 host validates message roles and protocol-specific compatibility.
 
-Branch labels start with `branch:flow` or `branch:socket`, followed by sorted
-`?phase` segments and then sorted `terminal=phase,phase,...` segments, all
+Transaction labels optionally append `:drain_known` to either retry policy,
+for example `transaction:ambiguous:drain_known`. The source keyword
+`overflow: :stop` and omission produce the same original two-part label;
+an explicit `:stop` suffix is not canonical wire input. Changing only
+overflow behavior changes both execution fingerprints.
+
+An explicit transaction key appends `:+field,field,...` after the optional
+overflow suffix. For example, `transaction:coalesce:drain_known:+id,port`
+has two fields. The compiler sorts names in ASCII order; readers reject
+empty, repeated, unsorted or more than four names. Omitting the step keeps
+the old label. An explicit field set changes execution identity, even if
+it matches today's host defaults. Reordering the same fields does not.
+
+Bind `TransactionKeyPlan` once against the host's required and optional
+selectors. Use `project` for each valid observation, within the host's
+transport scope. A selector supplies an unsigned integer or up to 512
+opaque bytes. A missing or oversized component cannot produce a key.
+Component boundaries and types are significant; raw values have no IR
+or report encoding. Use the same plan for both directions.
+
+Pass the resolved `TransactionPolicy` to `Transactions::new`. A new key
+beyond the 64-key capacity returns `Progress::LimitExceeded`. Stop this flow
+unless `is_draining()` is true. When draining, admission stays closed even
+after a reply frees a slot. Known keys retain their original retry policy.
+For timed transactions, mark a stopped scan truncated without finalizing
+unresolved keys; `finish_timing` handles truncation for drained scans.
+Never infer admission policy from the name of a protocol.
+
+Branch labels start with `branch:flow` or `branch:socket`. Socket branches
+may append `:+field,field,...` (1..4 unique names in ASCII order). Next come sorted
+`?phase` segments, then `~min-max=phase,phase,...` blocks sorted by first
+phase, then `@variable=phase,field` sorted by variable and
+`!phase=field,op,variable` sorted by (phase, field, variable), then
+sorted `terminal=phase,phase,...` segments, all
 colon-separated. Example: `branch:flow:?wait:no=ask,wait,reject:ok=ask,wait,accept`.
 Sorting uses ASCII name order, never path order. The reader reconstructs the
 same bounded prefix tree as the compiler and rejects noncanonical encodings.
@@ -393,6 +470,34 @@ Changing declaration order alone does not change a fingerprint.
 `BranchMachine` receives the stages emitted by **one fact per call** and
 returns at most one terminal and the zero-based stage indices that prove it.
 The caller supplies key and ordering; the language never parses packet bytes.
+
+`BranchMatcher::observe_with_fields` accepts a host lookup from
+(phase, field) to `Option<u64>`. The host checks field availability and
+type compatibility at binding time; the portable IR validates names, scope,
+limits and operators. Plain `observe` supplies no fields. A missing projection
+cannot satisfy a guard. Only the selected transition writes cursor registers.
+Changing the operator changes the execution fingerprint; runtime register
+values are not part of the label or outcome.
+
+For a partitioned plan, the host must project the same key fields on all
+stages emitted by a single fact. Collect each returned outcome in order and
+pass the entire slice to `finish_timings`. The key augments the caller's
+socket identity rather than replacing it. `branch:socket:+id,stream:ok=ask,reply`
+and `branch:socket:+id:ok=ask,reply` have different execution fingerprints.
+
+**Capture boundary.** Branch cursors and timing run in user space over the
+retained facts. The Linux UDP producer selects hooks, maps and sampling
+independently of these steps. Changing only the partition declaration
+does not request additional packet bytes or change the attach plan. This
+is not a live-reload API. A future reload must distinguish capture settings
+from analysis identity, rebuild or isolate state across changed analysis
+generations, and check capture compatibility before reusing a producer.
+
+For example, `branch:socket:~1-3=ask,page:done=ask,page,end` compiles into
+seven consuming states plus a root. Rounds are unrolled into distinct states;
+only complete rounds within bounds can reach `end`. The canonical IR stores
+the bounds, not the transition table. Changing a bound changes the execution
+fingerprint. Analysis IR rejects deduplication on phases used more than once.
 
 This is an additive field for programs using the new steps. Programs without
 a declaration omit it and keep their original fingerprint encoding. When
@@ -403,7 +508,7 @@ the constraint or trusting an old fingerprint.
 
 ## Timing Projection
 
-`program_model.timeout_ms` is optional, paired with a sequence or transaction
+`program_model.timeout_ms` is optional, paired with a sequence, branch or transaction
 and identical in Binding and Analysis IR. The binding window bounds it.
 Changing it is an execution difference. The fingerprint encoding adds
 a reserved u128::MAX - 1 marker and the millisecond value after completion
@@ -411,9 +516,16 @@ and before the rule count, only when present. Untimed fingerprints and
 payloads are unchanged. Older strict readers must be updated for timed models.
 
 The language IR exposes `WindowProfile::at`, `EventWindow::outside` and
-`TimingCollector`. They operate on caller-supplied event timestamps. The
-host supplies packet facts, transaction keys and the freeze horizon, not
+`TimingCollector` and `BranchTimingCollector`. They operate on caller-supplied event timestamps. The
+host supplies packet facts, transaction field projections and the freeze horizon, not
 the timeout classification or percentile calculation.
+
+A timed branch uses the same completion label and matching cursor as its
+untimed counterpart. Supply the selected outcome and a stage-index lookup
+to `BranchMatcher::finish_timing` once per flow, then finish the window's
+collector. The collector groups durations by terminal, and pending starts
+by the last phase where their paths are known. It does not run a second
+matcher. See [branch statistics](export-format.md#branch-statistics).
 
 ## Versioning Rules
 

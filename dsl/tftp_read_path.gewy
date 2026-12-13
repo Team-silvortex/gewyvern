@@ -10,6 +10,7 @@ fn tftp_read_rules() =
   |> fragment :sock_lineage_fragment
   |> operation :tftp_read
   |> transaction :ambiguous
+  |> key :local_port
   |> timing timeout_ms: 1000
   |> reason_model :tftp_read_path_reason
   |> observe pred: :process_bound, stage: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind

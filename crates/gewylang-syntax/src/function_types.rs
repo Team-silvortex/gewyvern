@@ -163,6 +163,39 @@ fn infer_call_placeholder_kinds(
                 note_placeholders(function_signature, output, arg, PipelineValueKind::Atom)?;
             }
         }
+        "partition" | "key" => {
+            for arg in &call.args {
+                note_placeholders(function_signature, output, arg, PipelineValueKind::Atom)?;
+            }
+        }
+        "bind" | "compare" => {
+            for (index, arg) in call.args.iter().enumerate() {
+                let kind = if index == 0 {
+                    PipelineValueKind::Phase
+                } else {
+                    PipelineValueKind::Atom
+                };
+                note_placeholders(function_signature, output, arg, kind)?;
+            }
+        }
+        "repeat" => {
+            for arg in &call.args {
+                match split_keyword_arg(arg) {
+                    Some(("min" | "max", value)) => note_placeholders(
+                        function_signature,
+                        output,
+                        value,
+                        PipelineValueKind::U64,
+                    )?,
+                    _ => note_placeholders(
+                        function_signature,
+                        output,
+                        arg,
+                        PipelineValueKind::Phase,
+                    )?,
+                }
+            }
+        }
         "timing" => {
             for arg in &call.args {
                 if let Some(("timeout_ms", value)) = split_keyword_arg(arg) {
@@ -170,7 +203,16 @@ fn infer_call_placeholder_kinds(
                 }
             }
         }
-        "transaction" | "sequence" | "branch" | "when" | "optional" => {
+        "transaction" => {
+            for arg in &call.args {
+                let value = match split_keyword_arg(arg) {
+                    Some(("overflow", value)) => value,
+                    _ => arg,
+                };
+                note_placeholders(function_signature, output, value, PipelineValueKind::Atom)?;
+            }
+        }
+        "sequence" | "branch" | "when" | "optional" => {
             for (index, arg) in call.args.iter().enumerate() {
                 let kind = if index == 0 && call.name != "optional" {
                     PipelineValueKind::Atom

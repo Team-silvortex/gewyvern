@@ -11,6 +11,7 @@ fn sip_denied_rules() =
   |> fragment :sock_lineage_fragment
   |> operation :sip_denied
   |> branch :flow
+  |> timing timeout_ms: 1000
   |> optional :resolve_peer
   |> when :client_error, :resolve_peer, :receive_4xx
   |> when :server_error, :resolve_peer, :receive_5xx

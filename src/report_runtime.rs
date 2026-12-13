@@ -252,6 +252,11 @@ pub(super) fn summary_json_with_analysis(
     json.push_str(&export.template_id);
     json.push_str("\",");
     append_analysis_context_json(&mut json, export, analysis);
+    if let Some(timing) = &export.program_timing
+        && let Ok(value) = serde_json::to_string(timing)
+    {
+        let _ = write!(json, ",\"program_timing\":{value}");
+    }
     // Unclassified-only windows must also report their sample coverage.
     if export.template_id == "syslog_udp_message_path" {
         let counts = gewyvern::ir::SyslogUdpCounts::from_facts(&export.facts);

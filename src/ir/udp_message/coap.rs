@@ -2,13 +2,13 @@ use crate::ledger::PacketDir;
 
 // RFC 7252: CON with a piggybacked ACK, not a separate response.
 // Both Message ID and the exact token (including its length) must match.
-pub(super) fn key(
+pub(super) fn parse(
     dir: PacketDir,
     bytes: &[u8],
     len: usize,
     request: u8,
     response: u8,
-) -> Option<&[u8]> {
+) -> Option<super::UdpObservation<'_>> {
     let [first, code, ..] = bytes else {
         return None;
     };
@@ -21,7 +21,13 @@ pub(super) fn key(
         return None;
     }
     let end = 4 + tkl;
-    let key = bytes.get(2..end)?;
+    let [hi, lo, token @ ..] = bytes.get(2..end)? else {
+        return None;
+    };
+    let key = super::UdpObservation::Coap {
+        message_id: u16::from_be_bytes([*hi, *lo]),
+        token,
+    };
     let mut options = &bytes[end..];
     let mut number = 0u16;
     while let Some((&start, rest)) = options.split_first() {

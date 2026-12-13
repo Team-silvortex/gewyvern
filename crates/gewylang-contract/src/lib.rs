@@ -1,11 +1,23 @@
 #![forbid(unsafe_code)]
+#![no_std]
 
 //! Stable, product-independent GewyLang language and compiler-stage contract.
 
+extern crate alloc;
+
 mod branch;
-pub use branch::{BranchBuilder, BranchPlan};
+pub use branch::{BranchBuilder, BranchPlan, CompareOp, PhaseRepeat};
 mod completion;
-pub use completion::{Completion, RetryPolicy, SequenceScope};
+pub use completion::{
+    Completion, OverflowPolicy, RetryPolicy, SequenceScope, TransactionPlan, TransactionPolicy,
+};
+
+fn valid_component_name(name: &str) -> bool {
+    (1..=128).contains(&name.len())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
+}
 
 /// Stable language identifier carried by every public GewyLang stage stamp.
 pub const GEWYLANG_LANGUAGE_ID: &str = "gewylang";

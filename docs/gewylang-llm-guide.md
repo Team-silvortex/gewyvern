@@ -119,11 +119,16 @@ These are the complete current step names:
 | `reason_model` | Name the declarative reason model. |
 | `operation` | Name the program operation. |
 | `sequence` | Require an ordered subsequence on a flow or one socket. |
-| `branch` | Choose one named path within a flow or socket. |
+| `branch` | Choose the first completed path by default. |
+| `key` | Compose a transaction key from 1..4 approved fields. |
+| `partition` | Track overlapping paths by socket plus 1..4 fields. |
 | `when` | Name the terminal first, then list its ordered observation phases. |
+| `bind` | Remember one host-projected unsigned field on a required branch phase. |
+| `compare` | Compare a later phase's field with a bound value before advancing. |
+| `repeat` | Match bounded whole rounds of an ordered phase block. |
 | `optional` | Allow one non-terminal phase to be absent wherever it appears. |
-| `timing` | Measure a sequence or supported transaction and compare elapsed time with an observation threshold. |
-| `transaction` | Correlate two directional observations with a retry policy. |
+| `timing` | Measure a sequence, branch or supported transaction and compare elapsed time with an observation threshold. |
+| `transaction` | Correlate two directional observations with retry and capacity overflow policies. |
 | `observe` | Emit one program rule and one reason rule from a single observation. |
 | `program_rule` | Add one program-flow rule. |
 | `reason_rule` | Add one reason rule. |
@@ -152,7 +157,8 @@ template :coap_get_path
 |> window :default_5s
 |> fragment :udp_packet_meta_fragment
 |> operation :coap_get
-|> transaction :coalesce
+|> transaction :coalesce, overflow: :drain_known
+|> key :local_port, :coap_message_id, :coap_token
 |> timing timeout_ms: 1000
 |> reason_model :coap_get_path_reason
 |> use :record, "udp_message_observed:local_to_remote:coap_get", :udp_datagram_sent, :send_request
@@ -164,7 +170,7 @@ One `observe` describes one direction, not a complete exchange. For
 [typed UDP exchanges](dsl-reference.md#udp-message-observations), choose
 distinct phases within one module. Keep conventional phase names when
 you want the existing phase labels in reports. The protocol still checks
-the packet structure and transaction key.
+the packet structure and provides typed fields to the key matcher.
 
 Named fields for independent rules:
 
@@ -200,12 +206,20 @@ change rules' `dedupe` settings, schedule retries or send traffic.
 - `|> transaction :ambiguous` disqualifies an overlapping key for the rest of
   this window, without blocking other keys. See [TFTP](../protocols/tftp/read/main.gewy).
 
+Either retry policy accepts an optional `overflow:` keyword. Omit it or use
+`:stop` to stop matching this flow on the first untracked key beyond capacity.
+Use `:drain_known` to keep processing retries and replies for already tracked
+keys only. Neither mode raises the 64-key limit or evicts a key. A timed
+overflow always marks statistics truncated and suppresses percentiles.
+
 For a sequence, declare 2 to 64 distinct phases, each with one emitting rule
 in a single named module. Use `phase` parameters for phase names and `atom`
-for scope or retry policy. For a transaction, use two non-deduplicating
-typed observations. Do not specify a key expression or repeat the phase names:
-the adapter provides keys and direction. [Supported policies](dsl-reference.md#completion-policies)
-cannot bypass the host's minimum evidence checks.
+for scope, retry, overflow and key field names. For a transaction, use two
+non-deduplicating typed observations. Add a single `key` step after
+`transaction` using the [field table](dsl-reference.md#transaction-keys).
+Do not drop required fields, use byte offsets, or repeat phase names.
+Omitting `key` keeps the host minimum. Use `partition` instead for branches;
+opaque transaction fields cannot be projected into branch variables.
 
 ### Conditional Paths
 
@@ -214,6 +228,7 @@ For example, in [SIP denied](../protocols/sip/denied/main.gewy):
 
 ```text
 |> branch :flow
+|> timing timeout_ms: 1000
 |> optional :resolve_peer
 |> when :client_error, :resolve_peer, :receive_4xx
 |> when :server_error, :resolve_peer, :receive_5xx
@@ -229,7 +244,72 @@ records the first observed direction, not who initiated the close.
 Use `atom` parameters for scope and terminal labels and `phase` parameters
 for observations. Each phase must have one emitting program rule, all in
 one named module. Share prefixes, not suffixes. Never mark a leaf optional
-or use a leaf as a prefix. Do not add `timing` to a branch.
+or use a leaf as a prefix.
+
+With `timing`, read `program_timing.branches.terminals.server_error` for
+the 5xx count and its own distribution. A 503 alone counts as `observed`
+and `untimed`, not a zero-duration response. A route followed by a 503
+measures the observed gap, **not** SIP request latency. If only the route
+is present, check `branches.waits.resolve_peer`: it has three candidate
+terminals and increments the window's wait count only once. See
+[branch statistics](export-format.md#branch-statistics).
+
+### Interleaved Requests
+
+Compare the same four **synthetic** observations (A, B, reply B, reply A):
+
+```sh
+gewyvern --dsl docs/examples/coap-message-id.gewy --json
+gewyvern --dsl docs/examples/coap-partition.gewy --json
+```
+
+The [single path](examples/coap-message-id.gewy) waits for A and records
+`outcome.stages = [0,3]`. The [partitioned example](examples/coap-partition.gewy)
+uses `|> partition :coap_message_id` after `branch :socket` to record
+`partitions.outcomes` in completion order: B at 10 ms, A at 30 ms.
+Keep key fields stable across a transaction. Use a comparison, not a
+partition field, for a value expected to change, such as packet length.
+See [limits and overlap handling](dsl-reference.md#partitioned-branches).
+
+### Cross-stage Fields
+
+To require equal Message IDs in the [CoAP example](examples/coap-message-id.gewy):
+
+```text
+|> branch :socket
+|> bind :send_request, :coap_message_id, :mid
+|> compare :receive_response, :coap_message_id, :eq, :mid
+|> when :same_id, :send_request, :receive_response
+|> timing timeout_ms: 1000
+```
+
+Use `:mid`, not `$mid`: the former names a branch register, the latter
+would substitute a lexical binding. In typed helpers use `phase` for the
+first argument and `atom` for the others. Set `dedupe: false` on both
+observations. A nonmatching reply does not consume the wait. Matching IDs
+alone are not a complete CoAP exchange key. See
+[field guards](dsl-reference.md#field-guards) for types and scope.
+
+### Bounded Rounds
+
+Write each phase once in `when`. Define how often a contiguous block may
+occur with `repeat`, not by duplicating phase names:
+
+```text
+|> branch :socket
+|> repeat :send_text_frame, :receive_text_frame, min: 2, max: 3
+|> when :inbound_binary, :send_text_frame, :receive_text_frame, :receive_binary_frame
+|> when :outbound_binary, :send_text_frame, :receive_text_frame, :send_binary_frame
+|> timing timeout_ms: 1000
+```
+
+The [complete program](examples/websocket-rounds.gewy) uses `u64` function
+parameters for bounds. Use `phase` for body parameters, and `dedupe: false`
+for repeated observations. A repeat also permits a single `when` path.
+For zero or more observations use e.g. `repeat :progress, min: 0, max: 4`,
+never an unbounded loop or an additional `optional :progress`.
+[Check the state budget](dsl-reference.md#bounded-repeats) before generating
+long paths. Order alone does not establish transaction identity.
 
 ## Window And Timing
 

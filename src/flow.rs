@@ -27,7 +27,17 @@ pub struct ProgramFlow {
     pub stages: Vec<ProgramStage>,
     /// First unambiguous branch in the retained window, not a protocol verdict.
     pub outcome: Option<gewylang_ir::BranchOutcome>,
+    /// Explicitly partitioned programs report disjoint paths in completion order.
+    pub partitions: Option<gewylang_ir::BranchBatch>,
     pub narrative: Vec<String>,
+}
+
+impl ProgramFlow {
+    pub fn branch_outcomes(&self) -> &[gewylang_ir::BranchOutcome] {
+        self.partitions
+            .as_ref()
+            .map_or(self.outcome.as_slice(), |batch| &batch.outcomes)
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

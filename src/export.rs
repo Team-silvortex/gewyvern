@@ -459,7 +459,27 @@ impl ExportBundle {
                 .collect::<Result<Vec<_>, _>>()?,
         };
         if let Some(timing) = &bundle.program_timing
-            && (!timing.valid() || timing.timeout_ms > bundle.window_profile.duration_ms)
+            && (!timing.valid()
+                || timing.timeout_ms > bundle.window_profile.duration_ms
+                || bundle.program_flows.iter().any(|flow| {
+                    flow.partitions.as_ref().is_some_and(|batch| {
+                        timing.branches.is_none() || (batch.truncated && !timing.truncated)
+                    })
+                })
+                || timing.branches.as_ref().is_some_and(|branches| {
+                    !branches.matches_outcomes(
+                        bundle.program_flows.iter().flat_map(|flow| {
+                            flow.branch_outcomes().iter().map(move |outcome| {
+                                let phases = outcome
+                                    .stages
+                                    .iter()
+                                    .filter_map(|&i| flow.stages.get(i)?.phase.as_deref());
+                                (outcome, phases)
+                            })
+                        }),
+                        timing.truncated,
+                    )
+                }))
         {
             return Err(ExportError::InvalidValue(
                 "inconsistent program_timing".into(),

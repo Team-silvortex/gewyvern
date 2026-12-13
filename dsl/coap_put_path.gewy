@@ -9,7 +9,9 @@ fn coap_put_rules() =
   |> fragment :route_meta_fragment
   |> fragment :sock_lineage_fragment
   |> operation :coap_put
-  |> transaction :coalesce
+  |> transaction :coalesce, overflow: :drain_known
+  |> key :local_port, :coap_message_id, :coap_token
+  |> timing timeout_ms: 1000
   |> reason_model :coap_put_path_reason
   |> observe pred: :process_bound, stage: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: $route_narrative, dedupe: true, mod: $module_name, phase: :resolve_upstream

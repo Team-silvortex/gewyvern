@@ -43,15 +43,36 @@ pub(crate) fn infer_protocol_ir(
     let Ok(plan) = model.resolve_completion() else {
         return (Vec::new(), None);
     };
-    if let Some(branch) = plan.branch {
+    let (operations, timing) = if let Some(branch) = plan.branch {
         let machine = gewylang_ir::BranchMachine::new(branch);
+        let mut timer = model
+            .timeout_ms
+            .and_then(|ms| gewylang_ir::BranchTimingCollector::new(branch, ms, end));
         for flow in program_flows.iter_mut() {
-            flow.outcome = exchange::branch_outcome(flow, facts, branch.scope(), &machine);
+            let mut batch = exchange::branch_outcomes(
+                flow,
+                facts,
+                branch,
+                &machine,
+                &plan.fields,
+                timer.as_mut(),
+            );
+            if branch.partition().is_empty() {
+                flow.outcome = batch.outcomes.pop();
+            } else {
+                flow.partitions = Some(batch);
+            }
         }
-    }
-    let mut timer = model.timeout_ms.and_then(|ms| plan.timing(ms, end));
-    let operations = protocol_operations(&plan, program_flows, transports, facts, timer.as_mut());
-    let timing = timer.map(TimingCollector::finish);
+        (
+            protocol_operations(&plan, program_flows, transports, facts, None),
+            timer.map(gewylang_ir::BranchTimingCollector::finish),
+        )
+    } else {
+        let mut timer = model.timeout_ms.and_then(|ms| plan.timing(ms, end));
+        let operations =
+            protocol_operations(&plan, program_flows, transports, facts, timer.as_mut());
+        (operations, timer.map(TimingCollector::finish))
+    };
     let results = match summaries {
         _ if operations.is_empty() => Vec::new(),
         Some(snapshot) => infer_operations(operations, snapshot),
@@ -75,7 +96,7 @@ fn protocol_operations<'a>(
 ) -> BTreeSet<&'a str> {
     program_flows
         .iter()
-        .filter(|flow| plan.branch.is_none() || flow.outcome.is_some())
+        .filter(|flow| plan.branch.is_none() || !flow.branch_outcomes().is_empty())
         .filter_map(|flow| {
             let operation = operation_id(&flow.operation)?;
             (protocol_flow_has_required_phases(plan, flow, operation, facts, timing.as_deref_mut())

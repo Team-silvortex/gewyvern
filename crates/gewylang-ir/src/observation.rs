@@ -1,5 +1,6 @@
 //! Resolve named phases from typed predicates, without parsing display strings.
 //! This is a borrowed view of an existing program, not a new wire format.
+use alloc::string::String;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ObservationRole {

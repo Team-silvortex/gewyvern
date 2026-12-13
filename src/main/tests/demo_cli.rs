@@ -11,10 +11,105 @@ use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[test]
+fn registered_udp_demos_exercise_the_declared_transaction_keys() {
+    for (protocol, entries) in [
+        ("coap", &["get", "post", "put", "delete"][..]),
+        ("sip", &["register", "invite", "bye"]),
+        ("ssdp", &["discovery"]),
+        ("tftp", &["read", "write", "error"]),
+        ("radius", &["access", "denied", "challenge"]),
+        ("kerberos", &["as", "tgs", "as-error"]),
+    ] {
+        for &entry in entries {
+            let path = protocol_dsl_path(protocol, Some(entry)).unwrap();
+            let binding = compile_file(&path).unwrap();
+            let name = format!("{protocol}_{}_path.gewy", entry.replace('-', "_"));
+            let standalone = compile_file(&dsl_fixture_path(&name)).unwrap();
+            assert_eq!(
+                binding.template.program_model, standalone.template.program_model,
+                "{name}"
+            );
+            let model = binding.template.program_model.as_ref().unwrap();
+            assert!(
+                matches!(
+                    &model.completion,
+                    Some(gewylang_contract::Completion::Transaction(plan)) if !plan.key().is_empty()
+                ),
+                "{name}"
+            );
+            let timed = model.timeout_ms.is_some();
+            let bundle = run_binding_demo(binding);
+            assert_eq!(bundle.protocol_ir.len(), 1, "{name}");
+            assert_eq!(bundle.protocol_ir[0].protocol, protocol, "{name}");
+            assert_eq!(bundle.protocol_ir[0].entry, entry, "{name}");
+            assert_eq!(bundle.program_timing.is_some(), timed, "{name}");
+            if let Some(t) = bundle.program_timing {
+                assert!(t.completed > 0 && !t.truncated && t.pending == 0, "{name}");
+            }
+        }
+    }
+}
+
+#[test]
+fn coap_packages_time_interleaved_exchanges_on_the_registered_cli_path() {
+    for (entry, phase) in [
+        ("get", "receive_response"),
+        ("post", "receive_created"),
+        ("put", "receive_changed"),
+        ("delete", "receive_deleted"),
+    ] {
+        let path = protocol_dsl_path("coap", Some(entry)).unwrap();
+        let binding = compile_file(&path).unwrap();
+        let bundle = run_binding_demo(binding);
+        assert_eq!(bundle.debug_summary.accepted_facts, 4, "{entry}");
+        assert_eq!(bundle.protocol_ir.len(), 1, "{entry}");
+        assert_eq!(bundle.protocol_ir[0].entry, entry);
+        let line = super::summary_line(entry, &bundle);
+        assert!(line.contains("program_timing=[completed=2"));
+        assert!(line.contains("p50=10ms p95=30ms p99=30ms"));
+        let summary: serde_json::Value =
+            serde_json::from_str(&super::summary_json(entry, &bundle)).unwrap();
+        assert_eq!(
+            summary["program_timing"],
+            serde_json::to_value(&bundle.program_timing).unwrap()
+        );
+        assert!(summary.get("facts").is_none());
+        let t = bundle.program_timing.unwrap();
+        assert_eq!((t.completed, t.coalesced, t.pending), (2, 0, 0));
+        assert_eq!(t.transitions[0].from, "send_request");
+        assert_eq!(t.transitions[0].to, phase);
+        let d = t.total.unwrap();
+        assert_eq!(
+            (d.p50_ns, d.p95_ns, d.p99_ns),
+            (10_000_000, 30_000_000, 30_000_000)
+        );
+    }
+}
+
+#[test]
+fn coap_partition_demo_keeps_two_paths_on_one_socket() {
+    let source = include_str!("../../../docs/examples/coap-partition.gewy");
+    let bundle = run_binding_demo(gewyvern::dsl::compile_str(source).unwrap());
+    assert_eq!(bundle.debug_summary.accepted_facts, 4);
+    assert_eq!(bundle.program_flows.len(), 1);
+    let paths = bundle.program_flows[0].branch_outcomes();
+    assert_eq!(paths.len(), 2);
+    assert_eq!(paths[0].stages, [1, 2]);
+    assert_eq!(paths[1].stages, [0, 3]);
+    let line = super::summary_line("coap", &bundle);
+    assert!(line.contains("percentiles=per_terminal"));
+    assert!(!line.contains(" p50="));
+    assert_eq!(bundle.program_timing.unwrap().completed, 2);
+    assert_eq!(bundle.protocol_ir.len(), 1);
+}
+
+#[test]
 fn http_request_demo_produces_healthy_cross_transport_path() {
     let binding = compile_file(&dsl_fixture_path("http_request_path.gewy"))
         .expect("http_request_path DSL should compile");
     let bundle = run_binding_demo(binding);
+    assert!(!super::summary_line("http", &bundle).contains("program_timing="));
+    assert!(!super::summary_json("http", &bundle).contains("program_timing"));
     assert_eq!(bundle.debug_summary.accepted_facts, 6);
     assert_eq!(bundle.program_findings.len(), 0);
     assert_eq!(bundle.module_findings.len(), 0);

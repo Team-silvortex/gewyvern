@@ -1,134 +1,201 @@
 //! A host supplies observations, never payloads. Each observation can advance
 //! at most one edge, even when several rules matched the same fact.
+mod evidence;
+mod fields;
+mod machine;
+mod timing;
+pub use evidence::{BranchBatch, BranchOutcome, RepeatEvidence};
+pub use machine::BranchMachine;
+use machine::Edge;
+pub use timing::{BranchTiming, BranchTimingCollector, BranchWait, TerminalTiming};
+
 use crate::matching::MAX_KEYS;
+use alloc::boxed::Box;
+use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::vec::Vec;
 use gewylang_contract::BranchPlan;
-use std::collections::BTreeMap;
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct BranchOutcome {
-    pub terminal: String,
-    /// Zero-based positions in the host's original stage list.
-    pub stages: Vec<usize>,
-}
+pub const MAX_BRANCH_OUTCOMES: usize = MAX_KEYS;
+type Partition = [u64; BranchPlan::MAX_KEY_FIELDS];
 
-struct Node<'a> {
-    parent: Option<&'a str>,
-    optional: bool,
-    terminal: Option<&'a str>,
-}
-
-pub struct BranchMachine<'a> {
-    nodes: BTreeMap<&'a str, Node<'a>>,
-}
-
-impl<'a> BranchMachine<'a> {
-    pub fn new(plan: &'a BranchPlan) -> Self {
-        let mut nodes = BTreeMap::new();
-        for (terminal, path) in plan.cases() {
-            let mut parent = None;
-            for (i, phase) in path.iter().enumerate() {
-                nodes.entry(phase.as_str()).or_insert_with(|| Node {
-                    parent,
-                    optional: plan.is_optional(phase),
-                    terminal: (i + 1 == path.len()).then_some(terminal),
-                });
-                parent = Some(phase.as_str());
-            }
-        }
-        Self { nodes }
-    }
-
-    fn reachable(&self, current: Option<&str>, node: &Node<'_>) -> bool {
-        let mut parent = node.parent;
-        while parent != current {
-            let Some(skipped) = parent.and_then(|name| self.nodes.get(name)) else {
-                return false;
-            };
-            if !skipped.optional {
-                return false;
-            }
-            parent = skipped.parent;
-        }
-        true
-    }
-
-    pub fn matcher<K: Ord, T: Ord>(&self) -> BranchMatcher<'_, K, T> {
-        BranchMatcher {
-            machine: self,
-            cursors: BTreeMap::new(),
-            stopped: false,
-        }
-    }
-}
-
-struct Cursor<'a, T> {
-    phase: &'a str,
+struct Cursor<T> {
+    state: usize,
+    visited: u64,
+    registers: Option<Box<fields::Registers>>,
     at: T,
     stages: Vec<usize>,
+    reversed: bool,
+}
+
+enum Stop {
+    Complete,
+    Ambiguous,
+    Truncated,
 }
 
 pub struct BranchMatcher<'a, K, T> {
     machine: &'a BranchMachine<'a>,
-    cursors: BTreeMap<K, Cursor<'a, T>>,
-    stopped: bool,
+    cursors: BTreeMap<(K, Partition), Cursor<T>>,
+    rejected: BTreeSet<(K, Partition)>,
+    ambiguous: BTreeSet<(K, Partition)>,
+    completed: usize,
+    overflow: bool,
+    stop: Option<Stop>,
+    missing: usize,
+    mismatched: usize,
 }
 
 impl<K: Ord, T: Ord> BranchMatcher<'_, K, T> {
+    fn conflict(&mut self, key: (K, Partition)) {
+        if self.machine.partition.is_empty() {
+            self.stop = Some(Stop::Ambiguous);
+        } else {
+            self.cursors.remove(&key);
+            self.ambiguous.insert(key);
+        }
+    }
+
+    pub fn truncated(&self) -> bool {
+        self.overflow || matches!(self.stop, Some(Stop::Truncated))
+    }
+
     /// Supply all stages emitted for one fact together, in observation order.
-    /// Conflicting edges or excess keys leave this flow unclassified.
+    /// A partitioned branch can return multiple outcomes over successive calls.
     pub fn observe<'s>(
         &mut self,
         key: K,
         at: T,
         stages: impl IntoIterator<Item = (usize, &'s str)>,
     ) -> Option<BranchOutcome> {
-        if self.stopped {
+        self.observe_with_fields(key, at, stages, |_, _| None)
+    }
+
+    /// Read a selected unsigned field from this fact only. Missing values
+    /// do not satisfy any operator, including inequality.
+    pub fn observe_with_fields<'s>(
+        &mut self,
+        key: K,
+        at: T,
+        stages: impl IntoIterator<Item = (usize, &'s str)>,
+        mut read: impl FnMut(&str, &str) -> Option<u64>,
+    ) -> Option<BranchOutcome> {
+        if self.stop.is_some() {
             return None;
         }
-        let cursor = self.cursors.get(&key);
-        if cursor.is_some_and(|c| at < c.at) {
+        let machine = self.machine;
+        let partitioned = !machine.partition.is_empty();
+        let mut stages = stages
+            .into_iter()
+            .filter(|(_, name)| !partitioned || machine.fields.contains_key(*name))
+            .peekable();
+        // All stages in this call project the same fact. Read its key only once.
+        let mut parts = Partition::default();
+        if partitioned {
+            let phase = stages.peek()?.1;
+            for (slot, field) in machine.partition.iter().enumerate() {
+                let Some(value) = read(phase, field) else {
+                    self.missing += 1;
+                    return None;
+                };
+                parts[slot] = value;
+            }
+        }
+        let key = (key, parts);
+        if self.rejected.contains(&key) || self.ambiguous.contains(&key) {
             return None;
         }
+        let full = self.completed + self.cursors.len() + self.rejected.len() + self.ambiguous.len()
+            >= MAX_KEYS;
+        let mut cursor = self.cursors.get_mut(&key);
+        let current = cursor.as_ref().map_or(0, |c| c.state);
         let mut next = None;
         for (index, name) in stages {
-            let Some((&phase, node)) = self.machine.nodes.get_key_value(name) else {
+            if partitioned && current != 0 && machine.states[0].edges.contains_key(name) {
+                // Two open starts have indistinguishable replies. Quarantine just this key.
+                self.conflict(key);
+                return None;
+            }
+            let Some(&edge) = self.machine.states[current].edges.get(name) else {
                 continue;
             };
-            if self.machine.reachable(cursor.map(|c| c.phase), node)
-                && next.replace((index, phase, node.terminal)).is_some()
+            let mut writes = None;
+            if let Edge::Advance(_) = edge
+                && let Some(program) = self.machine.fields.get(name)
             {
-                self.stopped = true;
+                let registers = cursor.as_ref().and_then(|c| c.registers.as_deref());
+                match program.evaluate(registers, |field| read(name, field)) {
+                    Ok(values) => writes = values,
+                    Err(fields::Miss::Missing) => {
+                        self.missing += 1;
+                        continue;
+                    }
+                    Err(fields::Miss::Unequal) => {
+                        self.mismatched += 1;
+                        continue;
+                    }
+                }
+            }
+            if let Some(c) = cursor.as_deref_mut()
+                && at < c.at
+            {
+                c.reversed = true;
+                return None;
+            }
+            if current == 0 && full {
+                if partitioned {
+                    self.overflow = true;
+                } else {
+                    self.stop = Some(Stop::Truncated);
+                }
+                return None;
+            }
+            if next.replace((index, edge, writes)).is_some() {
+                self.conflict(key);
                 return None;
             }
         }
-        let (index, phase, terminal) = next?;
-        if cursor.is_none() && self.cursors.len() >= MAX_KEYS {
-            self.stopped = true;
+        let (index, edge, writes) = next?;
+        let (mut trace, mut visited, mut registers) = self
+            .cursors
+            .remove(&key)
+            .map(|c| (c.stages, c.visited, c.registers))
+            .unwrap_or_default();
+        let Edge::Advance(state) = edge else {
+            // A rejected key must not silently restart on a later suffix.
+            self.rejected.insert(key);
             return None;
-        }
-        let mut trace = match self.cursors.remove(&key) {
-            Some(c) => c.stages,
-            None => Vec::new(),
         };
+        visited |= 1u64 << (state - 1);
         if trace.last().is_some_and(|&last| index <= last) {
-            self.stopped = true;
+            self.conflict(key);
             return None;
         }
         trace.push(index);
-        if let Some(name) = terminal {
-            self.stopped = true;
+        if let Some(name) = self.machine.states[state].terminal {
+            self.completed += 1;
+            if !partitioned {
+                self.stop = Some(Stop::Complete);
+            }
             return Some(BranchOutcome {
                 terminal: name.into(),
+                repeats: self.machine.counts(state, visited),
                 stages: trace,
             });
+        }
+        if let Some(writes) = writes {
+            registers
+                .get_or_insert_with(Default::default)
+                .commit(writes);
         }
         self.cursors.insert(
             key,
             Cursor {
-                phase,
+                registers,
+                state,
+                visited,
                 at,
                 stages: trace,
+                reversed: false,
             },
         );
         None
@@ -136,11 +203,21 @@ impl<K: Ord, T: Ord> BranchMatcher<'_, K, T> {
 }
 
 #[cfg(test)]
+mod field_tests;
+#[cfg(test)]
+mod partition_tests;
+#[cfg(test)]
+mod repeat_tests;
+#[cfg(test)]
+mod timing_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
-    use gewylang_contract::BranchBuilder;
+    use alloc::vec;
+    use gewylang_contract::{BranchBuilder, BranchPlan};
 
-    fn plan() -> BranchPlan {
+    pub(super) fn plan() -> BranchPlan {
         let mut builder = BranchBuilder::new("socket").unwrap();
         builder
             .when("ok", &["ask", "wait", "accept", "done"])
@@ -172,6 +249,7 @@ mod tests {
             m.observe(1, 6, [(6, "done")]),
             Some(BranchOutcome {
                 terminal: "ok".into(),
+                repeats: Vec::new(),
                 stages: vec![1, 3, 6]
             })
         );
@@ -185,6 +263,7 @@ mod tests {
             m.observe(1, 6, [(4, "reject")]),
             Some(BranchOutcome {
                 terminal: "no".into(),
+                repeats: Vec::new(),
                 stages: vec![0, 2, 4]
             })
         );

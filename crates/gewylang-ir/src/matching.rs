@@ -1,8 +1,8 @@
 //! Window-local matchers over host-supplied keys. No packet parsing or clock.
-use crate::TimingCollector;
-use gewylang_contract::RetryPolicy;
-use std::collections::BTreeMap;
-use std::time::SystemTime;
+use crate::{EventTime, TimingCollector};
+use alloc::collections::BTreeMap;
+use alloc::vec::Vec;
+use gewylang_contract::{OverflowPolicy, RetryPolicy, TransactionPolicy};
 
 pub(crate) const MAX_KEYS: usize = 64;
 
@@ -98,7 +98,7 @@ impl<'a, P: AsRef<str>, K: Ord, T: Ord, Trace: Default> KeyedSequence<'a, P, K, 
     }
 }
 
-impl<'a, P: AsRef<str>, K: Ord> KeyedSequence<'a, P, K, SystemTime, Vec<SystemTime>> {
+impl<'a, P: AsRef<str>, K: Ord, T: EventTime> KeyedSequence<'a, P, K, T, Vec<T>> {
     pub fn timed(phases: &'a [P]) -> Self {
         Self {
             phases,
@@ -109,9 +109,9 @@ impl<'a, P: AsRef<str>, K: Ord> KeyedSequence<'a, P, K, SystemTime, Vec<SystemTi
     pub fn observe_timed(
         &mut self,
         key: K,
-        at: SystemTime,
+        at: T,
         phase: &str,
-        timing: &mut TimingCollector,
+        timing: &mut TimingCollector<T>,
     ) -> Progress {
         let (progress, path) = self.advance(key, at, phase, |trace, at| trace.push(*at));
         if let Some(times) = path {
@@ -120,7 +120,7 @@ impl<'a, P: AsRef<str>, K: Ord> KeyedSequence<'a, P, K, SystemTime, Vec<SystemTi
         progress
     }
 
-    pub fn finish_timing(self, timing: &mut TimingCollector) {
+    pub fn finish_timing(self, timing: &mut TimingCollector<T>) {
         for cursor in self.cursors.into_values() {
             if cursor.reversed {
                 timing.invalid_clock();
@@ -134,8 +134,9 @@ impl<'a, P: AsRef<str>, K: Ord> KeyedSequence<'a, P, K, SystemTime, Vec<SystemTi
 /// Ambiguous keys remain quarantined until the retained window is discarded.
 /// A coalesced retry preserves the original timestamp and request metadata.
 pub struct Transactions<K, T, R> {
-    retry: RetryPolicy,
+    policy: TransactionPolicy,
     pending: BTreeMap<K, Option<Request<T, R>>>,
+    admission_closed: bool,
 }
 
 struct Request<T, R> {
@@ -146,22 +147,34 @@ struct Request<T, R> {
 }
 
 impl<K: Ord, T: Ord, R> Transactions<K, T, R> {
-    pub fn new(retry: RetryPolicy) -> Self {
+    pub fn new(policy: impl Into<TransactionPolicy>) -> Self {
         Self {
-            retry,
+            policy: policy.into(),
             pending: BTreeMap::new(),
+            admission_closed: false,
         }
+    }
+
+    /// Drain known keys after a gap. A later start on an untracked key
+    /// could be a retry of a request that was not admitted.
+    pub fn close_admission(&mut self) {
+        self.admission_closed = true;
+    }
+
+    /// After LimitExceeded, continue feeding observations only while draining.
+    pub fn is_draining(&self) -> bool {
+        self.admission_closed
     }
 
     #[must_use]
     pub fn request(&mut self, key: K, at: T, request: R) -> Progress {
         if let Some(slot) = self.pending.get_mut(&key) {
-            if self.retry == RetryPolicy::Ambiguous {
+            if self.policy.retry == RetryPolicy::Ambiguous {
                 *slot = None;
             } else if let Some(request) = slot {
                 request.repeated = true;
             }
-        } else if self.pending.len() < MAX_KEYS {
+        } else if !self.admission_closed && self.pending.len() < MAX_KEYS {
             self.pending.insert(
                 key,
                 Some(Request {
@@ -172,6 +185,9 @@ impl<K: Ord, T: Ord, R> Transactions<K, T, R> {
                 }),
             );
         } else {
+            if self.policy.overflow == OverflowPolicy::DrainKnown {
+                self.close_admission();
+            }
             return Progress::LimitExceeded;
         }
         Progress::Pending
@@ -202,8 +218,8 @@ impl<K: Ord, T: Ord, R> Transactions<K, T, R> {
     }
 }
 
-impl<K: Ord> Transactions<K, SystemTime, ()> {
-    pub fn reply_timed(&mut self, key: &K, at: SystemTime, timing: &mut TimingCollector) -> bool {
+impl<K: Ord, T: EventTime, R> Transactions<K, T, R> {
+    pub fn reply_timed(&mut self, key: &K, at: T, timing: &mut TimingCollector<T>) -> bool {
         let Some(request) = self.take_reply(key, at, |_| true) else {
             return false;
         };
@@ -215,7 +231,10 @@ impl<K: Ord> Transactions<K, SystemTime, ()> {
         true
     }
 
-    pub fn finish_timing(self, timing: &mut TimingCollector) {
+    pub fn finish_timing(self, timing: &mut TimingCollector<T>) {
+        if self.is_draining() {
+            timing.truncate();
+        }
         for slot in self.pending.into_values() {
             match slot {
                 None => timing.ambiguous(),
@@ -274,6 +293,46 @@ mod tests {
     }
 
     #[test]
+    fn closing_admission_preserves_retry_policy_and_never_reopens_a_freed_slot() {
+        for policy in [RetryPolicy::Ambiguous, RetryPolicy::Coalesce] {
+            let mut tx = Transactions::new(policy);
+            assert_eq!(tx.request(1, 1, "first"), Pending);
+            assert_eq!(tx.request(2, 2, "other"), Pending);
+            tx.close_admission();
+            assert_eq!(tx.request(1, 3, "retry"), Pending);
+            assert_eq!(tx.reply(&2, 4, |_| true), Some("other"));
+            assert_eq!(tx.request(3, 5, "later"), LimitExceeded);
+            assert_eq!(tx.request(2, 6, "reuse"), LimitExceeded);
+            let expected = (policy == RetryPolicy::Coalesce).then_some("first");
+            assert_eq!(tx.reply(&1, 7, |_| true), expected);
+        }
+    }
+
+    #[test]
+    fn drain_known_closes_only_on_the_first_new_key_beyond_capacity() {
+        for retry in [RetryPolicy::Coalesce, RetryPolicy::Ambiguous] {
+            let mut tx = Transactions::new(TransactionPolicy {
+                retry,
+                overflow: OverflowPolicy::DrainKnown,
+            });
+            for key in 0..MAX_KEYS {
+                assert_eq!(tx.request(key, 1, ()), Pending);
+            }
+            assert_eq!(tx.request(0, 2, ()), Pending);
+            assert!(!tx.is_draining());
+            assert_eq!(tx.reply(&1, 3, |_| true), Some(()));
+            assert_eq!(tx.request(MAX_KEYS, 4, ()), Pending);
+            assert_eq!(tx.request(MAX_KEYS + 1, 5, ()), LimitExceeded);
+            assert!(tx.is_draining());
+            assert_eq!(tx.reply(&MAX_KEYS, 6, |_| true), Some(()));
+            assert_eq!(tx.request(MAX_KEYS, 7, ()), LimitExceeded);
+            assert_eq!(tx.request(2, 8, ()), Pending);
+            let expected = (retry == RetryPolicy::Coalesce).then_some(());
+            assert_eq!(tx.reply(&2, 9, |_| true), expected);
+        }
+    }
+
+    #[test]
     fn capacity_is_not_an_eviction_policy() {
         let mut tx = Transactions::new(RetryPolicy::Ambiguous);
         let mut seq = KeyedSequence::new(&["a", "b"]);
@@ -282,6 +341,7 @@ mod tests {
             assert_eq!(seq.observe(key, 1, "a"), Pending);
         }
         assert_eq!(tx.request(64, 2, ()), LimitExceeded);
+        assert!(!tx.is_draining());
         assert_eq!(seq.observe(64, 2, "a"), LimitExceeded);
         assert_eq!(tx.reply(&0, 3, |_| true), Some(()));
         assert_eq!(seq.observe(0, 3, "b"), Complete);

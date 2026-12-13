@@ -159,25 +159,18 @@ pub(crate) fn program_flow_json(flow: &ProgramFlow) -> JsonValue {
         ),
     ]);
     if let Some(outcome) = &flow.outcome {
-        fields.insert(
-            "outcome".into(),
-            JsonValue::Object(BTreeMap::from([
-                (
-                    "terminal".into(),
-                    JsonValue::String(outcome.terminal.clone()),
-                ),
-                (
-                    "stages".into(),
-                    JsonValue::Array(
-                        outcome
-                            .stages
-                            .iter()
-                            .map(|&i| JsonValue::Number(i as i64))
-                            .collect(),
-                    ),
-                ),
-            ])),
-        );
+        let value = serde_json::to_value(outcome)
+            .ok()
+            .and_then(|value| crate::export::json::convert_json_value(value).ok())
+            .unwrap_or(JsonValue::Null);
+        fields.insert("outcome".into(), value);
+    }
+    if let Some(batch) = &flow.partitions {
+        let value = serde_json::to_value(batch)
+            .ok()
+            .and_then(|value| crate::export::json::convert_json_value(value).ok())
+            .unwrap_or(JsonValue::Null);
+        fields.insert("partitions".into(), value);
     }
     JsonValue::Object(fields)
 }

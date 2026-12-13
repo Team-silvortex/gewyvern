@@ -577,43 +577,185 @@ existing protocol requirements. They are not new capture capabilities.
 | `sequence :socket` | IMAP auth, denial and select | Ordered packet observations on one session, namespace, nonzero socket cookie, IP family and port pair. IMAP also checks the typed messages in order. |
 | `branch :flow` | [SIP denied](../protocols/sip/denied/main.gewy) | First path supported by retained stages in fact order; optional route context. |
 | `branch :socket` | [WebSocket close](../protocols/websocket/close/main.gewy) | Packet or datagram stages on the same socket with nondecreasing timestamps. |
-| `transaction :coalesce` | CoAP, SSDP discovery and SIP requests | Shared host key and compatible reply; the stricter `:ambiguous` is also available. |
+| `transaction :coalesce` | CoAP, SSDP discovery and SIP requests | Equal transaction key and compatible reply; the stricter `:ambiguous` is also available. |
 | `transaction :ambiguous` | TFTP, Kerberos and RADIUS | Never merge overlapping requests. An attempted upgrade to `:coalesce` is a compile error. |
 
-The keyed matchers retain at most 64 concurrent keys per window and flow.
-On overflow the current match fails rather than evicting a pending request.
+Transactions retain at most 64 concurrent keys per window and flow, including
+quarantined keys. A retry of a tracked key does not itself exceed capacity.
+Choose what happens on the first **new** key beyond the limit:
+
+| Keyword after the retry policy | Result for this flow in this window |
+| --- | --- |
+| `overflow: :stop` (default) | Stop matching. Keep earlier completions; do not classify unresolved requests as timeouts. |
+| `overflow: :drain_known` | Refuse new keys, including reuse of freed slots. Keep processing retries and compatible replies for keys still held. |
+
+For example, `|> transaction :coalesce, overflow: :drain_known` is the
+shipped CoAP policy. Both choices preserve observations and mark timed
+results [truncated](export-format.md#program_timing) on overflow.
 A reply earlier than its request cannot complete it. The host still validates
 protocol-specific keys and can consume a matching but unselected result.
 There is no cross-window carry, retransmission timer or implicit success.
 One-way events such as Syslog UDP do not accept a transaction declaration.
 
+#### Transaction Keys
+
+After `transaction`, use one `key` step with 1..4 distinct fields. The
+fields form a tuple; order in the source does not matter. Both sides must
+match every component on the same session, network namespace, nonzero
+socket cookie and IP family. Omitting `key` selects the operation's minimum
+fields below. An explicit key must include them all.
+
+| Operation | Minimum declaration |
+| --- | --- |
+| CoAP GET, POST, PUT, DELETE | `key :local_port, :coap_message_id, :coap_token` |
+| SIP REGISTER, INVITE, BYE | `key :local_port, :sip_branch, :sip_call_id, :sip_cseq` |
+| SSDP discovery | `key :local_port, :ssdp_target` |
+| RADIUS access, challenge, denied | `key :local_port, :radius_identifier` |
+| TFTP read, write, error; Kerberos AS, TGS, AS error | `key :local_port` |
+
+You may add `:remote_port` if there is room. For example, changing the
+[TFTP read program](../protocols/tftp/read/main.gewy) to
+`key :local_port, :remote_port` leaves both stages visible but excludes
+replies from a different server port. This stricter condition is **not**
+the shipped default: TFTP normally changes server port.
+
+An empty CoAP token is a value distinct from a zero byte or a missing field.
+SIP uses the parsed branch, Call-ID and numeric CSeq; the operation fixes
+the method. SSDP still handles `ssdp:all` through its adapter. Kerberos
+still checks compatible message kinds and RADIUS still consumes unselected
+outcomes. No field can override those checks or change retry policy.
+Opaque values are equality-only: they do not become branch registers, new
+capture fields or exported key values. Existing sampled facts are unchanged.
+
+To inspect the canonical key and run an offline example, try
+`gewyc ir protocols/tftp/read/main.gewy --json` and
+`gewyvern --protocol tftp --entry read --json`. All 17 entries above
+have synthetic request/reply observations. The examples exercise matching,
+not live traffic, authentication or server behavior.
+
 #### Conditional Paths
 
 `branch` is a completion policy, not an action or a value expression.
-Declare 2..32 `when` paths. The first argument is a unique terminal name;
+Declare 2..32 `when` paths (1..32 with `repeat`, `compare` or `partition`). The first argument is a unique terminal name;
 the remaining arguments name phases in observation order. Use at most 64
 distinct phases, each with exactly one emitting program rule in the same
 module. Names use 1..128 ASCII letters, digits, underscores, dots or hyphens.
 Paths can share prefixes but cannot repeat phases, rejoin, or end at a
 prefix of another path. `optional` applies to a named non-leaf everywhere.
 
-A fact can advance only one step. Only optional ancestors can be skipped.
+A fact can advance only one step. Only optional ancestors or zero-minimum blocks can be skipped.
 Unrelated stages do not advance the path. Once a path diverges, its sibling
-cannot finish it. The first leaf wins for that flow in the current window.
+cannot finish it. By default the first leaf wins for that flow in the current window.
 If one fact offers multiple eligible steps, or the key limit is exceeded,
 no terminal is selected. There is no declaration-order fallback.
 [Exported outcomes](export-format.md#program_flows) do not assert causality.
-Fixed-transition `timing` is not available on branches.
+Optional `timing` measures the selected path without changing that decision.
+
+#### Partitioned Branches
+
+Use [partition](examples/coap-partition.gewy) when several requests can
+overlap on one socket. Unlike a comparison on the current path, the key
+selects an independent path **before** testing its field guards:
+
+```text
+|> branch :socket
+|> partition :coap_message_id
+|> when :answered, :send_request, :receive_response
+|> timing timeout_ms: 1000
+```
+
+- One `partition` adds 1..4 distinct [fields](#field-guards) to the socket
+  key. Their declaration order is immaterial. Each must be available on
+  every path phase, with `dedupe: false`. Missing key data skips the fact.
+- All paths share one required, non-repeating start and have at least one
+  later stage. Each key owns its registers, trace and original start time.
+  An orphan reply does not start a path. A new start after completion is
+  permitted; a second start while pending quarantines this key for the
+  remaining window, even for a possible retransmission. Use `transaction`
+  instead for protocol-specific retry coalescing.
+- One flow admits at most 64 paths per retained window, counting completed,
+  pending, rejected and ambiguous paths. On overflow no new path starts;
+  admitted paths can finish. There is no eviction or cross-window carry.
+- [Results](export-format.md#program_flows) describe observed paths, not
+  protocol success. For CoAP the two stages must still pass the full
+  host exchange check within the same outcome to qualify the operation.
+  Message ID reuse alone does not establish which request a reply answers.
+
+#### Field Guards
+
+After `branch`, use `bind :request, :packet_len, :size` to remember a
+field from an accepted stage. Then `compare :reply, :packet_len, :gt, :size`
+requires **current field > bound value**. Operators are `eq`, `ne`, `lt`,
+`le`, `gt` and `ge`. All comparisons on a phase must pass. Both phases
+must emit packet or datagram observations with `dedupe: false`.
+
+| Field | Gewyvern projection | Comparable with |
+| --- | --- | --- |
+| `local_port`, `remote_port` | Local or remote endpoint port, if present | Either port |
+| `packet_len` | Observed total packet length (`tot_len`), not payload size | Packet length |
+| `coap_message_id` | Message ID on a typed CoAP UDP observation | CoAP Message ID |
+
+Each branch allows up to 8 uniquely named, used variables and 16 comparisons.
+Do not repeat a (phase, field, variable) comparison. On every path containing
+a read, the writer must be a required earlier phase. A binding inside a
+`repeat` is rewritten each round and can only be read later in that round.
+Values are local to the matching flow or socket cursor, not global.
+
+A missing field never means zero, even for `ne`. A missing value or failed
+comparison skips the candidate without changing bindings or restarting the
+clock. If several eligible transitions remain on one fact, do not choose by
+declaration order. Only an unambiguous transition commits its writes.
+The original observations remain visible.
+
+The [CoAP example](examples/coap-message-id.gewy) selects one path per
+program flow. It is not a table of outstanding transactions. The host still
+checks the full exchange key for protocol evidence on the selected stages.
+
+#### Bounded Repeats
+
+After `branch`, declare `repeat :request, :page, min: 1, max: 3` and write
+the body **once** in each applicable path, e.g.
+`when :done, :request, :page, :finish`. This accepts one to three complete
+request/page pairs followed by finish. A repeat is passive: it does not
+send requests, infer a reply key, retry, or reset the timer.
+
+- Bounds are inclusive and required. `min: 0` permits skipping a whole block.
+  Use `min: 2, max: 2` for exactly two rounds. The terminal must be outside
+  the block. Disjoint blocks can follow each other; no nesting, overlap,
+  optional members, or exits midway through a round. Use `dedupe: false`
+  for stages that can repeat.
+- Each observation phase has one state per possible round. Across the entire
+  plan, distinct phase count plus the sum of `width * (max - 1)` must fit
+  64 states. Shared prefixes count once. The start state consumes no fact.
+- Unrelated observations do not advance the machine. An out-of-order block
+  member, premature exit or excess round rejects that key for this window.
+  The key still occupies one of the 64 tracking slots. Other keys can finish
+  independently. A single fact offering conflicting transitions remains
+  ambiguous. Counts and stage indices survive [replay](export-format.md#program_flows).
+
+See the [WebSocket frame-order example](examples/websocket-rounds.gewy).
+It is a sample constraint, not a rule imposed on normal WebSocket traffic.
 
 ### Event-time Measurement
 
-Use `|> timing timeout_ms: 1000` once with a sequence or a direct paired
+Use `|> timing timeout_ms: 1000` once with a sequence, a branch or a direct paired
 CoAP, TFTP or SIP request transaction. The example threshold is an author
 choice, not a protocol timeout. See the shipped [CoAP GET](../protocols/coap/get/main.gewy),
+[POST](../protocols/coap/post/main.gewy), [PUT](../protocols/coap/put/main.gewy),
+[DELETE](../protocols/coap/delete/main.gewy),
 [TFTP read](../protocols/tftp/read/main.gewy), [SIP register](../protocols/sip/register/main.gewy)
 and [IMAP select](../protocols/imap/select/main.gewy) programs. SSDP wildcard
 responses and Kerberos/RADIUS outcome selection do not support transaction
 timing; the compiler rejects that combination instead of guessing a pair.
+
+For a [timed branch](../protocols/sip/denied/main.gewy), one timeout
+threshold applies from the first **observed** phase, not from the last
+transition. Each terminal has separate totals and distributions per observed
+edge. Skipping an optional stage measures the direct gap. At a missed
+deadline the last phase observed by that deadline determines the candidate
+terminals. Do not attribute a shared wait to all candidates. A late
+completion replaces the outstanding wait in a new snapshot.
+[Branch statistics](export-format.md#branch-statistics) describe the counters.
 
 The observation window retains both endpoints of
 `[end - duration_ms, end + lateness_ms]`. Timeout age is measured to `end`,

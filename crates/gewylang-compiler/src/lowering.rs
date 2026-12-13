@@ -27,7 +27,7 @@ struct LoweringContext<'a, H: SemanticHost> {
 #[derive(Default)]
 struct ExpansionState {
     steps: usize,
-    has_completion: bool,
+    completion_index: Option<usize>,
     branch: Option<(usize, usize, gewylang_syntax::BranchBuilder)>,
     timing_line: Option<usize>,
     use_stack: Vec<String>,
@@ -78,12 +78,6 @@ pub fn lower_pipeline_module<H: SemanticHost>(
         "entry pipeline",
     )?;
     if let Some((index, line, builder)) = expansion.branch {
-        if let Some(at) = expansion.timing_line {
-            return Err(SyntaxError::InvalidValue(
-                "timing requires a linear sequence or transaction, not branch".into(),
-            )
-            .at_line(at));
-        }
         let plan = builder
             .finish()
             .map_err(|message| SyntaxError::InvalidValue(message.into()).at_line(line))?;
@@ -95,13 +89,13 @@ pub fn lower_pipeline_module<H: SemanticHost>(
             ),
         );
     }
-    if !expansion.has_completion
+    if expansion.completion_index.is_none()
         && let Some(line) = expansion.timing_line
     {
-        return Err(
-            SyntaxError::InvalidValue("timing requires a sequence or transaction".into())
-                .at_line(line),
-        );
+        return Err(SyntaxError::InvalidValue(
+            "timing requires a sequence, transaction or branch".into(),
+        )
+        .at_line(line));
     }
     Ok(output)
 }
@@ -313,37 +307,111 @@ fn lower_pipeline_call<H: SemanticHost>(
                 line_no,
             ));
         }
-        "when" | "optional" => {
+        "key" => {
+            let invalid = |message: &str| {
+                SyntaxError::InvalidValue(message.into()).at_line_column(line_no, Some(column_no))
+            };
+            let Some(CanonicalAssignmentValue::Completion(
+                gewylang_syntax::Completion::Transaction(plan),
+            )) = expansion
+                .completion_index
+                .and_then(|i| output.get_mut(i))
+                .map(|a| &mut a.value)
+            else {
+                return Err(invalid("key requires a preceding transaction"));
+            };
+            let names = args
+                .iter()
+                .map(|arg| parse_pipeline_literal_cow(arg))
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|err| err.reanchor_line_column(line_no, column_no))?;
+            plan.set_key(&names).map_err(invalid)?;
+        }
+        "when" | "optional" | "repeat" | "bind" | "compare" | "partition" => {
             let invalid = |message: &str| {
                 SyntaxError::InvalidValue(message.into()).at_line_column(line_no, Some(column_no))
             };
             let Some((_, _, builder)) = &mut expansion.branch else {
-                return Err(invalid("when and optional require a preceding branch"));
+                return Err(invalid(
+                    "when, optional, repeat, bind, compare and partition require a preceding branch",
+                ));
+            };
+            let (args, bounds) = if call.name == "repeat" {
+                let n = args
+                    .iter()
+                    .position(|arg| looks_like_pipeline_keyword_arg(arg))
+                    .unwrap_or(args.len());
+                let columns = call.arg_columns.get(n..).unwrap_or_default();
+                let fields = parse_pipeline_keywords_with_columns(&args[n..], columns, "repeat")
+                    .map_err(|e| e.at_line(line_no))?;
+                let (Some(min), Some(max), 2) =
+                    (fields.get("min"), fields.get("max"), fields.len())
+                else {
+                    return Err(invalid(
+                        "repeat requires ordered phases followed by min: and max:",
+                    ));
+                };
+                let min = parse_pipeline_u64(min, "min").map_err(|e| e.at_line(line_no))?;
+                let max = parse_pipeline_u64(max, "max").map_err(|e| e.at_line(line_no))?;
+                (&args[..n], Some((min, max)))
+            } else {
+                (args, None)
             };
             let values = args
                 .iter()
                 .map(|arg| parse_pipeline_literal_cow(arg))
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|err| err.reanchor_line_column(line_no, column_no))?;
-            match (call.name.as_str(), values.as_slice()) {
-                ("optional", [phase]) => builder.optional(phase),
-                ("when", [terminal, phases @ ..]) => builder.when(terminal, phases),
+            match (call.name.as_str(), values.as_slice(), bounds) {
+                ("repeat", phases, Some((min, max))) => builder.repeat(phases, min, max),
+                ("partition", fields, _) => builder.partition(fields),
+                ("bind", [phase, field, name], _) => builder.bind(phase, field, name),
+                ("compare", [phase, field, op, name], _) => builder.compare(phase, field, op, name),
+                ("bind", ..) => Err("expected bind phase, field, variable"),
+                ("compare", ..) => Err("expected compare phase, field, operator, variable"),
+                ("optional", [phase], _) => builder.optional(phase),
+                ("when", [terminal, phases @ ..], _) => builder.when(terminal, phases),
                 _ => Err("expected optional phase or when terminal, phase, ..."),
             }
             .map_err(invalid)?;
         }
         "branch" | "sequence" | "transaction" => {
-            if expansion.has_completion {
+            if expansion.completion_index.is_some() {
                 return Err(SyntaxError::InvalidValue(
                     "only one sequence, transaction or branch per program".into(),
                 )
                 .at_line_column(line_no, Some(column_no)));
             }
-            let values = args
+            let (positional, overflow) = if call.name == "transaction" && args.len() > 1 {
+                let columns = call.arg_columns.get(1..).unwrap_or_default();
+                if !looks_like_pipeline_keyword_arg(&args[1]) {
+                    return Err(SyntaxError::InvalidValue(
+                        "transaction expects one retry policy followed by optional overflow:"
+                            .into(),
+                    )
+                    .at_line_column(line_no, columns.first().copied()));
+                }
+                let mut fields =
+                    parse_pipeline_keywords_with_columns(&args[1..], columns, "transaction")
+                        .map_err(|err| err.at_line(line_no))?;
+                let Some(field) = fields.remove("overflow").filter(|_| fields.is_empty()) else {
+                    return Err(SyntaxError::InvalidValue(
+                        "transaction accepts only the overflow: keyword".into(),
+                    )
+                    .at_line_column(line_no, columns.first().copied()));
+                };
+                (&args[..1], Some(field))
+            } else {
+                (args, None)
+            };
+            let mut values = positional
                 .iter()
                 .map(|arg| parse_pipeline_literal_cow(arg))
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|err| err.reanchor_line_column(line_no, column_no))?;
+            if let Some(field) = overflow {
+                values.push(field.value);
+            }
             if call.name == "branch" {
                 let [scope] = values.as_slice() else {
                     return Err(SyntaxError::InvalidValue(
@@ -355,7 +423,7 @@ fn lower_pipeline_call<H: SemanticHost>(
                     SyntaxError::InvalidValue(message.into()).at_line(line_no)
                 })?;
                 expansion.branch = Some((output.len(), line_no, builder));
-                expansion.has_completion = true;
+                expansion.completion_index = Some(output.len());
                 return Ok(());
             }
             let policy = gewylang_syntax::Completion::parse(&call.name, &values).map_err(
@@ -366,7 +434,7 @@ fn lower_pipeline_call<H: SemanticHost>(
                     )
                 },
             )?;
-            expansion.has_completion = true;
+            expansion.completion_index = Some(output.len());
             output.push(CanonicalAssignment::new(
                 CanonicalAssignmentValue::Completion(policy),
                 line_no,

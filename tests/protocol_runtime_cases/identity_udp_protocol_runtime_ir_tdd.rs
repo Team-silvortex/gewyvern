@@ -233,6 +233,40 @@ fn radius_outcomes_need_an_unambiguous_identifier_on_one_socket() {
 }
 
 #[test]
+fn radius_can_drain_known_identifiers_without_reopening_or_unquarantining_them() {
+    use gewyvern::dsl::compile_str;
+    use gewyvern::runtime::{RuntimeSession, SessionConfig};
+
+    let default = include_str!("../../protocols/radius/access/main.gewy");
+    let drain = default.replace(
+        "transaction :ambiguous",
+        "transaction :ambiguous, overflow: :drain_known",
+    );
+    let run = |source: &str, reply: u8| {
+        let binding = compile_str(source).unwrap();
+        let mut session =
+            RuntimeSession::start(SessionConfig::for_binding(binding).unwrap()).unwrap();
+        for id in 1..=65u8 {
+            session.ingest(r(id.into(), Egress, 1, id));
+        }
+        // An unselected challenge retires 1. Identifier 2 becomes ambiguous.
+        session.ingest(r(66, Ingress, 11, 1));
+        session.ingest(r(67, Egress, 1, 2));
+        session.ingest(r(68, Egress, 1, 65));
+        session.ingest(r(69, Ingress, 2, reply));
+        session.into_export_bundle()
+    };
+    let stopped = run(default, 3);
+    let drained = run(&drain, 3);
+    assert_eq!(stopped.program_flows, drained.program_flows);
+    assert!(stopped.protocol_ir.is_empty());
+    assert_eq!(drained.protocol_ir.len(), 1);
+    for id in [1, 2, 65] {
+        assert!(run(&drain, id).protocol_ir.is_empty(), "identifier {id}");
+    }
+}
+
+#[test]
 fn radius_challenge_retires_the_request_in_the_accept_view() {
     let access = Entry::new("radius", "access", 1812);
     let sent = "send_access_request";

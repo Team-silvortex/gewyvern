@@ -1,5 +1,5 @@
 pub fn pipeline_available_steps_message() -> &'static str {
-    "Available pipeline steps: template, window, reason, reason_model, fragment, operation, program_model, param, evidence, observe, sequence, transaction, branch, when, optional, timing, program_rule, reason_rule, include, use."
+    "Available pipeline steps: template, window, reason, reason_model, fragment, operation, program_model, param, evidence, observe, sequence, transaction, key, branch, when, optional, repeat, bind, compare, partition, timing, program_rule, reason_rule, include, use."
 }
 
 pub fn pipeline_declared_functions_message(function_names: &[String]) -> String {

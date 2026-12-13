@@ -8,6 +8,7 @@ fn radius_denied_rules() =
   |> fragment :sock_lineage_fragment
   |> operation :radius_denied
   |> transaction :ambiguous
+  |> key :local_port, :radius_identifier
   |> reason_model :radius_denied_path_reason
   |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: $route_narrative, dedupe: true, mod: $module_name, phase: :resolve_upstream

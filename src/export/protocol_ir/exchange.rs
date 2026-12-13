@@ -3,10 +3,10 @@ use crate::flow::{FlowSnapshot, ProgramFlow};
 mod identity;
 mod remote_storage;
 use crate::ir::ControlPacketKind::*;
-use crate::ir::{TunnelPacketKind, UdpMessageKind};
+use crate::ir::{TunnelPacketKind, UDP_MESSAGE_SAMPLE, UdpMessageKind, UdpObservation};
 use crate::ledger::{FactEnvelope, FactKind, PacketDir, PacketMetaFact};
 use crate::program::UdpPlan;
-use gewylang_contract::RetryPolicy;
+use gewylang_contract::{RetryPolicy, TransactionPolicy};
 use gewylang_ir::{KeyedSequence, ObservationPhases, Progress, TimingCollector, Transactions};
 
 pub(super) fn qualified(
@@ -108,16 +108,15 @@ impl UdpPlan<'_> {
             ) => (send, receive),
             _ => return false,
         };
-        let Some(retry) = self.retry else {
+        let Some(transaction) = &self.transaction else {
             return false;
         };
         let mut matches = |wildcard| {
             paired_with_timing(
                 flow,
                 facts,
-                sent,
-                received,
-                retry,
+                (sent, received),
+                transaction.policy,
                 timing.as_deref_mut(),
                 |request, p| {
                     let dir = if request {
@@ -125,11 +124,12 @@ impl UdpPlan<'_> {
                     } else {
                         PacketDir::Ingress
                     };
-                    let mut key = kind.exchange_key(dir, p)?;
+                    let mut buf = [0; UDP_MESSAGE_SAMPLE];
+                    let mut observation = kind.inspect(dir, p, &mut buf)?;
                     if wildcard && !request {
-                        key = b"ssdp:all".to_vec();
+                        observation = UdpObservation::Ssdp(b"ssdp:all");
                     }
-                    Some((p.l3_proto, p.local_port?, key))
+                    Some((p.l3_proto, transaction.project(p, &observation)?))
                 },
             )
         };
@@ -174,19 +174,25 @@ fn socket_key(fact: &FactEnvelope, p: &PacketMetaFact) -> Option<impl Ord + use<
     ))
 }
 
-pub(super) fn branch_outcome(
+pub(super) fn branch_outcomes(
     flow: &ProgramFlow,
     facts: &[FactEnvelope],
-    scope: gewylang_contract::SequenceScope,
+    plan: &gewylang_contract::BranchPlan,
     machine: &gewylang_ir::BranchMachine<'_>,
-) -> Option<gewylang_ir::BranchOutcome> {
+    fields: &crate::program::FieldProjection<'_>,
+    timer: Option<&mut gewylang_ir::BranchTimingCollector<'_>>,
+) -> gewylang_ir::BranchBatch {
     let mut matcher = machine.matcher();
+    let mut batch = gewylang_ir::BranchBatch::default();
     let mut offset = 0;
     for group in flow.stages.chunk_by(|a, b| a.at == b.at) {
         let start = offset;
         offset += group.len();
-        let fact = lookup(facts, group.first()?.at)?;
-        let (key, time) = match scope {
+        let Some(fact) = lookup(facts, group[0].at) else {
+            batch.truncated = true;
+            break;
+        };
+        let (key, time) = match plan.scope() {
             gewylang_contract::SequenceScope::Flow => (None, None),
             gewylang_contract::SequenceScope::Socket => {
                 let FactKind::PacketMeta(p) = &fact.kind else {
@@ -203,11 +209,26 @@ pub(super) fn branch_outcome(
             .enumerate()
             .filter(|(_, stage)| !stage.reply_attribution_uncertain)
             .filter_map(|(i, stage)| Some((start + i, stage.phase.as_deref()?)));
-        if let Some(outcome) = matcher.observe(key, time, candidates) {
-            return Some(outcome);
+        if let Some(outcome) = matcher.observe_with_fields(key, time, candidates, |phase, field| {
+            fields.read(fact, phase, field)
+        }) {
+            batch.outcomes.push(outcome);
+            if plan.partition().is_empty() {
+                break;
+            }
         }
     }
-    None
+    batch.truncated |= matcher.truncated();
+    if let Some(timer) = timer {
+        if batch.truncated {
+            timer.truncate();
+        }
+        matcher.finish_timings(timer, &batch.outcomes, |index| {
+            let stage = flow.stages.get(index)?;
+            Some((stage.phase.as_deref()?, lookup(facts, stage.at)?.ts))
+        });
+    }
+    batch
 }
 
 // A flow can retain packet facts with inconsistent endpoints. The greeting,
@@ -273,9 +294,8 @@ fn paired<K: Ord>(
     paired_with_timing(
         flow,
         facts,
-        request_phase,
-        reply_phase,
-        retry,
+        (request_phase, reply_phase),
+        retry.into(),
         None,
         key_for,
     )
@@ -284,9 +304,8 @@ fn paired<K: Ord>(
 fn paired_with_timing<K: Ord>(
     flow: &ProgramFlow,
     facts: &[FactEnvelope],
-    request_phase: &str,
-    reply_phase: &str,
-    retry: RetryPolicy,
+    (request_phase, reply_phase): (&str, &str),
+    policy: TransactionPolicy,
     mut timing: Option<&mut TimingCollector>,
     key_for: impl Fn(bool, &PacketMetaFact) -> Option<K>,
 ) -> bool {
@@ -294,8 +313,8 @@ fn paired_with_timing<K: Ord>(
     if flow.transport_flows.len() != 1 {
         return incomplete(timing, found);
     }
-    let mut pending = Transactions::new(retry);
-    for stage in &flow.stages {
+    let mut pending = Transactions::new(policy);
+    for (index, stage) in flow.stages.iter().enumerate() {
         let request = match stage.phase.as_deref() {
             Some(phase) if phase == request_phase => true,
             Some(phase) if phase == reply_phase => false,
@@ -314,13 +333,25 @@ fn paired_with_timing<K: Ord>(
             return incomplete(timing, found);
         };
         let key = (fact.session.0, packet.netns, cookie, id_seq);
+        // Consume even unselected pairs to preserve retry and reply semantics.
+        // Only a pair supported by this exact branch can qualify the operation.
+        let selected = if flow.partitions.is_none() && flow.outcome.is_none() {
+            Some(0)
+        } else {
+            flow.branch_outcomes()
+                .iter()
+                .position(|o| o.stages.binary_search(&index).is_ok())
+        };
         if request {
-            if pending.request(key, fact.ts, ()) == Progress::LimitExceeded {
+            if pending.request(key, fact.ts, selected) == Progress::LimitExceeded
+                && !pending.is_draining()
+            {
                 return incomplete(timing, found);
             }
         } else if let Some(timer) = timing.as_deref_mut() {
             found |= pending.reply_timed(&key, fact.ts, timer);
-        } else if pending.reply(&key, fact.ts, |_| true).is_some() {
+        } else if pending.reply(&key, fact.ts, |_| true).flatten() == selected && selected.is_some()
+        {
             return true;
         }
     }

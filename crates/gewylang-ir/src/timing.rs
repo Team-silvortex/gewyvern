@@ -1,6 +1,10 @@
 //! Event-time analysis. Only the host advances the observation horizon.
-use serde::{Deserialize, Serialize};
-use std::time::{Duration, SystemTime};
+use crate::{DefaultEventTime, EventTime};
+use alloc::borrow::ToOwned;
+use alloc::string::String;
+use alloc::vec;
+use alloc::vec::Vec;
+use core::time::Duration;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WindowProfile {
@@ -10,10 +14,10 @@ pub struct WindowProfile {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct EventWindow {
-    pub start: SystemTime,
-    pub end: SystemTime,
-    pub cutoff: SystemTime,
+pub struct EventWindow<T = DefaultEventTime> {
+    pub start: T,
+    pub end: T,
+    pub cutoff: T,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -27,21 +31,21 @@ impl WindowProfile {
         ms > 0 && ms <= self.duration_ms && ms <= i64::MAX as u64
     }
 
-    pub fn at(&self, end: SystemTime) -> EventWindow {
+    pub fn at<T: EventTime>(&self, end: T) -> EventWindow<T> {
         EventWindow {
             start: end
-                .checked_sub(Duration::from_millis(self.duration_ms))
-                .unwrap_or(SystemTime::UNIX_EPOCH),
+                .checked_earlier(Duration::from_millis(self.duration_ms))
+                .unwrap_or(T::ORIGIN),
             end,
             cutoff: end
-                .checked_add(Duration::from_millis(self.lateness_ms))
+                .checked_later(Duration::from_millis(self.lateness_ms))
                 .unwrap_or(end),
         }
     }
 }
 
-impl EventWindow {
-    pub fn outside(self, at: SystemTime) -> Option<OutsideWindow> {
+impl<T: EventTime> EventWindow<T> {
+    pub fn outside(self, at: T) -> Option<OutsideWindow> {
         if at < self.start {
             Some(OutsideWindow::BeforeStart)
         } else if at > self.cutoff {
@@ -52,8 +56,12 @@ impl EventWindow {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "std",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(deny_unknown_fields)
+)]
 pub struct Distribution {
     pub samples: usize,
     pub min_ns: u64,
@@ -64,7 +72,7 @@ pub struct Distribution {
 }
 
 impl Distribution {
-    fn from_samples(values: &mut [u64]) -> Option<Self> {
+    pub(crate) fn from_samples(values: &mut [u64]) -> Option<Self> {
         if values.is_empty() {
             return None;
         }
@@ -80,7 +88,7 @@ impl Distribution {
         })
     }
 
-    fn valid(&self, count: usize) -> bool {
+    pub(crate) fn valid(&self, count: usize) -> bool {
         self.samples == count
             && count > 0
             && self.min_ns <= self.p50_ns
@@ -91,16 +99,24 @@ impl Distribution {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "std",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(deny_unknown_fields)
+)]
 pub struct PhaseDuration {
     pub from: String,
     pub to: String,
     pub elapsed: Option<Distribution>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "std",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(deny_unknown_fields)
+)]
 pub struct TimingReport {
     pub timeout_ms: u64,
     pub frozen: bool,
@@ -114,19 +130,51 @@ pub struct TimingReport {
     pub truncated: bool,
     pub total: Option<Distribution>,
     pub transitions: Vec<PhaseDuration>,
+    #[cfg_attr(
+        feature = "std",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub branches: Option<crate::BranchTiming>,
 }
 
 impl TimingReport {
+    pub(crate) fn empty(timeout_ms: u64, frozen: bool) -> Option<Self> {
+        if timeout_ms == 0 || timeout_ms > i64::MAX as u64 {
+            return None;
+        }
+        Some(Self {
+            timeout_ms,
+            frozen,
+            completed: 0,
+            late: 0,
+            pending: 0,
+            timed_out: 0,
+            ambiguous: 0,
+            coalesced: 0,
+            invalid_clock: 0,
+            truncated: false,
+            total: None,
+            transitions: Vec::new(),
+            branches: None,
+        })
+    }
+
     pub fn valid(&self) -> bool {
+        if self.timeout_ms == 0
+            || self.timeout_ms > i64::MAX as u64
+            || self.late > self.completed
+            || (!self.frozen && self.timed_out > 0)
+        {
+            return false;
+        }
+        if let Some(branches) = &self.branches {
+            return branches.valid(self);
+        }
         let distribution = |value: &Option<Distribution>| match value {
             Some(d) => !self.truncated && d.valid(self.completed),
             None => self.truncated || self.completed == 0,
         };
-        self.timeout_ms > 0
-            && self.timeout_ms <= i64::MAX as u64
-            && self.late <= self.completed
-            && (self.frozen || self.timed_out == 0)
-            && (1..gewylang_contract::Completion::MAX_PHASES).contains(&self.transitions.len())
+        (1..gewylang_contract::Completion::MAX_PHASES).contains(&self.transitions.len())
             && (self.truncated || self.completed <= SAMPLE_BUDGET / (self.transitions.len() + 1))
             && distribution(&self.total)
             && self.transitions.iter().all(|t| {
@@ -137,25 +185,37 @@ impl TimingReport {
 }
 
 // Bound raw values across all transitions, not per flow or per metric.
-const SAMPLE_BUDGET: usize = 65_536;
+pub(crate) const SAMPLE_BUDGET: usize = 65_536;
 
-pub struct TimingCollector {
-    end: Option<SystemTime>,
+pub(crate) fn expired<T: EventTime>(end: Option<T>, start: T, timeout: Duration) -> bool {
+    end.is_some_and(|end| end.saturating_elapsed(start) > timeout)
+}
+
+pub struct TimingCollector<T = DefaultEventTime> {
+    end: Option<T>,
     timeout: Duration,
     report: TimingReport,
     samples: Vec<Vec<u64>>,
 }
 
 impl TimingCollector {
+    /// Keep an untyped `None` horizon usable with the default host clock.
     pub fn new(
         timeout_ms: u64,
-        end: Option<SystemTime>,
+        end: Option<DefaultEventTime>,
         phases: &[impl AsRef<str>],
     ) -> Option<Self> {
-        if timeout_ms == 0
-            || timeout_ms > i64::MAX as u64
-            || !(2..=gewylang_contract::Completion::MAX_PHASES).contains(&phases.len())
-        {
+        Self::with_event_time(timeout_ms, end, phases)
+    }
+}
+
+impl<T: EventTime> TimingCollector<T> {
+    pub fn with_event_time(
+        timeout_ms: u64,
+        end: Option<T>,
+        phases: &[impl AsRef<str>],
+    ) -> Option<Self> {
+        if !(2..=gewylang_contract::Completion::MAX_PHASES).contains(&phases.len()) {
             return None;
         }
         let transitions = phases
@@ -170,18 +230,8 @@ impl TimingCollector {
             end,
             timeout: Duration::from_millis(timeout_ms),
             report: TimingReport {
-                timeout_ms,
-                frozen: end.is_some(),
-                completed: 0,
-                late: 0,
-                pending: 0,
-                timed_out: 0,
-                ambiguous: 0,
-                coalesced: 0,
-                invalid_clock: 0,
-                truncated: false,
-                total: None,
                 transitions,
+                ..TimingReport::empty(timeout_ms, end.is_some())?
             },
             samples: vec![Vec::new(); phases.len()],
         })
@@ -192,7 +242,7 @@ impl TimingCollector {
     pub fn ordered<'a>(
         &mut self,
         phases: &[String],
-        stages: impl Iterator<Item = (&'a str, Option<SystemTime>)>,
+        stages: impl Iterator<Item = (&'a str, Option<T>)>,
     ) -> bool {
         if phases.len() < 2 {
             return false;
@@ -223,15 +273,12 @@ impl TimingCollector {
         found
     }
 
-    pub fn complete(&mut self, times: &[SystemTime]) {
+    pub fn complete(&mut self, times: &[T]) {
         if times.len() != self.samples.len() || !times.is_sorted() {
             self.report.invalid_clock += 1;
             return;
         }
-        let Ok(total) = times[times.len() - 1].duration_since(times[0]) else {
-            self.report.invalid_clock += 1;
-            return;
-        };
+        let total = times[times.len() - 1].saturating_elapsed(times[0]);
         if total.as_nanos() > i64::MAX as u128 {
             self.report.invalid_clock += 1;
             return;
@@ -244,23 +291,14 @@ impl TimingCollector {
         }
         self.samples[0].push(total.as_nanos() as u64);
         for (values, pair) in self.samples[1..].iter_mut().zip(times.windows(2)) {
-            values.push(
-                pair[1]
-                    .duration_since(pair[0])
-                    .unwrap_or_default()
-                    .as_nanos() as u64,
-            );
+            values.push(pair[1].saturating_elapsed(pair[0]).as_nanos() as u64);
         }
     }
 
-    pub fn unanswered(&mut self, start: SystemTime) {
+    pub fn unanswered(&mut self, start: T) {
         // Equality still admits an on-time reply. Lateness is an admission
         // allowance, never evidence that the clock advanced to the cutoff.
-        if self
-            .end
-            .and_then(|end| end.duration_since(start).ok())
-            .is_some_and(|age| age > self.timeout)
-        {
+        if expired(self.end, start, self.timeout) {
             self.report.timed_out += 1;
         } else {
             self.report.pending += 1;
@@ -305,8 +343,8 @@ mod tests {
     use crate::{KeyedSequence, Transactions};
     use gewylang_contract::RetryPolicy;
 
-    fn ms(n: u64) -> SystemTime {
-        SystemTime::UNIX_EPOCH + Duration::from_millis(n)
+    fn ms(n: u64) -> DefaultEventTime {
+        DefaultEventTime::ORIGIN + Duration::from_millis(n)
     }
 
     #[test]

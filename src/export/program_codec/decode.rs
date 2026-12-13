@@ -164,6 +164,17 @@ pub(crate) fn parse_program_flow(value: &JsonValue) -> Result<ProgramFlow, Expor
         .get("outcome")
         .map(|v| parse_outcome(v, &stages))
         .transpose()?;
+    let partitions = object
+        .get("partitions")
+        .map(|v| {
+            if outcome.is_some() {
+                return Err(ExportError::InvalidValue(
+                    "mixed branch result formats".into(),
+                ));
+            }
+            parse_partitions(v, &stages)
+        })
+        .transpose()?;
     Ok(ProgramFlow {
         id: ProgramFlowId(
             object
@@ -187,6 +198,7 @@ pub(crate) fn parse_program_flow(value: &JsonValue) -> Result<ProgramFlow, Expor
             .collect::<Result<Vec<_>, _>>()?,
         stages,
         outcome,
+        partitions,
         narrative: object
             .get("narrative")
             .ok_or_else(|| ExportError::InvalidShape("program_flow.narrative".into()))?
@@ -195,6 +207,40 @@ pub(crate) fn parse_program_flow(value: &JsonValue) -> Result<ProgramFlow, Expor
             .map(|item| Ok(item.as_str()?.to_string()))
             .collect::<Result<Vec<_>, _>>()?,
     })
+}
+
+fn parse_partitions(
+    value: &JsonValue,
+    stages: &[ProgramStage],
+) -> Result<gewylang_ir::BranchBatch, ExportError> {
+    let invalid = || ExportError::InvalidValue("inconsistent program_flow.partitions".into());
+    let fields = value.as_object()?;
+    let rows = fields.get("outcomes").ok_or_else(invalid)?.as_array()?;
+    if fields.len() != 2 || rows.len() > gewylang_ir::MAX_BRANCH_OUTCOMES {
+        return Err(invalid());
+    }
+    let mut batch = gewylang_ir::BranchBatch {
+        outcomes: Vec::with_capacity(rows.len()),
+        truncated: fields.get("truncated").ok_or_else(invalid)?.as_bool()?,
+    };
+    let mut claimed = std::collections::BTreeSet::new();
+    let mut previous = None;
+    for row in rows {
+        let outcome = parse_outcome(row, stages)?;
+        let last = *outcome.stages.last().ok_or_else(invalid)?;
+        if outcome.stages.len() < 2
+            || previous.is_some_and(|i| i >= last)
+            || outcome
+                .stages
+                .iter()
+                .any(|&i| !claimed.insert(stages[i].at))
+        {
+            return Err(invalid());
+        }
+        previous = Some(last);
+        batch.outcomes.push(outcome);
+    }
+    Ok(batch)
 }
 
 fn parse_outcome(
@@ -210,18 +256,20 @@ fn parse_outcome(
         return Err(invalid());
     }
     let mut previous = None;
-    let mut phases = std::collections::BTreeSet::new();
+    let mut phases = Vec::with_capacity(outcome.stages.len());
     for &index in &outcome.stages {
         let stage = stages.get(index).ok_or_else(invalid)?;
         let phase = stage.phase.as_deref().ok_or_else(invalid)?;
         if stage.reply_attribution_uncertain
-            || !gewylang_contract::BranchPlan::valid_name(phase)
-            || !phases.insert(phase)
             || previous.is_some_and(|(i, at)| i >= index || at >= stage.at)
         {
             return Err(invalid());
         }
+        phases.push(phase);
         previous = Some((index, stage.at));
+    }
+    if !outcome.valid_trace(&phases) {
+        return Err(invalid());
     }
     Ok(outcome)
 }

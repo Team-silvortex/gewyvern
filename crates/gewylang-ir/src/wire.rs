@@ -373,13 +373,14 @@ mod tests {
         }
     }
 
-    #[test]
-    fn completion_round_trips_and_is_execution_evidence_for_diffs() {
+    fn check_completion_change(before: Option<&str>, after: &str) {
         let mut binding = binding_report();
         let mut analysis = analysis_report();
+        binding.program_model.as_mut().unwrap().completion = before.map(str::to_owned);
+        analysis.program_model.as_mut().unwrap().completion = before.map(str::to_owned);
         let old_binding = binding.clone();
         let old_analysis = analysis.clone();
-        let label = Some("transaction:ambiguous".to_owned());
+        let label = Some(after.to_owned());
         binding.program_model.as_mut().unwrap().completion = label.clone();
         analysis.program_model.as_mut().unwrap().completion = label;
         assert_ne!(old_binding.fingerprint(), binding.fingerprint());
@@ -401,8 +402,45 @@ mod tests {
             assert_eq!(diff.changes[0].impact, crate::IrChangeImpact::Execution);
         }
         assert!(!crate::validate_binding_analysis_ir(&old_binding, &analysis).is_valid());
-        binding.program_model.as_mut().unwrap().completion = Some("transaction:unknown".into());
-        assert!(encode_binding_ir_json(&binding).is_err());
+    }
+
+    #[test]
+    fn completion_round_trips_and_is_execution_evidence_for_diffs() {
+        check_completion_change(None, "transaction:ambiguous");
+        for retry in ["ambiguous", "coalesce"] {
+            let label = format!("transaction:{retry}");
+            check_completion_change(Some(&label), &format!("{label}:drain_known"));
+            for prefix in [label.clone(), format!("{label}:drain_known")] {
+                let keyed = format!("{prefix}:+channel,id");
+                check_completion_change(Some(&prefix), &keyed);
+                check_completion_change(Some(&keyed), &format!("{prefix}:+channel,id,port"));
+            }
+        }
+    }
+
+    #[test]
+    fn invalid_or_noncanonical_completion_labels_are_rejected() {
+        let mut binding = binding_report();
+        let mut analysis = analysis_report();
+        for invalid in [
+            "transaction:unknown",
+            "transaction:ambiguous:stop",
+            "transaction:coalesce:evict",
+            "transaction:coalesce:drain_known:drain_known",
+            "transaction:coalesce:",
+            "transaction:coalesce:+",
+            "transaction:coalesce:+id,id",
+            "transaction:ambiguous:+b,a",
+            "transaction:coalesce:+a,b,c,d,e",
+            "transaction:coalesce:+a,b:drain_known",
+            "transaction:coalesce:stop:+id",
+            "transaction:ambiguous:drain_known:+id:+channel",
+        ] {
+            binding.program_model.as_mut().unwrap().completion = Some(invalid.into());
+            analysis.program_model.as_mut().unwrap().completion = Some(invalid.into());
+            assert!(encode_binding_ir_json(&binding).is_err());
+            assert!(encode_analysis_ir_json(&analysis).is_err());
+        }
         analysis.program_model.as_mut().unwrap().completion =
             Some("sequence:flow:query:absent".into());
         assert!(encode_analysis_ir_json(&analysis).is_err());
@@ -434,7 +472,17 @@ mod tests {
             binding
         );
         binding.program_model.as_mut().unwrap().timeout_ms = Some(50);
-        assert!(encode_binding_ir_json(&binding).is_err());
+        assert!(!crate::validate_binding_analysis_ir(&binding, &analysis).is_valid());
+        analysis.program_model.as_mut().unwrap().timeout_ms = Some(50);
+        assert!(crate::validate_binding_analysis_ir(&binding, &analysis).is_valid());
+        assert_eq!(
+            decode_binding_ir_json(&encode_binding_ir_json(&binding).unwrap()).unwrap(),
+            binding
+        );
+        assert_eq!(
+            decode_analysis_ir_json(&encode_analysis_ir_json(&analysis).unwrap()).unwrap(),
+            analysis
+        );
         binding.program_model.as_mut().unwrap().timeout_ms = None;
         for invalid in [
             "branch:flow:sent=query:received=response",
@@ -445,6 +493,96 @@ mod tests {
         ] {
             binding.program_model.as_mut().unwrap().completion = Some(invalid.into());
             assert!(encode_binding_ir_json(&binding).is_err(), "{invalid}");
+        }
+    }
+
+    #[test]
+    fn partition_key_is_part_of_execution_but_not_probe_requirements() {
+        let mut report = analysis_report();
+        let model = report.program_model.as_mut().unwrap();
+        let mut response = model.rules[0].clone();
+        response.rule_index = 1;
+        response.phase = Some("response".into());
+        model.rules.push(response);
+        let label = "branch:socket:+id,stream:ok=query,response";
+        model.completion = Some(label.into());
+        assert!(encode_analysis_ir_json(&report).is_err());
+        for rule in &mut report.program_model.as_mut().unwrap().rules {
+            rule.dedupe = false;
+        }
+        let bytes = encode_analysis_ir_json(&report).unwrap();
+        assert_eq!(decode_analysis_ir_json(&bytes).unwrap(), report);
+        let mut changed = report.clone();
+        changed.program_model.as_mut().unwrap().completion = Some(label.replace("id,stream", "id"));
+        assert_ne!(report.fingerprint(), changed.fingerprint());
+        let diff = crate::diff_analysis_ir(&report, &changed).unwrap();
+        assert_eq!(diff.changes.len(), 1);
+        assert_eq!(diff.changes[0].impact, crate::IrChangeImpact::Execution);
+    }
+
+    #[test]
+    fn field_guard_round_trip_changes_execution_and_requires_all_observations() {
+        let mut report = analysis_report();
+        let model = report.program_model.as_mut().unwrap();
+        let mut response = model.rules[0].clone();
+        response.rule_index = 1;
+        response.phase = Some("response".into());
+        model.rules.push(response);
+        let label = "branch:flow:@v=query,packet_len:!response=packet_len,ge,v:ok=query,response";
+        model.completion = Some(label.to_string());
+        assert!(encode_analysis_ir_json(&report).is_err());
+        for rule in &mut report.program_model.as_mut().unwrap().rules {
+            rule.dedupe = false;
+        }
+        assert_eq!(
+            decode_analysis_ir_json(&encode_analysis_ir_json(&report).unwrap()).unwrap(),
+            report
+        );
+        let mut changed = report.clone();
+        changed.program_model.as_mut().unwrap().completion = Some(label.replace(",ge,", ",lt,"));
+        assert_ne!(report.fingerprint(), changed.fingerprint());
+        let diff = crate::diff_analysis_ir(&report, &changed).unwrap();
+        assert_eq!(diff.changes[0].impact, crate::IrChangeImpact::Execution);
+        changed.program_model.as_mut().unwrap().completion =
+            Some(label.replace(",ge,v", ",ge,absent"));
+        assert!(encode_analysis_ir_json(&changed).is_err());
+    }
+
+    #[test]
+    fn repeat_bounds_are_checked_on_wire_and_change_execution_identity() {
+        let mut analysis = analysis_report();
+        let model = analysis.program_model.as_mut().unwrap();
+        let mut response = model.rules[0].clone();
+        response.rule_index = 1;
+        response.phase = Some("response".into());
+        model.rules.push(response);
+        model.completion = Some("branch:flow:~1-3=query:finished=query,response".into());
+        assert!(
+            encode_analysis_ir_json(&analysis).is_err(),
+            "deduplication hides rounds"
+        );
+        analysis.program_model.as_mut().unwrap().rules[0].dedupe = false;
+        assert_eq!(
+            decode_analysis_ir_json(&encode_analysis_ir_json(&analysis).unwrap()).unwrap(),
+            analysis
+        );
+        let mut changed = analysis.clone();
+        changed.program_model.as_mut().unwrap().completion =
+            Some("branch:flow:~1-4=query:finished=query,response".into());
+        assert_ne!(analysis.fingerprint(), changed.fingerprint());
+        let diff = crate::diff_analysis_ir(&analysis, &changed).unwrap();
+        assert_eq!(diff.changes[0].impact, crate::IrChangeImpact::Execution);
+        for label in [
+            "~0-0=query",
+            "~0-64=query",
+            "~02-3=query",
+            "~2-3=response",
+            "~2-3=query:~1-5=query",
+            "~3-1=query",
+        ] {
+            changed.program_model.as_mut().unwrap().completion =
+                Some(format!("branch:flow:{label}:finished=query,response"));
+            assert!(encode_analysis_ir_json(&changed).is_err(), "{label}");
         }
     }
 

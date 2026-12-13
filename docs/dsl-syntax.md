@@ -30,11 +30,22 @@ Then extend the binding with Elixir-style pipeline steps:
 - `|> param :sock_lineage_fragment.capture_comm, true`
 - `|> evidence :sock_lineage, :core_requirement`
 - `|> sequence :socket, :hello, :ask, :answer` (or `:flow`)
-- `|> transaction :coalesce` (or `:ambiguous`)
+- `|> transaction :coalesce` (or `:ambiguous`); optional `, overflow: :stop` (default) or `, overflow: :drain_known`
+- `|> key :local_port, :coap_message_id, :coap_token` (once after `transaction`; [supported fields](dsl-reference.md#transaction-keys))
 - `|> branch :flow` (or `:socket`), then `|> optional :context` if needed
   and at least two paths such as `|> when :ok, :context, :accepted` and
   `|> when :no, :context, :rejected`
-- `|> timing timeout_ms: 1000` (only with a sequence or supported transaction)
+- `|> partition :coap_message_id` after `branch :socket`: follow
+  [interleaved requests](dsl-reference.md#partitioned-branches) separately,
+  including a single `when` path
+- `|> bind :request, :packet_len, :size` then
+  `|> compare :reply, :packet_len, :gt, :size` after `branch`: require a
+  larger reply packet. [Field guards](dsl-reference.md#field-guards)
+  also allow a single `when` path.
+- `|> repeat :request, :page, min: 1, max: 3` after `branch`: allow
+  [whole rounds](dsl-reference.md#bounded-repeats), including a single
+  `when` path with an explicit terminal after the block
+- `|> timing timeout_ms: 1000` (with a sequence, branch or supported transaction)
 - `|> observe pred: ..., stage: ..., event: ..., narr: ..., dedupe: ...`
 - `|> program_rule pred: ..., stage: ..., narr: ..., dedupe: ...`
 - `|> reason_rule pred: ..., event: ..., narr: ..., dedupe: ...`

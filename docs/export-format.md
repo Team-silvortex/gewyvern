@@ -370,7 +370,8 @@ Each program flow currently exports:
 - `operation`
 - `transport_flows`
 - `stages`
-- `outcome` (optional, only for a completed [branch](dsl-reference.md#conditional-paths))
+- `outcome` (optional, only for a completed unpartitioned [branch](dsl-reference.md#conditional-paths))
+- `partitions` (only for [partitioned branches](dsl-reference.md#partitioned-branches))
 - `narrative`
 
 For example, `"outcome":{"terminal":"server_error","stages":[1,3]}` refers
@@ -381,6 +382,20 @@ The full stage list, including later observations, is retained. A missing
 outcome does not imply failure. Replay preserves the recorded path and
 checks its references; it does not rerun the original program. An outcome
 is not proof of a protocol operation: check `protocol_ir` separately.
+
+Partitioned flows use `partitions` **instead of** `outcome`. Its `outcomes`
+array holds up to 64 paths in completion order, each with its own original
+stage indices. For example, `[1,2]` may precede `[0,3]`. No two paths can
+claim the same fact. The array may be empty. `partitions.truncated` reports
+incomplete coverage even without timing. Keys are not serialized in this
+object. Raw facts remain subject to their own sampling policy.
+
+With [bounded repeats](dsl-reference.md#bounded-repeats), `outcome.repeats`
+lists blocks in path order. Each has `phases`, inclusive `min` and `max`,
+and observed `iterations` (including zero when skipped). `stages` still lists
+each occurrence separately, in increasing fact order. Replay checks that the
+declared blocks explain the actual repeated names and counts. Ordinary paths
+omit `repeats`.
 
 Current built-in `operation` values are:
 
@@ -404,6 +419,11 @@ included. PID filtering drops a summary if it removes facts or flows.
 JSON replay preserves the original summary; it does not re-time the
 millisecond-serialized facts against today's clock.
 
+Single-target `--summary-only --json` includes the same `program_timing`
+object as the full JSON export, without the underlying facts. The text
+summary shows counts and available total percentiles. For branches it
+reports `percentiles=per_terminal` rather than pooling different paths.
+
 - `timeout_ms` is the program threshold. `frozen` means the host supplied an
   event-time horizon, not that the network was lossless.
 - `completed` counts unambiguous timed paths. `late` is the subset whose total
@@ -423,6 +443,50 @@ millisecond-serialized facts against today's clock.
 - `truncated` means the matcher could not finish or the shared 65,536-value
   budget for totals plus transitions was exceeded. Counts can be partial;
   all distributions are null rather than biased prefix statistics.
+  On transaction overflow (a new key beyond 64), the default `:stop` keeps
+  earlier completions but stops matching this flow. With `overflow: :drain_known`
+  (used by CoAP), only new admissions stop for this flow. The matcher still
+  processes repeats and replies for admitted keys. A freed slot is not
+  reused after overflow: a new start might be a retry of a dropped request.
+
+#### Branch Statistics
+
+Only timed branches add `program_timing.branches`. The window's `total`
+is null and `transitions` is empty: there is no percentile across unrelated
+terminals. The shared sample budget covers all terminal totals and edges.
+A truncated branch report omits all edge samples and leaves every total null.
+
+- `branches.terminals` maps each declared terminal to its counters, even if
+  unused. `observed = completed + untimed + invalid_clock`. A single observed
+  phase counts as `untimed`, not a sample of zero. `late` is a subset of
+  `completed`. By default the first selected leaf closes its flow, including
+  any losing socket cursors. With `partition`, completion closes only that
+  path and other keys keep their waits. A conflicting key contributes once
+  to `ambiguous`, not to timeouts.
+- Each terminal's `total` measures the time from first to last observed
+  phase. Its `transitions` group adjacent observed pairs by `from` and `to`.
+  For `a, optional b, c`, skipping `b` contributes only to `a -> c`.
+  Edge sample counts can differ from the terminal's completion count.
+  Repeated edges, including self-transitions, contribute once per occurrence.
+  A three-round path can supply three samples but only one completion.
+- `branches.repeat_rejected` counts keys rejected for repeat order or bounds
+  (omitted when zero). Rejection is not an observed terminal or timeout.
+  The deadline always starts at the first observed stage, not the last round.
+- `branches.field_missing` and `branches.comparison_missed` count skipped
+  candidates on timed branches: a required field was unavailable or a
+  comparison failed, respectively. Both are omitted when zero. These are
+  not timeout counts. Neither timing nor outcomes serialize register values;
+  the sampling policy of the original facts is unchanged.
+- `branches.waits` maps a phase to `candidates`, `pending` and `timed_out`.
+  No observed start means no wait. For an unresolved flow each active key
+  contributes one wait after its last observed phase, or the last phase
+  reached by the deadline if it expired. Each phase has a unique prefix.
+  Only single-candidate waits also appear in that terminal's counters;
+  shared waits are already included in window counts. Do not add them again.
+- A later snapshot can replace a timeout with a late completion. A timeout
+  is missing evidence at a deadline, not a synthetic failure terminal.
+  Replay checks terminal and single-stage counts against recorded flow
+  outcomes, and late counts against the threshold and duration range.
 
 ### `reasons`
 

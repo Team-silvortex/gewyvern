@@ -2,23 +2,6 @@
 //! Do not inspect bodies, authentication material or contact addresses.
 use super::{PacketDir, UdpMessageKind};
 
-pub(super) struct Transaction<'a> {
-    branch: &'a str,
-    call_id: &'a str,
-    number: u32,
-}
-
-impl Transaction<'_> {
-    pub(super) fn key(&self) -> Vec<u8> {
-        // Method is fixed by the operation. NUL cannot occur in either field.
-        let mut key = self.number.to_be_bytes().to_vec();
-        key.extend(self.branch.as_bytes());
-        key.push(0);
-        key.extend(self.call_id.as_bytes());
-        key
-    }
-}
-
 fn branch(via: &str) -> Option<&str> {
     let mut parts = via.split(',').next()?.split(';');
     let sent_by = parts.next()?.strip_prefix("SIP/2.0/UDP ")?;
@@ -94,7 +77,7 @@ pub(super) fn parse(
     dir: PacketDir,
     bytes: &[u8],
     len: usize,
-) -> Option<Transaction<'_>> {
+) -> Option<super::UdpObservation<'_>> {
     let end = bytes.windows(4).position(|s| s == b"\r\n\r\n")?;
     let mut lines = std::str::from_utf8(&bytes[..end]).ok()?.split("\r\n");
     let first = lines.next()?;
@@ -156,7 +139,7 @@ pub(super) fn parse(
     if number > i32::MAX as u32 {
         return None;
     }
-    Some(Transaction {
+    Some(super::UdpObservation::Sip {
         branch: branch(via?)?,
         call_id,
         number,

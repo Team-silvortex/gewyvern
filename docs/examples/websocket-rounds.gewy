@@ -1,0 +1,23 @@
+# Offline frame-order example. Counts observations, not application replies.
+fn text_rounds(lower: u64, upper: u64) =
+  |> repeat :send_text_frame, :receive_text_frame, min: $lower, max: $upper
+
+template :websocket_rounds
+|> window :default_5s
+|> fragment :tcp_packet_meta_fragment
+|> fragment :tcp_state_fragment
+|> fragment :route_meta_fragment
+|> fragment :sock_lineage_fragment
+|> operation :websocket_frame
+|> branch :socket
+|> use :text_rounds, 2, 3
+|> when :inbound_binary, :send_text_frame, :receive_text_frame, :receive_binary_frame
+|> when :outbound_binary, :send_text_frame, :receive_text_frame, :send_binary_frame
+|> timing timeout_ms: 1000
+|> reason_model :websocket_rounds_reason
+|> observe pred: "tcp_message_observed:ws_send_text", stage: :packet_observed, event: :packet_observed, narr: "static:outbound text frame", dedupe: false, mod: :frames, phase: :send_text_frame
+|> observe pred: "tcp_message_observed:ws_receive_text", stage: :packet_observed, event: :packet_observed, narr: "static:inbound text frame", dedupe: false, mod: :frames, phase: :receive_text_frame
+|> observe pred: "tcp_message_observed:ws_send_binary", stage: :packet_observed, event: :packet_observed, narr: "static:outbound binary frame", dedupe: false, mod: :frames, phase: :send_binary_frame
+|> observe pred: "tcp_message_observed:ws_receive_binary", stage: :packet_observed, event: :packet_observed, narr: "static:inbound binary frame", dedupe: false, mod: :frames, phase: :receive_binary_frame
+|> param :sock_lineage_fragment.capture_comm, true
+|> param :tcp_packet_meta_fragment.sample_payload_offsets, "0..8"

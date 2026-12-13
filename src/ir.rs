@@ -36,6 +36,7 @@ pub use self::syslog::SyslogUdpCounts;
 pub use self::tcp_message::TcpMessageKind;
 pub use self::tunnel::TunnelPacketKind;
 pub use self::udp_message::UdpMessageKind;
+pub(crate) use self::udp_message::{MAX_SAMPLE as UDP_MESSAGE_SAMPLE, UdpObservation};
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 pub struct PayloadByteMatch {

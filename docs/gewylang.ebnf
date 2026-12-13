@@ -92,14 +92,31 @@ string_escape       = "\\", ( '"' | "\\" | "n" | "r" | "t" ) ;
 - Positional call arguments precede named arguments.
 - At most one completion policy survives expansion. `sequence` takes a flow
   or socket scope followed by 2..64 distinct phase names. `transaction` takes
-  one retry policy (coalesce or ambiguous). These arguments are positional.
+  one positional retry policy (coalesce or ambiguous), optionally followed by
+  the keyword overflow: (stop by default, or drain_known). Both are atoms.
+- At most one `key` follows `transaction`. It takes 1..4 distinct positional
+  field names (atom parameters; 1..128 ASCII letters, digits, _, . or -).
+  Order is insignificant. The host checks the operation's required fields
+  and which additional fields are available in both directions.
 - `branch` takes one flow or socket scope. Each following `when` takes a
   terminal name and one or more ordered phases; `optional` takes a single
   non-terminal phase name. All arguments are positional. After expansion
-  require 2..32 distinct terminals and at most 64 distinct phases in a
-  prefix tree. Branch names are 1..128 ASCII letters, digits, _, . or -.
-- A program with a sequence or transaction may have one `timing` step. Its
-  single named `timeout_ms` must be positive and fit the observation window.
+  require 2..32 distinct terminals (1..32 with repeat, compare or partition) and at most
+  64 consuming states in a prefix tree after unrolling. Branch names use
+  1..128 ASCII letters, digits, _, . or -.
+- At most one `partition` follows `branch :socket`. It takes 1..4 distinct
+  positional field atoms. All paths start with the same required phase
+  outside any repeat and end with a later terminal.
+- `bind phase, field, variable` and `compare phase, field, op, variable`
+  follow `branch`. Arguments are positional atoms; op is one of eq, ne,
+  lt, le, gt or ge. Allow up to 8 bindings and 16 comparisons. Every read
+  requires an earlier non-optional writer on every path reaching the read.
+- `repeat` follows `branch`. One or more positional phase names precede
+  exactly two named u64 bounds, `min` and `max`, with 0 <= min <= max
+  and max > 0. Blocks are contiguous, non-overlapping and non-terminal.
+  No member can be marked optional. A zero minimum skips the whole block.
+- A program with a sequence, branch or supported transaction may have one
+  `timing` step. Its single named `timeout_ms` must be positive and fit the observation window.
 - Rules use named compact fields in canonical order.
 - The `observe` step requires named `pred`, `stage`, `event`, `narr` and
   `dedupe` fields or their long aliases. Both rules share optional `mod`

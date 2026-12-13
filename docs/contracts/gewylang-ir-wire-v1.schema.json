@@ -14,7 +14,7 @@
   "$defs": {
     "completion": {
       "type": "string",
-      "pattern": "^(transaction:(coalesce|ambiguous)|sequence:(flow|socket)(:[^:\\s]+){2,64}|branch:(flow|socket)(:[?][A-Za-z0-9_.-]{1,128}){0,64}(:[A-Za-z0-9_.-]{1,128}=[A-Za-z0-9_.-]{1,128}(,[A-Za-z0-9_.-]{1,128}){0,63}){2,32})$"
+      "pattern": "^(transaction:(coalesce|ambiguous)(:drain_known)?(:[+][A-Za-z0-9_.-]{1,128}(,[A-Za-z0-9_.-]{1,128}){0,3})?|sequence:(flow|socket)(:[^:\\s]+){2,64}|branch:(flow|socket(:[+][A-Za-z0-9_.-]{1,128}(,[A-Za-z0-9_.-]{1,128}){0,3})?)(:[?][A-Za-z0-9_.-]{1,128}){0,64}(:~[0-9]{1,2}-[0-9]{1,2}=[A-Za-z0-9_.-]{1,128}(,[A-Za-z0-9_.-]{1,128}){0,63}){0,64}(:@[A-Za-z0-9_.-]{1,128}=[A-Za-z0-9_.-]{1,128},[A-Za-z0-9_.-]{1,128}){0,8}(:![A-Za-z0-9_.-]{1,128}=[A-Za-z0-9_.-]{1,128},(eq|ne|lt|le|gt|ge),[A-Za-z0-9_.-]{1,128}){0,16}(:[A-Za-z0-9_.-]{1,128}=[A-Za-z0-9_.-]{1,128}(,[A-Za-z0-9_.-]{1,128}){0,63}){1,32})$"
     },
     "fingerprint": {
       "type": "object",

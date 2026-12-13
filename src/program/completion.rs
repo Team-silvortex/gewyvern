@@ -1,12 +1,13 @@
-use super::{FlowPredicate, ProgramModel, ProgramOperation};
+use super::{FlowPredicate, ProgramModel, ProgramOperation, transaction::UdpTransaction};
 use crate::ir::{SignalKind, TcpMessageKind, UdpMessageKind};
 use crate::ledger::PacketDir;
-use gewylang_contract::{Completion, RetryPolicy, SequenceScope};
+use gewylang_contract::{Completion, SequenceScope};
 use gewylang_ir::{ObservationPhases, ObservationRole, ObservationRule, observation_phases};
 
 #[derive(Default)]
 pub(crate) struct CompletionPlan<'a> {
     pub branch: Option<&'a gewylang_contract::BranchPlan>,
+    pub fields: super::FieldProjection<'a>,
     pub sequence: Option<(SequenceScope, &'a [String])>,
     pub udp: Option<UdpPlan<'a>>,
 }
@@ -14,7 +15,7 @@ pub(crate) struct CompletionPlan<'a> {
 pub(crate) struct UdpPlan<'a> {
     pub kind: UdpMessageKind,
     pub phases: Option<ObservationPhases<'a>>,
-    pub retry: Option<RetryPolicy>,
+    pub transaction: Option<UdpTransaction>,
 }
 
 impl CompletionPlan<'_> {
@@ -71,26 +72,29 @@ impl ProgramModel {
             "syslog_udp_message" => Some(UdpMessageKind::SyslogUdp),
             _ => UdpMessageKind::from_label(operation),
         };
+        let transaction = match &self.completion {
+            Some(Completion::Transaction(plan)) => Some(plan),
+            _ => None,
+        };
         let mut plan = CompletionPlan {
             sequence: None,
             branch: None,
-            udp: kind.map(|kind| UdpPlan {
-                kind,
-                phases: self.udp_phases(kind),
-                retry: kind.retry_policy(),
-            }),
+            fields: Default::default(),
+            udp: match kind {
+                Some(kind) => Some(UdpPlan {
+                    kind,
+                    phases: self.udp_phases(kind),
+                    transaction: UdpTransaction::compile(kind, transaction)?,
+                }),
+                None => None,
+            },
         };
         match &self.completion {
             None => {}
-            Some(Completion::Transaction(retry)) => {
-                let Some(udp) = plan.udp.as_mut().filter(|udp| udp.retry.is_some()) else {
+            Some(Completion::Transaction(_)) => {
+                let Some(udp) = plan.udp.as_ref().filter(|udp| udp.transaction.is_some()) else {
                     return Err("transaction requires a paired UDP message operation");
                 };
-                if *retry == RetryPolicy::Coalesce && udp.retry == Some(RetryPolicy::Ambiguous) {
-                    return Err(
-                        "transaction cannot coalesce requests without a reliable echoed key",
-                    );
-                }
                 if !matches!(udp.phases, Some(ObservationPhases::Exchange { .. })) {
                     return Err(
                         "transaction requires unique send and receive phases in one module",
@@ -120,16 +124,23 @@ impl ProgramModel {
                 {
                     return Err("timing requires a direct one-to-one transaction adapter");
                 }
-                udp.retry = Some(*retry);
             }
             Some(Completion::Branch(branch)) => {
-                if self.timeout_ms.is_some() {
-                    return Err("timing cannot be combined with branch");
-                }
                 if imap_messages(operation).is_some() {
                     return Err("IMAP requires the complete socket sequence");
                 }
                 self.validate_phases(branch.scope(), branch.phases(), None)?;
+                if self.rules.iter().any(|r| {
+                    r.signal.is_some()
+                        && r.dedupe
+                        && r.phase
+                            .as_deref()
+                            .and_then(|p| branch.repeat_for(p))
+                            .is_some_and(|b| b.max > 1)
+                }) {
+                    return Err("repeat requires non-deduplicating observations");
+                }
+                plan.fields = super::FieldProjection::compile(branch, &self.rules)?;
                 plan.branch = Some(branch);
             }
             Some(Completion::Sequence { scope, phases }) => {
@@ -184,19 +195,5 @@ fn imap_messages(operation: &str) -> Option<&'static [TcpMessageKind]> {
         "imap_auth_denied" => Some(&[ImapBanner, ImapLogin, ImapLoginNo]),
         "imap_select" => Some(&[ImapBanner, ImapLogin, ImapLoginOk, ImapSelect, ImapSelectOk]),
         _ => None,
-    }
-}
-
-impl UdpMessageKind {
-    // An explicit policy may be stricter, never more optimistic than the key.
-    fn retry_policy(self) -> Option<RetryPolicy> {
-        use UdpMessageKind::*;
-        match self {
-            CoapGet | CoapPost | CoapPut | CoapDelete | SsdpDiscovery | SipRegister | SipInvite
-            | SipBye => Some(RetryPolicy::Coalesce),
-            TftpRead | TftpWrite | TftpError | KerberosAs | KerberosTgs | KerberosAsError
-            | RadiusAccess | RadiusDenied | RadiusChallenge => Some(RetryPolicy::Ambiguous),
-            SsdpNotify | SyslogUdp | SipResponse | Sip4xx | Sip5xx | Sip6xx => None,
-        }
     }
 }

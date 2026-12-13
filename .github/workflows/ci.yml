@@ -429,6 +429,14 @@ jobs:
           rustfmt +1.98.0 --edition 2024 --check crates/leserpent-hir/src/leserpent_profile.rs
           rustfmt +1.98.0 --edition 2024 --check crates/leserpent-vm/src/leserpent_profile.rs
 
+      # Workspace builds unify features and cannot verify the portable runtime.
+      - name: Check standalone GewyLang runtime without std
+        run: |
+          rustup target add aarch64-unknown-none --toolchain 1.98.0
+          cargo +1.98.0 build --locked --offline -p gewylang-ir --no-default-features --lib --target aarch64-unknown-none
+          cargo +1.98.0 test --locked --offline -p gewylang-ir --no-default-features
+          cargo +1.98.0 clippy --locked --offline -p gewylang-ir --no-default-features --all-targets -- -D warnings
+
       - name: Run Clippy
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 

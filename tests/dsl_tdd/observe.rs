@@ -37,6 +37,180 @@ fn observe_is_equivalent_to_explicit_rules_and_preserves_typed_arguments() {
 }
 
 #[test]
+fn partition_changes_analysis_not_live_udp_attachment_or_sampling() {
+    use gewyvern::live_capture::{CaptureOptions, session_config};
+    use gewyvern::runtime::{RuntimeSession, SessionConfig};
+
+    let source = include_str!("../../docs/examples/coap-message-id.gewy");
+    let keyed = source.replace(
+        "branch :socket",
+        "branch :socket\n  |> partition :remote_port, :coap_message_id",
+    );
+    let prepare = |src: &str| {
+        let config = SessionConfig::for_binding(compile_str(src).unwrap()).unwrap();
+        let config = session_config(
+            config,
+            &CaptureOptions {
+                cgroup: "/sys/fs/cgroup/test".into(),
+                udp_port: 5683,
+                ring_bytes: 8192,
+                max_facts: 128,
+            },
+        )
+        .unwrap();
+        let model = config.template.program_model.clone().unwrap();
+        let bundle = RuntimeSession::start(config).unwrap().into_export_bundle();
+        (model, bundle)
+    };
+    let (before, base) = prepare(source);
+    let (after, split) = prepare(&keyed);
+    assert_ne!(before.completion, after.completion);
+    assert_eq!(base.attach_plan, split.attach_plan);
+    assert_eq!(base.fragment_params, split.fragment_params);
+    assert_eq!(base.evidence_overrides, split.evidence_overrides);
+    assert_eq!(base.attach_report, split.attach_report);
+    assert!(
+        base.attach_plan
+            .fragments
+            .iter()
+            .any(|f| !f.maps.is_empty())
+    );
+    let typed = format!(
+        "fn keys(id: atom) =\n  |> partition $id, :remote_port\n\n{}",
+        keyed.replace(
+            "partition :remote_port, :coap_message_id",
+            "use :keys, :coap_message_id"
+        )
+    );
+    assert_eq!(prepare(&typed).0.completion, after.completion);
+    for invalid in [
+        typed.replace("id: atom", "id: phase"),
+        keyed.replace("partition :remote_port", "partition :unavailable"),
+        keyed.replace("partition :remote_port", "partition :coap_message_id"),
+        keyed.replace("branch :socket", "branch :flow"),
+        keyed.replace("dedupe: false", "dedupe: true"),
+        keyed.replace(
+            "branch :socket",
+            "branch :socket\n  |> partition :packet_len",
+        ),
+    ] {
+        assert!(compile_str(&invalid).is_err(), "{invalid}");
+    }
+}
+
+#[test]
+fn field_guards_validate_typed_parameters_dominance_and_host_field_kinds() {
+    let src = include_str!("../../docs/examples/coap-message-id.gewy");
+    let binding = "bind :send_request, :coap_message_id, :mid";
+    let test = "compare :receive_response, :coap_message_id, :eq, :mid";
+    let label = |s: &str| {
+        compile_str(s)
+            .unwrap()
+            .template
+            .program_model
+            .unwrap()
+            .completion
+            .unwrap()
+            .to_string()
+    };
+    let expected = label(src);
+    assert_eq!(
+        expected,
+        "branch:socket:@mid=send_request,coap_message_id:!receive_response=coap_message_id,eq,mid:same_id=send_request,receive_response"
+    );
+    let typed = format!(
+        "fn check(source: phase, target: phase, field: atom, variable: atom) =\n  |> bind $source, $field, $variable\n  |> compare $target, $field, :eq, $variable\n\n{}",
+        src.replace(
+            binding,
+            "use :check, :send_request, :receive_response, :coap_message_id, :mid"
+        )
+        .replace(&format!("  |> {test}\n"), "")
+    );
+    assert_eq!(label(&typed), expected);
+    assert!(compile_str(&typed.replace("target: phase", "target: bool")).is_err());
+    assert!(compile_str(&typed.replace("field: atom", "field: phase")).is_err());
+    for invalid in [
+        src.replace(binding, "bind :send_request, :mid"),
+        src.replace(test, "compare :receive_response, :coap_message_id, :mid"),
+        src.replace(binding, &format!("{binding}\n  |> {binding}")),
+        src.replace(test, &format!("{test}\n  |> {test}")),
+        src.replace("  |> branch :socket\n", ""),
+        src.replace(":eq, :mid", ":bad, :mid"),
+        src.replace(":eq, :mid", ":eq, :other"),
+        src.replace(":coap_message_id,", ":payload_bytes,"),
+        src.replacen(":coap_message_id,", ":packet_len,", 1),
+        src.replace("bind :send_request", "bind :receive_response"),
+        src.replace(binding, &format!("optional :send_request\n  |> {binding}")),
+        src.replace(
+            "branch :socket",
+            "branch :socket\n  |> repeat :send_request, min: 0, max: 2",
+        ),
+        src.replace("dedupe: false", "dedupe: true"),
+        src.replace("remote_to_local:coap_get", "remote_to_local:sip_4xx"),
+    ] {
+        let error = compile_str(&invalid).unwrap_err();
+        assert!(error.line().is_some(), "{error:?}");
+    }
+}
+
+#[test]
+fn bounded_repeats_are_typed_and_checked_after_expansion() {
+    let source = include_str!("../../docs/examples/websocket-rounds.gewy");
+    let binding = compile_str(source).unwrap();
+    let label = binding
+        .template
+        .program_model
+        .unwrap()
+        .completion
+        .unwrap()
+        .to_string();
+    assert_eq!(
+        label,
+        "branch:socket:~2-3=send_text_frame,receive_text_frame:inbound_binary=send_text_frame,receive_text_frame,receive_binary_frame:outbound_binary=send_text_frame,receive_text_frame,send_binary_frame"
+    );
+    let body = "repeat :send_text_frame, :receive_text_frame, min: $lower, max: $upper";
+    for invalid in [
+        source.replace("lower: u64", "lower: bool"),
+        source.replace("2, 3", "4, 3"),
+        source.replace("2, 3", "0, 0"),
+        source.replace("2, 3", "1, 32"),
+        source.replace("2, 3", "1, 18446744073709551615"),
+        source.replace(", max: $upper", ""),
+        source.replace(", max: $upper", ", min: $upper"),
+        source.replace("min: $lower", "unknown: $lower"),
+        source.replace(
+            body,
+            "repeat :receive_text_frame, :send_text_frame, min: $lower, max: $upper",
+        ),
+        source.replace(
+            body,
+            "repeat :receive_binary_frame, min: $lower, max: $upper",
+        ),
+        source.replace(body, "repeat :absent, min: $lower, max: $upper"),
+        source.replace(
+            "branch :socket",
+            "branch :socket\n|> optional :send_text_frame",
+        ),
+        source.replace(
+            "branch :socket",
+            "branch :socket\n|> repeat :receive_text_frame, min: 0, max: 2",
+        ),
+        source.replace(
+            "branch :socket",
+            "repeat :send_text_frame, min: 1, max: 2\n|> branch :socket",
+        ),
+        source.replacen("dedupe: false", "dedupe: true", 1),
+        source.replace(
+            ":outbound_binary, :send_text_frame, :receive_text_frame",
+            ":outbound_binary, :send_text_frame",
+        ),
+    ] {
+        let err = compile_str(&invalid).unwrap_err();
+        assert!(err.line().is_some(), "{err:?}");
+    }
+}
+
+#[test]
 fn branch_expansion_checks_scope_names_paths_and_rules() {
     let source = include_str!("../../protocols/sip/denied/main.gewy");
     let first = "when :client_error, :resolve_peer, :receive_4xx";
@@ -52,6 +226,12 @@ fn branch_expansion_checks_scope_names_paths_and_rules() {
             .to_string()
     };
     let label = completion(source);
+    let model = compile_str(source).unwrap().template.program_model.unwrap();
+    assert_eq!(model.timeout_ms, Some(1000));
+    assert_eq!(
+        completion(&source.replace("  |> timing timeout_ms: 1000\n", "")),
+        label
+    );
     assert_eq!(
         label,
         "branch:flow:?resolve_peer:client_error=resolve_peer,receive_4xx:global_failure=resolve_peer,receive_6xx:server_error=resolve_peer,receive_5xx"
@@ -76,6 +256,7 @@ fn branch_expansion_checks_scope_names_paths_and_rules() {
             "branch :flow",
             "branch :flow\n  |> sequence :flow, :bind, :resolve_peer",
         ),
+        source.replace("timeout_ms: 1000", "timeout_ms: 5001"),
         source.replace("branch :flow", "branch :flow\n  |> timing timeout_ms: 500"),
         source.replace(first, "when :client_error, :resolve_peer, :missing"),
         source.replace(first, "when :client_error, :resolve_peer, :resolve_peer"),
@@ -110,7 +291,7 @@ fn timing_requires_a_single_valid_in_window_threshold_and_completion() {
             "timeout_ms: 1000",
             "timeout_ms: 10\n  |> timing timeout_ms: 10",
         ),
-        src.replace("|> transaction :coalesce", ""),
+        src.replace("|> transaction :coalesce, overflow: :drain_known\n  |> key :local_port, :coap_message_id, :coap_token", ""),
     ] {
         let err = compile_str(&invalid).unwrap_err();
         assert!(err.line().is_some(), "{err:?}");
@@ -129,10 +310,99 @@ fn timing_requires_a_single_valid_in_window_threshold_and_completion() {
 }
 
 #[test]
+fn transaction_keys_are_canonical_typed_and_require_the_host_minimum() {
+    let src = include_str!("../../protocols/coap/get/main.gewy");
+    let key = "key :local_port, :coap_message_id, :coap_token";
+    let tx = "transaction :coalesce, overflow: :drain_known";
+    let typed = format!(
+        "fn group(id: atom, opaque: atom) =\n  |> key $opaque, $id, :local_port\n\n{}",
+        src.replace(key, "use :group, :coap_message_id, :coap_token")
+    );
+    let binding = compile_str(src).unwrap();
+    assert_eq!(binding, compile_str(&typed).unwrap());
+    assert_eq!(
+        binding
+            .template
+            .program_model
+            .unwrap()
+            .completion
+            .unwrap()
+            .to_string(),
+        "transaction:coalesce:drain_known:+coap_message_id,coap_token,local_port"
+    );
+    for invalid in [
+        typed.replace("opaque: atom", "opaque: phase"),
+        src.replace(key, "key()"),
+        src.replace(key, "key :local_port, :coap_message_id"),
+        src.replace(key, "key :local_port, :coap_token"),
+        src.replace(key, "key :coap_message_id, :coap_token"),
+        src.replace(key, &format!("{key}, :local_port")),
+        src.replace(key, &format!("{key}, :remote_port, :packet_len")),
+        src.replace(key, &format!("{key}, :packet_len")),
+        src.replace(key, &format!("{key}, :radius_identifier")),
+        src.replace(key, &format!("{key}, :payload_byte0")),
+        src.replace(key, &format!("{key}, :{}", "x".repeat(129))),
+        src.replace(key, &format!("{key}\n  |> {key}")),
+        src.replace(&format!("{tx}\n  |> {key}"), &format!("{key}\n  |> {tx}")),
+        src.replace(tx, "sequence :flow, :send_request, :receive_response"),
+        src.replace(tx, "branch :socket"),
+        include_str!("../../protocols/sip/invite/main.gewy").replace(", :sip_call_id", ""),
+        include_str!("../../protocols/radius/access/main.gewy").replace(", :radius_identifier", ""),
+    ] {
+        let err = compile_str(&invalid).unwrap_err();
+        assert!(err.line().is_some(), "{err:?}");
+    }
+}
+
+#[test]
+fn transaction_overflow_is_an_optional_typed_keyword_with_a_canonical_default() {
+    let src = include_str!("../../protocols/coap/get/main.gewy")
+        .replace("  |> key :local_port, :coap_message_id, :coap_token\n", "");
+    let step = "transaction :coalesce, overflow: :drain_known";
+    let step_line = src.lines().position(|line| line.contains(step)).unwrap() + 1;
+    let label = |source: &str| {
+        compile_str(source)
+            .unwrap()
+            .template
+            .program_model
+            .unwrap()
+            .completion
+            .unwrap()
+            .to_string()
+    };
+    for retry in ["coalesce", "ambiguous"] {
+        let base = format!("transaction :{retry}");
+        let default = src.replace(step, &base);
+        let explicit = src.replace(step, &format!("{base}, overflow: :stop"));
+        assert_eq!(label(&default), format!("transaction:{retry}"));
+        assert_eq!(label(&default), label(&explicit));
+        let parameterized = format!(
+            "fn correlate(retry: atom, mode: atom) =\n  |> transaction $retry, overflow: $mode\n\n{}",
+            src.replace(step, &format!("use :correlate, :{retry}, :drain_known"))
+        );
+        assert_eq!(
+            label(&parameterized),
+            format!("transaction:{retry}:drain_known")
+        );
+        assert!(compile_str(&parameterized.replace("mode: atom", "mode: phase")).is_err());
+    }
+    for bad in [
+        "transaction :coalesce, overflow: :evict",
+        "transaction :coalesce, overflow: :stop, overflow: :drain_known",
+        "transaction :coalesce, overflow: :stop, other: :drain_known",
+        "transaction :coalesce, :drain_known",
+        "transaction overflow: :drain_known",
+    ] {
+        let err = compile_str(&src.replace(step, bad)).unwrap_err();
+        assert_eq!(err.line(), Some(step_line), "{bad}: {err:?}");
+    }
+}
+
+#[test]
 fn completion_declarations_are_checked_after_expansion() {
     let coap = include_str!("../../protocols/coap/get/main.gewy");
     let tftp = include_str!("../../protocols/tftp/read/main.gewy");
-    let declaration = "transaction :coalesce";
+    let declaration = "transaction :coalesce, overflow: :drain_known\n  |> key :local_port, :coap_message_id, :coap_token";
     for (invalid, cause) in [
         (
             coap.replace(declaration, "transaction :guess"),
@@ -167,6 +437,10 @@ fn completion_declarations_are_checked_after_expansion() {
         ),
         (
             tftp.replace(":ambiguous", ":coalesce"),
+            "reliable echoed key",
+        ),
+        (
+            tftp.replace(":ambiguous", ":coalesce, overflow: :drain_known"),
             "reliable echoed key",
         ),
     ] {

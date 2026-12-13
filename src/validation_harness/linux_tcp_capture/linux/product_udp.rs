@@ -412,6 +412,7 @@ mod tests {
             transport_flows: vec![],
             narrative: vec![],
             outcome: None,
+            partitions: None,
             stages: vec![ProgramStage::from_signal(
                 FactId(1),
                 SignalKind::DatagramObserved,
