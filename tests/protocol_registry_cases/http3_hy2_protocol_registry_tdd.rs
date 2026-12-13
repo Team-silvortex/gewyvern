@@ -7,7 +7,7 @@ use gewyvern::runtime::{RuntimeSession, SessionConfig};
 use std::time::{Duration, SystemTime};
 use support::{
     route_fact, sock_lineage_fact, udp_packet_fact_with_dir_and_ports_and_payload,
-    udp_quic_meta_fact, udp_quic_meta_fact_with_payload_bytes,
+    udp_quic_meta_fact,
 };
 
 fn dsl_fixture_path(name: &str) -> String {

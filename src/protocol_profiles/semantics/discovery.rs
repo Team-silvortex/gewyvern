@@ -155,13 +155,13 @@ pub(super) fn gre_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanticsS
     let (category, operator_focus, typical_signal) = match entry {
         "encap" => (
             "tunnel-encapsulation-path",
-            "GRE tunnel encapsulation on IP protocol 47 carrying an inner payload",
-            Some("IP protocol 47 GRE packet"),
+            "GREv0 encapsulation with a complete supported inner header",
+            Some("IP protocol 47, GREv0 and inner IPv4, IPv6 or Ethernet header"),
         ),
         "keepalive" => (
             "tunnel-liveness-path",
-            "minimal GRE keepalive-style liveness probe on a tunnel path",
-            Some("GRE flags/version prefix 0x0000"),
+            "GRE keepalive candidate, not confirmation of tunnel liveness",
+            Some("empty GRE protocol type 0, bare or wrapped in GRE/IPv4"),
         ),
         _ => return None,
     };
@@ -255,11 +255,11 @@ pub(super) fn nbns_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantics
 pub(super) fn ssdp_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanticsSummary> {
     let (operator_focus, typical_signal) = match entry {
         "discovery" => (
-            "active SSDP M-SEARCH discovery and HTTP-style response traffic",
+            "SSDP M-SEARCH and a target-compatible response on the same client socket",
             Some("M-SEARCH / HTTP response"),
         ),
         "notify" => (
-            "passive SSDP NOTIFY advertisement, alive, or byebye message",
+            "outbound SSDP alive or byebye advertisement header",
             Some("NOTIFY"),
         ),
         _ => return None,
@@ -280,8 +280,8 @@ pub(super) fn gtpu_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantics
     }
     summary(
         "tunnel-liveness-path",
-        "GTP-U echo request and echo response validating user-plane tunnel reachability",
-        Some("GTP-U Echo Request 0x01 + Echo Response 0x02"),
+        "GTP-U Echo candidate pair on one socket, not proof of tunnel reachability",
+        Some("UDP/2152 GTPv1-U Echo with zero TEID, matching sequence and response Recovery IE"),
         None,
         None,
         Some("protocol_entry_signal"),

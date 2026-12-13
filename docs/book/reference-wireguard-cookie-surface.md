@@ -22,9 +22,10 @@ The current `cookie` flow models:
 2. send a handshake initiation
 3. receive a cookie reply
 
-This is the narrowest WireGuard page to use when the peer is rate-limiting or
-asking the sender to continue with cookie-backed validation instead of replying
-with a normal handshake response.
+The type 3 reply has 64 bytes. Its receiver index at offset 4 must
+match the earlier initiation's sender index on the same socket. This
+is not a type 2 response, evidence that a retry succeeded or a verdict
+on why a peer replied.
 
 ## Machine-Readable Surface Semantics
 

@@ -118,7 +118,7 @@ pub(super) fn imap_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantics
         "auth" => summary(
             "mailbox-auth-path",
             "IMAP server greeting followed by LOGIN and tagged OK response",
-            Some("A001 LOGIN + A001 OK"),
+            Some("LOGIN + matching tagged OK"),
             None,
             None,
             Some("protocol_entry_signal"),
@@ -131,8 +131,8 @@ pub(super) fn imap_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantics
         ),
         "select" => summary(
             "mailbox-select-path",
-            "IMAP authenticated session selecting a mailbox for message access",
-            Some("A002 SELECT + A002 OK"),
+            "IMAP LOGIN and SELECT headers followed by their respective tagged OK replies",
+            Some("SELECT + matching tagged OK"),
             None,
             None,
             Some("protocol_entry_signal"),
@@ -145,7 +145,7 @@ pub(super) fn kerberos_entry_semantics(entry: &str) -> Option<ProtocolEntrySeman
     match entry {
         "as" => summary(
             "kerberos-as-path",
-            "Kerberos AS-REQ and AS-REP exchange issuing an initial ticket-granting ticket",
+            "Kerberos AS-REQ followed by an AS-REP envelope; ticket validity unknown",
             Some("AS-REQ + AS-REP"),
             None,
             None,
@@ -153,14 +153,14 @@ pub(super) fn kerberos_entry_semantics(entry: &str) -> Option<ProtocolEntrySeman
         ),
         "tgs" => summary(
             "kerberos-tgs-path",
-            "Kerberos TGS-REQ and TGS-REP exchange issuing a service ticket",
+            "Kerberos TGS-REQ followed by a TGS-REP envelope; ticket validity unknown",
             Some("TGS-REQ + TGS-REP"),
             None,
             None,
             Some("protocol_entry_signal"),
         ),
         "as-error" => failure(
-            "initial Kerberos authentication exchange failed with explicit KRB-ERROR",
+            "KRB-ERROR observed after an AS request; final authentication outcome unknown",
             Some("KRB-ERROR"),
             Some("semantic_error"),
             Some("protocol_error"),
@@ -271,16 +271,24 @@ pub(super) fn pop3_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantics
 
 pub(super) fn radius_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanticsSummary> {
     match entry {
+        "access" => summary(
+            "radius-access-path",
+            "matching RADIUS Access-Accept header; actual access not verified",
+            Some("Access-Request + Access-Accept"),
+            None,
+            None,
+            Some("protocol_entry_signal"),
+        ),
         "challenge" => summary(
             "continuation-path",
-            "identity challenge continuation during RADIUS Access-Challenge evaluation",
+            "matching RADIUS Access-Challenge; further exchange possible, no factor identified",
             Some("Access-Challenge"),
             None,
             None,
             None,
         ),
         "denied" => failure(
-            "identity access rejection during RADIUS Access-Reject evaluation",
+            "matching RADIUS Access-Reject header; peer identity not verified",
             Some("Access-Reject"),
             Some("server_denied"),
             Some("access_denied"),

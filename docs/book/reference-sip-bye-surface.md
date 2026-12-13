@@ -20,7 +20,7 @@ The current `bye` flow models:
 
 1. bind the process and resolve the upstream route
 2. send `BYE` over UDP
-3. receive a SIP response
+3. receive a matching SIP/2.0 200
 
 This is the narrowest SIP page to use when you want explicit teardown posture
 instead of registration or call setup.
@@ -35,8 +35,8 @@ Read this page after the SIP family hub when:
 
 ## Stability Notes
 
-The current entry records the coarse teardown exchange shape. It does not try
-to model every dialog-state nuance around the final response.
+Match the top Via branch, Call-ID and CSeq on the same client socket.
+A provisional response or a 200 for a different transaction is insufficient.
 
 For the broader family map, see
 [docs/book/reference-sip-surface.md](docs/book/reference-sip-surface.md).

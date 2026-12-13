@@ -19,7 +19,7 @@ or failed-response behavior.
 The current `denied` flow models:
 
 1. bind the process and resolve the peer route
-2. receive a SIP response whose status class byte is `4`, `5`, or `6`
+2. receive a SIP/2.0 response with status 400 to 699 and complete identifying headers
 
 This is the narrowest SIP page to use when you want a session-control failure
 posture without folding together successful responses or provisional progress.
@@ -34,8 +34,8 @@ Read this page after the SIP family hub when:
 
 ## Stability Notes
 
-The current entry classifies the status-code family by payload byte. It does
-not yet parse reason phrases, headers, dialog state, or retry policy.
+A class digit alone is not evidence. A failure response can stand
+alone without attributing it to a request or inferring a retry policy.
 
 For the broader family map, see
 [docs/book/reference-sip-surface.md](docs/book/reference-sip-surface.md).

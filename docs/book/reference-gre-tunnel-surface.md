@@ -43,10 +43,13 @@ The runtime phases are:
 
 ## Boundary
 
-GRE does not replace inner protocol analysis. It gives the debugger a stable
-outer tunnel frame so later stages can attach payload-specific interpretation
-without losing the encapsulation context.
+The keepalive entry distinguishes a bare empty GRE message with protocol
+type zero from the same message inside GRE and an unfragmented IPv4
+header. The outer wrapper can also qualify for `encap`. Ordinary GRE with
+zero flags does not qualify for `keepalive`. Neither entry verifies peer
+identity, delivery, or tunnel health.
 
+See the [tunnel predicate](../dsl-reference.md#tunnel-packet-observations).
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

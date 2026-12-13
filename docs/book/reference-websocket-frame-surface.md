@@ -10,7 +10,7 @@ Canonical entry: `frame`
 
 - Local-to-remote text or binary frames.
 - Remote-to-local text or binary frames.
-- Directionality, route, and process context.
+- Require one final text or binary frame, masked from the client and unmasked from the server. Length must match the whole frame. No prior upgrade is inferred.
 
 ## Typical Question
 

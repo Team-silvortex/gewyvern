@@ -48,25 +48,12 @@ fn hy2_close_runtime_path_materializes_auth_ok_and_close_stages() {
         Some(gewyvern::ir::QuicPacketType::Handshake),
         vec![gewyvern::ir::QuicFrameType::Crypto],
     ));
-    session.ingest(udp_quic_meta_fact(
-        7,
-        6911,
-        PacketDir::Egress,
-        Some(53111),
-        Some(443),
-        false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Stream],
-    ));
-    session.ingest(udp_quic_meta_fact(
+    session.ingest(crate::support::web::auth(7, 6911, 53111, PacketDir::Egress));
+    session.ingest(crate::support::web::auth(
         8,
         6911,
+        53111,
         PacketDir::Ingress,
-        Some(53111),
-        Some(443),
-        false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Stream],
     ));
     session.ingest(udp_quic_meta_fact(
         9,

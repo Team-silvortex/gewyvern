@@ -307,45 +307,21 @@ fn hy2_udp_relay_path_materializes_auth_and_datagram_stages() {
         Some(gewyvern::ir::QuicPacketType::Handshake),
         vec![gewyvern::ir::QuicFrameType::Crypto],
     ));
-    session.ingest(udp_quic_meta_fact(
-        7,
-        816,
-        PacketDir::Egress,
-        Some(42310),
-        Some(443),
-        false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Stream],
-    ));
-    session.ingest(udp_quic_meta_fact(
-        8,
-        816,
-        PacketDir::Ingress,
-        Some(42310),
-        Some(443),
-        false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Stream],
-    ));
-    session.ingest(udp_quic_meta_fact(
+    session.ingest(crate::support::web::auth(7, 816, 42310, PacketDir::Egress));
+    session.ingest(crate::support::web::auth(8, 816, 42310, PacketDir::Ingress));
+    session.ingest(crate::support::web::relay(
         9,
         816,
+        42310,
         PacketDir::Egress,
-        Some(42310),
-        Some(443),
-        false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Datagram],
+        true,
     ));
-    session.ingest(udp_quic_meta_fact(
+    session.ingest(crate::support::web::relay(
         10,
         816,
+        42310,
         PacketDir::Ingress,
-        Some(42310),
-        Some(443),
-        false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Datagram],
+        true,
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(120));
 
@@ -423,26 +399,8 @@ fn hy2_udp_relay_path_does_not_treat_stream_as_udp_datagram() {
         Some(gewyvern::ir::QuicPacketType::Handshake),
         vec![gewyvern::ir::QuicFrameType::Crypto],
     ));
-    session.ingest(udp_quic_meta_fact(
-        7,
-        817,
-        PacketDir::Egress,
-        Some(42310),
-        Some(443),
-        false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Stream],
-    ));
-    session.ingest(udp_quic_meta_fact(
-        8,
-        817,
-        PacketDir::Ingress,
-        Some(42310),
-        Some(443),
-        false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Stream],
-    ));
+    session.ingest(crate::support::web::auth(7, 817, 42310, PacketDir::Egress));
+    session.ingest(crate::support::web::auth(8, 817, 42310, PacketDir::Ingress));
     session.ingest(udp_quic_meta_fact(
         9,
         817,

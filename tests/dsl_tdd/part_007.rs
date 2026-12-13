@@ -293,26 +293,8 @@ fn hy2_auth_path_materializes_auth_request_and_ok_stages() {
         Some(gewyvern::ir::QuicPacketType::Handshake),
         vec![gewyvern::ir::QuicFrameType::Crypto],
     ));
-    session.ingest(udp_quic_meta_fact(
-        7,
-        814,
-        PacketDir::Egress,
-        Some(42310),
-        Some(443),
-        false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Stream],
-    ));
-    session.ingest(udp_quic_meta_fact(
-        8,
-        814,
-        PacketDir::Ingress,
-        Some(42310),
-        Some(443),
-        false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Stream],
-    ));
+    session.ingest(crate::support::web::auth(7, 814, 42310, PacketDir::Egress));
+    session.ingest(crate::support::web::auth(8, 814, 42310, PacketDir::Ingress));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(100));
 
     let export = session.export_bundle();
@@ -382,16 +364,7 @@ fn hy2_auth_path_does_not_treat_close_as_auth_ok_stream() {
         Some(gewyvern::ir::QuicPacketType::Handshake),
         vec![gewyvern::ir::QuicFrameType::Crypto],
     ));
-    session.ingest(udp_quic_meta_fact(
-        7,
-        815,
-        PacketDir::Egress,
-        Some(42310),
-        Some(443),
-        false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Stream],
-    ));
+    session.ingest(crate::support::web::auth(7, 815, 42310, PacketDir::Egress));
     session.ingest(udp_quic_meta_fact(
         8,
         815,

@@ -8,7 +8,7 @@ use gewyvern::protocol_profiles::{
 };
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
 use std::time::{Duration, SystemTime};
-use support::{route_fact, sock_lineage_fact, udp_packet_fact_with_dir_and_ports_and_payload};
+use support::{route_fact, sock_lineage_fact, tunnel::wireguard};
 
 fn dsl_fixture_path(name: &str) -> String {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -87,26 +87,8 @@ fn wireguard_cookie_runtime_path_materializes_initiation_and_cookie_reply() {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, 5801, 51820, "wg"));
     session.ingest(route_fact(2, 5801, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-        3,
-        5801,
-        148,
-        PacketDir::Egress,
-        Some(51820),
-        Some(51820),
-        Some(0x01),
-        None,
-    ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-        4,
-        5801,
-        92,
-        PacketDir::Ingress,
-        Some(51820),
-        Some(51820),
-        Some(0x03),
-        None,
-    ));
+    session.ingest(wireguard(3, 5801, PacketDir::Egress, 1, 77));
+    session.ingest(wireguard(4, 5801, PacketDir::Ingress, 3, 77));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 
     let export = session.export_bundle();
@@ -129,26 +111,8 @@ fn wireguard_transport_runtime_path_materializes_bidirectional_data() {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, 5802, 51820, "wg"));
     session.ingest(route_fact(2, 5802, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-        3,
-        5802,
-        120,
-        PacketDir::Egress,
-        Some(51820),
-        Some(51820),
-        Some(0x04),
-        None,
-    ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-        4,
-        5802,
-        120,
-        PacketDir::Ingress,
-        Some(51820),
-        Some(51820),
-        Some(0x04),
-        None,
-    ));
+    session.ingest(wireguard(3, 5802, PacketDir::Egress, 4, 77));
+    session.ingest(wireguard(4, 5802, PacketDir::Ingress, 4, 77));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 
     let export = session.export_bundle();

@@ -2,18 +2,21 @@
 
 fn pptp_data_rules() =
   let module_name = :pptp_data_path
-  let data_narrative = "static:observed a PPTP GRE data packet on IP protocol 47"
+  let data_narrative = "static:observed a PPTP Enhanced GRE data header on IP protocol 47"
+  let send_match = "tunnel_packet_observed:local_to_remote:pptp_data"
+  let receive_match = "tunnel_packet_observed:remote_to_local:pptp_data"
   |> fragment :udp_packet_meta_fragment
   |> fragment :route_meta_fragment
   |> operation :pptp_data
   |> reason_model :pptp_data_path_reason
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: :route_resolved, dedupe: true, mod: $module_name, phase: :resolve_tunnel
-  |> program_rule pred: "packet_observed:47:local_to_remote", stage: :packet_observed, narr: $data_narrative, dedupe: true, mod: $module_name, phase: :send_gre_data
-  |> program_rule pred: "packet_observed:47:remote_to_local", stage: :packet_observed, narr: $data_narrative, dedupe: true, mod: $module_name, phase: :receive_gre_data
+  |> program_rule pred: $send_match, stage: :packet_observed, narr: $data_narrative, dedupe: true, mod: $module_name, phase: :send_gre_data
+  |> program_rule pred: $receive_match, stage: :packet_observed, narr: $data_narrative, dedupe: true, mod: $module_name, phase: :receive_gre_data
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_tunnel
-  |> reason_rule pred: "packet_observed:47:local_to_remote", event: :packet_observed, narr: $data_narrative, dedupe: true, mod: $module_name, phase: :send_gre_data
-  |> reason_rule pred: "packet_observed:47:remote_to_local", event: :packet_observed, narr: $data_narrative, dedupe: true, mod: $module_name, phase: :receive_gre_data
+  |> reason_rule pred: $send_match, event: :packet_observed, narr: $data_narrative, dedupe: true, mod: $module_name, phase: :send_gre_data
+  |> reason_rule pred: $receive_match, event: :packet_observed, narr: $data_narrative, dedupe: true, mod: $module_name, phase: :receive_gre_data
 
 template :pptp_data_path
 |> window :default_5s
 |> use :pptp_data_rules
+|> param :udp_packet_meta_fragment.sample_payload_offsets, "0..20"

@@ -41,8 +41,8 @@ pub(super) fn https_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantic
     match entry {
         "connect" => summary(
             "https-connect-path",
-            "HTTPS request setup on the remote 443/TLS path before deeper TLS posture review",
-            Some("TCP connect to HTTPS service followed by TLS client posture"),
+            "Client proposes HTTP over TLS on TCP/443; negotiation and request outcome unknown",
+            Some("ClientHello ALPN offers h2 or http/1.1"),
             None,
             None,
             Some("protocol_entry_signal"),
@@ -103,25 +103,25 @@ pub(super) fn websocket_entry_semantics(entry: &str) -> Option<ProtocolEntrySema
     match entry {
         "upgrade" => summary(
             "websocket-upgrade-path",
-            "HTTP Upgrade request followed by an HTTP 101 Switching Protocols response",
-            Some("GET + 101 Switching Protocols"),
+            "HTTP/1.1 WebSocket upgrade request and matching 101 response",
+            Some("Version 13 GET + matching Sec-WebSocket-Accept"),
             None,
             None,
             Some("protocol_entry_signal"),
         ),
         "frame" => summary(
             "websocket-frame-path",
-            "WebSocket text or binary frame traffic after the upgrade path",
-            Some("opcode text/binary"),
+            "Single WebSocket data frame candidate; upgrade not established by this entry",
+            Some("Directional mask and length of a final text or binary frame"),
             None,
             None,
             Some("protocol_entry_signal"),
         ),
         "close" => failure(
-            "WebSocket session termination observed through a close control frame",
-            Some("opcode close"),
-            Some("peer_or_local_closed"),
-            Some("session_terminated"),
+            "WebSocket close frame candidate, not confirmation of shutdown",
+            Some("Final close control frame with directional mask and bounded length"),
+            Some("peer_or_local_close_observed"),
+            Some("close_frame_observed"),
         ),
         _ => None,
     }
@@ -197,7 +197,7 @@ pub(super) fn socks5_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanti
     match entry {
         "session" => summary(
             "socks5-connect-path",
-            "SOCKS5 no-auth method selection followed by upstream CONNECT success",
+            "SOCKS5 no-auth negotiation and a successful CONNECT reply on one socket",
             Some("method 0x00 + reply 0x00"),
             None,
             None,
@@ -205,7 +205,7 @@ pub(super) fn socks5_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanti
         ),
         "auth" => summary(
             "socks5-auth-connect-path",
-            "SOCKS5 username/password authentication followed by CONNECT success",
+            "SOCKS5 password-method negotiation, status and successful CONNECT reply",
             Some("auth status 0x00 + reply 0x00"),
             None,
             None,
@@ -305,7 +305,7 @@ pub(super) fn tftp_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantics
     match entry {
         "read" => summary(
             "tftp-read-path",
-            "TFTP read request followed by the first data packet from the server",
+            "TFTP read request and DATA block 1 on one client socket",
             Some("RRQ + DATA"),
             None,
             None,
@@ -313,14 +313,14 @@ pub(super) fn tftp_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantics
         ),
         "write" => summary(
             "tftp-write-path",
-            "TFTP write request followed by the initial acknowledgement from the server",
+            "TFTP write request and ACK block 0 on one client socket",
             Some("WRQ + ACK"),
             None,
             None,
             Some("protocol_entry_signal"),
         ),
         "error" => failure(
-            "TFTP transfer failed with an explicit ERROR packet",
+            "TFTP read request followed by an explicit ERROR on the client socket",
             Some("ERROR opcode 5"),
             Some("server_denied"),
             Some("transfer_failed"),
@@ -397,6 +397,22 @@ pub(super) fn quic_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantics
 
 pub(super) fn wireguard_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanticsSummary> {
     match entry {
+        "handshake" => summary(
+            "handshake-path",
+            "WireGuard initiation and response candidates on one socket",
+            Some("Matching initiation sender and response receiver indices"),
+            None,
+            None,
+            None,
+        ),
+        "transport" => summary(
+            "transport-path",
+            "WireGuard transport header, including an empty keepalive candidate",
+            Some("Type 4 with receiver index, counter and room for a tag"),
+            None,
+            None,
+            None,
+        ),
         "cookie" => summary(
             "continuation-path",
             "peer anti-abuse continuation during WireGuard cookie reply evaluation",
@@ -413,12 +429,12 @@ pub(super) fn ipsec_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantic
     let (category, operator_focus, typical_signal) = match entry {
         "esp" => (
             "secure-encapsulation-path",
-            "IPsec Encapsulating Security Payload traffic on IP protocol 50",
+            "Native ESP fixed header and trailer space, not proof of protection",
             Some("IP protocol 50 ESP packet"),
         ),
         "ah" => (
             "secure-authentication-header-path",
-            "IPsec Authentication Header traffic on IP protocol 51",
+            "Native AH fixed header and aligned declared length, not proof of authentication",
             Some("IP protocol 51 AH packet"),
         ),
         _ => return None,
@@ -431,12 +447,12 @@ pub(super) fn vxlan_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantic
         "encap" => (
             "overlay-encapsulation-path",
             "VXLAN overlay traffic on UDP port 4789 carrying an inner Ethernet frame",
-            Some("UDP/4789 VXLAN packet"),
+            Some("UDP destination 4789, VXLAN I flag and inner Ethernet header"),
         ),
         "vni" => (
             "overlay-tenant-path",
-            "VXLAN packet with the VNI-present flag set for tenant overlay analysis",
-            Some("VXLAN flags byte with I flag set"),
+            "VXLAN VNI field present, not proof of tenant ownership",
+            Some("VXLAN I flag, complete VNI and inner Ethernet header"),
         ),
         _ => return None,
     };
@@ -448,12 +464,12 @@ pub(super) fn geneve_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanti
         "encap" => (
             "overlay-encapsulation-path",
             "GENEVE overlay traffic on UDP port 6081 carrying a virtual network payload",
-            Some("UDP/6081 GENEVE packet"),
+            Some("UDP destination 6081, Geneve v0 data and inner header"),
         ),
         "options" => (
             "overlay-option-path",
             "GENEVE packet carrying option metadata for extensible overlay debugging",
-            Some("GENEVE option length bits set"),
+            Some("Geneve nonempty option list with consistent lengths and critical flag"),
         ),
         _ => return None,
     };
@@ -464,13 +480,13 @@ pub(super) fn l2tp_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantics
     let (category, operator_focus, typical_signal) = match entry {
         "control" => (
             "tunnel-control-path",
-            "L2TP control traffic on UDP port 1701 establishing or maintaining a tunnel",
-            Some("UDP/1701 packet with L2TP control flags"),
+            "L2TPv2 control message framing, not tunnel establishment",
+            Some("UDP/1701 control header and leading Message Type AVP"),
         ),
         "session" => (
             "tunnel-session-path",
-            "L2TP data session traffic on UDP port 1701 carrying tunneled payloads",
-            Some("UDP/1701 packet without the control flag"),
+            "L2TPv2 session header with a PPP protocol field",
+            Some("UDP/1701 data header with tunnel and session IDs"),
         ),
         _ => return None,
     };
@@ -481,13 +497,13 @@ pub(super) fn pptp_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantics
     let (category, operator_focus, typical_signal) = match entry {
         "control" => (
             "tunnel-control-path",
-            "PPTP TCP control channel traffic on port 1723 with the PPTP magic cookie",
-            Some("TCP/1723 PPTP control message"),
+            "Leading PPTP control header, not control-channel setup",
+            Some("TCP/1723 type, length and PPTP magic cookie"),
         ),
         "data" => (
             "tunnel-data-path",
-            "PPTP data traffic carried over GRE after control-channel setup",
-            Some("IP protocol 47 GRE data packet"),
+            "PPTP Enhanced GRE data header, independent of control traffic",
+            Some("GREv1/0x880b with sequence, payload length and PPP protocol field"),
         ),
         _ => return None,
     };
@@ -496,20 +512,44 @@ pub(super) fn pptp_entry_semantics(entry: &str) -> Option<ProtocolEntrySemantics
 
 pub(super) fn hy2_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanticsSummary> {
     match entry {
+        "auth" => summary(
+            "hy2-auth-path",
+            "Redacted HTTP/3 request and matching HY2 status; identity not verified",
+            Some("POST /auth + 233 on the same stream"),
+            None,
+            None,
+            Some("protocol_entry_signal"),
+        ),
+        "tcp" => summary(
+            "hy2-tcp-relay-path",
+            "Paired TCP relay headers on a separate client stream after HY2 status 233",
+            Some("TCP request + status zero"),
+            None,
+            None,
+            Some("protocol_entry_signal"),
+        ),
+        "udp" => summary(
+            "hy2-udp-relay-path",
+            "Bidirectional HY2 datagram headers after UDP enablement; not a request-reply match",
+            Some("Same datagram session ID"),
+            None,
+            None,
+            Some("protocol_entry_signal"),
+        ),
         "close" => failure(
-            "authenticated Hysteria2 session terminated by peer connection close before relay continuity could be maintained",
+            "peer QUIC close after a matching HY2 status 233, without evidence of delivery",
             Some("CONNECTION_CLOSE"),
             Some("peer_closed"),
             Some("secure_session_terminated"),
         ),
         "tcp-close" => failure(
-            "authenticated Hysteria2 TCP relay terminated by peer connection close after relay request and response activity had already started",
+            "peer QUIC close after a paired HY2 TCP relay header exchange",
             Some("CONNECTION_CLOSE"),
             Some("peer_closed"),
             Some("tcp_relay_terminated"),
         ),
         "udp-close" => failure(
-            "authenticated Hysteria2 UDP relay terminated by peer connection close after relay datagram exchange had already started",
+            "peer QUIC close after HY2 datagrams with a shared session ID",
             Some("CONNECTION_CLOSE"),
             Some("peer_closed"),
             Some("udp_relay_terminated"),

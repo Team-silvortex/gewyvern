@@ -22,8 +22,8 @@ The current `denied` flow models:
 2. send an `Access-Request`
 3. receive an `Access-Reject`
 
-This is the narrowest RADIUS page to use when the server explicitly refuses
-the identity exchange instead of continuing or accepting it.
+Require the same client socket and Identifier. An isolated Reject does
+not qualify an exchange or establish that a particular identity was refused.
 
 ## Machine-Readable Surface Semantics
 
@@ -33,7 +33,7 @@ publishes:
 - category:
   `failure-path`
 - operator focus:
-  `identity access rejection during RADIUS Access-Reject evaluation`
+  `matching RADIUS Access-Reject header; peer identity not verified`
 - typical signal:
   `Access-Reject`
 - primary failure mode:

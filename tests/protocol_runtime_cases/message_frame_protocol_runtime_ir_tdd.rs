@@ -1,0 +1,313 @@
+//! Passive, synthetic packet facts through the shipped package entry points.
+use crate::control_fixture::{check, edit};
+use crate::package_fixture::Entry;
+use crate::support::{
+    messages::{client_hello, sip, tcp},
+    udp_message::datagram,
+};
+use gewyvern::ledger::{
+    FactEnvelope,
+    PacketDir::{self, Egress, Ingress},
+};
+
+fn mail(id: u64, dir: PacketDir, bytes: &[u8]) -> FactEnvelope {
+    tcp(id, 42, 50000, 143, dir, bytes)
+}
+
+#[test]
+fn imap_dynamic_tags_distinguish_login_and_selection() {
+    let login = Entry::new("imap", "auth", 143);
+    let denied = Entry::new("imap", "auth-denied", 143);
+    let select = Entry::new("imap", "select", 143);
+    for entry in [&login, &denied, &select] {
+        check(entry, &[], &[], None);
+        check(
+            entry,
+            &[
+                mail(3, Ingress, b"* OK"),
+                mail(4, Egress, b"A001 LOGIN"),
+                mail(5, Ingress, b"A001 OK"),
+            ],
+            &[],
+            None,
+        );
+    }
+    let banner = mail(3, Ingress, b"* OK ready\r\n");
+    let request = mail(4, Egress, b"tag.z-7 lOgIn ");
+    let ok = mail(5, Ingress, b"tag.z-7 oK done\r\n");
+    let no = mail(5, Ingress, b"tag.z-7 NO denied\r\n");
+    let path = [banner.clone(), request.clone(), ok.clone()];
+    let phases = ["receive_banner", "send_auth_request", "receive_auth_ok"];
+    check(&login, &path, &phases, Some("imap_auth"));
+    check(
+        &login,
+        &[
+            edit(banner.clone(), |p| p.local_port = Some(50001)),
+            request.clone(),
+            ok.clone(),
+        ],
+        &phases,
+        None,
+    );
+    check(&login, &[request.clone(), ok.clone()], &phases[1..], None);
+    check(
+        &denied,
+        &[banner.clone(), request.clone(), no],
+        &["receive_banner", "send_auth_request", "receive_auth_denied"],
+        Some("imap_auth_denied"),
+    );
+    for wrong in [
+        mail(5, Ingress, b"TAG.z-7 OK done\r\n"),
+        mail(5, Ingress, b"tag.z-7 OKAY done\r\n"),
+        edit(ok.clone(), |p| p.local_port = Some(50001)),
+        edit(ok.clone(), |p| p.sk_cookie = Some(99)),
+        edit(ok.clone(), |p| p.netns = 2),
+    ] {
+        check(
+            &login,
+            &[banner.clone(), request.clone(), wrong],
+            &phases[..2],
+            None,
+        );
+    }
+    let mut facts = path.to_vec();
+    facts.push(mail(6, Egress, b"other42 select "));
+    facts.push(mail(7, Ingress, b"tag.z-7 OK duplicate\r\n"));
+    let selected = [
+        "receive_banner",
+        "send_auth_request",
+        "receive_auth_ok",
+        "send_select",
+        "receive_mailbox_selected",
+    ];
+    check(&select, &facts, &selected[..4], None);
+    facts.push(mail(8, Ingress, b"other42 OK done\r\n"));
+    check(&select, &facts, &selected, Some("imap_select"));
+    for idx in [3, 5] {
+        facts[idx] = edit(facts[idx].clone(), |p| p.local_port = Some(50001));
+    }
+    check(&select, &facts, &selected, None);
+}
+
+#[test]
+fn imap_reply_cannot_revive_a_superseded_tag() {
+    let entry = Entry::new("imap", "auth", 143);
+    for middle in [
+        mail(5, Egress, b"X NOOP\r\n"),
+        mail(5, Ingress, b"X NO denied\r\n"),
+    ] {
+        check(
+            &entry,
+            &[
+                mail(3, Ingress, b"* OK ready\r\n"),
+                mail(4, Egress, b"X LOGIN "),
+                middle,
+                mail(6, Ingress, b"X OK done\r\n"),
+            ],
+            &["receive_banner", "send_auth_request"],
+            None,
+        );
+    }
+}
+
+fn signal(id: u64, dir: PacketDir, bytes: &[u8]) -> FactEnvelope {
+    datagram(id, 42, dir, (53000, 5060), bytes)
+}
+
+#[test]
+fn sip_success_needs_a_matching_transaction_and_final_200() {
+    for (name, verb, phase, operation) in [
+        ("register", "REGISTER", "send_register", "sip_register"),
+        ("invite", "INVITE", "send_invite", "sip_invite"),
+        ("bye", "BYE", "send_bye", "sip_bye"),
+    ] {
+        let entry = Entry::new("sip", name, 5060);
+        let request = signal(3, Egress, &sip(verb, None));
+        let ok = String::from_utf8(sip(verb, Some(200))).unwrap();
+        let reply = signal(4, Ingress, ok.as_bytes());
+        check(&entry, &[], &[], None);
+        check(
+            &entry,
+            &[
+                signal(3, Egress, &verb.as_bytes()[..3]),
+                signal(4, Ingress, b"SIP/"),
+            ],
+            &[],
+            None,
+        );
+        check(
+            &entry,
+            &[request.clone(), reply.clone()],
+            &[phase, "receive_ok"],
+            Some(operation),
+        );
+        check(
+            &entry,
+            &[
+                signal(3, Ingress, ok.as_bytes()),
+                signal(4, Egress, &sip(verb, None)),
+            ],
+            &["receive_ok", phase],
+            None,
+        );
+        for status in [100, 180, 302, 403, 503, 603] {
+            check(
+                &entry,
+                &[
+                    request.clone(),
+                    signal(4, Ingress, &sip(verb, Some(status))),
+                ],
+                &[phase],
+                None,
+            );
+        }
+        for other in [
+            ok.replace("42 ", "43 "),
+            ok.replace("sample@", "another@"),
+            ok.replace("-fixture", "-another"),
+        ] {
+            check(
+                &entry,
+                &[request.clone(), signal(4, Ingress, other.as_bytes())],
+                &[phase, "receive_ok"],
+                None,
+            );
+        }
+        for invalid in [
+            ok.replace(verb, "OPTIONS"),
+            ok.replace("z9hG4bK", "z9hG4bX"),
+            ok.replace("CSeq:", "Call-ID: duplicate\r\nCSeq:"),
+            ok.replace("Length: 0", "Length: 1"),
+            ok.trim_end().to_string(),
+        ] {
+            check(
+                &entry,
+                &[request.clone(), signal(4, Ingress, invalid.as_bytes())],
+                &[phase],
+                None,
+            );
+        }
+    }
+}
+
+#[test]
+fn sip_standalone_response_is_not_transaction_success() {
+    let response = Entry::new("sip", "response", 5060);
+    let denied = Entry::new("sip", "denied", 5060);
+    for entry in [&response, &denied] {
+        check(entry, &[], &[], None);
+        check(
+            entry,
+            &[signal(3, Ingress, b"SIP/2.0 403 Fixture\r\n\r\n")],
+            &[],
+            None,
+        );
+        check(
+            entry,
+            &[signal(3, Ingress, &sip("INVITE", Some(700)))],
+            &[],
+            None,
+        );
+    }
+    for (code, phase) in [
+        (180, None),
+        (200, None),
+        (403, Some("receive_4xx")),
+        (503, Some("receive_5xx")),
+        (603, Some("receive_6xx")),
+    ] {
+        let facts = [signal(3, Ingress, &sip("INVITE", Some(code)))];
+        check(
+            &response,
+            &facts,
+            &["receive_response"],
+            Some("sip_response"),
+        );
+        check(
+            &denied,
+            &facts,
+            phase.as_slice(),
+            phase.map(|_| "sip_denied"),
+        );
+    }
+}
+
+const LOG: &str = "<191>1 2026-10-02T10:20:30.123+08:00 node app - ID7 [sample] event";
+
+#[test]
+fn syslog_udp_requires_priority_and_a_recognizable_header() {
+    let entry = Entry::new("syslog", "udp", 514);
+    let udp = |bytes: &[u8]| datagram(3, 42, Egress, (52000, 514), bytes);
+    check(&entry, &[], &[], None);
+    for good in [LOG, "<0>1 - - - - - -", "<13>Feb  3 04:05:06 node event"] {
+        check(
+            &entry,
+            &[udp(good.as_bytes())],
+            &["send_syslog_message"],
+            Some("syslog_udp_message"),
+        );
+    }
+    for bad in [
+        "<",
+        "<13>",
+        "<192>1 - - - - - -",
+        "<01>1 - - - - - -",
+        "<13>1 - host app",
+        "<13>1 - host app - id [",
+        "<0>1 2026-11-02T24:00:00Z - - - - -",
+        "<13>Feb  3 04:62:06 node event",
+    ] {
+        check(&entry, &[udp(bad.as_bytes())], &[], None);
+    }
+}
+
+#[test]
+fn syslog_tcp_requires_one_counted_or_line_delimited_frame() {
+    let entry = Entry::new("syslog", "tcp", 514);
+    let frame = |s: &str| tcp(3, 42, 52000, 514, Egress, s.as_bytes());
+    check(&entry, &[], &[], None);
+    for good in [
+        format!("{} {LOG}", LOG.len()),
+        format!("{LOG}\n"),
+        format!("{LOG}\r\n"),
+    ] {
+        check(
+            &entry,
+            &[frame(&good)],
+            &["send_syslog_frame"],
+            Some("syslog_tcp_message"),
+        );
+    }
+    for bad in [
+        LOG.to_string(),
+        format!("{} {LOG}", LOG.len() + 1),
+        format!("0{} {LOG}", LOG.len()),
+        format!("{LOG}\n{LOG}\n"),
+        "<13>\n".to_string(),
+    ] {
+        check(&entry, &[frame(&bad)], &[], None);
+    }
+}
+
+#[test]
+fn syslog_tls_is_only_a_client_hello_candidate() {
+    let entry = Entry::new("syslog", "tls", 6514);
+    let record = |b: &[u8]| tcp(3, 42, 52000, 6514, Egress, b);
+    let hello = client_hello();
+    check(&entry, &[], &[], None);
+    check(
+        &entry,
+        &[record(&hello)],
+        &["send_tls_client_hello"],
+        Some("syslog_tls_transport"),
+    );
+    for bad in [&hello[..4], &hello[..49], LOG.as_bytes()] {
+        check(&entry, &[record(bad)], &[], None);
+    }
+    for (i, value) in [(0, 23), (4, 44), (5, 2), (8, 40), (9, 2)] {
+        let mut bad = hello.clone();
+        bad[i] = value;
+        check(&entry, &[record(&bad)], &[], None);
+    }
+    check(&entry, &[tcp(3, 42, 52000, 514, Egress, &hello)], &[], None);
+}

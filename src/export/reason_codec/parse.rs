@@ -243,6 +243,46 @@ fn parse_reason_predicate(value: &JsonValue) -> Result<ReasonPredicate, ExportEr
                 let kind = crate::ir::ControlPacketKind::from_label(label).ok_or_else(invalid)?;
                 Ok(ReasonPredicate::ControlPacketObserved { kind })
             }
+            "tunnel_packet_observed" => {
+                let invalid = || ExportError::InvalidShape("tunnel_packet_observed fields".into());
+                if object.len() != 3 {
+                    return Err(invalid());
+                }
+                let dir = parse_optional_packet_dir(object.get("dir").ok_or_else(invalid)?)?
+                    .ok_or_else(invalid)?;
+                let label = object.get("packet").ok_or_else(invalid)?.as_str()?;
+                let kind = crate::ir::TunnelPacketKind::from_label(label).ok_or_else(invalid)?;
+                Ok(ReasonPredicate::TunnelPacketObserved { dir, kind })
+            }
+            "udp_message_observed" => {
+                let invalid = || ExportError::InvalidShape("udp_message_observed fields".into());
+                if object.len() != 3 {
+                    return Err(invalid());
+                }
+                let dir = parse_optional_packet_dir(object.get("dir").ok_or_else(invalid)?)?
+                    .ok_or_else(invalid)?;
+                let label = object.get("message").ok_or_else(invalid)?.as_str()?;
+                let kind = crate::ir::UdpMessageKind::from_label(label).ok_or_else(invalid)?;
+                Ok(ReasonPredicate::UdpMessageObserved { dir, kind })
+            }
+            "socks5_frame_observed" => {
+                let invalid = || ExportError::InvalidShape("socks5_frame_observed fields".into());
+                if object.len() != 2 {
+                    return Err(invalid());
+                }
+                let label = object.get("frame").ok_or_else(invalid)?.as_str()?;
+                let kind = crate::ir::Socks5FrameKind::from_label(label).ok_or_else(invalid)?;
+                Ok(ReasonPredicate::Socks5FrameObserved { kind })
+            }
+            "tcp_message_observed" => {
+                let invalid = || ExportError::InvalidShape("tcp_message_observed fields".into());
+                if object.len() != 2 {
+                    return Err(invalid());
+                }
+                let label = object.get("message").ok_or_else(invalid)?.as_str()?;
+                let kind = crate::ir::TcpMessageKind::from_label(label).ok_or_else(invalid)?;
+                Ok(ReasonPredicate::TcpMessageObserved { kind })
+            }
             "routing_packet_observed" => {
                 let invalid = || ExportError::InvalidShape("routing_packet_observed fields".into());
                 if object.len() != 2 {

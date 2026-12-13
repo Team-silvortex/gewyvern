@@ -8,7 +8,7 @@ use gewyvern::protocol_profiles::{
 };
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
 use std::time::{Duration, SystemTime};
-use support::{route_fact, sock_lineage_fact, udp_packet_fact_with_dir_and_ports_and_payload};
+use support::{route_fact, sock_lineage_fact};
 
 fn dsl_fixture_path(name: &str) -> String {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -92,25 +92,21 @@ fn radius_challenge_runtime_path_materializes_request_and_challenge() {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, 4825, 53000, "wpa_supplicant"));
     session.ingest(route_fact(2, 4825, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
+    session.ingest(crate::support::identity::packet(
         3,
         4825,
-        96,
         PacketDir::Egress,
-        Some(53000),
-        Some(1812),
-        Some(0x01),
-        None,
+        53000,
+        1812,
+        0x01,
     ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
+    session.ingest(crate::support::identity::packet(
         4,
         4825,
-        96,
         PacketDir::Ingress,
-        Some(53000),
-        Some(1812),
-        Some(0x0b),
-        None,
+        53000,
+        1812,
+        0x0b,
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 
@@ -134,25 +130,21 @@ fn radius_denied_runtime_path_materializes_request_and_reject() {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, 4826, 53001, "wpa_supplicant"));
     session.ingest(route_fact(2, 4826, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
+    session.ingest(crate::support::identity::packet(
         3,
         4826,
-        96,
         PacketDir::Egress,
-        Some(53001),
-        Some(1812),
-        Some(0x01),
-        None,
+        53001,
+        1812,
+        0x01,
     ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
+    session.ingest(crate::support::identity::packet(
         4,
         4826,
-        96,
         PacketDir::Ingress,
-        Some(53001),
-        Some(1812),
-        Some(0x03),
-        None,
+        53001,
+        1812,
+        0x03,
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 

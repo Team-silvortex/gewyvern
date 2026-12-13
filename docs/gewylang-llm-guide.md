@@ -177,6 +177,55 @@ Do not infer vocabulary from names alone. Use the exact tables in
 - built-in fragments and fragment parameters
 - evidence tiers
 
+For [tunnel fixtures](protocol-capability-map.md#tunnel-header-evidence),
+use [tunnel_packet_observed](dsl-reference.md#tunnel-packet-observations)
+with an explicit direction. Follow [GRE](../protocols/gre/keepalive/main.gewy),
+[VXLAN](../protocols/vxlan/vni/main.gewy) or
+[Geneve](../protocols/geneve/options/main.gewy). A remote port on ingress
+is the source, not the overlay destination. Do not infer health or tenant
+identity from a matching header.
+
+For [Kerberos and RADIUS](dsl-reference.md#kerberos-and-radius-observations),
+use [AS errors](../protocols/kerberos/as-error/main.gewy) or
+[Access-Challenge](../protocols/radius/challenge/main.gewy) as paired
+UDP examples. Do not infer a final login result from an error or a
+challenge. A response stage need not qualify the exchange.
+
+For [HTTPS, WebSocket and HY2](dsl-reference.md#https-websocket-and-hy2-observations),
+use [ClientHello](../protocols/https/connect/main.gewy) to show an HTTP
+offer, not negotiation. Pair [WebSocket upgrade](../protocols/websocket/upgrade/main.gewy)
+by challenge. [HY2](../protocols/hy2/auth/main.gewy) requires prepared,
+redacted QUIC headers. Never substitute a port or generic STREAM tag.
+
+For [IMAP, SIP and Syslog](dsl-reference.md#imap-sip-and-syslog-observations),
+use [SELECT](../protocols/imap/select/main.gewy) for tagged TCP replies,
+[INVITE](../protocols/sip/invite/main.gewy) for matching UDP transactions,
+or [Syslog TCP](../protocols/syslog/tcp/main.gewy) for a one-way frame.
+Do not hard-code tags or infer a successful call from a response stage.
+Keep the TLS header candidate separate from log messages.
+
+For [UDP message fixtures](protocol-capability-map.md#udp-message-evidence),
+use [udp_message_observed](dsl-reference.md#udp-message-observations).
+Start with [CoAP GET](../protocols/coap/get/main.gewy),
+[SSDP discovery](../protocols/ssdp/discovery/main.gewy) or
+[TFTP read](../protocols/tftp/read/main.gewy). A reply stage is not an
+exchange. Do not assume a TFTP response comes from port 69.
+
+For [IPsec, WireGuard and SOCKS5](protocol-capability-map.md#security-and-proxy-evidence),
+use [native AH](../protocols/ipsec/ah/main.gewy) and
+[WireGuard handshake](../protocols/wireguard/handshake/main.gewy) as
+tunnel examples. Keep both index-bearing directions non-deduplicating.
+For [SOCKS5](../protocols/socks5/session/main.gewy), use
+[socks5_frame_observed](dsl-reference.md#socks5-frame-observations)
+instead of a two-byte prefix. Never use real credentials in fixtures.
+
+For [tunnel session fixtures](protocol-capability-map.md#tunnel-session-evidence),
+keep [GTP-U Echo](../protocols/gtpu/echo/main.gewy) retries and mismatched
+replies visible. Do not deduplicate by direction. Use the distinct
+[L2TP session](../protocols/l2tp/session/main.gewy) and
+[PPTP data](../protocols/pptp/data/main.gewy) predicates instead of
+inferring a session from a control flag, cookie or IP protocol number.
+
 For [routing fixtures](protocol-capability-map.md#routing-message-evidence),
 use [routing_packet_observed](dsl-reference.md#routing-packet-observations).
 Start from [BGP OPEN](../protocols/bgp/open/main.gewy),

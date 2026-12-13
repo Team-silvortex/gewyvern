@@ -35,6 +35,11 @@ Coarse response shape:
 - connect request
 - connect success reply
 
+The offer must include method 0 and the selection must be exactly two
+bytes. IPv4, IPv6 and domain forms require the corresponding frame
+length. Neither CONNECT header can double as a negotiation message.
+See [the framing limits](../dsl-reference.md#socks5-frame-observations).
+
 ## Operator Reading Order
 
 Read the current SOCKS5 session family in this order:

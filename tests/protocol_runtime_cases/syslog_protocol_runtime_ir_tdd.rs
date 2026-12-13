@@ -7,8 +7,9 @@ use gewyvern::ledger::PacketDir;
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
 use std::time::{Duration, SystemTime};
 use support::{
-    packet_fact_with_dir_and_payload_bytes, route_fact, sock_lineage_fact,
-    tcp_state_fact_with_ports, udp_packet_fact_with_dir_and_ports_and_payload,
+    messages::{client_hello, tcp},
+    route_fact, sock_lineage_fact, tcp_state_fact_with_ports,
+    udp_message::datagram,
 };
 
 fn dsl_fixture_path(name: &str) -> String {
@@ -52,7 +53,7 @@ fn syslog_tcp_runtime_path_materializes_log_stream_ir() {
         514,
         "syslog_tcp_message",
         "send_syslog_frame",
-        &[(0, 0x3c), (1, 0x31), (2, 0x33), (3, 0x3e)],
+        b"<13>1 - host app - id - event\n",
     );
 
     assert_operation(&export, "syslog_tcp_message");
@@ -75,7 +76,7 @@ fn syslog_tls_runtime_path_materializes_secure_transport_ir() {
         6514,
         "syslog_tls_transport",
         "send_tls_client_hello",
-        &[(0, 0x16), (1, 0x03), (2, 0x03), (3, 0x00)],
+        &client_hello(),
     );
 
     assert_operation(&export, "syslog_tls_transport");
@@ -96,16 +97,9 @@ fn run_udp_syslog_path(cookie: u64, byte0: u8) -> ExportBundle {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, cookie, 5140, "logger"));
     session.ingest(route_fact(2, cookie, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-        3,
-        cookie,
-        120,
-        PacketDir::Egress,
-        Some(56000),
-        Some(514),
-        Some(byte0),
-        None,
-    ));
+    let mut msg = b"<13>1 - node app - id - event".to_vec();
+    msg[0] = byte0;
+    session.ingest(datagram(3, cookie, PacketDir::Egress, (56000, 514), &msg));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(100));
     session.export_bundle()
 }
@@ -116,7 +110,7 @@ fn run_tcp_syslog_path(
     server_port: u16,
     operation: &str,
     phase: &str,
-    payload: &[(u16, u8)],
+    payload: &[u8],
 ) -> ExportBundle {
     let binding = compile_file(&dsl_fixture_path(fixture)).unwrap();
     let config = SessionConfig::for_binding(binding).unwrap();
@@ -131,13 +125,12 @@ fn run_tcp_syslog_path(
         server_port,
     ));
     session.ingest(route_fact(3, cookie, 6));
-    session.ingest(packet_fact_with_dir_and_payload_bytes(
+    session.ingest(tcp(
         4,
         cookie,
-        0x18,
+        56001,
+        server_port,
         PacketDir::Egress,
-        Some(56001),
-        Some(server_port),
         payload,
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(100));

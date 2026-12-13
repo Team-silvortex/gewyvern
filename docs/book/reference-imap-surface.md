@@ -19,6 +19,11 @@ The current built-in IMAP family models a staged mailbox-session conversation:
 - optionally send `SELECT`
 - receive mailbox selection success
 
+The [offline subset](../dsl-reference.md#imap-sip-and-syslog-observations)
+checks tagged headers on TCP/143, not fixed command numbers. It requires
+one socket and port pair across the ordered stages. A greeting, route or
+unmatched OK does not establish a successful operation.
+
 Across the subpages, the lookup contract focuses on:
 
 - canonical entry names

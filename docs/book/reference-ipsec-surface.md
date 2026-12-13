@@ -1,8 +1,7 @@
 # Reference: IPsec Protocol Surface
 
-IPsec support gives gewyvern a first secure-path view over ESP and AH traffic.
-Use it when the visible packet is a protected network-layer path rather than a
-plain application session.
+Use this surface to distinguish native ESP and AH header candidates in
+prepared IPv4 or IPv6 facts. IP protocol numbers alone are insufficient.
 
 Read this alongside:
 
@@ -16,17 +15,14 @@ Default entry: `esp`.
 
 | Entry | Focus | Typical Signal |
 | --- | --- | --- |
-| `esp` | encrypted or integrity-protected IPsec ESP traffic | IP protocol 50 ESP packet |
-| `ah` | authenticated IPsec AH traffic | IP protocol 51 AH packet |
+| `esp` | IP protocol 50 | Fixed SPI and sequence header with aligned trailer space |
+| `ah` | IP protocol 51 | Fixed header, zero reserved field and compatible AH length |
 
 ## Operator Notes
 
-- `esp` is the default because it is the common encrypted IPsec data-plane
-  surface encountered during tunnel and transport-mode debugging.
-- `ah` is tracked separately because it preserves an authentication-header
-  posture without the same payload confidentiality assumption as ESP.
-- This surface intentionally starts at outer protocol visibility. SPI, sequence,
-  SA ownership, and replay-window interpretation should layer on top later.
+A single qualifying packet in either direction is enough. These entries
+do not validate cryptography, identify the security association or cover
+UDP encapsulation. See [offline evidence](../protocol-capability-map.md#security-and-proxy-evidence).
 
 ## Aliases
 

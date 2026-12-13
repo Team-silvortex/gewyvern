@@ -2,6 +2,7 @@
 
 fn https_connect_rules() =
   let module_name = :https_connect_path
+  |> fragment :tcp_packet_meta_fragment
   |> fragment :tcp_state_fragment
   |> fragment :route_meta_fragment
   |> fragment :sock_lineage_fragment
@@ -10,11 +11,14 @@ fn https_connect_rules() =
   |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: "socket_state_observed:remote:https", stage: :socket_state_transition, narr: "static:program initiated or advanced an HTTPS socket state transition", dedupe: false, mod: $module_name, phase: :connect
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: "static:program resolved an upstream route for this HTTPS connect path", dedupe: true, mod: $module_name, phase: :resolve_upstream
+  |> program_rule pred: "tcp_message_observed:https_hello", stage: :packet_observed, narr: :transport_payload_sent, dedupe: false, mod: $module_name, phase: :send_client_hello
   |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> reason_rule pred: "socket_state_observed:remote:https", event: :state_change, narr: :tcp_state_transition, dedupe: false, mod: $module_name, phase: :connect
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_upstream
+  |> reason_rule pred: "tcp_message_observed:https_hello", event: :packet_observed, narr: :transport_payload_sent, dedupe: false, mod: $module_name, phase: :send_client_hello
 
 template :https_connect_process
 |> window(duration_ms: 5000, lateness_ms: 200)
 |> use :https_connect_rules
 |> param :sock_lineage_fragment.capture_comm, true
+|> param :tcp_packet_meta_fragment.sample_payload_offsets, "0..512"

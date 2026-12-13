@@ -2,7 +2,8 @@
 
 fn syslog_tls_transport_rules() =
   let module_name = :syslog_tls_transport_path
-  let tls_narrative = "static:program opened a TLS-protected syslog transport"
+  let tls_narrative = "static:observed a TLS ClientHello header candidate on TCP port 6514"
+  let send_tls_client_hello_match = "tcp_message_observed:syslog_tls"
   |> fragment :tcp_state_fragment
   |> fragment :tcp_packet_meta_fragment
   |> fragment :route_meta_fragment
@@ -10,11 +11,12 @@ fn syslog_tls_transport_rules() =
   |> operation :syslog_tls_transport
   |> reason_model :syslog_tls_transport_path_reason
   |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
-  |> program_rule pred: "packet_observed:tcp:remote:syslog_tls:local_to_remote:byte0_mask:0xff:0x16", stage: :packet_observed, narr: $tls_narrative, dedupe: true, mod: $module_name, phase: :send_tls_client_hello
+  |> program_rule pred: $send_tls_client_hello_match, stage: :packet_observed, narr: $tls_narrative, dedupe: true, mod: $module_name, phase: :send_tls_client_hello
   |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
-  |> reason_rule pred: "packet_observed:tcp:remote:syslog_tls:local_to_remote:byte0_mask:0xff:0x16", event: :packet_observed, narr: $tls_narrative, dedupe: true, mod: $module_name, phase: :send_tls_client_hello
+  |> reason_rule pred: $send_tls_client_hello_match, event: :packet_observed, narr: $tls_narrative, dedupe: true, mod: $module_name, phase: :send_tls_client_hello
 
 template :syslog_tls_transport_path
 |> window(duration_ms: 5000, lateness_ms: 200)
 |> use :syslog_tls_transport_rules
 |> param :sock_lineage_fragment.capture_comm, true
+|> param :tcp_packet_meta_fragment.sample_payload_offsets, "0..11"

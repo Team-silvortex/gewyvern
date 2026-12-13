@@ -278,6 +278,29 @@ pub(super) fn packet_fact_with_dir_and_payload_for_tests(
     }
 }
 
+pub(super) fn imap_header_for_tests(
+    id: u64,
+    cookie: u64,
+    local: u16,
+    dir: PacketDir,
+    bytes: &[u8],
+) -> FactEnvelope {
+    let offsets: Vec<_> = (0..).zip(bytes.iter().copied()).collect();
+    let mut fact = packet_fact_with_dir_and_payload_bytes_for_tests(
+        id,
+        cookie,
+        0x18,
+        dir,
+        Some(local),
+        Some(143),
+        &offsets,
+    );
+    if let FactKind::PacketMeta(p) = &mut fact.kind {
+        p.tot_len = 40 + bytes.len() as u32 + if dir == PacketDir::Egress { 8 } else { 0 };
+    }
+    fact
+}
+
 pub(super) fn packet_fact_with_dir_and_payload_bytes_for_tests(
     id: u64,
     cookie: u64,

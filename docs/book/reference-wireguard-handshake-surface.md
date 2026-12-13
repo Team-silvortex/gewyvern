@@ -22,8 +22,11 @@ The current `handshake` flow models:
 2. send a handshake initiation
 3. receive a handshake response
 
-This is the narrowest WireGuard page to use when you want the base peer
-establishment path before any cookie throttling or encrypted transport payloads.
+An initiation has type 1 and 148 bytes. A response has type 2 and 92
+bytes. Compare the sender index at offset 4 of the initiation to the
+receiver index at offset 8 of the response, not its own sender index.
+Only a later matching reply on the same socket qualifies. This does not
+verify a cryptographic handshake. See [header checks](../dsl-reference.md#tunnel-packet-observations).
 
 For the broader family map, see
 [docs/book/reference-wireguard-surface.md](docs/book/reference-wireguard-surface.md).

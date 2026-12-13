@@ -140,6 +140,10 @@ impl FlowPredicate {
                 local_port: None,
                 remote_port: None,
             }),
+            FlowPredicate::TunnelPacketObserved { dir, kind } => Some(kind.scope(*dir)),
+            FlowPredicate::UdpMessageObserved { dir, kind } => Some(kind.scope(*dir)),
+            FlowPredicate::Socks5FrameObserved { kind } => Some(kind.scope()),
+            FlowPredicate::TcpMessageObserved { kind } => Some(kind.scope()),
             FlowPredicate::RoutingPacketObserved { kind } => Some(kind.scope()),
             FlowPredicate::RpcFrameObserved { port, kind } => Some(kind.scope(*port)),
             FlowPredicate::GraphqlRequestObserved { remote_port, .. }
@@ -210,6 +214,12 @@ impl FlowPredicate {
         let mut offsets = BTreeSet::new();
         match self {
             FlowPredicate::ControlPacketObserved { kind } => offsets.extend(0..kind.sample_len()),
+            FlowPredicate::TunnelPacketObserved { kind, .. } => {
+                offsets.extend(0..kind.sample_len())
+            }
+            FlowPredicate::UdpMessageObserved { kind, .. } => offsets.extend(0..kind.sample_len()),
+            FlowPredicate::Socks5FrameObserved { kind } => offsets.extend(0..kind.sample_len()),
+            FlowPredicate::TcpMessageObserved { kind } => offsets.extend(0..kind.sample_len()),
             FlowPredicate::RoutingPacketObserved { kind } => offsets.extend(0..kind.sample_len()),
             FlowPredicate::RpcFrameObserved { .. } => offsets.extend(0..super::rpc::MAX_BYTES),
             FlowPredicate::StunBindingObserved { .. } => offsets.extend(0..super::stun::MAX_BYTES),
@@ -266,6 +276,10 @@ impl FlowPredicate {
         match self {
             FlowPredicate::ProcessBound => vec![FactKindTag::SockLineage],
             FlowPredicate::ControlPacketObserved { .. }
+            | FlowPredicate::TunnelPacketObserved { .. }
+            | FlowPredicate::UdpMessageObserved { .. }
+            | FlowPredicate::Socks5FrameObserved { .. }
+            | FlowPredicate::TcpMessageObserved { .. }
             | FlowPredicate::RoutingPacketObserved { .. } => vec![FactKindTag::PacketMeta],
             FlowPredicate::RpcFrameObserved { kind, .. } => vec![kind.fact_kind()],
             FlowPredicate::StunBindingObserved { .. } => vec![FactKindTag::PacketMeta],

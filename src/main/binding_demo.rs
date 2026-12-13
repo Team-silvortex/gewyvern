@@ -10,6 +10,9 @@ use std::time::{Duration, SystemTime};
 
 use crate::{UiLocale, route_fact};
 
+#[path = "binding_demo/hy2.rs"]
+mod hy2;
+
 fn has_fragment(fragments: &[String], id: &str) -> bool {
     fragments.iter().any(|fragment| fragment == id)
 }
@@ -88,36 +91,22 @@ pub(crate) fn try_run_binding_demo(binding: TemplateBinding) -> Result<ExportBun
                 gewyvern::flow::ProgramOperation::Custom(value) if value == "http3_server_response"
             )
         });
-    let is_hy2_auth = binding
-        .template
-        .program_model
-        .as_ref()
-        .is_some_and(|model| {
-            matches!(
-                &model.operation,
-                gewyvern::flow::ProgramOperation::Custom(value) if value == "hy2_auth"
-            )
-        });
-    let is_hy2_udp_relay = binding
-        .template
-        .program_model
-        .as_ref()
-        .is_some_and(|model| {
-            matches!(
-                &model.operation,
-                gewyvern::flow::ProgramOperation::Custom(value) if value == "hy2_udp_relay"
-            )
-        });
-    let is_hy2_tcp_relay = binding
-        .template
-        .program_model
-        .as_ref()
-        .is_some_and(|model| {
-            matches!(
-                &model.operation,
-                gewyvern::flow::ProgramOperation::Custom(value) if value == "hy2_tcp_relay"
-            )
-        });
+    let hy2_operation =
+        binding
+            .template
+            .program_model
+            .as_ref()
+            .and_then(|model| match &model.operation {
+                gewyvern::flow::ProgramOperation::Custom(value)
+                    if matches!(
+                        value.as_str(),
+                        "hy2_auth" | "hy2_tcp_relay" | "hy2_udp_relay"
+                    ) =>
+                {
+                    Some(value.as_str())
+                }
+                _ => None,
+            });
     let is_socks5_session = binding
         .template
         .program_model
@@ -171,12 +160,8 @@ pub(crate) fn try_run_binding_demo(binding: TemplateBinding) -> Result<ExportBun
             include!("binding_demo/udp_http3_server_response.rs")
         } else if is_http3_request {
             include!("binding_demo/udp_http3_request.rs")
-        } else if is_hy2_tcp_relay {
-            include!("binding_demo/udp_hy2_tcp_relay.rs")
-        } else if is_hy2_udp_relay {
-            include!("binding_demo/udp_hy2_udp_relay.rs")
-        } else if is_hy2_auth {
-            include!("binding_demo/udp_hy2_auth.rs")
+        } else if let Some(operation) = hy2_operation {
+            hy2::demo(base, operation)
         } else if is_socks5_session {
             include!("binding_demo/udp_socks5_session.rs")
         } else if is_http_connect_tunnel {

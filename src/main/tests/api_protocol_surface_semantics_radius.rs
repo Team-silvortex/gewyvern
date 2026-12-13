@@ -13,7 +13,7 @@ fn protocol_entry_surface_endpoint_exposes_radius_denied_semantics() {
     assert!(body.contains("\"entry_semantics\":{"));
     assert!(body.contains("\"category\":\"failure-path\""));
     assert!(body.contains(
-        "\"operator_focus\":\"identity access rejection during RADIUS Access-Reject evaluation\""
+        "\"operator_focus\":\"matching RADIUS Access-Reject header; peer identity not verified\""
     ));
     assert!(body.contains("\"typical_signal\":\"Access-Reject\""));
     assert!(body.contains("\"primary_failure_mode\":\"server_denied\""));
@@ -34,7 +34,7 @@ fn protocol_entry_surface_endpoint_exposes_radius_challenge_semantics() {
     assert!(body.contains("\"entry_semantics\":{"));
     assert!(body.contains("\"category\":\"continuation-path\""));
     assert!(body.contains(
-        "\"operator_focus\":\"identity challenge continuation during RADIUS Access-Challenge evaluation\""
+        "\"operator_focus\":\"matching RADIUS Access-Challenge; further exchange possible, no factor identified\""
     ));
     assert!(body.contains("\"typical_signal\":\"Access-Challenge\""));
 }

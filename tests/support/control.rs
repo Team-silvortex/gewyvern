@@ -100,7 +100,7 @@ pub fn rip_message(command: u8, metrics: &[u32]) -> Vec<u8> {
     bytes
 }
 
-fn packet(
+pub(super) fn packet(
     id: u64,
     cookie: Option<u64>,
     dir: PacketDir,

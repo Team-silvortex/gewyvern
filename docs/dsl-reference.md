@@ -237,6 +237,10 @@ Current predicate families are:
 - `packet_observed:<proto>`
 - `control_packet_observed:<kind>`
 - `routing_packet_observed:<kind>`
+- `socks5_frame_observed:<kind>`
+- `tunnel_packet_observed:<direction>:<kind>`
+- `tcp_message_observed:<kind>`
+- `udp_message_observed:<direction>:<kind>`
 - `rpc_frame_observed:<service_port|name>:<kind>`
 - `graphql_request_observed:remote:<port|name>:<query_get|query_post|mutation_post|subscription_post>:<path>`
 - `http_request_observed:remote:<port|name>:<method>:<path>`
@@ -306,7 +310,8 @@ kind determines direction and whether the service port is local or remote:
 
 - TCP, remote: `grpc_request` and `grpc_send` are outbound; `grpc_receive`,
   `grpc_status`, `otlp_partial` and `otlp_error` are inbound.
-- Decoded QUIC, remote: `http3_send_request`, `http3_receive_response`.
+- Decoded QUIC, remote: `http3_send_request`, `http3_receive_response` and
+  the [HY2 kinds](#https-websocket-and-hy2-observations).
 - Decoded QUIC, local: `http3_receive_request`, `http3_send_response`.
 
 For example, `rpc_frame_observed:50051:grpc_receive` checks a complete
@@ -382,6 +387,240 @@ Its payload qualifier surface includes:
 `quic_frame_observed` requires `frame:<type>` and accepts scope qualifiers,
 `type:<packet-type>`, `byte_at`, and `bytes_at`. Use compiler findings rather
 than guessing unsupported packet or frame names.
+
+### Kerberos and RADIUS Observations
+
+Use `udp_message_observed:<direction>:<kind>` with
+`udp_packet_meta_fragment.sample_payload_offsets` set to `"0..512"`.
+Use the same kind for `local_to_remote` requests and `remote_to_local`
+responses. Keep both stages non-deduplicating. The
+[offline fixtures](protocol-capability-map.md#kerberos-and-radius-evidence)
+contain only placeholders. Do not supply real identity or credential data.
+
+| Kind | Outbound | Inbound |
+| --- | --- | --- |
+| `kerberos_as` | AS-REQ | AS-REP |
+| `kerberos_tgs` | TGS-REQ | TGS-REP |
+| `kerberos_as_error` | AS-REQ | KRB-ERROR |
+| `radius_access` | Access-Request | Access-Accept |
+| `radius_denied` | Access-Request | Access-Reject |
+| `radius_challenge` | Access-Request | Access-Challenge |
+
+[Kerberos V5](https://www.rfc-editor.org/rfc/rfc4120.html#section-5)
+uses remote UDP/88. Require one fully sampled message with definite,
+minimal DER lengths, an application tag and SEQUENCE, version 5, consistent
+message type and ordered, explicitly wrapped fields. Nested values are
+opaque. AS and TGS share one pending slot because there is no common
+cleartext transaction key for these replies and errors. An observed
+[KRB-ERROR](https://www.rfc-editor.org/rfc/rfc4120.html#section-3.1.3)
+can be part of a continuing exchange. It does not establish denial.
+
+[RADIUS](https://www.rfc-editor.org/rfc/rfc2865.html#section-3) uses remote
+UDP/1812. Require the full declared message within the sample (20 to 512
+bytes here, not the full protocol maximum of 4096). Ignore UDP padding
+outside that length. Walk attribute boundaries with nonzero types and
+lengths of at least three bytes. Do not interpret the values. Distinct
+Identifiers can be pending concurrently. Any matching Accept, Reject or
+Challenge retires that request, including in the other entry views.
+
+A pair requires ordered retained facts on one transport, session, network
+namespace, nonzero socket cookie, IP family and port pair. The pending set
+is bounded at 64 keys. Reusing an outstanding key leaves that key ambiguous
+for the rest of the window. A matching reply stage may still be visible.
+The observations do not bind peer IP, detect delayed duplicates after a
+completed exchange, validate authenticators or prove application access.
+
+### HTTPS, WebSocket and HY2 Observations
+
+Use [offline inputs](protocol-capability-map.md#https-websocket-and-hy2-evidence).
+TCP offsets start at an aligned payload with plain IPv4/IPv6 and a 20-byte
+TCP header. These paths do not reassemble segments.
+
+- `tcp_message_observed:https_hello` uses `"0..512"`. Require one complete
+  outbound [ClientHello](https://www.rfc-editor.org/rfc/rfc8446.html#section-4.1.2)
+  on TCP/443: record and handshake lengths, legacy version 3.3, bounded
+  session ID, cipher suite and compression vectors, and one well-framed
+  [ALPN](https://www.rfc-editor.org/rfc/rfc7301.html#section-3.1) extension
+  offering `h2` or `http/1.1`. An offer is not proof of negotiation.
+- [WebSocket upgrade](https://www.rfc-editor.org/rfc/rfc6455.html#section-4)
+  uses `tcp_message_observed:ws_upgrade` and `tcp_message_observed:ws_switch`
+  with `"0..512"` on TCP/80. Require complete, separately aligned HTTP/1.1
+  headers: GET with Host, version 13 and a 16-byte decoded key, then 101.
+  Both need Connection and Upgrade tokens. The response accept value must
+  match the request challenge on the same client socket and ports. An
+  unmatched response may remain a stage, not a completed upgrade.
+- [WebSocket frames](https://www.rfc-editor.org/rfc/rfc6455.html#section-5)
+  use `"0..8"` and the same predicate with `ws_send_text`, `ws_receive_text`,
+  `ws_send_binary`, `ws_receive_binary`, `ws_send_close` or `ws_receive_close`.
+  Require a single final, unextended frame, a client mask key only on
+  egress, a minimal length encoding and an exact wire length. Close bodies
+  are empty or 2 to 125 bytes. No body, UTF-8 or close code validation.
+  These independent header candidates do not assert an earlier upgrade.
+
+[HY2](https://v2.hysteria.network/docs/developers/Protocol/) uses
+`rpc_frame_observed:hy2:<kind>` with `"0..512"` on remote UDP/443.
+The inputs are **decoded, redacted synthetic QUIC facts**, not ciphertext.
+Use short-header metadata and one aligned length-bearing frame. No
+credentials, private headers or actual forwarding are needed.
+
+| Kind | Required evidence |
+| --- | --- |
+| `hy2_auth_request`, `hy2_auth_response` | Offset-zero client bidirectional STREAM, HTTP/3 HEADERS, static [QPACK](https://www.rfc-editor.org/rfc/rfc9204.html#appendix-A) projection of POST, https, authority hysteria and path /auth. The response uses literal status 233 and a literal hysteria-udp boolean on that stream. |
+| `hy2_tcp_request`, `hy2_tcp_response` | After that exchange, a different client stream carrying a length-checked TCP request header and a matching status-zero reply header. No successful data transfer inferred. |
+| `hy2_udp_send`, `hy2_udp_receive` | Require UDP enabled and two oppositely directed length-bearing [DATAGRAM](https://www.rfc-editor.org/rfc/rfc9221.html#section-4) frames with unfragmented message headers and one session ID. Packet IDs need not match. This is session activity, not a per-packet acknowledgment. |
+
+Require one retained socket, namespace, session and port pair, monotonic
+times, one authentication exchange and at most 64 pending relay keys.
+Close variants also require a subsequent peer CONNECTION_CLOSE. Initial,
+CRYPTO, generic STREAM and DATAGRAM metadata alone do not qualify. This
+subset excludes dynamic or Huffman-coded fields, fragmentation, stream
+reassembly, identity validation and decryption.
+
+### IMAP, SIP and Syslog Observations
+
+These predicates classify prepared, aligned client-side packet facts. For
+TCP use `tcp_message_observed:<kind>` with the direction fixed by the kind.
+Assume plain IPv4 or IPv6 and a 20-byte TCP header. There is no stream
+reassembly. For UDP use `udp_message_observed:<direction>:<kind>`.
+Offset ranges below are end-exclusive, relative to the transport payload.
+
+- [IMAP](https://www.rfc-editor.org/rfc/rfc9051.html#section-2.2)
+  on TCP/143 uses `"0..24"`. Inbound `imap_banner` looks for an untagged
+  OK greeting. Outbound `imap_login` and `imap_select` require a tag,
+  command word, space and room for arguments. Commands and statuses
+  ignore ASCII case. Tags are case-sensitive, 1 to 16 ASCII letters,
+  digits, dots, underscores or hyphens. Inbound `imap_login_ok`,
+  `imap_login_no` and `imap_select_ok` use the latest matching tag in
+  up to 64 earlier retained facts on the same socket and ports. Another
+  command or completion with that tag supersedes the earlier command.
+  Keep stages non-deduplicating. No argument parsing or complete line
+  validation. Use synthetic prefixes only; samples can include private data.
+- [SIP](https://www.rfc-editor.org/rfc/rfc3261.html#section-17.1.3)
+  on UDP/5060 uses `"0..512"`. Use `sip_register`, `sip_invite` or
+  `sip_bye` for both `local_to_remote` and `remote_to_local`. Require
+  a SIP/2.0 start line and complete CRLF header block with top UDP Via
+  branch, From, To, Call-ID and CSeq. Check Content-Length if present.
+  This subset pairs a request with a later 200 by socket, top branch,
+  method, Call-ID and sequence number. An unmatched 200 can appear as
+  a stage but cannot qualify the exchange. Inbound `sip_response`
+  (100 to 699), `sip_4xx`, `sip_5xx` and `sip_6xx` are independent
+  observations. No folded headers, bodies, dialogs or media interpretation.
+- Syslog `local_to_remote:syslog_udp` on UDP/514 and `syslog_tcp` on
+  TCP/514 use `"0..512"`. Require PRI 0 to 191 and a recognizable
+  [version 1](https://www.rfc-editor.org/rfc/rfc5424.html#section-6) or
+  [BSD](https://www.rfc-editor.org/rfc/rfc3164.html#section-4.1) header.
+  [TCP framing](https://www.rfc-editor.org/rfc/rfc6587.html#section-3.4)
+  requires a single frame with the exact declared octet count or a
+  fully visible LF or CRLF terminator. No structured-data value decoding.
+  The separate `syslog_tls` kind on [TCP/6514](https://www.rfc-editor.org/rfc/rfc5425.html)
+  uses `"0..11"` for a [ClientHello](https://www.rfc-editor.org/rfc/rfc8446.html#section-4.1.2)
+  header with compatible record and handshake lengths. This is only a
+  transport candidate, not a verified handshake or a log message.
+
+### UDP Message Observations
+
+`udp_message_observed:local_to_remote:coap_get` checks one prepared
+outbound UDP payload. Use `remote_to_local` for the corresponding inbound
+frame. Both rules use the same kind. Offset zero starts after the UDP
+header. Use plain IPv4/IPv6 or normalized UDP segment metadata. Set
+`udp_packet_meta_fragment.sample_payload_offsets` as follows:
+
+| Kind | End-exclusive range | Supported framing |
+| --- | --- | --- |
+| `coap_get`, `coap_post`, `coap_put`, `coap_delete` | `"0..128"` | [CoAP v1](https://www.rfc-editor.org/rfc/rfc7252) on remote 5683. CON request and piggybacked ACK with Content, Created, Changed or Deleted respectively. Zero to eight token bytes. Walk option delta/length extensions. A payload marker requires at least one following wire byte. |
+| `ssdp_discovery` | `"0..512"` | [UPnP Device Architecture 1.1, section 1](https://openconnectivity.org/upnp-specs/UPnP-arch-DeviceArchitecture-v1.1.pdf). Remote 1900. M-SEARCH with multicast HOST, quoted discovery MAN, positive MX and ST. A 200 response needs a specific ST and matching USN. An exact target or the search target `ssdp:all` qualifies. |
+| `ssdp_notify` | `"0..512"` | Outbound NOTIFY on remote 1900 with multicast HOST, specific NT, compatible USN and NTS `ssdp:alive` or `ssdp:byebye`. One direction only. |
+| `tftp_read`, `tftp_write`, `tftp_error` | `"0..128"` | [Base TFTP](https://www.rfc-editor.org/rfc/rfc1350) to remote 69. Nonempty filename and terminated octet or netascii mode, no options. RRQ pairs with DATA 1 (0 to 512 data bytes) or a terminated ERROR (code 0 to 7); WRQ pairs with an exact four-byte ACK 0. |
+
+Keep both directions non-deduplicating. The paired entries require the
+request before its reply in one transport flow with matching session,
+namespace, nonzero socket cookie, IP family and local port. The pending
+set is bounded at 64 distinct keys. CoAP matches Message ID and token,
+not just the response code. TFTP permits a different nonzero response
+port, but repeated outstanding requests on one key are ambiguous.
+
+SSDP requires a complete CRLF-terminated header block. The supported
+HOST values are `239.255.255.250:1900` and `[FF02::C]:1900` for their
+respective IP families. Header names are case insensitive. Duplicate
+identifying fields fail the check. A matching HOST string is not proof
+of the actual destination address. These are [offline examples](protocol-capability-map.md#udp-message-evidence),
+not instructions to contact devices.
+
+### Tunnel Packet Observations
+
+Use `tunnel_packet_observed:remote_to_local:geneve_options` for an inbound
+Geneve data message with options. The direction is `local_to_remote` or
+`remote_to_local`. UDP destination ports are remote on egress and local
+on ingress. Use `tcp_packet_meta_fragment.sample_payload_offsets` for
+`pptp_control` and `udp_packet_meta_fragment.sample_payload_offsets` for
+the others. Offset zero starts at the TCP/UDP payload or directly at
+the native GRE, ESP or AH header. The latter three have no ports.
+
+| Kind | Range (end excluded) | Evidence in a single packet |
+| --- | --- | --- |
+| `ipsec_esp` | `"0..8"` | Native [ESP](https://www.rfc-editor.org/rfc/rfc4303), protocol 50. Fixed SPI and sequence, at least 12 bytes on wire, four-byte alignment. |
+| `ipsec_ah` | `"0..12"` | Native [AH](https://www.rfc-editor.org/rfc/rfc4302), protocol 51. Zero reserved field, header size (Payload Len + 2) times four, at least 16 bytes, fits the packet and aligned to eight for IPv6. |
+| `wireguard_handshake` | `"0..12"` | Remote UDP/51820. Outbound 148-byte type 1 and inbound 92-byte type 2. Response receiver index at offset 8. |
+| `wireguard_cookie` | `"0..8"` | Same initiation, inbound 64-byte type 3. Cookie Reply receiver index at offset 4. |
+| `wireguard_transport` | `"0..16"` | Type 4 on remote UDP/51820, either direction, counter present, at least 32 bytes and a multiple of 16. Includes empty keepalives. |
+| `gtpu_echo` | `"0..128"` | [GTPv1-U Echo](https://www.etsi.org/deliver/etsi_ts/129200_129299/129281/18.01.00_60/ts_129281v180100p.pdf), remote UDP/2152. Complete message, flags 0x32, zero TEID, exact length, sequence, zero unused bytes. Outbound request (1) or inbound response (2) with Recovery. Optional Recovery Time Stamp and Private Extension in order. |
+| `l2tp_control` | `"0..256"` | [L2TPv2](https://www.rfc-editor.org/rfc/rfc2661) on UDP/1701, either endpoint. Complete control message, flags/version 0xc802, exact length, leading mandatory Message Type AVP and bounded following AVPs. No ZLB ACK. |
+| `l2tp_session` | `"0..64"` | UDP/1701, either endpoint. L2TPv2 data with nonzero tunnel/session IDs. Respect optional length, sequence words and padding before the [PPP protocol field](https://www.rfc-editor.org/rfc/rfc1661). |
+| `pptp_control` | `"0..12"` | [PPTP](https://www.rfc-editor.org/rfc/rfc2637) on TCP/1723, either endpoint. Aligned control header with magic cookie, type 1 through 15, matching fixed size and room for that size. No body decoding or TCP reassembly. |
+| `pptp_data` | `"0..20"` | Enhanced GREv1, protocol 0x880b, nonzero Call ID, sequence and optional acknowledgment, matching payload length and PPP protocol field. Not an ACK-only packet. |
+| `gre_encap` | `"0..76"` | [GREv0](https://www.rfc-editor.org/rfc/rfc2784) with optional checksum/reserved, [key and sequence](https://www.rfc-editor.org/rfc/rfc2890) words, then a supported inner header. |
+| `gre_keepalive` | `"0..28"` | [PT-zero candidate](https://www.cisco.com/c/en/us/support/docs/ip/generic-routing-encapsulation-gre/63760-gre-keepalives-63760.html): exactly four zero bytes, or a plain GRE/IPv4 wrapper around those bytes with no fragmentation or IP options. |
+| `vxlan` | `"0..22"` | [Classic VXLAN](https://www.rfc-editor.org/rfc/rfc7348) on UDP destination 4789, I flag set, all VNI bytes and the Ethernet II header. Both encap and vni use this predicate. |
+| `geneve_encap`, `geneve_options` | `"0..320"` | [Geneve v0](https://www.rfc-editor.org/rfc/rfc8926) data on UDP destination 6081. Walk all option headers and values by length. The base C bit must match the presence of critical options. Only `geneve_options` requires a nonempty list. |
+
+The IPsec subset excludes SPIs 0 through 255 and does not verify ICVs or
+infer replay from sequence numbers. The [WireGuard formats](https://www.wireguard.com/protocol/)
+require zero reserved bytes. Handshake and cookie require the initiation
+sender index at offset 4 to equal the later receiver index, not the
+responder's sender index. They use the same socket and ordering checks as
+Echo below, with a little-endian index in place of the sequence.
+
+For `gtpu_echo`, keep both rules non-deduplicating. Protocol IR requires
+a request followed by a matching response in one transport flow: same
+session, namespace, nonzero socket cookie, IP family, nonzero local port
+and sequence. Up to 64 distinct outstanding keys are tracked. Retries
+reuse a key; neither the exact attempt nor the peer IP is identified.
+L2TP and PPTP qualify independently in either direction. Neither decodes
+PPP payloads. See [session evidence](protocol-capability-map.md#tunnel-session-evidence).
+
+GRE and Geneve accept an inner Ethernet II, IPv4 or IPv6 header. An inner
+IP length must agree with the remaining wire length. The matcher requires
+a contiguous, consistent prefix through that header, not the full payload.
+Geneve can require 8 fixed bytes, 252 option bytes and a 60-byte IPv4 header.
+Do not treat a truncated prefix as a message without options.
+
+This subset assumes plain outer IPv4 or IPv6 and a 20-byte TCP header
+where applicable, unless normalized UDP metadata supplies the IP header length. Nonzero reserved fields and extended formats
+are outside the supported subset, not a judgment about receiver behavior.
+There is no checksum verification, decapsulation, option interpretation or
+confirmation of delivery. See [evidence limits](protocol-capability-map.md#tunnel-header-evidence).
+
+### SOCKS5 Frame Observations
+
+`socks5_frame_observed:<kind>` checks one aligned TCP payload on remote
+port 1080. Use `tcp_packet_meta_fragment.sample_payload_offsets` with
+`"0..5"` for CONNECT paths or `"0..4"` for the auth rejection entry.
+Direction belongs to the kind. Length is inferred from the wire size
+assuming plain IP and TCP headers; no splitting or reassembly is attempted.
+
+| Kind | Direction and supported shape |
+| --- | --- |
+| `offer_none`, `offer_password` | Outbound [SOCKS5](https://www.rfc-editor.org/rfc/rfc1928) greeting containing method 0 or 2 respectively, alone or both once in either order. |
+| `select_none`, `select_password` | Inbound two-byte selection of 0 or 2. |
+| `auth_request` | Outbound [version 1](https://www.rfc-editor.org/rfc/rfc1929) envelope candidate. Only the first two bytes and possible total size for nonempty fields are checked. |
+| `auth_ok`, `auth_denied` | Inbound two-byte status: zero or nonzero respectively. |
+| `connect_request`, `connect_success`, `connect_denied` | Outbound CONNECT, inbound success (REP 0) or connection refused (REP 5). Require a zero reserved byte and exact IPv4 (10), IPv6 (22) or domain (7 plus nonzero name length) frame size. |
+
+The package requires ordered packet stages on one socket, not a reply
+in isolation. A CONNECT request cannot double as a three-byte greeting.
+The matcher does not decode credentials or destination values. This is
+not a raw-fact redaction policy: use synthetic or sanitized header samples.
+See [the evidence limits](protocol-capability-map.md#security-and-proxy-evidence).
 
 ### Routing Packet Observations
 

@@ -15,7 +15,7 @@ Current accepted aliases:
 
 Operational split:
 
-- `auth` establishes or validates HY2 authentication state
+- `auth` requires a redacted POST /auth for authority hysteria and an HTTP/3 status 233 with a UDP capability flag on the same stream. It does not validate credentials or identity.
 - move to the relay subpage once the path is carrying payload traffic
 
 Return to the family hub:

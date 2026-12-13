@@ -19,7 +19,13 @@ pub use part_001::*;
 pub use part_002::*;
 pub mod control;
 mod dhcp;
+pub mod identity;
+pub mod messages;
+pub mod proxy;
 mod snmp;
+pub mod tunnel;
+pub mod udp_message;
+pub mod web;
 #[allow(unused_imports)]
 pub use dhcp::dhcp_lease_bytes;
 #[allow(unused_imports)]

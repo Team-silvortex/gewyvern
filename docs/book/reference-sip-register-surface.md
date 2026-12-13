@@ -20,7 +20,7 @@ The current `register` flow models:
 
 1. bind the process and resolve the upstream route
 2. send `REGISTER` over UDP
-3. receive a SIP response
+3. receive a matching SIP/2.0 200
 
 This is the narrowest SIP page to use when you want the default registration
 posture without implying call setup or teardown.
@@ -35,8 +35,8 @@ Read this page after the generic protocol surface when:
 
 ## Stability Notes
 
-The current entry is intentionally coarse. It models registration exchange
-shape, not detailed SIP response-class or authentication challenge behavior.
+Match the top Via branch, Call-ID and CSeq on the same client socket.
+A provisional response or a 200 for a different transaction is insufficient.
 
 For the broader family map, see
 [docs/book/reference-sip-surface.md](docs/book/reference-sip-surface.md).

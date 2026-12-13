@@ -45,6 +45,30 @@ pub(crate) fn parse_flow_predicate(value: &str) -> Result<FlowPredicate, DslErro
             .ok_or_else(|| DslError::InvalidValue("unknown control packet kind".into()))?;
         return Ok(FlowPredicate::ControlPacketObserved { kind });
     }
+    if let Some(rest) = value.strip_prefix("tunnel_packet_observed:") {
+        let invalid = || DslError::InvalidValue("expected tunnel packet direction and kind".into());
+        let (direction, label) = rest.split_once(':').ok_or_else(invalid)?;
+        let dir = crate::ledger::PacketDir::from_str(direction).ok_or_else(invalid)?;
+        let kind = crate::ir::TunnelPacketKind::from_label(label).ok_or_else(invalid)?;
+        return Ok(FlowPredicate::TunnelPacketObserved { dir, kind });
+    }
+    if let Some(rest) = value.strip_prefix("udp_message_observed:") {
+        let invalid = || DslError::InvalidValue("expected UDP message direction and kind".into());
+        let (direction, label) = rest.split_once(':').ok_or_else(invalid)?;
+        let dir = crate::ledger::PacketDir::from_str(direction).ok_or_else(invalid)?;
+        let kind = crate::ir::UdpMessageKind::from_label(label).ok_or_else(invalid)?;
+        return Ok(FlowPredicate::UdpMessageObserved { dir, kind });
+    }
+    if let Some(label) = value.strip_prefix("socks5_frame_observed:") {
+        let kind = crate::ir::Socks5FrameKind::from_label(label)
+            .ok_or_else(|| DslError::InvalidValue("unknown SOCKS5 frame kind".into()))?;
+        return Ok(FlowPredicate::Socks5FrameObserved { kind });
+    }
+    if let Some(label) = value.strip_prefix("tcp_message_observed:") {
+        let kind = crate::ir::TcpMessageKind::from_label(label)
+            .ok_or_else(|| DslError::InvalidValue("unknown TCP message kind".into()))?;
+        return Ok(FlowPredicate::TcpMessageObserved { kind });
+    }
     if let Some(label) = value.strip_prefix("routing_packet_observed:") {
         let kind = crate::ir::RoutingPacketKind::from_label(label)
             .ok_or_else(|| DslError::InvalidValue("unknown routing packet kind".into()))?;

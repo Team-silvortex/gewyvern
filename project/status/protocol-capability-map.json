@@ -133,6 +133,166 @@
       "evidence": ["docs/fixtures/gewyvern_rtsp_linux_x86_64_20261113.json"]
     },
     {
+      "families": ["kerberos"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared UDP/88 facts check Kerberos V5 DER envelopes. Pair AS-REQ with AS-REP or KRB-ERROR, or TGS-REQ with TGS-REP. Concurrent requests on one socket and port pair are ambiguous.",
+      "limit": "One sampled envelope up to 512 bytes. No decrypted values, ticket or identity validation, definite denial, TCP transport or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/identity_udp_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["radius"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared UDP/1812 facts pair Access-Request with Accept, Reject or Challenge by socket and Identifier. Validate declared length and attribute boundaries. A different reply class retires the same pending request.",
+      "limit": "Up to 512 declared bytes. No authenticator or attribute-value interpretation, proof of actual access, factor identification or live capture. Reuse of a pending Identifier is ambiguous.",
+      "evidence": ["tests/protocol_runtime_cases/identity_udp_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["https"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared TCP/443 ClientHello with a bounded HTTP ALPN offer. Port and socket state alone cannot qualify.",
+      "limit": "One aligned record within 512 bytes. No negotiation, HTTP transaction, decryption or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/web_evidence_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["websocket"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared TCP/80 facts pair a version 13 upgrade GET with a matching 101 challenge response. Separate text, binary and close candidates check direction, masking and frame length.",
+      "limit": "No TCP reassembly, extensions, message decoding, verified session termination or live capture. A frame alone cannot establish an upgrade.",
+      "evidence": ["tests/protocol_runtime_cases/web_evidence_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["hy2"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared decoded QUIC facts pair a redacted HTTP/3 request and status 233 on one stream. TCP uses a separate stream, UDP a shared enabled session ID and close variants a subsequent peer close.",
+      "limit": "Static QPACK projection only. No credential validation, encrypted traffic classification, relay delivery, fragmentation or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/web_evidence_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["imap"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared TCP/143 facts require a greeting, LOGIN header and matching tagged OK or NO. SELECT needs a subsequent command and its own tagged OK on the same socket and ports.",
+      "limit": "Bounded command and status prefixes only. No credential interpretation, mailbox state, stream reassembly, encrypted session or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/message_frame_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["sip"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared UDP/5060 headers pair REGISTER, INVITE or BYE with a 200 by socket, top Via branch, Call-ID and CSeq. Standalone response and 4xx/5xx/6xx signals are independent.",
+      "limit": "Complete header block within 512 bytes. No dialog state, service outcome, media, peer identity or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/message_frame_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["syslog"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared UDP/514 or framed TCP/514 facts require PRI and a recognizable version 1 or BSD header. TCP/6514 has a distinct ClientHello header candidate.",
+      "limit": "No TCP reassembly, log delivery, severity extraction, established TLS, decryption or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/message_frame_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["coap"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared UDP/5683 facts pair a version 1 confirmable request with a piggybacked ACK by socket, Message ID, token and operation-specific success code. Check token, option and payload marker boundaries.",
+      "limit": "No separate responses, resource state, token ownership, endpoint identity or live capture. The option chain must be visible within 128 bytes.",
+      "evidence": ["tests/protocol_runtime_cases/udp_message_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["ssdp"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared UDP/1900 facts require complete SSDP headers. Discovery pairs M-SEARCH and a target-compatible 200 response on one socket. NOTIFY checks an outbound alive or byebye advertisement independently.",
+      "limit": "Up to 512 prepared bytes. No network discovery, device identity, availability, full UPnP conformance or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/udp_message_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["tftp"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared UDP requests to port 69 pair with DATA block 1, ACK block 0 or a read ERROR on the same client socket. The response source port can be a different nonzero transfer ID.",
+      "limit": "Base octet and netascii framing only. No option negotiation, unique responder attribution, complete file transfer or live capture. Multiple outstanding requests with the same key are ambiguous.",
+      "evidence": ["tests/protocol_runtime_cases/udp_message_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["ipsec"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared native IP protocol 50 and 51 facts distinguish ESP and AH fixed headers in either direction. Check the SPI range, room for an ESP trailer, AH reserved bytes, declared length and alignment.",
+      "limit": "No UDP encapsulation, security association lookup, integrity check, decryption, replay detection or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/secure_tunnel_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["wireguard"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared client UDP/51820 facts pair initiation with a response or Cookie Reply by socket and receiver index. Type 4 transport includes empty keepalive candidates.",
+      "limit": "Only common aligned transport framing. No cryptographic validation, peer identity, established tunnel, inner packet or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/secure_tunnel_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["socks5"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared TCP/1080 headers follow method offer and selection through optional password-method status and CONNECT success or refusal on one socket. Check IPv4, IPv6 and domain framing.",
+      "limit": "Single aligned frames, methods 0 and 2 only. No credential parsing, address decoding, TCP reassembly, relay confirmation or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/socks5_frame_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["gtpu"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared UDP facts on remote port 2152 pair an outbound GTPv1-U Echo Request and an inbound Echo Response with Recovery on one socket, with a matching sequence and local port.",
+      "limit": "No peer address binding, unique retry attribution, subscriber traffic, tunnel health or live capture. Only complete unextended Echo messages up to 128 bytes.",
+      "evidence": ["tests/protocol_runtime_cases/tunnel_session_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["l2tp"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared UDP/1701 facts distinguish L2TPv2 control with a leading Message Type AVP from session data with a PPP protocol field after all indicated optional header fields.",
+      "limit": "No ZLB acknowledgments, other port pairs, AVP value interpretation, session establishment, decryption or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/tunnel_session_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["pptp"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared facts separate aligned TCP/1723 control headers with known type and length from portless Enhanced GREv1 carrying a PPP protocol field.",
+      "limit": "No TCP reassembly, control/data linkage, ACK-only data, delivery proof or live capture. Ordinary GREv0 does not qualify.",
+      "evidence": ["tests/protocol_runtime_cases/tunnel_session_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["gre"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared portless IP protocol 47 facts distinguish GREv0 with a supported inner header from bare or IPv4-wrapped empty protocol-type-zero keepalive candidates. Checksum, key and sequence flags move the inner offset.",
+      "limit": "No checksum verification, keepalive correlation, tunnel liveness, GREv1, PPTP or live capture. A wrapped candidate also has an ordinary GRE outer header.",
+      "evidence": ["tests/protocol_runtime_cases/tunnel_packet_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["vxlan"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared UDP facts require destination 4789, the classic VXLAN I flag, a complete VNI and an inner Ethernet II header. Both entries recognize the same data shape.",
+      "limit": "No tenant mapping, forwarding state, extended VXLAN formats, inner application decoding or live capture.",
+      "evidence": ["tests/protocol_runtime_cases/tunnel_packet_protocol_runtime_ir_tdd.rs"]
+    },
+    {
+      "families": ["geneve"],
+      "route": "fixture_ir",
+      "surface": null,
+      "observed": "Prepared UDP facts require destination 6081, version zero data, a complete option list with consistent critical bit and a supported inner header. The options entry additionally requires at least one option.",
+      "limit": "No OAM, option semantics, endpoint acceptance, inner application decoding or live capture. A short sample that cannot cover all options and the inner header is insufficient.",
+      "evidence": ["tests/protocol_runtime_cases/tunnel_packet_protocol_runtime_ir_tdd.rs"]
+    },
+    {
       "families": ["bgp"],
       "route": "fixture_ir",
       "surface": null,
@@ -390,12 +550,6 @@
     }
   ],
   "needs_audit": [
-    "coap", "geneve",
-    "gre", "gtpu", "https", "hy2",
-    "imap", "ipsec",
-    "kerberos", "l2tp", "pptp",
-    "radius", "rdp", "s3", "sip",
-    "smb", "socks5", "ssdp", "syslog", "tftp", "vxlan",
-    "websocket", "wireguard"
+    "rdp", "s3", "smb"
   ]
 }

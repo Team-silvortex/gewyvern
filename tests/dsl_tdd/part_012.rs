@@ -95,51 +95,29 @@ fn imap_auth_path_materializes_banner_and_login_phases() {
     session.ingest(sock_lineage_fact(1, 8401, 53031, "imap-client"));
     session.ingest(route_fact(2, 8401, 7));
     session.ingest(tcp_state_fact_with_ports(3, 8401, 1, 2, 53031, 143));
-    session.ingest(packet_fact_with_dir_and_payload(
+    session.ingest(crate::support::messages::tcp(
         4,
         8401,
-        0x18,
+        53031,
+        143,
         PacketDir::Ingress,
-        Some(53031),
-        Some(143),
-        Some(0x2a),
-        Some(0x2a20),
-        Some(0x2a204f4b),
+        b"* OK ready\r\n",
     ));
-    session.ingest(packet_fact_with_dir_and_payload_bytes(
+    session.ingest(crate::support::messages::tcp(
         5,
         8401,
-        0x18,
+        53031,
+        143,
         PacketDir::Egress,
-        Some(53031),
-        Some(143),
-        &[
-            (0, 0x41),
-            (1, 0x30),
-            (2, 0x30),
-            (3, 0x31),
-            (5, 0x4c),
-            (6, 0x4f),
-            (7, 0x47),
-            (8, 0x49),
-            (9, 0x4e),
-        ],
+        b"A001 LOGIN ",
     ));
-    session.ingest(packet_fact_with_dir_and_payload_bytes(
+    session.ingest(crate::support::messages::tcp(
         6,
         8401,
-        0x18,
+        53031,
+        143,
         PacketDir::Ingress,
-        Some(53031),
-        Some(143),
-        &[
-            (0, 0x41),
-            (1, 0x30),
-            (2, 0x30),
-            (3, 0x31),
-            (5, 0x4f),
-            (6, 0x4b),
-        ],
+        b"A001 OK done\r\n",
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(70));
 
@@ -167,87 +145,45 @@ fn imap_select_path_materializes_login_and_select_phases() {
     session.ingest(sock_lineage_fact(1, 8402, 53032, "imap-client"));
     session.ingest(route_fact(2, 8402, 7));
     session.ingest(tcp_state_fact_with_ports(3, 8402, 1, 2, 53032, 143));
-    session.ingest(packet_fact_with_dir_and_payload(
+    session.ingest(crate::support::messages::tcp(
         4,
         8402,
-        0x18,
+        53032,
+        143,
         PacketDir::Ingress,
-        Some(53032),
-        Some(143),
-        Some(0x2a),
-        Some(0x2a20),
-        Some(0x2a204f4b),
+        b"* OK ready\r\n",
     ));
-    session.ingest(packet_fact_with_dir_and_payload_bytes(
+    session.ingest(crate::support::messages::tcp(
         5,
         8402,
-        0x18,
+        53032,
+        143,
         PacketDir::Egress,
-        Some(53032),
-        Some(143),
-        &[
-            (0, 0x41),
-            (1, 0x30),
-            (2, 0x30),
-            (3, 0x31),
-            (5, 0x4c),
-            (6, 0x4f),
-            (7, 0x47),
-            (8, 0x49),
-            (9, 0x4e),
-        ],
+        b"A001 LOGIN ",
     ));
-    session.ingest(packet_fact_with_dir_and_payload_bytes(
+    session.ingest(crate::support::messages::tcp(
         6,
         8402,
-        0x18,
+        53032,
+        143,
         PacketDir::Ingress,
-        Some(53032),
-        Some(143),
-        &[
-            (0, 0x41),
-            (1, 0x30),
-            (2, 0x30),
-            (3, 0x31),
-            (5, 0x4f),
-            (6, 0x4b),
-        ],
+        b"A001 OK done\r\n",
     ));
-    session.ingest(packet_fact_with_dir_and_payload_bytes(
+    session.ingest(crate::support::messages::tcp(
         7,
         8402,
-        0x18,
+        53032,
+        143,
         PacketDir::Egress,
-        Some(53032),
-        Some(143),
-        &[
-            (0, 0x41),
-            (1, 0x30),
-            (2, 0x30),
-            (3, 0x32),
-            (5, 0x53),
-            (6, 0x45),
-            (7, 0x4c),
-            (8, 0x45),
-            (9, 0x43),
-            (10, 0x54),
-        ],
+        b"A002 SELECT ",
     ));
-    session.ingest(packet_fact_with_dir_and_payload_bytes(
+    session.ingest(crate::support::messages::tcp(
         8,
         8402,
-        0x18,
+        53032,
+        143,
         PacketDir::Ingress,
-        Some(53032),
-        Some(143),
-        &[
-            (0, 0x41),
-            (1, 0x30),
-            (2, 0x30),
-            (3, 0x32),
-            (5, 0x4f),
-            (6, 0x4b),
-        ],
+        b"A002 OK done\r\n",
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(80));
 

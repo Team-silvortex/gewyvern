@@ -8,7 +8,7 @@ use gewyvern::protocol_profiles::{
 };
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
 use std::time::{Duration, SystemTime};
-use support::{route_fact, sock_lineage_fact, udp_packet_fact_with_dir_and_ports_and_payload};
+use support::{route_fact, sock_lineage_fact, udp_message::coap};
 
 fn dsl_fixture_path(name: &str) -> String {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -109,26 +109,8 @@ fn coap_post_runtime_path_materializes_send_and_created_response() {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, 1811, 6100, "coap-client"));
     session.ingest(route_fact(2, 1811, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-        3,
-        1811,
-        64,
-        PacketDir::Egress,
-        Some(56001),
-        Some(5683),
-        Some(0x40),
-        Some(0x4002),
-    ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-        4,
-        1811,
-        80,
-        PacketDir::Ingress,
-        Some(56001),
-        Some(5683),
-        Some(0x60),
-        Some(0x6041),
-    ));
+    session.ingest(coap(3, 1811, PacketDir::Egress, 56001, 0x02));
+    session.ingest(coap(4, 1811, PacketDir::Ingress, 56001, 0x41));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 
     let export = session.export_bundle();
@@ -157,26 +139,8 @@ fn coap_delete_runtime_path_rejects_wrong_response_code() {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, 1812, 6101, "coap-client"));
     session.ingest(route_fact(2, 1812, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-        3,
-        1812,
-        64,
-        PacketDir::Egress,
-        Some(56002),
-        Some(5683),
-        Some(0x40),
-        Some(0x4004),
-    ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-        4,
-        1812,
-        80,
-        PacketDir::Ingress,
-        Some(56002),
-        Some(5683),
-        Some(0x60),
-        Some(0x6045),
-    ));
+    session.ingest(coap(3, 1812, PacketDir::Egress, 56002, 0x04));
+    session.ingest(coap(4, 1812, PacketDir::Ingress, 56002, 0x45));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 
     let export = session.export_bundle();

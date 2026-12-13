@@ -18,22 +18,21 @@ relay work, and then collapsed through a peer-side connection close.
 
 ## Operational Shape
 
-The current `tcp-close` flow models:
+Initial and handshake stages are context only. The current `tcp-close` flow models:
 
 1. bind the process and resolve the upstream route
 2. send a QUIC Initial packet
 3. send Initial-stage CRYPTO
 4. receive a QUIC Handshake packet
 5. receive Handshake-stage CRYPTO
-6. send auth request stream
-7. receive auth-ok stream
+6. observe a redacted HY2 request
+7. receive status 233 on the same client stream
 8. send TCP relay request stream
 9. receive TCP relay response stream
 10. receive `CONNECTION_CLOSE`
 
-This is the narrowest HY2 page to use when authentication was already good and
-the relay had become specifically TCP-shaped before the peer terminated the
-session.
+Require a later peer close on the same retained connection after matching TCP headers on a distinct stream.
+This observation does not verify identity, forwarding or the reason for closing.
 
 ## Failure Semantics
 

@@ -1,4 +1,5 @@
 use super::*;
+use crate::support::udp_message::{NOTIFY, RESPONSE, SEARCH, ssdp};
 
 #[test]
 fn mdns_query_path_materializes_query_and_response_datagrams() {
@@ -105,28 +106,8 @@ fn ssdp_discovery_path_materializes_search_and_response_datagrams() {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, 821, 1900, "ssdp-client"));
     session.ingest(route_fact(2, 821, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload_prefix4(
-        3,
-        821,
-        96,
-        PacketDir::Egress,
-        Some(1900),
-        Some(1900),
-        Some(0x4d),
-        Some(0x4d2d),
-        Some(0x4d2d5345),
-    ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload_prefix4(
-        4,
-        821,
-        180,
-        PacketDir::Ingress,
-        Some(1900),
-        Some(1900),
-        Some(0x48),
-        Some(0x4854),
-        Some(0x48545450),
-    ));
+    session.ingest(ssdp(3, 821, PacketDir::Egress, SEARCH));
+    session.ingest(ssdp(4, 821, PacketDir::Ingress, RESPONSE));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 
     let export = session.export_bundle();
@@ -163,28 +144,8 @@ fn ssdp_discovery_path_does_not_match_wrong_response_prefix() {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, 822, 1900, "ssdp-client"));
     session.ingest(route_fact(2, 822, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload_prefix4(
-        3,
-        822,
-        96,
-        PacketDir::Egress,
-        Some(1900),
-        Some(1900),
-        Some(0x4d),
-        Some(0x4d2d),
-        Some(0x4d2d5345),
-    ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload_prefix4(
-        4,
-        822,
-        180,
-        PacketDir::Ingress,
-        Some(1900),
-        Some(1900),
-        Some(0x4e),
-        Some(0x4e4f),
-        Some(0x4e4f5459),
-    ));
+    session.ingest(ssdp(3, 822, PacketDir::Egress, SEARCH));
+    session.ingest(ssdp(4, 822, PacketDir::Ingress, NOTIFY));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 
     let export = session.export_bundle();
@@ -359,25 +320,21 @@ fn radius_access_path_materializes_request_and_accept_datagrams() {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, 825, 53000, "wpa_supplicant"));
     session.ingest(route_fact(2, 825, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
+    session.ingest(crate::support::identity::packet(
         3,
         825,
-        96,
         PacketDir::Egress,
-        Some(53000),
-        Some(1812),
-        Some(0x01),
-        None,
+        53000,
+        1812,
+        0x01,
     ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
+    session.ingest(crate::support::identity::packet(
         4,
         825,
-        96,
         PacketDir::Ingress,
-        Some(53000),
-        Some(1812),
-        Some(0x02),
-        None,
+        53000,
+        1812,
+        0x02,
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 
@@ -415,25 +372,21 @@ fn radius_access_path_does_not_match_wrong_response_code() {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, 826, 53000, "wpa_supplicant"));
     session.ingest(route_fact(2, 826, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
+    session.ingest(crate::support::identity::packet(
         3,
         826,
-        96,
         PacketDir::Egress,
-        Some(53000),
-        Some(1812),
-        Some(0x01),
-        None,
+        53000,
+        1812,
+        0x01,
     ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
+    session.ingest(crate::support::identity::packet(
         4,
         826,
-        96,
         PacketDir::Ingress,
-        Some(53000),
-        Some(1812),
-        Some(0x03),
-        None,
+        53000,
+        1812,
+        0x03,
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 

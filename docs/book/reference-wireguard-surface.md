@@ -18,6 +18,12 @@ Current canonical entries:
 
 Default entry: `handshake`
 
+The [offline examples](../protocol-capability-map.md#security-and-proxy-evidence)
+use client-side UDP observations on remote port 51820. Handshake and
+cookie operations require a matching index on one socket. A lone datagram
+can show a stage without completing either exchange. No key material,
+peer identity or tunnel establishment is inferred.
+
 ## WireGuard Surface Map
 
 ### Handshake
@@ -41,7 +47,7 @@ Typical entries:
 ### Transport
 
 - [docs/book/reference-wireguard-transport-surface.md](docs/book/reference-wireguard-transport-surface.md)
-  Encrypted payload datagrams after setup.
+  Transport header candidates, including empty keepalives.
 
 Typical entries:
 

@@ -54,7 +54,7 @@ fn protocol_entry_surface_endpoint_exposes_hy2_close_semantics() {
     assert!(body.contains("\"category\":\"failure-path\""));
     assert!(
         body.contains(
-            "\"operator_focus\":\"authenticated Hysteria2 session terminated by peer connection close before relay continuity could be maintained\""
+            "\"operator_focus\":\"peer QUIC close after a matching HY2 status 233, without evidence of delivery\""
         )
     );
     assert!(body.contains("\"typical_signal\":\"CONNECTION_CLOSE\""));
@@ -74,11 +74,9 @@ fn protocol_entry_surface_endpoint_exposes_hy2_tcp_close_semantics() {
     assert!(body.contains("\"entry\":\"tcp-close\""));
     assert!(body.contains("\"entry_semantics\":{"));
     assert!(body.contains("\"category\":\"failure-path\""));
-    assert!(
-        body.contains(
-            "\"operator_focus\":\"authenticated Hysteria2 TCP relay terminated by peer connection close after relay request and response activity had already started\""
-        )
-    );
+    assert!(body.contains(
+        "\"operator_focus\":\"peer QUIC close after a paired HY2 TCP relay header exchange\""
+    ));
     assert!(body.contains("\"typical_signal\":\"CONNECTION_CLOSE\""));
     assert!(body.contains("\"primary_failure_mode\":\"peer_closed\""));
     assert!(body.contains("\"primary_failure_detail\":\"tcp_relay_terminated\""));
@@ -96,11 +94,9 @@ fn protocol_entry_surface_endpoint_exposes_hy2_udp_close_semantics() {
     assert!(body.contains("\"entry\":\"udp-close\""));
     assert!(body.contains("\"entry_semantics\":{"));
     assert!(body.contains("\"category\":\"failure-path\""));
-    assert!(
-        body.contains(
-            "\"operator_focus\":\"authenticated Hysteria2 UDP relay terminated by peer connection close after relay datagram exchange had already started\""
-        )
-    );
+    assert!(body.contains(
+        "\"operator_focus\":\"peer QUIC close after HY2 datagrams with a shared session ID\""
+    ));
     assert!(body.contains("\"typical_signal\":\"CONNECTION_CLOSE\""));
     assert!(body.contains("\"primary_failure_mode\":\"peer_closed\""));
     assert!(body.contains("\"primary_failure_detail\":\"udp_relay_terminated\""));

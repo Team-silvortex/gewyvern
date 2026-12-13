@@ -14,9 +14,14 @@ mod routing;
 pub(crate) mod rpc;
 mod rtsp;
 mod snmp;
+mod socks5;
 mod stun;
+mod syslog;
+mod tcp_message;
 #[cfg(test)]
 mod tests;
+mod tunnel;
+mod udp_message;
 
 pub use self::control::ControlPacketKind;
 pub use self::graphql::GraphqlRequestKind;
@@ -26,6 +31,10 @@ pub use self::predicates::flow_predicate_satisfied_in_flow;
 pub use self::routing::RoutingPacketKind;
 pub use self::rpc::RpcFrameKind;
 pub use self::snmp::SnmpResponseCounts;
+pub use self::socks5::Socks5FrameKind;
+pub use self::tcp_message::TcpMessageKind;
+pub use self::tunnel::TunnelPacketKind;
+pub use self::udp_message::UdpMessageKind;
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 pub struct PayloadByteMatch {
@@ -200,6 +209,20 @@ pub enum FlowPredicate {
     },
     ControlPacketObserved {
         kind: ControlPacketKind,
+    },
+    TunnelPacketObserved {
+        dir: PacketDir,
+        kind: TunnelPacketKind,
+    },
+    UdpMessageObserved {
+        dir: PacketDir,
+        kind: UdpMessageKind,
+    },
+    Socks5FrameObserved {
+        kind: Socks5FrameKind,
+    },
+    TcpMessageObserved {
+        kind: TcpMessageKind,
     },
     RoutingPacketObserved {
         kind: RoutingPacketKind,

@@ -3,6 +3,8 @@
 fn tftp_read_rules() =
   let module_name = :tftp_read_path
   let route_narrative = "static:program resolved an upstream route for this TFTP read request"
+  let send_match = "udp_message_observed:local_to_remote:tftp_read"
+  let receive_match = "udp_message_observed:remote_to_local:tftp_read"
   |> fragment :udp_packet_meta_fragment
   |> fragment :route_meta_fragment
   |> fragment :sock_lineage_fragment
@@ -10,14 +12,15 @@ fn tftp_read_rules() =
   |> reason_model :tftp_read_path_reason
   |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: $route_narrative, dedupe: true, mod: $module_name, phase: :resolve_upstream
-  |> program_rule pred: "datagram_observed:udp:remote:tftp:local_to_remote:prefix2:0x0001", stage: :datagram_observed, narr: :udp_datagram_sent, dedupe: true, mod: $module_name, phase: :send_read_request
-  |> program_rule pred: "datagram_observed:udp:remote:tftp:remote_to_local:prefix2:0x0003", stage: :datagram_observed, narr: :udp_datagram_received, dedupe: true, mod: $module_name, phase: :receive_data
+  |> program_rule pred: $send_match, stage: :datagram_observed, narr: :udp_datagram_sent, dedupe: false, mod: $module_name, phase: :send_read_request
+  |> program_rule pred: $receive_match, stage: :datagram_observed, narr: :udp_datagram_received, dedupe: false, mod: $module_name, phase: :receive_data
   |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_upstream
-  |> reason_rule pred: "datagram_observed:udp:remote:tftp:local_to_remote:prefix2:0x0001", event: :udp_datagram_seen, narr: :udp_datagram_sent, dedupe: true, mod: $module_name, phase: :send_read_request
-  |> reason_rule pred: "datagram_observed:udp:remote:tftp:remote_to_local:prefix2:0x0003", event: :udp_datagram_seen, narr: :udp_datagram_received, dedupe: true, mod: $module_name, phase: :receive_data
+  |> reason_rule pred: $send_match, event: :udp_datagram_seen, narr: :udp_datagram_sent, dedupe: false, mod: $module_name, phase: :send_read_request
+  |> reason_rule pred: $receive_match, event: :udp_datagram_seen, narr: :udp_datagram_received, dedupe: false, mod: $module_name, phase: :receive_data
 
 template :tftp_read_path
 |> window(duration_ms: 5000, lateness_ms: 200)
 |> use :tftp_read_rules
 |> param :sock_lineage_fragment.capture_comm, true
+|> param :udp_packet_meta_fragment.sample_payload_offsets, "0..128"

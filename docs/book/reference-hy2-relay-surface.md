@@ -19,8 +19,9 @@ Current accepted aliases:
 
 Operational split:
 
-- `udp` carries datagram relay posture
-- `tcp` carries stream relay posture
+- `udp` requires UDP enabled and two unfragmented datagrams in opposite directions sharing one session ID. This is not a message acknowledgment.
+- `tcp` requires paired request and status-zero response headers on a separate client stream.
+- Both require prior HY2 request and 233 evidence on this connection. Neither proves forwarding.
 
 Return to the family hub:
 

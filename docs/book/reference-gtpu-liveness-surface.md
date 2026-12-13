@@ -21,28 +21,22 @@ Read this alongside:
 
 Accepted family aliases that reach this shelf include `gtp-u` and `gtp_u`.
 
-Use `echo` when the important first question is:
-
-- “can this endpoint exchange GTP-U liveness traffic at all?”
-- “did an Echo Request leave but no Echo Response return?”
-- “is the tunnel frame alive before blaming the encapsulated user payload?”
-
-The runtime phases are:
-
-- `send_echo_request`
-- `receive_echo_response`
-
-The typical wire signal is:
-
-- GTP-U Echo Request `0x01`
-- GTP-U Echo Response `0x02`
+Use `echo` to ask whether the prepared facts contain a matching exchange.
+The `send_echo_request` and `receive_echo_response` phases require complete
+GTPv1-U messages on remote UDP/2152, not just two leading bytes. The
+unextended header must carry a sequence and zero TEID. A response must
+include Recovery. See the [wire subset](../dsl-reference.md#tunnel-packet-observations).
 
 ## Boundary
 
-This surface does not claim to decode subscriber payloads or full GTP session
-state. It gives the debugger a stable outer liveness checkpoint so TEID,
-payload, and service-chain work can be added later without losing the basic
-tunnel-reachability question.
+Only a request followed by a matching response on one transport flow
+qualifies. The sequence, session, namespace, socket cookie, IP family and
+local port must agree. A different sequence leaves the send outstanding.
+Retries with the same key do not identify which attempt elicited a reply.
+
+The facts do not identify the remote IP on a shared socket. A pair is
+not proof of peer identity, subscriber delivery or tunnel health. A missing
+reply in a sample is not proof of a timeout.
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

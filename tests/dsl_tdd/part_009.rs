@@ -47,47 +47,21 @@ fn hy2_tcp_relay_path_materializes_auth_and_tcp_stream_stages() {
         Some(gewyvern::ir::QuicPacketType::Handshake),
         vec![gewyvern::ir::QuicFrameType::Crypto],
     ));
-    session.ingest(udp_quic_meta_fact(
-        7,
-        818,
-        PacketDir::Egress,
-        Some(42310),
-        Some(443),
-        false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Stream],
-    ));
-    session.ingest(udp_quic_meta_fact(
-        8,
-        818,
-        PacketDir::Ingress,
-        Some(42310),
-        Some(443),
-        false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Stream],
-    ));
-    session.ingest(udp_quic_meta_fact_with_payload_bytes(
+    session.ingest(crate::support::web::auth(7, 818, 42310, PacketDir::Egress));
+    session.ingest(crate::support::web::auth(8, 818, 42310, PacketDir::Ingress));
+    session.ingest(crate::support::web::relay(
         9,
         818,
+        42310,
         PacketDir::Egress,
-        Some(42310),
-        Some(443),
         false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Stream],
-        &[(0, 0x44), (1, 0x01)],
     ));
-    session.ingest(udp_quic_meta_fact_with_payload_bytes(
+    session.ingest(crate::support::web::relay(
         10,
         818,
+        42310,
         PacketDir::Ingress,
-        Some(42310),
-        Some(443),
         false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Stream],
-        &[(0, 0x00)],
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(130));
 
@@ -158,26 +132,8 @@ fn hy2_tcp_relay_path_does_not_treat_auth_stream_as_tcp_request_stream() {
         Some(gewyvern::ir::QuicPacketType::Handshake),
         vec![gewyvern::ir::QuicFrameType::Crypto],
     ));
-    session.ingest(udp_quic_meta_fact(
-        7,
-        819,
-        PacketDir::Egress,
-        Some(42310),
-        Some(443),
-        false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Stream],
-    ));
-    session.ingest(udp_quic_meta_fact(
-        8,
-        819,
-        PacketDir::Ingress,
-        Some(42310),
-        Some(443),
-        false,
-        None,
-        vec![gewyvern::ir::QuicFrameType::Stream],
-    ));
+    session.ingest(crate::support::web::auth(7, 819, 42310, PacketDir::Egress));
+    session.ingest(crate::support::web::auth(8, 819, 42310, PacketDir::Ingress));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(100));
 
     let export = session.export_bundle();

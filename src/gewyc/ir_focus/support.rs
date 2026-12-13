@@ -48,6 +48,26 @@ pub(super) fn predicate_summary(predicate: &FlowPredicate) -> String {
         FlowPredicate::ControlPacketObserved { kind } => {
             format!("control_packet_observed:{}", kind.label())
         }
+        FlowPredicate::TunnelPacketObserved { dir, kind } => {
+            format!(
+                "tunnel_packet_observed:{}:{}",
+                dir.as_flow_str(),
+                kind.label()
+            )
+        }
+        FlowPredicate::UdpMessageObserved { dir, kind } => {
+            format!(
+                "udp_message_observed:{}:{}",
+                dir.as_flow_str(),
+                kind.label()
+            )
+        }
+        FlowPredicate::Socks5FrameObserved { kind } => {
+            format!("socks5_frame_observed:{}", kind.label())
+        }
+        FlowPredicate::TcpMessageObserved { kind } => {
+            format!("tcp_message_observed:{}", kind.label())
+        }
         FlowPredicate::RoutingPacketObserved { kind } => {
             format!("routing_packet_observed:{}", kind.label())
         }

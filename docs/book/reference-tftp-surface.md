@@ -24,12 +24,17 @@ Default entry: `read`
 
 Operator notes:
 
-- TFTP starts on UDP port 69, but a real transfer may continue on a
-  server-selected transfer identifier port.
-- Treat `read` and `write` as initial control-path evidence until a later
-  transfer-port correlation layer is enabled.
-- Treat `error` as the first-class failure path when the server returns opcode
-  5 instead of DATA or ACK.
+- Requests use UDP/69, with a nonempty name and terminated octet or
+  netascii mode. The initial reply can use a different server port.
+- `read` requires RRQ and DATA block 1, including a zero-length final
+  block. `write` requires WRQ and ACK block 0.
+- `error` covers RRQ followed by a base ERROR with a terminated message.
+  An ERROR alone does not identify the request.
+- The same client socket and local port are required. Multiple pending
+  requests with the same key are ambiguous. There is no peer IP binding,
+  option negotiation, later block tracking or file completion verdict.
+
+See the [offline evidence limits](../protocol-capability-map.md#udp-message-evidence).
 
 Read in this order:
 

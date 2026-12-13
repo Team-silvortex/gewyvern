@@ -44,7 +44,7 @@ pub(super) fn sip_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanticsS
         "register" => summary(
             "sip-register-path",
             "SIP REGISTER request and success response for endpoint registration",
-            Some("REGISTER + SIP/2.0 response"),
+            Some("REGISTER + matching SIP/2.0 200"),
             None,
             None,
             Some("protocol_entry_signal"),
@@ -52,7 +52,7 @@ pub(super) fn sip_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanticsS
         "invite" => summary(
             "sip-invite-path",
             "SIP INVITE request and response for call/session setup",
-            Some("INVITE + SIP/2.0 response"),
+            Some("INVITE + matching SIP/2.0 200"),
             None,
             None,
             Some("protocol_entry_signal"),
@@ -60,21 +60,21 @@ pub(super) fn sip_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanticsS
         "bye" => summary(
             "sip-bye-path",
             "SIP BYE request and response for session teardown",
-            Some("BYE + SIP/2.0 response"),
+            Some("BYE + matching SIP/2.0 200"),
             None,
             None,
             Some("protocol_entry_signal"),
         ),
         "response" => summary(
             "response-path",
-            "SIP response datagram received after a session-control request",
+            "SIP response header observed independently of request matching",
             Some("SIP/2.0"),
             None,
             None,
             None,
         ),
         "denied" => failure(
-            "SIP request rejected or failed by a 4xx, 5xx, or 6xx response",
+            "SIP 4xx, 5xx, or 6xx response observed independently of request matching",
             Some("SIP/2.0 4xx/5xx/6xx"),
             Some("server_denied"),
             Some("session_control_rejected"),

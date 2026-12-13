@@ -6,10 +6,7 @@ use gewyvern::flow::ProgramOperation;
 use gewyvern::ledger::PacketDir;
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
 use std::time::{Duration, SystemTime};
-use support::{
-    packet_fact_with_dir_and_payload_bytes, route_fact, sock_lineage_fact,
-    tcp_state_fact_with_ports,
-};
+use support::{proxy::socks, route_fact, sock_lineage_fact, tcp_state_fact_with_ports};
 
 fn dsl_fixture_path(name: &str) -> String {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -25,10 +22,10 @@ fn socks5_denied_runtime_path_materializes_connect_failure_ir() {
         "socks5_denied_path.gewy",
         0x5051,
         &[
-            (PacketDir::Egress, bytes(&[0x05, 0x01])),
-            (PacketDir::Ingress, bytes(&[0x05, 0x00])),
-            (PacketDir::Egress, bytes(&[0x05, 0x01, 0x00, 0x03])),
-            (PacketDir::Ingress, bytes(&[0x05, 0x05, 0x00, 0x01])),
+            (PacketDir::Egress, 3, &[5, 1, 0]),
+            (PacketDir::Ingress, 2, &[5, 0]),
+            (PacketDir::Egress, 10, &[5, 1, 0, 3, 3]),
+            (PacketDir::Ingress, 10, &[5, 5, 0, 1]),
         ],
     );
 
@@ -53,10 +50,10 @@ fn socks5_denied_runtime_ir_does_not_materialize_for_connect_success() {
         "socks5_denied_path.gewy",
         0x5052,
         &[
-            (PacketDir::Egress, bytes(&[0x05, 0x01])),
-            (PacketDir::Ingress, bytes(&[0x05, 0x00])),
-            (PacketDir::Egress, bytes(&[0x05, 0x01, 0x00, 0x03])),
-            (PacketDir::Ingress, bytes(&[0x05, 0x00, 0x00, 0x01])),
+            (PacketDir::Egress, 3, &[5, 1, 0]),
+            (PacketDir::Ingress, 2, &[5, 0]),
+            (PacketDir::Egress, 10, &[5, 1, 0, 3, 3]),
+            (PacketDir::Ingress, 10, &[5, 0, 0, 1]),
         ],
     );
 
@@ -73,10 +70,10 @@ fn socks5_auth_denied_runtime_path_materializes_auth_failure_ir() {
         "socks5_auth_denied_path.gewy",
         0x5053,
         &[
-            (PacketDir::Egress, bytes(&[0x05, 0x01, 0x02])),
-            (PacketDir::Ingress, bytes(&[0x05, 0x02])),
-            (PacketDir::Egress, bytes(&[0x01, 0x01])),
-            (PacketDir::Ingress, bytes(&[0x01, 0x01])),
+            (PacketDir::Egress, 3, &[5, 1, 2]),
+            (PacketDir::Ingress, 2, &[5, 2]),
+            (PacketDir::Egress, 5, &[1, 1]),
+            (PacketDir::Ingress, 2, &[1, 1]),
         ],
     );
 
@@ -101,10 +98,10 @@ fn socks5_auth_denied_runtime_ir_does_not_materialize_for_auth_success() {
         "socks5_auth_denied_path.gewy",
         0x5054,
         &[
-            (PacketDir::Egress, bytes(&[0x05, 0x01, 0x02])),
-            (PacketDir::Ingress, bytes(&[0x05, 0x02])),
-            (PacketDir::Egress, bytes(&[0x01, 0x01])),
-            (PacketDir::Ingress, bytes(&[0x01, 0x00])),
+            (PacketDir::Egress, 3, &[5, 1, 2]),
+            (PacketDir::Ingress, 2, &[5, 2]),
+            (PacketDir::Egress, 5, &[1, 1]),
+            (PacketDir::Ingress, 2, &[1, 0]),
         ],
     );
 
@@ -121,12 +118,12 @@ fn socks5_auth_connect_denied_runtime_path_materializes_connect_failure_ir() {
         "socks5_auth_connect_denied_path.gewy",
         0x5055,
         &[
-            (PacketDir::Egress, bytes(&[0x05, 0x01, 0x02])),
-            (PacketDir::Ingress, bytes(&[0x05, 0x02])),
-            (PacketDir::Egress, bytes(&[0x01, 0x01])),
-            (PacketDir::Ingress, bytes(&[0x01, 0x00])),
-            (PacketDir::Egress, bytes(&[0x05, 0x01, 0x00, 0x03])),
-            (PacketDir::Ingress, bytes(&[0x05, 0x05, 0x00, 0x01])),
+            (PacketDir::Egress, 3, &[5, 1, 2]),
+            (PacketDir::Ingress, 2, &[5, 2]),
+            (PacketDir::Egress, 5, &[1, 1]),
+            (PacketDir::Ingress, 2, &[1, 0]),
+            (PacketDir::Egress, 10, &[5, 1, 0, 3, 3]),
+            (PacketDir::Ingress, 10, &[5, 5, 0, 1]),
         ],
     );
 
@@ -152,12 +149,12 @@ fn socks5_auth_connect_denied_runtime_ir_does_not_materialize_for_connect_succes
         "socks5_auth_connect_denied_path.gewy",
         0x5056,
         &[
-            (PacketDir::Egress, bytes(&[0x05, 0x01, 0x02])),
-            (PacketDir::Ingress, bytes(&[0x05, 0x02])),
-            (PacketDir::Egress, bytes(&[0x01, 0x01])),
-            (PacketDir::Ingress, bytes(&[0x01, 0x00])),
-            (PacketDir::Egress, bytes(&[0x05, 0x01, 0x00, 0x03])),
-            (PacketDir::Ingress, bytes(&[0x05, 0x00, 0x00, 0x01])),
+            (PacketDir::Egress, 3, &[5, 1, 2]),
+            (PacketDir::Ingress, 2, &[5, 2]),
+            (PacketDir::Egress, 5, &[1, 1]),
+            (PacketDir::Ingress, 2, &[1, 0]),
+            (PacketDir::Egress, 10, &[5, 1, 0, 3, 3]),
+            (PacketDir::Ingress, 10, &[5, 0, 0, 1]),
         ],
     );
 
@@ -171,7 +168,7 @@ fn socks5_auth_connect_denied_runtime_ir_does_not_materialize_for_connect_succes
 fn run_socks5_path(
     fixture: &str,
     cookie: u64,
-    packets: &[(PacketDir, &[(u16, u8)])],
+    packets: &[(PacketDir, u32, &[u8])],
 ) -> ExportBundle {
     let binding = compile_file(&dsl_fixture_path(fixture)).unwrap();
     let config = SessionConfig::for_template(binding.template).unwrap();
@@ -181,32 +178,12 @@ fn run_socks5_path(
     session.ingest(tcp_state_fact_with_ports(3, cookie, 2, 3, 47000, 1080));
     session.ingest(route_fact(4, cookie, 6));
 
-    for (index, (dir, payload)) in packets.iter().enumerate() {
-        session.ingest(packet_fact_with_dir_and_payload_bytes(
-            5 + index as u64,
-            cookie,
-            0x18,
-            *dir,
-            Some(47000),
-            Some(1080),
-            payload,
-        ));
+    for (index, &(dir, size, header)) in packets.iter().enumerate() {
+        session.ingest(socks(5 + index as u64, cookie, 47000, dir, size, header));
     }
 
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(160));
     session.export_bundle()
-}
-
-fn bytes(values: &'static [u8]) -> &'static [(u16, u8)] {
-    Box::leak(
-        values
-            .iter()
-            .copied()
-            .enumerate()
-            .map(|(offset, value)| (offset as u16, value))
-            .collect::<Vec<_>>()
-            .into_boxed_slice(),
-    )
 }
 
 fn assert_operation(export: &ExportBundle, operation: &str) {

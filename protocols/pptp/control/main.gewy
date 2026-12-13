@@ -2,7 +2,9 @@
 
 fn pptp_control_rules() =
   let module_name = :pptp_control_path
-  let control_narrative = "static:observed a PPTP control channel packet on TCP port 1723"
+  let control_narrative = "static:observed a leading PPTP control header on TCP port 1723"
+  let send_match = "tunnel_packet_observed:local_to_remote:pptp_control"
+  let receive_match = "tunnel_packet_observed:remote_to_local:pptp_control"
   |> fragment :tcp_packet_meta_fragment
   |> fragment :tcp_state_fragment
   |> fragment :route_meta_fragment
@@ -10,13 +12,14 @@ fn pptp_control_rules() =
   |> reason_model :pptp_control_path_reason
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: :route_resolved, dedupe: true, mod: $module_name, phase: :resolve_tunnel
   |> program_rule pred: "socket_state_observed:remote:pptp", stage: :socket_state_transition, narr: :tcp_state_transition, dedupe: false, mod: $module_name, phase: :connect_control_channel
-  |> program_rule pred: "packet_observed:tcp:remote:pptp:local_to_remote:bytes_at:4:0x1a,0x2b,0x3c,0x4d", stage: :packet_observed, narr: $control_narrative, dedupe: true, mod: $module_name, phase: :send_control_message
-  |> program_rule pred: "packet_observed:tcp:remote:pptp:remote_to_local:bytes_at:4:0x1a,0x2b,0x3c,0x4d", stage: :packet_observed, narr: $control_narrative, dedupe: true, mod: $module_name, phase: :receive_control_message
+  |> program_rule pred: $send_match, stage: :packet_observed, narr: $control_narrative, dedupe: true, mod: $module_name, phase: :send_control_message
+  |> program_rule pred: $receive_match, stage: :packet_observed, narr: $control_narrative, dedupe: true, mod: $module_name, phase: :receive_control_message
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_tunnel
   |> reason_rule pred: "socket_state_observed:remote:pptp", event: :state_change, narr: :tcp_state_transition, dedupe: false, mod: $module_name, phase: :connect_control_channel
-  |> reason_rule pred: "packet_observed:tcp:remote:pptp:local_to_remote:bytes_at:4:0x1a,0x2b,0x3c,0x4d", event: :packet_observed, narr: $control_narrative, dedupe: true, mod: $module_name, phase: :send_control_message
-  |> reason_rule pred: "packet_observed:tcp:remote:pptp:remote_to_local:bytes_at:4:0x1a,0x2b,0x3c,0x4d", event: :packet_observed, narr: $control_narrative, dedupe: true, mod: $module_name, phase: :receive_control_message
+  |> reason_rule pred: $send_match, event: :packet_observed, narr: $control_narrative, dedupe: true, mod: $module_name, phase: :send_control_message
+  |> reason_rule pred: $receive_match, event: :packet_observed, narr: $control_narrative, dedupe: true, mod: $module_name, phase: :receive_control_message
 
 template :pptp_control_path
 |> window :default_5s
 |> use :pptp_control_rules
+|> param :tcp_packet_meta_fragment.sample_payload_offsets, "0..12"

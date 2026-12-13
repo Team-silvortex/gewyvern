@@ -1,13 +1,11 @@
+use crate::support::tunnel::ipsec_packet_fact;
 use gewyvern::dsl::compile_file;
 use gewyvern::flow::ProgramOperation;
-use gewyvern::ledger::{
-    CpuId, FactEnvelope, FactId, FactKind, PacketDir, PacketMetaFact, SessionId,
-};
+use gewyvern::ledger::PacketDir;
 use gewyvern::protocol_profiles::{
     protocol_default_entry, protocol_dsl_path, protocol_entries, protocol_surface,
 };
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
-use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
 
 fn dsl_fixture_path(name: &str) -> String {
@@ -24,42 +22,6 @@ fn protocol_fixture_path(relative: &str) -> String {
         .join(relative)
         .to_string_lossy()
         .into_owned()
-}
-fn ipsec_packet_fact(id: u64, dir: PacketDir, l4_proto: u8) -> FactEnvelope {
-    FactEnvelope {
-        id: FactId(id),
-        ts: SystemTime::UNIX_EPOCH + Duration::from_millis(id * 10),
-        cpu: CpuId(0),
-        ifindex: Some(2),
-        session: SessionId(1),
-        fragment_id: "udp_packet_meta_fragment".into(),
-        kind: FactKind::PacketMeta(PacketMetaFact {
-            udp_offload: None,
-            dhcpv6_endpoint: None,
-            netns: 1,
-            sk_cookie: None,
-            dir,
-            local_port: None,
-            remote_port: None,
-            payload_byte0: Some(0x12),
-            payload_byte1: Some(0x34),
-            payload_prefix2: Some(0x1234),
-            payload_prefix4: None,
-            payload_byte4: None,
-            payload_byte5: None,
-            payload_byte9: None,
-            payload_byte10: None,
-            payload_byte13: None,
-            payload_bytes: BTreeMap::from([(0, 0x12), (1, 0x34)]),
-            l3_proto: 0x0800,
-            l4_proto,
-            tot_len: 96,
-            tcp_flags: 0,
-            seq: None,
-            ack: None,
-            window: None,
-        }),
-    }
 }
 
 #[test]

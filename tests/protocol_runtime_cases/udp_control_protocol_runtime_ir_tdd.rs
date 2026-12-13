@@ -457,6 +457,16 @@ fn run_simple_udp_path(
     session.ingest(route_fact(2, cookie, 7));
 
     for (index, (dir, byte0, prefix2)) in packets.iter().enumerate() {
+        if fixture.starts_with("coap_") {
+            session.ingest(support::udp_message::coap(
+                3 + index as u64,
+                cookie,
+                *dir,
+                local_port,
+                *prefix2 as u8,
+            ));
+            continue;
+        }
         if fixture.starts_with("ntp_") {
             session.ingest(support::ntp_packet(
                 3 + index as u64,

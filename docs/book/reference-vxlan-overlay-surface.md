@@ -42,6 +42,15 @@ The runtime phases are:
 - `send_vni_marked_packet`
 - `receive_vni_marked_packet`
 
+## Boundary
+
+Both entries require UDP destination 4789, the classic eight-byte VXLAN
+header with I set and a complete Ethernet II header. The VNI entry changes
+the phase names, not the validation threshold. No tenant mapping or delivery
+is inferred. Extended flag layouts are outside this subset.
+
+See the [tunnel predicate](../dsl-reference.md#tunnel-packet-observations).
+
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases
 

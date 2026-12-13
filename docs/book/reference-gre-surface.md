@@ -16,17 +16,17 @@ Default entry: `encap`.
 
 | Entry | Focus | Typical Signal |
 | --- | --- | --- |
-| `encap` | GRE tunnel encapsulation on IP protocol 47 carrying an inner payload | IP protocol 47 GRE packet |
-| `keepalive` | minimal GRE keepalive-style liveness probe on a tunnel path | GRE flags/version prefix `0x0000` |
+| `encap` | GREv0 data on IP protocol 47 | Supported inner header after all indicated optional words |
+| `keepalive` | Empty GRE protocol-type-zero candidate | Bare four-byte return or 28-byte GRE/IPv4 wrapper |
 
 ## Operator Notes
 
-- `encap` is intentionally broad: it marks IP protocol 47 traffic as tunnel
-  posture before trying to infer the inner payload.
-- `keepalive` narrows on a minimal GRE flags/version prefix, which is useful
-  for separating tunnel liveness from ordinary encapsulated traffic.
-- GRE should be read as a tunnel context layer. If the inner payload becomes
-  observable later, follow that payload into its own protocol surface.
+- A zero flags/version word is common in data traffic. It does not prove a
+  keepalive. A wrapped probe can also satisfy the outer encapsulation entry.
+- The data entry accounts for checksum, key and sequence words and checks
+  the next Ethernet II, IPv4 or IPv6 header. It does not validate checksums.
+- A candidate in one direction does not establish a matching reply or
+  working tunnel. See the [offline evidence limits](../protocol-capability-map.md#tunnel-header-evidence).
 
 ## Aliases
 

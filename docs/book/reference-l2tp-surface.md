@@ -1,8 +1,7 @@
 # Reference: L2TP Protocol Surface
 
-L2TP support gives gewyvern a tunnel view over UDP port `1701`. Use it when the
-debugging question is whether a layer-2 tunnel is being negotiated or whether
-payload-like session packets are flowing after tunnel setup.
+Use these entries to distinguish L2TPv2 control and session headers in
+prepared UDP facts with port `1701` on either side.
 
 Read this alongside:
 
@@ -10,24 +9,20 @@ Read this alongside:
 - [docs/book/reference-l2tp-tunnel-surface.md](docs/book/reference-l2tp-tunnel-surface.md)
 - [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
 
-IPsec is often nearby in deployed VPN stacks, but L2TP keeps a separate tunnel
-surface for control and session visibility.
-
 ## Entries
 
 Default entry: `control`.
 
 | Entry | Focus | Typical Signal |
 | --- | --- | --- |
-| `control` | L2TP tunnel control traffic on UDP port `1701` | UDP/1701 packet with L2TP control flags |
-| `session` | L2TP data session traffic after tunnel setup | UDP/1701 packet without the control flag |
+| `control` | L2TPv2 control | Length, sequence fields and leading Message Type AVP |
+| `session` | L2TPv2 data | Nonzero IDs and a PPP protocol field after optional header fields |
 
 ## Operator Notes
 
-- `control` answers whether tunnel negotiation or maintenance is visible.
-- `session` answers whether tunneled data-like packets are moving after setup.
-- L2TP is often paired with IPsec in deployed VPNs; inspect IPsec surfaces when
-  L2TP control is present but payload trust or protection is unclear.
+A control flag alone does not identify a message. A session header does
+not establish that negotiation succeeded, and the rules do not decrypt
+IPsec. See the [offline evidence limits](../protocol-capability-map.md#tunnel-session-evidence).
 
 ## Aliases
 

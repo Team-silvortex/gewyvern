@@ -1,5 +1,6 @@
 //! Stages say what each packet looked like. Only qualify exchanges whose
 //! retained facts agree on the connection, time order and (when present) stream.
+mod hy2;
 use super::lookup;
 use crate::flow::{FlowSnapshot, ProgramFlow};
 use crate::ir::{RpcFrameKind, rpc::OtlpSignal};
@@ -14,6 +15,19 @@ pub(super) fn qualified(
     facts: &[FactEnvelope],
 ) -> bool {
     match operation {
+        "hy2_auth"
+        | "hy2_tcp_relay"
+        | "hy2_udp_relay"
+        | "hy2_close_observation"
+        | "hy2_tcp_close_observation"
+        | "hy2_udp_close_observation"
+        | "hy2_tcp"
+        | "hy2_udp"
+        | "hy2_close"
+        | "hy2_tcp_close"
+        | "hy2_udp_close" => {
+            flow.transport_flows.len() == 1 && hy2::qualified(operation, flow, facts)
+        }
         "otlp_export_error" | "otlp_partial_success" => {
             let [id] = flow.transport_flows.as_slice() else {
                 return false;

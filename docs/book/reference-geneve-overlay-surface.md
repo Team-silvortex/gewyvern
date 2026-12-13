@@ -42,6 +42,15 @@ The runtime phases are:
 - `send_optioned_packet`
 - `receive_optioned_packet`
 
+## Boundary
+
+The matcher checks every option boundary and the base critical bit before
+looking for the inner Ethernet II, IPv4 or IPv6 header. Option data is not
+interpreted. A 128-byte prefix may end inside a valid option list. Neither
+entry qualifies when the required header is missing.
+
+See the [tunnel predicate](../dsl-reference.md#tunnel-packet-observations).
+
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases
 

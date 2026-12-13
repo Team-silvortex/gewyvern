@@ -19,16 +19,11 @@ Current canonical entries:
 
 Default entry: `discovery`
 
-The current line treats SSDP as a compact local service-discovery cluster:
-
-- `discovery` for active `M-SEARCH` plus HTTP-style response traffic
-- `notify` for passive `NOTIFY` advertisement, alive, and byebye traffic
-
-Operator rule:
-
-- use `discovery` when the host is actively asking the multicast group for
-  services
-- use `notify` when the service is announcing availability, removal, or state
+The [offline examples](../protocol-capability-map.md#udp-message-evidence)
+use synthetic datagrams with complete header blocks. No discovery
+traffic is generated. Choose `discovery` for a search and its compatible
+response or `notify` for an outbound advertisement. Neither identifies
+a real device or establishes availability.
 
 Read in this order:
 

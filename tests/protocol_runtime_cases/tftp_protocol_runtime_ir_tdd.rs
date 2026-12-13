@@ -6,7 +6,7 @@ use gewyvern::flow::ProgramOperation;
 use gewyvern::ledger::PacketDir;
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
 use std::time::{Duration, SystemTime};
-use support::{route_fact, sock_lineage_fact, udp_packet_fact_with_dir_and_ports_and_payload};
+use support::{route_fact, sock_lineage_fact, udp_message::tftp};
 
 fn dsl_fixture_path(name: &str) -> String {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -104,16 +104,7 @@ fn run_tftp_path(fixture: &str, cookie: u64, packets: &[(PacketDir, u16)]) -> Ex
     session.ingest(route_fact(2, cookie, 7));
 
     for (index, (dir, opcode)) in packets.iter().enumerate() {
-        session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-            3 + index as u64,
-            cookie,
-            120,
-            *dir,
-            Some(58000),
-            Some(69),
-            Some((opcode >> 8) as u8),
-            Some(*opcode),
-        ));
+        session.ingest(tftp(3 + index as u64, cookie, *dir, *opcode));
     }
 
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(100));

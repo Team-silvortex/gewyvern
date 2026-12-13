@@ -10,7 +10,7 @@ Canonical entry: `close`
 
 - Local close frame.
 - Remote close frame.
-- Process and route context around teardown.
+- Require a final control frame with directional masking and an empty or 2 to 125 byte body. Neither a matched shutdown nor a particular close code is inferred.
 
 ## Typical Question
 

@@ -1,4 +1,5 @@
 use crate::support;
+use crate::support::tunnel::run_overlay_path;
 
 use gewyvern::dsl::compile_file;
 use gewyvern::flow::ProgramOperation;
@@ -8,9 +9,7 @@ use gewyvern::protocol_profiles::{
 };
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
 use std::time::{Duration, SystemTime};
-use support::{
-    packet_fact_with_dir_and_payload_bytes, route_fact, udp_packet_fact_with_dir_and_ports_and_byte,
-};
+use support::{route_fact, tunnel::pptp_control_packet};
 
 fn dsl_fixture_path(name: &str) -> String {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -188,7 +187,7 @@ fn overlay_dsl_files_compile_into_expected_operations() {
 
 #[test]
 fn vxlan_vni_runtime_path_materializes_overlay_stages() {
-    let export = run_overlay_path(&dsl_fixture_path("vxlan_vni_path.gewy"), 4789, Some(0x08));
+    let export = run_overlay_path(&dsl_fixture_path("vxlan_vni_path.gewy"), 4789);
     assert_eq!(
         export.program_flows[0].operation,
         ProgramOperation::Custom("vxlan_vni".into())
@@ -209,11 +208,7 @@ fn vxlan_vni_runtime_path_materializes_overlay_stages() {
 
 #[test]
 fn geneve_options_runtime_path_materializes_overlay_stages() {
-    let export = run_overlay_path(
-        &dsl_fixture_path("geneve_options_path.gewy"),
-        6081,
-        Some(0x04),
-    );
+    let export = run_overlay_path(&dsl_fixture_path("geneve_options_path.gewy"), 6081);
     assert_eq!(
         export.program_flows[0].operation,
         ProgramOperation::Custom("geneve_options".into())
@@ -234,11 +229,7 @@ fn geneve_options_runtime_path_materializes_overlay_stages() {
 
 #[test]
 fn l2tp_control_runtime_path_materializes_tunnel_stages() {
-    let export = run_overlay_path(
-        &dsl_fixture_path("l2tp_control_path.gewy"),
-        1701,
-        Some(0xc8),
-    );
+    let export = run_overlay_path(&dsl_fixture_path("l2tp_control_path.gewy"), 1701);
     assert_eq!(
         export.program_flows[0].operation,
         ProgramOperation::Custom("l2tp_control".into())
@@ -263,8 +254,8 @@ fn pptp_control_runtime_path_materializes_control_stages() {
     let config = SessionConfig::for_binding(binding).unwrap();
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(route_fact(1, 7801, 2));
-    session.ingest(pptp_control_packet(2, PacketDir::Egress));
-    session.ingest(pptp_control_packet(3, PacketDir::Ingress));
+    session.ingest(pptp_control_packet(2, 7801, PacketDir::Egress));
+    session.ingest(pptp_control_packet(3, 7801, PacketDir::Ingress));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(80));
 
     let export = session.export_bundle();
@@ -284,47 +275,4 @@ fn pptp_control_runtime_path_materializes_control_stages() {
             .iter()
             .any(|stage| stage.phase.as_deref() == Some("receive_control_message"))
     );
-}
-
-fn run_overlay_path(
-    dsl_path: &str,
-    overlay_port: u16,
-    payload_byte0: Option<u8>,
-) -> gewyvern::export::ExportBundle {
-    let binding = compile_file(dsl_path).unwrap();
-    let config = SessionConfig::for_binding(binding).unwrap();
-    let mut session = RuntimeSession::start(config).unwrap();
-    session.ingest(route_fact(1, 7701, 2));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_byte(
-        2,
-        7701,
-        128,
-        PacketDir::Egress,
-        Some(41000),
-        Some(overlay_port),
-        payload_byte0,
-    ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_byte(
-        3,
-        7701,
-        128,
-        PacketDir::Ingress,
-        Some(41000),
-        Some(overlay_port),
-        payload_byte0,
-    ));
-    session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(80));
-    session.export_bundle()
-}
-
-fn pptp_control_packet(id: u64, dir: PacketDir) -> gewyvern::ledger::FactEnvelope {
-    packet_fact_with_dir_and_payload_bytes(
-        id,
-        7801,
-        0x18,
-        dir,
-        Some(43000),
-        Some(1723),
-        &[(4, 0x1a), (5, 0x2b), (6, 0x3c), (7, 0x4d)],
-    )
 }

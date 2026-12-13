@@ -129,27 +129,19 @@ fn sip_register_path_materializes_register_and_ok_datagrams() {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, 829, 54010, "sip-client"));
     session.ingest(route_fact(2, 829, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload_prefix4(
+    session.ingest(crate::support::udp_message::datagram(
         3,
         829,
-        180,
         PacketDir::Egress,
-        Some(54010),
-        Some(5060),
-        Some(0x52),
-        Some(0x5245),
-        Some(0x52454749),
+        (54010, 5060),
+        &crate::support::messages::sip("REGISTER", None),
     ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload_prefix4(
+    session.ingest(crate::support::udp_message::datagram(
         4,
         829,
-        220,
         PacketDir::Ingress,
-        Some(54010),
-        Some(5060),
-        Some(0x53),
-        Some(0x5349),
-        Some(0x5349502f),
+        (54010, 5060),
+        &crate::support::messages::sip("REGISTER", Some(200)),
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 
@@ -187,27 +179,19 @@ fn sip_register_path_does_not_match_wrong_response_prefix() {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, 830, 54010, "sip-client"));
     session.ingest(route_fact(2, 830, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload_prefix4(
+    session.ingest(crate::support::udp_message::datagram(
         3,
         830,
-        180,
         PacketDir::Egress,
-        Some(54010),
-        Some(5060),
-        Some(0x52),
-        Some(0x5245),
-        Some(0x52454749),
+        (54010, 5060),
+        &crate::support::messages::sip("REGISTER", None),
     ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload_prefix4(
+    session.ingest(crate::support::udp_message::datagram(
         4,
         830,
-        220,
         PacketDir::Ingress,
-        Some(54010),
-        Some(5060),
-        Some(0x52),
-        Some(0x5245),
-        Some(0x52455350),
+        (54010, 5060),
+        b"RESP",
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 

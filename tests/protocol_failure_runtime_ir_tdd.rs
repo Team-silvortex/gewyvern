@@ -8,7 +8,7 @@ use gewyvern::runtime::{RuntimeSession, SessionConfig};
 use std::time::{Duration, SystemTime};
 use support::{
     packet_fact_with_dir_and_payload_bytes, route_fact, sock_lineage_fact,
-    tcp_state_fact_with_ports, udp_packet_fact_with_dir_and_ports_and_payload,
+    tcp_state_fact_with_ports,
 };
 
 fn dsl_fixture_path(name: &str) -> String {
@@ -277,15 +277,13 @@ fn run_udp_path(
             ));
             continue;
         }
-        session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
+        session.ingest(support::identity::packet(
             3 + index as u64,
             cookie,
-            72,
             *dir,
-            Some(53001),
-            Some(server_port),
-            Some(*byte0),
-            *prefix2,
+            53001,
+            server_port,
+            *byte0,
         ));
     }
 

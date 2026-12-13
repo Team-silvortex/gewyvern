@@ -84,7 +84,7 @@ fn matches_flow_predicate_iter<'a, I>(
     facts: I,
 ) -> bool
 where
-    I: Clone + Iterator<Item = &'a FactEnvelope>,
+    I: Clone + DoubleEndedIterator<Item = &'a FactEnvelope>,
 {
     match predicate {
         FlowPredicate::ProcessBound => flow.evidence.lineage_facts.contains(&fact.id),
@@ -112,6 +112,21 @@ where
         FlowPredicate::ControlPacketObserved { kind } => {
             flow.evidence.packet_facts.contains(&fact.id)
                 && matches!(&fact.kind, FactKind::PacketMeta(packet) if kind.matches(packet))
+        }
+        FlowPredicate::TunnelPacketObserved { dir, kind } => {
+            flow.evidence.packet_facts.contains(&fact.id)
+                && matches!(&fact.kind, FactKind::PacketMeta(packet) if kind.matches(*dir, packet))
+        }
+        FlowPredicate::UdpMessageObserved { dir, kind } => {
+            flow.evidence.packet_facts.contains(&fact.id)
+                && matches!(&fact.kind, FactKind::PacketMeta(packet) if kind.matches(*dir, packet))
+        }
+        FlowPredicate::Socks5FrameObserved { kind } => {
+            flow.evidence.packet_facts.contains(&fact.id)
+                && matches!(&fact.kind, FactKind::PacketMeta(packet) if kind.matches(packet))
+        }
+        FlowPredicate::TcpMessageObserved { kind } => {
+            flow.evidence.packet_facts.contains(&fact.id) && kind.matches(fact, facts)
         }
         FlowPredicate::RoutingPacketObserved { kind } => {
             flow.evidence.packet_facts.contains(&fact.id)

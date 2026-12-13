@@ -265,25 +265,11 @@ fn imap_select_runtime_path_materializes_mailbox_select_ir() {
         143,
         "imap-client",
         &[
-            (PacketDir::Ingress, prefix4(*b"* OK")),
-            (
-                PacketDir::Egress,
-                bytes(&[b'A', b'0', b'0', b'1', b' ', b'L', b'O', b'G', b'I', b'N']),
-            ),
-            (
-                PacketDir::Ingress,
-                bytes(&[b'A', b'0', b'0', b'1', b' ', b'O', b'K']),
-            ),
-            (
-                PacketDir::Egress,
-                bytes(&[
-                    b'A', b'0', b'0', b'2', b' ', b'S', b'E', b'L', b'E', b'C', b'T',
-                ]),
-            ),
-            (
-                PacketDir::Ingress,
-                bytes(&[b'A', b'0', b'0', b'2', b' ', b'O', b'K']),
-            ),
+            (PacketDir::Ingress, bytes(b"* OK done\r\n")),
+            (PacketDir::Egress, bytes(b"A001 LOGIN ")),
+            (PacketDir::Ingress, bytes(b"A001 OK done\r\n")),
+            (PacketDir::Egress, bytes(b"A002 SELECT ")),
+            (PacketDir::Ingress, bytes(b"A002 OK done\r\n")),
         ],
     );
 

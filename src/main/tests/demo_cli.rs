@@ -140,6 +140,8 @@ fn hy2_auth_demo_produces_healthy_quic_auth_path() {
     let binding = compile_file(&dsl_fixture_path("hy2_auth_path.gewy"))
         .expect("hy2_auth_path DSL should compile");
     let bundle = run_binding_demo(binding);
+    assert_eq!(bundle.protocol_ir.len(), 1);
+    assert_eq!(bundle.protocol_ir[0].entry, "auth");
     assert_eq!(bundle.program_findings.len(), 0);
     assert_eq!(bundle.module_findings.len(), 0);
     assert!(
@@ -165,6 +167,8 @@ fn hy2_udp_relay_demo_produces_healthy_quic_datagram_path() {
     let binding = compile_file(&dsl_fixture_path("hy2_udp_relay_path.gewy"))
         .expect("hy2_udp_relay_path DSL should compile");
     let bundle = run_binding_demo(binding);
+    assert_eq!(bundle.protocol_ir.len(), 1);
+    assert_eq!(bundle.protocol_ir[0].entry, "udp");
     assert_eq!(bundle.program_findings.len(), 0);
     assert_eq!(bundle.module_findings.len(), 0);
     assert!(
@@ -190,6 +194,8 @@ fn hy2_tcp_relay_demo_produces_healthy_quic_tcp_path() {
     let binding = compile_file(&dsl_fixture_path("hy2_tcp_relay_path.gewy"))
         .expect("hy2_tcp_relay_path DSL should compile");
     let bundle = run_binding_demo(binding);
+    assert_eq!(bundle.protocol_ir.len(), 1);
+    assert_eq!(bundle.protocol_ir[0].entry, "tcp");
     assert_eq!(bundle.program_findings.len(), 0);
     assert_eq!(bundle.module_findings.len(), 0);
     assert!(

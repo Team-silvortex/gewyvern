@@ -18,11 +18,10 @@ Read this alongside:
 
 ### `control`
 
-Use `control` when the important first question is:
-
-- “is L2TP tunnel negotiation visible?”
-- “which direction carries tunnel control messages?”
-- “does L2TP appear before or without the expected protected transport?”
+The complete L2TPv2 control message must fit the sample. Check the length,
+sequence fields and leading mandatory Message Type AVP before walking
+the remaining AVP lengths. An empty acknowledgment has no Message Type.
+This is a framing check, not validation of each type's required AVPs.
 
 The runtime phases are:
 
@@ -31,11 +30,10 @@ The runtime phases are:
 
 ### `session`
 
-Use `session` when the important first question is:
-
-- “is the L2TP data session active?”
-- “are session packets directional or missing on one side?”
-- “should inner payload diagnosis wait until tunnel posture is stable?”
+The data path accepts optional Length, Ns/Nr and Offset fields. Both IDs
+must be nonzero. The PPP protocol field must be visible after padding,
+with or without address/control and protocol field compression. No session
+state or inner delivery is inferred. See the [sample bounds](../dsl-reference.md#tunnel-packet-observations).
 
 The runtime phases are:
 

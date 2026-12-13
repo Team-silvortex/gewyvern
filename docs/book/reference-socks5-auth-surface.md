@@ -3,6 +3,12 @@
 Use this page when you need the current exact lookup surface for
 username/password-authenticated SOCKS5 flow.
 
+Require method 2 in both the offer and selection. The request check uses
+only version, username length and the possible total size. It does not
+extract either field's contents or validate credentials. Use synthetic
+or sanitized facts. A two-byte status with a nonzero result ends the
+auth rejection branch before CONNECT.
+
 ## Canonical Entries
 
 ### `auth`

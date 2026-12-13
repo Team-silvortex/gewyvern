@@ -29,6 +29,11 @@ Across the subpages, the lookup contract focuses on:
 - operator reading order
 - validation and lowering posture
 
+The [offline frame contract](../dsl-reference.md#socks5-frame-observations)
+uses one aligned TCP/1080 frame per fact. One socket must supply the
+whole ordered path. A socket transition or an isolated reply cannot
+supply missing packet evidence. The entries do not verify relay delivery.
+
 ## Family Aliases
 
 The current registry also accepts these family-level spellings for SOCKS5 entry

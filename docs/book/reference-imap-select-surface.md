@@ -23,12 +23,12 @@ mailbox selection:
 2. observe the IMAP socket transition
 3. receive the IMAP banner
 4. send `LOGIN`
-5. receive `OK`
+5. receive an OK tagged for LOGIN
 6. send `SELECT`
-7. receive mailbox selected success
+7. receive an OK tagged for SELECT
 
-This is the narrowest IMAP page to use when you want to prove that the
-conversation progressed past authentication and into mailbox access posture.
+A duplicate LOGIN completion does not qualify SELECT. This fixture
+does not establish which mailbox was selected or inspect its contents.
 
 ## Operator Reading Order
 

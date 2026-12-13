@@ -22,9 +22,8 @@ The current `challenge` flow models:
 2. send an `Access-Request`
 3. receive an `Access-Challenge`
 
-This is the narrowest RADIUS page to use when the server is explicitly asking
-for another round of credentials or factors instead of accepting or rejecting
-the request.
+Require the same client socket and Identifier. This closes the current
+request. It does not identify a factor, verify MFA or predict the next reply.
 
 ## Machine-Readable Surface Semantics
 
@@ -34,7 +33,7 @@ publishes:
 - category:
   `continuation-path`
 - operator focus:
-  `identity challenge continuation during RADIUS Access-Challenge evaluation`
+  `matching RADIUS Access-Challenge; further exchange possible, no factor identified`
 - typical signal:
   `Access-Challenge`
 

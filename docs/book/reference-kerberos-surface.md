@@ -7,8 +7,13 @@ Use it for:
 
 - `kerberos` family lookup
 - default entry selection for `as`
-- initial authentication denial posture such as `as-error`
+- initial exchange error signals such as `as-error`
 - service-ticket posture such as `tgs`
+
+The [offline subset](../dsl-reference.md#kerberos-and-radius-observations)
+requires aligned UDP/88 DER envelopes. Only one unambiguous request can
+be outstanding on a socket and port pair. Individual stages do not prove
+authentication, a ticket grant or a final failure.
 
 Primary subpages:
 

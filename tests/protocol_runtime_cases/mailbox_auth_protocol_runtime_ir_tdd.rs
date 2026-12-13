@@ -30,15 +30,9 @@ fn imap_auth_denied_runtime_path_materializes_auth_failure_ir() {
         143,
         "imap-client",
         &[
-            (PacketDir::Ingress, bytes(&[b'*', b' ', b'O', b'K'])),
-            (
-                PacketDir::Egress,
-                bytes(&[b'A', b'0', b'0', b'1', b' ', b'L', b'O', b'G', b'I', b'N']),
-            ),
-            (
-                PacketDir::Ingress,
-                bytes(&[b'A', b'0', b'0', b'1', b' ', b'N', b'O']),
-            ),
+            (PacketDir::Ingress, bytes(b"* OK done\r\n")),
+            (PacketDir::Egress, bytes(b"A001 LOGIN ")),
+            (PacketDir::Ingress, bytes(b"A001 NO done\r\n")),
         ],
     );
 
@@ -60,15 +54,9 @@ fn imap_auth_denied_runtime_ir_does_not_materialize_for_auth_ok() {
         143,
         "imap-client",
         &[
-            (PacketDir::Ingress, bytes(&[b'*', b' ', b'O', b'K'])),
-            (
-                PacketDir::Egress,
-                bytes(&[b'A', b'0', b'0', b'1', b' ', b'L', b'O', b'G', b'I', b'N']),
-            ),
-            (
-                PacketDir::Ingress,
-                bytes(&[b'A', b'0', b'0', b'1', b' ', b'O', b'K']),
-            ),
+            (PacketDir::Ingress, bytes(b"* OK done\r\n")),
+            (PacketDir::Egress, bytes(b"A001 LOGIN ")),
+            (PacketDir::Ingress, bytes(b"A001 OK done\r\n")),
         ],
     );
 

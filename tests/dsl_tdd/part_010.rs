@@ -1,4 +1,6 @@
 use super::*;
+use crate::support::tunnel::wireguard;
+use crate::support::udp_message::coap;
 
 #[test]
 fn coap_get_path_materializes_request_and_response_datagrams() {
@@ -7,26 +9,8 @@ fn coap_get_path_materializes_request_and_response_datagrams() {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, 811, 6000, "coap-client"));
     session.ingest(route_fact(2, 811, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-        3,
-        811,
-        64,
-        PacketDir::Egress,
-        Some(56000),
-        Some(5683),
-        Some(0x40),
-        Some(0x4001),
-    ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-        4,
-        811,
-        80,
-        PacketDir::Ingress,
-        Some(56000),
-        Some(5683),
-        Some(0x60),
-        Some(0x6045),
-    ));
+    session.ingest(coap(3, 811, PacketDir::Egress, 56000, 0x01));
+    session.ingest(coap(4, 811, PacketDir::Ingress, 56000, 0x45));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 
     let export = session.export_bundle();
@@ -63,26 +47,8 @@ fn coap_get_path_does_not_match_wrong_response_code() {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, 812, 6000, "coap-client"));
     session.ingest(route_fact(2, 812, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-        3,
-        812,
-        64,
-        PacketDir::Egress,
-        Some(56000),
-        Some(5683),
-        Some(0x40),
-        Some(0x4001),
-    ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-        4,
-        812,
-        80,
-        PacketDir::Ingress,
-        Some(56000),
-        Some(5683),
-        Some(0x60),
-        Some(0x6050),
-    ));
+    session.ingest(coap(3, 812, PacketDir::Egress, 56000, 0x01));
+    session.ingest(coap(4, 812, PacketDir::Ingress, 56000, 0x50));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 
     let export = session.export_bundle();
@@ -195,26 +161,9 @@ fn gtpu_echo_path_materializes_request_and_response_datagrams() {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, 813, 6001, "upf-agent"));
     session.ingest(route_fact(2, 813, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-        3,
-        813,
-        64,
-        PacketDir::Egress,
-        Some(2152),
-        Some(2152),
-        Some(0x30),
-        Some(0x3001),
-    ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-        4,
-        813,
-        64,
-        PacketDir::Ingress,
-        Some(2152),
-        Some(2152),
-        Some(0x30),
-        Some(0x3002),
-    ));
+    use crate::support::tunnel::gtpu_echo;
+    session.ingest(gtpu_echo(3, 813, PacketDir::Egress, 12));
+    session.ingest(gtpu_echo(4, 813, PacketDir::Ingress, 12));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 
     let export = session.export_bundle();
@@ -251,26 +200,13 @@ fn gtpu_echo_path_does_not_match_wrong_response_type() {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, 814, 6002, "upf-agent"));
     session.ingest(route_fact(2, 814, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-        3,
-        814,
-        64,
-        PacketDir::Egress,
-        Some(2152),
-        Some(2152),
-        Some(0x30),
-        Some(0x3001),
-    ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-        4,
-        814,
-        64,
-        PacketDir::Ingress,
-        Some(2152),
-        Some(2152),
-        Some(0x30),
-        Some(0x3003),
-    ));
+    use crate::support::tunnel::gtpu_echo;
+    session.ingest(gtpu_echo(3, 814, PacketDir::Egress, 12));
+    let mut response = gtpu_echo(4, 814, PacketDir::Ingress, 12);
+    if let gewyvern::ledger::FactKind::PacketMeta(packet) = &mut response.kind {
+        packet.payload_bytes.insert(1, 3);
+    }
+    session.ingest(response);
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 
     let export = session.export_bundle();
@@ -383,26 +319,8 @@ fn wireguard_handshake_path_materializes_initiation_and_response_datagrams() {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, 817, 53000, "wg-quick"));
     session.ingest(route_fact(2, 817, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-        3,
-        817,
-        148,
-        PacketDir::Egress,
-        Some(53000),
-        Some(51820),
-        Some(0x01),
-        Some(0x0100),
-    ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-        4,
-        817,
-        92,
-        PacketDir::Ingress,
-        Some(53000),
-        Some(51820),
-        Some(0x02),
-        Some(0x0200),
-    ));
+    session.ingest(wireguard(3, 817, PacketDir::Egress, 1, 77));
+    session.ingest(wireguard(4, 817, PacketDir::Ingress, 2, 77));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 
     let export = session.export_bundle();
@@ -439,26 +357,8 @@ fn wireguard_handshake_path_does_not_match_wrong_response_type() {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, 818, 53000, "wg-quick"));
     session.ingest(route_fact(2, 818, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-        3,
-        818,
-        148,
-        PacketDir::Egress,
-        Some(53000),
-        Some(51820),
-        Some(0x01),
-        Some(0x0100),
-    ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
-        4,
-        818,
-        64,
-        PacketDir::Ingress,
-        Some(53000),
-        Some(51820),
-        Some(0x04),
-        Some(0x0400),
-    ));
+    session.ingest(wireguard(3, 818, PacketDir::Egress, 1, 77));
+    session.ingest(wireguard(4, 818, PacketDir::Ingress, 4, 77));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 
     let export = session.export_bundle();

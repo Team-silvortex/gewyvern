@@ -197,29 +197,29 @@ fn grpc_call_runtime_path_rejects_sparse_frame_types() {
 
 #[test]
 fn websocket_upgrade_runtime_path_materializes_upgrade_ir() {
-    let export = run_tcp_path(
-        "websocket_upgrade_path.gewy",
-        0x7751,
-        80,
-        "browser",
+    use crate::{control_fixture::check, package_fixture::Entry, support::messages::tcp};
+    let export = check(
+        &Entry::new("websocket", "upgrade", 80),
         &[
-            (
+            tcp(
+                3,
+                42,
+                47000,
+                80,
                 PacketDir::Egress,
-                &[(0, 0x47), (1, 0x45), (2, 0x54), (3, 0x20)][..],
+                crate::support::web::UPGRADE,
             ),
-            (
+            tcp(
+                4,
+                42,
+                47000,
+                80,
                 PacketDir::Ingress,
-                &[
-                    (0, 0x48),
-                    (1, 0x54),
-                    (2, 0x54),
-                    (3, 0x50),
-                    (9, 0x31),
-                    (10, 0x30),
-                    (11, 0x31),
-                ][..],
+                crate::support::web::SWITCH,
             ),
         ],
+        &["send_upgrade_request", "receive_switching_protocols"],
+        Some("websocket_upgrade"),
     );
 
     assert_operation(&export, "websocket_upgrade");
@@ -243,29 +243,29 @@ fn websocket_upgrade_runtime_path_materializes_upgrade_ir() {
 
 #[test]
 fn websocket_upgrade_runtime_ir_does_not_materialize_for_plain_http_ok() {
-    let export = run_tcp_path(
-        "websocket_upgrade_path.gewy",
-        0x7753,
-        80,
-        "browser",
+    use crate::{control_fixture::check, package_fixture::Entry, support::messages::tcp};
+    let export = check(
+        &Entry::new("websocket", "upgrade", 80),
         &[
-            (
+            tcp(
+                3,
+                42,
+                47000,
+                80,
                 PacketDir::Egress,
-                &[(0, 0x47), (1, 0x45), (2, 0x54), (3, 0x20)][..],
+                crate::support::web::UPGRADE,
             ),
-            (
+            tcp(
+                4,
+                42,
+                47000,
+                80,
                 PacketDir::Ingress,
-                &[
-                    (0, 0x48),
-                    (1, 0x54),
-                    (2, 0x54),
-                    (3, 0x50),
-                    (9, 0x32),
-                    (10, 0x30),
-                    (11, 0x30),
-                ][..],
+                b"HTTP/1.1 200 OK\r\n\r\n",
             ),
         ],
+        &["send_upgrade_request"],
+        None,
     );
 
     assert_no_stage(&export, "receive_switching_protocols");
@@ -275,12 +275,19 @@ fn websocket_upgrade_runtime_ir_does_not_materialize_for_plain_http_ok() {
 
 #[test]
 fn websocket_close_runtime_path_materializes_close_ir() {
-    let export = run_tcp_path(
-        "websocket_close_path.gewy",
-        0x7752,
-        80,
-        "browser",
-        &[(PacketDir::Egress, &[(0, 0x08)][..])],
+    use crate::{control_fixture::check, package_fixture::Entry, support::messages::tcp};
+    let export = check(
+        &Entry::new("websocket", "close", 80),
+        &[tcp(
+            3,
+            42,
+            47000,
+            80,
+            PacketDir::Egress,
+            &[0x88, 0x80, 1, 2, 3, 4],
+        )],
+        &["send_close"],
+        Some("websocket_close"),
     );
 
     assert_operation(&export, "websocket_close");
@@ -300,12 +307,19 @@ fn websocket_close_runtime_path_materializes_close_ir() {
 
 #[test]
 fn websocket_close_runtime_ir_does_not_materialize_for_data_frame() {
-    let export = run_tcp_path(
-        "websocket_close_path.gewy",
-        0x7754,
-        80,
-        "browser",
-        &[(PacketDir::Egress, &[(0, 0x01)][..])],
+    use crate::{control_fixture::check, package_fixture::Entry, support::messages::tcp};
+    let export = check(
+        &Entry::new("websocket", "close", 80),
+        &[tcp(
+            3,
+            42,
+            47000,
+            80,
+            PacketDir::Egress,
+            &[0x81, 0x80, 1, 2, 3, 4],
+        )],
+        &[],
+        None,
     );
 
     assert_no_stage(&export, "send_close");

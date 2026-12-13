@@ -19,7 +19,7 @@ observation without committing to a specific request method.
 The current `response` flow models:
 
 1. bind the process and resolve the peer route
-2. receive a UDP datagram whose payload starts with `SIP/`
+2. receive a SIP/2.0 status (100 to 699) with complete identifying headers on UDP/5060
 
 This is the narrowest SIP page to use when you are debugging whether responses
 are arriving at all before classifying success, provisional, or failure state.

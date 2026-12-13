@@ -199,7 +199,7 @@ pub(super) fn syslog_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanti
         ),
         "tcp" => summary(
             "syslog-tcp-message-path",
-            "Syslog stream frame emitted over TCP where delivery ordering and reconnect behavior matter",
+            "One Syslog message with octet-counted or line-delimited TCP framing",
             Some("<PRI> message over TCP/514"),
             None,
             None,
@@ -207,8 +207,8 @@ pub(super) fn syslog_entry_semantics(entry: &str) -> Option<ProtocolEntrySemanti
         ),
         "tls" => summary(
             "syslog-tls-transport-path",
-            "TLS-protected syslog transport bootstrap before encrypted log payloads are available",
-            Some("TLS ClientHello on TCP/6514"),
+            "ClientHello header candidate on the Syslog TLS port, not proof of delivery",
+            Some("TLS ClientHello header on TCP/6514"),
             None,
             None,
             Some("log_transport_protocol_entry"),

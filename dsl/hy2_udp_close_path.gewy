@@ -14,10 +14,10 @@ fn hy2_udp_close_rules() =
   |> program_rule pred: "quic_frame_observed:remote:hy2:local_to_remote:type:initial:frame:crypto", stage: :packet_observed, narr: :transport_payload_sent, dedupe: true, mod: $module_name, phase: :send_crypto
   |> program_rule pred: "quic_packet_observed:remote:hy2:remote_to_local:long_header:true:type:handshake", stage: :datagram_observed, narr: :udp_datagram_received, dedupe: true, mod: $module_name, phase: :receive_handshake
   |> program_rule pred: "quic_frame_observed:remote:hy2:remote_to_local:type:handshake:frame:crypto", stage: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_crypto
-  |> program_rule pred: "quic_frame_observed:remote:hy2:local_to_remote:frame:stream", stage: :packet_observed, narr: :transport_payload_sent, dedupe: true, mod: $module_name, phase: :send_auth_request_stream
-  |> program_rule pred: "quic_frame_observed:remote:hy2:remote_to_local:frame:stream", stage: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_auth_ok_stream
-  |> program_rule pred: "quic_frame_observed:remote:hy2:local_to_remote:frame:datagram", stage: :datagram_observed, narr: :udp_datagram_sent, dedupe: true, mod: $module_name, phase: :send_udp_relay_datagram
-  |> program_rule pred: "quic_frame_observed:remote:hy2:remote_to_local:frame:datagram", stage: :datagram_observed, narr: :udp_datagram_received, dedupe: true, mod: $module_name, phase: :receive_udp_relay_datagram
+  |> program_rule pred: "rpc_frame_observed:hy2:hy2_auth_request", stage: :packet_observed, narr: :transport_payload_sent, dedupe: false, mod: $module_name, phase: :send_auth_request_stream
+  |> program_rule pred: "rpc_frame_observed:hy2:hy2_auth_response", stage: :packet_observed, narr: :transport_payload_received, dedupe: false, mod: $module_name, phase: :receive_auth_ok_stream
+  |> program_rule pred: "rpc_frame_observed:hy2:hy2_udp_send", stage: :datagram_observed, narr: :udp_datagram_sent, dedupe: false, mod: $module_name, phase: :send_udp_relay_datagram
+  |> program_rule pred: "rpc_frame_observed:hy2:hy2_udp_receive", stage: :datagram_observed, narr: :udp_datagram_received, dedupe: false, mod: $module_name, phase: :receive_udp_relay_datagram
   |> program_rule pred: "quic_frame_observed:remote:hy2:remote_to_local:frame:connection_close", stage: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_close
   |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_upstream
@@ -25,13 +25,14 @@ fn hy2_udp_close_rules() =
   |> reason_rule pred: "quic_frame_observed:remote:hy2:local_to_remote:type:initial:frame:crypto", event: :packet_observed, narr: :transport_payload_sent, dedupe: true, mod: $module_name, phase: :send_crypto
   |> reason_rule pred: "quic_packet_observed:remote:hy2:remote_to_local:long_header:true:type:handshake", event: :udp_datagram_seen, narr: :udp_datagram_received, dedupe: true, mod: $module_name, phase: :receive_handshake
   |> reason_rule pred: "quic_frame_observed:remote:hy2:remote_to_local:type:handshake:frame:crypto", event: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_crypto
-  |> reason_rule pred: "quic_frame_observed:remote:hy2:local_to_remote:frame:stream", event: :packet_observed, narr: :transport_payload_sent, dedupe: true, mod: $module_name, phase: :send_auth_request_stream
-  |> reason_rule pred: "quic_frame_observed:remote:hy2:remote_to_local:frame:stream", event: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_auth_ok_stream
-  |> reason_rule pred: "quic_frame_observed:remote:hy2:local_to_remote:frame:datagram", event: :udp_datagram_seen, narr: :udp_datagram_sent, dedupe: true, mod: $module_name, phase: :send_udp_relay_datagram
-  |> reason_rule pred: "quic_frame_observed:remote:hy2:remote_to_local:frame:datagram", event: :udp_datagram_seen, narr: :udp_datagram_received, dedupe: true, mod: $module_name, phase: :receive_udp_relay_datagram
+  |> reason_rule pred: "rpc_frame_observed:hy2:hy2_auth_request", event: :packet_observed, narr: :transport_payload_sent, dedupe: false, mod: $module_name, phase: :send_auth_request_stream
+  |> reason_rule pred: "rpc_frame_observed:hy2:hy2_auth_response", event: :packet_observed, narr: :transport_payload_received, dedupe: false, mod: $module_name, phase: :receive_auth_ok_stream
+  |> reason_rule pred: "rpc_frame_observed:hy2:hy2_udp_send", event: :udp_datagram_seen, narr: :udp_datagram_sent, dedupe: false, mod: $module_name, phase: :send_udp_relay_datagram
+  |> reason_rule pred: "rpc_frame_observed:hy2:hy2_udp_receive", event: :udp_datagram_seen, narr: :udp_datagram_received, dedupe: false, mod: $module_name, phase: :receive_udp_relay_datagram
   |> reason_rule pred: "quic_frame_observed:remote:hy2:remote_to_local:frame:connection_close", event: :packet_observed, narr: :transport_payload_received, dedupe: true, mod: $module_name, phase: :receive_close
 
 template :hy2_udp_close_path
 |> window(duration_ms: 5000, lateness_ms: 200)
 |> use :hy2_udp_close_rules
 |> param :sock_lineage_fragment.capture_comm, true
+|> param :udp_packet_meta_fragment.sample_payload_offsets, "0..512"

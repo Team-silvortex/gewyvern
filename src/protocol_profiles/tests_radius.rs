@@ -73,6 +73,16 @@ fn radius_summary_and_semantics_expose_new_entries() {
     assert!(denied.aliases.contains(&"access-denied".to_string()));
     assert!(denied.aliases.contains(&"reject".to_string()));
 
+    let access = protocol_surface("radius", "access")
+        .unwrap()
+        .entry_semantics
+        .unwrap();
+    assert_eq!(access.category, "radius-access-path");
+    assert_eq!(
+        access.typical_signal.as_deref(),
+        Some("Access-Request + Access-Accept")
+    );
+
     let challenge_semantics = protocol_surface("radius", "challenge")
         .expect("radius challenge surface should exist")
         .entry_semantics
@@ -80,7 +90,7 @@ fn radius_summary_and_semantics_expose_new_entries() {
     assert_eq!(challenge_semantics.category, "continuation-path");
     assert_eq!(
         challenge_semantics.operator_focus,
-        "identity challenge continuation during RADIUS Access-Challenge evaluation"
+        "matching RADIUS Access-Challenge; further exchange possible, no factor identified"
     );
     assert_eq!(
         challenge_semantics.typical_signal.as_deref(),
@@ -94,7 +104,7 @@ fn radius_summary_and_semantics_expose_new_entries() {
     assert_eq!(denied_semantics.category, "failure-path");
     assert_eq!(
         denied_semantics.operator_focus,
-        "identity access rejection during RADIUS Access-Reject evaluation"
+        "matching RADIUS Access-Reject header; peer identity not verified"
     );
     assert_eq!(
         denied_semantics.typical_signal.as_deref(),

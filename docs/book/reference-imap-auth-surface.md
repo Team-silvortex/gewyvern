@@ -35,8 +35,8 @@ The `auth` entry models:
 1. bind the process and resolve the upstream route
 2. observe the IMAP socket transition
 3. receive the IMAP banner
-4. send `LOGIN`
-5. receive `OK`
+4. observe a tagged `LOGIN` command header
+5. receive `OK` with the same tag
 
 ### Denial Branch
 
@@ -45,11 +45,11 @@ The `auth-denied` entry models:
 1. bind the process and resolve the upstream route
 2. observe the IMAP socket transition
 3. receive the IMAP banner
-4. send `LOGIN`
-5. receive `NO`
+4. observe a tagged `LOGIN` command header
+5. receive `NO` with the same tag
 
-Use the success branch when you want an authenticated mailbox posture. Use the
-denial branch when you need an explicit failed-login interpretation.
+Tags match exactly, including case. Only the command and status headers
+are classified. Arguments and server text are not interpreted.
 
 ## Machine-Readable Surface Semantics
 

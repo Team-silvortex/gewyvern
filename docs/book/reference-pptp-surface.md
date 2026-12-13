@@ -1,8 +1,7 @@
 # Reference: PPTP Protocol Surface
 
-PPTP support gives gewyvern a legacy VPN tunnel view with a TCP control channel
-on port `1723` and GRE-carried data. Use it when a path looks like old VPN
-control-plane traffic plus GRE payload movement.
+Use the two entries independently on prepared facts. A TCP control header
+and an Enhanced GRE data header are different observations.
 
 Read this alongside:
 
@@ -10,24 +9,21 @@ Read this alongside:
 - [docs/book/reference-pptp-tunnel-surface.md](docs/book/reference-pptp-tunnel-surface.md)
 - [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
 
-GRE remains the data-carrier context for PPTP, while this page owns the PPTP
-control/data family split.
-
 ## Entries
 
 Default entry: `control`.
 
 | Entry | Focus | Typical Signal |
 | --- | --- | --- |
-| `control` | PPTP control channel traffic on TCP port `1723` | TCP/1723 PPTP control message |
-| `data` | PPTP data traffic carried over GRE | IP protocol 47 GRE data packet |
+| `control` | TCP port `1723` on either side | Aligned control header with known type, matching length and cookie |
+| `data` | Enhanced GREv1 | Protocol 0x880b, Call ID, sequence, payload length and PPP protocol field |
 
 ## Operator Notes
 
-- `control` checks whether PPTP control negotiation is present.
-- `data` intentionally reuses GRE posture rather than trying to replace GRE
-  analysis.
-- If control appears but data does not, inspect firewall/NAT handling for GRE.
+- Neither a TCP connection nor the magic cookie alone qualifies.
+- Ordinary GREv0 and ACK-only frames do not qualify as PPTP data.
+- No control/data pairing or delivery is inferred. See the
+  [offline evidence limits](../protocol-capability-map.md#tunnel-session-evidence).
 
 ## Aliases
 

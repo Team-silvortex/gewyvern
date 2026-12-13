@@ -7,8 +7,7 @@ use gewyvern::ledger::PacketDir;
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
 use std::time::{Duration, SystemTime};
 use support::{
-    route_fact, sock_lineage_fact, udp_packet_fact_with_dir_and_ports_and_payload,
-    udp_packet_fact_with_dir_and_ports_and_payload_prefix4,
+    route_fact, sock_lineage_fact, udp_packet_fact_with_dir_and_ports_and_payload_prefix4,
 };
 
 fn dsl_fixture_path(name: &str) -> String {
@@ -113,15 +112,16 @@ fn mdns_question() -> Vec<u8> {
 
 #[test]
 fn ssdp_discovery_runtime_path_materializes_discovery_ir() {
-    let export = run_udp_path(
-        "ssdp_discovery_path.gewy",
-        0x1900,
-        1900,
-        "ssdp-client",
+    use crate::support::udp_message::{RESPONSE, SEARCH, ssdp};
+    let entry = crate::package_fixture::Entry::new("ssdp", "discovery", 1900);
+    let export = crate::control_fixture::check(
+        &entry,
         &[
-            UdpPacket::prefix4(PacketDir::Egress, 96, 0x4d, 0x4d2d, 0x4d2d5345),
-            UdpPacket::prefix4(PacketDir::Ingress, 180, 0x48, 0x4854, 0x48545450),
+            ssdp(3, 42, PacketDir::Egress, SEARCH),
+            ssdp(4, 42, PacketDir::Ingress, RESPONSE),
         ],
+        &["send_search", "receive_response"],
+        Some("ssdp_discovery"),
     );
 
     assert_operation(&export, "ssdp_discovery");
@@ -145,16 +145,17 @@ fn ssdp_discovery_runtime_path_materializes_discovery_ir() {
 }
 
 #[test]
-fn gtpu_echo_runtime_path_materializes_tunnel_liveness_ir() {
-    let export = run_udp_path(
-        "gtpu_echo_path.gewy",
-        0x2152,
-        2152,
-        "upf-agent",
+fn gtpu_echo_runtime_path_materializes_paired_echo_ir() {
+    use crate::support::tunnel::gtpu_echo;
+    let entry = crate::package_fixture::Entry::new("gtpu", "echo", 2152);
+    let export = crate::control_fixture::check(
+        &entry,
         &[
-            UdpPacket::prefix2(PacketDir::Egress, 64, 0x30, 0x3001),
-            UdpPacket::prefix2(PacketDir::Ingress, 64, 0x30, 0x3002),
+            gtpu_echo(3, 42, PacketDir::Egress, 1),
+            gtpu_echo(4, 42, PacketDir::Ingress, 1),
         ],
+        &["send_echo_request", "receive_echo_response"],
+        Some("gtpu_echo"),
     );
 
     assert_operation(&export, "gtpu_echo");
@@ -175,27 +176,17 @@ struct UdpPacket {
     tot_len: u32,
     byte0: u8,
     prefix2: u16,
-    prefix4: Option<u32>,
+    prefix4: u32,
 }
 
 impl UdpPacket {
-    fn prefix2(dir: PacketDir, tot_len: u32, byte0: u8, prefix2: u16) -> Self {
-        Self {
-            dir,
-            tot_len,
-            byte0,
-            prefix2,
-            prefix4: None,
-        }
-    }
-
     fn prefix4(dir: PacketDir, tot_len: u32, byte0: u8, prefix2: u16, prefix4: u32) -> Self {
         Self {
             dir,
             tot_len,
             byte0,
             prefix2,
-            prefix4: Some(prefix4),
+            prefix4,
         }
     }
 }
@@ -215,29 +206,17 @@ fn run_udp_path(
 
     for (index, packet) in packets.iter().enumerate() {
         let id = 3 + index as u64;
-        let fact = match packet.prefix4 {
-            Some(prefix4) => udp_packet_fact_with_dir_and_ports_and_payload_prefix4(
-                id,
-                cookie,
-                packet.tot_len,
-                packet.dir,
-                Some(port),
-                Some(port),
-                Some(packet.byte0),
-                Some(packet.prefix2),
-                Some(prefix4),
-            ),
-            None => udp_packet_fact_with_dir_and_ports_and_payload(
-                id,
-                cookie,
-                packet.tot_len,
-                packet.dir,
-                Some(port),
-                Some(port),
-                Some(packet.byte0),
-                Some(packet.prefix2),
-            ),
-        };
+        let fact = udp_packet_fact_with_dir_and_ports_and_payload_prefix4(
+            id,
+            cookie,
+            packet.tot_len,
+            packet.dir,
+            Some(port),
+            Some(port),
+            Some(packet.byte0),
+            Some(packet.prefix2),
+            Some(packet.prefix4),
+        );
         session.ingest(fact);
     }
 

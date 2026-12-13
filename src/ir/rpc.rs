@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 mod grpc;
 mod http3;
+mod hy2;
 mod otlp;
 pub(crate) use otlp::OtlpSignal;
 
@@ -23,6 +24,12 @@ pub enum RpcFrameKind {
     Http3ReceiveRequest,
     Http3SendResponse,
     Http3ReceiveResponse,
+    Hy2AuthRequest,
+    Hy2AuthResponse,
+    Hy2TcpRequest,
+    Hy2TcpResponse,
+    Hy2UdpSend,
+    Hy2UdpReceive,
 }
 
 impl RpcFrameKind {
@@ -37,6 +44,12 @@ impl RpcFrameKind {
             Self::Http3SendRequest => "http3_send_request",
             Self::Http3ReceiveRequest => "http3_receive_request",
             Self::Http3SendResponse => "http3_send_response",
+            Self::Hy2AuthRequest => "hy2_auth_request",
+            Self::Hy2AuthResponse => "hy2_auth_response",
+            Self::Hy2TcpRequest => "hy2_tcp_request",
+            Self::Hy2TcpResponse => "hy2_tcp_response",
+            Self::Hy2UdpSend => "hy2_udp_send",
+            Self::Hy2UdpReceive => "hy2_udp_receive",
             Self::Http3ReceiveResponse => "http3_receive_response",
         }
     }
@@ -52,6 +65,12 @@ impl RpcFrameKind {
             "http3_send_request" => Some(Self::Http3SendRequest),
             "http3_receive_request" => Some(Self::Http3ReceiveRequest),
             "http3_send_response" => Some(Self::Http3SendResponse),
+            "hy2_auth_request" => Some(Self::Hy2AuthRequest),
+            "hy2_auth_response" => Some(Self::Hy2AuthResponse),
+            "hy2_tcp_request" => Some(Self::Hy2TcpRequest),
+            "hy2_tcp_response" => Some(Self::Hy2TcpResponse),
+            "hy2_udp_send" => Some(Self::Hy2UdpSend),
+            "hy2_udp_receive" => Some(Self::Hy2UdpReceive),
             "http3_receive_response" => Some(Self::Http3ReceiveResponse),
             _ => None,
         }
@@ -60,9 +79,9 @@ impl RpcFrameKind {
     pub(super) fn fact_kind(self) -> FactKindTag {
         use RpcFrameKind::*;
         match self {
-            Http3SendRequest | Http3ReceiveRequest | Http3SendResponse | Http3ReceiveResponse => {
-                FactKindTag::QuicMeta
-            }
+            Hy2AuthRequest | Hy2AuthResponse | Hy2TcpRequest | Hy2TcpResponse | Hy2UdpSend
+            | Hy2UdpReceive | Http3SendRequest | Http3ReceiveRequest | Http3SendResponse
+            | Http3ReceiveResponse => FactKindTag::QuicMeta,
             _ => FactKindTag::PacketMeta,
         }
     }
@@ -71,7 +90,8 @@ impl RpcFrameKind {
         use RpcFrameKind::*;
         let local = matches!(self, Http3ReceiveRequest | Http3SendResponse);
         let dir = match self {
-            GrpcRequest | GrpcSend | Http3SendRequest | Http3SendResponse => PacketDir::Egress,
+            Hy2AuthRequest | Hy2TcpRequest | Hy2UdpSend | GrpcRequest | GrpcSend
+            | Http3SendRequest | Http3SendResponse => PacketDir::Egress,
             _ => PacketDir::Ingress,
         };
         ObservationScope {
@@ -103,7 +123,12 @@ impl RpcFrameKind {
             (FactKindTag::QuicMeta, FactKind::QuicMeta(q))
                 if !q.long_header
                     && q.packet_type.is_none()
-                    && q.frame_types.contains(&QuicFrameType::Stream) =>
+                    && q.frame_types
+                        .contains(&if matches!(self, Hy2UdpSend | Hy2UdpReceive) {
+                            QuicFrameType::Datagram
+                        } else {
+                            QuicFrameType::Stream
+                        }) =>
             {
                 &q.payload_bytes
             }
@@ -114,6 +139,8 @@ impl RpcFrameKind {
         match self {
             GrpcRequest | GrpcSend | GrpcReceive | GrpcStatus => grpc::parse(bytes, self),
             OtlpError | OtlpPartial => otlp::parse(bytes, self),
+            Hy2AuthRequest | Hy2AuthResponse | Hy2TcpRequest | Hy2TcpResponse | Hy2UdpSend
+            | Hy2UdpReceive => hy2::parse(bytes, self),
             _ => http3::parse(
                 bytes,
                 matches!(self, Http3SendRequest | Http3ReceiveRequest),
@@ -127,6 +154,8 @@ pub(crate) struct Frame {
     pub stream: u64,
     pub messages: usize,
     pub signal: Option<OtlpSignal>,
+    pub udp_enabled: bool,
+    pub datagram_session: Option<u32>,
 }
 
 pub(crate) fn prefix<'a>(payload: &BTreeMap<u16, u8>, buf: &'a mut [u8]) -> &'a [u8] {

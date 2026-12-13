@@ -239,7 +239,7 @@ fn smtp_and_kerberos_failure_surfaces_expose_machine_readable_entry_semantics() 
     assert_eq!(kerberos_error_semantics.category, "failure-path");
     assert_eq!(
         kerberos_error_semantics.operator_focus,
-        "initial Kerberos authentication exchange failed with explicit KRB-ERROR"
+        "KRB-ERROR observed after an AS request; final authentication outcome unknown"
     );
     assert_eq!(
         kerberos_error_semantics.typical_signal.as_deref(),

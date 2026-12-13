@@ -19,16 +19,18 @@ Default entry: `encap`.
 
 | Entry | Focus | Typical Signal |
 | --- | --- | --- |
-| `encap` | GENEVE overlay traffic on UDP port `6081` | UDP/6081 GENEVE packet |
-| `options` | GENEVE packets carrying option metadata | GENEVE option length bits set |
+| `encap` | Geneve v0 data | UDP destination 6081 and a supported inner header after all options |
+| `options` | Geneve v0 data with options | Same checks plus a nonempty option list |
 
 ## Operator Notes
 
-- `encap` answers whether GENEVE is present before inner payload diagnosis.
-- `options` narrows on extension metadata, useful when policy or telemetry TLVs
-  influence forwarding behavior.
-- Treat GENEVE as an outer overlay context; the inner protocol still needs its
-  own surface once payload semantics become visible.
+- Check the destination port, not the source. Control messages and extended
+  layouts are outside this data-only subset.
+- The total option length and each option data length count four-byte
+  units. Each option has an additional four-byte header. A zero-length value
+  still has a header and counts as an option.
+- Missing bytes do not prove there are no options. See the
+  [offline evidence limits](../protocol-capability-map.md#tunnel-header-evidence).
 
 ## Aliases
 

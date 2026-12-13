@@ -18,11 +18,9 @@ Read this alongside:
 
 ### `esp`
 
-Use `esp` when the important first question is:
-
-- “is ESP traffic visible in this direction?”
-- “is the protected path present before decryptable payload exists?”
-- “does route posture line up with observed IP protocol 50 packets?”
+Require the eight-byte ESP header and room for a trailer. The native IP
+payload length must be at least 12 and divisible by four. No encrypted
+body, integrity value or inner header is needed.
 
 The runtime phases are:
 
@@ -32,11 +30,9 @@ The runtime phases are:
 
 ### `ah`
 
-Use `ah` when the important first question is:
-
-- “is AH authentication-header traffic visible?”
-- “is authentication posture present without assuming ESP payload privacy?”
-- “does one direction see IP protocol 51 while the other does not?”
+Read the 12-byte fixed header. The declared size is (Payload Len + 2)
+times four. It must fit the IP payload, leave room for an integrity value
+and be a multiple of eight on IPv6.
 
 The runtime phases are:
 
@@ -46,10 +42,9 @@ The runtime phases are:
 
 ## Boundary
 
-This first IPsec layer does not infer security association ownership. It gives
-operators a stable outer protocol surface so future SPI and sequence analysis
-can attach without changing the family contract.
-
+Only portless facts with SPI above 255 are in scope. Route stages are
+context, not authentication evidence. The sequence word need not be
+nonzero. See the [header checks](../dsl-reference.md#tunnel-packet-observations).
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

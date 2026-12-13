@@ -14,7 +14,9 @@ Current accepted aliases:
 
 Operational split:
 
-- `tgs` models TGS-REQ to TGS-REP service-ticket posture
+- `tgs` pairs TGS-REQ with TGS-REP on the same retained client socket.
+  Only envelope structure is checked. Neither issuance nor usability of a
+  particular ticket can be inferred.
 
 Return to the family hub:
 

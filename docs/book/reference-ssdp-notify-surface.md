@@ -21,17 +21,16 @@ Read this alongside:
 Accepted entry aliases include `advertise`, `alive`, `byebye`, `ssdp-notify`,
 and `ssdp_notify`.
 
-Use `notify` when the important first question is:
-
-- “is a device announcing availability or removal?”
-- “is the service visible passively even when active discovery fails?”
-- “did a byebye-style advertisement explain a disappearing device?”
+Only an outbound NOTIFY qualifies here. Its multicast HOST must match
+the IP family, NT and USN must be compatible, and NTS must be
+`ssdp:alive` or `ssdp:byebye`. This is a header observation, not a
+device lifecycle verdict.
 
 The runtime phase is:
 
 - `send_notify`
 
-The typical signal is a `NOTIFY` datagram.
+See the [offline sampling limits](../dsl-reference.md#udp-message-observations).
 
 
 <!-- gewyvern:entry-aliases:start -->

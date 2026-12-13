@@ -13,15 +13,16 @@ fn websocket_upgrade_rules() =
   |> program_rule pred: :process_bound, stage: :process_bound, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: :route_resolved, dedupe: true, mod: $module_name, phase: :resolve_endpoint
   |> program_rule pred: "socket_state_observed:remote:http", stage: :socket_state_transition, narr: :tcp_state_transition, dedupe: false, mod: $module_name, phase: :connect
-  |> program_rule pred: "packet_observed:tcp:remote:http:local_to_remote:prefix4:0x47455420", stage: :packet_observed, narr: $upgrade_narrative, dedupe: true, mod: $module_name, phase: :send_upgrade_request
-  |> program_rule pred: "packet_observed:tcp:remote:http:remote_to_local:prefix4:0x48545450:byte_at:9:0xff:0x31:byte_at:10:0xff:0x30:byte_at:11:0xff:0x31", stage: :packet_observed, narr: $accepted_narrative, dedupe: true, mod: $module_name, phase: :receive_switching_protocols
+  |> program_rule pred: "tcp_message_observed:ws_upgrade", stage: :packet_observed, narr: $upgrade_narrative, dedupe: false, mod: $module_name, phase: :send_upgrade_request
+  |> program_rule pred: "tcp_message_observed:ws_switch", stage: :packet_observed, narr: $accepted_narrative, dedupe: false, mod: $module_name, phase: :receive_switching_protocols
   |> reason_rule pred: :process_bound, event: :process_identified, narr: :process_bound, dedupe: true, mod: $module_name, phase: :bind
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_endpoint
   |> reason_rule pred: "socket_state_observed:remote:http", event: :state_change, narr: :tcp_state_transition, dedupe: false, mod: $module_name, phase: :connect
-  |> reason_rule pred: "packet_observed:tcp:remote:http:local_to_remote:prefix4:0x47455420", event: :packet_observed, narr: $upgrade_narrative, dedupe: true, mod: $module_name, phase: :send_upgrade_request
-  |> reason_rule pred: "packet_observed:tcp:remote:http:remote_to_local:prefix4:0x48545450:byte_at:9:0xff:0x31:byte_at:10:0xff:0x30:byte_at:11:0xff:0x31", event: :packet_observed, narr: $accepted_narrative, dedupe: true, mod: $module_name, phase: :receive_switching_protocols
+  |> reason_rule pred: "tcp_message_observed:ws_upgrade", event: :packet_observed, narr: $upgrade_narrative, dedupe: false, mod: $module_name, phase: :send_upgrade_request
+  |> reason_rule pred: "tcp_message_observed:ws_switch", event: :packet_observed, narr: $accepted_narrative, dedupe: false, mod: $module_name, phase: :receive_switching_protocols
 
 template :websocket_upgrade_path
 |> window :default_5s
 |> use :websocket_upgrade_rules
 |> param :sock_lineage_fragment.capture_comm, true
+|> param :tcp_packet_meta_fragment.sample_payload_offsets, "0..512"

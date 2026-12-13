@@ -29,12 +29,18 @@ Current canonical entries:
 
 Default entry: `access`
 
+The [offline subset](../dsl-reference.md#kerberos-and-radius-observations)
+uses synthetic UDP/1812 messages. A qualifying pair shares its Identifier
+and socket. Reuse while outstanding is ambiguous. A Challenge ends the
+current request, not necessarily the conversation. No server identity or
+access decision is verified.
+
 ## RADIUS Surface Map
 
 ### Access
 
 - [docs/book/reference-radius-access-surface.md](docs/book/reference-radius-access-surface.md)
-  Successful `Access-Request` to `Access-Accept` path.
+  Matched `Access-Request` and `Access-Accept` headers.
 
 Typical entries:
 

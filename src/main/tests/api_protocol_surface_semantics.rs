@@ -156,7 +156,7 @@ fn protocol_entry_surface_endpoint_exposes_smtp_and_kerberos_failure_semantics()
     assert!(kerberos_body.contains("\"entry_semantics\":{"));
     assert!(kerberos_body.contains("\"category\":\"failure-path\""));
     assert!(kerberos_body.contains(
-        "\"operator_focus\":\"initial Kerberos authentication exchange failed with explicit KRB-ERROR\""
+        "\"operator_focus\":\"KRB-ERROR observed after an AS request; final authentication outcome unknown\""
     ));
     assert!(kerberos_body.contains("\"typical_signal\":\"KRB-ERROR\""));
     assert!(kerberos_body.contains("\"primary_failure_mode\":\"semantic_error\""));

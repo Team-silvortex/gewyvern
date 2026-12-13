@@ -7,8 +7,9 @@ use crate::protocol_profiles::{
 use std::collections::{BTreeMap, BTreeSet};
 
 mod dhcpv6;
-mod echo;
+mod exchange;
 mod rpc;
+mod socks5;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProtocolIr {
@@ -60,8 +61,9 @@ fn protocol_operations<'a>(
         .iter()
         .filter_map(|flow| {
             let operation = operation_id(&flow.operation)?;
-            (protocol_flow_has_required_phases(flow, operation)
-                && echo::qualified(operation, flow, facts)
+            (protocol_flow_has_required_phases(flow, operation, facts)
+                && exchange::qualified(operation, flow, transports, facts)
+                && socks5::qualified(operation, flow, facts)
                 && rpc::qualified(operation, flow, transports, facts)
                 && dhcpv6::Exchange::for_operation(operation)
                     .is_none_or(|exchange| exchange.observed(flow, transports, facts)))
@@ -103,7 +105,11 @@ fn infer_operations(
     inferred
 }
 
-fn protocol_flow_has_required_phases(flow: &ProgramFlow, operation: &str) -> bool {
+fn protocol_flow_has_required_phases(
+    flow: &ProgramFlow,
+    operation: &str,
+    facts: &[FactEnvelope],
+) -> bool {
     let Some(required_phases) = required_protocol_ir_phases(operation) else {
         return true;
     };
@@ -113,6 +119,9 @@ fn protocol_flow_has_required_phases(flow: &ProgramFlow, operation: &str) -> boo
         }
         RequiredProtocolPhases::Any(phases) => {
             phases.iter().any(|phase| flow_has_phase(flow, phase))
+        }
+        RequiredProtocolPhases::SocketOrdered(phases) => {
+            exchange::socket_ordered(flow, facts, phases)
         }
         RequiredProtocolPhases::Ordered(phases) => {
             let mut observed = flow
@@ -130,6 +139,7 @@ enum RequiredProtocolPhases {
     All(&'static [&'static str]),
     Any(&'static [&'static str]),
     Ordered(&'static [&'static str]),
+    SocketOrdered(&'static [&'static str]),
 }
 
 fn flow_has_phase(flow: &ProgramFlow, phase: &str) -> bool {
@@ -148,8 +158,6 @@ fn required_protocol_ir_phases(operation: &str) -> Option<RequiredProtocolPhases
         "cassandra_query" => Some(RequiredProtocolPhases::All(&["send_query"])),
         "cassandra_result" => Some(RequiredProtocolPhases::All(&["receive_result"])),
         "cassandra_error" => Some(RequiredProtocolPhases::All(&["receive_error"])),
-        "coap_delete" => Some(RequiredProtocolPhases::All(&["receive_deleted"])),
-        "coap_post" => Some(RequiredProtocolPhases::All(&["receive_created"])),
         "dhcp_discover" => Some(RequiredProtocolPhases::All(&["receive_offer"])),
         "dhcp_nak" => Some(RequiredProtocolPhases::All(&["receive_nak"])),
         "dhcp_request" => Some(RequiredProtocolPhases::All(&["receive_ack"])),
@@ -218,7 +226,23 @@ fn required_protocol_ir_phases(operation: &str) -> Option<RequiredProtocolPhases
         ])),
         "icmp_unreachable" => Some(RequiredProtocolPhases::All(&["receive_unreachable"])),
         "icmpv6_unreachable" => Some(RequiredProtocolPhases::All(&["receive_unreachable"])),
-        "imap_auth_denied" => Some(RequiredProtocolPhases::All(&["receive_auth_denied"])),
+        "imap_auth" => Some(RequiredProtocolPhases::SocketOrdered(&[
+            "receive_banner",
+            "send_auth_request",
+            "receive_auth_ok",
+        ])),
+        "imap_auth_denied" => Some(RequiredProtocolPhases::SocketOrdered(&[
+            "receive_banner",
+            "send_auth_request",
+            "receive_auth_denied",
+        ])),
+        "imap_select" => Some(RequiredProtocolPhases::SocketOrdered(&[
+            "receive_banner",
+            "send_auth_request",
+            "receive_auth_ok",
+            "send_select",
+            "receive_mailbox_selected",
+        ])),
         "amqp_connection_start" => Some(RequiredProtocolPhases::Ordered(&[
             "send_protocol_header",
             "receive_start",
@@ -249,7 +273,6 @@ fn required_protocol_ir_phases(operation: &str) -> Option<RequiredProtocolPhases
         "kafka_metadata" => Some(RequiredProtocolPhases::All(&["send_metadata_request"])),
         "kafka_produce" => Some(RequiredProtocolPhases::All(&["send_produce_request"])),
         "kafka_fetch" => Some(RequiredProtocolPhases::All(&["send_fetch_request"])),
-        "kerberos_as_error" => Some(RequiredProtocolPhases::All(&["receive_error"])),
         "ldap_bind_denied" => Some(RequiredProtocolPhases::All(&["receive_bind_denied"])),
         "ldap_modify_denied" => Some(RequiredProtocolPhases::All(&["receive_modify_denied"])),
         "llmnr_error" => Some(RequiredProtocolPhases::Any(&[
@@ -268,6 +291,55 @@ fn required_protocol_ir_phases(operation: &str) -> Option<RequiredProtocolPhases
         ])),
         "nbns_query" => Some(RequiredProtocolPhases::All(&["send_query"])),
         "nbns_response" => Some(RequiredProtocolPhases::All(&["receive_response"])),
+        "ssdp_notify" => Some(RequiredProtocolPhases::All(&["send_notify"])),
+        "ipsec_esp" => Some(RequiredProtocolPhases::Any(&[
+            "send_esp_packet",
+            "receive_esp_packet",
+        ])),
+        "ipsec_ah" => Some(RequiredProtocolPhases::Any(&[
+            "send_ah_packet",
+            "receive_ah_packet",
+        ])),
+        "wireguard_transport" => Some(RequiredProtocolPhases::Any(&[
+            "send_transport_data",
+            "receive_transport_data",
+        ])),
+        "gtpu_echo" => Some(RequiredProtocolPhases::Ordered(&[
+            "send_echo_request",
+            "receive_echo_response",
+        ])),
+        "l2tp_control" | "pptp_control" => Some(RequiredProtocolPhases::Any(&[
+            "send_control_message",
+            "receive_control_message",
+        ])),
+        "l2tp_session" => Some(RequiredProtocolPhases::Any(&[
+            "send_session_packet",
+            "receive_session_packet",
+        ])),
+        "pptp_data" => Some(RequiredProtocolPhases::Any(&[
+            "send_gre_data",
+            "receive_gre_data",
+        ])),
+        "gre_encap" => Some(RequiredProtocolPhases::Any(&[
+            "send_encapsulated_packet",
+            "receive_encapsulated_packet",
+        ])),
+        "gre_keepalive" => Some(RequiredProtocolPhases::Any(&[
+            "send_keepalive",
+            "receive_keepalive",
+        ])),
+        "vxlan_encap" | "geneve_encap" => Some(RequiredProtocolPhases::Any(&[
+            "send_overlay_packet",
+            "receive_overlay_packet",
+        ])),
+        "vxlan_vni" => Some(RequiredProtocolPhases::Any(&[
+            "send_vni_marked_packet",
+            "receive_vni_marked_packet",
+        ])),
+        "geneve_options" => Some(RequiredProtocolPhases::Any(&[
+            "send_optioned_packet",
+            "receive_optioned_packet",
+        ])),
         "bgp_open" => Some(RequiredProtocolPhases::Any(&["send_open", "receive_open"])),
         "bgp_keepalive" => Some(RequiredProtocolPhases::Any(&[
             "send_keepalive",
@@ -353,7 +425,6 @@ fn required_protocol_ir_phases(operation: &str) -> Option<RequiredProtocolPhases
         }
         "quic_close_observation" => Some(RequiredProtocolPhases::All(&["receive_close"])),
         "quic_retry_validation" => Some(RequiredProtocolPhases::All(&["receive_retry"])),
-        "radius_denied" => Some(RequiredProtocolPhases::All(&["receive_access_reject"])),
         "rdp_denied" => Some(RequiredProtocolPhases::Any(&[
             "receive_x224_disconnect",
             "receive_negotiation_failure",
@@ -365,16 +436,12 @@ fn required_protocol_ir_phases(operation: &str) -> Option<RequiredProtocolPhases
         "snmp_inform" => Some(RequiredProtocolPhases::All(&["receive_inform_response"])),
         "snmp_set" => Some(RequiredProtocolPhases::All(&["receive_set_response"])),
         "snmp_v3_priv" => Some(RequiredProtocolPhases::All(&["receive_v3_priv_response"])),
+        "sip_response" => Some(RequiredProtocolPhases::All(&["receive_response"])),
         "sip_denied" => Some(RequiredProtocolPhases::Any(&[
             "receive_4xx",
             "receive_5xx",
             "receive_6xx",
         ])),
-        "socks5_auth_connect_denied" => {
-            Some(RequiredProtocolPhases::All(&["receive_connect_denied"]))
-        }
-        "socks5_auth_denied" => Some(RequiredProtocolPhases::All(&["receive_auth_denied"])),
-        "socks5_denied" => Some(RequiredProtocolPhases::All(&["receive_connect_denied"])),
         "ssh_auth_denied" => Some(RequiredProtocolPhases::All(&["receive_auth_denied"])),
         "smtp_rcpt_denied" => Some(RequiredProtocolPhases::All(&["receive_rcpt_denied"])),
         "smtp_auth_denied" => Some(RequiredProtocolPhases::All(&["receive_auth_denied"])),
@@ -388,19 +455,24 @@ fn required_protocol_ir_phases(operation: &str) -> Option<RequiredProtocolPhases
         "syslog_tcp_message" => Some(RequiredProtocolPhases::All(&["send_syslog_frame"])),
         "syslog_tls_transport" => Some(RequiredProtocolPhases::All(&["send_tls_client_hello"])),
         "syslog_udp_message" => Some(RequiredProtocolPhases::All(&["send_syslog_message"])),
-        "tftp_error" => Some(RequiredProtocolPhases::All(&["receive_error"])),
-        "tftp_read" => Some(RequiredProtocolPhases::All(&["receive_data"])),
-        "tftp_write" => Some(RequiredProtocolPhases::All(&["receive_ack"])),
         "tls_alert" => Some(RequiredProtocolPhases::Any(&[
             "send_alert",
             "receive_alert",
         ])),
         "tls_client" => Some(RequiredProtocolPhases::All(&["send_client_hello"])),
+        "https_connect" => Some(RequiredProtocolPhases::All(&["send_client_hello"])),
+        "websocket_frame" => Some(RequiredProtocolPhases::Any(&[
+            "send_text_frame",
+            "receive_text_frame",
+            "send_binary_frame",
+            "receive_binary_frame",
+        ])),
         "websocket_close" => Some(RequiredProtocolPhases::Any(&[
             "send_close",
             "receive_close",
         ])),
-        "websocket_upgrade" => Some(RequiredProtocolPhases::All(&[
+        "websocket_upgrade" => Some(RequiredProtocolPhases::Ordered(&[
+            "send_upgrade_request",
             "receive_switching_protocols",
         ])),
         "zookeeper_connect" => Some(RequiredProtocolPhases::Ordered(&[
@@ -459,6 +531,11 @@ fn operation_aliases(protocol: &str, entry: &str) -> &'static [&'static str] {
         ("quic", "retry") => &["quic_retry_validation"][..],
         ("quic", "close") => &["quic_close_observation"][..],
         ("quic", "local-close") => &["quic_local_close_observation"][..],
+        ("hy2", "tcp") => &["hy2_tcp_relay"][..],
+        ("hy2", "udp") => &["hy2_udp_relay"][..],
+        ("hy2", "close") => &["hy2_close_observation"][..],
+        ("hy2", "tcp-close") => &["hy2_tcp_close_observation"][..],
+        ("hy2", "udp-close") => &["hy2_udp_close_observation"][..],
         ("http3", "close") => &["http3_close_observation"][..],
         ("http3", "server") => &["http3_server_response"][..],
         ("http3", "server-close") => &["http3_server_close_observation"][..],

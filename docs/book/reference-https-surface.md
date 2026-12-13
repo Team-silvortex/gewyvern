@@ -23,7 +23,7 @@ Current shelf:
 
 The current line keeps HTTPS narrow but explicit:
 
-- establish or observe HTTPS request setup through the connect path
+- observe an explicit client HTTP ALPN offer on TCP/443, not a completed request
 - use the companion link into TLS when handshake detail matters
 
 Read in this order:

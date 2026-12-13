@@ -24,6 +24,11 @@ Current canonical entries:
 
 Default entry: `get`
 
+These [offline fixtures](../protocol-capability-map.md#udp-message-evidence)
+pair a confirmable request with its piggybacked acknowledgment on one
+client socket. Both Message ID and token must match. This subset does
+not handle a separate response after an empty ACK or verify the peer.
+
 Read in this order:
 
 1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)

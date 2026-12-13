@@ -2,18 +2,21 @@
 
 fn geneve_encap_rules() =
   let module_name = :geneve_encap_path
-  let encap_narrative = "static:observed a GENEVE overlay packet on UDP port 6081"
+  let encap_narrative = "static:Geneve data header and inner packet observed"
+  let send_match = "tunnel_packet_observed:local_to_remote:geneve_encap"
+  let receive_match = "tunnel_packet_observed:remote_to_local:geneve_encap"
   |> fragment :udp_packet_meta_fragment
   |> fragment :route_meta_fragment
   |> operation :geneve_encap
   |> reason_model :geneve_encap_path_reason
   |> program_rule pred: :route_resolved, stage: :route_resolved, narr: :route_resolved, dedupe: true, mod: $module_name, phase: :resolve_overlay
-  |> program_rule pred: "datagram_observed:udp:remote:geneve:local_to_remote", stage: :datagram_observed, narr: $encap_narrative, dedupe: true, mod: $module_name, phase: :send_overlay_packet
-  |> program_rule pred: "datagram_observed:udp:remote:geneve:remote_to_local", stage: :datagram_observed, narr: $encap_narrative, dedupe: true, mod: $module_name, phase: :receive_overlay_packet
+  |> program_rule pred: $send_match, stage: :datagram_observed, narr: $encap_narrative, dedupe: true, mod: $module_name, phase: :send_overlay_packet
+  |> program_rule pred: $receive_match, stage: :datagram_observed, narr: $encap_narrative, dedupe: true, mod: $module_name, phase: :receive_overlay_packet
   |> reason_rule pred: :route_resolved, event: :route_changed, narr: :route_changed, dedupe: true, mod: $module_name, phase: :resolve_overlay
-  |> reason_rule pred: "datagram_observed:udp:remote:geneve:local_to_remote", event: :udp_datagram_seen, narr: $encap_narrative, dedupe: true, mod: $module_name, phase: :send_overlay_packet
-  |> reason_rule pred: "datagram_observed:udp:remote:geneve:remote_to_local", event: :udp_datagram_seen, narr: $encap_narrative, dedupe: true, mod: $module_name, phase: :receive_overlay_packet
+  |> reason_rule pred: $send_match, event: :udp_datagram_seen, narr: $encap_narrative, dedupe: true, mod: $module_name, phase: :send_overlay_packet
+  |> reason_rule pred: $receive_match, event: :udp_datagram_seen, narr: $encap_narrative, dedupe: true, mod: $module_name, phase: :receive_overlay_packet
 
 template :geneve_encap_path
 |> window :default_5s
 |> use :geneve_encap_rules
+|> param :udp_packet_meta_fragment.sample_payload_offsets, "0..320"

@@ -9,7 +9,7 @@ Use it for:
 - default entry selection for `udp`
 - UDP syslog datagrams sent to port 514
 - TCP syslog streams sent to port 514
-- TLS-protected syslog transport bootstrap on port 6514
+- TLS ClientHello header candidate on port 6514
 - protocol aliases such as `syslog-udp`, `syslog_udp`, `syslog-tcp`,
   `syslog_tcp`, `syslog-tls`, `syslog_tls`, and `syslog-secure`
 - entry aliases such as `datagram`, `message`, `rfc3164`, `rfc5424`, `stream`, `octet-counted`, `secure`, and `rfc5425`
@@ -24,12 +24,13 @@ Default entry: `udp`
 
 Operator notes:
 
-- The current stable subset identifies syslog payload shape by the leading
-  `<PRI>` marker and transport port.
-- It deliberately does not infer severity yet; PRI parsing should become a
-  structured IR field before severity-specific failure paths are added.
-- For TLS syslog, the runtime can identify the protected transport bootstrap,
-  but payload content remains encrypted.
+- [Offline classification](../dsl-reference.md#imap-sip-and-syslog-observations)
+  requires PRI 0 to 191 and a version 1 or classic BSD header. A leading
+  angle bracket or port alone is insufficient.
+- TCP requires a single octet-counted or LF/CRLF-delimited frame.
+  No severity extraction, delivery acknowledgment or reassembly.
+- On TCP/6514 a ClientHello-shaped header is transport evidence only.
+  It does not prove a completed handshake or any encrypted log content.
 
 Read in this order:
 

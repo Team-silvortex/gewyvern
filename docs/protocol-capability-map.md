@@ -12,8 +12,8 @@ Start with the question you want to answer:
 | What can the CLI identify on a TCP connection? | Ten scoped commands: [HTTP/1.1](live-http-status.md), [HTTP/2](live-http2.md), [Redis RESP2](live-redis-resp.md), [PostgreSQL](live-postgres.md), [Memcached binary](live-memcached.md), [MySQL Classic](live-mysql.md), [MQTT 3.1.1](live-mqtt.md), [Core NATS](live-nats.md), [DNS/TCP](live-dns-tcp.md), [SMTP DATA](live-smtp.md). | Nine families: both HTTP commands map to `http`. These are bounded plaintext Linux observations, not complete decoders or encrypted-session support. |
 | For which UDP protocols were product observations compared with a real peer? | [Direct UDP capture](live-udp-capture.md): DNS over IPv4/IPv6; NTP, SNMP, STUN and [Avahi mDNS startup and ordinary lookup](live-mdns.md) over IPv4; [DHCPv6 client exchanges](book/reference-dhcpv6-surface.md) over IPv6. | Six families. Packet exports include at most the first 128 payload bytes. An mDNS announcement does not prove a local query. DHCPv6 transaction matching does not prove the server's lease decision. |
 | Which other real peers have evidence, but no dedicated product observer indexed here? | FTP, LDAP, POP3 and RTSP. | Four families tested through validation tooling. Do not advertise the lab procedure as a shipped command. |
-| What can the runtime recognize from prepared inputs? | [BGP, OSPF and RIP](#routing-message-evidence), [ARP, ICMP, ICMPv6 and NDP](#link-and-icmp-evidence), [OTLP, gRPC and HTTP/3](#rpc-and-stream-evidence), [GraphQL, Prometheus, Loki and Jaeger](#operations-on-shared-endpoints), [etcd, Consul and Elasticsearch](#http-api-request-evidence), [Kafka, AMQP and ZooKeeper](#broker-and-coordination-evidence), [Cassandra, MongoDB and SQL Server](#database-packet-evidence), TLS ClientHello/Alert, QUIC Retry/Close, SSH channel/authentication, [DHCPv4 lease message types](book/reference-dhcp-lease-surface.md), [DHCPv6 client exchanges](book/reference-dhcpv6-surface.md), and [mDNS](book/reference-mdns-surface.md), [LLMNR](book/reference-llmnr-surface.md) and [NBNS](book/reference-nbns-surface.md) header signals. | Thirty-one families indexed at fixture level. This shows how inputs are interpreted, not live detection, query success, lease installation or decryption. |
-| What about the other 23 families? | Each is listed by canonical name in `needs_audit`. | Evidence has not been classified here. This is neither proof of live support nor a claim that these families lack tests. |
+| What can the runtime recognize from prepared inputs? | [Kerberos and RADIUS](#kerberos-and-radius-evidence), [HTTPS, WebSocket and HY2](#https-websocket-and-hy2-evidence), [IMAP, SIP and Syslog](#imap-sip-and-syslog-evidence), [CoAP, SSDP and TFTP](#udp-message-evidence), [IPsec, WireGuard and SOCKS5](#security-and-proxy-evidence), [GTP-U, L2TP and PPTP](#tunnel-session-evidence), [GRE, VXLAN and Geneve](#tunnel-header-evidence), [BGP, OSPF and RIP](#routing-message-evidence), [ARP, ICMP, ICMPv6 and NDP](#link-and-icmp-evidence), [OTLP, gRPC and HTTP/3](#rpc-and-stream-evidence), [GraphQL, Prometheus, Loki and Jaeger](#operations-on-shared-endpoints), [etcd, Consul and Elasticsearch](#http-api-request-evidence), [Kafka, AMQP and ZooKeeper](#broker-and-coordination-evidence), [Cassandra, MongoDB and SQL Server](#database-packet-evidence), TLS ClientHello/Alert, QUIC Retry/Close, SSH channel/authentication, [DHCPv4 lease message types](book/reference-dhcp-lease-surface.md), [DHCPv6 client exchanges](book/reference-dhcpv6-surface.md), and [mDNS](book/reference-mdns-surface.md), [LLMNR](book/reference-llmnr-surface.md) and [NBNS](book/reference-nbns-surface.md) header signals. | Fifty-one families indexed at fixture level. This shows how inputs are interpreted, not live detection, query success, lease installation or decryption. |
+| What about the other 3 families? | Each is listed by canonical name in `needs_audit`. | Evidence has not been classified here. This is neither proof of live support nor a claim that these families lack tests. |
 
 The [machine-readable map](../project/status/protocol-capability-map.json)
 indexes each observation, its limit, and the dated Linux result or fixture test. It is an
@@ -112,6 +112,119 @@ shortfall in a chunk is not a shortfall for the entire response.
 The [close-delimited comparison](live-http-status.md#close-delimited-responses)
 checks both modes with identical response bytes: a server FIN confirms
 the last status, while a reset or a client-only FIN does not.
+
+## Kerberos and RADIUS Evidence
+
+The [offline cases](../tests/protocol_runtime_cases/identity_udp_protocol_runtime_ir_tdd.rs)
+exercise six packaged UDP entries and replay the resulting JSON. The CLI
+can show individual stages without a qualified exchange. A port, a first
+byte or an isolated response is insufficient.
+
+| Family | What qualifies | Limit |
+| --- | --- | --- |
+| [Kerberos](book/reference-kerberos-surface.md) | An AS request followed by AS-REP or KRB-ERROR, or a TGS request followed by TGS-REP. Check version 5 and DER envelope structure. | One outstanding request per socket and port pair. No nonce verification, ticket validation or proof of denial. |
+| [RADIUS](book/reference-radius-surface.md) | Access-Request and an Accept, Reject or Challenge on the same socket with the same Identifier. Check declared packet and attribute boundaries. | An unresolved Identifier reuse is ambiguous. No authenticator verification, final access or factor inference. |
+
+See [framing, pairing and limits](dsl-reference.md#kerberos-and-radius-observations).
+Only synthetic envelopes were used. Neither entry family adds a live
+observer or establishes peer identity.
+
+## HTTPS, WebSocket and HY2 Evidence
+
+The [offline cases](../tests/protocol_runtime_cases/web_evidence_protocol_runtime_ir_tdd.rs)
+exercise ten packaged entries with prepared facts and JSON replay.
+A TCP connection, route or generic pair of QUIC streams does not identify
+an application protocol.
+
+| Family | What qualifies | Limit |
+| --- | --- | --- |
+| [HTTPS](book/reference-https-connect-surface.md) | ClientHello on TCP/443 with a framed ALPN offer of h2 or http/1.1. | Client intent only. No server selection, completed TLS handshake or HTTP request. |
+| [WebSocket](book/reference-websocket-surface.md) | HTTP/1.1 Upgrade and challenge-matched 101 on one socket; independent text, binary and close frame candidates on TCP/80. | No stream reassembly, extensions, payload inspection or inference of successful shutdown. |
+| [HY2](book/reference-hy2-surface.md) | Redacted HTTP/3 request and 233 response on one stream. TCP and UDP require additional correlated relay headers. Close entries require a later peer close. | Decoded synthetic QUIC only. No credential checks, decryption, identity, forwarding or delivery proof. |
+
+See [framing and correlation rules](dsl-reference.md#https-websocket-and-hy2-observations).
+The CLI demos are synthetic and do not extend the live observer list.
+
+## IMAP, SIP and Syslog Evidence
+
+The [offline cases](../tests/protocol_runtime_cases/message_frame_protocol_runtime_ir_tdd.rs)
+exercise all eleven packaged entries with synthetic packet facts and JSON
+replay. None qualifies on a route, port or short magic prefix alone.
+
+| Family | What qualifies | Limit |
+| --- | --- | --- |
+| [IMAP](book/reference-imap-surface.md) | Greeting, LOGIN header and matching tagged OK or NO. SELECT needs its own tagged OK after LOGIN succeeds. | No credential inspection, mailbox contents, stream reassembly or TLS decoding. |
+| [SIP](book/reference-sip-surface.md) | REGISTER, INVITE or BYE followed by a transaction-matched 200. Response and failure-class entries can stand alone. | A response stage is not proof of a matching exchange, registration, call or media state. |
+| [Syslog](book/reference-syslog-surface.md) | UDP header, one framed TCP message, or a separate ClientHello header candidate on TCP/6514. | Neither TLS establishment nor log delivery is established. |
+
+See [predicate names and bounds](dsl-reference.md#imap-sip-and-syslog-observations).
+These results do not extend live capture coverage.
+
+## UDP Message Evidence
+
+The [offline cases](../tests/protocol_runtime_cases/udp_message_protocol_runtime_ir_tdd.rs) feed
+synthetic headers through the packaged entries, runtime and JSON replay.
+These are not new live observers. A route or a matching reply prefix
+alone does not qualify an exchange.
+
+| Family | What qualifies | Limit |
+| --- | --- | --- |
+| [CoAP](book/reference-coap-surface.md) | Confirmable GET, POST, PUT or DELETE with a matching piggybacked acknowledgment. Compare Message ID, exact token and response code. | No separate responses or proof that resource state changed. |
+| [SSDP](book/reference-ssdp-surface.md) | Multicast-form M-SEARCH followed by a compatible search response, or a separate outbound alive/byebye NOTIFY. | A complete identifying header block is required. A 128-byte prefix may be insufficient. No device verification. |
+| [TFTP](book/reference-tftp-surface.md) | Read request followed by DATA 1 or ERROR; write request followed by ACK 0. A server-selected reply port is allowed. | No file completion, server identity or option negotiation. |
+
+Pairs require one client socket in the retained window. A mismatched
+packet can still appear as a stage. These facts do not bind the peer IP.
+See [message framing and bounds](dsl-reference.md#udp-message-observations).
+
+## Security and Proxy Evidence
+
+The [native and UDP tests](../tests/protocol_runtime_cases/secure_tunnel_protocol_runtime_ir_tdd.rs)
+and [proxy tests](../tests/protocol_runtime_cases/socks5_frame_protocol_runtime_ir_tdd.rs)
+use prepared packet headers. None of these ten entries qualifies from a
+process, route or socket transition alone. They are not live decoders.
+
+| Family | Evidence needed | Boundary |
+| --- | --- | --- |
+| [IPsec](book/reference-ipsec-security-surface.md) | A portless ESP or AH fixed header with an in-scope SPI, enough room for the trailer or declared header and the expected alignment. | No NAT traversal, security association, integrity or replay verdict. |
+| [WireGuard](book/reference-wireguard-surface.md) | An outbound initiation and matching inbound response or Cookie Reply on one socket. Transport instead requires a type 4 header and compatible size in either direction. | An index match is not an authenticated handshake. Empty keepalives count as transport, not proof of application traffic. |
+| [SOCKS5](book/reference-socks5-surface.md) | One ordered client conversation: offer, selected method, optional password-method envelope/status, CONNECT request and success or refusal. Authentication rejection ends before CONNECT. | A reply alone cannot identify the method. No credential validation, address extraction, TCP reassembly or confirmation of relayed traffic. |
+
+See the [IPsec and WireGuard](dsl-reference.md#tunnel-packet-observations)
+and [SOCKS5](dsl-reference.md#socks5-frame-observations) sampling contracts.
+
+## Tunnel Session Evidence
+
+These five entries use [prepared packet facts](../tests/protocol_runtime_cases/tunnel_session_protocol_runtime_ir_tdd.rs).
+A process, route or TCP state alone cannot qualify. The entries do not
+create tunnels or decode live traffic.
+
+| Family | What qualifies | What does not follow |
+| --- | --- | --- |
+| [GTP-U](book/reference-gtpu-liveness-surface.md) | An outbound Echo Request and a later inbound Echo Response with Recovery, matching sequence and local port on one socket. | No unique peer identity, retry timing or proof of user-plane delivery. |
+| [L2TP](book/reference-l2tp-tunnel-surface.md) | UDP/1701, version 2. A control message needs a leading Message Type AVP; a data header needs a PPP protocol field at the computed offset. | A zero-length body acknowledgment is not a control message here. No AVP value decoding or session status. |
+| [PPTP](book/reference-pptp-tunnel-surface.md) | A leading TCP/1723 control header with matching type, length and cookie, or Enhanced GREv1 data with a PPP protocol field. | Ordinary GRE and ACK-only frames do not qualify. No TCP reassembly or control/data correlation. |
+
+A mismatched Echo Response is still an observation, not a completed
+exchange. L2TP and PPTP need only one qualifying direction per entry.
+See [sample ranges and formats](dsl-reference.md#tunnel-packet-observations).
+
+## Tunnel Header Evidence
+
+These six entries use [prepared packet facts](../tests/protocol_runtime_cases/tunnel_packet_protocol_runtime_ir_tdd.rs).
+A single complete header in either direction can qualify. A selected package,
+a route, an IP protocol number or a UDP port alone cannot.
+
+| Family | What qualifies | What does not follow |
+| --- | --- | --- |
+| [GRE](book/reference-gre-surface.md) | GREv0 with a supported inner header. Keepalive candidates require an empty protocol-type-zero message, bare or in the supported GRE/IPv4 wrapper. | A zero flags word alone is not a keepalive. No matching exchange or health check. |
+| [VXLAN](book/reference-vxlan-surface.md) | UDP destination 4789, classic header with I set, full VNI and an inner Ethernet II header. Both entries require the same structure. | No tenant identity, VNI ownership or forwarding result. |
+| [Geneve](book/reference-geneve-surface.md) | UDP destination 6081, version-zero data, consistent option boundaries and a supported inner header. The options entry requires a nonempty list. | No option interpretation, policy decision or endpoint acceptance. |
+
+The UDP destination is local on ingress and remote on egress. A 128-byte
+prefix cannot cover every Geneve option list. If the inner header is missing,
+neither Geneve entry qualifies. See the [sampling contract](dsl-reference.md#tunnel-packet-observations).
+These are not live tunnel observers.
 
 ## Routing Message Evidence
 

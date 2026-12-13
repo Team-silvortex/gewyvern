@@ -19,15 +19,17 @@ Default entry: `encap`.
 
 | Entry | Focus | Typical Signal |
 | --- | --- | --- |
-| `encap` | VXLAN overlay traffic on UDP port `4789` | UDP/4789 VXLAN packet |
-| `vni` | VXLAN packets with the VNI-present flag set | VXLAN flags byte with I flag set |
+| `encap` | Classic VXLAN data | UDP destination 4789 with VXLAN and inner Ethernet II headers |
+| `vni` | VNI field present | Same header checks, with VNI-specific stage names |
 
 ## Operator Notes
 
-- `encap` is intentionally broad and answers “is VXLAN present on this path?”
-- `vni` narrows the view to tenant-marked packets where VNI analysis matters.
-- Inner Ethernet, IP, or application payloads should be interpreted by their own
-  protocol surfaces after the overlay posture is established.
+- Both entries require the I flag, a complete three-byte VNI and the
+  inner Ethernet II header. They describe the same classic VXLAN format.
+- A random source port is normal. The destination is the local port on
+  ingress and the remote port on egress.
+- The [offline evidence](../protocol-capability-map.md#tunnel-header-evidence)
+  does not establish tenant identity or successful forwarding.
 
 ## Aliases
 

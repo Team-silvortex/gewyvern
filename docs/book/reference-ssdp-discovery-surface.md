@@ -18,16 +18,16 @@ Read this alongside:
 
 ### `discovery`
 
-Use `discovery` when the important first question is:
-
-- “did the client send an `M-SEARCH`?”
-- “did a device or service return an HTTP-style SSDP response?”
-- “is service discovery failing before any device-control protocol starts?”
+An aligned M-SEARCH needs the multicast HOST for its IP family, the
+discovery MAN field, positive MX and a search target. A later 200 OK
+must carry a specific ST and compatible USN on the same client socket.
+The target must match unless the request used `ssdp:all`. An HTTP
+prefix alone is not SSDP evidence.
 
 The runtime phases are:
 
 - `send_search`
 - `receive_response`
 
-The typical signal is `M-SEARCH` followed by an HTTP-style response.
+See the [offline sampling limits](../dsl-reference.md#udp-message-observations).
 

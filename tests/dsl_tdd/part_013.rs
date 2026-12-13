@@ -159,25 +159,21 @@ fn kerberos_as_path_materializes_request_and_reply_datagrams() {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, 8409, 53039, "kinit"));
     session.ingest(route_fact(2, 8409, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
+    session.ingest(crate::support::identity::packet(
         3,
         8409,
-        120,
         PacketDir::Egress,
-        Some(53039),
-        Some(88),
-        Some(0x6a),
-        None,
+        53039,
+        88,
+        0x6a,
     ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
+    session.ingest(crate::support::identity::packet(
         4,
         8409,
-        140,
         PacketDir::Ingress,
-        Some(53039),
-        Some(88),
-        Some(0x6b),
-        None,
+        53039,
+        88,
+        0x6b,
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 
@@ -204,25 +200,21 @@ fn kerberos_tgs_path_materializes_request_and_reply_datagrams() {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, 8410, 53040, "kvno"));
     session.ingest(route_fact(2, 8410, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
+    session.ingest(crate::support::identity::packet(
         3,
         8410,
-        120,
         PacketDir::Egress,
-        Some(53040),
-        Some(88),
-        Some(0x6c),
-        None,
+        53040,
+        88,
+        0x6c,
     ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
+    session.ingest(crate::support::identity::packet(
         4,
         8410,
-        140,
         PacketDir::Ingress,
-        Some(53040),
-        Some(88),
-        Some(0x6d),
-        None,
+        53040,
+        88,
+        0x6d,
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 
@@ -249,25 +241,21 @@ fn kerberos_as_path_does_not_treat_error_as_as_reply() {
     let mut session = RuntimeSession::start(config).unwrap();
     session.ingest(sock_lineage_fact(1, 8411, 53041, "kinit"));
     session.ingest(route_fact(2, 8411, 7));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
+    session.ingest(crate::support::identity::packet(
         3,
         8411,
-        120,
         PacketDir::Egress,
-        Some(53041),
-        Some(88),
-        Some(0x6a),
-        None,
+        53041,
+        88,
+        0x6a,
     ));
-    session.ingest(udp_packet_fact_with_dir_and_ports_and_payload(
+    session.ingest(crate::support::identity::packet(
         4,
         8411,
-        100,
         PacketDir::Ingress,
-        Some(53041),
-        Some(88),
-        Some(0x7e),
-        None,
+        53041,
+        88,
+        0x7e,
     ));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(60));
 

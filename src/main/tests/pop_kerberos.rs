@@ -1,5 +1,27 @@
 use super::*;
 
+fn kerberos_fact(id: u64, cookie: u64, local: u16, dir: PacketDir) -> FactEnvelope {
+    // Aligned DER envelopes only; no client identity, ticket or user data.
+    let bytes:&[u8]=match dir {
+        PacketDir::Egress=>b"\x6a\x12\x30\x10\xa1\x03\x02\x01\x05\xa2\x03\x02\x01\x0a\xa4\x04\x30\x02\x05\x00",
+        PacketDir::Ingress=>b"\x7e\x34\x30\x32\xa0\x03\x02\x01\x05\xa1\x03\x02\x01\x1e\xa4\x11\x18\x0f20000101000000Z\xa5\x03\x02\x01\x00\xa6\x03\x02\x01\x19\xa9\x03\x1b\x01-\xaa\x04\x30\x02\x05\x00",
+    };
+    let mut fact = udp_packet_fact_with_dir_and_ports_and_payload_for_tests(
+        id,
+        cookie,
+        28 + bytes.len() as u32,
+        dir,
+        Some(local),
+        Some(88),
+        Some(bytes[0]),
+        None,
+    );
+    if let FactKind::PacketMeta(p) = &mut fact.kind {
+        p.payload_bytes = (0..).zip(bytes.iter().copied()).collect();
+    }
+    fact
+}
+
 const POP3_AUTH_TARGET_NAME: &str = "scan:pop3:auth";
 const POP3_LIST_TARGET_NAME: &str = "scan:pop3:list";
 const KERBEROS_AS_TARGET_NAME: &str = "scan:kerberos:as";
@@ -318,16 +340,7 @@ fn summary_json_carries_kerberos_as_timeout_detail() {
                     7,
                     SessionId(1),
                 ),
-                udp_packet_fact_with_dir_and_ports_and_payload_for_tests(
-                    3,
-                    82925,
-                    120,
-                    PacketDir::Egress,
-                    Some(53045),
-                    Some(88),
-                    Some(0x6a),
-                    None,
-                ),
+                kerberos_fact(3, 82925, 53045, PacketDir::Egress),
             ],
         ),
         &Cli::from_args(["--demo".to_string(), "udp".to_string()]).unwrap(),
@@ -369,26 +382,8 @@ fn summary_json_carries_kerberos_as_error_detail() {
                     7,
                     SessionId(1),
                 ),
-                udp_packet_fact_with_dir_and_ports_and_payload_for_tests(
-                    3,
-                    82926,
-                    120,
-                    PacketDir::Egress,
-                    Some(53046),
-                    Some(88),
-                    Some(0x6a),
-                    None,
-                ),
-                udp_packet_fact_with_dir_and_ports_and_payload_for_tests(
-                    4,
-                    82926,
-                    100,
-                    PacketDir::Ingress,
-                    Some(53046),
-                    Some(88),
-                    Some(0x7e),
-                    None,
-                ),
+                kerberos_fact(3, 82926, 53046, PacketDir::Egress),
+                kerberos_fact(4, 82926, 53046, PacketDir::Ingress),
             ],
         ),
         &Cli::from_args(["--demo".to_string(), "udp".to_string()]).unwrap(),

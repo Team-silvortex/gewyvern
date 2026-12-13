@@ -16,11 +16,16 @@ surfaces:
 
 The current built-in SIP family models five coarse UDP control-plane actions:
 
-- send `REGISTER` and receive a SIP response
-- send `INVITE` and receive a SIP response
-- send `BYE` and receive a SIP response
+- send `REGISTER` and receive a matching 200
+- send `INVITE` and receive a matching 200
+- send `BYE` and receive a matching 200
 - receive a SIP response datagram
 - receive a 4xx, 5xx, or 6xx SIP failure response
+
+The [offline subset](../dsl-reference.md#imap-sip-and-syslog-observations)
+checks complete aligned UDP/5060 headers. A 200 must match the request
+on the same socket by top Via branch, Call-ID, CSeq number and method.
+The independent response and failure entries need no matching request.
 
 Across the subpages, the lookup contract focuses on:
 

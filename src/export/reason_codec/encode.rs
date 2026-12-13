@@ -180,6 +180,36 @@ fn reason_predicate_json(predicate: &ReasonPredicate) -> JsonValue {
             ),
             ("packet".into(), JsonValue::String(kind.label().into())),
         ])),
+        ReasonPredicate::TunnelPacketObserved { dir, kind } => JsonValue::Object(BTreeMap::from([
+            (
+                "kind".into(),
+                JsonValue::String("tunnel_packet_observed".into()),
+            ),
+            ("dir".into(), JsonValue::String(dir.as_flow_str().into())),
+            ("packet".into(), JsonValue::String(kind.label().into())),
+        ])),
+        ReasonPredicate::UdpMessageObserved { dir, kind } => JsonValue::Object(BTreeMap::from([
+            (
+                "kind".into(),
+                JsonValue::String("udp_message_observed".into()),
+            ),
+            ("dir".into(), JsonValue::String(dir.as_flow_str().into())),
+            ("message".into(), JsonValue::String(kind.label().into())),
+        ])),
+        ReasonPredicate::Socks5FrameObserved { kind } => JsonValue::Object(BTreeMap::from([
+            (
+                "kind".into(),
+                JsonValue::String("socks5_frame_observed".into()),
+            ),
+            ("frame".into(), JsonValue::String(kind.label().into())),
+        ])),
+        ReasonPredicate::TcpMessageObserved { kind } => JsonValue::Object(BTreeMap::from([
+            (
+                "kind".into(),
+                JsonValue::String("tcp_message_observed".into()),
+            ),
+            ("message".into(), JsonValue::String(kind.label().into())),
+        ])),
         ReasonPredicate::RoutingPacketObserved { kind } => JsonValue::Object(BTreeMap::from([
             (
                 "kind".into(),

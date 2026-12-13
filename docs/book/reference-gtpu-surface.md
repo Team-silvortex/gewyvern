@@ -19,10 +19,10 @@ Current shelf:
 
 - [docs/book/reference-gtpu-liveness-surface.md](docs/book/reference-gtpu-liveness-surface.md)
 
-The current line keeps GTP-U intentionally narrow: the supported path is
-liveness, not full subscriber-payload decoding. That still matters for network
-debugging because it answers whether the outer user-plane tunnel can exchange
-basic control traffic before inner payload interpretation begins.
+This entry pairs prepared GTPv1-U Echo messages on one socket. An isolated
+request or response is visible as a stage, not a completed operation.
+The shelf name is not a tunnel health result. See the
+[offline evidence limits](../protocol-capability-map.md#tunnel-session-evidence).
 
 Read in this order:
 

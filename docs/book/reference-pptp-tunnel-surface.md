@@ -19,11 +19,10 @@ Read this alongside:
 
 ### `control`
 
-Use `control` when the important first question is:
-
-- “did the TCP `1723` control channel appear?”
-- “does the PPTP magic cookie show up in both directions?”
-- “did tunnel control succeed before GRE data should appear?”
+An aligned leading TCP/1723 header must identify a control message with
+the PPTP cookie and a known type-specific length. The packet must have
+room for the frame. No TCP reassembly, control body decoding or second
+frame traversal is performed. A connection transition alone is context.
 
 The runtime phases are:
 
@@ -33,11 +32,11 @@ The runtime phases are:
 
 ### `data`
 
-Use `data` when the important first question is:
-
-- “is GRE data moving after PPTP control setup?”
-- “is GRE blocked in one direction?”
-- “should tunnel data be debugged before inner payload semantics?”
+The data predicate checks Enhanced GREv1, not IP protocol 47 alone.
+Sequence is required. An acknowledgment changes the PPP offset by four
+bytes; an acknowledgment without data is excluded. Neither a control
+exchange nor successful delivery follows from a match. See the
+[header contract](../dsl-reference.md#tunnel-packet-observations).
 
 The runtime phases are:
 

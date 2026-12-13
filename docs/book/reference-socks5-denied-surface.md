@@ -3,6 +3,12 @@
 Use this page when you need the current exact lookup surface for SOCKS5 denial
 branches.
 
+CONNECT refusal means REP 5, not every nonzero server result. Both
+CONNECT refusal paths require the preceding method negotiation and
+request on the same socket. The password-method path also needs a
+successful auth status. An earlier nonzero auth status instead belongs
+to `auth-denied`. See [the framing limits](../dsl-reference.md#socks5-frame-observations).
+
 ## Covered Entries
 
 ### `denied`

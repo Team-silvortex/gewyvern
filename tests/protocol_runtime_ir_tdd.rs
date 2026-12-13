@@ -26,6 +26,8 @@ mod discovery_protocol_runtime_ir_tdd;
 mod document_store_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/identity_access_protocol_runtime_ir_tdd.rs"]
 mod identity_access_protocol_runtime_ir_tdd;
+#[path = "protocol_runtime_cases/identity_udp_protocol_runtime_ir_tdd.rs"]
+mod identity_udp_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/link_control_protocol_runtime_ir_tdd.rs"]
 mod link_control_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/llmnr_protocol_runtime_ir_tdd.rs"]
@@ -36,6 +38,8 @@ mod local_name_fixture;
 mod mail_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/mailbox_auth_protocol_runtime_ir_tdd.rs"]
 mod mailbox_auth_protocol_runtime_ir_tdd;
+#[path = "protocol_runtime_cases/message_frame_protocol_runtime_ir_tdd.rs"]
+mod message_frame_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/nbns_protocol_runtime_ir_tdd.rs"]
 mod nbns_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/network_control_protocol_runtime_ir_tdd.rs"]
@@ -50,10 +54,14 @@ mod rip_protocol_runtime_ir_tdd;
 mod routing_packet_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/search_control_protocol_runtime_ir_tdd.rs"]
 mod search_control_protocol_runtime_ir_tdd;
+#[path = "protocol_runtime_cases/secure_tunnel_protocol_runtime_ir_tdd.rs"]
+mod secure_tunnel_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/session_control_media_protocol_runtime_ir_tdd.rs"]
 mod session_control_media_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/snmp_protocol_runtime_ir_tdd.rs"]
 mod snmp_protocol_runtime_ir_tdd;
+#[path = "protocol_runtime_cases/socks5_frame_protocol_runtime_ir_tdd.rs"]
+mod socks5_frame_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/stream_messaging_protocol_runtime_ir_tdd.rs"]
 mod stream_messaging_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/syslog_protocol_runtime_ir_tdd.rs"]
@@ -62,7 +70,15 @@ mod syslog_protocol_runtime_ir_tdd;
 mod tftp_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/transport_web_protocol_runtime_ir_tdd.rs"]
 mod transport_web_protocol_runtime_ir_tdd;
+#[path = "protocol_runtime_cases/tunnel_packet_protocol_runtime_ir_tdd.rs"]
+mod tunnel_packet_protocol_runtime_ir_tdd;
+#[path = "protocol_runtime_cases/tunnel_session_protocol_runtime_ir_tdd.rs"]
+mod tunnel_session_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/udp_control_protocol_runtime_ir_tdd.rs"]
 mod udp_control_protocol_runtime_ir_tdd;
+#[path = "protocol_runtime_cases/udp_message_protocol_runtime_ir_tdd.rs"]
+mod udp_message_protocol_runtime_ir_tdd;
+#[path = "protocol_runtime_cases/web_evidence_protocol_runtime_ir_tdd.rs"]
+mod web_evidence_protocol_runtime_ir_tdd;
 #[path = "protocol_runtime_cases/web_observability_protocol_runtime_ir_tdd.rs"]
 mod web_observability_protocol_runtime_ir_tdd;

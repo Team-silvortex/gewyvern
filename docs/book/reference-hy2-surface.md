@@ -4,6 +4,11 @@ Read this page after the generic protocol surface when the runtime path looks
 like HY2 authentication or relay traffic rather than a generic UDP or TCP
 exchange.
 
+These [offline examples](../dsl-reference.md#https-websocket-and-hy2-observations)
+use already-decoded, redacted QUIC facts. Neither UDP/443 nor a generic
+HTTP/3 stream identifies HY2. The examples perform no authentication,
+forwarding, decryption or live capture.
+
 Use it for:
 
 - `hy2` family lookup

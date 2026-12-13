@@ -1,4 +1,5 @@
 use super::*;
+use crate::support::proxy::socks;
 
 #[test]
 fn socks5_auth_connect_denied_path_does_not_treat_auth_failure_as_connect_denied() {
@@ -8,42 +9,10 @@ fn socks5_auth_connect_denied_path_does_not_treat_auth_failure_as_connect_denied
     session.ingest(sock_lineage_fact(1, 82976, 53138, "proxy-client"));
     session.ingest(route_fact(2, 82976, 7));
     session.ingest(tcp_state_fact_with_ports(3, 82976, 1, 2, 53138, 1080));
-    session.ingest(packet_fact_with_dir_and_payload_bytes(
-        4,
-        82976,
-        0x18,
-        PacketDir::Egress,
-        Some(53138),
-        Some(1080),
-        &[(0, 0x05), (1, 0x01), (2, 0x02)],
-    ));
-    session.ingest(packet_fact_with_dir_and_payload_bytes(
-        5,
-        82976,
-        0x18,
-        PacketDir::Ingress,
-        Some(53138),
-        Some(1080),
-        &[(0, 0x05), (1, 0x02)],
-    ));
-    session.ingest(packet_fact_with_dir_and_payload_bytes(
-        6,
-        82976,
-        0x18,
-        PacketDir::Egress,
-        Some(53138),
-        Some(1080),
-        &[(0, 0x01), (1, 0x01)],
-    ));
-    session.ingest(packet_fact_with_dir_and_payload_bytes(
-        7,
-        82976,
-        0x18,
-        PacketDir::Ingress,
-        Some(53138),
-        Some(1080),
-        &[(0, 0x01), (1, 0x01)],
-    ));
+    session.ingest(socks(4, 82976, 53138, PacketDir::Egress, 3, &[5, 1, 2]));
+    session.ingest(socks(5, 82976, 53138, PacketDir::Ingress, 2, &[5, 2]));
+    session.ingest(socks(6, 82976, 53138, PacketDir::Egress, 5, &[1, 1]));
+    session.ingest(socks(7, 82976, 53138, PacketDir::Ingress, 2, &[1, 1]));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(90));
 
     let export = session.export_bundle();
@@ -63,46 +32,17 @@ fn socks5_denied_path_materializes_denied_connect_phase() {
     session.ingest(sock_lineage_fact(1, 8287, 53182, "proxy-client"));
     session.ingest(route_fact(2, 8287, 7));
     session.ingest(tcp_state_fact_with_ports(3, 8287, 1, 2, 53182, 1080));
-    session.ingest(packet_fact_with_dir_and_payload(
-        4,
-        8287,
-        0x18,
-        PacketDir::Egress,
-        Some(53182),
-        Some(1080),
-        Some(0x05),
-        Some(0x0501),
-        None,
-    ));
-    session.ingest(packet_fact_with_dir_and_payload(
-        5,
-        8287,
-        0x18,
-        PacketDir::Ingress,
-        Some(53182),
-        Some(1080),
-        Some(0x05),
-        Some(0x0500),
-        None,
-    ));
-    session.ingest(packet_fact_with_dir_and_payload_bytes(
+    session.ingest(socks(4, 8287, 53182, PacketDir::Egress, 3, &[5, 1, 0]));
+    session.ingest(socks(5, 8287, 53182, PacketDir::Ingress, 2, &[5, 0]));
+    session.ingest(socks(
         6,
         8287,
-        0x18,
+        53182,
         PacketDir::Egress,
-        Some(53182),
-        Some(1080),
-        &[(0, 0x05), (1, 0x01), (2, 0x00), (3, 0x03)],
+        10,
+        &[5, 1, 0, 3, 3],
     ));
-    session.ingest(packet_fact_with_dir_and_payload_bytes(
-        7,
-        8287,
-        0x18,
-        PacketDir::Ingress,
-        Some(53182),
-        Some(1080),
-        &[(0, 0x05), (1, 0x05), (2, 0x00), (3, 0x01)],
-    ));
+    session.ingest(socks(7, 8287, 53182, PacketDir::Ingress, 10, &[5, 5, 0, 1]));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(90));
 
     let export = session.export_bundle();
@@ -122,7 +62,35 @@ fn socks5_denied_path_materializes_denied_connect_phase() {
             .iter()
             .any(|stage| stage.phase.as_deref() == Some("receive_connect_denied"))
     );
+    assert!(export.module_findings.is_empty());
+    assert_eq!(export.protocol_ir[0].operation, "socks5_denied");
+}
+
+#[test]
+fn socks5_denied_path_reports_missing_selection_not_a_completed_refusal() {
+    let binding = compile_file(&dsl_fixture_path("socks5_denied_path.gewy")).unwrap();
+    let mut session = RuntimeSession::start(SessionConfig::for_binding(binding).unwrap()).unwrap();
+    session.ingest(sock_lineage_fact(1, 8287, 53182, "proxy-client"));
+    session.ingest(route_fact(2, 8287, 7));
+    session.ingest(tcp_state_fact_with_ports(3, 8287, 1, 2, 53182, 1080));
+    session.ingest(socks(4, 8287, 53182, PacketDir::Egress, 3, &[5, 1, 0]));
+    session.ingest(socks(
+        5,
+        8287,
+        53182,
+        PacketDir::Egress,
+        10,
+        &[5, 1, 0, 3, 3],
+    ));
+    session.ingest(socks(6, 8287, 53182, PacketDir::Ingress, 10, &[5, 5, 0, 1]));
+    session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(90));
+    let export = session.export_bundle();
     assert_eq!(export.module_findings.len(), 1);
+    assert_eq!(
+        export.module_findings[0].phases,
+        ["receive_method_selection"]
+    );
+    assert!(export.protocol_ir.is_empty());
 }
 
 #[test]
@@ -133,46 +101,17 @@ fn socks5_denied_path_does_not_match_success_reply() {
     session.ingest(sock_lineage_fact(1, 8288, 53182, "proxy-client"));
     session.ingest(route_fact(2, 8288, 7));
     session.ingest(tcp_state_fact_with_ports(3, 8288, 1, 2, 53182, 1080));
-    session.ingest(packet_fact_with_dir_and_payload(
-        4,
-        8288,
-        0x18,
-        PacketDir::Egress,
-        Some(53182),
-        Some(1080),
-        Some(0x05),
-        Some(0x0501),
-        None,
-    ));
-    session.ingest(packet_fact_with_dir_and_payload(
-        5,
-        8288,
-        0x18,
-        PacketDir::Ingress,
-        Some(53182),
-        Some(1080),
-        Some(0x05),
-        Some(0x0500),
-        None,
-    ));
-    session.ingest(packet_fact_with_dir_and_payload_bytes(
+    session.ingest(socks(4, 8288, 53182, PacketDir::Egress, 3, &[5, 1, 0]));
+    session.ingest(socks(5, 8288, 53182, PacketDir::Ingress, 2, &[5, 0]));
+    session.ingest(socks(
         6,
         8288,
-        0x18,
+        53182,
         PacketDir::Egress,
-        Some(53182),
-        Some(1080),
-        &[(0, 0x05), (1, 0x01), (2, 0x00), (3, 0x03)],
+        10,
+        &[5, 1, 0, 3, 3],
     ));
-    session.ingest(packet_fact_with_dir_and_payload_bytes(
-        7,
-        8288,
-        0x18,
-        PacketDir::Ingress,
-        Some(53182),
-        Some(1080),
-        &[(0, 0x05), (1, 0x00), (2, 0x00), (3, 0x01)],
-    ));
+    session.ingest(socks(7, 8288, 53182, PacketDir::Ingress, 10, &[5, 0, 0, 1]));
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(90));
 
     let export = session.export_bundle();

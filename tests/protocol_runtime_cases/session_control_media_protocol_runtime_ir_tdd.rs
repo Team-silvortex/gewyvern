@@ -1,13 +1,11 @@
 use crate::support;
 
+use crate::support::messages::sip;
 use gewyvern::dsl::compile_file;
 use gewyvern::export::{ExportBundle, ProtocolIr};
 use gewyvern::flow::ProgramOperation;
-use gewyvern::ledger::{
-    CpuId, FactEnvelope, FactId, FactKind, PacketDir, PacketMetaFact, SessionId,
-};
+use gewyvern::ledger::PacketDir;
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
-use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
 use support::{
     packet_fact_with_dir_and_payload_bytes, route_fact, sock_lineage_fact,
@@ -245,7 +243,7 @@ fn sip_denied_runtime_path_materializes_session_failure_ir() {
         "sip_denied_path.gewy",
         0x5150,
         "softphone",
-        &[(PacketDir::Ingress, &[(8, b'4')][..])],
+        &[(PacketDir::Ingress, sip("INVITE", Some(403)))],
     );
 
     assert_operation(&export, "sip_denied");
@@ -269,7 +267,7 @@ fn sip_denied_runtime_ir_does_not_materialize_for_non_denial_response() {
         "sip_denied_path.gewy",
         0x5153,
         "softphone",
-        &[(PacketDir::Ingress, &[(8, b'2')][..])],
+        &[(PacketDir::Ingress, sip("INVITE", Some(200)))],
     );
 
     assert_operation(&export, "sip_denied");
@@ -287,8 +285,8 @@ fn sip_invite_runtime_path_materializes_call_setup_ir() {
         0x5152,
         "softphone",
         &[
-            (PacketDir::Egress, prefix4(*b"INVI")),
-            (PacketDir::Ingress, prefix4(*b"SIP/")),
+            (PacketDir::Egress, sip("INVITE", None)),
+            (PacketDir::Ingress, sip("INVITE", Some(200))),
         ],
     );
 
@@ -315,8 +313,8 @@ fn sip_register_runtime_path_materializes_registration_ir() {
         0x5151,
         "softphone",
         &[
-            (PacketDir::Egress, prefix4(*b"REGI")),
-            (PacketDir::Ingress, prefix4(*b"SIP/")),
+            (PacketDir::Egress, sip("REGISTER", None)),
+            (PacketDir::Ingress, sip("REGISTER", Some(200))),
         ],
     );
 
@@ -385,7 +383,7 @@ fn run_udp_path(
     fixture: &str,
     cookie: u64,
     process_name: &str,
-    packets: &[(PacketDir, &[(u16, u8)])],
+    packets: &[(PacketDir, Vec<u8>)],
 ) -> ExportBundle {
     let binding = compile_file(&dsl_fixture_path(fixture)).unwrap();
     let config = SessionConfig::for_template(binding.template).unwrap();
@@ -394,79 +392,17 @@ fn run_udp_path(
     session.ingest(route_fact(2, cookie, 9));
 
     for (index, (dir, payload_bytes)) in packets.iter().enumerate() {
-        session.ingest(udp_packet_fact_with_payload_bytes(
+        session.ingest(crate::support::udp_message::datagram(
             3 + index as u64,
             cookie,
-            96,
             *dir,
-            5061,
-            5060,
+            (5061, 5060),
             payload_bytes,
         ));
     }
 
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(100));
     session.export_bundle()
-}
-
-fn udp_packet_fact_with_payload_bytes(
-    id: u64,
-    cookie: u64,
-    tot_len: u32,
-    dir: PacketDir,
-    local_port: u16,
-    remote_port: u16,
-    payload_bytes: &[(u16, u8)],
-) -> FactEnvelope {
-    let byte_at = |target: u16| {
-        payload_bytes
-            .iter()
-            .find_map(|(offset, value)| (*offset == target).then_some(*value))
-    };
-    let payload_byte0 = byte_at(0);
-    let payload_byte1 = byte_at(1);
-    let payload_byte2 = byte_at(2);
-    let payload_byte3 = byte_at(3);
-    FactEnvelope {
-        id: FactId(id),
-        ts: SystemTime::UNIX_EPOCH + Duration::from_millis(id * 10),
-        cpu: CpuId(0),
-        ifindex: Some(2),
-        session: SessionId(1),
-        fragment_id: "udp_packet_meta_fragment".into(),
-        kind: FactKind::PacketMeta(PacketMetaFact {
-            udp_offload: None,
-            dhcpv6_endpoint: None,
-            netns: 1,
-            sk_cookie: Some(cookie),
-            dir,
-            local_port: Some(local_port),
-            remote_port: Some(remote_port),
-            payload_byte0,
-            payload_byte1,
-            payload_prefix2: payload_byte0
-                .zip(payload_byte1)
-                .map(|(b0, b1)| u16::from_be_bytes([b0, b1])),
-            payload_prefix4: payload_byte0
-                .zip(payload_byte1)
-                .zip(payload_byte2)
-                .zip(payload_byte3)
-                .map(|(((b0, b1), b2), b3)| u32::from_be_bytes([b0, b1, b2, b3])),
-            payload_byte4: byte_at(4),
-            payload_byte5: byte_at(5),
-            payload_byte9: byte_at(9),
-            payload_byte10: byte_at(10),
-            payload_byte13: byte_at(13),
-            payload_bytes: payload_bytes.iter().copied().collect::<BTreeMap<_, _>>(),
-            l3_proto: 0x0800,
-            l4_proto: 17,
-            tot_len,
-            tcp_flags: 0,
-            seq: None,
-            ack: None,
-            window: None,
-        }),
-    }
 }
 
 fn prefix4(bytes: [u8; 4]) -> &'static [(u16, u8)] {

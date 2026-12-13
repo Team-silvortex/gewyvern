@@ -11,8 +11,8 @@ Navigation: [protocol surface](docs/book/reference-protocol-surface.md), [IR low
 ## Entries
 
 - [`upgrade`](docs/book/reference-websocket-upgrade-surface.md) tracks the HTTP Upgrade handshake and the `101 Switching Protocols` response.
-- [`frame`](docs/book/reference-websocket-frame-surface.md) tracks text and binary data-frame opcodes after the session is established.
-- [`close`](docs/book/reference-websocket-close-surface.md) tracks close-control frames as a session termination signal.
+- [`frame`](docs/book/reference-websocket-frame-surface.md) checks aligned text or binary frame headers independently of upgrade evidence.
+- [`close`](docs/book/reference-websocket-close-surface.md) tracks a close-control frame candidate, not a completed shutdown.
 
 ## Operator Use
 
@@ -20,4 +20,5 @@ Start with `upgrade` when a client cannot establish the channel. Use `frame` whe
 
 ## Limits
 
-This surface is frame-aware, not payload-schema-aware. It does not decode JSON messages, Socket.IO envelopes, or application-specific subprotocols yet.
+The [offline subset](../dsl-reference.md#https-websocket-and-hy2-observations)
+assumes aligned TCP/80 packets without extensions or reassembly. It does not decode JSON messages, Socket.IO envelopes, or application-specific subprotocols yet.

@@ -17,11 +17,15 @@ Current accepted aliases:
 - `remove`
 - `destroy`
 
-Operational split:
+Required request and piggybacked ACK pairs:
 
-- `post` usually creates or appends
-- `put` usually replaces or updates
-- `delete` removes a resource
+- `post`: 2.01 Created
+- `put`: 2.04 Changed
+- `delete`: 2.02 Deleted
+
+The request and response must agree on Message ID, token and socket.
+The response code describes the observed reply, not a verified change
+to server state.
 
 Protocol package aliases also remain accepted:
 
