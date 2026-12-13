@@ -13,6 +13,7 @@ use serde_json::json;
 const BUNDLE_ID: &str = "org.gewyvern.leserpent";
 const EXECUTABLE: &str = "Leserpent.Avalonia";
 const DAEMON_EXECUTABLE: &str = "leserpentd";
+const LESE_EXECUTABLE: &str = "leserpent-lese";
 const PRODUCT_VERSION: &str = env!("CARGO_PKG_VERSION");
 const ACCOUNT_PROOF_ID: &str = "leserpent-silvortex-native-desktop-account";
 const ACCOUNT_PROOF_SCHEMA_VERSION: u32 = 2;
@@ -341,6 +342,12 @@ fn preflight(options: &Options) -> Result<String, String> {
     let release_ready = blockers.is_empty();
     let executable = options.app.join("Contents/MacOS").join(EXECUTABLE);
     let daemon = options.app.join("Contents/MacOS").join(DAEMON_EXECUTABLE);
+    let lese = options.app.join("Contents/MacOS").join(LESE_EXECUTABLE);
+    let lese_digest = lese
+        .try_exists()
+        .map_err(|error| error.to_string())?
+        .then(|| file_sha256(&lese))
+        .transpose()?;
     let blocker_summary = blockers.join(",");
     let report = json!({
         "schema_version": 2,
@@ -351,6 +358,7 @@ fn preflight(options: &Options) -> Result<String, String> {
         "version": PRODUCT_VERSION,
         "app_executable_sha256": file_sha256(&executable)?,
         "daemon_executable_sha256": file_sha256(&daemon)?,
+        "lese_executable_sha256": lese_digest,
         "entitlements_sha256": file_sha256(&options.entitlements)?,
         "apple_tools": apple_tools.into_iter().collect::<std::collections::BTreeMap<_, _>>(),
         "developer_id_application_identities": identities,
@@ -890,12 +898,16 @@ fn validate_macos_payload(app: &Path) -> Result<(), String> {
         if !file_type.is_file()
             || (entry.file_name() != EXECUTABLE
                 && entry.file_name() != DAEMON_EXECUTABLE
+                && entry.file_name() != LESE_EXECUTABLE
                 && !is_library)
         {
             return Err(format!(
                 "app bundle contains an unsupported MacOS payload: {}",
                 entry.path().display()
             ));
+        }
+        if entry.file_name() == LESE_EXECUTABLE {
+            validate_executable_permission(&entry.path(), "Lese evaluator")?;
         }
         if !file_is_mach_o_arm64(&entry.path())
             .map_err(|error| format!("failed to inspect {}: {error}", entry.path().display()))?
@@ -945,7 +957,8 @@ fn nested_native_payloads(app: &Path) -> Result<Vec<PathBuf>, String> {
         }
         let path = entry.path();
         let is_daemon = entry.file_name() == DAEMON_EXECUTABLE;
-        if !is_daemon && path.extension().is_none_or(|value| value != "dylib") {
+        let is_lese = entry.file_name() == LESE_EXECUTABLE;
+        if !is_daemon && !is_lese && path.extension().is_none_or(|value| value != "dylib") {
             return Err(format!(
                 "native signing snapshot contains an unsupported payload: {}",
                 path.display()
@@ -953,11 +966,13 @@ fn nested_native_payloads(app: &Path) -> Result<Vec<PathBuf>, String> {
         }
         let label = if is_daemon {
             "local orchestra daemon"
+        } else if is_lese {
+            "Lese evaluator"
         } else {
             "native library"
         };
         validate_regular_file(&path, label)?;
-        if is_daemon {
+        if is_daemon || is_lese {
             validate_executable_permission(&path, label)?;
         }
         if !file_is_mach_o_arm64(&path)
@@ -1481,6 +1496,12 @@ mod tests {
         .unwrap();
         fs::write(macos.join("native.dylib"), payload).unwrap();
         assert_eq!(nested_native_payloads(&app).unwrap().len(), 2);
+        let lese = macos.join(LESE_EXECUTABLE);
+        fs::write(&lese, payload).unwrap();
+        fs::set_permissions(&lese, fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(nested_native_payloads(&app).is_err());
+        fs::set_permissions(&lese, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(nested_native_payloads(&app).unwrap().contains(&lese));
 
         fs::write(macos.join("late-addition.txt"), b"unexpected").unwrap();
         assert!(nested_native_payloads(&app).is_err());

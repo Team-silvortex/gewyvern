@@ -116,6 +116,19 @@ and syntax fields. It is not a compiler IR stage or a runtime result.
 | `payload.findings[].details` | `evolving` | Optional structured data specific to the finding. |
 | `payload.findings[].message`, `payload.findings[].suggestion` | `evolving` | Explanatory text, not a routing key or executable patch. |
 | `payload.effective_key` | `blessed` | Sorted transaction field names or null when no key was resolved. Does not imply validity. |
+| `payload.repair.status`, `payload.repair.remaining` | `evolving` | Only with `--json --patch`. Candidate result and zero-based indices in the original findings. |
+| `payload.repair.patch` | `evolving` | [Guarded JSON Patch](gewyc-json.md#review-a-repair). Nonempty proposals contain the original draft. |
+
+## Generate Surface
+
+[Source generation](gewyc-json.md#generate-surface) uses the catalog build
+fields. Only successful `--json` requests return a report.
+
+| Field | Status | Notes |
+| --- | --- | --- |
+| `payload.template_id`, `payload.source` | `blessed` | Resolved ID and complete source string. Do not parse layout as a stable API. |
+| `payload.roundtrip.binding_equal` | `blessed` | True after recompilation and full binding comparison, not a runtime verdict. |
+| `payload.roundtrip.binding_fingerprint` | `blessed` | Same algorithm, encoding version and digest as the public Binding IR projection in `envelope`. |
 
 ## Frontend Surface
 

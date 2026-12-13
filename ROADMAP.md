@@ -47,6 +47,24 @@ It should not be interpreted as:
 
 ## Current Priorities
 
+### Phase Handoff: Gewyvern And GewyLang To Leserpent
+
+Keep Gewyvern and GewyLang in maintenance for the next work cycle. Fix
+incorrect results, evidence loss and regressions first. Defer new protocol
+families, syntax and the language-host crate extraction unless a concrete
+Leserpent use case needs them. The [protocol map](docs/protocol-capability-map.md)
+still sets the limits of live support.
+
+The [reviewed draft workflow](docs/gewylang-llm-guide.md#generate-a-program)
+is the authoring checkpoint. The acceptance case is a CoAP draft with
+insufficient sampling: reject it, review a proposed repair, regenerate from
+the corrected copy, then verify the saved binding and the 30/29 ms timing
+boundary in the offline demo. This is not a new release or a Linux capture test.
+
+Leserpent starts with [two saved inputs](docs/leserpent-2-roadmap.md#read-only-evidence-comparison).
+Next, bind each observation to its actual authority, runtime and snapshot
+generation. Live independent-host qualification remains a separate gate below.
+
 ### Development Compatibility Boundary
 
 Unreleased builds may retire obsolete operator input when the replacement,
@@ -71,7 +89,7 @@ a target number of protocol packages or an assumption of full packet capture.
 | Compare two independent sources | Keep private state/output per collector. From one Leserpent session, inspect both run identities, scopes, time windows and loss counters; taking one source offline must show a gap, not a healthy merged result. Qualify this on independent hosts. |
 | Reproduce a conclusion | Start with a DNS incident. Use the same saved evidence from the GUI and a read-only machine client, check it against the workload logs, and recover the same diagnosis or explicit uncertainty without a live model or privileged remote action. |
 
-These are acceptance targets, not claims about the 2.7 release. Keep shared
+These are acceptance targets, not claims about the current release. Keep shared
 reads distinct from shared write authority. The [status tensor](docs/project-status-system.md)
 remains authoritative for verified progress.
 

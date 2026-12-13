@@ -1,13 +1,17 @@
 # Leselang Language Contract
 
+For standalone LeseLang 0.4.7 rules use the [read-only evaluator](../apps/leserpent-lese/README.md).
+Hub cards and saved comparisons have separate operation catalogs. Neither
+grants access to the durable Leserpent profile below.
+
 This reference is the authoritative, model-oriented contract for the currently
 implemented Leselang slice. The independent language destination is defined by
 the [embedding architecture](leselang-embedding.md); the
-[Leserpent 2.0 architecture](leserpent-2-architecture.md) describes its first
-product host. Unimplemented roadmap syntax is not part of this contract.
+[Leserpent 2.0 architecture](leserpent-2-architecture.md) describes the
+product integration. Unimplemented roadmap syntax is not part of this contract.
 
 Leselang is an independent embeddable control language in its target design.
-Leserpent is the first reference host. Its current profile provides
+Leserpent is a reference host. Its current profile provides
 protocolized GUI and control automation: source lowers to typed effects,
 renderer-neutral UI presentation operations, canonical exports, and durable
 continuation re-entry. GUI is one host profile, not the language's ceiling;

@@ -15,29 +15,12 @@
     <ApplicationIcon>../../../../assets/branding/leserpent-icon.ico</ApplicationIcon>
     <ApplicationTitle>Leserpent</ApplicationTitle>
     <Product>Leserpent</Product>
-    <NativeAotToolchainVersion Condition="'$(NativeAotToolchainVersion)' == ''">10.0.5</NativeAotToolchainVersion>
-    <RuntimeFrameworkVersion Condition="'$(PublishAot)' == 'true'">$(NativeAotToolchainVersion)</RuntimeFrameworkVersion>
-    <TargetLatestRuntimePatch Condition="'$(PublishAot)' == 'true'">false</TargetLatestRuntimePatch>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(PublishAot)' == 'true'">
-    <KnownFrameworkReference Update="Microsoft.NETCore.App"
-                             Condition="'$(TargetFramework)' == 'net10.0'"
-                             LatestRuntimeFrameworkVersion="$(NativeAotToolchainVersion)"
-                             TargetingPackVersion="$(NativeAotToolchainVersion)" />
-    <KnownRuntimePack Update="Microsoft.NETCore.App"
-                      Condition="'$(TargetFramework)' == 'net10.0'"
-                      LatestRuntimeFrameworkVersion="$(NativeAotToolchainVersion)" />
-    <KnownAppHostPack Update="Microsoft.NETCore.App"
-                      Condition="'$(TargetFramework)' == 'net10.0'"
-                      AppHostPackVersion="$(NativeAotToolchainVersion)" />
-    <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler"
-                         ILCompilerPackVersion="$(NativeAotToolchainVersion)" />
-    <KnownILLinkPack Update="Microsoft.NET.ILLink.Tasks"
-                     ILLinkPackVersion="$(NativeAotToolchainVersion)" />
-  </ItemGroup>
+  <Import Project="../NativeAotToolchain.props" />
 
   <ItemGroup>
+    <EmbeddedResource Include="../../../../docs/examples/hub-live.lese" LogicalName="Leserpent.HubLive.lese" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.0" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.0" />
     <ProjectReference Include="../Leserpent.RemoteClient/Leserpent.RemoteClient.csproj" />

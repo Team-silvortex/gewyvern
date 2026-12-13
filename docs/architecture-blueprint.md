@@ -85,7 +85,7 @@ frontend may request an operation, but it cannot define or bypass its policy.
 Owned by Leselang and the shared Leserpent command/query domain.
 
 Leselang targets an independent embeddable Rust control language; Leserpent is
-its first reference host, and GUI is one host profile. This blueprint describes
+a reference host, and GUI is one host profile. This blueprint describes
 that product integration, not the limit of the language. Its source model is
 synchronous. External work suspends as a typed,
 journaled effect and resumes through an explicit continuation instead of
@@ -131,7 +131,7 @@ online-memory data is preserved, not a model-training requirement.
 
 ### Shared Native Foundation
 
-Three narrow crates sit below product semantics rather than forming another
+Four narrow crates sit below product semantics rather than forming another
 authority plane:
 
 - `silvortex-bounded-io` owns security-sensitive bounded file and transport
@@ -142,6 +142,8 @@ authority plane:
   credential identities plus their stable scalar wire representation.
 - `gewyvern-install-contract` owns the strict installation and retirement wire
   exchanged between a Gewyvern binary and Leserpent deployment adapters.
+- `gewyvern-capture-contract` owns the portable capture counters and reconciliation
+  checks. It neither opens a file nor attaches a collector.
 
 These crates may be reused by several planes, but they cannot decide policy or
 own durable truth. Their purpose is to remove duplicated mechanism without
@@ -336,6 +338,7 @@ leserpent-domain -> runtime -> adapters -> leserpentd
 silvortex-bounded-io -> Gewyvern / protocol / adapters / CLI / daemon
 silvortex-identity -> Gewyvern install contract / leserpent-domain
 gewyvern-install-contract -> Gewyvern installer / protocol / adapters
+gewyvern-capture-contract -> Gewyvern capture / export / Leserpent saved evidence
 gewylang-contract -> gewylang-syntax -> gewylang-compiler -> external tooling
         |                                                  |
         v                                                  v

@@ -17,6 +17,7 @@ pub mod bootstrap_retirement_control;
 pub mod compatibility_v1;
 pub mod provisioning;
 pub mod retirement;
+pub mod saved_evidence;
 
 pub use gewyvern_install_contract::installer as gewyvern_installer;
 pub use gewyvern_install_contract::retirement as gewyvern_retirement;

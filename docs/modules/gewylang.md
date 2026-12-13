@@ -27,6 +27,7 @@ individual rules, not as required prompt context.
 
 - [Query this build's capabilities without a source file](../gewyc-json.md#catalog-surface)
 - [Check a proposed combination and repair missing dependencies](../gewyc-json.md#preflight-surface)
+- [Generate a self-contained program from a reviewed draft](../gewyc-json.md#generate-surface)
 - [Language and IR contract](../gewylang-contract.md)
 - [`gewylang-syntax` frontend](../../crates/gewylang-syntax)
 - [`gewylang-compiler` semantic-host and materializer boundaries](../../crates/gewylang-compiler)

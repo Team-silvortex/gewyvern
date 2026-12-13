@@ -318,7 +318,10 @@ pub fn parse_args_with_remote(
                 );
             }
             "-h" | "--help" => {
-                return Err(CliError::Usage(format!("{USAGE}\n\n{REMOTE_TRUST_USAGE}")));
+                return Err(CliError::Usage(format!(
+                    "{USAGE}\n\nOffline (no daemon):\n  {}\n\n{REMOTE_TRUST_USAGE}",
+                    leserpent_protocol::saved_evidence::USAGE
+                )));
             }
             _ => break,
         }

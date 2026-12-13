@@ -153,6 +153,7 @@ fn every_current_primary_capability_is_mit_open_source_and_free() {
 
     let expected_components = BTreeSet::from([
         "gewyvern-runtime",
+        "gewyvern-capture-contract",
         "gewyvern-install-contract",
         "gewyc-cli",
         "gewylang-compiler",
@@ -175,6 +176,7 @@ fn every_current_primary_capability_is_mit_open_source_and_free() {
         "leserpent-adapters",
         "leserpent-bootstrap-trust",
         "leserpent-avalonia-client",
+        "leserpent-lese",
         "leserpent-cli",
         "leserpent-domain",
         "leserpent-mobile-clients",

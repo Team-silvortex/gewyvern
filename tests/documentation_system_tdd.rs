@@ -729,7 +729,7 @@ fn leselang_reference_separates_current_contract_from_roadmap_design() {
         "runtime.read",
         "protocolized GUI and control automation",
         "independent embeddable control language",
-        "Leserpent is the first reference host",
+        "Leserpent is a reference host",
         "Zero product dependencies do not yet mean host-neutral",
         "hostable Rust crate",
         "narrow FFI boundary",
@@ -2437,7 +2437,7 @@ fn leserpent_next_major_has_one_architecture_and_one_delivery_roadmap() {
     for invariant in [
         "Non-Negotiable Invariants",
         "GUI, CLI, and Leselang",
-        "Leserpent is the first reference host of Leselang",
+        "Leserpent is a reference host of Leselang",
         "Full VM independence is not yet implemented",
         "renderer-neutral UI semantics belong to an optional host profile",
         "Rust crate",

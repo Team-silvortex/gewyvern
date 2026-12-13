@@ -722,6 +722,11 @@ cargo run --bin gewyvern_leserpent_bundle -- \
   --output artifacts/leserpent-avalonia/Leserpent.app
 ```
 
+The standard desktop workflow stages the separately locked
+[`leserpent-lese`](../apps/leserpent-lese/README.md) executable into the
+publish directory. Include that arm64 executable for offline checks in
+manual bundles too. Older bundles can still compare without a rule.
+
 This native entrypoint validates a flat, symlink-free publish directory,
 excludes external debug symbols, requires an arm64 Mach-O `leserpentd`, copies
 the Avalonia executable, Rust daemon, and dylibs, and writes stable bundle

@@ -57,26 +57,30 @@ fn catalog_is_source_free_selective_and_rejects_invalid_queries_before_writing()
     std::fs::remove_dir_all(dir).unwrap();
 }
 
-#[test]
-fn preflight_reads_the_same_draft_from_file_and_stdin_without_replacing_on_input_error() {
+fn from_stdin(command: &str, input: &str, extra: &[&str]) -> std::process::Output {
     use std::io::Write;
     use std::process::Stdio;
+    let mut child = Command::new(env!("CARGO_BIN_EXE_gewyc"))
+        .args([command, "-"])
+        .args(extra)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    child.wait_with_output().unwrap()
+}
+
+#[test]
+fn preflight_reads_the_same_draft_from_file_and_stdin_without_replacing_on_input_error() {
     let run = |input: &str, extra: &[&str]| {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_gewyc"))
-            .args(["preflight", "-", "--json"])
-            .args(extra)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(input.as_bytes())
-            .unwrap();
-        child.wait_with_output().unwrap()
+        from_stdin("preflight", input, &[&["--json"][..], extra].concat())
     };
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../docs/examples/coap-get.preflight.json");
@@ -94,6 +98,7 @@ fn preflight_reads_the_same_draft_from_file_and_stdin_without_replacing_on_input
     let valid = String::from_utf8(file.stdout).unwrap();
     assert!(valid.contains("\"surface_id\":\"gewyc.preflight\""));
     assert!(valid.contains("\"valid\":true"));
+    assert!(!valid.contains("\"repair\""));
     let dir = std::env::temp_dir().join(format!("gewyc-draft-{}", std::process::id()));
     std::fs::create_dir(&dir).unwrap();
     let target = dir.join("result.json");
@@ -102,6 +107,7 @@ fn preflight_reads_the_same_draft_from_file_and_stdin_without_replacing_on_input
     assert!(invalid.status.success() && invalid.stdout.is_empty());
     let saved = std::fs::read_to_string(&target).unwrap();
     assert!(saved.contains("\"valid\":false") && saved.contains("\"code\":\"transaction_key\""));
+    assert!(!saved.contains("\"repair\""));
     for input in ["{", &" ".repeat(65537)] {
         let bad = run(input, &out);
         assert_eq!(bad.status.code(), Some(2));
@@ -112,6 +118,9 @@ fn preflight_reads_the_same_draft_from_file_and_stdin_without_replacing_on_input
         &["preflight"][..],
         &["preflight", "one", "two"],
         &["preflight", "--emit", "ir"],
+        &["preflight", "-", "--patch"],
+        &["preflight", "-", "--json", "--patch", "--patch"],
+        &["catalog", "--json", "--patch"],
     ] {
         let bad = Command::new(env!("CARGO_BIN_EXE_gewyc"))
             .args(args)
@@ -120,6 +129,100 @@ fn preflight_reads_the_same_draft_from_file_and_stdin_without_replacing_on_input
         assert_eq!(bad.status.code(), Some(2));
         assert!(bad.stdout.is_empty() && !bad.stderr.is_empty());
     }
+    let partial = source.replace("0..128", "0..64");
+    let patch = run(&partial, &["--patch"]);
+    assert!(patch.status.success() && patch.stderr.is_empty());
+    let json = String::from_utf8(patch.stdout).unwrap();
+    assert!(json.contains("\"op\":\"test\"") && json.contains("\"status\":\"complete\""));
+    assert!(json.contains("\"valid\":false"));
+    let draft = dir.join("draft.json");
+    std::fs::write(&draft, &partial).unwrap();
+    let from_file = Command::new(env!("CARGO_BIN_EXE_gewyc"))
+        .args(["preflight", "--patch", "--json"])
+        .arg(&draft)
+        .args(out)
+        .output()
+        .unwrap();
+    assert!(from_file.status.success() && from_file.stdout.is_empty());
+    assert_eq!(
+        std::fs::read_to_string(&target).unwrap().trim(),
+        json.trim()
+    );
+    let overwrite = Command::new(env!("CARGO_BIN_EXE_gewyc"))
+        .arg("preflight")
+        .arg(&draft)
+        .args(["--patch", "--json", "--out"])
+        .arg(dir.join("./draft.json"))
+        .output()
+        .unwrap();
+    assert_eq!(overwrite.status.code(), Some(2));
+    assert_eq!(std::fs::read_to_string(&draft).unwrap(), partial);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn generate_roundtrips_through_the_file_compiler_and_preserves_previous_output_on_error() {
+    let input = include_str!("../../../docs/examples/coap-get.preflight.json");
+    let dir = std::env::temp_dir().join(format!("gewyc-generate-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let draft = dir.join("draft.json");
+    let source = dir.join("demo.gewy");
+    std::fs::write(&draft, input).unwrap();
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_gewyc"))
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let path = source.to_str().unwrap();
+    let draft_path = draft.to_str().unwrap();
+    let saved = run(&["generate", draft_path, "--template", "demo", "--out", path]);
+    assert!(saved.status.success() && saved.stdout.is_empty() && saved.stderr.is_empty());
+    let bytes = std::fs::read(&source).unwrap();
+    assert!(bytes.starts_with(b"fn demo_rules() =\n") && bytes.ends_with(b"\n"));
+    let stdin = from_stdin("generate", input, &["--template", "demo"]);
+    assert!(stdin.status.success());
+    assert_eq!(stdin.stdout, bytes);
+    let json = from_stdin("generate", input, &["--json", "--template", "demo"]);
+    assert!(json.status.success());
+    let report = String::from_utf8(json.stdout).unwrap();
+    assert!(report.contains("\"surface_id\":\"gewyc.generate\""));
+    assert!(report.contains("\"binding_equal\":true"));
+    for (command, marker) in [
+        ("findings", "\"findings\":[]"),
+        ("envelope", "\"has_binding\":true"),
+    ] {
+        let file = run(&[command, path, "--json"]);
+        assert!(file.status.success());
+        let report = String::from_utf8(file.stdout).unwrap();
+        assert!(
+            report.contains(marker) && report.contains("\"finding_count\":0"),
+            "{report}"
+        );
+    }
+    for invalid in [
+        "{",
+        &input.replace("0..128", "0..64"),
+        r#"{"fragments":["sock_lineage_fragment"],"observations":[{"pred":"process_bound","narr":"$name"}]}"#,
+    ] {
+        let bad = from_stdin("generate", invalid, &["--out", path, "--json"]);
+        assert_eq!(bad.status.code(), Some(2));
+        assert!(bad.stdout.is_empty() && !bad.stderr.is_empty());
+    }
+    for args in [
+        &["generate", draft_path, "--out", draft_path][..],
+        &["generate", draft_path, "--template", "Bad", "--out", path],
+        &["generate", draft_path, "--template", "a", "--template", "b"],
+        &["generate", draft_path, "--template"],
+        &["generate", draft_path, "--json", "--patch"],
+        &["preflight", draft_path, "--template", "demo"],
+    ] {
+        let bad = run(args);
+        assert_eq!(bad.status.code(), Some(2), "{args:?}");
+        assert!(bad.stdout.is_empty() && !bad.stderr.is_empty());
+    }
+    assert_eq!(std::fs::read(&source).unwrap(), bytes);
+    assert_eq!(std::fs::read_to_string(&draft).unwrap(), input);
     std::fs::remove_dir_all(dir).unwrap();
 }
 
@@ -135,6 +238,7 @@ fn help_flags_write_usage_to_stdout_and_succeed() {
         let stdout = String::from_utf8(output.stdout).expect("help should be UTF-8");
         assert!(stdout.starts_with("usage: gewyc "));
         assert!(stdout.contains("gewyc init [dir]"));
+        assert!(stdout.contains("gewyc generate <draft.json|-> [--template ID]"));
     }
 }
 

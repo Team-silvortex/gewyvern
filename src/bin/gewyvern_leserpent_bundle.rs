@@ -8,6 +8,7 @@ use gewyvern::native_binary::file_is_mach_o_arm64;
 
 const EXECUTABLE: &str = "Leserpent.Avalonia";
 const DAEMON_EXECUTABLE: &str = "leserpentd";
+const LESE_EXECUTABLE: &str = "leserpent-lese";
 const MAX_PUBLISH_FILES: usize = 32;
 const MAX_ICON_BYTES: u64 = 16 * 1024 * 1024;
 #[cfg(test)]
@@ -211,6 +212,7 @@ fn publish_files(directory: &Path) -> Result<Vec<PathBuf>, String> {
         let is_daemon = name == DAEMON_EXECUTABLE;
         if name != EXECUTABLE
             && !is_daemon
+            && name != LESE_EXECUTABLE
             && entry
                 .path()
                 .extension()
@@ -366,7 +368,13 @@ fn verify_bundle(
     {
         use std::os::unix::fs::PermissionsExt;
 
-        for (path, label) in [(&executable, "executable"), (&daemon, "daemon")] {
+        let lese = bundle.join("Contents/MacOS").join(LESE_EXECUTABLE);
+        let mut programs = vec![(&executable, "executable"), (&daemon, "daemon")];
+        if lese.try_exists().map_err(|error| error.to_string())? {
+            require_file(&lese, "bundled Lese evaluator", None)?;
+            programs.push((&lese, "Lese evaluator"));
+        }
+        for (path, label) in programs {
             if fs::metadata(path)
                 .map_err(|error| error.to_string())?
                 .permissions()
@@ -686,10 +694,16 @@ mod tests {
         let executable = publish.join(EXECUTABLE);
         fs::write(&executable, mach_o_arm64_fixture()).unwrap();
         fs::write(publish.join(DAEMON_EXECUTABLE), mach_o_arm64_fixture()).unwrap();
+        fs::write(publish.join(LESE_EXECUTABLE), mach_o_arm64_fixture()).unwrap();
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
 
+            fs::set_permissions(
+                publish.join(LESE_EXECUTABLE),
+                fs::Permissions::from_mode(0o755),
+            )
+            .unwrap();
             fs::set_permissions(&executable, fs::Permissions::from_mode(0o755)).unwrap();
             fs::set_permissions(
                 publish.join(DAEMON_EXECUTABLE),
@@ -722,6 +736,7 @@ mod tests {
                 .is_file()
         );
         assert!(output.join("Contents/MacOS/leserpentd").is_file());
+        assert!(output.join("Contents/MacOS/leserpent-lese").is_file());
         assert!(output.join("Contents/Resources/leserpent.icns").is_file());
         assert!(
             create_bundle(&options)

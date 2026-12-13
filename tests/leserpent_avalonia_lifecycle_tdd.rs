@@ -918,6 +918,8 @@ fn hub_getting_started_path_is_visible_safe_and_actionable() {
         "gettingStartedActions.Children.Add(startLocalButton)",
         "advancedLifecycleActions.IsExpanded = false",
         "ProbeGettingStartedEntry()",
+        "hub-compare-saved",
+        "ProbeSavedEvidenceEntry()",
         "ProbeLocalizedGettingStartedPresentation()",
         "SetActionGuidance(",
         "HubText(\"onboarding.body\")",
@@ -928,7 +930,7 @@ fn hub_getting_started_path_is_visible_safe_and_actionable() {
     for key in ["onboarding.title", "onboarding.body", "onboarding.advanced"] {
         assert!(catalog.contains(key), "Hub catalog is missing {key}");
     }
-    assert!(catalog.contains("public const int KeyCount = 72"));
+    assert!(catalog.contains("public const int KeyCount = 111"));
     for marker in [
         "getting_started=true",
         "recommended_local_action=true",
@@ -1348,7 +1350,7 @@ fn desktop_language_selection_is_persistent_bounded_and_ui_ir_aware() {
     assert!(program.contains("orchestra_semantic_keys=72"));
     assert!(program.contains("localized_orchestra=true"));
     assert!(program.contains("builtin_hub_catalogs=7"));
-    assert!(program.contains("hub_semantic_keys=72"));
+    assert!(program.contains("hub_semantic_keys={DesktopHubCatalogs.KeyCount}"));
     assert!(program.contains("localized_hub=true"));
     assert!(program.contains("typed_hub_cards=true"));
     assert!(localization.contains("DesktopHubCatalogs.VerifyContract();"));
@@ -1473,8 +1475,8 @@ fn hub_topology_refresh_is_discoverable_observed_and_single_flight() {
 
     assert!(hub.contains("hub-refresh-all"));
     assert!(hub.contains("HubText(\"tooltip.refresh_all\")"));
-    assert!(hub_catalog.contains("public const int KeyCount = 72"));
-    assert_eq!(hub_catalog.matches("new(\"").count(), 72);
+    assert!(hub_catalog.contains("public const int KeyCount = 111"));
+    assert_eq!(hub_catalog.matches("new(\"").count(), 111);
     for marker in [
         "tooltip.refresh_all",
         "status.refresh_attention",
@@ -1520,7 +1522,7 @@ fn hub_topology_refresh_is_discoverable_observed_and_single_flight() {
     assert!(app.contains("refresh_busy_state=true"));
     assert!(app.contains("refresh_completion_status=true"));
     assert!(app.contains("localized_hub_catalogs=7"));
-    assert!(app.contains("hub_semantic_keys=72"));
+    assert!(app.contains("hub_semantic_keys={DesktopHubCatalogs.KeyCount}"));
     assert!(app.contains("localized_hub_layouts=8"));
     assert!(app.contains("typed_hub_cards=true"));
     assert!(coordinator.contains("ReferenceEquals(alphaRefresh, alphaJoin)"));

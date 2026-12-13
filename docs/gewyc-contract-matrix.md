@@ -29,7 +29,8 @@ When adding or reviewing a machine consumer:
 | Surface | First grouped fields | Primary fixture | Typical consumer |
 | --- | --- | --- | --- |
 | `catalog` | `payload.index`, `payload.sections` | [source-free queries](gewyc-json.md#catalog-surface) | AI authoring, editor discovery |
-| `preflight` | `payload.valid`, `payload.findings`, `payload.effective_key` | [JSON draft](gewyc-json.md#preflight-surface) | check a proposed combination before authoring |
+| `preflight` | `payload.valid`, `payload.findings`, `payload.effective_key`, optional `payload.repair` | [JSON draft](gewyc-json.md#preflight-surface) | check a combination and [review proposed edits](gewyc-json.md#review-a-repair) |
+| `generate` | `payload.template_id`, `payload.source`, `payload.roundtrip` | [verified source](gewyc-json.md#generate-surface) | compile a draft back to the same binding before emitting source |
 | `frontend` | `payload.report.authoring`, `payload.report.counts` | [docs/fixtures/gewyc_frontend_udp_process_debug.json](docs/fixtures/gewyc_frontend_udp_process_debug.json) | graph panel, authoring review |
 | `binding` | `payload.fingerprint`, `payload.status`, `payload.counts` | binding inside [docs/fixtures/gewyc_explain_validation_udp_process_debug.json](docs/fixtures/gewyc_explain_validation_udp_process_debug.json) | lowerer checks, compiler posture, exact identity |
 | `diagnostics` | `payload.status`, `payload.counts` | diagnostics inside [docs/fixtures/gewyc_stages_udp_process_debug.json](docs/fixtures/gewyc_stages_udp_process_debug.json) | rule support drilldown |

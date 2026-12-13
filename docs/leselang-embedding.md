@@ -547,8 +547,8 @@ extraction. Evidence:
 ## Identity
 
 Leselang is intended to become fully independent of Gewyvern and Leserpent,
-including its runtime, host protocol, tests, and distribution. Leserpent is the
-first reference host, not the definition or owner of the language's semantics.
+including its runtime, host protocol, tests, and distribution. Leserpent is a
+reference host, not the definition or owner of the language's semantics.
 The Lua-like goal is embedding: an application supplies capabilities and runs
 programs through a small language interface. It does not imply Lua syntax,
 Lua compatibility, or the same VM implementation.

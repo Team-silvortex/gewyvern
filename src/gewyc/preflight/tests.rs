@@ -1,11 +1,19 @@
 use super::*;
 use crate::gewyc::render_catalog;
 
+mod generate;
+mod repair;
+
 const EXAMPLE: &str = include_str!("../../../docs/examples/coap-get.preflight.json");
 const OFFSETS: &str = "udp_packet_meta_fragment.sample_payload_offsets";
 
 fn coap() -> Value {
     serde_json::from_str(EXAMPLE).unwrap()
+}
+
+fn generated(draft: &Value) -> String {
+    render_generated_source(&draft.to_string(), None, RenderFormat::Text)
+        .unwrap_or_else(|err| panic!("generation failed: {err}; draft: {draft}"))
 }
 
 fn check(draft: &Value) -> Value {
@@ -89,6 +97,7 @@ fn catalog_transactions_preflight_with_their_own_keys_and_sampling() {
         }
         let result = check(&draft);
         assert_eq!(result["valid"], true, "{name}: {result}");
+        assert!(generated(&draft).contains(&format!("|> operation :{name}\n")));
         draft["observations"][0]["dedupe"] = json!(true);
         assert_eq!(
             issue(&check(&draft), "transaction_dedupe")["path"],
@@ -150,6 +159,7 @@ fn ordered_and_branched_paths_share_the_real_completion_checks() {
     let mut draft = coap();
     draft["steps"] = json!([{"step":"sequence","args":["socket","send","receive"]}]);
     assert_eq!(check(&draft)["valid"], true);
+    assert!(generated(&draft).contains("|> sequence :socket, :send, :receive"));
     draft["observations"][1]["phase"] = json!("other");
     let problem = check(&draft);
     assert_eq!(
@@ -164,6 +174,10 @@ fn ordered_and_branched_paths_share_the_real_completion_checks() {
     ]);
     let branch = check(&draft);
     assert_eq!(branch["valid"], true, "{branch}");
+    assert!(
+        generated(&draft)
+            .contains("|> when :ok, :send, :receive\n  |> repeat :send, max: 2, min: 1")
+    );
     draft["observations"][0]["dedupe"] = json!(true);
     issue(&check(&draft), "completion_constraint");
     draft["steps"][2]["options"]["max"] = json!(0);
@@ -186,6 +200,7 @@ fn chain_assertions_require_timed_follow_and_bounded_budgets() {
     ]);
     let result = check(&draft);
     assert_eq!(result["valid"], true, "{result}");
+    assert!(generated(&draft).contains("|> assert :latency, total_ms: 101"));
     draft["window_ms"] = json!(100);
     issue(&check(&draft), "chain_window");
     draft["window_ms"] = json!(99);

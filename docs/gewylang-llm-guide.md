@@ -10,6 +10,7 @@ the current question and one relevant package entry.
 | Task | Open first | Check before proceeding |
 | --- | --- | --- |
 | Discover what this build supports | [Query the compiler](#query-the-compiler) | Use the operation's key and retry constraints, not those of a similar protocol. |
+| Generate a file from JSON | [Preflight](#preflight-a-draft), then [generate](#generate-a-program) | Pass the reviewed draft itself, not a report or a proposed patch. |
 | Write a new file | [Generation contract](#generation-contract) and [syntax](#canonical-syntax) | One template; helper functions before it. |
 | Change an observation | [Rule calls](#rule-calls) and [vocabulary](#stable-value-vocabulary) | A stage and a reason event can share a predicate without proving an exchange. |
 | Match ordered stages or pair requests | [Completion policies](#completion-policies) | Pick one policy; preserve key fields and both directions. |
@@ -67,9 +68,36 @@ and recheck. Never run `suggestion` as a command. For example, removing
 restore the missing field, not a token value. Shortening the prefix to
 `0..64` reports `missing_samples` and suggests `0..128`.
 
-See [draft fields and defaults](gewyc-json.md#preflight-surface). A valid
-draft is not source: fill out the actual `observe` fields and run the
-[validation loop](#validation-loop) on the resulting file.
+For a [reviewable JSON Patch](gewyc-json.md#review-a-repair), add `--patch`
+to `preflight --json`. A nonempty `payload.repair.patch` includes the whole
+draft in its first `test`. Keep it private. Review and apply the full list
+to a copy or discard it. Never skip a failed test. For `partial`, use
+`repair.remaining` to find unresolved entries in the original findings.
+Even for `complete`, recheck the edited draft before generating source.
+
+## Generate a Program
+
+Check the [draft fields and defaults](gewyc-json.md#preflight-surface).
+For instance, omitted events stay `none`; the compiler does not guess
+which reason events you intended. Generate from the approved draft:
+
+```sh
+./target/lean/gewyc generate docs/examples/coap-get.preflight.json --out target/coap-get.generated.gewy
+./target/lean/gewyc findings target/coap-get.generated.gewy --json
+./target/lean/gewyc envelope target/coap-get.generated.gewy --json
+./target/lean/gewyvern --dsl target/coap-get.generated.gewy --log-file /dev/null --summary-only --json
+```
+
+Stop on any failure. Follow the [validation loop](#validation-loop).
+In this synthetic demo, expect two completions and zero late replies.
+Change `steps[2].options.timeout_ms` from 30 to 29 in a copy of the draft
+and regenerate: both still complete, but one is late.
+
+For in-memory use, send the draft to `gewyc generate - --json`.
+Read [the report](gewyc-json.md#generate-surface), not stderr, for
+`payload.source`. The compiler checks full binding equality, not whether
+the program answers the user's question. Keep a positive and a negative
+example for the intended behavior.
 
 ## Language Identity
 

@@ -402,6 +402,7 @@ jobs:
       - name: Fetch complete locked dependency graph
         run: |
           cargo fetch --locked
+          cargo fetch --manifest-path apps/leserpent-lese/Cargo.toml --locked
           cargo fetch --manifest-path tests/fixtures/leselang-product-hir-boundary/Cargo.toml --locked
           cargo run --locked --profile lean -p gewyvern-dev -- check leselang --fetch-only
 
@@ -413,6 +414,14 @@ jobs:
 
       - name: Audit standalone Leselang HIR fixture dependencies
         run: cargo audit --no-fetch --file tests/fixtures/leselang-product-hir-boundary/Cargo.lock --no-yanked -D warnings
+
+      - name: Check isolated Lese Hub cards and saved evidence
+        run: |
+          cargo audit --no-fetch --file apps/leserpent-lese/Cargo.lock --no-yanked -D warnings
+          cargo fmt --manifest-path apps/leserpent-lese/Cargo.toml -- --check
+          cargo clippy --manifest-path apps/leserpent-lese/Cargo.toml --target-dir target --locked --offline --all-targets -- -D warnings
+          cargo test --manifest-path apps/leserpent-lese/Cargo.toml --target-dir target --locked --offline
+          cargo build --manifest-path apps/leserpent-lese/Cargo.toml --target-dir target --locked --offline
 
       - name: Audit upstream identities of local compatibility patches
         run: cargo audit --no-fetch --file vendor/advisory.Cargo.lock --no-yanked -D warnings
@@ -447,6 +456,9 @@ jobs:
         env:
           GEWY_SHARE_ROOT: ${{ github.workspace }}
         run: cargo test --workspace --all-features --locked
+
+      - name: Verify CLI checks with the independent Lese VM
+        run: cargo test -p leserpent-cli --locked --offline --test saved_evidence -- --ignored
 
   product-surfaces:
     name: TypeScript and .NET quality gates

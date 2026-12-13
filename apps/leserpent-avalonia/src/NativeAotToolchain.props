@@ -1,0 +1,26 @@
+<Project>
+  <!-- PublishAot also reaches project references. Keep their compiler, linker
+       and runtime packs on the same patch as the desktop executable. -->
+  <PropertyGroup>
+    <NativeAotToolchainVersion Condition="'$(NativeAotToolchainVersion)' == ''">10.0.14</NativeAotToolchainVersion>
+    <RuntimeFrameworkVersion Condition="'$(PublishAot)' == 'true'">$(NativeAotToolchainVersion)</RuntimeFrameworkVersion>
+    <TargetLatestRuntimePatch Condition="'$(PublishAot)' == 'true'">false</TargetLatestRuntimePatch>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(PublishAot)' == 'true'">
+    <KnownFrameworkReference Update="Microsoft.NETCore.App"
+                             Condition="'$(TargetFramework)' == 'net10.0'"
+                             LatestRuntimeFrameworkVersion="$(NativeAotToolchainVersion)"
+                             TargetingPackVersion="$(NativeAotToolchainVersion)" />
+    <KnownRuntimePack Update="Microsoft.NETCore.App"
+                      Condition="'$(TargetFramework)' == 'net10.0'"
+                      LatestRuntimeFrameworkVersion="$(NativeAotToolchainVersion)" />
+    <KnownAppHostPack Update="Microsoft.NETCore.App"
+                      Condition="'$(TargetFramework)' == 'net10.0'"
+                      AppHostPackVersion="$(NativeAotToolchainVersion)" />
+    <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler"
+                         ILCompilerPackVersion="$(NativeAotToolchainVersion)" />
+    <KnownILLinkPack Update="Microsoft.NET.ILLink.Tasks"
+                     ILLinkPackVersion="$(NativeAotToolchainVersion)" />
+  </ItemGroup>
+</Project>

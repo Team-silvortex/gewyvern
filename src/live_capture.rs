@@ -1,7 +1,7 @@
 //! Product capture lifecycle. No dependency on validation fixtures or Docker.
 use std::path::PathBuf;
 
-use serde::{Deserialize, Serialize};
+pub use gewyvern_capture_contract::{CaptureSnapshot, CaptureState, KernelCounters};
 
 mod fact_buffer;
 #[cfg(any(test, target_os = "linux"))]
@@ -70,86 +70,6 @@ impl std::error::Error for CaptureError {}
 impl From<std::io::Error> for CaptureError {
     fn from(error: std::io::Error) -> Self {
         Self::new("capture_io_failed", error.to_string())
-    }
-}
-
-// Decimal strings retain exact u64 counts in JavaScript/UI consumers.
-mod decimal {
-    use serde::{Deserialize, Deserializer, Serializer};
-    pub fn serialize<S: Serializer>(value: &u64, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(&value.to_string())
-    }
-    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u64, D::Error> {
-        let text = String::deserialize(deserializer)?;
-        let value = text.parse::<u64>().map_err(serde::de::Error::custom)?;
-        if value.to_string() != text {
-            return Err(serde::de::Error::custom("noncanonical counter"));
-        }
-        Ok(value)
-    }
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct KernelCounters {
-    #[serde(with = "decimal")]
-    pub matched: u64,
-    #[serde(with = "decimal")]
-    pub ring_dropped: u64,
-    #[serde(with = "decimal")]
-    pub unsupported: u64,
-    #[serde(with = "decimal")]
-    pub malformed: u64,
-    #[serde(with = "decimal")]
-    pub no_cookie: u64,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct CaptureSnapshot {
-    pub schema_version: u8,
-    pub run_id: String,
-    pub cgroup: String,
-    pub udp_port: u16,
-    pub state: CaptureState,
-    pub kernel: KernelCounters,
-    #[serde(with = "decimal")]
-    pub received: u64,
-    #[serde(with = "decimal")]
-    pub retained: u64,
-    #[serde(with = "decimal")]
-    pub userspace_dropped: u64,
-    #[serde(with = "decimal")]
-    pub decode_rejected: u64,
-    pub final_accounted: bool,
-    pub incomplete: bool,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum CaptureState {
-    Running,
-    Stopped,
-    Failed,
-}
-
-impl CaptureSnapshot {
-    pub fn reconciles(&self) -> bool {
-        self.received.checked_add(self.kernel.ring_dropped) == Some(self.kernel.matched)
-            && self
-                .retained
-                .checked_add(self.userspace_dropped)
-                .and_then(|n| n.checked_add(self.decode_rejected))
-                == Some(self.received)
-    }
-    pub fn has_loss(&self) -> bool {
-        self.kernel.ring_dropped != 0
-            || self.kernel.unsupported != 0
-            || self.kernel.malformed != 0
-            || self.kernel.no_cookie != 0
-            || self.userspace_dropped != 0
-            || self.decode_rejected != 0
     }
 }
 

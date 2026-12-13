@@ -11,6 +11,54 @@ Current implementation checkpoint: shared release `v2.8.9`. The
 [project status tensor](project-status-system.md) remains authoritative for
 per-feature maturity, evidence, dependencies, and next gates.
 
+## Read-Only Evidence Comparison
+
+This is an offline step toward [one incident across independent runtimes](../ROADMAP.md#toward-30-one-incident-across-independent-runtimes),
+not a change to the completed 2.0 gates. The current [Rust adapter](../crates/leserpent-adapters/src/gewyvern.rs)
+reads health and latest-snapshot metadata. A healthy service or an available
+export does not establish that a capture is complete.
+
+The [Hub and CLI walkthrough](../LESERPENT.md#compare-saved-captures) uses
+the same [Rust reader](../crates/leserpent-protocol/src/saved_evidence.rs).
+Provide two regular, non-symlink UTF-8 JSON files (up to 16 MiB each), or
+`-` for a missing side. A raw v1 UDP capture status has no event span. In
+an export the reader takes only `capture` and the min/max of up to 65,536
+`facts[].ts_ms` values. It does not validate unrelated export fields or
+infer actual start/end times from the configured window or file metadata.
+Scope is shown as UDP port and a digest of the cgroup path, not the path.
+
+Labels are operator-supplied aliases, not verified host identities. Each
+half of `authority/runtime` is 1–96 ASCII characters, starts with a letter or
+digit and can also contain `._-`. Use non-sensitive labels. Optional
+`--since-ms UNIX_MS` flags a source when its last event is strictly older;
+it does not filter or rebase counters. A saved running state is unconfirmed.
+
+Exit 0 means only that distinct labeled observations have reconciled,
+non-incomplete counts and overlapping recorded spans. Exit 3 retains both
+results but reports `gaps`, `same_runtime`, `indistinguishable`, `unknown_span`
+or `separate_spans`. Invalid arguments exit 2. None of these prove DNS
+delivery, synchronized clocks, current availability or host independence.
+
+An explicit [Lese rule](../apps/leserpent-lese/README.md) can narrow this
+result. A false rule exits 3 even when spans overlap. A true rule never
+changes a gap into exit 0. Failure to read, compile or execute a requested
+rule exits 2 with the original comparison and a separate `lese_check`.
+Omitting the rule preserves the original v1 JSON and requires no evaluator.
+
+| Input | Required result |
+| --- | --- |
+| Two observations, even with identical local IDs | Keep daemon, runtime and collector `run_id` separate. Show scope, observation window and loss per source. Missing fields stay unknown. |
+| A is current; B is absent, stale or unavailable | Keep A visible, label the gap on B, and withhold a combined healthy verdict. A cached B is not a live observation. |
+| B restarts or has a reconciled but incomplete run | Do not carry counters across runs. Show loss even with `final_accounted=true`; never add successive cumulative snapshots. |
+
+Use the [collector accounting rules](live-udp-capture.md#loss-and-recovery).
+The [historical Linux DNS fixture](fixtures/gewyvern_product_dns_linux_x86_64_20261113.json)
+provides six pairs of status records, not timestamps or two-host evidence.
+Next bind each live observation to a single authorized snapshot generation
+before projecting it. Gewyvern owns protocol interpretation, not the UI.
+
+## Released Baseline
+
 The post-release [Leselang extraction readiness track](leselang-embedding.md#repository-extraction-readiness)
 continues in the 2.3.0-and-later development phase. Repository bootstrap is separate
 from full runtime acceptance: the native foundation has a local MIT `leselang`

@@ -7,9 +7,13 @@ use crate::template::{FragmentParamValue, TemplateBinding};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
+pub(super) fn parameter_path(id: &str) -> String {
+    format!("/parameters/{}", id.replace('~', "~0").replace('/', "~1"))
+}
+
 pub(super) fn check(
     draft: &Draft,
-    mut binding: TemplateBinding,
+    binding: &mut TemplateBinding,
     indices: &[usize],
     report: &mut Report,
 ) {
@@ -54,7 +58,7 @@ pub(super) fn check(
         }
     }
     for (id, value) in &draft.parameters {
-        let path = format!("/parameters/{}", id.replace('~', "~0").replace('/', "~1"));
+        let path = parameter_path(id);
         let (fragment, key) = id.split_once('.').unwrap_or_default();
         let Some(spec) = registry
             .descriptor(fragment)
@@ -79,6 +83,11 @@ pub(super) fn check(
             );
         }
         let param = match value {
+            // The host reads a lone decimal offset as an integer even when quoted.
+            Value::String(s) if key == "sample_payload_offsets" => Some(s.parse().map_or_else(
+                |_| FragmentParamValue::String(s.clone()),
+                FragmentParamValue::U64,
+            )),
             Value::String(s) => Some(FragmentParamValue::String(s.clone())),
             Value::Number(n) => n.as_u64().map(FragmentParamValue::U64),
             Value::Bool(b) => Some(FragmentParamValue::Bool(*b)),
@@ -114,7 +123,7 @@ pub(super) fn check(
 
     // Require coverage for *every* proposed observation, not just one rule
     // per model. The same predicate appears on both sides of observe.
-    let Ok(diagnostics) = registry.binding_diagnostics(&binding) else {
+    let Ok(diagnostics) = registry.binding_diagnostics(binding) else {
         report.issue(
             "evidence_unavailable",
             "/fragments",
@@ -155,15 +164,20 @@ pub(super) fn check(
             .filter(|d| !has_packet_producer || selected.contains(&d.id))
             .map(|d| format!("{}.sample_payload_offsets", d.id))
             .collect::<Vec<_>>();
-        let summary = registry.payload_offset_support_summary(&binding, &diagnostics);
+        let summary = registry.payload_offset_support_summary(binding, &diagnostics);
         let offsets = summary
             .sampled_offsets
             .iter()
             .chain(&summary.unsupported_offsets)
             .copied()
             .collect::<BTreeSet<_>>();
-        let suggested = if let Some(&last) = offsets.last().filter(|&&n| n < MAX_SAMPLE_PREFIX) {
-            format!("0..{}", last + 1)
+        // Never turn a sparse byte test into a request for the intervening bytes.
+        let suggested = if offsets.len() <= usize::from(MAX_SAMPLE_PREFIX)
+            && offsets
+                .last()
+                .is_some_and(|&n| usize::from(n) + 1 == offsets.len())
+        {
+            format!("0..{}", offsets.len())
         } else {
             offsets
                 .iter()
@@ -171,6 +185,18 @@ pub(super) fn check(
                 .collect::<Vec<_>>()
                 .join(",")
         };
+        if let Some(candidate) = &mut report.candidate
+            && let [parameter] = candidates.as_slice()
+            && let Some((owner, key)) = parameter.split_once('.')
+            && selected.iter().any(|id| id == owner)
+            && (!draft.parameters.contains_key(parameter)
+                || binding
+                    .fragment_params
+                    .get(owner)
+                    .is_some_and(|p| p.contains_key(key)))
+        {
+            candidate.sample(parameter, &suggested);
+        }
         report.issue(
             "missing_samples",
             "/parameters",
@@ -188,6 +214,11 @@ fn missing_fact(report: &mut Report, path: &str, fact: FactKindTag) {
         .filter(|d| d.emits.contains(&fact))
         .map(|d| &d.id)
         .collect::<Vec<_>>();
+    if let Some(candidate) = &mut report.candidate
+        && let [producer] = producers.as_slice()
+    {
+        candidate.require_fragment(producer);
+    }
     report.issue(
         "missing_fact",
         path,

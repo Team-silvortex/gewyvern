@@ -393,6 +393,46 @@ fn agent_guide_example_matches_compiler_reports_and_offline_controls() {
 }
 
 #[test]
+fn generated_coap_draft_keeps_the_binding_and_observed_timing_boundary() {
+    use gewyvern::gewyc::{
+        RenderFormat, compile_envelope_file, render_envelope_report, render_generated_source,
+    };
+    use serde_json::Value;
+
+    let mut draft: Value =
+        serde_json::from_str(include_str!("../docs/examples/coap-get.preflight.json")).unwrap();
+    let dir = std::env::temp_dir().join(format!("gewyvern-generated-coap-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let path = dir.join("coap-get.generated.gewy");
+    for (limit, late) in [(30, 0), (29, 1)] {
+        draft["steps"][2]["options"]["timeout_ms"] = limit.into();
+        let report: Value = serde_json::from_str(
+            &render_generated_source(&draft.to_string(), None, RenderFormat::Json).unwrap(),
+        )
+        .unwrap();
+        let payload = &report["payload"];
+        fs::write(&path, payload["source"].as_str().unwrap()).unwrap();
+        let compiler = compile_envelope_file(path.to_str().unwrap()).unwrap();
+        let envelope: Value =
+            serde_json::from_str(&render_envelope_report(&compiler, RenderFormat::Json)).unwrap();
+        assert_eq!(envelope["payload"]["status"]["finding_count"], 0);
+        assert_eq!(
+            payload["roundtrip"]["binding_fingerprint"],
+            envelope["payload"]["surfaces"]["binding"]["fingerprint"]
+        );
+        let demo: Value =
+            serde_json::from_str(&run_doc_demo(&dir, &path, &["--summary-only", "--json"]))
+                .unwrap();
+        assert_eq!(demo["ingest_mode"], "demo");
+        let timing = &demo["program_timing"];
+        assert_eq!(timing["timeout_ms"], limit);
+        assert_eq!(timing["completed"], 2);
+        assert_eq!(timing["late"], late);
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn first_program_pages_follow_the_real_cassandra_entry_and_demo() {
     let root = repository_root();
     let entry = "protocols/cassandra/error/main.gewy";

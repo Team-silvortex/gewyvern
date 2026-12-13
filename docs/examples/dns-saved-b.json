@@ -1,0 +1,27 @@
+{
+  "template_id": "dns_udp_process",
+  "capture": {
+    "schema_version": 1,
+    "run_id": "1801-825000",
+    "cgroup": "/sys/fs/cgroup/demo-west",
+    "udp_port": 53,
+    "state": "stopped",
+    "kernel": {
+      "matched": "2",
+      "ring_dropped": "0",
+      "unsupported": "0",
+      "malformed": "0",
+      "no_cookie": "0"
+    },
+    "received": "2",
+    "retained": "2",
+    "userspace_dropped": "0",
+    "decode_rejected": "0",
+    "final_accounted": true,
+    "incomplete": false
+  },
+  "facts": [
+    { "ts_ms": 1797163200116 },
+    { "ts_ms": 1797163200151 }
+  ]
+}

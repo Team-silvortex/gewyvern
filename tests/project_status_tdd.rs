@@ -16426,7 +16426,7 @@ fn tensor_tracks_reuse_development_and_leserpent_two_gates() {
     assert_eq!(gewylang.maturity, Maturity::Mature);
     assert_eq!(gewylang.completion, 100);
     assert_eq!(gewylang.contract.stability, ContractStability::Stable);
-    assert_eq!(gewylang.contract.version, "1.35.0");
+    assert_eq!(gewylang.contract.version, "1.36.0");
     assert_eq!(
         gewylang.depends_on,
         [
@@ -16446,6 +16446,10 @@ fn tensor_tracks_reuse_development_and_leserpent_two_gates() {
         "analysis-ir-v1",
         "direct-gewyc-binding-command",
         "direct-gewyc-ir-command",
+        "gewyc-capability-catalog-v1",
+        "gewyc-bounded-draft-preflight-v1",
+        "gewyc-guarded-repair-proposal",
+        "gewyc-source-generation-binding-roundtrip-v1",
         "language-contract-json-schema",
         "explicit-binding-materializer-adapter",
         "end-to-end-host-materialization",
@@ -16476,6 +16480,22 @@ fn tensor_tracks_reuse_development_and_leserpent_two_gates() {
     assert!(gewylang.evidence.iter().any(|item| {
         item.path == "crates/gewyc/tests/cli_information.rs" && item.state == EvidenceState::Present
     }));
+    for path in [
+        "src/gewyc/catalog/tests.rs",
+        "src/gewyc/preflight/tests.rs",
+        "src/gewyc/preflight/tests/repair.rs",
+        "src/gewyc/preflight/tests/generate.rs",
+        "tests/gewylang_docs_tdd.rs",
+    ] {
+        assert!(
+            gewylang.evidence.iter().any(|item| {
+                item.path == path
+                    && item.kind == EvidenceKind::Test
+                    && item.state == EvidenceState::Present
+            }),
+            "missing GewyLang authoring test evidence: {path}"
+        );
+    }
     assert!(gewylang.evidence.iter().any(|item| {
         item.path == "crates/gewyc/src/tests.rs" && item.state == EvidenceState::Present
     }));

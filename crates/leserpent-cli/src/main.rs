@@ -34,8 +34,77 @@ fn main() {
 }
 
 fn run() -> Result<i32, CliError> {
+    // Saved files are local inputs, never an authenticated daemon request.
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    let json = args.first().is_some_and(|s| s == "--json");
+    if let [group, verb, inputs @ ..] = &args[usize::from(json)..]
+        && group == "evidence"
+        && verb == "compare"
+    {
+        use leserpent_protocol::saved_evidence::{Assessment, LeseCheck, compare};
+        let result = compare(inputs).map_err(|message| CliError::Usage(message.into()))?;
+        if json {
+            serde_json::to_writer(io::stdout().lock(), &result)
+                .map_err(|_| CliError::Protocol("cannot write evidence comparison".into()))?;
+            println!();
+        } else {
+            println!("Saved evidence only: {:?}", result.assessment);
+            if let Some(check) = &result.lese_check {
+                println!("Lese rule: {check:?}");
+            }
+            for source in [&result.left, &result.right] {
+                println!(
+                    "{}/{}: {:?}",
+                    source.authority, source.runtime, source.status
+                );
+                if let Some(c) = &source.capture {
+                    println!(
+                        "  run={} state={:?} udp={} scope={} final={} incomplete={}",
+                        c.run_id,
+                        c.state,
+                        c.udp_port,
+                        &c.scope_sha256[..12],
+                        c.final_accounted,
+                        c.incomplete
+                    );
+                    println!(
+                        "  retained={} ring_dropped={} userspace_dropped={} decode_rejected={} unsupported={} malformed={} no_cookie={}",
+                        c.retained,
+                        c.kernel.ring_dropped,
+                        c.userspace_dropped,
+                        c.decode_rejected,
+                        c.kernel.unsupported,
+                        c.kernel.malformed,
+                        c.kernel.no_cookie
+                    );
+                    match c.facts.as_ref().and_then(|f| f.first_ms.zip(f.last_ms)) {
+                        Some((first, last)) => println!(
+                            "  observed_ms={first}..{last}{}",
+                            if c.before_cutoff == Some(true) {
+                                " (before cutoff)"
+                            } else {
+                                ""
+                            }
+                        ),
+                        None => println!("  observed_ms=unknown"),
+                    }
+                }
+            }
+        }
+        return Ok(match result.lese_check {
+            Some(LeseCheck::Rejected { .. }) => 3,
+            None | Some(LeseCheck::Passed { .. }) => {
+                if result.assessment == Assessment::OverlappingFacts {
+                    0
+                } else {
+                    3
+                }
+            }
+            Some(_) => 2,
+        });
+    }
     let options = parse_args_with_remote(
-        std::env::args().skip(1),
+        args,
         std::env::var_os("LESERPENT_SOCKET").map(PathBuf::from),
         std::env::var("LESERPENT_REMOTE").ok(),
         std::env::var_os("LESERPENT_REMOTE_CA").map(PathBuf::from),

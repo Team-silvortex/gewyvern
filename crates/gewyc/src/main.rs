@@ -4,8 +4,9 @@ use gewyvern::gewyc::{
     RenderFormat, compile_binding_file, compile_envelope_file, compile_explain_report_file,
     compile_frontend_report_file, compile_ir_report_file, render_binding_report, render_catalog,
     render_diagnostics_report, render_envelope_report, render_explain_report_with_options,
-    render_findings_report, render_frontend_report_with_options, render_ir_report,
-    render_predicate_diff, render_preflight, render_rule_predicates, render_stages_report,
+    render_findings_report, render_frontend_report_with_options, render_generated_source,
+    render_ir_report, render_predicate_diff, render_preflight, render_preflight_with_patch,
+    render_rule_predicates, render_stages_report,
 };
 use silvortex_bounded_io::{atomic_write_bounded_private_file, read_bounded_utf8_regular_file};
 use std::env;
@@ -85,7 +86,9 @@ impl UiLocale {
                  用法: gewyc lock [dir|gewy.pkg] [--out path]\n\
                  用法: gewyc init [dir]\n\
                  用法: gewyc catalog [all|分类 [名称]] [--json] [--out path]\n\
-                 用法: gewyc preflight <草案.json|-> [--json] [--out path]\n\
+                 用法: gewyc preflight <草案.json|-> [--json [--patch]] [--out path]\n\
+                 --patch 仅建议修改；非空补丁包含原始草案。\n\
+                 用法: gewyc generate <草案.json|-> [--template 名称] [--json] [--out path]\n\
                  用法: gewyc ir <path.gewy> --predicates [--against baseline.gewy] [--json] [--out path]\n\
                  用法: gewyc <path.gewy> [--json] [--emit binding|explain|frontend|ir|diagnostics|findings|stages|envelope] [--out path]"
             }
@@ -94,7 +97,9 @@ impl UiLocale {
                  usage: gewyc lock [dir|gewy.pkg] [--out path]\n\
                  usage: gewyc init [dir]\n\
                  usage: gewyc catalog [all|section [name]] [--json] [--out path]\n\
-                 usage: gewyc preflight <draft.json|-> [--json] [--out path]\n\
+                 usage: gewyc preflight <draft.json|-> [--json [--patch]] [--out path]\n\
+                 --patch suggests edits only; nonempty patches include the original draft.\n\
+                 usage: gewyc generate <draft.json|-> [--template ID] [--json] [--out path]\n\
                  usage: gewyc ir <path.gewy> --predicates [--against baseline.gewy] [--json] [--out path]\n\
                  usage: gewyc <path.gewy> [--json] [--emit binding|explain|frontend|ir|diagnostics|findings|stages|envelope] [--out path]"
             }
@@ -167,7 +172,7 @@ fn main() {
     }
     if matches!(
         args.get(1).map(String::as_str),
-        Some("catalog" | "preflight")
+        Some("catalog" | "preflight" | "generate")
     ) {
         if let Err(err) = run_authoring(&args[1], &args[2..], locale) {
             eprintln!("{err}");
@@ -196,12 +201,22 @@ fn main() {
 
 fn run_authoring(command: &str, args: &[String], locale: UiLocale) -> Result<(), String> {
     let mut format = RenderFormat::Text;
+    let mut patch = false;
+    let mut template = None;
     let mut output = None;
     let mut query = Vec::new();
     let mut iter = args.iter().map(String::as_str);
     while let Some(arg) = iter.next() {
         match arg {
             "--json" if format == RenderFormat::Text => format = RenderFormat::Json,
+            "--patch" if command == "preflight" && !patch => patch = true,
+            "--template" if command == "generate" && template.is_none() => {
+                template = Some(
+                    iter.next()
+                        .filter(|id| !id.starts_with('-'))
+                        .ok_or_else(|| locale.usage().to_owned())?,
+                );
+            }
             "--out" if output.is_none() => {
                 let path = iter
                     .next()
@@ -209,7 +224,7 @@ fn run_authoring(command: &str, args: &[String], locale: UiLocale) -> Result<(),
                     .ok_or_else(|| locale.msg("missing_out").to_owned())?;
                 output = Some(path);
             }
-            "-" if command == "preflight" => query.push(arg),
+            "-" if command != "catalog" => query.push(arg),
             name if !name.starts_with('-') && query.len() < 2 => query.push(name),
             _ => {
                 return Err(format!(
@@ -220,7 +235,12 @@ fn run_authoring(command: &str, args: &[String], locale: UiLocale) -> Result<(),
             }
         }
     }
-    let report = if command == "preflight" {
+    let report = if command == "catalog" {
+        render_catalog(query.first().copied(), query.get(1).copied(), format)?
+    } else {
+        if patch && format != RenderFormat::Json {
+            return Err(locale.usage().into());
+        }
         let [path] = query.as_slice() else {
             return Err(locale.usage().into());
         };
@@ -230,17 +250,31 @@ fn run_authoring(command: &str, args: &[String], locale: UiLocale) -> Result<(),
                 .lock()
                 .take(MAX_PREFLIGHT_BYTES as u64 + 1)
                 .read_to_string(&mut input)
-                .map_err(|e| format!("preflight stdin: {e}"))?;
+                .map_err(|e| format!("{command} stdin: {e}"))?;
             input
         } else {
+            if let Some(out) = output
+                && let Ok(destination) = fs::canonicalize(out)
+                && fs::canonicalize(path).is_ok_and(|source| source == destination)
+            {
+                return Err(format!("{command} --out must not replace its input draft"));
+            }
             read_bounded_utf8_regular_file(Path::new(path), MAX_PREFLIGHT_BYTES as u64)
-                .map_err(|e| format!("preflight input: {e}"))?
+                .map_err(|e| format!("{command} input: {e}"))?
         };
-        render_preflight(&input, format)?
-    } else {
-        render_catalog(query.first().copied(), query.get(1).copied(), format)?
+        if command == "generate" {
+            render_generated_source(&input, template, format)?
+        } else if patch {
+            render_preflight_with_patch(&input)?
+        } else {
+            render_preflight(&input, format)?
+        }
     };
-    emit_output(&report, output, locale);
+    if command == "generate" && format == RenderFormat::Text && output.is_none() {
+        print!("{report}");
+    } else {
+        emit_output(&report, output, locale);
+    }
     Ok(())
 }
 

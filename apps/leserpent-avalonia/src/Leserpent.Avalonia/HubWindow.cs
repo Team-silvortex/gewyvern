@@ -29,6 +29,7 @@ internal sealed class HubWindow : Window
     ];
     private readonly List<Control> auditedControls = [];
     private readonly List<DaemonTopologyCard> topologyCards = [];
+    private Action? updateRule;
     private readonly RemoteTopologyRefreshCoordinator topologyRefresh = new();
     private readonly CancellationTokenSource lifetime = new();
     private Task<RemoteTopologyRefreshSummary>? refreshAllPresentationOperation;
@@ -150,7 +151,7 @@ internal sealed class HubWindow : Window
         this.localization = localization;
         ProductAccessPolicy.RequireCompleteOpenSourceCore(HubOpenSourceCoreCapabilities);
         daemonCardCount = connections.Count + (localSupported ? 1 : 0);
-        expectedAuditedControlCount = 17 + connections.Count * 3 + (localSupported ? 3 : 0);
+        expectedAuditedControlCount = 18 + daemonCardCount + connections.Count * 3 + (localSupported ? 3 : 0);
         topologyFilterBox.PlaceholderText = localization.Text(DesktopTextKey.FindDaemonOrRuntime);
         clearTopologyFilterButton.Content = localization.Text(DesktopTextKey.Clear);
         refreshAllTopologyButton.Content = localization.Text(DesktopTextKey.RefreshAll);
@@ -305,6 +306,19 @@ internal sealed class HubWindow : Window
             addButton.FontWeight = FontWeight.SemiBold;
         }
         gettingStartedActions.Children.Add(tutorialButton);
+        var compare = new Button
+        {
+            Content = HubText("evidence.open"),
+            Margin = new Thickness(0, 0, 8, 8),
+            Padding = new Thickness(14, 7),
+        };
+        AutomationProperties.SetAutomationId(compare, "hub-compare-saved");
+        AutomationProperties.SetName(compare, HubText("evidence.open"));
+        SetActionGuidance(compare, HubText("evidence.intro"));
+        auditedControls.Add(compare);
+        compare.Click += async (_, _) =>
+            await new SavedEvidenceWindow(localization).ShowDialog(this);
+        gettingStartedActions.Children.Add(compare);
         gettingStartedActions.Children.Add(addButton);
         gettingStartedActions.Children.Add(deployButton);
 
@@ -808,6 +822,7 @@ internal sealed class HubWindow : Window
         clearTopologyFilterButton.IsVisible = RemoteRuntimeSearch.Normalize(sanitized).Length > 0;
         topologyFilterTimer.Stop();
         topologyFilterTimer.Start();
+        updateRule?.Invoke();
     }
 
     private void OnTopologyFilterKeyDown(object? sender, KeyEventArgs eventArgs)
@@ -883,6 +898,7 @@ internal sealed class HubWindow : Window
                 result,
                 automationName: true,
                 topologyLoading: topologyLoading).Resolve(localization));
+        updateRule?.Invoke();
     }
 
     public void VerifyTopologyContract()
@@ -896,6 +912,7 @@ internal sealed class HubWindow : Window
                 || string.IsNullOrWhiteSpace(AutomationProperties.GetName(control))
                 || !ids.Add(AutomationProperties.GetAutomationId(control)!))
             || !ids.Contains("hub-open-tutorial")
+            || !ids.Contains("hub-compare-saved")
             || !ids.Contains("hub-open-language")
             || !ids.Contains("hub-getting-started")
             || !ids.Contains("hub-advanced-lifecycle")
@@ -1028,6 +1045,65 @@ internal sealed class HubWindow : Window
         action.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 
+    internal async Task ProbeHubRuleAsync(Func<HubRuleWindow> opened)
+    {
+        var card = topologyCards[1];
+        var peer = topologyCards[0];
+        var previousPeer = peer.State.State.Snapshot ?? throw new InvalidDataException("Missing peer");
+        var snapshot = card.State.State.Snapshot ?? throw new InvalidDataException("Missing topology");
+        topologyFilterBox.Text = "runtime-b";
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+        ApplyTopologyFilter();
+        auditedControls.OfType<Button>()
+            .Single(button => AutomationProperties.GetAutomationId(button) == $"hub-rule-{card.DaemonId}")
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var dialog = opened();
+        try
+        {
+            dialog.Width = dialog.MinWidth;
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            if (dialog.Observation is not { Phase: "live", RuntimeCount: 2, VisibleRuntimeCount: 1 })
+                throw new InvalidDataException("Filtered rows replaced the full snapshot");
+            await dialog.ProbeRun();
+            if (dialog.LastResult is not { Status: "passed", Observations: 2 })
+                throw new InvalidDataException("Live Hub rule did not observe the refresh control");
+            peer.State.Reject();
+            ApplyTopologyFilter();
+            if (dialog.LastResult?.Status != "passed")
+                throw new InvalidDataException("A different daemon invalidated this check");
+            await dialog.ProbeEditorAsync();
+            var late = dialog.ProbeRun();
+            card.State.Accept(snapshot);
+            ApplyTopologyFilter();
+            await late;
+            if (dialog.LastResult != null)
+                throw new InvalidDataException("An earlier check survived same-revision replacement");
+            card.State.Reject();
+            ApplyTopologyFilter();
+            await dialog.ProbeRun();
+            if (dialog.Observation?.Phase != "retained"
+                || dialog.LastResult is not { Status: "rejected", Observations: 1 })
+                throw new InvalidDataException("A retained view looked live to Lese");
+            await RefreshTopologyAsync(card);
+            if (dialog.LastResult != null || dialog.Observation is not { Phase: "live", RefreshEnabled: true })
+                throw new InvalidDataException("Refresh failed to invalidate the prior rule result");
+            await dialog.ProbeRun();
+            if (dialog.LastResult?.Status != "passed")
+                throw new InvalidDataException("Restored topology did not recover");
+        }
+        finally
+        {
+            dialog.Close();
+            peer.State.Accept(previousPeer);
+            ClearTopologyFilter();
+        }
+    }
+
+    public void ProbeSavedEvidenceEntry() =>
+        auditedControls.OfType<Button>()
+            .Single(control => AutomationProperties.GetAutomationId(control) == "hub-compare-saved")
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
     public void ProbeTutorialEntry() =>
         tutorialButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
@@ -1049,6 +1125,7 @@ internal sealed class HubWindow : Window
         {
             "hub-start-local-orchestra",
             "hub-open-tutorial",
+            "hub-compare-saved",
             "hub-add-daemon",
             "hub-deploy-daemon",
             "hub-provision-gewyvern",
@@ -1239,6 +1316,17 @@ internal sealed class HubWindow : Window
                 },
             },
         };
+        var ruleButton = new Button
+        {
+            Content = HubText("lese.open"),
+            Padding = new Thickness(10, 4),
+            FontSize = 12,
+        };
+        AutomationProperties.SetAutomationId(ruleButton, $"hub-rule-{daemonId}");
+        AutomationProperties.SetName(ruleButton, $"{HubText("lese.open")}: {Safe(name)}");
+        SetActionGuidance(ruleButton, HubText("lese.intro"));
+        auditedControls.Add(ruleButton);
+        Grid.SetColumn(ruleButton, 1);
         var root = new Border
         {
             Background = LeserpentTheme.Panel,
@@ -1252,13 +1340,23 @@ internal sealed class HubWindow : Window
                 Spacing = 10,
                 Children =
                 {
-                    new TextBlock
+                    new Grid
                     {
-                        Text = kind,
-                        Foreground = LeserpentTheme.Accent,
-                        FontSize = 10,
-                        FontWeight = FontWeight.Bold,
-                        LetterSpacing = 1.5,
+                        ColumnDefinitions = ColumnDefinitions.Parse("*,Auto"),
+                        Children =
+                        {
+                            new TextBlock
+                            {
+                                Text = kind,
+                                Foreground = LeserpentTheme.Accent,
+                                FontSize = 10,
+                                FontWeight = FontWeight.Bold,
+                                LetterSpacing = 1.5,
+                                VerticalAlignment = VerticalAlignment.Center,
+                                TextWrapping = TextWrapping.Wrap,
+                            },
+                            ruleButton,
+                        },
                     },
                     body,
                     new Border
@@ -1291,9 +1389,46 @@ internal sealed class HubWindow : Window
         topologyCard.ReportWorkspaceResult = (runtime, error) =>
             ReportWorkspaceOpen(name, runtime, error);
         topologyCards.Add(topologyCard);
+        ruleButton.Click += async (_, _) => await ShowRuleAsync(topologyCard);
         refreshButton.Click += (_, _) => ObserveTopologyOperation(
             RefreshTopologyAsync(topologyCard));
         return root;
+    }
+
+    private async Task ShowRuleAsync(DaemonTopologyCard card)
+    {
+        if (updateRule != null || lifetime.IsCancellationRequested || !card.Root.IsVisible) return;
+        try
+        {
+            var dialog = new HubRuleWindow(localization, Safe(card.Name));
+            RemoteTopologyState? boundState = null;
+            void Update()
+            {
+                var state = card.State.State;
+                HubRuleInput? input = !card.Root.IsVisible || topologyFilterTimer.IsEnabled
+                    ? null
+                    : new(1, state.Phase.ToString().ToLowerInvariant(), state.Snapshot?.Revision,
+                        state.Snapshot?.Runtimes.Count, card.RenderedRuntimeCount, card.RefreshButton.IsEnabled);
+                // A different card's periodic refresh must not cancel this check.
+                if (!ReferenceEquals(state, boundState) || input != dialog.Observation)
+                {
+                    boundState = state;
+                    dialog.Bind(input);
+                }
+            }
+            updateRule = Update;
+            Update();
+            await dialog.ShowDialog(this);
+        }
+        catch (Exception)
+        {
+            if (!lifetime.IsCancellationRequested)
+                SetOpaqueStatus(HubText("evidence.rule_unavailable"), LeserpentTheme.Destructive);
+        }
+        finally
+        {
+            updateRule = null;
+        }
     }
 
     private Task<RemoteTopologyRefreshSummary> RefreshAllTopologiesAsync(
@@ -1386,6 +1521,7 @@ internal sealed class HubWindow : Window
     {
         card.RefreshButton.IsEnabled = false;
         var loading = card.State.BeginRefresh();
+        updateRule?.Invoke();
         card.Summary.Text = DesktopHubPresentation.LoadingSummary(loading)
             .Resolve(localization);
         card.Summary.Foreground = LeserpentTheme.Primary;
@@ -1420,6 +1556,7 @@ internal sealed class HubWindow : Window
             if (!lifetime.IsCancellationRequested)
             {
                 card.RefreshButton.IsEnabled = true;
+                updateRule?.Invoke();
             }
         }
         return card.State.State.Phase;

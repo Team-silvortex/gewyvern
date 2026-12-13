@@ -36,8 +36,11 @@ are available before writing the program. For example,
 `./target/lean/gewyc catalog transactions coap_get --json` returns the
 required key and accepted retry policies without reading a source file.
 Then run `./target/lean/gewyc preflight docs/examples/coap-get.preflight.json --json`.
-Check [the draft report](docs/gewyc-json.md#preflight-surface) before writing
-source; still compile and exercise the resulting program.
+When [the draft report](docs/gewyc-json.md#preflight-surface) says
+`payload.valid: true`, run
+`./target/lean/gewyc generate docs/examples/coap-get.preflight.json --out target/coap-get.generated.gewy`.
+The compiler checks that the generated file compiles to the same binding.
+[Verify the saved file and test its behavior](docs/gewylang-llm-guide.md#generate-a-program).
 Use the [task index](docs/gewylang-llm-guide.md#task-index) for specific
 syntax or compiler findings.
 

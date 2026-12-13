@@ -1696,7 +1696,7 @@
       "independence": "reusable-library",
       "contract": {
         "id": "gewylang-frontend-contract",
-        "version": "1.35.0",
+        "version": "1.36.0",
         "stability": "stable",
         "surfaces": [
           "gewylang-source",
@@ -1712,6 +1712,10 @@
           "analysis-ir-v1",
           "direct-gewyc-binding-command",
           "direct-gewyc-ir-command",
+          "gewyc-capability-catalog-v1",
+          "gewyc-bounded-draft-preflight-v1",
+          "gewyc-guarded-repair-proposal",
+          "gewyc-source-generation-binding-roundtrip-v1",
           "language-contract-json-schema",
           "frontend-json",
           "lowered-ir",
@@ -1808,6 +1812,10 @@
       "consumers": ["protocol-authors", "gewyvern-runtime", "model-tooling"],
       "evidence": [
         { "kind": "source", "path": "crates/gewyc/src/main.rs", "state": "present" },
+        { "kind": "source", "path": "src/gewyc/catalog.rs", "state": "present" },
+        { "kind": "source", "path": "src/gewyc/preflight.rs", "state": "present" },
+        { "kind": "source", "path": "src/gewyc/preflight/repair.rs", "state": "present" },
+        { "kind": "source", "path": "src/gewyc/preflight/generate.rs", "state": "present" },
         { "kind": "source", "path": "crates/gewylang-contract/src/lib.rs", "state": "present" },
         { "kind": "source", "path": "crates/gewylang-syntax/src/lib.rs", "state": "present" },
         { "kind": "source", "path": "crates/gewylang-compiler/src/lib.rs", "state": "present" },
@@ -1817,15 +1825,22 @@
         { "kind": "source", "path": "src/dsl/semantic_values.rs", "state": "present" },
         { "kind": "source", "path": "src/gewyc/projection_host.rs", "state": "present" },
         { "kind": "test", "path": "crates/gewyc/tests/cli_information.rs", "state": "present" },
+        { "kind": "test", "path": "src/gewyc/catalog/tests.rs", "state": "present" },
+        { "kind": "test", "path": "src/gewyc/preflight/tests.rs", "state": "present" },
+        { "kind": "test", "path": "src/gewyc/preflight/tests/repair.rs", "state": "present" },
+        { "kind": "test", "path": "src/gewyc/preflight/tests/generate.rs", "state": "present" },
         { "kind": "test", "path": "crates/gewyc/src/tests.rs", "state": "present" },
         { "kind": "test", "path": "tests/gewylang_docs_tdd.rs", "state": "present" },
         { "kind": "test", "path": "tests/language_independence_tdd.rs", "state": "present" },
+        { "kind": "documentation", "path": "docs/examples/coap-get.preflight.json", "state": "present" },
+        { "kind": "documentation", "path": "docs/gewyc-json.md", "state": "present" },
+        { "kind": "documentation", "path": "docs/gewyc-field-contract.md", "state": "present" },
         { "kind": "documentation", "path": "docs/gewylang-contract.md", "state": "present" },
         { "kind": "documentation", "path": "docs/contracts/gewylang-language-contract-v1.schema.json", "state": "present" },
         { "kind": "documentation", "path": "docs/gewylang-system.md", "state": "present" },
         { "kind": "documentation", "path": "docs/performance-baselines.md", "state": "present" }
       ],
-      "next_gate": "Move the concrete semantic, materialization, and registry projection adapters into a narrow Gewyvern language-host crate so gewyc no longer links the full runtime; preserve every payload and diagnostic code."
+      "next_gate": "Preserve the catalog-to-source workflow across host changes: a reviewed repair must reproduce the reference binding and offline timing results; a partial repair must still block generation. Keep the language-host crate extraction separate from Leserpent integration."
     },
     {
       "id": "gewylang/protocol-packages/protocol-catalog",
@@ -5049,11 +5064,26 @@
         { "kind": "source", "path": "crates/leserpent-adapters", "state": "present" },
         { "kind": "source", "path": "crates/leserpent-adapters/src/deployment.rs", "state": "present" },
         { "kind": "source", "path": "crates/leserpent-adapters/src/discovery.rs", "state": "present" },
+        { "kind": "source", "path": "crates/gewyvern-capture-contract/src/lib.rs", "state": "present" },
+        { "kind": "source", "path": "crates/leserpent-protocol/src/saved_evidence.rs", "state": "present" },
+        { "kind": "source", "path": "crates/leserpent-protocol/src/saved_evidence/lese.rs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-lese/src/evidence.rs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-lese/src/hub.rs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-lese/src/evaluation.rs", "state": "present" },
+        { "kind": "test", "path": "apps/leserpent-lese/tests/hub.rs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/HubRuleWindow.cs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/LocalReader.cs", "state": "present" },
+        { "kind": "test", "path": "apps/leserpent-lese/src/evidence/tests.rs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceClient.cs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.cs", "state": "present" },
+        { "kind": "test", "path": "crates/leserpent-protocol/src/saved_evidence/tests.rs", "state": "present" },
+        { "kind": "test", "path": "crates/leserpent-cli/tests/saved_evidence.rs", "state": "present" },
+        { "kind": "documentation", "path": "docs/leserpent-2-roadmap.md", "state": "present" },
         { "kind": "source", "path": "crates/leserpent-adapters/src/secret.rs", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-adapters/src/gewyvern.rs", "state": "present" },
         { "kind": "test", "path": "crates/leserpentd/src/lib.rs", "state": "present" }
       ],
-      "next_gate": "Preserve the stable Gewyvern adapter and secret-store boundary; introduce future external systems as separate typed adapters."
+      "next_gate": "Move beyond offline aliases: bind each read-only capture observation to its authority, runtime revision, collector run_id and snapshot generation. Reject mixed-generation results and keep the other source visible. Independent-host comparison remains unverified."
     },
     {
       "id": "leserpent-2/daemon-host/daemon-lifecycle",

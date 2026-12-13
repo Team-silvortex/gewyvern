@@ -21,7 +21,7 @@ pub(super) struct Step {
 }
 
 impl Step {
-    fn call(&self, i: usize) -> Result<PipelineCall, &'static str> {
+    pub(super) fn call(&self, i: usize) -> Result<PipelineCall, &'static str> {
         match self.step.as_str() {
             "sequence" | "transaction" | "branch" | "key" | "reply" | "follow" | "assert"
             | "timing" | "when" | "optional" | "repeat" | "partition" | "bind" | "compare" => {}
@@ -225,9 +225,13 @@ fn transaction(
         );
     }
     if spec.retry == RetryPolicy::Ambiguous && plan.policy.retry == RetryPolicy::Coalesce {
+        let step = path(draft, "transaction");
+        if let Some(candidate) = &mut report.candidate {
+            candidate.replace(&format!("{step}/args/0"), json!("ambiguous"));
+        }
         report.issue(
             "unsupported_retry",
-            path(draft, "transaction"),
+            step,
             "This operation cannot coalesce retries.",
             "Use the ambiguous policy.",
             json!({"retry":"ambiguous"}),
@@ -258,7 +262,20 @@ fn transaction(
         .filter(|name| !required.contains(name) && !spec.optional.iter().any(|(n, _)| n == *name))
         .collect::<Vec<_>>();
     if !missing.is_empty() || !unsupported.is_empty() {
-        report.issue("transaction_key", path(draft,"key"), "Explicit key does not match the operation.",
+        let step = path(draft, "key");
+        if let Some(candidate) = &mut report.candidate
+            && let Some(original) = draft.steps.iter().find(|s| s.step == "key")
+        {
+            // The contract sorts keys for matching. Minimize the diff in the author's order.
+            let fields = original
+                .args
+                .iter()
+                .filter(|name| !unsupported.contains(name))
+                .chain(missing.iter().copied())
+                .collect::<Vec<_>>();
+            candidate.replace(&format!("{step}/args"), json!(fields));
+        }
+        report.issue("transaction_key", step, "Explicit key does not match the operation.",
             "Include all required fields and remove unsupported fields, or omit key for the default.",
             json!({"missing":missing,"unsupported":unsupported,"required":required,
                 "optional":spec.optional.iter().map(|f|f.0).collect::<Vec<_>>()}));
@@ -273,9 +290,13 @@ fn transaction(
         if rule.dedupe
             && matches!(rule.predicate, FlowPredicate::UdpMessageObserved{kind:k,..} if k == kind)
         {
+            let field = format!("/observations/{index}/dedupe");
+            if let Some(candidate) = &mut report.candidate {
+                candidate.replace(&field, json!(false));
+            }
             report.issue(
                 "transaction_dedupe",
-                format!("/observations/{index}/dedupe"),
+                field,
                 "Transaction observations cannot be deduplicated.",
                 "Set dedupe to false.",
                 Value::Null,

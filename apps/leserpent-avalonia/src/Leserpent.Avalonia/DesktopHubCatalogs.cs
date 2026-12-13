@@ -3,7 +3,7 @@ using System.Globalization;
 internal static class DesktopHubCatalogs
 {
     private const string Prefix = "desktop.hub.";
-    public const int KeyCount = 72;
+    public const int KeyCount = 111;
 
     private sealed record Entry(
         string Key,
@@ -19,6 +19,45 @@ internal static class DesktopHubCatalogs
 
     private static readonly Entry[] Entries =
     [
+        new("lese.open", 0, "Lese check", "Lese 检查", "Lese 檢查", "Lese チェック", "Prueba Lese", "Lese-Prüfung", "Test Lese", "Lese 검사"),
+        new("lese.intro", 0, "Read just this card. The example checks for a live view and an enabled refresh button. It never refreshes the daemon.", "仅读取这张卡片。示例检查拓扑是否实时、刷新按钮是否可用，不会发起刷新。", "僅讀取這張卡片。範例檢查拓撲是否即時、重新整理按鈕是否可用，不會發起重新整理。", "このカードだけを読み取ります。例では最新の表示と更新ボタンの有効状態を確認します。更新は行いません。", "Solo se lee esta tarjeta. El ejemplo comprueba la vista en vivo y si se puede actualizar, sin actualizarla.", "Nur diese Karte lesen. Das Beispiel prüft die Live-Ansicht und die Verfügbarkeit der Aktualisierung, ohne sie auszulösen.", "Lecture de cette carte uniquement. L’exemple vérifie la vue en direct et la disponibilité du bouton sans lancer d’actualisation.", "이 카드만 읽습니다. 예제는 실시간 상태와 새로 고침 버튼의 활성화 여부만 확인합니다."),
+        new("lese.run", 0, "Run check", "运行检查", "執行檢查", "チェック実行", "Comprobar", "Prüfen", "Vérifier", "검사 실행"),
+        new("lese.rule_error", 0, "Check the rule. Use gui.observe and return a boolean.", "请检查规则，须用 gui.observe 读取控件并返回布尔值。", "請檢查規則，須用 gui.observe 讀取控制項並傳回布林值。", "ルールを確認し、gui.observe を使って真偽値を返してください。", "Revisa la regla. Usa gui.observe y devuelve un booleano.", "Regel prüfen: gui.observe verwenden und einen Wahrheitswert zurückgeben.", "Vérifiez la règle. Utilisez gui.observe et renvoyez un booléen.", "규칙을 확인하세요. gui.observe를 사용하고 불리언을 반환하세요."),
+        new("lese.reset", 0, "Reset example", "恢复示例", "還原範例", "例に戻す", "Restaurar ejemplo", "Beispiel laden", "Rétablir l’exemple", "예제 복원"),
+        new("lese.busy", 0, "Checking this card…", "正在检查此卡片…", "正在檢查此卡片…", "カードを確認中…", "Comprobando la tarjeta…", "Karte wird geprüft…", "Vérification de la carte…", "카드 검사 중…"),
+        new("lese.changed", 0, "The view changed. Run the check again.", "视图已变化，请重新检查。", "檢視已變更，請重新檢查。", "表示が変わりました。再確認してください。", "La vista cambió. Comprueba de nuevo.", "Ansicht geändert. Erneut prüfen.", "La vue a changé. Relancez le test.", "보기가 변경되었습니다. 다시 검사하세요."),
+        new("lese.read_only", 0, "Read only: gui.list, gui.find, gui.observe.", "只允许读取：gui.list、gui.find、gui.observe。", "僅允許讀取：gui.list、gui.find、gui.observe。", "読み取り専用：gui.list、gui.find、gui.observe。", "Solo lectura: gui.list, gui.find, gui.observe.", "Nur lesen: gui.list, gui.find, gui.observe.", "Lecture seule : gui.list, gui.find, gui.observe.", "읽기 전용: gui.list, gui.find, gui.observe."),
+        new("evidence.open", 0, "Compare captures", "对照采集记录", "比對擷取紀錄", "キャプチャを比較", "Comparar capturas", "Aufnahmen vergleichen", "Comparer les captures", "캡처 비교"),
+        new("evidence.intro", 0, "Offline only. Label each source as daemon/runtime. A blank file means missing evidence.", "仅离线读取。用 daemon/实例 标注来源，未选文件表示缺少证据。", "僅離線讀取。以 daemon/執行個體 標示來源，未選檔案表示缺少證據。", "オフライン専用。各ソースを daemon/runtime で指定します。未選択は証拠なしです。", "Sin conexión. Usa daemon/runtime por origen. Sin archivo no hay evidencia.", "Offline. Quellen als daemon/runtime benennen. Ohne Datei fehlen Belege.", "Hors ligne. Nommez chaque source daemon/runtime. Sans fichier, les données manquent.", "오프라인 전용. 출처를 daemon/runtime으로 표시하세요. 파일이 없으면 근거가 없습니다."),
+        new("evidence.alias", 0, "Source label", "来源标记", "來源標記", "ソース名", "Etiqueta de origen", "Quellname", "Nom de source", "출처 이름"),
+        new("evidence.file", 0, "Choose JSON", "选择 JSON", "選擇 JSON", "JSON を選択", "Elegir JSON", "JSON wählen", "Choisir JSON", "JSON 선택"),
+        new("evidence.rule", 0, "Choose .lese rule (optional)", "选择 .lese 规则（可选）", "選擇 .lese 規則（選填）", ".lese ルールを選択（任意）", "Elegir regla .lese (opcional)", ".lese-Regel wählen (optional)", "Choisir une règle .lese (facultatif)", ".lese 규칙 선택(선택 사항)"),
+        new("evidence.rule_passed", 0, "Lese rule passed", "Lese 规则通过", "Lese 規則通過", "Lese ルールに一致", "Se cumple la regla Lese", "Lese-Regel erfüllt", "Règle Lese satisfaite", "Lese 규칙 충족"),
+        new("evidence.rule_rejected", 0, "Lese rule not met", "不满足 Lese 规则", "不符合 Lese 規則", "Lese ルールに不一致", "No se cumple la regla Lese", "Lese-Regel nicht erfüllt", "Règle Lese non satisfaite", "Lese 규칙 미충족"),
+        new("evidence.rule_unavailable", 0, "Check the local leserpent-lese executable.", "请检查本地 leserpent-lese 程序。", "請檢查本機 leserpent-lese 程式。", "ローカルの leserpent-lese を確認してください。", "Comprueba el ejecutable leserpent-lese.", "Lokales leserpent-lese prüfen.", "Vérifiez le programme local leserpent-lese.", "로컬 leserpent-lese를 확인하세요."),
+        new("evidence.rule_unreadable", 0, "Cannot read rule. Use UTF-8 up to 16 KiB.", "无法读取规则。请使用不超过 16 KiB 的 UTF-8 文件。", "無法讀取規則。請使用不超過 16 KiB 的 UTF-8 檔。", "ルールは UTF-8、16 KiB 以下にしてください。", "Usa una regla UTF-8 de hasta 16 KiB.", "UTF-8-Regel bis 16 KiB verwenden.", "Utilisez une règle UTF-8 de 16 Kio maximum.", "16 KiB 이하의 UTF-8 규칙을 사용하세요."),
+        new("evidence.rule_no_data", 0, "Lese could not read a requested measurement.", "Lese 无法读取规则所需的观测值。", "Lese 無法讀取規則所需的觀測值。", "Lese が必要な測定値を読み取れません。", "Falta una medición para Lese.", "Lese: Messwert fehlt.", "Lese : mesure indisponible.", "Lese에 필요한 측정값을 읽을 수 없습니다."),
+        new("evidence.rule_error", 0, "Check the Lese rule. Read evidence and return a boolean.", "请检查 Lese 规则，须读取证据并返回布尔值。", "請檢查 Lese 規則，須讀取證據並傳回布林值。", "Lese ルールで証拠を読み真偽値を返してください。", "La regla Lese debe leer datos y devolver un booleano.", "Lese-Regel: Daten lesen und Wahrheitswert liefern.", "La règle Lese doit lire des données et renvoyer un booléen.", "Lese 규칙에서 근거를 읽고 불리언을 반환하세요."),
+        new("evidence.since", 0, "Earliest event (Unix ms, optional)", "最早事件时间（Unix 毫秒，可选）", "最早事件時間（Unix 毫秒，選填）", "最古のイベント (Unix ミリ秒、任意)", "Inicio opcional (Unix ms)", "Frühestes Ereignis (Unix ms, optional)", "Début facultatif (ms Unix)", "최초 시각 (Unix ms, 선택)"),
+        new("evidence.busy", 0, "Reading saved records…", "正在读取离线记录…", "正在讀取離線紀錄…", "保存記録を読み込み中…", "Leyendo registros…", "Lese Aufnahmen…", "Lecture en cours…", "기록 읽는 중…"),
+        new("evidence.error", 0, "Check source labels, cutoff and local reader.", "请检查来源标记、起始时间和本地读取程序。", "請檢查來源標記、起始時間與本機讀取程式。", "ソース名、時刻、ローカルリーダーを確認してください。", "Comprueba etiquetas, hora y lector local.", "Quellnamen, Zeit und lokales Lesemodul prüfen.", "Vérifiez les noms, la date et le lecteur local.", "출처 이름, 시각과 로컬 리더를 확인하세요."),
+        new("evidence.gaps", 0, "Evidence gaps", "证据不全", "證據不全", "証拠が不十分", "Faltan datos", "Lücken in den Daten", "Données manquantes", "근거 부족"),
+        new("evidence.same_runtime", 0, "Same runtime label", "同一实例标记", "相同執行個體標記", "同じランタイム名", "Misma instancia", "Gleiche Instanz", "Même instance", "동일한 인스턴스"),
+        new("evidence.indistinguishable", 0, "Indistinguishable observations", "无法区分两份记录", "無法區分兩份紀錄", "記録を区別できません", "Registros indistinguibles", "Identische Beobachtungen", "Observations indiscernables", "구분할 수 없는 기록"),
+        new("evidence.unknown_span", 0, "Event span unknown", "事件时间范围未知", "事件時間範圍未知", "イベント期間は不明", "Periodo desconocido", "Zeitraum unbekannt", "Période inconnue", "시간 범위 알 수 없음"),
+        new("evidence.separate_spans", 0, "Event spans do not overlap", "事件时间范围不重叠", "事件時間範圍未重疊", "イベント期間が重なりません", "Periodos separados", "Getrennte Zeiträume", "Périodes disjointes", "시간 범위 불일치"),
+        new("evidence.overlapping_facts", 0, "Event spans overlap, not proof of delivery", "事件时间范围重叠，不能据此证明送达", "事件時間範圍重疊，不代表已送達", "期間が重なります。配信の証明ではありません", "Periodos solapados, no prueba la entrega", "Zeitliche Überschneidung, kein Zustellnachweis", "Périodes communes, sans preuve de livraison", "시간 범위 겹침, 전달 증거 아님"),
+        new("evidence.missing", 0, "No file", "缺少文件", "缺少檔案", "ファイルなし", "Sin archivo", "Keine Datei", "Aucun fichier", "파일 없음"),
+        new("evidence.unreadable", 0, "Unreadable file or over 16 MiB", "无法读取或超过 16 MiB", "無法讀取或超過 16 MiB", "読込不可または 16 MiB 超", "Ilegible o mayor de 16 MiB", "Unlesbar oder über 16 MiB", "Illisible ou plus de 16 Mio", "읽기 불가 또는 16 MiB 초과"),
+        new("evidence.invalid", 0, "Invalid capture data", "采集数据无效", "擷取資料無效", "無効なデータ", "Datos no válidos", "Ungültige Daten", "Données invalides", "잘못된 데이터"),
+        new("evidence.failed", 0, "Capture failed", "采集失败", "擷取失敗", "取得失敗", "Captura fallida", "Aufnahme fehlgeschlagen", "Échec de capture", "캡처 실패"),
+        new("evidence.incomplete", 0, "Incomplete capture", "采集不完整", "擷取不完整", "不完全な取得", "Captura incompleta", "Unvollständig", "Capture incomplète", "불완전한 캡처"),
+        new("evidence.unconfirmed", 0, "Running at save, not final", "保存时仍在运行，未结算", "儲存時仍在執行，未結算", "保存時に実行中、未確定", "En curso al guardar", "Beim Speichern noch aktiv", "En cours lors de la sauvegarde", "저장 시 진행 중"),
+        new("evidence.accounted", 0, "Final counts reconciled", "终态计数已核对", "終態計數已核對", "最終集計は一致", "Recuento final verificado", "Endwerte abgeglichen", "Totaux finaux vérifiés", "최종 집계 일치"),
+        new("evidence.stale", 0, "Before cutoff", "早于起始时间", "早於起始時間", "指定時刻より前", "Anterior al inicio", "Vor dem Startzeitpunkt", "Avant le début", "기준 시각 이전"),
+        new("evidence.span", 0, "Observed events (UTC)", "已记录事件（UTC）", "已記錄事件（UTC）", "観測イベント (UTC)", "Eventos (UTC)", "Ereignisse (UTC)", "Événements (UTC)", "기록된 이벤트 (UTC)"),
+        new("evidence.scope", 0, "Scope digest", "范围指纹", "範圍指紋", "範囲の指紋", "Huella del alcance", "Bereichskennung", "Empreinte du périmètre", "범위 지문"),
+        new("evidence.counts", 0, "Run counters (cumulative)", "本次采集累计计数", "本次擷取累計計數", "累積カウンター", "Contadores acumulados", "Kumulative Zähler", "Compteurs cumulés", "누적 집계"),
         new("a11y.add_daemon", 0, "Add a leserpent daemon connection", "添加 leserpent daemon 连接", "新增 leserpent daemon 連線", "leserpent daemon 接続を追加", "Añadir una conexión daemon de leserpent", "Leserpent-Daemon-Verbindung hinzufügen", "Ajouter une connexion daemon leserpent", "leserpent daemon 연결 추가"),
         new("a11y.deploy_daemon", 0, "Deploy a leserpent daemon to a target host", "将 leserpent daemon 部署到目标主机", "將 leserpent daemon 部署到目標主機", "対象ホストに leserpent daemon をデプロイ", "Desplegar un daemon de leserpent en un host de destino", "Leserpent-Daemon auf einem Zielhost bereitstellen", "Déployer un daemon leserpent sur un hôte cible", "대상 호스트에 leserpent daemon 배포"),
         new("a11y.retire_daemon", 0, "Retire a daemon service through its original bootstrap authority", "通过原始 bootstrap 权威端退役 daemon 服务", "透過原始 bootstrap 權威端退役 daemon 服務", "元の bootstrap 権限元を通じて daemon サービスを廃止", "Retirar un servicio daemon mediante su autoridad bootstrap original", "Daemon-Dienst über seine ursprüngliche Bootstrap-Autorität stilllegen", "Retirer un service daemon via son autorité bootstrap d’origine", "원래 bootstrap 권한 주체를 통해 daemon 서비스 폐기"),

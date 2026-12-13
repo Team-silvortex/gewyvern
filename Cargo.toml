@@ -6,6 +6,7 @@ members = [
     "crates/gewylang-contract",
     "crates/gewylang-ir",
     "crates/gewylang-syntax",
+    "crates/gewyvern-capture-contract",
     "crates/gewyvern-dev",
     "crates/gewyvern-install-contract",
     "crates/leselang-command",
@@ -94,6 +95,7 @@ gewylang-contract = { path = "crates/gewylang-contract" }
 gewylang-compiler = { path = "crates/gewylang-compiler" }
 gewylang-ir = { path = "crates/gewylang-ir" }
 gewylang-syntax = { path = "crates/gewylang-syntax" }
+gewyvern-capture-contract = { path = "crates/gewyvern-capture-contract" }
 silvortex-bounded-io = { path = "crates/silvortex-bounded-io" }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]

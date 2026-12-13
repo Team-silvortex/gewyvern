@@ -189,6 +189,19 @@ declared-language and host-neutral durable recovery acceptance do not. Mature
 Leserpent VM integration cannot substitute for the [embedding contract](leselang-embedding.md).
 The distant nuis OS / sirius kernel shell remains a deferred direction.
 
+## December 13 Evidence Update
+
+The `gewylang/compiler/parser-lowering` cell now tracks the
+[capability catalog, draft checks, guarded proposals and source generation](gewyc-json.md#catalog-surface).
+The compiler contract inventory revision is independent of the product
+version and the JSON schema versions. The [field contract](gewyc-field-contract.md#preflight-surface)
+still distinguishes evolving repair fields from stable decisions.
+
+The [Leserpent comparison](leserpent-2-roadmap.md#read-only-evidence-comparison)
+now has offline CLI and Hub evidence, not a new live GUI coverage claim. No maturity, scoring
+or calibration date changed. Passing the synthetic authoring example does
+not qualify additional live capture paths.
+
 ## December 7 Calibration
 
 Successful Linux attachment is a prerequisite, not proof that a protocol was

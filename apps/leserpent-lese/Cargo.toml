@@ -1,0 +1,20 @@
+# This evaluator consumes the standalone language, not the product's 0.1 facades.
+[workspace]
+resolver = "3"
+
+[package]
+name = "leserpent-lese"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[profile.lean]
+inherits = "dev"
+debug = 0
+incremental = false
+
+[dependencies]
+leselang-vm = { git = "https://github.com/Team-silvortex/leselang", rev = "352ec9c2c515decc25edb15f519ab1a99555c01e", version = "=0.4.7", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"

@@ -490,11 +490,13 @@ internal sealed class LocalOrchestraServiceSupervisor : IDisposable
         return (certificate, key.ExportPkcs8PrivateKey());
     }
 
-    private static string ResolveDaemonExecutable(string? injectedPath = null)
+    private static string? ConfiguredDaemonPath =>
+        Environment.GetEnvironmentVariable("LESERPENT_DAEMON_PATH")
+        ?? Environment.GetEnvironmentVariable("LESERPENTD_PATH");
+
+    internal static string ResolveDaemonExecutable(string? injectedPath = null)
     {
-        var configured = injectedPath
-            ?? Environment.GetEnvironmentVariable("LESERPENT_DAEMON_PATH")
-            ?? Environment.GetEnvironmentVariable("LESERPENTD_PATH");
+        var configured = injectedPath ?? ConfiguredDaemonPath;
         if (!string.IsNullOrWhiteSpace(configured))
         {
             var resolved = Path.GetFullPath(configured);
@@ -520,6 +522,16 @@ internal sealed class LocalOrchestraServiceSupervisor : IDisposable
 
         throw new FileNotFoundException(
             $"app-bundled orchestra daemon was not found as '{DaemonExecutable}'");
+    }
+
+    internal static string ResolveLeseExecutable()
+    {
+        var name = OperatingSystem.IsWindows() ? "leserpent-lese.exe" : "leserpent-lese";
+        var path = Path.Combine(AppContext.BaseDirectory, name);
+        if (!File.Exists(path) && ConfiguredDaemonPath is { } daemon && Path.IsPathFullyQualified(daemon))
+            path = Path.Combine(Path.GetDirectoryName(ResolveDaemonExecutable(daemon))!, name);
+        ValidateDaemonExecutable(path, "local Lese evaluator");
+        return path;
     }
 
     private static string DefaultRootDirectory()

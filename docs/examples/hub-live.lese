@@ -1,0 +1,9 @@
+fn main() =
+  bind(phase: gui.find(name: "topology_phase"),
+    body: bind(state: gui.observe(target: phase, field: "value"),
+      body: choose(
+        when: eq(left: state, right: "live"),
+        then: bind(refresh: gui.find(name: "refresh"),
+          body: bind(enabled: gui.observe(target: refresh, field: "enabled"),
+            body: eq(left: enabled, right: "true"))),
+        otherwise: false)))

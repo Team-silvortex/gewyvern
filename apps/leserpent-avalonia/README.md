@@ -209,6 +209,12 @@ Each live refresh composes a strict authority `health` proof with `runtime_list`
 in parallel. A card cannot become live unless the daemon is ready, owns the
 protocol-v1 authority, and reports internally consistent queue counters. Queue
 pressure is visible on the card; cached snapshots never invent missing health.
+
+**Lese check** opens the [single-card rule editor](../../LESERPENT.md#check-a-hub-card-with-lese).
+It reads the projected card, not a new network query. See the
+[read-only host](../leserpent-lese/README.md#hub-card-rules) for fields,
+source-build prerequisites and the `--verify-hub-lese` desktop probe.
+
 The Hub search field filters daemon identity and the runtime name, ID, tags, or
 status across every loaded authority. Matching a daemon retains its complete
 bounded preview; matching a runtime retains that child beneath its owning
@@ -1088,7 +1094,8 @@ cargo dev deploy desktop --launch
 ```
 
 It restores and publishes the locked NativeAOT graph, builds the Rust bundler,
-installer, and `leserpentd/native-ssh` in one cached release batch, atomically
+installer, and `leserpentd/native-ssh` in one cached release batch, builds
+the [standalone Lese evaluator](../leserpent-lese/README.md) from its own lock, atomically
 replaces the artifact, applies a local ad-hoc signature, verifies that signature
 strictly, and installs through the existing content-addressed rollback store.
 Supplying `--identity 'Developer ID Application: ...'` together with
@@ -1144,6 +1151,10 @@ cargo run --bin gewyvern_leserpent_bundle -- \
   --silvortex-issuer https://id.example.invalid/ \
   --output artifacts/leserpent-avalonia/Leserpent.app
 ```
+
+For manual builds, include the executable arm64 `leserpent-lese` in the
+flat publish directory before bundling to enable Hub rule checks. The
+standard `cargo dev package desktop` workflow does this automatically.
 
 The bundler emits a deterministic `Contents/MacOS`, `Contents/Resources`, and
 `Info.plist` layout with bundle identifier `org.gewyvern.leserpent`. It requires

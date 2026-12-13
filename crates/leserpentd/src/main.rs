@@ -98,6 +98,27 @@ fn run_fair_daemon_turn(
 
 fn run() -> Result<(), String> {
     let arguments = std::env::args().skip(1).collect::<Vec<_>>();
+    if arguments.first().map(String::as_str) == Some("compare-saved-v1") {
+        // One-shot desktop helper. No service startup, state, secrets or network.
+        use std::io::Read;
+        if arguments.len() != 1 {
+            return Err("compare-saved-v1 takes a single request on stdin".into());
+        }
+        let mut bytes = Vec::new();
+        std::io::stdin()
+            .lock()
+            .take(16_385)
+            .read_to_end(&mut bytes)
+            .map_err(|_| "cannot read comparison request")?;
+        if bytes.len() > 16_384 {
+            return Err("comparison request too large".into());
+        }
+        let args: Vec<String> =
+            serde_json::from_slice(&bytes).map_err(|_| "invalid comparison request")?;
+        let report = leserpent_protocol::saved_evidence::compare(&args)?;
+        return serde_json::to_writer(std::io::stdout().lock(), &report)
+            .map_err(|_| "cannot write comparison".into());
+    }
     if arguments.first().map(String::as_str) == Some("bootstrap-install-v1") {
         if arguments.len() != 1 {
             return Err("bootstrap-install-v1 accepts no command-line arguments".into());

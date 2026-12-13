@@ -5,14 +5,7 @@ use std::collections::BTreeMap;
 pub(super) fn decode(value: &JsonValue) -> Result<CaptureSnapshot, ExportError> {
     let capture: CaptureSnapshot = serde_json::from_str(&value.render())
         .map_err(|error| ExportError::InvalidValue(format!("capture: {error}")))?;
-    if capture.schema_version != 1
-        || capture.udp_port == 0
-        || capture.run_id.is_empty()
-        || (capture.state == CaptureState::Stopped && !capture.final_accounted)
-        || (capture.final_accounted
-            && (!capture.reconciles() || capture.state == CaptureState::Running))
-        || ((capture.has_loss() || capture.state == CaptureState::Failed) && !capture.incomplete)
-    {
+    if !capture.valid_accounting() {
         return Err(ExportError::InvalidValue(
             "capture accounting or version invalid".into(),
         ));

@@ -39,6 +39,7 @@ This page covers the JSON emitted by the compiler-facing `gewyc` surfaces:
 
 - [`catalog`](#catalog-surface) (no source input)
 - [`preflight`](#preflight-surface) (JSON draft, no source input)
+- [`generate`](#generate-surface) (JSON draft to verified source)
 - `frontend`
 - `binding`
 - `diagnostics`
@@ -213,7 +214,7 @@ Catalog membership is not a runtime result or a live-support claim.
 
 ## Preflight Surface
 
-`gewyc preflight <draft.json|-> [--json] [--out PATH]` checks a proposed
+`gewyc preflight <draft.json|-> [--json [--patch]] [--out PATH]` checks a proposed
 combination against this build's host and completion rules. It never loads
 packages, follows includes, attaches probes or writes a source file.
 Use the [complete CoAP example](examples/coap-get.preflight.json) or
@@ -272,6 +273,95 @@ step can block later checks. Recheck after repairs. Input/usage failures
 (exit 2) do not replace an existing report; output failures exit 1.
 Passing does not check source syntax, includes, package context or runtime
 traffic. Always validate the final source with `gewyc findings` and `envelope`.
+
+### Review a Repair
+
+Add `--patch` to a JSON preflight to request `payload.repair`. This is a
+proposal only. The compiler does not edit the input. `--out` writes the
+**report**, not a repaired draft, and must be a different file. Without
+`--patch`, the report has no `repair` field.
+
+```sh
+./target/lean/gewyc preflight - --json --patch <<'JSON'
+{"observations":[{"pred":"process_bound"}]}
+JSON
+```
+
+The original draft lacks a producer for `sock_lineage`. Its `payload.valid`
+is **false**. The proposed change passes a second preflight in memory, so
+`payload.repair` is:
+
+```json
+{
+  "status": "complete",
+  "patch": [
+    {"op": "test", "path": "", "value": {"observations": [{"pred": "process_bound"}]}},
+    {"op": "add", "path": "/fragments", "value": []},
+    {"op": "add", "path": "/fragments/-", "value": "sock_lineage_fragment"}
+  ],
+  "remaining": []
+}
+```
+
+| `repair.status` | Meaning |
+| --- | --- |
+| `not_needed` | The original draft passed. The patch is empty. |
+| `complete` | The proposed edits passed preflight. The original is still invalid. |
+| `partial` | The edits remove some findings. Review `remaining`, zero-based indices into the **original** `payload.findings`. |
+| `manual` | No verified improvement to propose. The patch is empty and all finding indices remain. |
+
+Review the whole JSON Patch before applying it to a copy. A nonempty
+patch begins with a root `test` containing the **entire input object**:
+handle the report like the draft, not like a redacted diagnostic. Never
+strip the test. On any failed operation discard the copy and request a
+fresh preflight. After applying the ordered `add` and `replace` operations,
+preflight the actual saved draft again, even for `complete`.
+
+The planner can supply a unique fact producer, extend a selected
+fragment's valid samples, repair an explicit transaction key while
+retaining allowed optional fields, disable transaction deduplication or
+select the only supported retry policy. It does not choose between
+producers, invent phases or relax timing limits. A candidate that exceeds
+the input bounds, exposes new findings or does not reduce the original
+findings is withheld. The original `valid`, `findings` and `effective_key`
+never describe the candidate.
+
+## Generate Surface
+
+`gewyc generate <draft.json|-> [--template ID] [--json] [--out PATH]`
+accepts the same [draft and limits](#preflight-surface), not a preflight
+report. It runs preflight itself, without applying repairs. On success
+the default output is a standalone UTF-8 `.gewy` program with one final LF.
+
+```sh
+./target/lean/gewyc generate docs/examples/coap-get.preflight.json --out target/coap-get.generated.gewy
+./target/lean/gewyc findings target/coap-get.generated.gewy --json
+./target/lean/gewyc envelope target/coap-get.generated.gewy --json
+```
+
+The template defaults to the operation with a single `_path` suffix, or
+`draft_path` if the operation is absent or the result is not a valid ID.
+Use `--template demo` to override it. IDs are bare ASCII lower snake case,
+start with a letter and are at most 128 bytes. Arrays keep their order;
+parameter and keyword maps print in sorted order. A single decimal sample
+offset such as `"0013"` becomes the integer `13`.
+
+With `--json`, the output is a **report**, not a source file. Require
+`surface_id: "gewyc.generate"`, `schema_hint.schema_version: 1` and
+`payload.roundtrip.binding_equal: true`. Read `payload.template_id` and
+the decoded string `payload.source`. Treat it as private if the draft is
+private. The compiler compares the entire recompiled binding to the draft
+binding, including rule bodies. For a saved file, compare
+`payload.roundtrip.binding_fingerprint` with
+`envelope`'s `payload.surfaces.binding.fingerprint`. This fingerprint covers
+the public Binding IR projection, not every rule body or the source bytes.
+
+Invalid input, a failed preflight, a compiler rejection (for example, a
+literal `$name` inside a narrative) or a changed binding exits 2 with a
+diagnostic on stderr and no source or JSON report. An existing output is
+left intact. Use `preflight --json` for all draft findings. Output write
+failures exit 1. The generator does not attach probes, run the program or
+verify its behavior in a package or against traffic.
 
 ## Frontend Surface
 

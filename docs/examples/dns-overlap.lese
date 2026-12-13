@@ -1,0 +1,7 @@
+fn main() =
+  bind(result: evidence.assessment(),
+    body: choose(when: eq(left: result, right: "overlapping_facts"),
+      then: bind(a: evidence.fact_count(side: "left"),
+        body: bind(b: evidence.fact_count(side: "right"),
+          body: eq(left: a, right: b))),
+      otherwise: false))

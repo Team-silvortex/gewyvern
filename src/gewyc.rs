@@ -32,7 +32,9 @@ use self::frontend::*;
 use self::frontend_focus::*;
 use self::ir_focus::*;
 pub use self::predicates::{render_predicate_diff, render_rule_predicates, rule_predicates};
-pub use self::preflight::{MAX_PREFLIGHT_BYTES, render_preflight};
+pub use self::preflight::{
+    MAX_PREFLIGHT_BYTES, render_generated_source, render_preflight, render_preflight_with_patch,
+};
 use self::projection_host::GewyvernProjectionHost;
 pub use self::render::*;
 use self::render_support::*;

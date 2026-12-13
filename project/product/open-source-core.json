@@ -8,6 +8,7 @@
   "existing_capability_reclassification_allowed": false,
   "components": [
     { "id": "gewyvern-runtime", "source": "src" },
+    { "id": "gewyvern-capture-contract", "source": "crates/gewyvern-capture-contract" },
     { "id": "gewylang-compiler", "source": "crates/gewylang-compiler" },
     { "id": "gewyc-cli", "source": "crates/gewyc" },
     { "id": "gewylang-contract", "source": "crates/gewylang-contract" },
@@ -37,6 +38,7 @@
     { "id": "leselang-ui", "source": "crates/leselang-ui" },
     { "id": "leserpent-web-console", "source": "apps/leserpent" },
     { "id": "leserpent-avalonia-client", "source": "apps/leserpent-avalonia" },
+    { "id": "leserpent-lese", "source": "apps/leserpent-lese" },
     { "id": "leserpent-mobile-clients", "source": "apps/leserpent-mobile" }
   ],
   "operator_capabilities": [

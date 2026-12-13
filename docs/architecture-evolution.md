@@ -141,7 +141,7 @@ binary.
 - `leserpentd` remains a standalone authority service.
 - Leserpent CLI remains a standalone operator surface.
 - Leselang targets a fully independent embeddable control language, with
-  Leserpent as its first reference host rather than a required dependency.
+  Leserpent as a reference host rather than a required dependency.
   Runtime extraction, optional GUI profiles, and a distant nuis OS / sirius
   kernel shell follow the embedding contract, not the product release gates.
 - Avalonia, mobile, and Web remain replaceable renderers.

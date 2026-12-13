@@ -6,6 +6,7 @@ description = "Versioned wire protocol for Leserpent commands, queries, events, 
 license.workspace = true
 
 [dependencies]
+gewyvern-capture-contract = { path = "../gewyvern-capture-contract" }
 gewyvern-install-contract = { path = "../gewyvern-install-contract" }
 leselang-ui = { path = "../leselang-ui" }
 leselang-command = { path = "../leselang-command" }

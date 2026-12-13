@@ -1,0 +1,9 @@
+[package]
+name = "gewyvern-capture-contract"
+version.workspace = true
+edition.workspace = true
+description = "Portable Gewyvern UDP capture accounting contract"
+license.workspace = true
+
+[dependencies]
+serde.workspace = true

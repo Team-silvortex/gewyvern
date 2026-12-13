@@ -1,5 +1,7 @@
-//! Validate a partial observation plan without resolving packages or emitting source.
+//! Validate an observation plan, with optional guarded repairs or verified source generation.
 mod evidence;
+mod generate;
+mod repair;
 mod steps;
 #[cfg(test)]
 mod tests;
@@ -9,13 +11,14 @@ use crate::dsl;
 use crate::ir::RuleTemplate;
 use crate::program::ProgramModel;
 use crate::reason::{ReasonModel, ReasonProfile};
-use crate::template::{Template, default_5s_window};
+use crate::template::{Template, TemplateBinding, default_5s_window};
 use gewylang_contract::{GEWYLANG_LANGUAGE_ID, GEWYLANG_SYNTAX_VERSION};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 pub const MAX_PREFLIGHT_BYTES: usize = 64 * 1024;
+pub use generate::render_generated_source;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -73,7 +76,7 @@ struct Observation {
     phase: Option<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, PartialEq)]
 struct Finding {
     code: &'static str,
     path: String,
@@ -87,6 +90,7 @@ struct Finding {
 struct Report {
     findings: Vec<Finding>,
     effective_key: Option<Vec<String>>,
+    candidate: Option<repair::Candidate>,
 }
 
 impl Report {
@@ -107,19 +111,21 @@ impl Report {
         });
     }
 
-    fn render(&self, format: RenderFormat) -> String {
+    fn render(self, format: RenderFormat) -> String {
         let valid = self.findings.is_empty();
         match format {
-            RenderFormat::Json => gewyc_surface_json(
-                "preflight",
-                json!({
+            RenderFormat::Json => {
+                let mut payload = json!({
                     "language": GEWYLANG_LANGUAGE_ID, "syntax_version": GEWYLANG_SYNTAX_VERSION,
                     "compiler_version": env!("CARGO_PKG_VERSION"),
                     "valid": valid, "finding_count":self.findings.len(), "findings":self.findings,
                     "effective_key": self.effective_key,
-                })
-                .to_string(),
-            ),
+                });
+                if let Some(candidate) = self.candidate {
+                    payload["repair"] = candidate.finish(&self.findings);
+                }
+                gewyc_surface_json("preflight", payload.to_string())
+            }
             RenderFormat::Text => {
                 let mut lines = vec![format!(
                     "preflight: {}",
@@ -142,6 +148,23 @@ impl Report {
 
 /// A well-formed draft always produces a report, including on semantic failure.
 pub fn render_preflight(input: &str, format: RenderFormat) -> Result<String, String> {
+    Ok(parse_draft(input)?.check(None).render(format))
+}
+
+/// JSON only. The opt-in patch guards against stale edits by including the
+/// original draft in a root test. Never use this report as a redacted log.
+pub fn render_preflight_with_patch(input: &str) -> Result<String, String> {
+    let draft = parse_draft(input)?;
+    // Keep absent fields distinct from defaults. Decode the typed draft first
+    // so a duplicate field cannot disappear into a JSON map.
+    let original =
+        serde_json::from_str(input).map_err(|e| format!("invalid preflight draft: {e}"))?;
+    Ok(draft
+        .check(Some(repair::Candidate::new(original)))
+        .render(RenderFormat::Json))
+}
+
+fn parse_draft(input: &str) -> Result<Draft, String> {
     if input.len() > MAX_PREFLIGHT_BYTES {
         return Err(format!(
             "preflight input exceeds {MAX_PREFLIGHT_BYTES} bytes"
@@ -162,13 +185,21 @@ pub fn render_preflight(input: &str, format: RenderFormat) -> Result<String, Str
                 .into(),
         );
     }
-    Ok(draft.check().render(format))
+    Ok(draft)
 }
 
 impl Draft {
-    fn check(&self) -> Report {
-        let mut report = Report::default();
+    fn check(&self, candidate: Option<repair::Candidate>) -> Report {
+        self.analyze("preflight", candidate).0
+    }
+
+    fn analyze(&self, id: &str, candidate: Option<repair::Candidate>) -> (Report, TemplateBinding) {
+        let mut report = Report {
+            candidate,
+            ..Report::default()
+        };
         let mut window = default_5s_window();
+        window.id = "inline".into();
         if let Some(ms) = self.window_ms {
             window.duration_ms = ms;
             if !window.accepts_timeout(ms) {
@@ -191,14 +222,14 @@ impl Draft {
             );
         }
         let mut model = ProgramModel {
-            id: "preflight".into(),
+            id: format!("{id}_model"),
             operation: dsl::parse_operation(self.operation.as_deref().unwrap_or("unknown")),
             rules: Vec::new(),
             completion: None,
             timeout_ms: None,
         };
         let mut reason = ReasonModel {
-            id: "preflight".into(),
+            id: format!("{id}_reason"),
             rules: Vec::new(),
         };
         // Preserve JSON indices when a bad predicate cannot produce a rule.
@@ -211,16 +242,16 @@ impl Draft {
             }
         }
         steps::check(self, &mut model, &window, &indices, &mut report);
-        let binding = Template {
-            id: "preflight".into(),
+        let mut binding = Template {
+            id: id.into(),
             fragment_set: Vec::new(),
             window_profile: Some(window),
             program_model: Some(model),
             reason_profile: Some(ReasonProfile::Declarative(reason)),
         }
         .bind();
-        evidence::check(self, binding, &indices, &mut report);
-        report
+        evidence::check(self, &mut binding, &indices, &mut report);
+        (report, binding)
     }
 }
 

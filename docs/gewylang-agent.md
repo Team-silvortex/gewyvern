@@ -62,17 +62,16 @@ Stop on a failed check.
 
 ## Adapt to the task
 
-Query `./target/lean/gewyc catalog --json` for IDs in `payload.index`, then
-`catalog transactions coap_get --json`. Before writing source, try
-`./target/lean/gewyc preflight docs/examples/coap-get.preflight.json --json`.
-Fix [draft findings](gewyc-json.md#preflight-surface) until `payload.valid`.
+Query `gewyc catalog --json`. On a [draft](examples/coap-get.preflight.json)
+run `gewyc preflight draft.json --json`. Review [`--patch`](gewyc-json.md#review-a-repair)
+edits (include the draft). Once `payload.valid`, [generate](gewyc-json.md#generate-surface)
+with `gewyc generate draft.json --out demo.gewy` and verify as above.
 
 Choose at most one completion policy: `sequence` for ordered phases,
 `transaction` for keyed requests and replies, `branch` for alternative paths.
 For linked rounds see [follow and assert](dsl-reference.md#following-transactions).
-Look up [steps and repair codes](gewylang-llm-guide.md#task-index) only as needed.
-Reuse the target's vocabulary, required fields and sampling range. If a
-capability is missing, name the gap instead of inventing syntax. Keep an
+See [steps and repair codes](gewylang-llm-guide.md#task-index).
+Reuse the target's fields and sampling range. Name gaps; never invent syntax. Keep an
 existing `dsl/<template_id>.gewy` mirror byte-identical to its package.
 
 Return the file or diff, checks actually run, observed values and what

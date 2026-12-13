@@ -7,4 +7,6 @@
     <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
   </PropertyGroup>
 
+  <Import Project="../NativeAotToolchain.props" />
+
 </Project>

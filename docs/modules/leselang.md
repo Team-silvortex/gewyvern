@@ -3,7 +3,7 @@
 Documents Leserpent's Leselang integration, host contracts and compatibility evidence.
 Independent language development belongs in the separate Leselang repository.
 
-Leserpent is the first reference host, not the language's required runtime.
+Leserpent is a reference host, not the language's required runtime.
 The intended core is a hostable Rust crate plus a narrow protocol/FFI surface for other languages. GUI automation is one host profile; a shell for nuis OS
 and sirius kernel is a distant host profile, not an implemented capability.
 No GUI framework is automatically compatible; each one needs a developer-owned

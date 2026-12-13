@@ -21,6 +21,7 @@ changing a cross-project boundary.
 | [`crates/silvortex-bounded-io/`](../crates/silvortex-bounded-io) | product-neutral bounded files and transport deadlines | native I/O safety invariants |
 | [`crates/silvortex-identity/`](../crates/silvortex-identity) | product-neutral validated protocol identities | identifier grammar and scalar wire identity |
 | [`crates/gewyvern-install-contract/`](../crates/gewyvern-install-contract) | strict Gewyvern installation and retirement exchange | cross-plane lifecycle wire contract |
+| [`crates/gewyvern-capture-contract/`](../crates/gewyvern-capture-contract) | UDP snapshot schema, exact counters and accounting rules | shared by the collector, export decoder and offline comparison; no capture or control authority |
 | [`crates/leserpent-domain/`](../crates/leserpent-domain) | shared command/query/event model | control vocabulary |
 | [`crates/leselang-syntax/`](../crates/leselang-syntax) | navigation only; source snapshot retired | implementation comes from pinned independent Leselang |
 | [`crates/leselang-runtime-core/`](../crates/leselang-runtime-core) | navigation only; source snapshot retired | implementation comes from pinned independent Leselang |
@@ -41,6 +42,7 @@ changing a cross-project boundary.
 | [`crates/leserpent-cli/`](../crates/leserpent-cli) | native operator client | no independent semantics |
 | [`crates/leserpent-frontend-package/`](../crates/leserpent-frontend-package) | bounded frontend package validation and extraction | asset integrity, not control authority |
 | [`apps/leserpent-avalonia/`](../apps/leserpent-avalonia) | desktop renderer and multi-daemon hub | no independent semantics |
+| [`apps/leserpent-lese/`](../apps/leserpent-lese/README.md) | isolated LeseLang 0.4.7 host for Hub cards and saved comparisons | one-shot scalar reads; no daemon or product VM |
 | [`apps/leserpent-mobile/`](../apps/leserpent-mobile) | mobile renderer | no independent semantics |
 | [`apps/leserpent/`](../apps/leserpent) | ASP.NET/TypeScript Web compatibility bridge | migration and rendering only |
 | [`apps/etragon/`](../apps/etragon) | optional advisory sideplane | append-only advice, never control truth |
@@ -127,6 +129,7 @@ GewyLang source -> gewylang-contract -> gewylang-syntax
 silvortex-bounded-io -> Gewyvern / protocol / adapters / CLI / daemon
 silvortex-identity -> Gewyvern install contract / leserpent-domain
 gewyvern-install-contract -> Gewyvern installer / protocol / adapters
+gewyvern-capture-contract -> Gewyvern collector / export / Leserpent offline reader
 
 Host-neutral Leselang syntax / runtime-core
   -> native HIR / native VM facade
@@ -166,6 +169,12 @@ cores; ordinary builds do not require a sibling checkout. Local core source/test
 snapshots are retired; a complete reviewed inventory checks resolved upstream bytes.
 See [repository ownership and cutover](leselang-repository-handoff.md). Repository
 bootstrap does not promote complete language or durable-runtime acceptance.
+
+The independent [read-only evaluator](../apps/leserpent-lese/README.md)
+uses the 0.4.7 embedding API with its own manifest and lock. The product
+passes an anonymous, bounded projection over stdin, never a VM object.
+It does not introduce a second native identity into the root Cargo graph
+or change the meaning of existing automation programs.
 
 The [product cleanup closeout](leselang-repository-handoff.md#product-cleanup-closeout)
 records the retained compatibility APIs and product adapters; their presence is

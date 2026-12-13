@@ -56,7 +56,7 @@ extension; the free self-hosted implementation and its existing local/remote
 control surfaces remain intact. The machine contract is
 `project/product/open-source-core.json`.
 
-Leserpent is the first reference host of Leselang, an independently evolving
+Leserpent is a reference host of Leselang, an independently evolving
 embeddable control language. This released product contract does not limit the
 language to Leserpent or GUI automation. Its independent runtime extraction
 and distant nuis OS / sirius kernel shell direction are defined in the

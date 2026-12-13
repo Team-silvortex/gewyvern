@@ -5,6 +5,46 @@ fn repository_root() -> PathBuf {
 }
 
 #[test]
+fn desktop_native_aot_dependencies_share_one_locked_toolchain() {
+    let src = repository_root().join("apps/leserpent-avalonia/src");
+    let props = std::fs::read_to_string(src.join("NativeAotToolchain.props")).unwrap();
+    for name in [
+        "Leserpent.Avalonia",
+        "Leserpent.RemoteClient",
+        "Leserpent.RendererCore",
+    ] {
+        let project =
+            std::fs::read_to_string(src.join(name).join(format!("{name}.csproj"))).unwrap();
+        assert!(
+            project.contains(r#"<Import Project="../NativeAotToolchain.props" />"#),
+            "{name}"
+        );
+        assert!(!project.contains("<KnownILCompilerPack"), "{name}");
+    }
+    let lock: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(src.join("Leserpent.Avalonia/packages.lock.json")).unwrap(),
+    )
+    .unwrap();
+    let graph = &lock["dependencies"];
+    let version = graph["net10.0"]["Microsoft.DotNet.ILCompiler"]["resolved"]
+        .as_str()
+        .unwrap();
+    assert!(props.contains(&format!(">{version}</NativeAotToolchainVersion>")));
+    assert_eq!(
+        graph["net10.0"]["Microsoft.NET.ILLink.Tasks"]["resolved"],
+        version
+    );
+    for rid in ["osx-arm64", "linux-x64"] {
+        let target = &graph[format!("net10.0/{rid}")];
+        assert_eq!(target["Microsoft.DotNet.ILCompiler"]["resolved"], version);
+        assert_eq!(
+            target[format!("runtime.{rid}.Microsoft.DotNet.ILCompiler")]["resolved"],
+            version
+        );
+    }
+}
+
+#[test]
 fn linux_publish_builds_and_installs_the_rust_compatibility_bridge() {
     let root = repository_root();
     assert!(

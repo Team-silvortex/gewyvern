@@ -677,8 +677,24 @@ fn compile_specs(root: &Path, options: &BuildOptions, check_only: bool) -> Vec<P
             ProcessSpec::new("leserpent-desktop", "dotnet", arguments, root)
                 .track_dotnet_restore(DESKTOP_DEVELOPMENT_PROJECTS),
         );
+        specs.push(desktop_lese_spec(root, check_only, options.release));
     }
     specs
+}
+
+fn desktop_lese_spec(root: &Path, check_only: bool, release: bool) -> ProcessSpec {
+    let mut args = vec![
+        OsString::from(if check_only { "check" } else { "build" }),
+        OsString::from("--locked"),
+        OsString::from("--manifest-path"),
+        OsString::from("apps/leserpent-lese/Cargo.toml"),
+        OsString::from("--target-dir"),
+        cargo_target_root(root).into_os_string(),
+    ];
+    if release {
+        args.push(OsString::from("--release"));
+    }
+    ProcessSpec::new("desktop-lese", "cargo", args, root)
 }
 
 fn add_dotnet_restore_mode(
@@ -1548,6 +1564,7 @@ fn desktop_pipeline(root: &Path, options: &DesktopOptions) -> Result<PathBuf, St
     );
     let native_tools = desktop_native_tools_spec(root, options.apple_release.is_some());
     run_parallel(vec![restore, native_tools], options.dry_run)?;
+    run_one(desktop_lese_spec(root, false, true), options.dry_run)?;
 
     if !options.dry_run {
         reset_managed_directory(&publish_dir, &managed_root)?;
@@ -1575,6 +1592,10 @@ fn desktop_pipeline(root: &Path, options: &DesktopOptions) -> Result<PathBuf, St
 
     let mut pending_guard = None;
     if !options.dry_run {
+        let evaluator = release_dir.join("leserpent-lese");
+        require_file(&evaluator, "Lese evaluator", false)?;
+        fs::copy(&evaluator, publish_dir.join("leserpent-lese"))
+            .map_err(|error| format!("failed to stage Lese evaluator: {error}"))?;
         if let Some(parent) = output.parent() {
             fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
@@ -2091,7 +2112,12 @@ mod tests {
         assert!(!options.release);
         assert!(!options.restore);
         let specs = build_specs(Path::new("/repo"), &options);
-        assert_eq!(specs.len(), 3);
+        assert_eq!(specs.len(), 4);
+        assert!(
+            specs[3]
+                .rendered()
+                .contains("cargo build --locked --manifest-path apps/leserpent-lese/Cargo.toml")
+        );
         assert!(
             specs[0]
                 .rendered()
@@ -2119,7 +2145,12 @@ mod tests {
         assert!(!options.release);
         assert!(!options.restore);
         let specs = check_specs(Path::new("/repo"), &options);
-        assert_eq!(specs.len(), 3);
+        assert_eq!(specs.len(), 4);
+        assert!(
+            specs[3]
+                .rendered()
+                .contains("cargo check --locked --manifest-path apps/leserpent-lese/Cargo.toml")
+        );
         assert!(
             specs[0]
                 .rendered()

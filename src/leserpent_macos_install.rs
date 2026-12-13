@@ -18,6 +18,7 @@ use crate::native_binary::file_is_mach_o_arm64;
 const APP_NAME: &str = "Leserpent.app";
 const EXECUTABLE: &str = "Leserpent.Avalonia";
 const DAEMON_EXECUTABLE: &str = "leserpentd";
+const LESE_EXECUTABLE: &str = "leserpent-lese";
 const MAX_BUNDLE_FILES: usize = 256;
 const MAX_BUNDLE_DIRECTORIES: usize = 512;
 const MAX_BUNDLE_DEPTH: usize = 32;
@@ -370,8 +371,9 @@ fn validate_native_payloads(app: &Path) -> Result<(Vec<PathBuf>, bool), String> 
         let name = entry.file_name();
         let is_main = name == EXECUTABLE;
         let is_daemon = name == DAEMON_EXECUTABLE;
+        let is_lese = name == LESE_EXECUTABLE;
         let is_library = path.extension().is_some_and(|value| value == "dylib");
-        if !is_main && !is_daemon && !is_library {
+        if !is_main && !is_daemon && !is_lese && !is_library {
             return Err(format!(
                 "application bundle contains an unsupported native payload: {}",
                 path.display()
@@ -381,6 +383,8 @@ fn validate_native_payloads(app: &Path) -> Result<(Vec<PathBuf>, bool), String> 
             "application executable"
         } else if is_daemon {
             "local orchestra daemon"
+        } else if is_lese {
+            "Lese evaluator"
         } else {
             "native library"
         };
@@ -390,7 +394,7 @@ fn validate_native_payloads(app: &Path) -> Result<(Vec<PathBuf>, bool), String> 
         {
             return Err(format!("{label} is not an arm64 Mach-O"));
         }
-        if is_main || is_daemon {
+        if is_main || is_daemon || is_lese {
             require_executable(&path, label)?;
         }
         payloads.push(path);
@@ -1140,6 +1144,18 @@ mod tests {
         .unwrap();
         let second = validate_bundle(&app).unwrap();
         assert_ne!(first.native_payload_hash, second.native_payload_hash);
+
+        let lese = app.join("Contents/MacOS").join(LESE_EXECUTABLE);
+        fs::copy(app.join("Contents/MacOS").join(DAEMON_EXECUTABLE), &lese).unwrap();
+        let third = validate_bundle(&app).unwrap();
+        assert_ne!(second.native_payload_hash, third.native_payload_hash);
+        fs::set_permissions(&lese, fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(
+            validate_bundle(&app)
+                .unwrap_err()
+                .contains("Lese evaluator")
+        );
+        fs::set_permissions(&lese, fs::Permissions::from_mode(0o755)).unwrap();
 
         fs::remove_file(app.join("Contents/MacOS").join(DAEMON_EXECUTABLE)).unwrap();
         assert!(validate_bundle(&app).unwrap_err().contains("daemon"));

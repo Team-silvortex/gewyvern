@@ -15,6 +15,7 @@ Use the [repository map](../docs/monorepo-stack.md) for complete source ownershi
 | --- | --- |
 | [GewyLang Playground](gewylang-playground/README.md) | Offline browser editor and synthetic replay using the Rust compiler and runtime |
 | [Avalonia desktop](leserpent-avalonia/README.md) | Native multi-daemon hub and renderer |
+| [Lese rule evaluator](leserpent-lese/README.md) | Rust consumer of the standalone LeseLang VM for Hub cards and offline comparisons |
 | [Mobile](leserpent-mobile/README.md) | Mobile renderer using the same authority protocol |
 | [Web compatibility bridge](leserpent/README.md) | ASP.NET compatibility and TypeScript browser rendering; no separate control authority |
 | [Etragon](etragon/README.md) | Optional advisory sidecar; never the owner of evidence or control truth |

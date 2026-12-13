@@ -8,6 +8,8 @@
     <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
   </PropertyGroup>
 
+  <Import Project="../NativeAotToolchain.props" />
+
   <ItemGroup>
     <ProjectReference Include="../Leserpent.RendererCore/Leserpent.RendererCore.csproj" />
   </ItemGroup>

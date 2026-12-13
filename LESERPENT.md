@@ -64,6 +64,74 @@ Avalonia desktop / Web / Rust CLI / Leselang
 The Hub is the normal entry point. An account is optional, and the application
 does not require a remote connection before local Orchestra can be used.
 
+### Compare Saved Captures
+
+In a build from this checkout, open **Hub → Compare captures**. Use
+`east/dns` and `west/dns` as labels and select [sample A](docs/examples/dns-saved-a.json)
+and [sample B](docs/examples/dns-saved-b.json). These are synthetic, reduced
+UDP/53 observations, not complete replay bundles. The event spans overlap.
+Enter `1797163200136` as the cutoff: only A now predates it. Clear B and
+compare again: A remains readable and B is marked missing.
+
+The CLI uses the same Rust reader. Neither entry starts a service or uses
+Team, daemon or deployment credentials.
+
+```sh
+cargo build --locked --profile lean -p leserpent-cli -p leserpentd
+./target/lean/leserpent --json evidence compare east/dns docs/examples/dns-saved-a.json west/dns docs/examples/dns-saved-b.json
+```
+
+Use the bundled `leserpentd` or, when running the desktop from source,
+set `LESERPENT_DAEMON_PATH` to the absolute path of that build's
+`target/lean/leserpentd`. The desktop invokes its one-shot local reader,
+not a running daemon or remote endpoint. See [comparison limits and exit codes](docs/leserpent-2-roadmap.md#read-only-evidence-comparison).
+
+### Check A Comparison With Lese
+
+In **Compare captures**, choose [dns-overlap.lese](docs/examples/dns-overlap.lese)
+and compare the two samples above. The rule asks whether the recorded spans
+overlap **and** the two exports have the same number of facts. It passes on
+the pair and rejects a missing or stale peer without reading its counters.
+The evidence assessment stays visible independently of the rule.
+
+The desktop package builds the evaluator. For a CLI checkout, run the
+previous build and then:
+
+```sh
+cargo build --locked --profile lean --manifest-path apps/leserpent-lese/Cargo.toml --target-dir target
+./target/lean/leserpent-lese --catalog
+./target/lean/leserpent --json evidence compare east/dns docs/examples/dns-saved-a.json west/dns docs/examples/dns-saved-b.json --lese-check docs/examples/dns-overlap.lese
+```
+
+Expect `lese_check.status=passed` and three reads. Add
+`--since-ms 1797163200136` for `gaps`, `rejected` and one read. See the
+[read-only Lese host](apps/leserpent-lese/README.md) for supported operations,
+limits and the distinction from existing daemon automation.
+
+### Check A Hub Card With Lese
+
+Open **Lese check** on a daemon card in the desktop Hub, then **Run check**.
+The [built-in rule](docs/examples/hub-live.lese) reads the topology phase.
+Only if it is `live` does it check whether Refresh is enabled. A pass means
+both were true for this view. It does not refresh the card or test connectivity.
+Cached and retained snapshots reject the example after just one observation.
+
+To see what the Hub filter did, filter to one runtime, open its daemon's
+check and replace the example with:
+
+```lese
+fn main() =
+  bind(row: gui.find(name: "visible_runtime_count"),
+    body: bind(count: gui.observe(target: row, field: "value"),
+      body: eq(left: count, right: "1")))
+```
+
+Compare with `runtime_count`, which counts the full snapshot, not the six-row
+preview. Use **Reset example** to go back. Editing or replacing this view
+invalidates the result; refreshing another card does not. No account is
+required. For source builds use the evaluator build and daemon path above.
+See the [card catalog and limits](apps/leserpent-lese/README.md#hub-card-rules).
+
 ### Choose A Package To Build
 
 | Goal | Community artifact |
