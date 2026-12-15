@@ -10,8 +10,9 @@ use gewyvern::ledger::PacketDir;
 use gewyvern::ledger::{QuicFrameType, QuicPacketType};
 use std::time::{Duration, SystemTime};
 use support::{
-    packet_fact_with_dir, route_fact, sock_lineage_fact, tcp_state_fact_with_ports,
-    udp_packet_fact_with_dir, udp_packet_fact_with_dir_and_ports_and_payload, udp_quic_meta_fact,
+    http3_stream_fact, packet_fact_with_dir, route_fact, sock_lineage_fact,
+    tcp_state_fact_with_ports, udp_packet_fact_with_dir,
+    udp_packet_fact_with_dir_and_ports_and_payload, udp_quic_meta_fact,
 };
 
 fn dsl_fixture_path(name: &str) -> String {
@@ -310,25 +311,23 @@ fn http3_transaction_composes_client_and_server_components() {
         None,
         vec![QuicFrameType::Crypto],
     ));
-    client_session.ingest(udp_quic_meta_fact(
+    client_session.ingest(http3_stream_fact(
         6,
         1101,
         PacketDir::Egress,
         Some(53000),
         Some(443),
-        false,
-        None,
-        vec![QuicFrameType::Stream],
+        0,
+        true,
     ));
-    client_session.ingest(udp_quic_meta_fact(
+    client_session.ingest(http3_stream_fact(
         7,
         1101,
         PacketDir::Ingress,
         Some(53000),
         Some(443),
+        0,
         false,
-        None,
-        vec![QuicFrameType::Stream],
     ));
     client_session.ingest(udp_quic_meta_fact(
         8,
@@ -395,25 +394,23 @@ fn http3_transaction_composes_client_and_server_components() {
         None,
         vec![QuicFrameType::Crypto],
     ));
-    server_session.ingest(udp_quic_meta_fact(
+    server_session.ingest(http3_stream_fact(
         15,
         2202,
         PacketDir::Ingress,
         Some(443),
         Some(53000),
-        false,
-        None,
-        vec![QuicFrameType::Stream],
+        0,
+        true,
     ));
-    server_session.ingest(udp_quic_meta_fact(
+    server_session.ingest(http3_stream_fact(
         16,
         2202,
         PacketDir::Egress,
         Some(443),
         Some(53000),
+        0,
         false,
-        None,
-        vec![QuicFrameType::Stream],
     ));
     server_session.ingest(udp_quic_meta_fact(
         17,
