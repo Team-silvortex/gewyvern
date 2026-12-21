@@ -74,3 +74,14 @@ pub(super) fn check(
     assert_eq!(replay.protocol_ir, export.protocol_ir);
     export
 }
+
+#[test]
+fn byte_control_changes_only_the_selected_payload_offset() {
+    use crate::support::control::arp_packet_fact;
+    use gewyvern::ledger::PacketDir::Egress;
+
+    let request = arp_packet_fact(3, Egress, 1);
+    let changed = byte(&request, 7, 2);
+    assert_eq!(changed, arp_packet_fact(3, Egress, 2));
+    assert_eq!(request, arp_packet_fact(3, Egress, 1));
+}

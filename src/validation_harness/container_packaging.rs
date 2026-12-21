@@ -1134,7 +1134,10 @@ expect_contains /tmp/mqtt.json '"operator_guidance_action":"collect_more_runtime
 expect_contains /tmp/amqp.json '"primary_module_kind":"message_session"'
 expect_contains /tmp/amqp.json '"operator_guidance_action":"collect_more_runtime_evidence"'
 expect_contains /tmp/radius.json '"primary_module_kind":"authentication_exchange"'
-expect_contains /tmp/radius.json '"operator_guidance_action":"collect_more_runtime_evidence"'
+expect_contains /tmp/radius.json '"ingest_trust_mode":"synthetic-demo"'
+expect_contains /tmp/radius.json '"primary_failure_basis":"none"'
+expect_contains /tmp/radius.json '"operator_guidance_action":"manual_review"'
+expect_contains /tmp/radius.json '"operator_guidance_reason":"heuristic_summary"'
 expect_contains /tmp/snmp.json '"primary_module_kind":"management_query"'
 expect_contains /tmp/snmp.json '"ingest_trust_mode":"synthetic-demo"'
 expect_contains /tmp/snmp.json '"primary_failure_basis":"none"'
@@ -1147,7 +1150,10 @@ expect_contains /tmp/imap.json '"operator_guidance_action":"collect_more_runtime
 expect_contains /tmp/pop3.json '"primary_module_kind":"authentication_exchange"'
 expect_contains /tmp/pop3.json '"operator_guidance_action":"collect_more_runtime_evidence"'
 expect_contains /tmp/kerberos.json '"primary_module_kind":"authentication_exchange"'
-expect_contains /tmp/kerberos.json '"operator_guidance_action":"collect_more_runtime_evidence"'
+expect_contains /tmp/kerberos.json '"ingest_trust_mode":"synthetic-demo"'
+expect_contains /tmp/kerberos.json '"primary_failure_basis":"none"'
+expect_contains /tmp/kerberos.json '"operator_guidance_action":"manual_review"'
+expect_contains /tmp/kerberos.json '"operator_guidance_reason":"heuristic_summary"'
 expect_contains /tmp/rtsp.json '"primary_module_kind":"signaling_session"'
 expect_contains /tmp/rtsp.json '"operator_guidance_action":"collect_more_runtime_evidence"'
 
@@ -1192,8 +1198,11 @@ gewyvern --protocol https --entry connect --json --summary-only >/tmp/path-https
 
 expect_contains /tmp/path-tls.json '"primary_module_kind":"tls_handshake"'
 expect_contains /tmp/path-tls.json '"operator_guidance_action":"manual_review"'
-expect_contains /tmp/path-https-connect.json '"primary_module_kind":"network_module"'
-expect_contains /tmp/path-https-connect.json '"operator_guidance_action":"manual_review"'
+expect_contains /tmp/path-https-connect.json '"primary_module_kind":"transport_session"'
+expect_contains /tmp/path-https-connect.json '"ingest_trust_mode":"synthetic-demo"'
+expect_contains /tmp/path-https-connect.json '"primary_failure_basis":"missing_transition"'
+expect_contains /tmp/path-https-connect.json '"operator_guidance_action":"collect_more_runtime_evidence"'
+expect_contains /tmp/path-https-connect.json '"operator_guidance_reason":"missing_transition"'
 
 gewyvern --protocol socks5 --entry auth --json --summary-only >/tmp/path-socks5-auth.json
 

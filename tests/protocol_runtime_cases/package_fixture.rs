@@ -182,3 +182,17 @@ impl<'a> Entry<'a> {
         export
     }
 }
+
+#[test]
+fn tcp_fixture_without_packets_exports_only_client_setup_facts() {
+    let entry = Entry::new("websocket", "upgrade", 80);
+    let export = entry.check(&[], &[], false);
+    assert_eq!(
+        export.facts,
+        [
+            sock_lineage_fact(1, 42, 8000, "client"),
+            tcp_state_fact_with_ports(2, 42, 1, 2, 45000, 80),
+            route_fact(3, 42, 6),
+        ]
+    );
+}
