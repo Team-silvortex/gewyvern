@@ -1,0 +1,67 @@
+name: GewyLang Playground
+
+on:
+  push:
+    branches: [main]
+    paths: &playground
+      - .github/workflows/pages.yml
+      - apps/gewylang-playground/**
+      - Cargo.toml
+      - Cargo.lock
+      - .cargo/**
+      - build.rs
+      - src/**
+      - crates/**
+      - protocols/cassandra/**
+      - docs/assets/branding/gewyvern-logo-v1.svg
+  pull_request:
+    branches: [main]
+    paths: *playground
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: playground-pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install Rust with WebAssembly support
+        run: rustup toolchain install 1.98.0 --profile minimal --target wasm32-unknown-unknown
+      - name: Test and build the standalone playground
+        run: |
+          cargo +1.98.0 test --locked --profile lean -p gewylang-playground --lib
+          cargo +1.98.0 run --locked --profile lean -p gewylang-playground
+          sha256sum target/gewylang-playground/index.html
+      - name: Replay the generated page offline in Chrome
+        env:
+          PLAYGROUND_CHROME: google-chrome
+        run: cargo +1.98.0 test --locked --profile lean -p gewylang-playground --test browser -- --ignored
+      - name: Upload the verified site
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: target/gewylang-playground
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

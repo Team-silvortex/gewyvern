@@ -44,11 +44,13 @@ separate Wasm download is required. Generated artifacts stay out of `main`.
 
 ## GitHub Pages
 
-The public site serves the root of the separate `gh-pages` branch.
-Only `index.html` and an empty `.nojekyll` belong there. After building
-and [verifying](#verify) the page, replace `index.html` on that branch
-with the tested file. GitHub Pages redeploys when the branch changes.
-Pushing to `main` alone does not publish an untested build.
+The [Pages workflow](../../.github/workflows/pages.yml) builds the standalone
+file and runs the library tests and offline Chrome replay on relevant pull
+requests and pushes to `main`. Only `main` publishes the tested output from
+`target/gewylang-playground/`. No generated files or deployment branch are
+needed. To republish, run **GewyLang Playground** from Actions on `main`.
+Keep the Pages source set to **GitHub Actions** and the `github-pages`
+environment restricted to `main`.
 
 ## Scope
 
