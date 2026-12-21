@@ -11,6 +11,49 @@ use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[test]
+fn package_guidance_checks_match_the_synthetic_summaries() {
+    // Match the exact packaged CLI assertions without running Docker or a shell.
+    let gate = include_str!("../../validation_harness/container_packaging.rs");
+    for (protocol, entry, output) in [
+        ("radius", "access", "radius"),
+        ("kerberos", "as", "kerberos"),
+        ("https", "connect", "path-https-connect"),
+    ] {
+        let args = [
+            "--protocol",
+            protocol,
+            "--entry",
+            entry,
+            "--json",
+            "--summary-only",
+        ];
+        let cli = Cli::from_args(args.map(str::to_owned)).unwrap();
+        let outputs =
+            collect_cli_outputs(&cli, SystemTime::UNIX_EPOCH, &[], crate::UiLocale::detect())
+                .unwrap();
+        let [(name, bundle)] = outputs.as_slice() else {
+            panic!("expected one summary for {protocol}/{entry}");
+        };
+        let summary: serde_json::Value =
+            serde_json::from_str(&super::summary_json(name, bundle)).unwrap();
+        assert_eq!(summary["ingest_trust_mode"], "synthetic-demo");
+        let file = format!("/tmp/{output}.json");
+        assert!(gate.contains(&format!("gewyvern {} >{file}", args.join(" "))));
+        for key in [
+            "primary_module_kind",
+            "operator_guidance_action",
+            "ingest_trust_mode",
+            "primary_failure_basis",
+            "operator_guidance_reason",
+        ] {
+            let value = summary[key].as_str().unwrap();
+            let expected = format!(r#"expect_contains {file} '"{key}":"{value}"'"#);
+            assert!(gate.lines().any(|line| line == expected), "{expected}");
+        }
+    }
+}
+
+#[test]
 fn registered_udp_demos_exercise_the_declared_transaction_keys() {
     for (protocol, entries) in [
         ("coap", &["get", "post", "put", "delete"][..]),
