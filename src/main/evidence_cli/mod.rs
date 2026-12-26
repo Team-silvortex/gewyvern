@@ -1,5 +1,6 @@
 //! Read-only CLI wiring. Protocol modules own their help, error explanations
 //! and text views; the library owns the evidence and assessment.
+mod amqp;
 mod dns;
 mod grpc;
 mod http;
@@ -8,12 +9,16 @@ mod kafka;
 mod memcached;
 mod mqtt;
 mod mysql;
+mod nats;
 mod otlp;
 mod postgres;
+mod preview;
 mod redis;
+mod smtp;
 
-use gewyvern::evidence::Assessment;
+use gewyvern::evidence::{Assessment, FramedInputError};
 use gewyvern::machine_error::{ErrorCategory, MachineError};
+use preview::{examples, gap_lines, ranked, tcp_counters, verdict};
 use silvortex_bounded_io::read_bounded_utf8_regular_file;
 use std::path::Path;
 
@@ -27,6 +32,20 @@ struct Reader {
 // type produced by the same protocol's decoder.
 macro_rules! report_reader {
     ($protocol:ident, $label:literal) => {
+        report_reader!($protocol, $label, $protocol::explain)
+    };
+    ($protocol:ident, $label:literal, framed) => {
+        report_reader!($protocol, $label, |err| {
+            frame_error(
+                err,
+                $label,
+                gewyvern::evidence::$protocol::MAX_REPORT_BYTES,
+                $protocol::EXPECTED,
+                $protocol::EVENT_ERROR,
+            )
+        })
+    };
+    ($protocol:ident, $label:literal, $explain:expr) => {
         Reader {
             name: stringify!($protocol),
             help: $protocol::HELP,
@@ -46,7 +65,7 @@ macro_rules! report_reader {
                 let report = diagnose(&raw).map_err(|err| {
                     input(
                         concat!("evidence_", stringify!($protocol), "_report_invalid"),
-                        $protocol::explain(err),
+                        ($explain)(err),
                     )
                 })?;
                 emit(
@@ -72,11 +91,14 @@ const READERS: &[Reader] = &[
     report_reader!(grpc, "gRPC"),
     report_reader!(otlp, "OTLP"),
     report_reader!(redis, "Redis"),
-    report_reader!(postgres, "PostgreSQL"),
-    report_reader!(mysql, "MySQL"),
-    report_reader!(memcached, "Memcached"),
-    report_reader!(mqtt, "MQTT"),
+    report_reader!(postgres, "PostgreSQL", framed),
+    report_reader!(mysql, "MySQL", framed),
+    report_reader!(memcached, "Memcached", framed),
+    report_reader!(mqtt, "MQTT", framed),
     report_reader!(kafka, "Kafka"),
+    report_reader!(amqp, "AMQP"),
+    report_reader!(nats, "NATS", framed),
+    report_reader!(smtp, "SMTP", framed),
 ];
 
 pub(super) fn print_help() {
@@ -118,6 +140,26 @@ pub(super) fn run(args: &[String]) -> Result<i32, MachineError> {
 
 fn input(code: &'static str, message: impl Into<String>) -> MachineError {
     MachineError::new(code, ErrorCategory::Input, message, false, 2)
+}
+
+fn frame_error(
+    err: FramedInputError,
+    name: &str,
+    limit: u64,
+    expected: &str,
+    event: &str,
+) -> String {
+    match err {
+        FramedInputError::TooLarge => format!("{name} report exceeds {limit} bytes"),
+        FramedInputError::InvalidReport => expected.to_owned(),
+        FramedInputError::InvalidConnection(i) => {
+            format!("inconsistent {name} observations at connections[{i}]")
+        }
+        FramedInputError::InvalidEvent(i, j) => format!("{event} at connections[{i}].events[{j}]"),
+        FramedInputError::InconsistentCoverage => format!(
+            "inconsistent {name} coverage: check incomplete, counters and connection outcomes"
+        ),
+    }
 }
 
 fn read_file(

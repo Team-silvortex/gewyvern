@@ -1,4 +1,3 @@
-use gewyvern::evidence::Assessment;
 use gewyvern::evidence::http2::{
     Activity, Credit, Frame, InputError, Issue, MAX_REPORT_BYTES, Observation, Report, Side, State,
 };
@@ -96,7 +95,7 @@ fn points(row: &Observation) -> impl Iterator<Item = Point<'_>> {
 }
 
 impl Point<'_> {
-    fn priority(&self) -> u8 {
+    fn priority(&self) -> usize {
         if self.issue.is_some() || self.credit.is_some_and(|c| c.conflict) {
             0
         } else {
@@ -194,11 +193,11 @@ impl Point<'_> {
 }
 
 pub(super) fn render(report: &Report) {
-    let label = match report.assessment {
-        Assessment::Observed => "observed",
-        Assessment::Gaps => "gaps; check directions and unresolved exchanges",
-        Assessment::NoObservations => "no observations",
-    };
+    let label = super::verdict(
+        &report.assessment,
+        "no observations",
+        "gaps; check directions and unresolved exchanges",
+    );
     let t = &report.totals;
     println!("HTTP/2 evidence: {label} ({})", report.source_kind);
     println!(
@@ -226,13 +225,9 @@ pub(super) fn render(report: &Report) {
             s.association_issues,
             s.credit_conflicts
         );
-        let requests = s.requests.iter().enumerate();
-        for (n, r) in requests
-            .clone()
-            .filter(|(_, r)| r.state != State::Complete)
-            .take(5)
-            .chain(requests.filter(|(_, r)| r.state == State::Complete).take(4))
-        {
+        for (n, r) in super::examples(&s.requests, [5, 4], |r| {
+            usize::from(r.state == State::Complete)
+        }) {
             let status = r
                 .status
                 .map_or_else(|| "unknown".to_string(), |code| code.to_string());
@@ -262,27 +257,17 @@ pub(super) fn render(report: &Report) {
                 );
             }
             if let Some(c) = &report.counters {
-                println!(
-                    "  TCP: {} unanchored, {} missing cookie, {} admission failures, {} invalid packets",
-                    c.unanchored_payload_packets,
-                    c.missing_cookie,
-                    c.admission_failures,
-                    c.invalid_packets
-                );
+                super::tcp_counters(c);
             }
         }
     }
-    for (priority, limit) in [5, 5, 6, 6].into_iter().enumerate() {
-        for (i, event) in report
-            .observations
-            .iter()
-            .enumerate()
-            .flat_map(|(i, row)| points(row).map(move |event| (i, event)))
-            .filter(|(_, point)| usize::from(point.priority()) == priority)
-            .take(limit)
-        {
-            event.print(i);
-        }
+    let stream = report
+        .observations
+        .iter()
+        .enumerate()
+        .flat_map(|(i, row)| points(row).map(move |event| (i, event)));
+    for (i, event) in super::ranked(stream, [5, 5, 6, 6], |(_, point)| point.priority()) {
+        event.print(i);
     }
     println!(
         "  Examples grouped by priority. END_STREAM closes one half. Credit is not proof of a stall. Use --json for all indexes."

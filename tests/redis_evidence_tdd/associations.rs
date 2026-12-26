@@ -222,3 +222,35 @@ fn disjoint_maps_may_hold_128_one_sided_rows_not_65_in_either_direction() {
         reject(&unbalanced);
     }
 }
+
+#[test]
+fn internal_events_cannot_cross_from_a_reason_to_a_command_or_the_reverse() {
+    for (pointer, symbol, bad_row) in [
+        ("/connections/0/timing/samples/7/command", "summary", 0),
+        (
+            "/connections/0/timing/samples/7/command",
+            "unmatched_frames",
+            0,
+        ),
+        ("/connections/1/timing/reason", "GET", 1),
+        ("/connections/1/timing/reason", "measured", 1),
+        ("/connections/1/timing/reason", "finish", 1),
+    ] {
+        let mut input = fixture(TIMING);
+        *input.pointer_mut(pointer).unwrap() = json!(symbol);
+        assert_eq!(
+            diagnose(&input.to_string()).unwrap_err(),
+            InputError::InvalidTiming(bad_row)
+        );
+    }
+}
+
+#[test]
+fn a_large_bulk_length_cannot_alias_the_zero_selector() {
+    let mut input = fixture(TIMING);
+    input["connections"][0]["replies"][1]["bytes"] = json!(65_536);
+    let report = read(&input);
+    assert_eq!(report.replies.zero_byte_bulk, 1);
+    assert_eq!(report.replies.bulk_bytes, 65_536 + 17);
+    assert_eq!(report.timing_summary.unwrap().elapsed_ns.samples, 8);
+}

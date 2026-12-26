@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "kind": "smtp_exchange_trace",
+  "connections": [
+    {
+      "pipelining": true,
+      "events": [
+        {"type":"mail"},
+        {"type":"rcpt","recipient_index":4},
+        {"type":"rcpt","recipient_index":1},
+        {"type":"rcpt","recipient_index":7},
+        {"type":"data"},
+        {"type":"reply","smtp_code":250},
+        {"type":"reply","smtp_code":450},
+        {"type":"reply","smtp_code":251},
+        {"type":"reply","smtp_code":550},
+        {"type":"reply","smtp_code":354},
+        {"type":"end_of_data"},
+        {"type":"reply","smtp_code":250},
+        {"type":"quit"},
+        {"type":"reply","smtp_code":221}
+      ]
+    }
+  ]
+}

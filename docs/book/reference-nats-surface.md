@@ -21,6 +21,10 @@ The current NATS family models four text-command paths on TCP port `4222`:
 - subject subscription and delivery through `SUB` and `MSG`
 - server-side protocol or authorization errors through `-ERR`
 
+For saved sizes and independently ordered subscription, queue and request
+links, use [offline Core NATS evidence](../nats-evidence.md). These package
+markers do not identify individual requests or their recipients.
+
 ## NATS Surface Map
 
 ### Session

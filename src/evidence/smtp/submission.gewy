@@ -1,0 +1,108 @@
+//! SMTP submission over ordered, complete reply metadata. First matching row wins.
+template :smtp_submission
+
+|> events :mail, :rcpt, :data, :end_of_data, :rset, :noop, :quit, :reply, :disconnect, :finish
+    |> members :summary
+|> states :outcome.default, :incomplete, :mail_temporary_failure, :mail_permanent_failure
+    |> members :all_recipients_rejected, :data_temporary_failure, :data_permanent_failure
+    |> members :awaiting_body_end, :awaiting_final_reply, :final_temporary_failure
+    |> members :final_permanent_failure, :accepted, :reset, :aborted, :ambiguous
+|> facts :seen_data, :no_recipients, :unknown_recipient, :no_body, :no_accepted, :all_rejected
+|> effect :recipient, :recipient_outcome, :accepted, :temporary_failure, :permanent_failure
+    |> members :blocked, :unknown
+|> effect :issue, :issue, :missing_reply, :unmatched_reply, :reply_mismatch, :ambiguous_turn
+    |> members :command_in_body, :unexpected_reply, :after_close, :missing_mail
+    |> members :no_accepted_recipient, :unknown_reset, :missing_data, :missing_body_end
+    |> members :missing_final_reply, :incomplete_envelope
+|> effect :result, :label, :ready_for_body, :accepted, :temporary_failure, :permanent_failure
+|> effect :flow, :flow.default, :keep, :begin, :track, :end, :reset, :reset_unknown, :close
+    |> members :submitted, :recoverable
+|> effect :wire, :wire.host
+|> counters :count, :counts, :ready_for_body, :data_temporary_failures, :data_permanent_failures
+    |> members :accepted, :final_temporary_failures, :final_permanent_failures
+    |> members :awaiting_body_end, :awaiting_final_reply
+|> counters :tally, :exchange_summary, :mail_temporary_failures, :mail_permanent_failures
+    |> members :rcpt_accepted, :rcpt_temporary_failures, :rcpt_permanent_failures, :rcpt_blocked
+    |> members :rcpt_unknown, :partially_accepted.total, :all_rejected.total
+    |> members :submitted_recipients.total, :resets, :reset_failures, :reset_unknown
+    |> members :recovered.total, :transactions.host
+
+# Framing and command group boundaries, before envelope interpretation.
+|> on :reply, 421, wire: :close
+|> on :reply, 200, 599, wire: :ordinary
+|> on :data, :command, wire: :barrier
+|> on :noop, :command, wire: :barrier
+|> on :quit, :command, wire: :barrier
+|> on :end_of_data, :command, wire: :terminator
+
+# Only a witnessed successful MAIL or RSET can re-anchor an ambiguous FIFO.
+|> on :mail, 250, next: :incomplete, wire: :anchor, flow: :begin
+|> on :mail, 400, 499, next: :mail_temporary_failure, flow: :begin, tally: :mail_temporary_failures
+|> on :mail, 500, 599, next: :mail_permanent_failure, flow: :begin, tally: :mail_permanent_failures
+|> on :mail, :missing, next: :ambiguous, flow: :begin
+|> on :mail, next: :ambiguous, issue: :unexpected_reply, flow: :begin
+|> on :rset, 250, wire: :anchor, flow: :reset, tally: :resets
+|> on :rset, 400, 599, tally: :reset_failures
+|> on :rset, flow: :reset_unknown, issue: :unknown_reset, tally: :reset_unknown
+|> on :noop, 250, flow: :keep
+|> on :noop, 200, 399, issue: :unexpected_reply
+|> on :quit, 221, wire: :close
+|> on :quit, 200, 399, issue: :unexpected_reply
+
+|> on :rcpt, :orphan, issue: :missing_mail
+|> on :rcpt, :seen_data, issue: :ambiguous_turn
+|> on :rcpt, 250, 251, :state.incomplete, recipient: :accepted, tally: :rcpt_accepted
+|> on :rcpt, 400, 499, :state.incomplete, recipient: :temporary_failure, tally: :rcpt_temporary_failures
+|> on :rcpt, 500, 599, :state.incomplete, recipient: :permanent_failure, tally: :rcpt_permanent_failures
+|> on :rcpt, 400, 599, :state.mail_temporary_failure, recipient: :blocked, tally: :rcpt_blocked
+|> on :rcpt, 400, 599, :state.mail_permanent_failure, recipient: :blocked, tally: :rcpt_blocked
+|> on :rcpt, :missing, recipient: :unknown, tally: :rcpt_unknown
+|> on :rcpt, recipient: :unknown, tally: :rcpt_unknown, issue: :unexpected_reply
+
+# Unguarded DATA and dot transitions also classify the envelope-free saved turns.
+|> on :data, :orphan, issue: :missing_mail
+|> on :data, :seen_data, issue: :ambiguous_turn
+|> on :data, :missing, flow: :track
+|> on :data, 354, :no_recipients, next: :ambiguous, issue: :ambiguous_turn, flow: :track
+|> on :data, 354, :unknown_recipient, next: :ambiguous, issue: :ambiguous_turn, flow: :track
+|> on :data, 354, :gap, next: :ambiguous, issue: :ambiguous_turn, flow: :track
+|> on :data, 354, :unless.incomplete, next: :ambiguous, issue: :ambiguous_turn, flow: :track
+|> on :data, 400, 599, :unless.incomplete, flow: :track
+|> on :data, 354, wire: :body, next: :awaiting_body_end, flow: :track
+|> on :data, 400, 499, next: :data_temporary_failure, flow: :track
+|> on :data, 500, 599, next: :data_permanent_failure, flow: :track
+|> on :data, next: :ambiguous, issue: :unexpected_reply, flow: :track
+
+# A pipelined dot may only drain a body after all recipients were refused.
+|> on :end_of_data, :orphan, issue: :missing_data
+|> on :end_of_data, :no_body, issue: :missing_data
+|> on :end_of_data, :missing, next: :awaiting_final_reply, issue: :missing_final_reply, flow: :end
+|> on :end_of_data, 250, :no_accepted, next: :ambiguous, issue: :no_accepted_recipient, flow: :end
+|> on :end_of_data, :gap, next: :ambiguous, issue: :ambiguous_turn, flow: :end
+|> on :end_of_data, :unless.awaiting_body_end, next: :ambiguous, issue: :ambiguous_turn, flow: :end
+|> on :end_of_data, 250, next: :accepted, flow: :end
+|> on :end_of_data, 400, 499, next: :final_temporary_failure, flow: :end
+|> on :end_of_data, 500, 599, next: :final_permanent_failure, flow: :end
+|> on :end_of_data, next: :ambiguous, issue: :unexpected_reply, flow: :end
+
+# Close the old envelope before opening another one. Rejection takes priority.
+|> on :finish, :state.awaiting_body_end, issue: :missing_body_end, count: :awaiting_body_end
+|> on :finish, :state.incomplete, :all_rejected, next: :all_recipients_rejected
+|> on :finish, :state.incomplete, :cause.reset, next: :reset
+|> on :finish, :state.incomplete, :cause.reset_unknown, next: :ambiguous
+|> on :finish, :state.incomplete, :cause.close, next: :aborted
+|> on :finish, :state.incomplete, issue: :incomplete_envelope
+
+# Project the next state, not the triggering code: guards can veto a success.
+|> on :summary, :state.awaiting_body_end, count: :ready_for_body, result: :ready_for_body
+|> on :summary, :state.awaiting_final_reply, count: :awaiting_final_reply
+# Recovery concerns only the immediately preceding envelope on this connection.
+|> on :summary, :state.accepted, flow: :submitted, count: :accepted, result: :accepted
+|> on :summary, :state.mail_temporary_failure, flow: :recoverable
+|> on :summary, :state.mail_permanent_failure, flow: :recoverable
+|> on :summary, :state.all_recipients_rejected, flow: :recoverable
+|> on :summary, :state.data_temporary_failure, flow: :recoverable, count: :data_temporary_failures, result: :temporary_failure
+|> on :summary, :state.data_permanent_failure, flow: :recoverable, count: :data_permanent_failures, result: :permanent_failure
+|> on :summary, :state.final_temporary_failure, flow: :recoverable, count: :final_temporary_failures, result: :temporary_failure
+|> on :summary, :state.final_permanent_failure, flow: :recoverable, count: :final_permanent_failures, result: :permanent_failure
+|> on :summary, :state.reset, flow: :recoverable

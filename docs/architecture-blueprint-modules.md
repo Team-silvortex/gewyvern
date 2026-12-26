@@ -80,18 +80,49 @@ These files should stay thin.
 
 ### Saved Evidence
 
-The [CLI registry](../src/main/evidence_cli/mod.rs) selects readers before
-runtime startup. It owns help, bounded file reads, error codes and rendering.
-DNS accepts several related inputs; the other readers accept one report.
+The [CLI registry](../src/main/evidence_cli/mod.rs) runs before runtime
+startup. Register a single-file reader with `report_reader!` rather than
+copying file access, options, error codes or exit status handling. DNS has
+separate inputs. The [text preview](../src/main/evidence_cli/preview.rs)
+selects examples by priority and quota; it never limits JSON or changes the
+[library assessment](../src/evidence.rs).
 
-The [library](../src/evidence.rs) owns assessment. Known gaps take precedence
-over an empty window. [TCP metadata](../src/evidence/tcp.rs) and the
-[framed report envelope](../src/evidence/framed.rs) are shared;
-protocol modules own the meaning of each event and unresolved exchange.
-For example, [MQTT associations](../src/evidence/mqtt/exchange.rs) consume
-only ordered trace rows. Broker-only frames never enter the session tracker.
+Choose a [report path](../src/evidence/framed/report.rs) by what the input
+actually proves, not by the protocol name:
+
+| Input | Path | Protocol responsibility |
+| --- | --- | --- |
+| Saved socket observations | `Report::captured` | Check frame semantics and count observed work. Never infer an exchange summary. |
+| Ordered, connection-local trace | `Report::trace` | Interpret each connection and finalize its request summary, as in [SMTP](../src/evidence/smtp/exchange.rs). |
+| Explicit cross-connection evidence | `Report::correlated` | Resolve the whole timeline before marking gaps on earlier rows, as in [MQTT](../src/evidence/mqtt/exchange.rs). |
+
+Reuse [bounded named records](../src/export/observations.rs) and the
+[framed input checks](../src/evidence/framed.rs). Use `Events<E>` for
+event-only rows and `map_events` for one-to-one projections; invalid input
+must keep its original connection and event indexes. Omitted fields are not
+explicit nulls. [TCP metadata](../src/evidence/tcp.rs) belongs to captures,
+not to independent traces. A pending request can be a diagnosis gap without
+making the capture incomplete. An upper layer inherits transport gaps, not
+transport success.
+
+For event-driven readers, start with the [saved evidence bindings](gewylang-contract.md#saved-evidence-host).
+Declare the event vocabulary, states, effects and counters next to the rules.
+The [build adapter](../build.rs) asks the independent compiler for Rust types
+and increments. Do not mirror them in handwritten Rust. The host still
+validates input fields, maintains indexes and computes weighted totals.
+The [ordered prefix](../src/evidence/framed/ordered.rs) is a cursor, not
+a universal FIFO. Choose the association model supported by the input:
+
+| Rules | Evidence needed to associate |
+| --- | --- |
+| [SMTP](../src/evidence/smtp/submission.gewy) | A complete reply group or a confirmed anchor. Unconfirmed turns stay provisional. |
+| [Redis RESP2](../src/evidence/redis/serial.gewy) | An exact, isolated sample for every frame on a measured socket. No inferred links for a batch. |
+| [Memcached](../src/evidence/memcached/binary.gewy) | A unique connection-local tag and operation. Only a matched marker can bound earlier silence. |
+| [MQTT](../src/evidence/mqtt/delivery.gewy) | A directional packet ID and an explicit session timeline, not a positional match. |
+
 An offline reader may reuse a collector's metadata types, never its attachment
-or service lifecycle. See [saved examples](cli-recipes.md#read-saved-reports).
+or service lifecycle. Check the [CLI contract](../tests/machine_error_contract_tdd/evidence_cli.rs)
+and [saved examples](cli-recipes.md#read-saved-reports) in both text and JSON.
 
 ### Reporting And API
 

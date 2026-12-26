@@ -215,6 +215,14 @@ fn event_field_order_and_json_escapes_do_not_change_pairing() {
     let report = diagnose(input).unwrap();
     assert_eq!(report.assessment, Assessment::Observed);
     assert_eq!(report.observations[0].replies[0].request_index, Some(0));
+
+    // Borrowed unescaped labels and owned escaped labels have the same contract.
+    let escaped = BACKEND.replacen(r#""hit""#, r#""h\u0069t""#, 1);
+    assert_eq!(
+        json!(diagnose(&escaped).unwrap()),
+        json!(diagnose(BACKEND).unwrap())
+    );
+    assert!(diagnose(&escaped.replace(r#""h\u0069t""#, r#""m\u0069ss""#)).is_err());
 }
 
 #[test]

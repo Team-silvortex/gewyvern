@@ -5,6 +5,10 @@ and acknowledgement flow.
 
 Family hub: [AMQP surface](reference-amqp-surface.md)
 
+For per-sequence broker ACKs, NACKs and mandatory returns, see the
+[offline confirmation example](../amqp-evidence.md#follow-one-confirmation).
+The method-level path below does not prove routing or consumption.
+
 ## Canonical Entry
 
 ### `publish`

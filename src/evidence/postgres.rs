@@ -5,21 +5,15 @@ mod model;
 
 use super::framed::{self, Connection, Layout, Source};
 pub use super::framed::{InputError, MAX_REPORT_BYTES};
-use crate::export::observations::bounded;
 pub use exchange::{Cycle, Disposition, ExchangeSummary, Mode, Operation, Status};
 pub use model::{Counts, ErrorLink, Event, FailedInterval, Kind, Phase, Ready, State, StateLinks};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 const KIND: &str = "postgres_evidence";
 const BACKEND: &str = "postgres_v3_backend_events";
 const EXCHANGE: &str = "postgres_v3_exchange_trace";
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct TraceRow {
-    #[serde(deserialize_with = "bounded::<_, _, 256>")]
-    events: Vec<Event>,
-}
+type TraceRow = framed::Events<Event>;
 
 pub type Report = framed::Report<Counts, Observation, ExchangeSummary>;
 
@@ -53,53 +47,53 @@ impl Connection for Observation {
     }
 }
 
-impl Report {
-    fn add(
-        &mut self,
-        outcome: String,
-        segments: Option<u32>,
-        events: Vec<Event>,
-    ) -> Result<(), InputError> {
-        let index = self.observations.len();
-        let invalid = |i| InputError::InvalidEvent(index, i);
-        let links = StateLinks::scan(&events, self.exchange_summary.is_some(), &mut self.totals)
-            .map_err(invalid)?;
-        let cycles = self
-            .exchange_summary
-            .as_mut()
-            .map(|summary| exchange::correlate(&events, summary))
-            .transpose()
-            .map_err(invalid)?;
-        self.push(Observation {
-            outcome,
-            server_payload_segments: segments,
-            events,
-            links,
-            cycles,
-        });
-        Ok(())
-    }
+fn observe(
+    index: usize,
+    outcome: String,
+    server_payload_segments: Option<u32>,
+    events: Vec<Event>,
+    totals: &mut Counts,
+    summary: Option<&mut ExchangeSummary>,
+) -> Result<Observation, InputError> {
+    let invalid = |i| InputError::InvalidEvent(index, i);
+    let links = StateLinks::scan(&events, summary.is_some(), totals).map_err(invalid)?;
+    let cycles = summary
+        .map(|s| exchange::correlate(&events, s))
+        .transpose()
+        .map_err(invalid)?;
+    Ok(Observation {
+        outcome,
+        server_payload_segments,
+        events,
+        links,
+        cycles,
+    })
 }
 
 pub fn diagnose(text: &str) -> Result<Report, InputError> {
-    let mut report =
-        match Source::<Event, TraceRow>::decode(text, BACKEND, EXCHANGE, Layout::Boundary)? {
-            Source::Backend(saved) => {
-                let (mut report, rows) = Report::backend(KIND, BACKEND, saved)?;
-                for row in rows {
-                    report.add(row.outcome, Some(row.server_payload_segments), row.events)?;
-                }
-                report
-            }
-            Source::Trace(rows) => {
-                let mut report = Report::new(KIND, EXCHANGE, rows.len());
-                report.exchange_summary = Some(ExchangeSummary::default());
-                for row in rows {
-                    report.add("trace".into(), None, row.events)?;
-                }
-                report
-            }
-        };
-    report.finish(report.totals.events);
-    Ok(report)
+    match Source::<Event, TraceRow>::decode(text, BACKEND, EXCHANGE, Layout::Boundary)? {
+        Source::Backend(capture, rows) => Report::captured(
+            KIND,
+            capture,
+            rows,
+            |i, row, t| {
+                observe(
+                    i,
+                    row.outcome,
+                    Some(row.server_payload_segments),
+                    row.events,
+                    t,
+                    None,
+                )
+            },
+            |t, _| t.events,
+        ),
+        Source::Trace(rows) => Report::trace(
+            KIND,
+            EXCHANGE,
+            rows,
+            |i, row, t, summary| observe(i, "trace".into(), None, row.events, t, Some(summary)),
+            |t, _| t.events,
+        ),
+    }
 }

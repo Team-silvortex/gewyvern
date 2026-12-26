@@ -1,12 +1,15 @@
 //! Saved RESP2 observations. A frame is not necessarily a command reply:
 //! an unsolicited array and a command result may look identical.
 mod framing;
+mod policy;
 mod timing;
 
-use super::tcp::{BIDIRECTIONAL, INGRESS, Input, MAP_CAPACITY, Sockets, named, present};
+use super::tcp::{BIDIRECTIONAL, INGRESS, Input, MAP_CAPACITY, Sockets};
 use super::{Assessment, TcpCounters, scope_id};
-use crate::export::observations::bounded_map;
+use crate::export::observations::{bounded_map, named, present};
 pub use crate::live_capture::resp2::Reply;
+pub use policy::ReplyCounts;
+use policy::{Policy, State};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeMap;
 pub use timing::{Association, Distribution, Timing, TimingSummary};
@@ -47,23 +50,6 @@ pub struct Report {
     pub timing_summary: Option<TimingSummary>,
 }
 
-#[derive(Debug, Default, Serialize)]
-pub struct ReplyCounts {
-    pub top_level: usize,
-    pub simple_strings: usize,
-    pub errors: usize,
-    pub integers: usize,
-    pub bulk_strings: usize,
-    pub bulk_bytes: u64,
-    pub zero_byte_bulk: usize,
-    pub null_bulk: usize,
-    pub arrays: usize,
-    pub empty_arrays: usize,
-    pub null_arrays: usize,
-    pub array_error_frames: Option<usize>,
-    pub arrays_without_error_count: usize,
-}
-
 #[derive(Debug, Serialize)]
 pub struct ErrorExample {
     pub connection_index: usize,
@@ -97,27 +83,30 @@ pub struct ReplyView {
 #[serde(deny_unknown_fields)]
 struct Frame {
     #[serde(rename = "type")]
-    kind: String,
-    #[serde(default, deserialize_with = "present")]
+    kind: State,
+    #[serde(default, with = "present")]
     bytes: Option<u32>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     elements: Option<u32>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     error_frames: Option<u32>,
 }
 
-fn replies<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Reply>, D::Error> {
+type Observed = (State, Reply);
+
+fn replies<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Observed>, D::Error> {
     bounded_map::<_, Frame, _, MAX_REPLIES>(d, |_, f| {
-        match (f.kind.as_str(), f.bytes, f.elements, f.error_frames) {
-            ("simple_string", None, None, None) => Some(Reply::SimpleString),
-            ("error", None, None, None) => Some(Reply::Error),
-            ("integer", None, None, None) => Some(Reply::Integer),
-            ("bulk_string", Some(n), None, None) => Reply::bulk(n),
-            ("null_bulk", None, None, None) => Some(Reply::NullBulk),
-            ("array", None, Some(n), errors) => Reply::array(n, errors),
-            ("null_array", None, None, None) => Some(Reply::NullArray),
-            _ => None,
-        }
+        let reply = match (f.kind, f.bytes, f.elements, f.error_frames) {
+            (State::SimpleString, None, None, None) => Reply::SimpleString,
+            (State::Error, None, None, None) => Reply::Error,
+            (State::Integer, None, None, None) => Reply::Integer,
+            (State::BulkString, Some(n), None, None) => Reply::bulk(n)?,
+            (State::NullBulk, None, None, None) => Reply::NullBulk,
+            (State::Array, None, Some(n), errors) => Reply::array(n, errors)?,
+            (State::NullArray, None, None, None) => Reply::NullArray,
+            _ => return None,
+        };
+        Some((f.kind, reply))
     })
 }
 
@@ -127,53 +116,53 @@ struct Connection {
     socket_cookie: String,
     local_port: u16,
     outcome: String,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     server_payload_segments: Option<u32>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     max_replies_per_segment: Option<u32>,
     #[serde(deserialize_with = "replies")]
-    replies: Vec<Reply>,
-    #[serde(default, deserialize_with = "named")]
+    replies: Vec<Observed>,
+    #[serde(default, with = "named")]
     timing: Option<SavedTiming>,
 }
 
 impl Report {
-    fn count(&mut self, connection_index: usize, reply_index: usize, reply: Reply) {
+    fn count(
+        &mut self,
+        policy: &Policy,
+        connection_index: usize,
+        reply_index: usize,
+        (shape, reply): Observed,
+    ) {
         let counts = &mut self.replies;
         counts.top_level += 1;
-        let mut example = None;
-        match reply {
-            Reply::SimpleString => counts.simple_strings += 1,
-            Reply::Error => {
-                counts.errors += 1;
-                example = Some(("top_level", 1));
-            }
-            Reply::Integer => counts.integers += 1,
+        let (size, example) = match reply {
+            Reply::Error => (None, Some(("top_level", 1))),
             Reply::BulkString { bytes } => {
-                counts.bulk_strings += 1;
                 counts.bulk_bytes += u64::from(bytes);
-                counts.zero_byte_bulk += usize::from(bytes == 0);
+                (Some(bytes), None)
             }
-            Reply::NullBulk => counts.null_bulk += 1,
-            Reply::NullArray => counts.null_arrays += 1,
             Reply::Array {
                 elements,
                 error_frames,
             } => {
-                counts.arrays += 1;
-                counts.empty_arrays += usize::from(elements == 0);
-                if let Some(n) = error_frames {
-                    counts.array_error_frames =
-                        counts.array_error_frames.map(|sum| sum + n as usize);
-                    if n != 0 {
-                        example = Some(("inside_array", n));
-                    }
-                } else {
-                    counts.arrays_without_error_count += 1;
-                    counts.array_error_frames = None;
-                }
+                counts.arrays_without_error_count += usize::from(error_frames.is_none());
+                counts.array_error_frames = counts
+                    .array_error_frames
+                    .zip(error_frames)
+                    .map(|(sum, n)| sum + n as usize);
+                (
+                    Some(elements),
+                    error_frames
+                        .filter(|&n| n != 0)
+                        .map(|n| ("inside_array", n)),
+                )
             }
-        }
+            _ => (None, None),
+        };
+        let action = policy.summary(shape, size.map(u64::from));
+        action.count.increment(counts);
+        action.extra.increment(counts);
         if self.error_examples.len() < MAX_ERRORS
             && let Some((location, error_frames)) = example
         {
@@ -190,6 +179,13 @@ impl Report {
 /// Read a single capture-redis-resp report. Never reconstruct a command
 /// from a reply's position, byte length, or the contents of a bulk value.
 pub fn diagnose(text: &str) -> Result<Report, InputError> {
+    read(
+        text,
+        policy::serial().map_err(|_| InputError::InvalidReport)?,
+    )
+}
+
+fn read(text: &str, policy: &Policy) -> Result<Report, InputError> {
     if text.len() as u64 > MAX_REPORT_BYTES {
         return Err(InputError::TooLarge);
     }
@@ -233,7 +229,7 @@ pub fn diagnose(text: &str) -> Result<Report, InputError> {
             return Err(InputError::InvalidConnection(i));
         }
         let coverage = timings
-            .validate(i, &mut row, timed, loss)
+            .validate(policy, i, &mut row, timed, loss)
             .ok_or(InputError::InvalidTiming(i))?;
         *report.by_outcome.entry(row.outcome.clone()).or_default() += 1;
         if row.outcome != "framed" || coverage.missing_client {
@@ -247,13 +243,14 @@ pub fn diagnose(text: &str) -> Result<Report, InputError> {
                 report.batched_connection_indexes.push(i);
             }
         }
+        let mut samples = coverage.samples.into_iter();
         let mut replies = Vec::with_capacity(row.replies.len());
-        for (j, reply) in row.replies.into_iter().enumerate() {
-            report.count(i, j, reply);
-            let request = coverage
-                .samples
-                .get(j)
-                .map(|sample| timings.record(i, j, reply, sample));
+        for (j, frame @ (_, reply)) in row.replies.into_iter().enumerate() {
+            report.count(policy, i, j, frame);
+            let request = samples.next().map(|s| Association {
+                command: s.command,
+                elapsed_ns: s.elapsed_ns,
+            });
             replies.push(ReplyView {
                 reply_index: j,
                 reply,
@@ -273,7 +270,7 @@ pub fn diagnose(text: &str) -> Result<Report, InputError> {
         return Err(InputError::InconsistentCoverage);
     }
     if timed {
-        report.timing_summary = Some(timings.summary(report.replies.top_level));
+        report.timing_summary = Some(timings.summary(&report));
     }
     let gaps = report.incomplete || report.replies.arrays_without_error_count != 0;
     report.assessment = Assessment::from_coverage(report.replies.top_level != 0, gaps);

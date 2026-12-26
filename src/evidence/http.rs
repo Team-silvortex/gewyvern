@@ -4,15 +4,14 @@ mod progress;
 mod summary_check;
 mod timing;
 
-use super::tcp::{BIDIRECTIONAL, INGRESS, Input, MAP_CAPACITY, Sockets, named};
+use super::tcp::{BIDIRECTIONAL, INGRESS, Input, MAP_CAPACITY, Sockets};
 use super::{Assessment, TcpCounters, scope_id};
-use crate::export::observations::{Object, bounded};
+use crate::export::observations::{Object, bounded, named, values};
 use progress::Progress;
-use serde::de::{self, DeserializeOwned, SeqAccess, Visitor};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
-use std::marker::PhantomData;
 pub use summary_check::SummaryCheck;
 
 pub const MAX_REPORT_BYTES: u64 = 16 * 1024 * 1024;
@@ -64,11 +63,11 @@ pub struct Report {
 #[derive(Deserialize)]
 struct Header {
     kind: Source,
-    #[serde(default, deserialize_with = "named")]
+    #[serde(default, with = "named")]
     timing_window: Option<Window>,
-    #[serde(default, deserialize_with = "named")]
+    #[serde(default, with = "named")]
     timing_summary: Option<summary_check::SavedTiming>,
-    #[serde(default, deserialize_with = "named")]
+    #[serde(default, with = "named")]
     lifetime_summary: Option<summary_check::Lifetime>,
 }
 
@@ -103,40 +102,13 @@ struct Sequence {
     server_payload_segments: u32,
     #[serde(deserialize_with = "values::<_, _, 32>")]
     statuses: Vec<u16>,
-    #[serde(
-        default,
-        deserialize_with = "named",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "named", skip_serializing_if = "Option::is_none")]
     body_progress: Option<Progress>,
 }
 
 // A present null (pending) differs from a missing observation field.
 fn nullable<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
     Option::deserialize(d)
-}
-
-fn values<'de, D: Deserializer<'de>, T: Deserialize<'de>, const N: usize>(
-    d: D,
-) -> Result<Vec<T>, D::Error> {
-    struct List<T, const N: usize>(PhantomData<T>);
-    impl<'de, T: Deserialize<'de>, const N: usize> Visitor<'de> for List<T, N> {
-        type Value = Vec<T>;
-        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            write!(f, "at most {N} values")
-        }
-        fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Vec<T>, A::Error> {
-            let mut result = Vec::with_capacity(N);
-            while let Some(value) = seq.next_element()? {
-                if result.len() == N {
-                    return Err(de::Error::custom("observation limit exceeded"));
-                }
-                result.push(value);
-            }
-            Ok(result)
-        }
-    }
-    d.deserialize_seq(List::<T, N>(PhantomData))
 }
 
 fn withheld(outcome: &str) -> bool {

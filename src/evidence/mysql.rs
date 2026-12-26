@@ -52,44 +52,47 @@ impl Connection for Observation {
 pub fn diagnose(text: &str) -> Result<Report, InputError> {
     let source =
         Source::<BackendEvent, exchange::Trace>::decode(text, BACKEND, EXCHANGE, Layout::Greeting)?;
-    let mut report = match source {
-        Source::Backend(saved) => {
-            let (mut report, rows) = Report::backend(KIND, BACKEND, saved)?;
+    match source {
+        Source::Backend(capture, rows) => {
             let mut backend = BackendCounts::default();
-            for (i, row) in rows.into_iter().enumerate() {
-                report.totals.events += row.events.len();
-                let links = backend::scan(&row.events, &mut report.totals, &mut backend)
-                    .map_err(|j| InputError::InvalidEvent(i, j))?;
-                report.push(Observation {
-                    outcome: row.outcome,
-                    server_payload_segments: Some(row.server_payload_segments),
-                    events: Some(row.events),
-                    links,
-                    exchange: None,
-                });
-            }
+            let mut report = Report::captured(
+                KIND,
+                capture,
+                rows,
+                |i, row, totals| {
+                    totals.events += row.events.len();
+                    let links = backend::scan(&row.events, totals, &mut backend)
+                        .map_err(|j| InputError::InvalidEvent(i, j))?;
+                    Ok(Observation {
+                        outcome: row.outcome,
+                        server_payload_segments: Some(row.server_payload_segments),
+                        events: Some(row.events),
+                        links,
+                        exchange: None,
+                    })
+                },
+                |t, _| t.events,
+            )?;
             report.totals.backend = Some(backend);
-            report
+            Ok(report)
         }
-        Source::Trace(rows) => {
-            let mut report = Report::new(KIND, EXCHANGE, rows.len());
-            let mut summary = ExchangeSummary::default();
-            for (i, row) in rows.into_iter().enumerate() {
+        Source::Trace(rows) => Report::trace(
+            KIND,
+            EXCHANGE,
+            rows,
+            |i, row, totals, summary| {
                 let (links, exchange) = row
-                    .scan(&mut report.totals, &mut summary)
+                    .scan(totals, summary)
                     .map_err(|j| InputError::InvalidEvent(i, j))?;
-                report.push(Observation {
+                Ok(Observation {
                     outcome: "trace".into(),
                     server_payload_segments: None,
                     events: None,
                     links,
                     exchange: Some(exchange),
-                });
-            }
-            report.exchange_summary = Some(summary);
-            report
-        }
-    };
-    report.finish(report.totals.events);
-    Ok(report)
+                })
+            },
+            |t, _| t.events,
+        ),
+    }
 }

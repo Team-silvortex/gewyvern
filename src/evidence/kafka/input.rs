@@ -1,16 +1,11 @@
 //! A decoded Produce observation, not a wire decoder. Each request entry
 //! describes one batch for one redacted topic and partition.
-use super::super::tcp::{named, present};
-use crate::export::observations::bounded;
+use super::super::framed::{MAX_CONNECTIONS, MAX_EVENTS};
+use crate::export::observations::{bounded, named, present};
 use serde::{Deserialize, Serialize, Serializer};
 use std::collections::BTreeSet;
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct Trace {
-    #[serde(deserialize_with = "bounded::<_, _, 256>")]
-    pub events: Vec<Frame>,
-}
+pub(super) type Trace = super::super::framed::Events<Frame>;
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, Eq, PartialEq, PartialOrd, Ord)]
 #[serde(deny_unknown_fields)]
@@ -25,11 +20,7 @@ pub struct Batch {
     pub topic_index: u32,
     pub partition: u32,
     pub record_count: u32,
-    #[serde(
-        default,
-        deserialize_with = "named",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "named", skip_serializing_if = "Option::is_none")]
     pub retry_of: Option<Position>,
 }
 
@@ -41,16 +32,12 @@ pub struct Reply {
     pub error_code: i16,
     #[serde(
         default,
-        deserialize_with = "present",
+        deserialize_with = "present::deserialize",
         serialize_with = "offset",
         skip_serializing_if = "Option::is_none"
     )]
     pub base_offset: Option<i64>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "present", skip_serializing_if = "Option::is_none")]
     pub record_error_count: Option<u32>,
 }
 
@@ -95,8 +82,9 @@ impl Frame {
                         unique(b.topic_index, b.partition)
                             && b.record_count > 0
                             && i32::try_from(b.record_count).is_ok()
-                            && b.retry_of
-                                .is_none_or(|p| p.connection_index < 64 && p.event_index < 256)
+                            && b.retry_of.is_none_or(|p| {
+                                p.connection_index < MAX_CONNECTIONS && p.event_index < MAX_EVENTS
+                            })
                     })
             }
             Self::ProduceResponse { partitions, .. } => partitions.iter().all(|p| {
@@ -108,7 +96,7 @@ impl Frame {
             Self::ClientTimeout {
                 request_event_index,
                 ..
-            } => *request_event_index < 256,
+            } => *request_event_index < MAX_EVENTS,
         }
     }
 }

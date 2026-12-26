@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "kind": "smtp_exchange_trace",
+  "connections": [
+    {
+      "pipelining": true,
+      "events": [
+        {"type":"mail"},
+        {"type":"rcpt","recipient_index":1},
+        {"type":"rcpt","recipient_index":2},
+        {"type":"data"},
+        {"type":"reply","smtp_code":250},
+        {"type":"reply","smtp_code":450},
+        {"type":"reply","smtp_code":550},
+        {"type":"reply","smtp_code":554},
+        {"type":"rset"},
+        {"type":"reply","smtp_code":250},
+        {"type":"mail"},
+        {"type":"rcpt","recipient_index":1},
+        {"type":"data"},
+        {"type":"reply","smtp_code":250},
+        {"type":"reply","smtp_code":250},
+        {"type":"reply","smtp_code":354},
+        {"type":"end_of_data"},
+        {"type":"mail"},
+        {"type":"rcpt","recipient_index":1},
+        {"type":"data"},
+        {"type":"reply","smtp_code":451},
+        {"type":"reply","smtp_code":250},
+        {"type":"reply","smtp_code":250},
+        {"type":"reply","smtp_code":354},
+        {"type":"end_of_data"},
+        {"type":"reply","smtp_code":250},
+        {"type":"noop"},
+        {"type":"reply","smtp_code":250},
+        {"type":"quit"},
+        {"type":"reply","smtp_code":221}
+      ]
+    }
+  ]
+}

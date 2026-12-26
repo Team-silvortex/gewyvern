@@ -5,93 +5,79 @@ use serde::{Deserialize, Serialize};
 #[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
 pub(super) mod memory;
 
-// Indexed by opcode. 0x1b (VERBOSITY) is not an observed operation.
-const NAMES: [&str; 31] = [
-    "get",
-    "set",
-    "add",
-    "replace",
-    "delete",
-    "increment",
-    "decrement",
-    "quit",
-    "flush",
-    "getq",
-    "noop",
-    "version",
-    "getk",
-    "getkq",
-    "append",
-    "prepend",
-    "stat",
-    "setq",
-    "addq",
-    "replaceq",
-    "deleteq",
-    "incrementq",
-    "decrementq",
-    "quitq",
-    "flushq",
-    "appendq",
-    "prependq",
-    "",
-    "touch",
-    "gat",
-    "gatq",
-];
+// Keep the private discriminants in name order for sorted report maps.
+// The explicit wire opcodes are independent of that order; 0x1b is absent.
+macro_rules! operations {
+    ($($op:ident = $code:literal => $label:literal),+ $(,)?) => {
+        #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Deserialize)]
+        #[serde(field_identifier)]
+        enum Code { $(#[serde(rename = $label)] $op,)+ }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]
-pub struct Operation(&'static str);
+        impl Operation {
+            #[cfg(any(test, target_os = "linux"))]
+            fn at(opcode: u8) -> Option<Self> {
+                match opcode { $($code => Some(Self(Code::$op)),)+ _ => None }
+            }
 
-impl<'de> Deserialize<'de> for Operation {
-    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        #[derive(Deserialize)]
-        #[serde(transparent)]
-        struct Name<'a>(#[serde(borrow)] std::borrow::Cow<'a, str>);
-        let Name(name) = Name::deserialize(d)?;
-        NAMES
-            .iter()
-            .position(|&n| n == name)
-            .and_then(Self::at)
-            .ok_or_else(|| serde::de::Error::custom("unsupported Memcached operation"))
+            pub fn name(self) -> &'static str {
+                match self.0 { $(Code::$op => $label,)+ }
+            }
+
+            pub fn quiet(self) -> bool {
+                match self.0 { $(Code::$op => $label.ends_with('q'),)+ }
+            }
+        }
+    };
+}
+
+operations! {
+    Add = 0x02 => "add", Addq = 0x12 => "addq",
+    Append = 0x0e => "append", Appendq = 0x19 => "appendq",
+    Decrement = 0x06 => "decrement", Decrementq = 0x16 => "decrementq",
+    Delete = 0x04 => "delete", Deleteq = 0x14 => "deleteq",
+    Flush = 0x08 => "flush", Flushq = 0x18 => "flushq",
+    Gat = 0x1d => "gat", Gatq = 0x1e => "gatq",
+    Get = 0x00 => "get", Getk = 0x0c => "getk", Getkq = 0x0d => "getkq", Getq = 0x09 => "getq",
+    Increment = 0x05 => "increment", Incrementq = 0x15 => "incrementq",
+    Noop = 0x0a => "noop",
+    Prepend = 0x0f => "prepend", Prependq = 0x1a => "prependq",
+    Quit = 0x07 => "quit", Quitq = 0x17 => "quitq",
+    Replace = 0x03 => "replace", Replaceq = 0x13 => "replaceq",
+    Set = 0x01 => "set", Setq = 0x11 => "setq",
+    Stat = 0x10 => "stat", Touch = 0x1c => "touch", Version = 0x0b => "version",
+}
+
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Deserialize)]
+#[serde(transparent)]
+pub struct Operation(Code);
+
+impl Serialize for Operation {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.name())
     }
 }
 
 impl Operation {
-    fn at(index: usize) -> Option<Self> {
-        NAMES
-            .get(index)
-            .copied()
-            .filter(|s| !s.is_empty())
-            .map(Self)
-    }
-
-    pub fn name(self) -> &'static str {
-        self.0
-    }
-
-    pub fn quiet(self) -> bool {
-        self.0.ends_with('q')
-    }
-
     pub fn read(self) -> bool {
-        matches!(self.0, "get" | "getq" | "getk" | "getkq" | "gat" | "gatq")
+        use Code::*;
+        matches!(self.0, Get | Getq | Getk | Getkq | Gat | Gatq)
     }
 
     fn result(self, status: u16) -> &'static str {
+        use Code::*;
         match (self.0, status) {
             (_, 0) if self.read() => "hit",
             (_, 1) if self.read() => "miss",
-            ("stat", 0) => "complete",
-            ("touch", 0) => "touched",
+            (Stat, 0) => "complete",
+            (Touch, 0) => "touched",
             (
-                "set" | "add" | "replace" | "append" | "prepend" | "setq" | "addq" | "replaceq"
-                | "appendq" | "prependq",
+                Set | Add | Replace | Append | Prepend | Setq | Addq | Replaceq | Appendq
+                | Prependq,
                 0,
             ) => "stored",
-            ("delete" | "deleteq", 0) => "deleted",
+            (Delete | Deleteq, 0) => "deleted",
             (_, 0) => "ok",
-            ("increment" | "decrement" | "incrementq" | "decrementq", 6) => "non_numeric",
+            (Increment | Decrement | Incrementq | Decrementq, 6) => "non_numeric",
             (_, 1) => "not_found",
             (_, 2) => "key_exists",
             (_, 3) => "too_large",
@@ -125,7 +111,7 @@ impl Reply {
         let result = operation.result(status);
         let valid = match (result, key_bytes, value_bytes, entries) {
             ("hit", key, Some(bytes), None) => {
-                let keyed = matches!(operation.0, "getk" | "getkq");
+                let keyed = matches!(operation.0, Code::Getk | Code::Getkq);
                 keyed == key.is_some()
                     && key.is_none_or(|n| (1..=250).contains(&n))
                     && bytes <= 16 * 1024 * 1024 - 4 - u32::from(key.unwrap_or(0))
@@ -151,9 +137,9 @@ impl Reply {
 
     #[cfg(any(test, target_os = "linux"))]
     pub(crate) fn from_item(op: u8, status: u16, key: u8, size: u32) -> Option<Self> {
-        let operation = Operation::at(usize::from(op))?;
+        let operation = Operation::at(op)?;
         // Only a completed STAT uses the map's size slot for an entry count.
-        let count = op == 0x10 && status == 0;
+        let count = operation.0 == Code::Stat && status == 0;
         let hit = operation.read() && status == 0;
         if !count && !hit && size != 0 {
             return None;

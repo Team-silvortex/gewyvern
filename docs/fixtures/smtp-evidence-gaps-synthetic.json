@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "kind": "smtp_exchange_trace",
+  "connections": [
+    {
+      "events": [
+        {"type":"mail"},
+        {"type":"reply","smtp_code":250},
+        {"type":"rcpt","recipient_index":1},
+        {"type":"reply","smtp_code":250},
+        {"type":"data"},
+        {"type":"reply","smtp_code":354},
+        {"type":"disconnect"}
+      ]
+    },
+    {
+      "events": [
+        {"type":"mail"},
+        {"type":"reply","smtp_code":250},
+        {"type":"rcpt","recipient_index":1},
+        {"type":"reply","smtp_code":250},
+        {"type":"data"},
+        {"type":"reply","smtp_code":354},
+        {"type":"end_of_data"},
+        {"type":"disconnect"}
+      ]
+    },
+    {
+      "events": [
+        {"type":"mail"},
+        {"type":"reply","smtp_code":250},
+        {"type":"rcpt","recipient_index":1},
+        {"type":"reply","smtp_code":250},
+        {"type":"data"},
+        {"type":"reply","smtp_code":354},
+        {"type":"end_of_data"},
+        {"type":"noop"},
+        {"type":"reply","smtp_code":250}
+      ]
+    },
+    {
+      "pipelining": true,
+      "events": [
+        {"type":"mail"},
+        {"type":"rcpt","recipient_index":1},
+        {"type":"rcpt","recipient_index":2},
+        {"type":"data"},
+        {"type":"reply","smtp_code":250},
+        {"type":"reply","smtp_code":450},
+        {"type":"reply","smtp_code":550},
+        {"type":"reply","smtp_code":354},
+        {"type":"end_of_data"},
+        {"type":"reply","smtp_code":250}
+      ]
+    },
+    {
+      "events": [
+        {"type":"mail"},
+        {"type":"reply","smtp_code":250},
+        {"type":"rcpt","recipient_index":1},
+        {"type":"reply","smtp_code":250},
+        {"type":"data"},
+        {"type":"reply","smtp_code":354},
+        {"type":"end_of_data"},
+        {"type":"reply","smtp_code":250},
+        {"type":"mail"},
+        {"type":"reply","smtp_code":250},
+        {"type":"rcpt","recipient_index":2},
+        {"type":"reply","smtp_code":250},
+        {"type":"data"},
+        {"type":"reply","smtp_code":354},
+        {"type":"end_of_data"},
+        {"type":"reply","smtp_code":250,"reply_to":6}
+      ]
+    }
+  ]
+}

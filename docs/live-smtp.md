@@ -41,6 +41,10 @@ excluding CRLF, a 512-step per-segment budget, and 64 sockets. Ordinary long
 messages can exceed these limits. PIPELINING, AUTH, CHUNKING/BDAT, STARTTLS
 and TLS sessions are not supported. Do not turn off TLS to enable capture.
 
+For a saved JSON report, run `gewyvern evidence smtp --report REPORT.json`.
+The [offline reader](smtp-evidence.md) checks these same DATA turns. Only
+an independent ordered trace can show individual RCPTs and pipeline links.
+
 The [Linux results](fixtures/gewyvern_smtp_cli_linux_x86_64_20261207.json)
 separate real Mailpit acceptance from seven controlled cases. To repeat,
 follow the [TCP campaign prerequisites](field-validation.md#repeat-the-tcp-peers),

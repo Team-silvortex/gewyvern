@@ -136,11 +136,7 @@ pub(super) fn render(report: &Report) {
         println!("  This mode does not pair requests or measure their latency.");
     }
     if report.incomplete {
-        let c = &report.counters;
-        println!(
-            "  TCP: {} unanchored, {} missing cookie, {} admission failures, {} invalid packets",
-            c.unanchored_payload_packets, c.missing_cookie, c.admission_failures, c.invalid_packets
-        );
+        super::tcp_counters(&report.counters);
         for &index in report.gap_connection_indexes.iter().take(4) {
             show_gap(index, &report.observations[index]);
         }

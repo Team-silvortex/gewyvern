@@ -32,6 +32,10 @@ Across the subpages, the lookup contract focuses on:
 
 Default entry: `session`
 
+For saved observations, see [SMTP evidence](../smtp-evidence.md). The
+[live observer](../live-smtp.md) exports serial DATA results, not individual
+RCPTs. The independent trace format is not a packet predicate.
+
 ## SMTP Surface Map
 
 ### Session And Greeting

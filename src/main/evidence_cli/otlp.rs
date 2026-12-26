@@ -1,4 +1,3 @@
-use gewyvern::evidence::Assessment;
 use gewyvern::evidence::otlp::{
     Delivery, Export, InputError, Issue, Items, MAX_REPORT_BYTES, Marker, Outcome, Position,
     Report, Transport,
@@ -56,7 +55,7 @@ fn issue(reason: Issue) -> &'static str {
     }
 }
 
-fn priority(req: &Export) -> u8 {
+fn priority(req: &Export) -> usize {
     match req.outcome {
         Outcome::AllRejected | Outcome::PartialRejection | Outcome::RejectionsObserved => 0,
         Outcome::Failure => 1,
@@ -112,11 +111,7 @@ fn example(index: usize, req: &Export) {
 }
 
 pub(super) fn render(report: &Report) {
-    let label = match report.assessment {
-        Assessment::Observed => "observed",
-        Assessment::Gaps => "gaps",
-        Assessment::NoObservations => "no export observations",
-    };
+    let label = super::verdict(&report.assessment, "no export observations", "gaps");
     let transport = match &report.transport {
         Transport::Http(_) => "HTTP/1.1",
         Transport::Http2(_) => "HTTP/2",
@@ -185,16 +180,8 @@ pub(super) fn render(report: &Report) {
             issue(u.issue)
         );
     }
-    for level in 0..5 {
-        for (i, r) in s
-            .requests
-            .iter()
-            .enumerate()
-            .filter(|(_, r)| priority(r) == level)
-            .take(3)
-        {
-            example(i, r);
-        }
+    for (i, r) in super::examples(&s.requests, [3; 5], priority) {
+        example(i, r);
     }
     println!(
         "  ? means unknown, not zero. Acknowledgement is not downstream persistence. Use --json for all positions."

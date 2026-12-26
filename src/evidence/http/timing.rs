@@ -1,9 +1,9 @@
 use super::progress::{FrameLimit, OpenState, Progress, SequenceContext, method};
 use super::{
-    InputError, MAP_CAPACITY, Report, Sockets, Source, bounded, decode, interim, named, nullable,
-    stopped, values, withheld,
+    InputError, MAP_CAPACITY, Report, Sockets, Source, bounded, decode, interim, nullable, stopped,
+    values, withheld,
 };
-use crate::evidence::tcp::present;
+use crate::export::observations::{named, present};
 use crate::http::timing::{Request, Samples};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -38,53 +38,21 @@ struct Connection {
     outcome: String,
     #[serde(deserialize_with = "bounded::<_, _, 8>")]
     transactions: Vec<Transaction>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "present", skip_serializing_if = "Option::is_none")]
     first_transaction_index: Option<u32>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "present", skip_serializing_if = "Option::is_none")]
     repeated_request_segments: Option<u32>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "present", skip_serializing_if = "Option::is_none")]
     pending_signal: Option<String>,
-    #[serde(
-        default,
-        deserialize_with = "named",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "named", skip_serializing_if = "Option::is_none")]
     frame_limit: Option<FrameLimit>,
-    #[serde(
-        default,
-        deserialize_with = "named",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "named", skip_serializing_if = "Option::is_none")]
     sequence_context: Option<SequenceContext>,
-    #[serde(
-        default,
-        deserialize_with = "named",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "named", skip_serializing_if = "Option::is_none")]
     body_progress: Option<Progress>,
-    #[serde(
-        default,
-        deserialize_with = "named",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "named", skip_serializing_if = "Option::is_none")]
     upload_progress: Option<Progress>,
-    #[serde(
-        default,
-        deserialize_with = "named",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "named", skip_serializing_if = "Option::is_none")]
     open_state: Option<OpenState>,
 }
 

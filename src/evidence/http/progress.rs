@@ -1,5 +1,5 @@
-use super::{Deserialize, Deserializer, Serialize, interim, values};
-use crate::evidence::tcp::present;
+use super::{Deserialize, Serialize, interim};
+use crate::export::observations::{named, present, present_values, values};
 
 const MAX_BODY: u32 = 16 * 1024 * 1024;
 
@@ -10,37 +10,21 @@ pub(super) fn method(name: &str) -> bool {
     )
 }
 
-fn upload_codes<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Vec<u16>>, D::Error> {
-    values::<_, _, 8>(d).map(Some)
-}
-
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Progress {
     framing: String,
     phase: String,
     observed_bytes: u32,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "present", skip_serializing_if = "Option::is_none")]
     remaining_bytes: Option<u32>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "present", skip_serializing_if = "Option::is_none")]
     chunk_remaining_bytes: Option<u32>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "present", skip_serializing_if = "Option::is_none")]
     method: Option<String>,
     #[serde(
         default,
-        deserialize_with = "upload_codes",
+        deserialize_with = "present_values::<_, _, 8>",
         skip_serializing_if = "Option::is_none"
     )]
     pub(super) interim_statuses: Option<Vec<u16>>,
@@ -92,11 +76,7 @@ impl Progress {
 pub(super) struct OpenState {
     #[serde(deserialize_with = "values::<_, _, 2>")]
     phases: Vec<String>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "present", skip_serializing_if = "Option::is_none")]
     quiet_ns: Option<u64>,
 }
 
@@ -147,17 +127,9 @@ impl FrameLimit {
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct SequenceContext {
-    #[serde(
-        default,
-        deserialize_with = "super::named",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "named", skip_serializing_if = "Option::is_none")]
     client: Option<Delta>,
-    #[serde(
-        default,
-        deserialize_with = "super::named",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "named", skip_serializing_if = "Option::is_none")]
     server: Option<Delta>,
 }
 

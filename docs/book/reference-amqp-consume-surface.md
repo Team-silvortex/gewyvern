@@ -3,6 +3,10 @@
 Use this page when you need the current exact lookup surface for AMQP consume
 and delivery flow.
 
+The [offline redelivery example](../amqp-evidence.md#follow-one-redelivery)
+separately tracks consumer acknowledgements, rejects and requeue requests.
+Its input is not inferred from the two method markers below.
+
 ## Canonical Entries
 
 ### `consume`

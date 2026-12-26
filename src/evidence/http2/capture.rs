@@ -1,9 +1,10 @@
-use super::super::tcp::{BIDIRECTIONAL, INGRESS, Input, MAP_CAPACITY, Sockets, named, present};
+use super::super::framed::Capture;
+use super::super::tcp::{BIDIRECTIONAL, INGRESS, MAP_CAPACITY, Sockets};
 use super::summary::Socket;
 use super::{
     Data, Frame, InputError, KIND, Mode, Observation, PushSettings, Report, Side, Updates,
 };
-use crate::export::observations::{bounded, object};
+use crate::export::observations::{bounded, named, object, present};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -20,11 +21,7 @@ pub struct SequenceContext {
 pub struct PaddedFrames {
     pub data: u32,
     pub headers: u32,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "present", skip_serializing_if = "Option::is_none")]
     pub push_promise: Option<u32>,
 }
 
@@ -33,56 +30,28 @@ pub struct PaddedFrames {
 pub struct Direction {
     // The server-only format is flat. Strip its identities before reporting;
     // the paired format must supply them on the parent instead.
-    #[serde(default, deserialize_with = "present", skip_serializing)]
+    #[serde(default, with = "present", skip_serializing)]
     socket_cookie: Option<String>,
-    #[serde(default, deserialize_with = "present", skip_serializing)]
+    #[serde(default, with = "present", skip_serializing)]
     local_port: Option<u16>,
-    #[serde(default, deserialize_with = "present", skip_serializing)]
+    #[serde(default, with = "present", skip_serializing)]
     server_payload_segments: Option<u32>,
     pub outcome: String,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "present", skip_serializing_if = "Option::is_none")]
     pub payload_segments: Option<u32>,
     #[serde(deserialize_with = "bounded::<_, _, 24>")]
     pub events: Vec<Frame>,
-    #[serde(
-        default,
-        deserialize_with = "named",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "named", skip_serializing_if = "Option::is_none")]
     pub sequence_context: Option<SequenceContext>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "present", skip_serializing_if = "Option::is_none")]
     pub continued_header_blocks: Option<u32>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "present", skip_serializing_if = "Option::is_none")]
     pub priority_headers: Option<u32>,
-    #[serde(
-        default,
-        deserialize_with = "named",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "named", skip_serializing_if = "Option::is_none")]
     pub padded_frames: Option<PaddedFrames>,
-    #[serde(
-        default,
-        deserialize_with = "named",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "named", skip_serializing_if = "Option::is_none")]
     pub data_accounting: Option<Data>,
-    #[serde(
-        default,
-        deserialize_with = "named",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "named", skip_serializing_if = "Option::is_none")]
     pub window_updates: Option<Updates>,
 }
 
@@ -95,7 +64,7 @@ struct Pair {
     server: Direction,
     #[serde(deserialize_with = "object")]
     client: Direction,
-    #[serde(default, deserialize_with = "named")]
+    #[serde(default, with = "named")]
     push_settings: Option<PushSettings>,
 }
 
@@ -227,14 +196,10 @@ impl Direction {
     }
 }
 
-fn decode(text: &str, kind: &'static str, mode: Mode) -> Result<(Report, Vec<Row>), InputError> {
+fn decode(text: &str, kind: &'static str, mode: Mode) -> Result<(Capture, Vec<Row>), InputError> {
     let mut sockets = Sockets::default();
     if mode == Mode::Server {
-        let input = Input::<Direction>::decode(text).ok_or(InputError::InvalidReport)?;
-        if input.scope != INGRESS || input.kind != kind {
-            return Err(InputError::InvalidReport);
-        }
-        let (report, rows) = Report::backend(KIND, kind, input)?;
+        let (capture, rows) = Capture::directional::<Direction>(text, kind, INGRESS)?;
         let mut result = Vec::with_capacity(rows.len());
         for (i, mut server) in rows.into_iter().enumerate() {
             let bad = InputError::InvalidConnection(i);
@@ -255,13 +220,9 @@ fn decode(text: &str, kind: &'static str, mode: Mode) -> Result<(Report, Vec<Row
                 push: None,
             });
         }
-        return Ok((report, result));
+        return Ok((capture, result));
     }
-    let input = Input::<Pair>::decode(text).ok_or(InputError::InvalidReport)?;
-    if input.scope != BIDIRECTIONAL || input.kind != kind {
-        return Err(InputError::InvalidReport);
-    }
-    let (report, rows) = Report::backend(KIND, kind, input)?;
+    let (capture, rows) = Capture::directional::<Pair>(text, kind, BIDIRECTIONAL)?;
     let mut result = Vec::with_capacity(rows.len());
     let (mut servers, mut clients) = (0, 0);
     for (i, pair) in rows.into_iter().enumerate() {
@@ -285,61 +246,56 @@ fn decode(text: &str, kind: &'static str, mode: Mode) -> Result<(Report, Vec<Row
     if servers > MAP_CAPACITY || clients > MAP_CAPACITY {
         return Err(InputError::InconsistentCoverage);
     }
-    Ok((report, result))
+    Ok((capture, result))
 }
 
 pub(super) fn read(text: &str, kind: &'static str, mode: Mode) -> Result<Report, InputError> {
-    let (mut report, rows) = decode(text, kind, mode)?;
-    let mut incomplete = report
-        .counters
-        .as_ref()
-        .is_some_and(|c| c != &Default::default());
-    for (
-        i,
-        Row {
-            server,
-            client,
-            push,
+    let (capture, rows) = decode(text, kind, mode)?;
+    Report::captured(
+        KIND,
+        capture,
+        rows,
+        |i,
+         Row {
+             server,
+             client,
+             push,
+         },
+         totals| {
+            let mut socket = Socket::default();
+            server.read(i, Side::Server, mode, &mut socket)?;
+            if let Some(client) = &client {
+                client.read(i, Side::Client, mode, &mut socket)?;
+            }
+            let good = server.framed() && client.as_ref().is_none_or(Direction::framed);
+            if let Some(join) = &push
+                && !join.valid(&server.events, good)
+            {
+                return Err(InputError::InvalidConnection(i));
+            }
+            let gap = !good || push.as_ref().is_some_and(|p| !p.framed());
+            let metadata = server.headers()
+                || client.as_ref().is_some_and(Direction::headers)
+                || push.as_ref().is_some_and(PushSettings::framed);
+            let (streams, interleaved_data) = socket.finish(totals, metadata);
+            Ok(Observation {
+                outcome: if client.is_none() {
+                    server.outcome.clone()
+                } else if gap {
+                    "incomplete".into()
+                } else {
+                    "framed".into()
+                },
+                client,
+                server: Some(server),
+                push_settings: push,
+                events: None,
+                peak_open_requests: None,
+                streams,
+                interleaved_data,
+                gap,
+            })
         },
-    ) in rows.into_iter().enumerate()
-    {
-        let mut socket = Socket::default();
-        server.read(i, Side::Server, mode, &mut socket)?;
-        if let Some(client) = &client {
-            client.read(i, Side::Client, mode, &mut socket)?;
-        }
-        let good = server.framed() && client.as_ref().is_none_or(Direction::framed);
-        if let Some(join) = &push
-            && !join.valid(&server.events, good)
-        {
-            return Err(InputError::InvalidConnection(i));
-        }
-        let gap = !good || push.as_ref().is_some_and(|p| !p.framed());
-        incomplete |= gap;
-        let metadata = server.headers()
-            || client.as_ref().is_some_and(Direction::headers)
-            || push.as_ref().is_some_and(PushSettings::framed);
-        let (streams, interleaved_data) = socket.finish(&mut report.totals, metadata);
-        report.push(Observation {
-            outcome: if client.is_none() {
-                server.outcome.clone()
-            } else if gap {
-                "incomplete".into()
-            } else {
-                "framed".into()
-            },
-            client,
-            server: Some(server),
-            push_settings: push,
-            events: None,
-            peak_open_requests: None,
-            streams,
-            interleaved_data,
-            gap,
-        });
-    }
-    if report.incomplete != Some(incomplete) {
-        return Err(InputError::InconsistentCoverage);
-    }
-    Ok(report)
+        |t, _| t.observed_connections,
+    )
 }

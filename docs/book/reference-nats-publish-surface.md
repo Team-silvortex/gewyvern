@@ -35,6 +35,9 @@ The publish path emits these phases when evidence exists:
 Use `connect` first if session state is unknown. Use `pub` when writers appear
 healthy locally but subject data is not arriving downstream.
 
+An observed PUB is not a receipt. With independent ordered records,
+[follow the reply](../nats-evidence.md#follow-one-reply) to its requester.
+
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases
 

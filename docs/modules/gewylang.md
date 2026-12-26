@@ -29,6 +29,8 @@ individual rules, not as required prompt context.
 - [Check a proposed combination and repair missing dependencies](../gewyc-json.md#preflight-surface)
 - [Generate a self-contained program from a reviewed draft](../gewyc-json.md#generate-surface)
 - [Language and IR contract](../gewylang-contract.md)
+- [Generating Rust host bindings](../gewylang-contract.md#generated-rust-bindings): declare events, state, facts, effects and counter banks in the template, then rebuild.
+- [Offline event transitions](../gewylang-contract.md#offline-event-transitions): [SMTP ordered turns](../smtp-evidence.md#maintaining-the-submission-rules), [Redis serial samples](../redis-evidence.md#maintaining-the-serial-rules), [Memcached quiet boundaries](../memcached-evidence.md#maintaining-the-binary-rules) and [MQTT keyed delivery](../mqtt-evidence.md#maintaining-the-delivery-rules)
 - [`gewylang-syntax` frontend](../../crates/gewylang-syntax)
 - [`gewylang-compiler` semantic-host and materializer boundaries](../../crates/gewylang-compiler)
 - [`gewylang-ir` stage values and projection-host contract](../../crates/gewylang-ir)

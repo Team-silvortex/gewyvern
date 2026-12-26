@@ -1,0 +1,58 @@
+//! RESP2 saved observations. A shape alone never proves a command.
+template :redis_serial
+
+|> events :GET, :AUTH, :PING, :BLPOP, :BRPOP, :measured, :capture_loss, :missing_anchor
+    |> members :uncertain_stream, :request_not_isolated, :unsupported_command, :sample_limit
+    |> members :unmatched_frames, :overlap_or_order, :unexpected_reply, :finish, :summary
+|> states :state.tag, :simple_string, :error, :integer, :bulk_string, :null_bulk, :array
+    |> members :null_array, :paired, :loss, :client_only_loss, :no_server, :withheld, :framed
+    |> members :measured, :known_client, :unavailable, :missing_client, :uncertain_client
+|> facts :clean
+|> counters :count.extra, :reply_counts, :top_level.total, :simple_strings, :errors, :integers
+    |> members :bulk_strings, :bulk_bytes.bytes, :zero_byte_bulk, :null_bulk, :arrays
+    |> members :empty_arrays, :null_arrays, :array_error_frames.host
+    |> members :arrays_without_error_count.total
+
+# Only these exact command tokens can complete an isolated sample.
+|> on :GET, :state.bulk_string, next: :paired
+|> on :GET, :state.null_bulk, next: :paired
+|> on :GET, :state.error, next: :paired
+|> on :AUTH, :state.simple_string, next: :paired
+|> on :AUTH, :state.error, next: :paired
+|> on :PING, :state.simple_string, next: :paired
+|> on :PING, :state.bulk_string, next: :paired
+|> on :PING, :state.error, next: :paired
+|> on :BLPOP, 2, :state.array, :clean, next: :paired
+|> on :BRPOP, 2, :state.array, :clean, next: :paired
+|> on :BLPOP, :state.null_array, next: :paired
+|> on :BRPOP, :state.null_array, next: :paired
+|> on :BLPOP, :state.error, next: :paired
+|> on :BRPOP, :state.error, next: :paired
+
+# The selector here counts all saved frames on one socket. Only an isolated
+# sequence can submit a measured claim. Global loss masks the local reason,
+# not the existence of a client-only socket.
+|> on :measured, 1, 8, :state.framed, next: :measured
+|> on :capture_loss, :state.client_only_loss, next: :known_client
+|> on :capture_loss, :state.loss, next: :unavailable
+|> on :missing_anchor, :state.no_server, next: :known_client
+|> on :uncertain_stream, :state.withheld, next: :unavailable
+|> on :missing_anchor, :state.framed, next: :missing_client
+|> on :uncertain_stream, :state.framed, next: :uncertain_client
+|> on :request_not_isolated, :state.framed, next: :known_client
+|> on :unsupported_command, :state.framed, next: :known_client
+|> on :sample_limit, :state.framed, next: :known_client
+|> on :unmatched_frames, 0, 8, :state.framed, next: :known_client
+|> on :overlap_or_order, 1, 8, :state.framed, next: :known_client
+|> on :unexpected_reply, 1, 8, :state.framed, next: :known_client
+
+# Count top-level shapes even for ingress-only or unmeasured rows.
+|> on :summary, :state.simple_string, count: :simple_strings
+|> on :summary, :state.error, count: :errors
+|> on :summary, :state.integer, count: :integers
+|> on :summary, 0, :state.bulk_string, count: :bulk_strings, extra: :zero_byte_bulk
+|> on :summary, :state.bulk_string, count: :bulk_strings
+|> on :summary, :state.null_bulk, count: :null_bulk
+|> on :summary, 0, :state.array, count: :arrays, extra: :empty_arrays
+|> on :summary, :state.array, count: :arrays
+|> on :summary, :state.null_array, count: :null_arrays

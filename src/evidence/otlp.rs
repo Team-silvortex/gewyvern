@@ -76,18 +76,14 @@ pub fn diagnose(text: &str) -> Result<Report, InputError> {
     let (scope, exchange_summary) = match markers {
         Some((requests, responses)) => {
             let summary = exchange::read(&transport, requests, responses, &mut gaps)?;
-            gaps.sort_unstable();
-            gaps.dedup();
             (Scope::OtlpExchange, Some(summary))
         }
         None => (Scope::TransportOnly, None),
     };
-    let assessment = Assessment::from_coverage(
-        exchange_summary
-            .as_ref()
-            .is_some_and(|s| !s.requests.is_empty()),
-        !gaps.is_empty() || *coverage == Assessment::Gaps,
-    );
+    let observed = exchange_summary
+        .as_ref()
+        .is_some_and(|s| !s.requests.is_empty());
+    let assessment = coverage.with_annotations(observed, &mut gaps);
     Ok(Report {
         schema_version: 1,
         kind: "otlp_evidence",

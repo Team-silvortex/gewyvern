@@ -340,6 +340,16 @@ fn run_doc_demo(dir: &Path, entry: &Path, args: &[&str]) -> String {
 }
 
 #[test]
+fn generated_host_example_is_the_standalone_fixture_not_a_live_pipeline() {
+    let doc = include_str!("../docs/gewylang-contract.md");
+    let source = include_str!("../crates/gewylang-compiler/tests/fixtures/lamp.gewy");
+    let examples = fenced_blocks(doc, "gewy");
+    assert!(examples.iter().any(|s| s == source));
+    gewylang_compiler::compile_transition_bindings(source, "lamp").unwrap();
+    assert!(compile_str(source).is_err());
+}
+
+#[test]
 fn agent_guide_example_matches_compiler_reports_and_offline_controls() {
     use gewyvern::gewyc::{
         RenderFormat, compile_envelope_str, render_envelope_report, render_findings_report,

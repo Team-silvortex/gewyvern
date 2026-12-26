@@ -1,3 +1,4 @@
+use super::super::framed::MAX_EVENTS;
 use super::{InputError, Position};
 use crate::evidence::{Assessment, grpc, http, http2};
 use serde::Serialize;
@@ -115,10 +116,10 @@ impl Transport {
             | "http11_request_timing" => http::diagnose(text)
                 .map(|r| Self::Http(Box::new(r)))
                 .map_err(InputError::Http),
-            "grpc_exchange_trace" => grpc::diagnose(text)
+            grpc::TRACE => grpc::read_source(text, kind)
                 .map(|r| Self::Grpc(Box::new(r)))
                 .map_err(InputError::Framed),
-            _ => http2::diagnose(text)
+            _ => http2::read_source(text, kind)
                 .map(|r| Self::Http2(Box::new(r)))
                 .map_err(InputError::Framed),
         }
@@ -152,7 +153,7 @@ impl Transport {
                     !matches!(self, Self::Http(_))
                         && stream_id % 2 == 1
                         && stream_id <= 0x7fff_ffff
-                        && event_index < 256
+                        && event_index < MAX_EVENTS
                 }
             }
     }

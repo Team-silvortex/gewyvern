@@ -53,6 +53,7 @@ impl Reply {
         }
     }
 
+    #[cfg(any(target_os = "linux", test))]
     pub(crate) fn accepts(self, command: &str) -> bool {
         match command {
             "GET" => matches!(self, Self::BulkString { .. } | Self::NullBulk | Self::Error),

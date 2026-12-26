@@ -1,7 +1,8 @@
 //! Compare a small, explicit set of redundant claims. No histogram,
 //! per-method breakdown, socket identifier or narrative is read back.
-use super::{Report, named};
+use super::Report;
 use crate::evidence::Assessment;
+use crate::export::observations::named;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
 
@@ -32,11 +33,11 @@ pub(super) struct SavedTiming {
     completed_requests: Claim,
     pending_requests: Claim,
     unfinished_uploads: Claim,
-    #[serde(deserialize_with = "named")]
+    #[serde(with = "named")]
     metrics: Option<Metrics>,
-    #[serde(deserialize_with = "named")]
+    #[serde(with = "named")]
     rolling_window: Option<Rolling>,
-    #[serde(deserialize_with = "named")]
+    #[serde(with = "named")]
     coverage: Option<Coverage>,
 }
 
@@ -64,7 +65,7 @@ struct Coverage {
 
 #[derive(Deserialize)]
 struct Metrics {
-    #[serde(default, deserialize_with = "named")]
+    #[serde(default, with = "named")]
     total_ns: Option<Total>,
 }
 

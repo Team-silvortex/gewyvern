@@ -16321,6 +16321,9 @@ fn tensor_tracks_reuse_development_and_leserpent_two_gates() {
         "explicit-binding-materializer",
         "direct-string-and-file-binding-facade",
         "host-generic-binding-output",
+        "offline-transition-declarations",
+        "generated-rust-event-state-counter-bindings",
+        "prelowered-offline-rule-rows",
         "zero-product-dependency-closure",
     ] {
         assert!(

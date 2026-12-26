@@ -258,3 +258,54 @@ fn a_duplicate_after_release_or_completion_is_not_an_early_publish_retry() {
         assert_eq!(r.assessment, Assessment::Gaps);
     }
 }
+
+#[test]
+fn reset_fences_both_publishers_before_either_reuses_the_same_id() {
+    let id = u16::MAX;
+    let report = read(&trace(vec![
+        row(
+            1,
+            false,
+            vec![
+                publish("client", 1, id, false),
+                publish("broker", 1, id, false),
+            ],
+        ),
+        row(2, false, vec![publish("client", 1, id, false)]),
+        row(
+            1,
+            false,
+            vec![
+                control("broker", "puback", id),
+                control("client", "puback", id),
+                publish("broker", 1, id, false),
+                publish("client", 1, id, false),
+                control("broker", "puback", id),
+                control("client", "puback", id),
+            ],
+        ),
+        row(2, true, vec![control("broker", "puback", id)]),
+    ]));
+    assert_eq!(report.gap_connection_indexes, [0, 2]);
+    let summary = report.exchange_summary.unwrap();
+    assert_eq!(
+        (summary.reset, summary.pending, summary.unmatched_controls),
+        (2, 0, 2)
+    );
+    assert_eq!(
+        (summary.completed_qos1, summary.completed_across_connections),
+        (3, 1)
+    );
+    for tx in &summary.transactions[..2] {
+        assert_eq!(tx.state, State::SessionReset);
+        assert_eq!(tx.reset_at_connection_index, Some(2));
+        assert_eq!(tx.completed_at, None);
+    }
+    for event in &report.observations[2].events[1..3] {
+        assert_eq!(event.relation, Some(Relation::Unmatched));
+        assert_eq!(event.transaction_index, None);
+    }
+    assert_eq!(summary.transactions[2].completed_at, Some(pos(3, 1)));
+    assert_eq!(summary.transactions[3].completed_at, Some(pos(2, 6)));
+    assert_eq!(summary.transactions[4].completed_at, Some(pos(2, 5)));
+}

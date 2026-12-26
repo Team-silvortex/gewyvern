@@ -5,8 +5,10 @@
 use gewylang_syntax::{PipelineModule, PipelineValueKind, SyntaxError};
 
 mod lowering;
+mod transitions;
 
 pub use lowering::{lower_pipeline_module, substitute_pipeline_arg};
+pub use transitions::{Transition, compile_transition_bindings, compile_transitions};
 
 /// Parse and lower an in-memory GewyLang module through an explicit semantic host.
 pub fn compile_str<H: SemanticHost>(

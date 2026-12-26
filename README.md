@@ -111,6 +111,9 @@ globally. The `lean` profile is a small development build, not a benchmark build
 | Which Memcached replies were errors, and which quiet requests had no observed reply? | [Inspect Memcached binary evidence offline](docs/memcached-evidence.md) |
 | Did an MQTT retry continue an earlier QoS exchange after reconnect? | [Inspect MQTT 3.1.1 evidence offline](docs/mqtt-evidence.md) |
 | Which Kafka partitions were acknowledged, and was a batch retried? | [Inspect saved Produce exchanges](docs/kafka-evidence.md) |
+| Did that AMQP ACK confirm a publish or settle a delivery? Was a rejected message seen again? | [Follow saved AMQP 0-9-1 exchanges](docs/amqp-evidence.md) |
+| Did a NATS reply reach the requester, or just another subscriber? | [Trace Core NATS deliveries and queue groups](docs/nats-evidence.md) |
+| Which SMTP recipients were included after DATA, and did the next transaction recover? | [Separate RCPT decisions from the final reply](docs/smtp-evidence.md) |
 | What can I reproduce from a saved session? | [Runtime and replay](docs/modules/runtime.md) |
 | Which protocols have live tests? | [Protocol capability map](docs/protocol-capability-map.md) |
 
@@ -204,7 +207,7 @@ is [project/product/open-source-core.json](project/product/open-source-core.json
 
 ## Current Release Line
 
-- current release line: `v2.9.x`, with `v2.9.2` as the shared workspace version.
+- current release line: `v2.9.x`, with `v2.9.3` as the shared workspace version.
 - [Current maintenance notes](docs/history/v2.9.x.md) · [Release history](docs/history/index.md)
 - [Build the CLIs from source](#run-it-locally) or
   [package them for Debian or RPM-based systems](docs/packaging.md).

@@ -1,0 +1,22 @@
+{
+  "kind": "amqp091_exchange_trace",
+  "schema_version": 1,
+  "connections": [
+    {"events": [
+      {"channel":1,"frame":{"type":"basic_publish","confirm_mode":true,"mandatory":true,"publish_sequence":"1"}},
+      {"channel":1,"frame":{"type":"basic_consume","consumer_index":7,"no_ack":false,"no_wait":true}},
+      {"channel":1,"frame":{"type":"basic_deliver","consumer_index":7,"delivery_tag":"1","redelivered":false}},
+      {"channel":1,"frame":{"type":"channel_close"}},
+      {"channel":1,"epoch":1,"frame":{"type":"basic_publish","confirm_mode":true,"mandatory":true,"publish_sequence":"1"}},
+      {"channel":1,"epoch":1,"frame":{"type":"basic_consume","consumer_index":7,"no_ack":false,"no_wait":true}},
+      {"channel":1,"epoch":1,"frame":{"type":"basic_deliver","consumer_index":7,"delivery_tag":"1","redelivered":false}},
+      {"channel":1,"frame":{"type":"basic_ack","from":"broker","delivery_tag":"1","multiple":false}},
+      {"channel":1,"frame":{"type":"basic_reject","delivery_tag":"1","requeue":true}},
+      {"channel":1,"frame":{"type":"channel_close"}},
+      {"channel":1,"epoch":1,"frame":{"type":"basic_ack","from":"broker","delivery_tag":"1","multiple":false}},
+      {"channel":1,"epoch":1,"frame":{"type":"basic_ack","from":"client","delivery_tag":"1","multiple":false}},
+      {"channel":2,"frame":{"type":"basic_publish","confirm_mode":true,"mandatory":true,"publish_sequence":"1"}},
+      {"channel":2,"frame":{"type":"basic_ack","from":"broker","delivery_tag":"1","multiple":false}}
+    ]}
+  ]
+}

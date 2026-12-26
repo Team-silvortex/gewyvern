@@ -273,6 +273,32 @@ acknowledgements and errors. Only explicit batch references join retries,
 including retries on another connection. This uses decoded synthetic
 metadata; it adds no live Kafka capture or proof of transaction commit.
 
+## Saved AMQP 0-9-1 Observations
+
+The [offline AMQP reader](amqp-evidence.md) uses independently ordered
+channel records, not the [prepared method markers](#broker-and-coordination-evidence).
+It matches publisher confirms and consumer dispositions in separate tag
+spaces. A returned publish can also be confirmed. Requeue requests,
+redelivered flags and verified predecessor links have separate counters.
+These synthetic traces do not qualify a live broker or prove delivery.
+
+## Saved Core NATS Observations
+
+The [offline NATS reader](nats-evidence.md) reads [capture-nats](live-nats.md)
+for complete MSG/HMSG sizes and gaps. Independently ordered, redacted
+traces can link publications to ordinary subscribers and queue members,
+scope reused SIDs, and distinguish replies published, received, late or
+ambiguous. Neither the saved sizes nor a prepared packet marker carries
+those links. This adds no live request correlation or JetStream claim.
+
+## Saved SMTP Observations
+
+The [offline SMTP reader](smtp-evidence.md) checks [capture-smtp](live-smtp.md)
+DATA turns without inventing envelope fields. Only an independent ordered
+trace links RCPT slots, DATA readiness, post-dot results and subsequent
+transactions on one connection. Synthetic pipeline and reset tests do
+not qualify live PIPELINING, delivery, retry identity or mailbox state.
+
 ## UDP Message Evidence
 
 The [offline cases](../tests/protocol_runtime_cases/udp_message_protocol_runtime_ir_tdd.rs) feed

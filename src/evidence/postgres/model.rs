@@ -1,4 +1,4 @@
-use crate::evidence::tcp::present;
+use crate::export::observations::present;
 use crate::live_capture::postgres::SQLSTATES;
 use serde::{Deserialize, Deserializer, Serialize, de::value::StringDeserializer};
 use std::collections::BTreeMap;
@@ -72,11 +72,7 @@ pub struct Event {
         skip_serializing_if = "Option::is_none"
     )]
     pub phase: Option<Phase>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "present", skip_serializing_if = "Option::is_none")]
     pub sqlstate_bucket: Option<String>,
 }
 

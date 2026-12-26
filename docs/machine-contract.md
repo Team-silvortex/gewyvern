@@ -71,6 +71,25 @@ If you want the nearby companion shelves around this page, use:
   and per-partition results. `exchange_summary.requests` preserves attempts;
   `batches` follows explicit retry links. No reply for `acks=0` is expected,
   not proof of delivery. Broker errors do not measure lost records.
+- [Saved AMQP 0-9-1 evidence](amqp-evidence.md)
+  Separate `amqp_evidence` v1 report. An independent `amqp091_exchange_trace`
+  separates broker confirms from client dispositions in each channel
+  lifetime. Event `request_indexes` can link a range of outstanding requests.
+  Tags are exact decimal strings in output. Redelivery links require
+  explicit evidence; a requeue request or redelivered bit alone is not a link.
+- [Saved Core NATS evidence](nats-evidence.md)
+  `nats_evidence` v1 reads `nats_core_messages` for MSG/HMSG byte counts only.
+  Only an independent `nats_core_exchange_trace` has `exchange_summary`.
+  Subscription, publication and request indexes are report-wide. Separate
+  a response publication from the first linked delivery to its requester;
+  extra matching SIDs do not create extra replies.
+- [Saved SMTP evidence](smtp-evidence.md)
+  `smtp_evidence` v1 checks saved `smtp_data_turns`. Only independent
+  `smtp_exchange_trace` rows produce `exchange_summary.transactions`.
+  Use connection-local event indexes, report-wide transaction indexes and
+  per-transaction recipient positions. Mixed envelope decisions and slots
+  included in a submission are separate counts. Never equate 354 with a
+  final result, or a post-dot acceptance with mailbox delivery.
 - [docs/book/reference-diagnosis-spine.md](book/reference-diagnosis-spine.md)
   Exact lookup for the diagnosis fields most consumers read first.
 - [docs/service-behavior.md](service-behavior.md)

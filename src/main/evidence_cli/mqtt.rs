@@ -1,7 +1,4 @@
-use gewyvern::evidence::Assessment;
-use gewyvern::evidence::mqtt::{
-    Event, Frame, InputError, MAX_REPORT_BYTES, Relation, Report, State,
-};
+use gewyvern::evidence::mqtt::{Event, Frame, Relation, Report, State};
 
 pub(super) const HELP: &str = "gewyvern evidence mqtt --report REPORT.json [--json]
   Read a capture-mqtt v1 broker report or a separate ordered
@@ -11,23 +8,9 @@ pub(super) const HELP: &str = "gewyvern evidence mqtt --report REPORT.json [--js
   No capture, broker connection, runtime configuration or state writes.
   Exit 0: observed, including refusals; 3: gaps or no observations; 2: input error.";
 
-pub(super) fn explain(err: InputError) -> String {
-    match err {
-        InputError::TooLarge => format!("MQTT report exceeds {MAX_REPORT_BYTES} bytes"),
-        InputError::InvalidReport => {
-            "expected a capture-mqtt v1 report or a mqtt311_exchange_trace v1 sequence".into()
-        }
-        InputError::InvalidConnection(i) => {
-            format!("inconsistent MQTT observations at connections[{i}]")
-        }
-        InputError::InvalidEvent(i, j) => {
-            format!("inconsistent MQTT event at connections[{i}].events[{j}]")
-        }
-        InputError::InconsistentCoverage => {
-            "inconsistent MQTT coverage: check incomplete, counters and connection outcomes".into()
-        }
-    }
-}
+pub(super) const EXPECTED: &str =
+    "expected a capture-mqtt v1 report or a mqtt311_exchange_trace v1 sequence";
+pub(super) const EVENT_ERROR: &str = "inconsistent MQTT event";
 
 fn is_issue(event: &Event) -> bool {
     matches!(
@@ -88,11 +71,11 @@ fn example(i: usize, e: &Event) {
 }
 
 pub(super) fn render(report: &Report) {
-    let label = match report.assessment {
-        Assessment::Observed => "observed",
-        Assessment::Gaps => "gaps; check coverage and unresolved exchanges",
-        Assessment::NoObservations => "no frames observed",
-    };
+    let label = super::verdict(
+        &report.assessment,
+        "no frames observed",
+        "gaps; check coverage and unresolved exchanges",
+    );
     let t = &report.totals;
     println!("MQTT 3.1.1 evidence: {label}");
     println!(
@@ -126,13 +109,9 @@ pub(super) fn render(report: &Report) {
             "  Pending: {}; session reset: {}; ambiguous: {}; unmatched controls: {}; wrong stage: {}",
             s.pending, s.reset, s.ambiguous, s.unmatched_controls, s.wrong_stage_controls
         );
-        let txs = s.transactions.iter().enumerate();
-        for (index, tx) in txs
-            .clone()
-            .filter(|(_, t)| t.state != State::Complete)
-            .take(5)
-            .chain(txs.filter(|(_, t)| t.state == State::Complete).take(4))
-        {
+        for (index, tx) in super::examples(&s.transactions, [5, 4], |t| {
+            usize::from(t.state == State::Complete)
+        }) {
             let end = tx.completed_at.map_or_else(String::new, |at| {
                 format!(
                     " at connections[{}].events[{}]",
@@ -153,22 +132,13 @@ pub(super) fn render(report: &Report) {
         println!(
             "  Broker frames only: client acknowledgements, cross-socket continuity and transaction completion are unknown."
         );
-        for &i in report.gap_connection_indexes.iter().take(4) {
-            println!(
-                "  connections[{i}]: {} (gap)",
-                report.observations[i].outcome
-            );
-        }
+        super::gap_lines(&report.gap_connection_indexes, |i| {
+            &report.observations[i].outcome
+        });
         if let Some(c) = &report.counters
             && report.incomplete == Some(true)
         {
-            println!(
-                "  TCP: {} unanchored, {} missing cookie, {} admission failures, {} invalid packets",
-                c.unanchored_payload_packets,
-                c.missing_cookie,
-                c.admission_failures,
-                c.invalid_packets
-            );
+            super::tcp_counters(c);
         }
     }
     let events = report

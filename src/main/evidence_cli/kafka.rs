@@ -1,4 +1,3 @@
-use gewyvern::evidence::Assessment;
 use gewyvern::evidence::kafka::{
     InputError, Issue, MAX_REPORT_BYTES, Outcome, PartitionOutcome, Report, Request,
 };
@@ -64,43 +63,33 @@ fn example(i: usize, r: &Request) {
         println!("    Response: events[{j}]{late}");
     }
     // Show errors and gaps before successes, even in a large batch.
-    for priority in [true, false] {
-        for p in r
-            .partitions
-            .iter()
-            .filter(|p| {
-                (p.retry_issue.is_some()
-                    || matches!(
-                        p.outcome,
-                        PartitionOutcome::Error | PartitionOutcome::Unknown
-                    ))
-                    == priority
-            })
-            .take(3)
-        {
-            let status = match &p.error {
-                Some(e) => format!("error {} ({})", e.code, e.name.unwrap_or("unmapped")),
-                None if p.outcome == PartitionOutcome::Acknowledged => "acknowledged".into(),
-                None if p.outcome == PartitionOutcome::NoAckRequired => "unconfirmed".into(),
-                None => "unknown".into(),
-            };
-            let batch = p
-                .batch_index
-                .map_or_else(|| "unlinked retry".into(), |b| format!("batch[{b}]"));
-            println!(
-                "    topic[{}] partition {}: {status}; {batch}, records={}",
-                p.topic_index, p.partition, p.record_count
-            );
-        }
+    for p in super::ranked(&r.partitions, [3, 3], |p| {
+        usize::from(
+            p.retry_issue.is_none()
+                && !matches!(
+                    p.outcome,
+                    PartitionOutcome::Error | PartitionOutcome::Unknown
+                ),
+        )
+    }) {
+        let status = match &p.error {
+            Some(e) => format!("error {} ({})", e.code, e.name.unwrap_or("unmapped")),
+            None if p.outcome == PartitionOutcome::Acknowledged => "acknowledged".into(),
+            None if p.outcome == PartitionOutcome::NoAckRequired => "unconfirmed".into(),
+            None => "unknown".into(),
+        };
+        let batch = p
+            .batch_index
+            .map_or_else(|| "unlinked retry".into(), |b| format!("batch[{b}]"));
+        println!(
+            "    topic[{}] partition {}: {status}; {batch}, records={}",
+            p.topic_index, p.partition, p.record_count
+        );
     }
 }
 
 pub(super) fn render(report: &Report) {
-    let assessment = match report.assessment {
-        Assessment::Observed => "observed",
-        Assessment::Gaps => "gaps",
-        Assessment::NoObservations => "no requests",
-    };
+    let assessment = super::verdict(&report.assessment, "no requests", "gaps");
     println!(
         "Kafka Produce evidence: {assessment} (connections: {})",
         report.connections
@@ -163,28 +152,17 @@ pub(super) fn render(report: &Report) {
     {
         println!("  Gap: connections[{i}].events[{j}]: {}", issue(reason));
     }
-    for level in 0..3 {
-        for (i, r) in s
-            .requests
-            .iter()
-            .enumerate()
-            .filter(|(_, r)| {
-                let priority = match r.outcome {
-                    Outcome::PartialSuccess | Outcome::AllErrors => 0,
-                    Outcome::Acknowledged | Outcome::NoAckRequired
-                        if r.timeout_event_index.is_none()
-                            && r.partitions.iter().all(|p| p.retry_issue.is_none()) =>
-                    {
-                        2
-                    }
-                    _ => 1,
-                };
-                priority == level
-            })
-            .take(3)
+    for (i, r) in super::examples(&s.requests, [3; 3], |r| match r.outcome {
+        Outcome::PartialSuccess | Outcome::AllErrors => 0,
+        Outcome::Acknowledged | Outcome::NoAckRequired
+            if r.timeout_event_index.is_none()
+                && r.partitions.iter().all(|p| p.retry_issue.is_none()) =>
         {
-            example(i, r);
+            2
         }
+        _ => 1,
+    }) {
+        example(i, r);
     }
     for (i, batch) in s
         .batches

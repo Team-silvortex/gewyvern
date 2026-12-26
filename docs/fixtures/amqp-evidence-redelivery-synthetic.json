@@ -1,0 +1,30 @@
+{
+  "kind": "amqp091_exchange_trace",
+  "schema_version": 1,
+  "connections": [
+    {"events": [
+      {"channel":1,"frame":{"type":"basic_consume","consumer_index":8,"no_ack":false,"no_wait":false}},
+      {"channel":1,"frame":{"type":"basic_consume_ok","consumer_index":8}},
+      {"channel":2,"frame":{"type":"basic_consume","consumer_index":8,"no_ack":false,"no_wait":true}},
+      {"channel":1,"frame":{"type":"basic_consume","consumer_index":9,"no_ack":true,"no_wait":true}},
+      {"channel":1,"frame":{"type":"basic_deliver","consumer_index":8,"delivery_tag":"1","redelivered":false}},
+      {"channel":1,"frame":{"type":"basic_deliver","consumer_index":8,"delivery_tag":"2","redelivered":false}},
+      {"channel":1,"frame":{"type":"basic_deliver","consumer_index":9,"delivery_tag":"3","redelivered":false}},
+      {"channel":1,"frame":{"type":"basic_deliver","consumer_index":8,"delivery_tag":"4","redelivered":false}},
+      {"channel":1,"frame":{"type":"basic_deliver","consumer_index":8,"delivery_tag":"5","redelivered":false}},
+      {"channel":1,"frame":{"type":"basic_reject","delivery_tag":"1","requeue":true}},
+      {"channel":1,"frame":{"type":"basic_nack","from":"client","delivery_tag":"4","multiple":true,"requeue":true}},
+      {"channel":1,"frame":{"type":"basic_nack","from":"client","delivery_tag":"0","multiple":true,"requeue":false}},
+      {"channel":2,"frame":{"type":"basic_deliver","consumer_index":8,"delivery_tag":"1","redelivered":true,"redelivery_of":{"connection_index":0,"event_index":4}}},
+      {"channel":2,"frame":{"type":"basic_deliver","consumer_index":8,"delivery_tag":"2","redelivered":true}},
+      {"channel":2,"frame":{"type":"basic_ack","from":"client","delivery_tag":"0","multiple":true}},
+      {"channel":1,"frame":{"type":"basic_deliver","consumer_index":8,"delivery_tag":"6","redelivered":true,"redelivery_of":{"connection_index":0,"event_index":5}}},
+      {"channel":1,"frame":{"type":"basic_reject","delivery_tag":"6","requeue":false}}
+    ]},
+    {"events": [
+      {"channel":1,"frame":{"type":"basic_consume","consumer_index":8,"no_ack":false,"no_wait":true}},
+      {"channel":1,"frame":{"type":"basic_deliver","consumer_index":8,"delivery_tag":"1","redelivered":true,"redelivery_of":{"connection_index":0,"event_index":7}}},
+      {"channel":1,"frame":{"type":"basic_ack","from":"client","delivery_tag":"1","multiple":false}}
+    ]}
+  ]
+}

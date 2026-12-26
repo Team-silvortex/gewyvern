@@ -1,0 +1,71 @@
+//! MQTT 3.1.1 metadata only. Session tags and directional packet IDs belong to the host.
+template :mqtt_delivery
+
+|> events :connack, :publish, :puback, :pubrec, :pubrel, :pubcomp, :suback, :unsuback, :pingresp
+    |> members :session, :control, :finish, :summary
+|> states :state, :await_puback, :await_pubrec, :await_pubrel, :await_pubcomp, :complete
+    |> members :session_reset, :ambiguous
+|> facts :previous, :duplicate, :same
+|> effect :relation, :relation, :resumed, :unlinked_resume, :no_ack_required, :started
+    |> members :first_seen_dup, :publish_retry, :progress, :repeated_pubrec, :repeated_pubrel
+    |> members :completed, :unmatched, :wrong_stage, :ambiguous
+|> effect :flow, :flow.default, :none, :reset, :begin, :retry, :link, :record_pubrec
+    |> members :record_pubrel, :complete
+|> effect :gap, :gap, :mark
+|> counters :count, :counts, :frames.total, :accepted, :session_present.total, :refused
+    |> members :refusals_by_code.host, :publishes_by_qos.host, :dup_publishes.total
+    |> members :retained_publishes.total, :publish_payload_bytes.bytes, :puback, :pubrec, :pubrel
+    |> members :pubcomp, :suback, :refused_filters.total, :unsuback, :pingresp
+|> counters :tally, :exchange_summary, :linked_resumptions, :unlinked_resumptions
+    |> members :first_seen_dup, :publish_retries, :repeated_pubrec, :repeated_pubrel
+    |> members :unmatched_controls, :wrong_stage_controls, :ambiguous_events, :completed_qos1
+    |> members :completed_qos2, :completed_across_connections.total, :pending, :reset, :ambiguous
+    |> members :transactions.host
+
+# Count observations before correlation, including unmatched acknowledgements.
+|> on :connack, 0, count: :accepted
+|> on :connack, 1, 5, count: :refused
+|> on :puback, :command, count: :puback
+|> on :pubrec, :command, count: :pubrec
+|> on :pubrel, :command, count: :pubrel
+|> on :pubcomp, :command, count: :pubcomp
+|> on :suback, :command, count: :suback
+|> on :unsuback, :command, count: :unsuback
+|> on :pingresp, :command, count: :pingresp
+
+# Only accepted connections enter the session timeline. A reset cannot
+# disambiguate an earlier collision.
+|> on :session, 1, :previous, flow: :link, relation: :resumed, tally: :linked_resumptions
+|> on :session, 1, flow: :reset, relation: :unlinked_resume, tally: :unlinked_resumptions, gap: :mark
+|> on :session, 0, flow: :reset
+|> on :finish, :unless.ambiguous, next: :session_reset
+
+# The numeric selector on a publish is its QoS. DUP alone is not a retry.
+|> on :publish, 0, relation: :no_ack_required
+|> on :publish, 1, :orphan, :duplicate, next: :await_puback, flow: :begin, relation: :first_seen_dup, tally: :first_seen_dup, gap: :mark
+|> on :publish, 2, :orphan, :duplicate, next: :await_pubrec, flow: :begin, relation: :first_seen_dup, tally: :first_seen_dup, gap: :mark
+|> on :publish, 1, :orphan, next: :await_puback, flow: :begin, relation: :started
+|> on :publish, 2, :orphan, next: :await_pubrec, flow: :begin, relation: :started
+|> on :publish, :state.await_puback, :duplicate, :same, flow: :retry, relation: :publish_retry, tally: :publish_retries
+|> on :publish, :state.await_pubrec, :duplicate, :same, flow: :retry, relation: :publish_retry, tally: :publish_retries
+|> on :publish, :state.await_pubrel, :duplicate, :same, flow: :retry, relation: :publish_retry, tally: :publish_retries
+|> on :publish, next: :ambiguous, relation: :ambiguous, tally: :ambiguous_events, gap: :mark
+
+# Preserve the first witness on repeats. Only a completion frees the ID.
+|> on :puback, :state.await_puback, next: :complete, flow: :complete, relation: :completed
+|> on :pubrec, :state.await_pubrec, next: :await_pubrel, relation: :progress, flow: :record_pubrec
+|> on :pubrel, :state.await_pubrel, next: :await_pubcomp, relation: :progress, flow: :record_pubrel
+|> on :pubcomp, :state.await_pubcomp, next: :complete, flow: :complete, relation: :completed
+|> on :pubrec, :state.await_pubrel, flow: :link, relation: :repeated_pubrec, tally: :repeated_pubrec
+|> on :pubrec, :state.await_pubcomp, flow: :link, relation: :repeated_pubrec, tally: :repeated_pubrec
+|> on :pubrel, :state.await_pubcomp, flow: :link, relation: :repeated_pubrel, tally: :repeated_pubrel
+|> on :control, :orphan, relation: :unmatched, tally: :unmatched_controls, gap: :mark
+|> on :control, :state.ambiguous, relation: :ambiguous, tally: :ambiguous_events, gap: :mark
+|> on :control, relation: :wrong_stage, tally: :wrong_stage_controls, gap: :mark
+
+# Project only after every connection has had a chance to resume.
+|> on :summary, 1, :state.complete, tally: :completed_qos1
+|> on :summary, 2, :state.complete, tally: :completed_qos2
+|> on :summary, :state.session_reset, tally: :reset, gap: :mark
+|> on :summary, :state.ambiguous, tally: :ambiguous, gap: :mark
+|> on :summary, tally: :pending, gap: :mark

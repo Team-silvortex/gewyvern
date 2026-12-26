@@ -1,16 +1,12 @@
+use super::super::framed::map_events;
 use super::credit::Ledger;
 use super::summary::Socket;
-use super::{Credit, Frame, InputError, KIND, Mode, Observation, Report, Side, TRACE};
-use crate::export::observations::{bounded, object};
+use super::{Counts, Credit, Frame, InputError, KIND, Mode, Observation, Report, Side, TRACE};
+use crate::export::observations::object;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(in crate::evidence) struct Trace {
-    #[serde(deserialize_with = "bounded::<_, _, 256>")]
-    pub(in crate::evidence) events: Vec<Ordered>,
-}
+pub(in crate::evidence) type Trace = super::super::framed::Events<Ordered>;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -207,68 +203,71 @@ impl Tracker {
 }
 
 pub(super) fn read(rows: Vec<Trace>) -> Result<Report, InputError> {
-    let mut report = Report::new(KIND, TRACE, rows.len());
-    let mut summary = ExchangeSummary::default();
-    for (i, trace) in rows.into_iter().enumerate() {
-        if trace.events.is_empty() {
-            return Err(InputError::InvalidConnection(i));
-        }
-        let mut socket = Socket::default();
-        let mut tracker = Tracker::default();
-        let mut ledger = Ledger::default();
-        let mut events = Vec::with_capacity(trace.events.len());
-        let mut gap = false;
-        for (j, Ordered { from, frame }) in trace.events.into_iter().enumerate() {
-            if !socket.lane(from).wire.accept(Mode::Trace, from, &frame) {
-                return Err(InputError::InvalidEvent(i, j));
+    Report::trace(KIND, TRACE, rows, observe, |totals, summary| {
+        for request in &summary.requests {
+            match request.state {
+                State::Complete => summary.complete += 1,
+                State::Pending => summary.pending += 1,
+                State::Reset => summary.reset += 1,
+                State::ResponseEndedThenReset => summary.response_ended_then_reset += 1,
+                State::Ambiguous => summary.ambiguous += 1,
             }
-            socket.record(from, j, &frame);
-            let (request_index, issue) =
-                match tracker.link(&mut summary.requests, i, j, from, &frame) {
-                    Ok(index) => (index, None),
-                    Err(issue) => {
-                        gap = true;
-                        summary.association_issues += 1;
-                        (None, Some(issue))
-                    }
-                };
-            let modeled_credit_after = ledger.apply(from, &frame, request_index.is_some());
-            if modeled_credit_after.as_ref().is_some_and(|c| c.conflict) {
+        }
+        totals.observed_connections
+    })
+}
+
+fn observe(
+    i: usize,
+    trace: Trace,
+    totals: &mut Counts,
+    summary: &mut ExchangeSummary,
+) -> Result<Observation, InputError> {
+    if trace.events.is_empty() {
+        return Err(InputError::InvalidConnection(i));
+    }
+    let mut socket = Socket::default();
+    let mut tracker = Tracker::default();
+    let mut ledger = Ledger::default();
+    let mut gap = false;
+    let events = map_events(i, trace.events, |j, Ordered { from, frame }| {
+        if !socket.lane(from).wire.accept(Mode::Trace, from, &frame) {
+            return None;
+        }
+        socket.record(from, j, &frame);
+        let (request_index, issue) = match tracker.link(&mut summary.requests, i, j, from, &frame) {
+            Ok(index) => (index, None),
+            Err(issue) => {
                 gap = true;
-                summary.credit_conflicts += 1;
+                summary.association_issues += 1;
+                (None, Some(issue))
             }
-            events.push(Event {
-                from,
-                frame,
-                request_index,
-                issue,
-                modeled_credit_after,
-            });
+        };
+        let modeled_credit_after = ledger.apply(from, &frame, request_index.is_some());
+        if modeled_credit_after.as_ref().is_some_and(|c| c.conflict) {
+            gap = true;
+            summary.credit_conflicts += 1;
         }
-        let (streams, interleaved_data) = socket.finish(&mut report.totals, false);
-        summary.peak_open_requests = summary.peak_open_requests.max(tracker.peak);
-        summary.multiplexed_connections += usize::from(tracker.peak > 1);
-        report.push(Observation {
-            outcome: "traced".into(),
-            server: None,
-            client: None,
-            push_settings: None,
-            events: Some(events),
-            peak_open_requests: Some(tracker.peak),
-            streams,
-            interleaved_data,
-            gap: gap || tracker.open != 0,
-        });
-    }
-    for request in &summary.requests {
-        match request.state {
-            State::Complete => summary.complete += 1,
-            State::Pending => summary.pending += 1,
-            State::Reset => summary.reset += 1,
-            State::ResponseEndedThenReset => summary.response_ended_then_reset += 1,
-            State::Ambiguous => summary.ambiguous += 1,
-        }
-    }
-    report.exchange_summary = Some(summary);
-    Ok(report)
+        Some(Event {
+            from,
+            frame,
+            request_index,
+            issue,
+            modeled_credit_after,
+        })
+    })?;
+    let (streams, interleaved_data) = socket.finish(totals, false);
+    summary.peak_open_requests = summary.peak_open_requests.max(tracker.peak);
+    summary.multiplexed_connections += usize::from(tracker.peak > 1);
+    Ok(Observation {
+        outcome: "traced".into(),
+        server: None,
+        client: None,
+        push_settings: None,
+        events: Some(events),
+        peak_open_requests: Some(tracker.peak),
+        streams,
+        interleaved_data,
+        gap: gap || tracker.open != 0,
+    })
 }

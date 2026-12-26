@@ -1,5 +1,4 @@
-use gewyvern::evidence::Assessment;
-use gewyvern::evidence::memcached::{InputError, MAX_REPORT_BYTES, ReplyView, Report, State};
+use gewyvern::evidence::memcached::{ReplyView, Report, State};
 
 pub(super) const HELP: &str = "gewyvern evidence memcached --report REPORT.json [--json]
   Read a capture-memcached v1 binary reply report or a separate ordered
@@ -9,15 +8,9 @@ pub(super) const HELP: &str = "gewyvern evidence memcached --report REPORT.json 
   No capture, cache connection, runtime configuration or state writes.
   Exit 0: observed, including errors; 3: gaps or no observations; 2: input error.";
 
-pub(super) fn explain(err: InputError) -> String {
-    match err {
-            InputError::TooLarge => format!("Memcached report exceeds {MAX_REPORT_BYTES} bytes"),
-            InputError::InvalidReport => "expected a capture-memcached v1 report or a memcached_binary_exchange_trace v1 tag sequence".into(),
-            InputError::InvalidConnection(i) => format!("inconsistent Memcached observations at connections[{i}]"),
-            InputError::InvalidEvent(i, j) => format!("inconsistent Memcached event at connections[{i}].events[{j}]"),
-            InputError::InconsistentCoverage => "inconsistent Memcached coverage: check incomplete, counters and connection outcomes".into(),
-        }
-}
+pub(super) const EXPECTED: &str =
+    "expected a capture-memcached v1 report or a memcached_binary_exchange_trace v1 tag sequence";
+pub(super) const EVENT_ERROR: &str = "inconsistent Memcached event";
 
 fn reply(i: usize, view: &ReplyView) {
     let r = view.reply;
@@ -104,11 +97,11 @@ fn trace_examples(report: &Report) {
 }
 
 pub(super) fn render(report: &Report) {
-    let label = match report.assessment {
-        Assessment::Observed => "observed",
-        Assessment::Gaps => "gaps; check coverage and unresolved requests or replies",
-        Assessment::NoObservations => "no replies observed",
-    };
+    let label = super::verdict(
+        &report.assessment,
+        "no replies observed",
+        "gaps; check coverage and unresolved requests or replies",
+    );
     let t = &report.totals;
     println!("Memcached binary evidence: {label}");
     println!(
@@ -149,22 +142,13 @@ pub(super) fn render(report: &Report) {
             );
         }
         println!("  Replies only: request count, pipeline and request associations are unknown.");
-        for &i in report.gap_connection_indexes.iter().take(4) {
-            println!(
-                "  connections[{i}]: {} (gap)",
-                report.observations[i].outcome
-            );
-        }
+        super::gap_lines(&report.gap_connection_indexes, |i| {
+            &report.observations[i].outcome
+        });
         if let Some(c) = &report.counters
             && report.incomplete == Some(true)
         {
-            println!(
-                "  TCP: {} unanchored, {} missing cookie, {} admission failures, {} invalid packets",
-                c.unanchored_payload_packets,
-                c.missing_cookie,
-                c.admission_failures,
-                c.invalid_packets
-            );
+            super::tcp_counters(c);
         }
     }
     let replies = report
@@ -172,12 +156,7 @@ pub(super) fn render(report: &Report) {
         .iter()
         .enumerate()
         .flat_map(|(i, o)| o.replies.iter().map(move |v| (i, v)));
-    for (i, v) in replies
-        .clone()
-        .filter(|(_, v)| v.reply.is_error())
-        .take(6)
-        .chain(replies.filter(|(_, v)| !v.reply.is_error()).take(4))
-    {
+    for (i, v) in super::ranked(replies, [6, 4], |(_, v)| usize::from(!v.reply.is_error())) {
         reply(i, v);
     }
     println!(

@@ -1,0 +1,48 @@
+//! One connection. The host indexes by the private (tag, operation) pair.
+template :memcached_binary
+
+|> events :request, :reply, :status, :finish, :summary
+|> states :state, :replied, :quiet_without_reply, :pending, :ambiguous
+|> facts :quiet, :read, :empty, :operation.host
+|> effect :fence, :fence.default, :none, :prefix, :run
+|> effect :result, :result_kind, :success, :failure
+|> counters :count.extra, :counts, :replies.total, :by_operation.host, :hits, :empty_hits
+    |> members :hit_value_bytes.bytes, :misses, :stat_entries.total, :quiet_replies.total
+    |> members :quiet_errors, :errors, :errors_by_status.host, :errors_with_later_success.total
+|> counters :tally, :exchange_summary, :requests.total, :quiet_requests.total, :paired_replies
+    |> members :quiet_without_reply, :pending_requests, :ambiguous_requests, :unmatched_replies
+    |> members :ambiguous_replies, :max_consecutive_requests.total
+    |> members :pipelined_connection_indexes.host
+
+# An overlapping reuse taints the old and new slots until the trace ends.
+|> on :request, :orphan, next: :pending
+|> on :request, next: :ambiguous
+|> on :reply, :orphan, tally: :unmatched_replies
+|> on :reply, :state.ambiguous, tally: :ambiguous_replies
+|> on :reply, 0, :state.pending, :noop, next: :replied, fence: :prefix
+|> on :reply, 0, 1, :state.pending, :get, next: :replied, fence: :run
+|> on :reply, 0, 1, :state.pending, :getk, next: :replied, fence: :run
+|> on :reply, :state.pending, next: :replied
+
+# A run stops at any intervening reply or non-member. Membership is
+# independent of whether an earlier read has already received its reply.
+|> on :finish, :state.pending, :getq, fence: :run, next: :quiet_without_reply
+|> on :finish, :state.pending, :getkq, fence: :run, next: :quiet_without_reply
+|> on :finish, :getq, fence: :run
+|> on :finish, :getkq, fence: :run
+|> on :finish, :quitq, fence: :none
+|> on :finish, :state.pending, :quiet, next: :quiet_without_reply
+
+# Count all observed replies, including those without a request witness.
+# A miss is neither an error nor evidence of a later successful reply.
+|> on :status, 0, :read, :empty, count: :hits, extra: :empty_hits, result: :success
+|> on :status, 0, :read, count: :hits, result: :success
+|> on :status, 0, result: :success
+|> on :status, 1, :read, count: :misses
+|> on :status, :quiet, count: :errors, extra: :quiet_errors, result: :failure
+|> on :status, count: :errors, result: :failure
+
+|> on :summary, :state.replied, tally: :paired_replies
+|> on :summary, :state.quiet_without_reply, tally: :quiet_without_reply
+|> on :summary, :state.pending, tally: :pending_requests
+|> on :summary, :state.ambiguous, tally: :ambiguous_requests

@@ -1,5 +1,9 @@
 # Observe Core NATS Deliveries
 
+Already have a JSON report? Use [offline NATS evidence](nats-evidence.md)
+to check sizes and gaps without privileges. Request, queue and subscription
+links require a separate ordered trace, not this capture.
+
 To answer "did the server send a complete message to this subscriber?", start
 the observer on Linux **before** opening the subscription. Select the client's
 existing non-root cgroup v2 directory, not the broker's. The formal CLI uses

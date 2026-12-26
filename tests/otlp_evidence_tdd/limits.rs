@@ -195,3 +195,32 @@ fn zero_octet_messages_cannot_describe_positive_items_or_a_partial_success() {
     d["source"]["connections"][0]["events"][2]["frame"]["data_octets"] = json!(0);
     assert_eq!(read(&d).assessment, Assessment::Observed);
 }
+
+#[test]
+fn dispatch_with_a_known_kind_keeps_the_inner_reader_budget() {
+    for raw in [GRPC, HTTP2] {
+        let mut doc = fixture(raw);
+        let source = doc["source"].take().to_string();
+        let envelope = doc.to_string();
+        let padding = " ".repeat(http2::MAX_REPORT_BYTES as usize - source.len());
+        // Keep padding inside the original source object, not around RawValue.
+        let nested = |extra: &str| {
+            let inner = format!("{{{padding}{extra}{}", &source[1..]);
+            envelope.replacen("\"source\":null", &format!("\"source\":{inner}"), 1)
+        };
+        assert!(diagnose(&nested("")).is_ok());
+        assert_eq!(
+            diagnose(&nested(" ")).unwrap_err(),
+            InputError::Framed(http2::InputError::TooLarge)
+        );
+    }
+    let mut capture =
+        include_str!("../../docs/fixtures/http2-evidence-server-synthetic.json").to_string();
+    capture.push_str(&" ".repeat(http2::MAX_REPORT_BYTES as usize - capture.len()));
+    assert_eq!(diagnose(&capture).unwrap().scope, Scope::TransportOnly);
+    capture.push(' ');
+    assert_eq!(
+        diagnose(&capture).unwrap_err(),
+        InputError::Framed(http2::InputError::TooLarge)
+    );
+}

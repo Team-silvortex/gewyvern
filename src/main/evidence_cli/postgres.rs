@@ -1,5 +1,4 @@
-use gewyvern::evidence::Assessment;
-use gewyvern::evidence::postgres::{Cycle, InputError, MAX_REPORT_BYTES, Ready, Report};
+use gewyvern::evidence::postgres::{Cycle, Ready, Report};
 
 pub(super) const HELP: &str = "gewyvern evidence postgres --report REPORT.json [--json]
   Read one capture-postgres v1 backend report or a separate, ordered
@@ -9,25 +8,9 @@ pub(super) const HELP: &str = "gewyvern evidence postgres --report REPORT.json [
   No capture, database connection, runtime configuration or state writes.
   Exit 0: observed, including errors; 3: gaps or no observations; 2: input error.";
 
-pub(super) fn explain(err: InputError) -> String {
-    match err {
-        InputError::TooLarge => format!("PostgreSQL report exceeds {MAX_REPORT_BYTES} bytes"),
-        InputError::InvalidReport => {
-            "expected a capture-postgres v1 report or a postgres_v3_exchange_trace v1 tag sequence"
-                .into()
-        }
-        InputError::InvalidConnection(i) => {
-            format!("inconsistent PostgreSQL observations at connections[{i}]")
-        }
-        InputError::InvalidEvent(i, j) => format!(
-            "inconsistent PostgreSQL message or response order at connections[{i}].events[{j}]"
-        ),
-        InputError::InconsistentCoverage => {
-            "inconsistent PostgreSQL coverage: check incomplete, counters and connection outcomes"
-                .into()
-        }
-    }
-}
+pub(super) const EXPECTED: &str =
+    "expected a capture-postgres v1 report or a postgres_v3_exchange_trace v1 tag sequence";
+pub(super) const EVENT_ERROR: &str = "inconsistent PostgreSQL message or response order";
 
 fn ready(value: Option<Ready>) -> String {
     value.map_or_else(
@@ -109,11 +92,11 @@ fn examples(report: &Report) {
 }
 
 pub(super) fn render(report: &Report) {
-    let label = match report.assessment {
-        Assessment::Observed => "observed",
-        Assessment::Gaps => "gaps; check incomplete captures and open response boundaries",
-        Assessment::NoObservations => "no events observed",
-    };
+    let label = super::verdict(
+        &report.assessment,
+        "no events observed",
+        "gaps; check incomplete captures and open response boundaries",
+    );
     let t = &report.totals;
     println!("PostgreSQL v3 evidence: {label}");
     println!(
@@ -155,17 +138,11 @@ pub(super) fn render(report: &Report) {
     if let Some(c) = &report.counters
         && report.incomplete == Some(true)
     {
-        println!(
-            "  TCP: {} unanchored, {} missing cookie, {} admission failures, {} invalid packets",
-            c.unanchored_payload_packets, c.missing_cookie, c.admission_failures, c.invalid_packets
-        );
+        super::tcp_counters(c);
     }
-    for &i in report.gap_connection_indexes.iter().take(4) {
-        println!(
-            "  connections[{i}]: {} (gap)",
-            report.observations[i].outcome
-        );
-    }
+    super::gap_lines(&report.gap_connection_indexes, |i| {
+        &report.observations[i].outcome
+    });
     println!(
         "  State changes do not identify COMMIT or ROLLBACK. Use --json for all events and indexes."
     );

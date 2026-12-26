@@ -1,0 +1,10 @@
+template :lamp
+|> events :SWITCH, :tick
+|> states :mode.default, :off, :on
+|> facts :enabled
+|> effect :show, :color, :red, :green
+|> counters :count.extra, :totals, :switches, :duration.total
+    |> members :size.bytes, :groups.host, :ticks
+|> counters :tally, :sessions, :finished
+|> on :SWITCH, :state.off, :enabled, next: :on, show: :green, count: :switches
+|> on :tick, :unless.off, extra: :ticks, tally: :finished

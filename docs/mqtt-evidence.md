@@ -118,9 +118,40 @@ examples and prioritizes problems. All indexes are zero-based.
 | 3 | Usable report on stdout: [capture gaps](fixtures/mqtt-evidence-gaps-synthetic.json), unresolved trace or no observations. Not proof of packet loss. |
 | 2 | No report. With `--json`, stderr has `evidence_mqtt_options_invalid`, `evidence_mqtt_read_failed` or `evidence_mqtt_report_invalid`. |
 
+## Maintaining The Delivery Rules
+
+Edit [delivery.gewy](../src/evidence/mqtt/delivery.gewy), then rebuild.
+The [shared offline bindings](gewylang-contract.md#saved-evidence-host)
+load the generated rules from the binary, not from a report or runtime path.
+It does not change packet capture, the live DSL or the v1 JSON schema.
+
+The [declarations](gewylang-contract.md#generated-rust-bindings) generate
+the state, relation and counter mappings. QoS buckets and payload-byte
+totals remain host calculations, not selectable counts.
+
+- Both inputs count frames using the numeric CONNACK rules or the
+  `command` rows. A PUBCOMP is still an observation if it cannot be linked.
+- Only a trace enters `session` after an accepted CONNACK. The selector is
+  Session Present (0/1); `previous` requires an earlier accepted persistent
+  connection for the same tag. A reset runs `finish` on pending work.
+- The [host](../src/evidence/mqtt/exchange.rs) looks up the original publisher
+  and ID. For `publish`, the number is QoS. `same` compares visible QoS,
+  RETAIN and payload length, not message content. A control first tries its
+  exact event, then `control` for unmatched, ambiguous or wrong-stage cases.
+- `flow` tells the host which position to record or link. `relation` labels
+  the event, `next` changes state and `gap: :mark` records uncertainty.
+  Once all connections are read, `summary` selects one tally per transaction
+  by final state and original QoS. A pending gap belongs to the origin.
+
+The [rule substitution tests](../src/evidence/mqtt/policy/tests.rs)
+change only the embedded policy in memory. They check that changing
+the PUBCOMP guard can leave a transaction pending **without** removing
+the frame, and changing a summary destination leaves the links intact.
+
 ## Verify Offline
 
 ```sh
+cargo test --locked -p gewyvern --lib evidence::mqtt
 cargo test --locked -p gewyvern --test mqtt_evidence_tdd
 cargo test --locked -p gewyvern --test machine_error_contract_tdd mqtt_evidence
 ```

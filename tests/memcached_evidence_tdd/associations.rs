@@ -205,3 +205,44 @@ fn a_late_reply_after_a_confirmed_boundary_is_not_paired_retroactively() {
     assert_eq!(row.replies[2].request_index, None);
     assert_eq!(r.totals.quiet_errors, 1);
 }
+
+#[test]
+fn a_local_run_does_not_consume_the_prefix_or_rewind_a_newer_marker() {
+    let report = read(&trace(json!([
+        {"type":"request","operation":"setq","tag":1},
+        {"type":"request","operation":"noop","tag":2},
+        {"type":"request","operation":"getq","tag":3},
+        {"type":"request","operation":"getkq","tag":4},
+        {"type":"request","operation":"getkq","tag":4},
+        {"type":"request","operation":"get","tag":5},
+        {"type":"reply","operation":"get","tag":5,"status":1},
+        {"type":"request","operation":"noop","tag":6},
+        {"type":"request","operation":"setq","tag":7},
+        {"type":"reply","operation":"noop","tag":6,"status":0},
+        {"type":"reply","operation":"noop","tag":2,"status":0},
+        {"type":"reply","operation":"getkq","tag":4,"status":1},
+        {"type":"request","operation":"getq","tag":3},
+        {"type":"reply","operation":"getq","tag":3,"status":0,"value_bytes":0}
+    ])));
+    let exchange = report.observations[0].exchange.as_ref().unwrap();
+    let rows = &exchange.requests;
+    // Membership in a run is independent of ownership of a reply.
+    assert_eq!(rows[2].boundary.unwrap().reply_index, 6);
+    assert_eq!(rows[3].state, State::Ambiguous);
+    assert_eq!(rows[4].state, State::Ambiguous);
+    assert_eq!(exchange.ambiguous_reply_indexes, [11]);
+    // The newer NOOP reached the earlier write, not the later one.
+    assert_eq!(rows[0].boundary.unwrap().reply_index, 9);
+    assert_eq!(rows[1].reply_index, Some(10));
+    assert_eq!(rows[7].state, State::Pending);
+    assert_eq!(rows[8].reply_index, Some(13));
+    let summary = report.exchange_summary.unwrap();
+    assert_eq!(
+        (summary.paired_replies, summary.quiet_without_reply),
+        (4, 2)
+    );
+    assert_eq!(
+        (summary.pending_requests, summary.ambiguous_requests),
+        (1, 2)
+    );
+}

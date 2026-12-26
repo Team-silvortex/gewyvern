@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "kind": "smtp_data_turns",
+  "scope": "ipv4_loopback_client_bidirectional",
+  "cgroup": "/sys/fs/cgroup/private-smtp-client",
+  "remote_tcp_port": 1025,
+  "incomplete": false,
+  "counters": {"unanchored_payload_packets":0,"missing_cookie":0,"admission_failures":0,"invalid_packets":0},
+  "connections": [
+    {
+      "socket_cookie":"97001","local_port":49001,"outcome":"framed",
+      "events":[
+        {"phase":"data_command","smtp_code":354,"result":"ready_for_body"},
+        {"phase":"end_of_data","smtp_code":250,"result":"accepted"},
+        {"phase":"data_command","smtp_code":554,"result":"permanent_failure"}
+      ]
+    },
+    {
+      "socket_cookie":"97002","local_port":49002,"outcome":"framed",
+      "events":[
+        {"phase":"data_command","smtp_code":354,"result":"ready_for_body"},
+        {"phase":"end_of_data","smtp_code":451,"result":"temporary_failure"},
+        {"phase":"data_command","smtp_code":354,"result":"ready_for_body"},
+        {"phase":"end_of_data","smtp_code":550,"result":"permanent_failure"}
+      ]
+    }
+  ]
+}

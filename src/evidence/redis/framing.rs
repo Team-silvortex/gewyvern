@@ -1,4 +1,4 @@
-use super::{Connection, MAX_REPLIES, Reply};
+use super::{Connection, MAX_REPLIES, Observed, Reply};
 
 // scoped_stream.inc.c uses the IPv4 total length and checks both header
 // lengths. A bulk body costs wire bytes but step() skips it in one go.
@@ -30,9 +30,9 @@ fn minimum_cost(reply: Reply) -> (u64, u64) {
     (bytes, bytes)
 }
 
-fn fits(frames: &[Reply], segments: u64, carried: u64) -> bool {
+fn fits(frames: &[Observed], segments: u64, carried: u64) -> bool {
     let (mut bytes, mut steps) = (carried, carried);
-    for &frame in frames {
+    for &(_, frame) in frames {
         let (b, s) = minimum_cost(frame);
         bytes += b;
         steps += s;
@@ -40,7 +40,7 @@ fn fits(frames: &[Reply], segments: u64, carried: u64) -> bool {
     bytes <= segments * MAX_PAYLOAD && steps <= segments * STEPS_PER_SEGMENT
 }
 
-fn possible(frames: &[Reply], segments: u32, batch: u32) -> bool {
+fn possible(frames: &[Observed], segments: u32, batch: u32) -> bool {
     if frames.is_empty() {
         return segments == 0 && batch == 0;
     }

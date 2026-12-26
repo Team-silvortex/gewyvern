@@ -6,6 +6,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use gewyvern::project_status::{StatusCatalog, StatusCatalogLoadError};
 
+#[path = "machine_error_contract_tdd/amqp_evidence.rs"]
+mod amqp_evidence;
 #[path = "machine_error_contract_tdd/evidence_cli.rs"]
 mod evidence_cli;
 #[path = "machine_error_contract_tdd/grpc_evidence.rs"]
@@ -22,12 +24,16 @@ mod memcached_evidence;
 mod mqtt_evidence;
 #[path = "machine_error_contract_tdd/mysql_evidence.rs"]
 mod mysql_evidence;
+#[path = "machine_error_contract_tdd/nats_evidence.rs"]
+mod nats_evidence;
 #[path = "machine_error_contract_tdd/otlp_evidence.rs"]
 mod otlp_evidence;
 #[path = "machine_error_contract_tdd/postgres_evidence.rs"]
 mod postgres_evidence;
 #[path = "machine_error_contract_tdd/redis_evidence.rs"]
 mod redis_evidence;
+#[path = "machine_error_contract_tdd/smtp_evidence.rs"]
+mod smtp_evidence;
 
 struct Sandbox {
     root: PathBuf,

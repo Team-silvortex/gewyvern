@@ -10,7 +10,7 @@ pub use exchange::{ExchangeSummary, Outcome, Request, Reset, StatusSource, Unlin
 pub use messages::{Message, MessageHeader, MessageTotals, Messages, Partial};
 use serde::Serialize;
 
-const TRACE: &str = "grpc_exchange_trace";
+pub(super) const TRACE: &str = "grpc_exchange_trace";
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -36,31 +36,27 @@ pub struct Report {
 /// Read a saved HTTP/2 report or an independently annotated gRPC trace.
 /// No status, method or message is derived from unannotated transport data.
 pub fn diagnose(text: &str) -> Result<Report, InputError> {
-    let kind = framed::source_kind(text)?;
+    read_source(text, &framed::source_kind(text)?)
+}
+
+pub(super) fn read_source(text: &str, kind: &str) -> Result<Report, InputError> {
     let (transport, markers) = if kind == TRACE {
         let (report, annotations) = input::project(framed::trace_rows(text, TRACE)?)?;
         (report, Some(annotations))
     } else {
-        (http2::read_source(text, &kind)?, None)
+        (http2::read_source(text, kind)?, None)
     };
     let mut gaps = transport.gap_connection_indexes.clone();
-    let mut scope = Scope::TransportOnly;
-    let mut source_kind = transport.source_kind;
-    let mut exchange_summary = None;
-    let mut observed = false;
-    if let Some(markers) = markers {
-        scope = Scope::GrpcExchange;
-        source_kind = TRACE;
+    let (scope, source_kind, exchange_summary) = if let Some(markers) = markers {
         let summary = exchange::read(&transport, markers, &mut gaps)?;
-        gaps.sort_unstable();
-        gaps.dedup();
-        observed = !summary.requests.is_empty();
-        exchange_summary = Some(summary);
-    }
-    let assessment = Assessment::from_coverage(
-        observed,
-        !gaps.is_empty() || transport.assessment == Assessment::Gaps,
-    );
+        (Scope::GrpcExchange, TRACE, Some(summary))
+    } else {
+        (Scope::TransportOnly, transport.source_kind, None)
+    };
+    let observed = exchange_summary
+        .as_ref()
+        .is_some_and(|s| !s.requests.is_empty());
+    let assessment = transport.assessment.with_annotations(observed, &mut gaps);
     Ok(Report {
         schema_version: 1,
         kind: "grpc_evidence",

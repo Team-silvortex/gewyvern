@@ -150,3 +150,34 @@ string_escape       = "\\", ( '"' | "\\" | "n" | "r" | "t" ) ;
 
 Formatting and repository mirror rules are normative in
 [the canonical style standard](gewylang-style.md).
+
+## Offline Transition Profile
+
+An opt-in subset of `ordinary_call` for
+[decoded events](gewylang-contract.md#offline-event-transitions), not an
+addition to the observation pipeline. After comments and spacing:
+
+```ebnf
+transition_file = "template", hws, symbol, newline, { declaration }, row, { row } ;
+declaration     = "|>", hws, ( "events" | "states" | "facts" | "effect" | "counters" ),
+                  hws, atom, { comma, atom }, newline, { continuation } ;
+continuation    = "|>", hws, "members", hws, atom, { comma, atom }, newline ;
+row             = "|>", hws, "on", hws, symbol,
+                  [ comma, unsigned_integer, [ comma, unsigned_integer ] ],
+                  { comma, atom }, comma, output, { comma, output }, newline ;
+symbol          = ":", ident ;
+output          = ident, ":", optional_hws, symbol ;
+comma           = optional_hws, ",", optional_hws ;
+```
+
+For [Rust host generation](gewylang-contract.md#generated-rust-bindings)
+declare exactly one event set and one state type before the first row.
+At most 16 declarations, 64 declaration lines (including continuations)
+and 64 members per local type. Hand-bound templates may omit the entire
+preamble. The declarations do not reduce the rule budget.
+
+One host-selected template, 1..128 rows, 2..16 arguments per row including
+the event and at least one output. Selectors are exact or ascending
+inclusive u64 bounds. Guards and output names are unique per row.
+No functions, imports, includes, placeholders or arbitrary expressions.
+Hosts restrict the accepted names and may narrow the numeric domain.

@@ -299,6 +299,85 @@ single-partition frame reduced observed RSS from 54.0 to 11.2 MiB
 (Release) and 57.8 to 16.6 MiB (lean). Text and JSON results matched
 before and after. This is a single workload, not a general memory bound.
 
+### Saved AMQP Reader
+
+```sh
+cargo test --release --locked -p gewyvern --test amqp_evidence_tdd windows::saved_window_profile -- --exact --ignored --nocapture
+```
+
+On macOS arm64 with Rust 1.98.0, each of 9 Release runs warmed up the
+[AMQP 0-9-1 reader](amqp-evidence.md) once per [synthetic input](../tests/amqp_evidence_tdd/windows.rs)
+and timed 21 calls to `diagnose`. The last two columns summarize the
+9 run medians.
+
+| Saved channel evidence | JSON bytes | Median | Range |
+| --- | ---: | ---: | ---: |
+| 2 connections, 4 channel lifetimes, mixed outcomes | 2,445 | 9.958 us | 8.583 to 10.708 us |
+| 64 connections, 8,064 publishes and 8,064 deliveries, bulk replies | 1,738,884 | 6.925 ms | 5.997 to 7.127 ms |
+| 8,192 channels on 64 connections, confirmations in reverse order | 1,658,244 | 6.965 ms | 6.417 to 7.531 ms |
+
+Includes validation, matching, aggregation and report drop. Excludes input
+generation, file I/O, CLI startup, output serialization and network activity.
+These are not broker timings or CI thresholds.
+
+Looking up explicit references in the ordered request list instead of a
+second index, and sizing event links for one request initially, changed
+the 16,384-event mixed median from 7.883 to 6.925 ms. The small input did
+not show a clear improvement. Separately, `/usr/bin/time -l` measured
+peak RSS of 11.0 and 9.9 MiB respectively in one Release text-mode CLI
+process per build reading the mixed file (1,738,885 bytes with a trailing
+newline). Both text and JSON output matched. This single comparison is
+not a memory bound.
+
+### Saved Core NATS Reader
+
+```sh
+cargo test --release --locked -p gewyvern --test nats_evidence_tdd windows::saved_window_profile -- --exact --ignored --nocapture
+```
+
+On macOS arm64 with Rust 1.98.0, each of 9 Release runs warmed up the
+[Core NATS reader](nats-evidence.md) once per [synthetic input](../tests/nats_evidence_tdd/windows.rs)
+and timed 21 calls to `diagnose`. These are the median and range of the
+9 run medians, including decoding, ordering, correlation and report drop.
+
+| Saved exchange evidence | JSON bytes | Median | Range |
+| --- | ---: | ---: | ---: |
+| 3 publications, 5 subscriptions, 2 groups | 1,993 | 15.459 us | 14.541 to 17.500 us |
+| 8,128 equal-size publications to one queue on 64 connections | 1,553,236 | 11.889 ms | 11.301 to 13.874 ms |
+| 5,440 outstanding requests, response publications in reverse order | 1,569,486 | 13.216 ms | 12.373 to 17.319 ms |
+
+Excludes input generation, CLI startup, file I/O, serialization and network
+activity. These are not broker latencies or CI thresholds.
+
+Separately, sorting event positions rather than moving whole frames and
+sharing compact subject tokens reduced peak RSS from 18.4 to 14.1 MiB
+in one Release text-mode CLI process per build (`/usr/bin/time -l`,
+request window with a trailing newline). Both text and JSON output matched
+across that storage change. Timing ranges overlapped; this comparison
+does not establish a speedup or an upper bound on memory use.
+
+### Saved SMTP Reader
+
+```sh
+cargo test --release --locked -p gewyvern --test smtp_evidence_tdd windows::saved_window_profile -- --exact --ignored --nocapture
+```
+
+On macOS arm64 with Rust 1.98.0, each of 27 Release runs warmed up the
+[SMTP reader](smtp-evidence.md) once per [synthetic input](../tests/smtp_evidence_tdd/windows.rs)
+and timed 21 calls to `diagnose`. The table shows the median and range
+of those 27 medians, including decoding, reply matching, transaction
+accounting and report drop.
+
+| Saved exchange evidence | JSON bytes | Median | Range |
+| --- | ---: | ---: | ---: |
+| One mixed envelope, three recipients | 682 | 4.209 us | 3.459 to 7.416 us |
+| 64 pipelines of 125 RCPTs, 8,000 decisions | 572,865 | 3.196 ms | 2.702 to 5.414 ms |
+| 64 connections, 2,048 alternating failures and successes | 458,753 | 2.775 ms | 2.394 to 3.179 ms |
+
+The last two rows each contain 16,384 events. Input generation, file I/O,
+CLI startup and serialization are excluded. This is neither SMTP latency
+nor live capture performance, and the timings are not CI thresholds.
+
 ## Native Build Workflow Baseline
 
 The `2026-08-28` macOS arm64 calibration used an 8-logical-CPU, 16 GiB host,

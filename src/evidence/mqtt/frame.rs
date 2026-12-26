@@ -1,27 +1,23 @@
 //! Sanitized MQTT 3.1.1 frame fields. No client identity, topic or payload.
-use super::super::tcp::present;
-use serde::{Deserialize, Deserializer, Serialize, de};
-use std::fmt;
+use super::super::machine;
+use super::policy::Stage;
+use super::{Counts, Policy};
+use crate::export::observations::{present, present_values};
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[serde(field_identifier, rename_all = "lowercase")]
 pub enum Side {
     Client,
     Broker,
 }
 
-// A JSON unit-variant object must not stand in for the trace's string tag.
-impl<'de> Deserialize<'de> for Side {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        #[derive(Deserialize)]
-        #[serde(transparent)]
-        struct Name<'a>(#[serde(borrow)] std::borrow::Cow<'a, str>);
-        let Name(name) = Name::deserialize(d)?;
-        match name.as_ref() {
-            "client" => Ok(Self::Client),
-            "broker" => Ok(Self::Broker),
-            _ => Err(de::Error::custom("expected MQTT sender")),
-        }
+impl Serialize for Side {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(match self {
+            Self::Client => "client",
+            Self::Broker => "broker",
+        })
     }
 }
 
@@ -34,182 +30,96 @@ impl Side {
     }
 }
 
-#[derive(Debug, Serialize)]
-#[serde(tag = "type", rename_all = "lowercase")]
-pub enum Frame {
-    Connack {
-        return_code: u8,
-        session_present: bool,
-    },
-    Publish {
-        qos: u8,
-        dup: bool,
-        retain: bool,
-        packet_id: Option<u16>,
-        payload_bytes: u32,
-    },
-    Puback {
-        packet_id: u16,
-    },
-    Pubrec {
-        packet_id: u16,
-    },
-    Pubrel {
-        packet_id: u16,
-    },
-    Pubcomp {
-        packet_id: u16,
-    },
-    Suback {
-        packet_id: u16,
-        codes: Vec<u8>,
-    },
-    Unsuback {
-        packet_id: u16,
-    },
-    Pingresp {},
-}
-
-// Decode in one pass regardless of tag position. An internally tagged
-// enum buffers every field, including arrays, before applying frame limits.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Fields<'a> {
-    #[serde(rename = "type", borrow)]
-    kind: std::borrow::Cow<'a, str>,
-    #[serde(default, deserialize_with = "present")]
-    return_code: Option<u8>,
-    #[serde(default, deserialize_with = "present")]
-    session_present: Option<bool>,
-    #[serde(default, deserialize_with = "present")]
-    qos: Option<u8>,
-    #[serde(default, deserialize_with = "present")]
-    dup: Option<bool>,
-    #[serde(default, deserialize_with = "present")]
-    retain: Option<bool>,
-    #[serde(default, deserialize_with = "present")]
-    payload_bytes: Option<u32>,
-    // A missing ID and a QoS 0 PUBLISH's explicit null are distinct.
-    #[serde(default, deserialize_with = "present")]
-    packet_id: Option<Option<u16>>,
-    #[serde(default, deserialize_with = "suback_codes")]
-    codes: Option<Vec<u8>>,
-}
-
-impl Fields<'_> {
-    fn frame(self) -> Option<Frame> {
-        let session = (self.return_code, self.session_present);
-        let publish = (self.qos, self.dup, self.retain, self.payload_bytes);
-        let kind = self.kind.as_ref();
-        match (session, publish) {
-            ((Some(return_code), Some(session_present)), (None, None, None, None))
-                if kind == "connack" && self.packet_id.is_none() && self.codes.is_none() =>
-            {
-                Some(Frame::Connack {
-                    return_code,
-                    session_present,
-                })
-            }
-            ((None, None), (Some(qos), Some(dup), Some(retain), Some(payload_bytes)))
-                if kind == "publish" && self.codes.is_none() =>
-            {
-                Some(Frame::Publish {
-                    qos,
-                    dup,
-                    retain,
-                    packet_id: self.packet_id?,
-                    payload_bytes,
-                })
-            }
-            ((None, None), (None, None, None, None)) => match (kind, self.packet_id, self.codes) {
-                ("pingresp", None, None) => Some(Frame::Pingresp {}),
-                ("suback", Some(Some(packet_id)), Some(codes)) => {
-                    Some(Frame::Suback { packet_id, codes })
-                }
-                (_, Some(Some(packet_id)), None) => Some(match kind {
-                    "puback" => Frame::Puback { packet_id },
-                    "pubrec" => Frame::Pubrec { packet_id },
-                    "pubrel" => Frame::Pubrel { packet_id },
-                    "pubcomp" => Frame::Pubcomp { packet_id },
-                    "unsuback" => Frame::Unsuback { packet_id },
-                    _ => return None,
-                }),
-                _ => None,
-            },
-            _ => None,
-        }
+machine::events! {
+    pub enum Frame => Stage {
+        Connack { return_code: u8, session_present: bool },
+        Publish {
+            qos: u8, dup: bool, retain: bool,
+            packet_id: Option<u16>, payload_bytes: u32,
+        },
+        Puback { packet_id: u16 = non_null },
+        Pubrec { packet_id: u16 = non_null },
+        Pubrel { packet_id: u16 = non_null },
+        Pubcomp { packet_id: u16 = non_null },
+        Suback { packet_id: u16 = non_null, codes: Vec<u8> },
+        Unsuback { packet_id: u16 = non_null },
+        Pingresp {},
     }
-}
-
-impl<'de> Deserialize<'de> for Frame {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        Fields::deserialize(d)?
-            .frame()
-            .ok_or_else(|| de::Error::custom("invalid MQTT frame fields"))
+    internal { Session, Control, Finish, Summary }
+    fields {
+        return_code: u8 => "present::deserialize",
+        session_present: bool => "present::deserialize",
+        qos: u8 => "present::deserialize",
+        dup: bool => "present::deserialize",
+        retain: bool => "present::deserialize",
+        payload_bytes: u32 => "present::deserialize",
+        // PUBLISH requires the field, but QoS 0 encodes an explicit null.
+        packet_id: Option<u16> => "present::deserialize",
+        codes: Vec<u8> => "present_values::<_, _, 8>",
     }
-}
-
-fn suback_codes<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Vec<u8>>, D::Error> {
-    struct Codes;
-    impl<'de> de::Visitor<'de> for Codes {
-        type Value = Vec<u8>;
-
-        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-            f.write_str("one to eight SUBACK codes")
-        }
-
-        fn visit_seq<A: de::SeqAccess<'de>>(self, mut seq: A) -> Result<Vec<u8>, A::Error> {
-            let mut codes = Vec::with_capacity(8);
-            while let Some(code) = seq.next_element()? {
-                if codes.len() == 8 {
-                    return Err(de::Error::custom("SUBACK code limit exceeded"));
-                }
-                codes.push(code);
-            }
-            Ok(codes)
-        }
-    }
-    d.deserialize_seq(Codes).map(Some)
 }
 
 impl Frame {
-    pub(super) fn valid(&self, from: Side) -> bool {
-        match self {
+    // Validate the saved shape before adding any observation. Only metadata
+    // with a variable weight or bucket is accumulated in Rust.
+    pub(super) fn record(&self, from: Side, totals: &mut Counts, policy: &Policy) -> Option<()> {
+        let broker = from == Side::Broker;
+        let mut observation = policy.command(self.stage());
+        match *self {
             Self::Connack {
                 return_code,
                 session_present,
             } => {
-                from == Side::Broker && *return_code <= 5 && (*return_code == 0 || !session_present)
+                (broker && return_code <= 5 && (return_code == 0 || !session_present))
+                    .then_some(())?;
+                totals.session_present += usize::from(session_present);
+                if return_code != 0 {
+                    *totals.refusals_by_code.entry(return_code).or_default() += 1;
+                }
+                observation = policy.raw(self.stage(), Some(return_code.into()));
             }
             Self::Publish {
                 qos,
                 dup,
+                retain,
                 packet_id,
                 payload_bytes,
-                ..
             } => {
-                // Remaining Length includes a two-byte length, at least one
-                // topic byte, and the packet ID for QoS 1/2.
-                let overhead = if *qos == 0 { 3 } else { 5 };
-                *payload_bytes <= 1024 * 1024 - overhead
-                    && match qos {
-                        0 => !dup && packet_id.is_none(),
-                        1 | 2 => packet_id.is_some_and(|id| id != 0),
-                        _ => false,
-                    }
+                // Remaining Length also includes the topic prefix, at least
+                // one topic byte and (for QoS 1/2) the packet ID.
+                let overhead = match (qos, packet_id) {
+                    (0, None) if !dup => 3,
+                    (1 | 2, Some(1..)) => 5,
+                    _ => return None,
+                };
+                (payload_bytes <= 1024 * 1024 - overhead).then_some(())?;
+                totals.publishes_by_qos[qos as usize] += 1;
+                totals.dup_publishes += usize::from(dup);
+                totals.retained_publishes += usize::from(retain);
+                totals.publish_payload_bytes += u64::from(payload_bytes);
             }
             Self::Puback { packet_id }
             | Self::Pubrec { packet_id }
             | Self::Pubrel { packet_id }
-            | Self::Pubcomp { packet_id } => *packet_id != 0,
-            Self::Suback { packet_id, codes } => {
-                from == Side::Broker
-                    && *packet_id != 0
-                    && !codes.is_empty()
-                    && codes.iter().all(|code| matches!(code, 0..=2 | 128))
+            | Self::Pubcomp { packet_id } => {
+                (packet_id != 0).then_some(())?;
             }
-            Self::Unsuback { packet_id } => from == Side::Broker && *packet_id != 0,
-            Self::Pingresp {} => from == Side::Broker,
+            Self::Suback {
+                packet_id,
+                ref codes,
+            } => {
+                (broker
+                    && packet_id != 0
+                    && !codes.is_empty()
+                    && codes.iter().all(|code| matches!(code, 0..=2 | 128)))
+                .then_some(())?;
+                totals.refused_filters += codes.iter().filter(|&&c| c == 128).count();
+            }
+            Self::Unsuback { packet_id } => (broker && packet_id != 0).then_some(())?,
+            Self::Pingresp {} => broker.then_some(())?,
         }
+        totals.frames += 1;
+        observation.count.increment(totals);
+        Some(())
     }
 }

@@ -5,7 +5,7 @@ mod exchange;
 mod input;
 mod summary;
 
-use super::framed::{self, Connection};
+use super::framed;
 pub use super::framed::{InputError, MAX_REPORT_BYTES};
 pub use errors::BrokerError;
 pub use input::{Batch, Frame, Position, Reply};
@@ -53,20 +53,7 @@ pub struct Event {
     pub frame: Frame,
 }
 
-#[derive(Debug, Serialize)]
-pub struct Observation {
-    pub outcome: &'static str,
-    pub events: Vec<Event>,
-}
-
-impl Connection for Observation {
-    fn outcome(&self) -> &str {
-        self.outcome
-    }
-    fn unresolved(&self) -> bool {
-        self.outcome == "gaps"
-    }
-}
+pub type Observation = framed::EventLog<Event>;
 
 impl Counts {
     fn observe(&mut self, frame: &Frame) {
@@ -93,51 +80,50 @@ impl Counts {
 /// Read only a redacted, independently decoded Produce trace. The connection
 /// boundary resets correlation IDs, but explicit retry references may cross it.
 pub fn diagnose(text: &str) -> Result<Report, InputError> {
-    if text.len() as u64 > MAX_REPORT_BYTES {
-        return Err(InputError::TooLarge);
-    }
     let rows = framed::trace_rows::<input::Trace>(text, TRACE)?;
-    let mut report = Report::new("kafka_evidence", TRACE, rows.len());
     let mut positions = BTreeMap::new();
-    let mut summary = ExchangeSummary::default();
-    for (connection_index, row) in rows.into_iter().enumerate() {
-        let mut socket = exchange::Socket::default();
-        let first = summary.requests.len();
-        let mut events = Vec::with_capacity(row.events.len());
-        for (event_index, frame) in row.events.into_iter().enumerate() {
-            let at = Position {
-                connection_index,
-                event_index,
-            };
-            let mut event = Event {
-                event_index,
-                request_index: None,
-                issue: None,
-                unexpected_partition_indexes: Vec::new(),
-                frame,
-            };
-            if !event.frame.valid() || !socket.observe(at, &mut event, &mut positions, &mut summary)
-            {
-                return Err(InputError::InvalidEvent(connection_index, event_index));
-            }
-            report.totals.observe(&event.frame);
-            events.push(event);
-        }
-        let gap = events.iter().any(|e| e.issue.is_some())
-            || summary.requests[first..].iter().any(Request::unresolved);
-        report.push(Observation {
-            outcome: if events.is_empty() {
-                "empty"
-            } else if gap {
-                "gaps"
-            } else {
-                "observed"
-            },
-            events,
-        });
-    }
-    summary.finish();
-    report.finish(summary.requests.len());
-    report.exchange_summary = Some(summary);
-    Ok(report)
+    Report::trace(
+        "kafka_evidence",
+        TRACE,
+        rows,
+        |connection_index, row, totals, summary| {
+            let mut socket = exchange::Socket::default();
+            let first = summary.requests.len();
+            let events = framed::map_events(connection_index, row.events, |event_index, frame| {
+                let at = Position {
+                    connection_index,
+                    event_index,
+                };
+                let mut event = Event {
+                    event_index,
+                    request_index: None,
+                    issue: None,
+                    unexpected_partition_indexes: Vec::new(),
+                    frame,
+                };
+                if !event.frame.valid() || !socket.observe(at, &mut event, &mut positions, summary)
+                {
+                    return None;
+                }
+                totals.observe(&event.frame);
+                Some(event)
+            })?;
+            let gap = events.iter().any(|e| e.issue.is_some())
+                || summary.requests[first..].iter().any(Request::unresolved);
+            Ok(Observation {
+                outcome: if events.is_empty() {
+                    "empty"
+                } else if gap {
+                    "gaps"
+                } else {
+                    "observed"
+                },
+                events,
+            })
+        },
+        |_, summary| {
+            summary.finish();
+            summary.requests.len()
+        },
+    )
 }

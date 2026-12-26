@@ -67,6 +67,10 @@ recipient refusal and command-order error, and negative-only coverage for
 observed real post-body denial. No mailbox delivery or crash durability is proven.
 See [SMTP reply semantics](https://www.rfc-editor.org/rfc/rfc5321.html#section-4.2).
 
+For ordered records use [SMTP evidence](../smtp-evidence.md). The offline
+reader distinguishes a refused DATA command from a post-dot refusal,
+and a missing dot from a missing final reply.
+
 ## Machine-Readable Surface Semantics
 
 The `protocol_surface("smtp", "data-denied")` contract now publishes

@@ -1,25 +1,20 @@
-use super::super::tcp::present;
+use super::super::framed::map_events;
 use super::{InputError, MessageHeader};
 use crate::evidence::http2::{self, Frame, Side};
-use crate::export::observations::{bounded, object};
+use crate::export::observations::{bounded, object, present};
 use serde::{Deserialize, Deserializer};
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct Row {
-    #[serde(deserialize_with = "bounded::<_, _, 256>")]
-    events: Vec<Ordered>,
-}
+pub(super) type Row = super::super::framed::Events<Ordered>;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Ordered {
+pub(super) struct Ordered {
     from: Side,
     #[serde(deserialize_with = "object")]
     frame: Frame,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     grpc_request: Option<bool>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     grpc_status: Option<u8>,
     #[serde(default, deserialize_with = "headers")]
     message_headers: Option<Vec<MessageHeader>>,
@@ -72,21 +67,20 @@ pub(super) fn project(rows: Vec<Row>) -> Result<(http2::Report, Vec<Vec<Markers>
     let mut sockets = Vec::with_capacity(rows.len());
     let mut annotations = Vec::with_capacity(rows.len());
     for (i, row) in rows.into_iter().enumerate() {
-        let mut events = Vec::with_capacity(row.events.len());
         let mut markers = Vec::with_capacity(row.events.len());
-        for (j, event) in row.events.into_iter().enumerate() {
+        let events = map_events(i, row.events, |_, event| {
             if !event.valid_markers() {
-                return Err(InputError::InvalidEvent(i, j));
+                return None;
             }
-            events.push(http2::Ordered {
-                from: event.from,
-                frame: event.frame,
-            });
             markers.push(Markers {
                 grpc_status: event.grpc_status,
                 message_headers: event.message_headers.unwrap_or_default(),
             });
-        }
+            Some(http2::Ordered {
+                from: event.from,
+                frame: event.frame,
+            })
+        })?;
         sockets.push(http2::Trace { events });
         annotations.push(markers);
     }

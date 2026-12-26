@@ -1,6 +1,5 @@
-use super::super::tcp::{named, present};
 use super::InputError;
-use crate::export::observations::{bounded, object};
+use crate::export::observations::{bounded, named, object, present};
 use serde::de::{self, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::value::RawValue;
@@ -122,7 +121,7 @@ pub(super) struct Start {
     #[serde(deserialize_with = "object")]
     pub at: Position,
     pub signal: Signal,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     pub sent_items: Option<Items>,
 }
 
@@ -132,18 +131,18 @@ pub(super) struct Reply {
     #[serde(deserialize_with = "object")]
     pub at: Position,
     pub signal: Signal,
-    #[serde(default, deserialize_with = "named")]
+    #[serde(default, with = "named")]
     pub partial_success: Option<PartialSuccess>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct PartialSuccess {
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     rejected_spans: Option<Items>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     rejected_data_points: Option<Items>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     rejected_log_records: Option<Items>,
     #[serde(default)]
     pub message_present: bool,

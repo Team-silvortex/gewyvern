@@ -1,8 +1,7 @@
 //! Validate the capture's FIFO join against the SETTINGS at each promise,
 //! not against the last acknowledged value at the end of the capture.
-use super::super::tcp::present;
 use super::Frame;
-use crate::export::observations::bounded;
+use crate::export::observations::{bounded, present};
 use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -45,13 +44,13 @@ struct Join {
     status: String,
     #[serde(default, deserialize_with = "rows::<_, _, 16>")]
     client_frames: Option<Vec<Setting>>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     acks_received: Option<u8>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     pending_frames: Option<u8>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     advertised_enabled: Option<bool>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     acknowledged_enabled: Option<bool>,
     #[serde(default, deserialize_with = "rows::<_, _, 24>")]
     promises: Option<Vec<Promise>>,

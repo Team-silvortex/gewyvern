@@ -2,6 +2,7 @@
 //! positions, counts and decoded status bits leave the correlator.
 mod reader;
 
+use super::super::framed::MAX_EVENTS;
 use super::{Counts, Links, Status};
 use crate::export::observations::bounded;
 use serde::{Deserialize, Serialize};
@@ -11,7 +12,7 @@ use std::collections::BTreeMap;
 #[serde(deny_unknown_fields)]
 pub(super) struct Trace {
     deprecate_eof: bool,
-    #[serde(deserialize_with = "bounded::<_, _, 256>")]
+    #[serde(deserialize_with = "bounded::<_, _, MAX_EVENTS>")]
     events: Vec<Tag>,
 }
 

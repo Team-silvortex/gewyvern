@@ -36,6 +36,9 @@ The subscribe path emits these phases when evidence exists:
 Use `connect` first if session state is unknown. Use `sub` when readers are
 registered but messages are absent, delayed, or directionality is unclear.
 
+Use [saved fanout evidence](../nats-evidence.md#follow-one-fanout) to
+distinguish ordinary copies from the selected member of each queue group.
+
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases
 

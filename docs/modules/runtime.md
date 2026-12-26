@@ -16,7 +16,9 @@ machine-facing contracts.
   [HTTP/2](../http2-evidence.md), [gRPC](../grpc-evidence.md), [OTLP](../otlp-evidence.md),
   [Redis RESP2](../redis-evidence.md), [PostgreSQL](../postgres-evidence.md),
   [MySQL Classic](../mysql-evidence.md), [Memcached](../memcached-evidence.md),
-  [MQTT 3.1.1](../mqtt-evidence.md) and [Kafka Produce](../kafka-evidence.md) diagnostics
+  [MQTT 3.1.1](../mqtt-evidence.md), [Kafka Produce](../kafka-evidence.md),
+  [AMQP 0-9-1](../amqp-evidence.md), [Core NATS](../nats-evidence.md)
+  and [SMTP](../smtp-evidence.md) diagnostics
 - [Runtime configuration](../runtime-config-contract.md)
 - [Certificate policy](../runtime-certificate-policy-contract.md)
 - [Export format](../export-format-contract.md)

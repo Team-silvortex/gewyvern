@@ -1,6 +1,6 @@
-use super::super::tcp::named;
 use super::frame::{MAX_FRAME, MAX_ID, Wire};
 use super::{Frame, Side};
+use crate::export::observations::named;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -79,17 +79,9 @@ impl Grant {
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Updates {
-    #[serde(
-        default,
-        deserialize_with = "named",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "named", skip_serializing_if = "Option::is_none")]
     pub connection: Option<Grant>,
-    #[serde(
-        default,
-        deserialize_with = "named",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, with = "named", skip_serializing_if = "Option::is_none")]
     pub streams: Option<Grant>,
 }
 

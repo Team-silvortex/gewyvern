@@ -20,8 +20,8 @@ normal dependency is `gewylang-contract`, so editors, generators, and static
 inspection tools can parse GewyLang without linking Gewyvern. The
 product-independent [`gewylang-compiler`](../crates/gewylang-compiler) crate
 then owns function expansion, parameter substitution, canonical rule lowering,
-and direct string/file compiler facades. Its `SemanticHost` trait is the only
-place where product-specific values enter lowering; its `BindingMaterializer`
+and direct string/file compiler facades. For observation templates,
+`SemanticHost` is the only place where product-specific values enter lowering; its `BindingMaterializer`
 trait is the only completion boundary from canonical assignments into a host
 binding. The `gewyvern::dsl` facade preserves the established API and error
 shape while one explicit host implements both protocols and produces
@@ -80,6 +80,130 @@ cargo build --locked -p gewylang-ir --no-default-features --lib --target aarch64
 
 The second command requires the corresponding Rust target. It builds a
 bare-metal library, not a bootable image or a test of a particular kernel.
+
+## Offline Event Transitions
+
+For **already decoded events**, a host can call
+[`compile_transitions`](../crates/gewylang-compiler/src/transitions.rs) with
+an in-memory source, the expected template name, a fresh table and a typed
+row binder. This separate profile uses the same Syntax v1 frontend. It is
+not an observation step, a new wire stage, a `gewyc` binding or an eBPF
+program. No changes to Binding IR v1, Analysis IR v1 or their fingerprints.
+
+The [profile grammar](gewylang.ebnf#offline-transition-profile) supplies
+ordered selectors. The host binds names once to distinct byte-sized event
+IDs, typed guards and a closed action record. The
+[portable table](../crates/gewylang-ir/src/transitions.rs) has three views:
+
+| Query | Eligible rows |
+| --- | --- |
+| `command` | One explicit boundary before a reply is available. |
+| `raw` | Only unguarded reply rows; a numeric observation is required. No transaction is invented. |
+| `step` | First row matching the event, optional inclusive range and **all** guards against the previous state. A missing value is not zero. A missing state satisfies neither `state` nor `unless`. |
+
+The table allocates when binding, not when matching. It rejects duplicate
+boundaries and selectors covered by a single earlier row. The caller owns
+state and applies the selected action; no match has no effect. A failed
+bind returns a source diagnostic, not a partial table. The
+[portable tests](../crates/gewylang-ir/tests/transitions.rs) use a vocabulary
+unrelated to the product.
+
+### Generated Rust Bindings
+
+Use `gewylang_compiler::compile_transition_bindings(source, template)` for a
+closed vocabulary. It returns Rust source or a diagnostic, never writes files
+and has no product dependency. Add the compiler under `[build-dependencies]`
+and Serde with derive support under `[dependencies]`. A small input,
+[`lamp.gewy`](../crates/gewylang-compiler/tests/fixtures/lamp.gewy):
+
+```gewy
+template :lamp
+|> events :SWITCH, :tick
+|> states :mode.default, :off, :on
+|> facts :enabled
+|> effect :show, :color, :red, :green
+|> counters :count.extra, :totals, :switches, :duration.total
+    |> members :size.bytes, :groups.host, :ticks
+|> counters :tally, :sessions, :finished
+|> on :SWITCH, :state.off, :enabled, next: :on, show: :green, count: :switches
+|> on :tick, :unless.off, extra: :ticks, tally: :finished
+```
+
+Use a fixed source chosen by the host, not user-supplied Rust or a report.
+For a standalone build script:
+
+```rust
+use std::{env, fs, path::PathBuf};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    println!("cargo:rerun-if-changed=lamp.gewy");
+    let source = fs::read_to_string("lamp.gewy")?;
+    let code = gewylang_compiler::compile_transition_bindings(&source, "lamp")
+        .map_err(|error| format!("lamp.gewy: {error}"))?;
+    fs::write(PathBuf::from(env::var("OUT_DIR")?).join("lamp.rs"), code)?;
+    Ok(())
+}
+```
+
+Inside a Rust module define, for example,
+`type Groups = std::collections::BTreeMap<String, usize>;` and then
+`include!(concat!(env!("OUT_DIR"), "/lamp.rs"));`. The generated
+`bound_rules()` returns ordered tuples of the event, optional inclusive
+range, guard names and a typed decision. The host evaluates selectors
+**before** projecting the matching decision. It need not link the compiler.
+
+A switch in the off state with the enabled fact sets `Decision.next` to `Some(Mode::On)`,
+selects green and makes `decision.count.increment(&mut totals)` increment
+only `switches`. No row implies no update, **not** a reset to the first state.
+
+| Declaration | Generated contract |
+| --- | --- |
+| `events` | Required. `Stage` uses byte-sized IDs in declaration order. Match the exact event spelling, never persist those IDs. |
+| `states :type` | Required. `next` is optional. `.default` makes the first variant the type default, not the default transition. `.tag` accepts identifier input only. |
+| `facts` | Optional `Fact` vocabulary. Omit it if no local facts are used. A final `:name.host` delegates remaining matches to an existing typed decoder. |
+| `effect :key, :type` | Optional by default. `.default` selects the first variant on omission. `.host` uses an existing enum with a default and unit variants. The host must use the same snake_case to Rust variant mapping. |
+| `counters :key, :bank` | The first key names the increment type. Up to four dot-separated keys share the same bank; no cross-bank writes. Bare members are writable unit increments. `.total` (usize), `.bytes` (u64) and `.host` (a type named for the field) are read-only to rules. |
+| `members` | Append to the immediately preceding declaration, preserving field and variant order. Not a rule or a new declaration. |
+
+Use ASCII snake_case names of at most 64 bytes, each component beginning
+with a letter. Events may also be all uppercase. Names that would collapse
+to the same Rust variant are rejected. Host aliases cannot shadow generated
+types. No arbitrary Rust expressions, type paths or file names are accepted. The [compiler tests](../crates/gewylang-compiler/tests/transition_bindings.rs)
+exercise this example, rejected names, output types and bounds.
+
+### Saved Evidence Host
+
+The following are conventions of the [offline binder](../src/evidence/machine.rs),
+not additional grammar or protocol names in the IR. The
+[ordered cursor](../src/evidence/framed/ordered.rs) returns the positions
+before an observed anchor, never advancing on a stale or out-of-range one.
+[SMTP](smtp-evidence.md#maintaining-the-submission-rules) can mark skipped
+turns missing; [Redis](redis-evidence.md#maintaining-the-serial-rules)
+rejects any skip; [Memcached](memcached-evidence.md#maintaining-the-binary-rules)
+bounds earlier silence only after a unique key match.
+[MQTT](mqtt-evidence.md#maintaining-the-delivery-rules) instead follows
+directional packet IDs across an explicit session timeline.
+
+| Binding | Contract |
+| --- | --- |
+| `events!` | Bind validated wire fields to generated event IDs. Internal events cannot appear in a saved frame. An optional field may be omitted; a required nullable field must be present. |
+| `policy!` | Bind one embedded template once. A `summary` row reads an already known state, optionally refined by a number. Only a single `state.X` guard or no guard is allowed, never `next`. |
+| `count`, `extra`, `tally` | The first two select declared observation counters. The last selects an exchange counter only if declared. Unknown names and wrong destinations fail binding. |
+
+[Cargo](../build.rs) compiles only the four bundled templates into
+`OUT_DIR`; rebuild when changing declarations. A saved report cannot supply
+source or activate code generation. The [Rust host](../src/evidence/machine/bindings.rs)
+retains wire validation and the timing of projections. The compiler checks
+declared names; Rust resolves host types. Initial table construction still
+validates host guards and rejects shadowed rules. It does not parse source
+or convert decisions through JSON. Source compilation is retained as a
+test oracle: compare every generated row and exercise rule substitutions. The [mapping tests](../src/evidence/machine/tests.rs)
+check each field against the actual generated Rust types. These are
+typed increments, not offsets or report-supplied code. The host chooses
+**when** to apply each projection. A captured frame cannot increment an
+exchange tally. A retransmission can contribute multiple frame observations
+but only one terminal transaction. Identity, ordering, weighted sums and
+links to original event positions stay with the host.
 
 ## Contract Identity
 

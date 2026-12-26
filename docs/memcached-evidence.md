@@ -130,10 +130,37 @@ trace events. Capture loss counters, connection outcomes and `incomplete`
 must agree. Output omits tags, socket cookies, client ports, cgroup paths,
 keys, values, flags, CAS, stat contents and error bodies. Keep inputs private.
 
+## Maintaining the binary rules
+
+[`binary.gewy`](../src/evidence/memcached/binary.gewy) separates reply
+classification (`status`) from ownership (`request` and `reply`). The
+[host](../src/evidence/memcached/exchange.rs) looks up the private pair
+first. A missing or ambiguous owner cannot establish a fence, even if the
+reply is a successful NOOP. A capture without requests runs only the
+status rules.
+
+The [declarations](gewylang-contract.md#generated-rust-bindings) generate
+the two counter banks and fence decisions. The last fact, `operation.host`,
+reuses the existing typed operation decoder, not a second opcode list.
+
+- `prefix` advances the [ordered cursor](../src/evidence/framed/ordered.rs)
+  through the **request** position. It cannot move backwards.
+- `run` inspects the contiguous suffix before a marker without consuming
+  the rest of the prefix. In `finish`, an already answered GETQ can still
+  be a run member, but only a pending request can acquire a boundary.
+- `summary` counts the final states after tag collisions and boundaries
+  have settled. `quiet_without_reply` never produces a synthetic reply.
+
+The [embedded policy](gewylang-contract.md#saved-evidence-host) cannot
+change field validation, wire labels or the collector. The
+[policy tests](../src/evidence/memcached/policy/tests.rs) change selectors
+in memory and check both the saved-capture and trace projections.
+
 ## Reproduce
 
 ```sh
 cargo test --locked -p gewyvern --test memcached_evidence_tdd
+cargo test --locked -p gewyvern --lib evidence::memcached::policy::
 cargo test --locked -p gewyvern --test machine_error_contract_tdd memcached_evidence
 cargo test --locked -p gewyvern --lib live_capture::memcached
 ```

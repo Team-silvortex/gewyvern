@@ -1,7 +1,7 @@
 //! Shared constraints of the saved TCP observer maps, independent of the
 //! protocol-specific interpretation of a row.
 use crate::export::observations::{Object, bounded, object};
-use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
 #[derive(Debug, Deserialize, Serialize, Default, PartialEq, Eq)]
@@ -33,8 +33,11 @@ pub(super) struct Input<Row> {
     pub connections: Vec<Row>,
 }
 
-impl<Row: DeserializeOwned> Input<Row> {
-    pub fn decode(text: &str) -> Option<Self> {
+impl<Row> Input<Row> {
+    pub fn decode<'de>(text: &'de str) -> Option<Self>
+    where
+        Row: Deserialize<'de>,
+    {
         let Object(input) = serde_json::from_str::<Object<Self>>(text).ok()?;
         (input.schema_version == 1
             && input.remote_tcp_port != 0
@@ -42,20 +45,6 @@ impl<Row: DeserializeOwned> Input<Row> {
                 || (input.scope == INGRESS && input.connections.len() <= MAP_CAPACITY)))
             .then_some(input)
     }
-}
-
-// Optional fields may be absent. If present they must have the specified
-// value or object shape rather than a positional record or an implicit null.
-pub(super) fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
-    d: D,
-) -> Result<Option<T>, D::Error> {
-    T::deserialize(d).map(Some)
-}
-
-pub(super) fn named<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
-    d: D,
-) -> Result<Option<T>, D::Error> {
-    object(d).map(Some)
 }
 
 #[derive(Default)]

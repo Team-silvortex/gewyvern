@@ -1,4 +1,3 @@
-use gewyvern::evidence::Assessment;
 use gewyvern::evidence::grpc::{
     InputError, MAX_REPORT_BYTES, MessageTotals, Outcome, Partial, Report, Request, StatusSource,
 };
@@ -38,7 +37,7 @@ fn activity(name: &str, t: &MessageTotals) {
     );
 }
 
-fn priority(request: &Request) -> u8 {
+fn priority(request: &Request) -> usize {
     match request.outcome {
         Outcome::StatusError if request.http_status == Some(200) => 0,
         Outcome::MissingStatus | Outcome::Ambiguous | Outcome::Pending => 1,
@@ -120,11 +119,7 @@ fn request(n: usize, r: &Request) {
 }
 
 pub(super) fn render(report: &Report) {
-    let label = match report.assessment {
-        Assessment::Observed => "observed",
-        Assessment::Gaps => "gaps",
-        Assessment::NoObservations => "no RPC observations",
-    };
+    let label = super::verdict(&report.assessment, "no RPC observations", "gaps");
     println!("gRPC evidence: {label} ({})", report.source_kind);
     let transport = &report.transport;
     println!(
@@ -192,16 +187,8 @@ pub(super) fn render(report: &Report) {
             item.message_headers.len()
         );
     }
-    for level in 0..4 {
-        for (n, r) in s
-            .requests
-            .iter()
-            .enumerate()
-            .filter(|(_, r)| priority(r) == level)
-            .take(4)
-        {
-            request(n, r);
-        }
+    for (n, r) in super::examples(&s.requests, [4; 4], priority) {
+        request(n, r);
     }
     println!(
         "  Counts describe observed messages, not the service definition. Use --json for all indexes."

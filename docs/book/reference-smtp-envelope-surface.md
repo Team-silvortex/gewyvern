@@ -67,6 +67,10 @@ later generic `250 ` success. This omits single-line EHLO and alternative reply
 formats rather than guessing. A generic `550`, including policy failure `5.7.1`,
 does not identify the envelope phase. Full dialog context is still required.
 
+An [independent ordered trace](../smtp-evidence.md) can associate each
+RCPT with its own reply and the final DATA decision. A packet candidate
+or a saved DATA-only capture cannot supply these links.
+
 ## Machine-Readable Surface Semantics
 
 The `protocol_surface("smtp", "rcpt-denied")` contract now publishes

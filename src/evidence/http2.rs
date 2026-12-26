@@ -78,21 +78,19 @@ pub fn diagnose(text: &str) -> Result<Report, InputError> {
 }
 
 pub(super) fn read_source(text: &str, kind: &str) -> Result<Report, InputError> {
-    let mut report = match kind {
-        SERVER => capture::read(text, SERVER, Mode::Server)?,
-        DIRECTIONS => capture::read(text, DIRECTIONS, Mode::Directions)?,
-        PUSH => capture::read(text, PUSH, Mode::Push)?,
-        FLOW => capture::read(text, FLOW, Mode::Flow)?,
-        TRACE => return read_ordered(framed::trace_rows(text, TRACE)?),
-        _ => return Err(InputError::InvalidReport),
-    };
-    report.finish(report.totals.observed_connections);
-    Ok(report)
+    // The caller may have decoded the kind under a larger envelope budget.
+    framed::check_size(text, MAX_REPORT_BYTES)?;
+    match kind {
+        SERVER => capture::read(text, SERVER, Mode::Server),
+        DIRECTIONS => capture::read(text, DIRECTIONS, Mode::Directions),
+        PUSH => capture::read(text, PUSH, Mode::Push),
+        FLOW => capture::read(text, FLOW, Mode::Flow),
+        TRACE => read_ordered(framed::trace_rows(text, TRACE)?),
+        _ => Err(InputError::InvalidReport),
+    }
 }
 
 /// Reuse the same stream lifecycle for typed projections of other protocols.
 pub(super) fn read_ordered(rows: Vec<Trace>) -> Result<Report, InputError> {
-    let mut report = exchange::read(rows)?;
-    report.finish(report.totals.observed_connections);
-    Ok(report)
+    exchange::read(rows)
 }

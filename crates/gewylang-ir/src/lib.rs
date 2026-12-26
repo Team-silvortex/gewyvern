@@ -13,6 +13,7 @@ mod observation;
 mod timing;
 mod transaction_key;
 mod transaction_reply;
+mod transitions;
 
 pub use branch::*;
 pub use clock::*;
@@ -21,6 +22,7 @@ pub use observation::*;
 pub use timing::*;
 pub use transaction_key::*;
 pub use transaction_reply::*;
+pub use transitions::{TransitionGuard, TransitionTable};
 
 #[cfg(feature = "std")]
 mod analysis;

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "kind": "nats_core_messages",
+  "scope": "ipv4_loopback_client_ingress",
+  "cgroup": "/sys/fs/cgroup/private-nats-subscriber",
+  "remote_tcp_port": 4222,
+  "incomplete": false,
+  "counters": {"unanchored_payload_packets":0,"missing_cookie":0,"admission_failures":0,"invalid_packets":0},
+  "connections": [
+    {
+      "socket_cookie": "1200042",
+      "local_port": 49042,
+      "outcome": "framed",
+      "server_payload_segments": 6,
+      "events": [
+        {"type":"message","payload_bytes":25},
+        {"type":"header_message","header_bytes":42,"payload_bytes":25},
+        {"type":"header_message","header_bytes":42,"payload_bytes":0},
+        {"type":"message","payload_bytes":0}
+      ]
+    }
+  ]
+}

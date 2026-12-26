@@ -142,19 +142,35 @@ gewyvern evidence mqtt --report docs/fixtures/mqtt-evidence-backend-synthetic.js
 gewyvern evidence mqtt --report docs/fixtures/mqtt-evidence-resume-synthetic.json --json
 gewyvern evidence kafka --report docs/fixtures/kafka-evidence-produce-synthetic.json
 gewyvern evidence kafka --report docs/fixtures/kafka-evidence-retry-synthetic.json --json
+gewyvern evidence amqp --report docs/fixtures/amqp-evidence-channels-synthetic.json
+gewyvern evidence amqp --report docs/fixtures/amqp-evidence-redelivery-synthetic.json --json
+gewyvern evidence nats --report docs/fixtures/nats-evidence-backend-synthetic.json
+gewyvern evidence nats --report docs/fixtures/nats-evidence-requests-synthetic.json --json
+gewyvern evidence smtp --report docs/fixtures/smtp-evidence-backend-synthetic.json
+gewyvern evidence smtp --report docs/fixtures/smtp-evidence-partial-synthetic.json
+gewyvern evidence smtp --report docs/fixtures/smtp-evidence-recovery-synthetic.json --json
 ```
 
 See [DNS](dns-evidence.md), [HTTP/1.1](http-evidence.md), [HTTP/2](http2-evidence.md),
 [gRPC](grpc-evidence.md), [OTLP](otlp-evidence.md), [Redis RESP2](redis-evidence.md), [PostgreSQL](postgres-evidence.md),
 [MySQL Classic](mysql-evidence.md), [Memcached binary](memcached-evidence.md),
-[MQTT 3.1.1](mqtt-evidence.md) and [Kafka Produce](kafka-evidence.md) for report formats. The second HTTP/2
+[MQTT 3.1.1](mqtt-evidence.md), [Kafka Produce](kafka-evidence.md),
+[AMQP 0-9-1](amqp-evidence.md), [Core NATS](nats-evidence.md) and
+[SMTP](smtp-evidence.md) for report formats. The second HTTP/2
 example, the gRPC traces, both database recovery examples, the Memcached
-pipeline, MQTT resumption and Kafka examples use independent ordered records, not
+pipeline, MQTT resumption, Kafka and AMQP examples use independent ordered records, not
 capture reports. HTTP 200 alone does not establish a gRPC outcome.
 The OTLP examples pair the underlying report with independently observed
 export metadata. Even gRPC status zero alone is not an OTLP receipt.
 For Kafka, compare partition attempts with logical batches: two positive
 replies for a batch and its retry do not count the records twice.
+For AMQP, compare the sender and channel lifetime before matching a tag.
+In the second example only three of four redelivered flags have a known predecessor.
+For Core NATS, the capture shows delivery sizes only. The ordered trace
+keeps response publications, matching subscriptions and requester receipts separate.
+For SMTP, only the independent traces carry recipient decisions. The mixed
+case has three RCPTs but only one submitted slot. The recovery case separates
+DATA refusal, post-dot failure and acceptance of a later transaction.
 Exit 0 means the evidence was observed, not that each request succeeded.
 Exit 3 still has a usable report on stdout. Exit 2 with `--json`
 has a machine-readable input error on stderr instead.

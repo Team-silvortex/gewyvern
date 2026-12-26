@@ -108,10 +108,36 @@ It does not repeat paths, cookies, local ports, arguments, values or
 error text. A scope hash is not a session identifier or proof of origin.
 The four examples are synthetic reports, not new live capture trials.
 
+## Maintaining the serial rules
+
+[`serial.gewy`](../src/evidence/redis/serial.gewy) defines the offline
+command/reply matrix, unavailable timing reasons and top-level counters.
+For example, `BLPOP` with an array needs exactly two elements and an
+explicit zero error count. A missing count is not `clean`. An error reply
+can be a valid association without making the command successful.
+
+The [declarations](gewylang-contract.md#generated-rust-bindings) preserve
+exact uppercase command names. `count.extra` gives two independent
+increments into the same reply bank; neither may increment `bulk_bytes`.
+
+The [host](../src/evidence/redis/timing.rs) validates the whole socket before
+projecting any request. Unlike SMTP, every witness must advance the
+[ordered prefix](../src/evidence/framed/ordered.rs) by **one**. No skipped
+index, batched completion or overflowing duration is admissible. Ingress
+rows never enter that path. The read-only `summary` rules count shapes even
+when there is no timing. Byte sums, error positions and nearest-rank
+statistics stay in Rust.
+
+The [embedded policy](gewylang-contract.md#saved-evidence-host) is not
+supplied by the file and does not program the live observer. The
+[parity tests](../src/evidence/redis/policy/tests.rs) compare its decisions
+against the producer and check that a rule change reaches the reader.
+
 ## Reproduce the Checks
 
 ```sh
 cargo test --locked -p gewyvern --test redis_evidence_tdd
+cargo test --locked -p gewyvern --lib evidence::redis::policy::
 cargo test --locked -p gewyvern --test machine_error_contract_tdd redis_evidence
 cargo test --locked -p gewyvern --lib live_capture::resp2::memory::
 ```

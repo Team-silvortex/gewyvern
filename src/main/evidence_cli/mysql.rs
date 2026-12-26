@@ -1,5 +1,4 @@
-use gewyvern::evidence::Assessment;
-use gewyvern::evidence::mysql::{Command, InputError, MAX_REPORT_BYTES, Outcome, Report, Status};
+use gewyvern::evidence::mysql::{Command, Outcome, Report, Status};
 
 pub(super) const HELP: &str = "gewyvern evidence mysql --report REPORT.json [--json]
   Read one capture-mysql v1 backend report or a separate, ordered
@@ -9,24 +8,9 @@ pub(super) const HELP: &str = "gewyvern evidence mysql --report REPORT.json [--j
   No capture, database connection, runtime configuration or state writes.
   Exit 0: observed, including errors; 3: gaps or no observations; 2: input error.";
 
-pub(super) fn explain(err: InputError) -> String {
-    match err {
-        InputError::TooLarge => format!("MySQL report exceeds {MAX_REPORT_BYTES} bytes"),
-        InputError::InvalidReport => {
-            "expected a capture-mysql v1 report or a mysql_classic_exchange_trace v1 tag sequence"
-                .into()
-        }
-        InputError::InvalidConnection(i) => {
-            format!("inconsistent MySQL observations at connections[{i}]")
-        }
-        InputError::InvalidEvent(i, j) => {
-            format!("inconsistent MySQL event or response order at connections[{i}].events[{j}]")
-        }
-        InputError::InconsistentCoverage => {
-            "inconsistent MySQL coverage: check incomplete, counters and connection outcomes".into()
-        }
-    }
-}
+pub(super) const EXPECTED: &str =
+    "expected a capture-mysql v1 report or a mysql_classic_exchange_trace v1 tag sequence";
+pub(super) const EVENT_ERROR: &str = "inconsistent MySQL event or response order";
 
 fn state(sample: Option<Status>) -> String {
     sample.map_or_else(
@@ -118,11 +102,11 @@ fn examples(report: &Report) {
 }
 
 pub(super) fn render(report: &Report) {
-    let label = match report.assessment {
-        Assessment::Observed => "observed",
-        Assessment::Gaps => "gaps; check coverage, missing preparations and open replies",
-        Assessment::NoObservations => "no events observed",
-    };
+    let label = super::verdict(
+        &report.assessment,
+        "no events observed",
+        "gaps; check coverage, missing preparations and open replies",
+    );
     let t = &report.totals;
     println!("MySQL Classic evidence: {label}");
     println!(
@@ -167,10 +151,7 @@ pub(super) fn render(report: &Report) {
     if let Some(c) = &report.counters
         && report.incomplete == Some(true)
     {
-        println!(
-            "  TCP: {} unanchored, {} missing cookie, {} admission failures, {} invalid packets",
-            c.unanchored_payload_packets, c.missing_cookie, c.admission_failures, c.invalid_packets
-        );
+        super::tcp_counters(c);
     }
     for &i in report
         .gap_connection_indexes

@@ -1,5 +1,5 @@
-use super::super::tcp::present;
 use super::Mode;
+use crate::export::observations::present;
 use serde::{Deserialize, Deserializer, Serialize, de};
 use std::borrow::Cow;
 
@@ -86,37 +86,37 @@ pub enum Frame {
 }
 
 // Accept tags in any position without buffering a JSON tree for each frame.
-// present() rejects explicit null; each variant consumes exactly its fields.
+// The present codec rejects explicit null; each variant consumes exactly its fields.
 #[derive(Default, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct Fields<'a> {
     #[serde(rename = "type", borrow)]
     kind: Cow<'a, str>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     stream_id: Option<u32>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     frame: Option<String>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     error_code: Option<u32>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     last_stream_id: Option<u32>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     parent_stream_id: Option<u32>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     promised_stream_id: Option<u32>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     data_octets: Option<u32>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     flow_controlled_octets: Option<u32>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     end_stream: Option<bool>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     increment_octets: Option<u32>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     initial_window_octets: Option<u32>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     delta_octets: Option<i64>,
-    #[serde(default, deserialize_with = "present")]
+    #[serde(default, with = "present")]
     status: Option<u16>,
 }
 

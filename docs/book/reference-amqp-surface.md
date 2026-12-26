@@ -30,6 +30,10 @@ These are ordered markers on a flow, not channel or delivery-tag matches.
 An unconfirmed publish stays visible in the stages without qualifying
 the publish pair in `protocol_ir`.
 
+For channel lifetimes, delivery tags and redelivery links, use the
+[offline AMQP 0-9-1 reader](../amqp-evidence.md). It requires a separate
+ordered metadata trace; the prepared markers cannot generate that input.
+
 Across the subpages, the lookup contract focuses on:
 
 - canonical entry names
