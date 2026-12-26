@@ -67,24 +67,17 @@ pub fn diagnose_with_status(
         (_, Some(_)) => return Err(InputError::InvalidStatus),
         (_, None) => None,
     };
-    let assessment = if udp.as_ref().is_some_and(Udp::has_gaps)
+    let gaps = udp.as_ref().is_some_and(Udp::has_gaps)
         || tcp.as_ref().is_some_and(Tcp::has_gaps)
         || status_check
             .as_ref()
-            .is_some_and(|check| !check.same_metadata)
-    {
-        Assessment::Gaps
-    } else if udp.as_ref().is_some_and(|u| u.matched_pairs != 0)
-        || tcp.as_ref().is_some_and(|t| t.candidate_pairs != 0)
-    {
-        Assessment::Observed
-    } else {
-        Assessment::NoObservations
-    };
+            .is_some_and(|check| !check.same_metadata);
+    let observed = udp.as_ref().is_some_and(|u| u.matched_pairs != 0)
+        || tcp.as_ref().is_some_and(|t| t.candidate_pairs != 0);
     Ok(Report {
         schema_version: 1,
         kind: "dns_evidence",
-        assessment,
+        assessment: Assessment::from_coverage(observed, gaps),
         tcp_retry: "not_established",
         udp,
         status_check,

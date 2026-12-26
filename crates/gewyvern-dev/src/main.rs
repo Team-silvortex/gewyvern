@@ -10,6 +10,7 @@ use std::time::{Instant, SystemTime};
 
 use ring::digest::{Context, SHA256, digest};
 
+mod cache;
 mod leselang_check;
 #[cfg(unix)]
 mod package_tool;
@@ -30,6 +31,7 @@ const DESKTOP_DEVELOPMENT_PROJECTS: &[&str] = &[
 
 const USAGE: &str = r#"Usage:
   cargo dev doctor
+  cargo dev cache [--dry-run|--apply] [--include-release]
   cargo dev version check
   cargo dev version set VERSION [--dry-run]
   cargo dev check [--scope core|control|desktop|all] [--restore] [--dry-run]
@@ -42,8 +44,8 @@ const USAGE: &str = r#"Usage:
   cargo dev deploy control [--output DIR] [--reuse] [--no-start] [--keep-releases N] [--dry-run]
   cargo dev deploy desktop [--output APP] [--silvortex-issuer URL] [--identity ID --notary-profile PROFILE] [--launch] [--dry-run]
 
-The native workflow keeps compiler caches intact, reports stage timings, and
-uses the checked package, bundle, and atomic installer boundaries."#;
+Build and package commands keep compiler caches intact. Cache cleanup defaults
+to a preview. Stop builds before applying; top-level outputs are retained."#;
 
 fn main() {
     let arguments = env::args().skip(1).collect::<Vec<_>>();
@@ -184,6 +186,7 @@ struct DesktopOptions {
 #[derive(Debug, PartialEq, Eq)]
 enum Workflow {
     Doctor,
+    Cache(cache::Options),
     Version(version::VersionAction),
     Check(BuildOptions),
     CheckLeselang(leselang_check::Options),
@@ -201,6 +204,7 @@ impl Workflow {
                 reject_trailing(arguments)?;
                 Ok(Self::Doctor)
             }
+            Some("cache") => cache::Options::parse(arguments).map(Self::Cache),
             Some("version") => version::VersionAction::parse(arguments).map(Self::Version),
             Some("check") => {
                 let mut arguments = arguments.peekable();
@@ -456,6 +460,17 @@ struct WorkflowOutcome {
 
 fn execute(workflow: Workflow, root: PathBuf) -> Result<WorkflowOutcome, String> {
     match workflow {
+        Workflow::Cache(options) => {
+            cache::run(&root, options)?;
+            Ok(WorkflowOutcome {
+                action: if options.apply {
+                    "cache-trim"
+                } else {
+                    "cache-preview"
+                },
+                artifact: None,
+            })
+        }
         Workflow::Doctor => {
             doctor(&root)?;
             Ok(WorkflowOutcome {

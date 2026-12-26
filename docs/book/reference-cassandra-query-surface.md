@@ -3,7 +3,7 @@
 The Cassandra query surface tracks CQL request frames and successful server
 result frames after the native protocol session is established.
 
-Family hub: [Cassandra surface](docs/book/reference-cassandra-surface.md)
+Family hub: [Cassandra surface](reference-cassandra-surface.md)
 
 Canonical entries: `query`, `result`
 

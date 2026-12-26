@@ -1,6 +1,6 @@
 # Reference: etcd Watch And Lease Surface
 
-Navigation: [etcd surface](docs/book/reference-etcd-surface.md), [protocol surface](docs/book/reference-protocol-surface.md)
+Navigation: [etcd surface](reference-etcd-surface.md), [protocol surface](reference-protocol-surface.md)
 
 This shelf covers the `watch` and `lease` entries for etcd.
 

@@ -9,11 +9,21 @@ dev/
   leselang/   # native language foundation
 ```
 
-The public remote is [Team-silvortex/leselang](https://github.com/Team-silvortex/leselang).
-Its initial MIT-licensed 0.1.0 source is published at commit
-`5f86dfb8dd79a28986fe5eb4cbfe6b044796f935`. Gewyvern now pins that exact Git revision
-and version for all three shared native cores. Normal builds do not need a sibling
-checkout. Further Git commits and pushes remain user-managed.
+## Current Version
+
+Gewyvern 2.9.1 uses [LeseLang 0.5.1](https://github.com/Team-silvortex/leselang/tree/7e864cd7b05cdbe26a2fa516f19ab72f2d561539)
+at `7e864cd7b05cdbe26a2fa516f19ab72f2d561539`. Normal builds do not need a sibling checkout.
+Git commits and pushes remain user-managed in the independent repository.
+
+| Cargo graph | What is locked to the upstream commit |
+| --- | --- |
+| [Product](../Cargo.toml) | Syntax, runtime-core and HIR-core. Local HIR/VM compatibility facades still use the product version. |
+| [Read-only Hub and comparison rules](../apps/leserpent-lese/Cargo.toml) | All five language packages including the native HIR and VM. The host runs in a separate process. |
+| [Product HIR test fixture](../tests/fixtures/leselang-product-hir-boundary/Cargo.toml) | The same five native packages alongside the product HIR. The fixture's own `0.0.0` is a non-publishable test package, not a language version. |
+
+The original MIT-licensed 0.1.0 cutover at
+`5f86dfb8dd79a28986fe5eb4cbfe6b044796f935` remains the source of the
+historical migration fixtures, not the active dependency.
 Machine-readable handoff state lives in
 [`project/leselang-repository.json`](../project/leselang-repository.json).
 The [local bootstrap proof](fixtures/leselang_repository_bootstrap_macos_arm64_20261028.json)
@@ -81,7 +91,7 @@ A sibling-directory dependency alone is not releasable.
 ## Product Compatibility Cleanup
 
 The [consumer cleanup proof](fixtures/leselang_product_compatibility_cleanup_macos_arm64_20261028.json)
-is the current dependency checkpoint. The earlier cutover proof above retains
+records the initial dependency checkpoint. The earlier cutover proof above retains
 its original manifest hashes and results rather than being silently restamped.
 
 Root tutorial and fuzz tests now depend directly on `leserpent-hir` and
@@ -92,7 +102,7 @@ renamed, dev and build edges. Only the old VM-to-old-HIR compatibility edge rema
 allowed; no product or root-test consumer may grow a new legacy dependency.
 
 The separate `tests/fixtures/leselang-product-hir-boundary` workspace now imports
-the real 0.1.0 HIR and VM packages from the same Git revision, with ordinary
+the real 0.5.1 HIR and VM packages from the same Git revision, with ordinary
 defaults, rather than testing a default-free local facade. It checks shared IR
 identity, canonical/wire roundtrips, product authority/cold-operand checks and
 the native VM's original fuel, scope revocation and sticky cancellation.
@@ -129,8 +139,11 @@ facade or claim native durable-recovery completion.
 The [pinned consumer proof](fixtures/leselang_pinned_consumer_macos_arm64_20261104.json)
 records this tool/CI migration separately from the unchanged dependency cutover.
 
-`cargo dev check leselang` verifies both the product's three shared-core identities
-and the foreign fixture's five native identities against the handoff pin. It then
+`cargo dev check leselang` verifies the product's three shared cores and all
+five native identities in both the Hub and test fixture against the handoff pin.
+Only the upstream consumer has a development dependency on `leselang-interface`.
+Its two supporting packages must resolve in the same checkout under
+`packages/rust`. This does not enable generated bindings in the product. The check then
 validates and executes the native HIR library's private tests and the separate
 `consumer/` workspace from that exact Cargo checkout, followed by the product compatibility fixture, strict lints and five
 native example modes. It does not depend on a sibling checkout or copy/rewrite
@@ -157,7 +170,7 @@ and disposable-cache machinery are removed. The retired `package leselang`
 command explains the replacement and exits without writing output; it does not
 silently run a different task. Development and release ownership stay upstream.
 
-The shared `tests/support/leselang_upstream.rs` acceptance map covers all
+The initial `tests/support/leselang_upstream.rs` acceptance map covered all
 39 inherited consumer test targets, two recovery helpers and the native example,
 plus upstream's repository-boundary suite. It verifies their recorded size/hash
 and requires the exact registered test inventory. The
@@ -244,7 +257,7 @@ regenerate its expected hash during tests. Earlier proof files remain unchanged.
 
 Status schema v4 separates local files from pinned upstream source evidence. The
 [source inventory](../project/status/leselang-source-inventory.json) records all
-166 native core source/test files with exact byte lengths and SHA-256. Its initial
+185 native core source/test files with exact byte lengths and SHA-256. Its initial
 capture checked the entire retained inventory byte-for-byte against the actual
 Cargo-resolved revision before recording it. All 303 current status references
 to 161 of those paths now name this inventory, keeping their original path, kind
@@ -256,12 +269,11 @@ cannot stand in for implementation evidence.
 The status validator checks local inventory metadata without fetching source,
 running Cargo or probing a sibling repository. The source-owner gate checks the
 handoff identity and complete evidence routing; the repository gate independently
-checks all 166 paths/hashes against the resolved upstream tree, including additions
+checks all 185 paths/hashes against the resolved upstream tree, including additions
 and removals. See the [evidence protocol](project-status-system.md#external-source-evidence)
 for bounds, failure behavior and the distinction between recorded identity and
 actual test execution. The remaining consumer comparisons were migrated separately
-below; no version pin, product version, runtime protocol, maturity score or
-historical verification result is changed.
+below. A pin update does not change the maturity score or historical verification results.
 
 ## Core Snapshot Retirement
 
@@ -287,11 +299,13 @@ syntax, runtime behavior, dependency identity or complete-VM acceptance.
 ## Independent Consumer Acceptance
 
 The [consumer source inventory](../project/leselang-consumer-inventory.json)
-records all 43 Rust acceptance files from the reviewed native commit: 40 test
-targets, two recovery helpers and one runnable example. The initial capture
-verified the 42 previously mapped bodies against their old acceptance sources;
-the upstream-only repository-boundary test is now hash-checked as well. No source
-snapshot is created, and historical proofs retain their original scope.
+records 171 Rust files at 0.5.1: 107 files for the 53 test targets, 10
+example targets and support modules, plus 64 shared conformance bodies
+under `fixtures/rust`. Three examples, including `native_counter`, now
+share their sources with `crates/leselang-vm/examples`. The verifier checks
+Cargo's target name, kind and source path, including these shared files.
+The initial 43-file acceptance snapshot remains historical evidence; no
+source body is copied into the product.
 
 Upstream acceptance now checks that inventory's repository/revision, file size,
 SHA-256 and registered Cargo targets. It no longer uses mutable local HIR/VM test
@@ -303,9 +317,8 @@ upgrade still requires explicit inventory review and actual consumer execution.
 The bounded reader rejects missing, modified, oversized, unrecorded or symlinked
 files, including symlinked parents, and has no local-copy fallback or auto-update
 mode. The source-owner tests also prove that changing or removing a local template
-does not affect pinned native acceptance. The original 166-file core inventory
-and status evidence remain unchanged; this is test ownership cleanup, not a
-language/API change or a complete-VM promotion.
+does not affect pinned native acceptance. Refreshing the inventories does not
+promote the full VM or replace the recorded migration results.
 
 ## Separate Acceptance Gates
 

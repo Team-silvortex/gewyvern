@@ -2,7 +2,7 @@
 
 The `mongodb/command` entry tracks the modern client-to-server MongoDB request path.
 
-Family hub: [MongoDB surface](docs/book/reference-mongodb-surface.md)
+Family hub: [MongoDB surface](reference-mongodb-surface.md)
 
 Canonical entry: `command`
 

@@ -8,7 +8,7 @@ traffic.
 - family: `icmpv6`
 - entry: `unreachable`
 - shelf key: `failure`
-- DSL: [dsl/icmpv6_unreachable_path.gewy](dsl/icmpv6_unreachable_path.gewy)
+- DSL: [dsl/icmpv6_unreachable_path.gewy](../../dsl/icmpv6_unreachable_path.gewy)
 
 ## Aliases
 
@@ -31,8 +31,8 @@ See the [offline evidence limits](../protocol-capability-map.md#link-and-icmp-ev
 
 ## Related Pages
 
-- [docs/book/reference-icmpv6-surface.md](docs/book/reference-icmpv6-surface.md)
-- [docs/book/reference-icmpv6-echo-surface.md](docs/book/reference-icmpv6-echo-surface.md)
+- [docs/book/reference-icmpv6-surface.md](reference-icmpv6-surface.md)
+- [docs/book/reference-icmpv6-echo-surface.md](reference-icmpv6-echo-surface.md)
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

@@ -3,7 +3,7 @@
 The Loki ruler surface tracks API requests that inspect or mutate log-derived
 recording and alerting rules.
 
-Family hub: [Loki surface](docs/book/reference-loki-surface.md)
+Family hub: [Loki surface](reference-loki-surface.md)
 
 Canonical entries: `rules`
 

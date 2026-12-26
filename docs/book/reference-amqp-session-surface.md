@@ -3,7 +3,7 @@
 Use this page when you need the current exact lookup surface for AMQP session
 setup flow.
 
-Family hub: [AMQP surface](docs/book/reference-amqp-surface.md)
+Family hub: [AMQP surface](reference-amqp-surface.md)
 
 ## Canonical Entry
 
@@ -36,7 +36,7 @@ Intent:
 
 `session` requires the last two groups in order on the same flow. It does
 not check connection.open or channel.open. Use the sibling
-[AMQP publish surface](docs/book/reference-amqp-publish-surface.md) when the
+[AMQP publish surface](reference-amqp-publish-surface.md) when the
 question is specifically about `basic.publish` and broker acknowledgement.
 
 ## Operator Reading Order
@@ -60,7 +60,7 @@ registry path:
 - lowering into program and reason rules
 
 For the broader family map, see
-[docs/book/reference-amqp-surface.md](docs/book/reference-amqp-surface.md).
+[docs/book/reference-amqp-surface.md](reference-amqp-surface.md).
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

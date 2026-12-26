@@ -189,36 +189,7 @@ fn a_late_open_reply_survives_the_example_limits() {
 
 #[test]
 fn help_and_options_do_not_open_reports_or_echo_private_paths() {
-    let sandbox = Sandbox::new("mysql-options");
-    for args in [
-        &["--help"][..],
-        &["evidence", "-h"],
-        &["evidence", "mysql", "--help"],
-    ] {
-        let out = sandbox.gewyvern_command().args(args).output().unwrap();
-        assert!(out.status.success() && out.stderr.is_empty());
-        assert!(String::from_utf8_lossy(&out.stdout).contains("gewyvern evidence mysql --report"));
-    }
-    for args in [
-        &[][..],
-        &["--report"],
-        &["--report", ""],
-        &["--report", "--tcp"],
-        &["--report", "private-file", "--report", "another"],
-        &["--report", "private-file", "--json"],
-        &["--help"],
-    ] {
-        let out = sandbox
-            .gewyvern_command()
-            .args(["evidence", "mysql", "--json"])
-            .args(args)
-            .output()
-            .unwrap();
-        assert_machine_error(&out, "evidence_mysql_options_invalid", "input", false, 2);
-        assert!(out.stdout.is_empty());
-        assert!(!String::from_utf8_lossy(&out.stderr).contains("private"));
-    }
-    assert_runtime_roots_absent(&sandbox);
+    evidence_cli::assert_report_options("mysql");
 }
 
 #[test]

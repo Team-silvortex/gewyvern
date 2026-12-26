@@ -14,9 +14,9 @@ Do not use this page as:
 
 For those, use:
 
-- [docs/book/reference-runtime-config.md](docs/book/reference-runtime-config.md)
-- [docs/book/how-to-security-checklist.md](docs/book/how-to-security-checklist.md)
-- [docs/release-checklist.md](docs/release-checklist.md)
+- [docs/book/reference-runtime-config.md](reference-runtime-config.md)
+- [docs/book/how-to-security-checklist.md](how-to-security-checklist.md)
+- [docs/release-checklist.md](../release-checklist.md)
 
 ## Goal
 
@@ -57,7 +57,7 @@ That helper prepares:
 
 If you are using the standard config path, start from:
 
-- [docs/fixtures/gewyvern.toml.example](docs/fixtures/gewyvern.toml.example)
+- [docs/fixtures/gewyvern.toml.example](../fixtures/gewyvern.toml.example)
 
 The resilience keys we care about are:
 

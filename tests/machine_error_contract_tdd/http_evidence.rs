@@ -95,49 +95,7 @@ fn offline_modes_match_library_results_and_do_not_bootstrap_or_disclose_private_
 
 #[test]
 fn usage_is_discoverable_and_ambiguous_options_are_not_accepted() {
-    let sandbox = Sandbox::new("http-options");
-    for args in [
-        &["evidence", "--json"][..],
-        &["evidence", "other", "--json"],
-    ] {
-        let result = sandbox.gewyvern_command().args(args).output().unwrap();
-        assert_machine_error(&result, "evidence_options_invalid", "input", false, 2);
-    }
-    for args in [
-        &["--help"][..],
-        &["evidence", "--help"],
-        &["evidence", "http", "-h"],
-    ] {
-        let out = sandbox.gewyvern_command().args(args).output().unwrap();
-        assert!(out.status.success() && out.stderr.is_empty());
-        assert!(
-            String::from_utf8(out.stdout)
-                .unwrap()
-                .contains("gewyvern evidence http --report")
-        );
-    }
-    for args in [
-        &[][..],
-        &["--report"],
-        &["--report", ""],
-        &["--tcp", "file"],
-        &["--report", "file", "--json"],
-        &["--report", "file", "--report", "file"],
-        &["--report", "--status"],
-        &["--help"],
-        &["--report", "file", "extra"],
-    ] {
-        let out = sandbox
-            .gewyvern_command()
-            .args(["evidence", "http", "--json"])
-            .args(args)
-            .output()
-            .unwrap();
-        assert_eq!(out.status.code(), Some(2));
-        assert!(out.stdout.is_empty());
-        assert_machine_error(&out, "evidence_http_options_invalid", "input", false, 2);
-    }
-    assert_runtime_roots_absent(&sandbox);
+    evidence_cli::assert_report_options("http");
 }
 
 #[test]

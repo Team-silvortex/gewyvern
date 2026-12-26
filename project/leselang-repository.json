@@ -6,7 +6,7 @@
   "source_head": "784e4aac7ca622497de40333ab1d4ade5787f84d",
   "source_worktree_clean": false,
   "source_package_version": "2.5.0",
-  "package_version": "0.1.0",
+  "package_version": "0.5.1",
   "crates": [
     "leselang-syntax",
     "leselang-runtime-core",
@@ -21,7 +21,8 @@
   "remote_created": true,
   "remote_visibility": "public",
   "remote_repository_id": 1437125421,
-  "pinned_revision": "5f86dfb8dd79a28986fe5eb4cbfe6b044796f935",
+  "initial_pinned_revision": "5f86dfb8dd79a28986fe5eb4cbfe6b044796f935",
+  "pinned_revision": "7e864cd7b05cdbe26a2fa516f19ab72f2d561539",
   "product_dependency_cutover": true,
   "product_cleanup": {
     "scope": "post-split-product-integration",
@@ -68,7 +69,7 @@
     "snapshot_fallback": false,
     "gate": "tests/documentation_system_tdd.rs",
     "runtime_baseline": {
-      "revision": "5f86dfb8dd79a28986fe5eb4cbfe6b044796f935",
+      "revision": "7e864cd7b05cdbe26a2fa516f19ab72f2d561539",
       "path": "docs/provenance/runtime-core-baseline.md",
       "sha256": "ef13641472ec7270fdf48646efa4f95621a2502fa79c4e0ae8bdd8fb35384a7a"
     }

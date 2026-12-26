@@ -3,7 +3,7 @@
 The OTLP collector-response surface tracks accepted-with-drops and rejected
 export responses from a collector, gateway, or telemetry proxy.
 
-Family hub: [OTLP surface](docs/book/reference-otlp-surface.md)
+Family hub: [OTLP surface](reference-otlp-surface.md)
 
 Canonical entries: `partial-success`, `export-error`
 

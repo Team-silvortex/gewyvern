@@ -6,8 +6,14 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use gewyvern::project_status::{StatusCatalog, StatusCatalogLoadError};
 
+#[path = "machine_error_contract_tdd/evidence_cli.rs"]
+mod evidence_cli;
 #[path = "machine_error_contract_tdd/http_evidence.rs"]
 mod http_evidence;
+#[path = "machine_error_contract_tdd/memcached_evidence.rs"]
+mod memcached_evidence;
+#[path = "machine_error_contract_tdd/mqtt_evidence.rs"]
+mod mqtt_evidence;
 #[path = "machine_error_contract_tdd/mysql_evidence.rs"]
 mod mysql_evidence;
 #[path = "machine_error_contract_tdd/postgres_evidence.rs"]

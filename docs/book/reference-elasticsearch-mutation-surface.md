@@ -3,7 +3,7 @@
 The Elasticsearch mutation surface tracks single-document indexing and bulk
 mutation requests over the Elasticsearch-compatible HTTP API.
 
-Family hub: [Elasticsearch surface](docs/book/reference-elasticsearch-surface.md)
+Family hub: [Elasticsearch surface](reference-elasticsearch-surface.md)
 
 Canonical entries: `index`, `bulk`
 

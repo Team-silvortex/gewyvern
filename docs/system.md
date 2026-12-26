@@ -23,22 +23,22 @@ This page is not the best first stop for:
 
 For those, use:
 
-- [docs/book/tutorial-first-run.md](docs/book/tutorial-first-run.md)
-- [docs/book/reference-diagnosis-spine.md](docs/book/reference-diagnosis-spine.md)
-- [docs/book/reference-gewylang-package.md](docs/book/reference-gewylang-package.md)
-- [docs/book/how-to-validate-runtime-surface.md](docs/book/how-to-validate-runtime-surface.md)
+- [docs/book/tutorial-first-run.md](book/tutorial-first-run.md)
+- [docs/book/reference-diagnosis-spine.md](book/reference-diagnosis-spine.md)
+- [docs/book/reference-gewylang-package.md](book/reference-gewylang-package.md)
+- [docs/book/how-to-validate-runtime-surface.md](book/how-to-validate-runtime-surface.md)
 
 If you already understand the architecture and only need the exact contract
 companions for the protocol shelf or compiler IR surface, jump to:
 
-- [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-- [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+- [docs/book/reference-protocol-surface.md](book/reference-protocol-surface.md)
+- [docs/book/reference-ir-lowering.md](book/reference-ir-lowering.md)
 
 If you want the project-level design sheets before reading the prose below,
 start with:
 
-- [docs/architecture-blueprint.md](docs/architecture-blueprint.md)
-- [docs/architecture-blueprint-modules.md](docs/architecture-blueprint-modules.md)
+- [docs/architecture-blueprint.md](architecture-blueprint.md)
+- [docs/architecture-blueprint-modules.md](architecture-blueprint-modules.md)
 
 ## Role In The Shelf
 
@@ -54,17 +54,17 @@ Use it when you want:
 Then branch like this:
 
 - blueprint / design sheet first:
-  [docs/architecture-blueprint.md](docs/architecture-blueprint.md)
+  [docs/architecture-blueprint.md](architecture-blueprint.md)
 - runtime-pipeline deep dive:
-  [docs/architecture.md](docs/architecture.md)
+  [docs/architecture.md](architecture.md)
 - module ownership and source layering:
-  [docs/architecture-blueprint-modules.md](docs/architecture-blueprint-modules.md)
+  [docs/architecture-blueprint-modules.md](architecture-blueprint-modules.md)
   and
-  [docs/module-boundaries.md](docs/module-boundaries.md)
+  [docs/module-boundaries.md](module-boundaries.md)
 - cross-line evolution and coordination:
-  [docs/architecture-evolution.md](docs/architecture-evolution.md)
+  [docs/architecture-evolution.md](architecture-evolution.md)
   and
-  [docs/architecture-coordination.md](docs/architecture-coordination.md)
+  [docs/architecture-coordination.md](architecture-coordination.md)
 
 ## One-Sentence Model
 
@@ -77,15 +77,15 @@ deterministic reasons from that evidence.
 
 Read this page alongside:
 
-- [docs/architecture-blueprint.md](docs/architecture-blueprint.md)
+- [docs/architecture-blueprint.md](architecture-blueprint.md)
   for the fastest project-level design sheet
-- [docs/architecture.md](docs/architecture.md)
+- [docs/architecture.md](architecture.md)
   for the runtime-pipeline and IR-bearing deep dive
-- [docs/architecture-blueprint-modules.md](docs/architecture-blueprint-modules.md)
+- [docs/architecture-blueprint-modules.md](architecture-blueprint-modules.md)
   for the source-cluster dependency picture
-- [docs/module-boundaries.md](docs/module-boundaries.md)
+- [docs/module-boundaries.md](module-boundaries.md)
   for file-level ownership and layering rules
-- [docs/architecture-coordination.md](docs/architecture-coordination.md)
+- [docs/architecture-coordination.md](architecture-coordination.md)
   for protocol / IR / runtime / collaboration sequencing
 
 ## Layer Stack
@@ -104,10 +104,10 @@ The current system is easiest to understand as seven layers:
 
 Source files:
 
-- [src/dsl.rs](src/dsl.rs)
-- [src/gewyc.rs](src/gewyc.rs)
-- [src/template.rs](src/template.rs)
-- [docs/dsl.md](docs/dsl.md)
+- [src/dsl.rs](../src/dsl.rs)
+- [src/gewyc.rs](../src/gewyc.rs)
+- [src/template.rs](../src/template.rs)
+- [docs/dsl.md](dsl.md)
 
 `.gewy` files compile into `TemplateBinding`.
 
@@ -194,8 +194,8 @@ grounded in prebuilt fragment templates.
 
 Source files:
 
-- [src/fragment.rs](src/fragment.rs)
-- [docs/fragments.md](docs/fragments.md)
+- [src/fragment.rs](../src/fragment.rs)
+- [docs/fragments.md](fragments.md)
 
 Fragments are the smallest attachable capability units.
 
@@ -216,8 +216,8 @@ exist, but not the final semantic interpretation of that evidence.
 
 Source files:
 
-- [src/fragment.rs](src/fragment.rs)
-- [src/loader.rs](src/loader.rs)
+- [src/fragment.rs](../src/fragment.rs)
+- [src/loader.rs](../src/loader.rs)
 
 The planner turns a fragment set into an `AttachPlan`.
 
@@ -247,7 +247,7 @@ Important boundary:
 
 Source file:
 
-- [src/runtime.rs](src/runtime.rs)
+- [src/runtime.rs](../src/runtime.rs)
 
 `RuntimeSession` is the session orchestrator.
 
@@ -271,10 +271,10 @@ Current gating behavior includes:
 
 Source files:
 
-- [src/flow.rs](src/flow.rs)
-- [src/program.rs](src/program.rs)
-- [src/reason.rs](src/reason.rs)
-- [src/ir.rs](src/ir.rs)
+- [src/flow.rs](../src/flow.rs)
+- [src/program.rs](../src/program.rs)
+- [src/reason.rs](../src/reason.rs)
+- [src/ir.rs](../src/ir.rs)
 
 The current runtime materializes three main IR surfaces:
 
@@ -318,7 +318,7 @@ That is the current path toward a protocol-agnostic engine.
 
 Source file:
 
-- [src/export.rs](src/export.rs)
+- [src/export.rs](../src/export.rs)
 
 `ExportBundle` is the replay boundary.
 
@@ -342,9 +342,9 @@ fact stream.
 
 Source files:
 
-- [src/main.rs](src/main.rs)
-- [crates/gewyc/src/main.rs](crates/gewyc/src/main.rs)
-- [src/socket_input.rs](src/socket_input.rs)
+- [src/main.rs](../src/main.rs)
+- [crates/gewyc/src/main.rs](../crates/gewyc/src/main.rs)
+- [src/socket_input.rs](../src/socket_input.rs)
 
 Current entry surfaces:
 
@@ -396,15 +396,15 @@ These are explicitly not part of the current core:
 
 ## Companion Guides
 
-- [docs/module-boundaries.md](docs/module-boundaries.md)
+- [docs/module-boundaries.md](module-boundaries.md)
   Source-layering note for the current repository layout.
-- [docs/architecture.md](docs/architecture.md)
+- [docs/architecture.md](architecture.md)
   Broader project architecture and major component relationships.
-- [docs/fragments.md](docs/fragments.md)
+- [docs/fragments.md](fragments.md)
   Fragment capabilities, attach semantics, and evidence surfaces.
-- [docs/dsl.md](docs/dsl.md)
+- [docs/dsl.md](dsl.md)
   Stable `gewylang` language surface and current preferred subset.
-- [docs/export-format.md](docs/export-format.md)
+- [docs/export-format.md](export-format.md)
   Replay/export contract and top-level bundle shape.
-- [docs/development.md](docs/development.md)
+- [docs/development.md](development.md)
   Contributor-oriented development workflow and local project practice.

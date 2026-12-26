@@ -34,7 +34,7 @@ Read this page after the RADIUS family hub when:
 - you care about the accepted response path before IR lowering
 
 For the broader family map, see
-[docs/book/reference-radius-surface.md](docs/book/reference-radius-surface.md).
+[docs/book/reference-radius-surface.md](reference-radius-surface.md).
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

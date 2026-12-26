@@ -38,7 +38,7 @@ A class digit alone is not evidence. A failure response can stand
 alone without attributing it to a request or inferring a retry policy.
 
 For the broader family map, see
-[docs/book/reference-sip-surface.md](docs/book/reference-sip-surface.md).
+[docs/book/reference-sip-surface.md](reference-sip-surface.md).
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

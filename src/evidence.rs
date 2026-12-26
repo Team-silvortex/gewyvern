@@ -1,8 +1,10 @@
 //! Read-only diagnostics for saved observations. Never reattach a collector or
 //! use a saved narrative, protocol IR or model opinion as primary evidence.
-mod database;
 pub mod dns;
+mod framed;
 pub mod http;
+pub mod memcached;
+pub mod mqtt;
 pub mod mysql;
 pub mod postgres;
 mod receipt;
@@ -17,6 +19,17 @@ pub enum Assessment {
     Observed,
     Gaps,
     NoObservations,
+}
+
+impl Assessment {
+    // A known gap takes precedence even if no observations survived.
+    fn from_coverage(observed: bool, gaps: bool) -> Self {
+        match (observed, gaps) {
+            (_, true) => Self::Gaps,
+            (true, false) => Self::Observed,
+            (false, false) => Self::NoObservations,
+        }
+    }
 }
 
 fn scope_id(path: &str) -> Option<String> {

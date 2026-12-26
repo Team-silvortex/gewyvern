@@ -2,7 +2,7 @@
 
 The `cassandra/error` entry treats native protocol `ERROR` frames as explicit server-side failure signals.
 
-Family hub: [Cassandra surface](docs/book/reference-cassandra-surface.md)
+Family hub: [Cassandra surface](reference-cassandra-surface.md)
 
 Canonical entry: `error`
 

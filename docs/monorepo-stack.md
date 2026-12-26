@@ -17,7 +17,7 @@ changing a cross-project boundary.
 | [`crates/gewylang-compiler/`](../crates/gewylang-compiler) | product-independent expansion, host-generic lowering, and materializer dispatch | canonical compiler behavior and host boundaries |
 | [`crates/gewylang-ir/`](../crates/gewylang-ir) | product-independent Binding IR, Analysis IR, diagnostics, history, fingerprints, invariant validation, strict wire codec, typed compatibility diff, and projection-host orchestration | stable compiler-stage data, identity, validation, comparison, and exchange contracts |
 | [`crates/gewyc/`](../crates/gewyc) | GewyLang compiler CLI | diagnostic and lowering orchestration |
-| [`crates/gewyvern-dev/`](../crates/gewyvern-dev) | native development, version, packaging and pinned dependency verification | contributor workflow, not runtime authority |
+| [`crates/gewyvern-dev/`](../crates/gewyvern-dev) | native development, cache maintenance, version, packaging and pinned dependency verification | contributor workflow, not runtime authority |
 | [`crates/silvortex-bounded-io/`](../crates/silvortex-bounded-io) | product-neutral bounded files and transport deadlines | native I/O safety invariants |
 | [`crates/silvortex-identity/`](../crates/silvortex-identity) | product-neutral validated protocol identities | identifier grammar and scalar wire identity |
 | [`crates/gewyvern-install-contract/`](../crates/gewyvern-install-contract) | strict Gewyvern installation and retirement exchange | cross-plane lifecycle wire contract |
@@ -42,7 +42,7 @@ changing a cross-project boundary.
 | [`crates/leserpent-cli/`](../crates/leserpent-cli) | native operator client | no independent semantics |
 | [`crates/leserpent-frontend-package/`](../crates/leserpent-frontend-package) | bounded frontend package validation and extraction | asset integrity, not control authority |
 | [`apps/leserpent-avalonia/`](../apps/leserpent-avalonia) | desktop renderer and multi-daemon hub | no independent semantics |
-| [`apps/leserpent-lese/`](../apps/leserpent-lese/README.md) | isolated LeseLang 0.4.7 host for Hub cards and saved comparisons | one-shot scalar reads; no daemon or product VM |
+| [`apps/leserpent-lese/`](../apps/leserpent-lese/README.md) | isolated LeseLang 0.5.1 host for Hub cards and saved comparisons | one-shot scalar reads; no daemon or product VM |
 | [`apps/leserpent-mobile/`](../apps/leserpent-mobile) | mobile renderer | no independent semantics |
 | [`apps/leserpent/`](../apps/leserpent) | ASP.NET/TypeScript Web compatibility bridge | migration and rendering only |
 | [`apps/etragon/`](../apps/etragon) | optional advisory sideplane | append-only advice, never control truth |
@@ -164,14 +164,14 @@ remaining physical boundary.
 
 The native foundation lives in the public MIT-licensed
 [Leselang repository](https://github.com/Team-silvortex/leselang).
-Gewyvern consumes its exact published 0.1.0 Git revision for the three native
+Gewyvern consumes its exact published 0.5.1 Git revision for the three native
 cores; ordinary builds do not require a sibling checkout. Local core source/test
 snapshots are retired; a complete reviewed inventory checks resolved upstream bytes.
 See [repository ownership and cutover](leselang-repository-handoff.md). Repository
 bootstrap does not promote complete language or durable-runtime acceptance.
 
 The independent [read-only evaluator](../apps/leserpent-lese/README.md)
-uses the 0.4.7 embedding API with its own manifest and lock. The product
+uses the 0.5.1 embedding API with its own manifest and lock. The product
 passes an anonymous, bounded projection over stdin, never a VM object.
 It does not introduce a second native identity into the root Cargo graph
 or change the meaning of existing automation programs.
@@ -302,6 +302,7 @@ From the repository root:
 
 ```bash
 cargo dev doctor
+cargo dev cache
 cargo dev check
 cargo dev build
 cargo test --workspace

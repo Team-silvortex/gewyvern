@@ -124,38 +124,7 @@ fn reports_are_read_only_and_content_free_in_both_output_modes() {
 
 #[test]
 fn help_is_discoverable_and_invalid_options_fail_before_any_reads() {
-    let sandbox = Sandbox::new("redis-help");
-    for args in [
-        &["--help"][..],
-        &["evidence", "--help"],
-        &["evidence", "redis", "-h"],
-    ] {
-        let out = sandbox.gewyvern_command().args(args).output().unwrap();
-        assert!(out.status.success() && out.stderr.is_empty());
-        assert!(String::from_utf8_lossy(&out.stdout).contains("gewyvern evidence redis --report"));
-    }
-    for args in [
-        &[][..],
-        &["--report"],
-        &["--report", ""],
-        &["--report", "--json"],
-        &["--tcp", "private-path"],
-        &["--report", "private-path", "--json"],
-        &["--report", "x", "--report", "x"],
-        &["--report", "x", "extra"],
-        &["--help"],
-    ] {
-        let out = sandbox
-            .gewyvern_command()
-            .args(["evidence", "redis", "--json"])
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(out.stdout.is_empty());
-        assert_machine_error(&out, "evidence_redis_options_invalid", "input", false, 2);
-        assert!(!String::from_utf8_lossy(&out.stderr).contains("private-path"));
-    }
-    assert_runtime_roots_absent(&sandbox);
+    evidence_cli::assert_report_options("redis");
 }
 
 #[test]

@@ -25,9 +25,9 @@ This page is not the best first stop for:
 
 For those, use:
 
-- [docs/book/reference-diagnosis-spine.md](docs/book/reference-diagnosis-spine.md)
-- [docs/export-format.md](docs/export-format.md)
-- [docs/book/tutorial-first-run.md](docs/book/tutorial-first-run.md)
+- [docs/book/reference-diagnosis-spine.md](book/reference-diagnosis-spine.md)
+- [docs/export-format.md](export-format.md)
+- [docs/book/tutorial-first-run.md](book/tutorial-first-run.md)
 
 ## Primary CLI Contract
 

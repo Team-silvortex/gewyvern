@@ -14,10 +14,10 @@ paths.
 
 For the broader project map, start with:
 
-- [README.md](README.md)
-- [docs/index.md](docs/index.md)
-- [docs/script-entrypoints.md](docs/script-entrypoints.md)
-- [docs/monorepo-stack.md](docs/monorepo-stack.md)
+- [README.md](../README.md)
+- [docs/index.md](index.md)
+- [docs/script-entrypoints.md](script-entrypoints.md)
+- [docs/monorepo-stack.md](monorepo-stack.md)
 
 For actual Linux packet collection, use [live UDP capture](live-udp-capture.md).
 `--capture-cgroup` and `--capture-udp-port` explicitly start the product eBPF
@@ -122,6 +122,7 @@ Use these when you want the shortest runtime proof that:
 From the repository root, try the synthetic examples without live capture:
 
 ```sh
+gewyvern evidence --help
 gewyvern evidence dns --tcp docs/fixtures/dns-evidence-tcp-synthetic.json --json
 gewyvern evidence http --report docs/fixtures/http-evidence-timing-synthetic.json --json
 gewyvern evidence redis --report docs/fixtures/redis-evidence-timing-synthetic.json --json
@@ -129,12 +130,19 @@ gewyvern evidence postgres --report docs/fixtures/postgres-evidence-backend-synt
 gewyvern evidence postgres --report docs/fixtures/postgres-evidence-recovery-synthetic.json --json
 gewyvern evidence mysql --report docs/fixtures/mysql-evidence-backend-synthetic.json
 gewyvern evidence mysql --report docs/fixtures/mysql-evidence-recovery-synthetic.json --json
+gewyvern evidence memcached --report docs/fixtures/memcached-evidence-backend-synthetic.json
+gewyvern evidence memcached --report docs/fixtures/memcached-evidence-pipeline-synthetic.json --json
+gewyvern evidence mqtt --report docs/fixtures/mqtt-evidence-backend-synthetic.json
+gewyvern evidence mqtt --report docs/fixtures/mqtt-evidence-resume-synthetic.json --json
 ```
 
 See [DNS](dns-evidence.md), [HTTP/1.1](http-evidence.md),
-[Redis RESP2](redis-evidence.md), [PostgreSQL](postgres-evidence.md) and
-[MySQL Classic](mysql-evidence.md) for report formats. Both database
-recovery examples use separate ordered traces, not backend captures.
+[Redis RESP2](redis-evidence.md), [PostgreSQL](postgres-evidence.md),
+[MySQL Classic](mysql-evidence.md), [Memcached binary](memcached-evidence.md)
+and [MQTT 3.1.1](mqtt-evidence.md) for report formats. Both database recovery
+examples, the Memcached pipeline and the MQTT resumption use separate
+ordered traces, not backend captures.
+Exit 0 means the evidence was observed, not that each request succeeded.
 Exit 3 still has a usable report on stdout. Exit 2 with `--json`
 has a machine-readable input error on stderr instead.
 
@@ -344,9 +352,9 @@ session.
 
 Related references:
 
-- [docs/gewyc-json.md](docs/gewyc-json.md)
-- [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
-- [docs/dsl.md](docs/dsl.md)
+- [docs/gewyc-json.md](gewyc-json.md)
+- [docs/book/reference-ir-lowering.md](book/reference-ir-lowering.md)
+- [docs/dsl.md](dsl.md)
 
 ## Socket Ingest Recipes
 
@@ -426,9 +434,9 @@ cargo run -- --protocol mysql --entry session --tcp-socket 0.0.0.0:9000 --ingest
 
 For the behavioral contract behind these commands, see:
 
-- [docs/service-behavior.md](docs/service-behavior.md)
-- [docs/book/how-to-security-checklist.md](docs/book/how-to-security-checklist.md)
-- [docs/book/how-to-validate-runtime-surface.md](docs/book/how-to-validate-runtime-surface.md)
+- [docs/service-behavior.md](service-behavior.md)
+- [docs/book/how-to-security-checklist.md](book/how-to-security-checklist.md)
+- [docs/book/how-to-validate-runtime-surface.md](book/how-to-validate-runtime-surface.md)
 
 ## Read-Only API Endpoints
 
@@ -514,14 +522,14 @@ bash scripts/perf/benchmark_summary.sh
 
 For contributor workflow and layout guidance, use:
 
-- [docs/development.md](docs/development.md)
-- [docs/performance-baselines.md](docs/performance-baselines.md)
+- [docs/development.md](development.md)
+- [docs/performance-baselines.md](performance-baselines.md)
 
 ## Linux Probe Work
 
 If the change touches real eBPF attach/runtime behavior, use:
 
-- [docs/headless-linux.md](docs/headless-linux.md)
+- [docs/headless-linux.md](headless-linux.md)
 - `cargo run --quiet --bin gewyvern_validate -- linux-attach-smoke`
 - `cargo run --quiet --bin gewyvern_validate -- linux-kprobe-smoke`
 - `cargo run --quiet --bin gewyvern_validate -- linux-tc-smoke --dev <default-route-device>`

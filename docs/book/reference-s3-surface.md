@@ -8,15 +8,15 @@ Default entry: `get-object`
 
 Protocol aliases: `aws-s3`, `minio`, `object-storage`, `s3-get`, `s3_get`, `s3-list`, `s3_list`, `s3-head`, `s3_head`, `s3-put`, `s3_put`, `s3-delete`, `s3_delete`
 
-Navigation: [protocol surface](docs/book/reference-protocol-surface.md), [IR lowering](docs/book/reference-ir-lowering.md)
+Navigation: [protocol surface](reference-protocol-surface.md), [IR lowering](reference-ir-lowering.md)
 
 ## Entries
 
-- [`list-buckets`](docs/book/reference-s3-object-read-surface.md) tracks service-level bucket listing.
-- [`head-object`](docs/book/reference-s3-object-read-surface.md) tracks metadata probes.
-- [`get-object`](docs/book/reference-s3-object-read-surface.md) tracks object download requests.
-- [`put-object`](docs/book/reference-s3-object-write-surface.md) tracks object upload or replacement requests.
-- [`delete-object`](docs/book/reference-s3-object-write-surface.md) tracks object delete requests.
+- [`list-buckets`](reference-s3-object-read-surface.md) tracks service-level bucket listing.
+- [`head-object`](reference-s3-object-read-surface.md) tracks metadata probes.
+- [`get-object`](reference-s3-object-read-surface.md) tracks object download requests.
+- [`put-object`](reference-s3-object-write-surface.md) tracks object upload or replacement requests.
+- [`delete-object`](reference-s3-object-write-surface.md) tracks object delete requests.
 
 ## Operator Use
 

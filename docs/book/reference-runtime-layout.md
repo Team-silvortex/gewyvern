@@ -18,12 +18,12 @@ Do not use this page as:
 
 For those, use:
 
-- [docs/packaging.md](docs/packaging.md)
-- [docs/release-checklist.md](docs/release-checklist.md)
-- [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-- [docs/book/reference-runtime-config.md](docs/book/reference-runtime-config.md)
-- [docs/book/reference-runtime-certificate-policy.md](docs/book/reference-runtime-certificate-policy.md)
-- [docs/book/reference-runtime-certificate-state.md](docs/book/reference-runtime-certificate-state.md)
+- [docs/packaging.md](../packaging.md)
+- [docs/release-checklist.md](../release-checklist.md)
+- [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+- [docs/book/reference-runtime-config.md](reference-runtime-config.md)
+- [docs/book/reference-runtime-certificate-policy.md](reference-runtime-certificate-policy.md)
+- [docs/book/reference-runtime-certificate-state.md](reference-runtime-certificate-state.md)
 
 ## Layout Policy
 
@@ -88,7 +88,7 @@ The standard config file name for the active `2.9.x` line is:
 
 For the exact search order, fallback names, and supported sections, use:
 
-- [docs/book/reference-runtime-config.md](docs/book/reference-runtime-config.md)
+- [docs/book/reference-runtime-config.md](reference-runtime-config.md)
 
 ## Current Asset Expectations
 
@@ -107,7 +107,7 @@ The current `2.9.x` expectation is:
 
 For the operator-facing interpretation of these shelves, use:
 
-- [docs/book/reference-runtime-certificate-policy.md](docs/book/reference-runtime-certificate-policy.md)
+- [docs/book/reference-runtime-certificate-policy.md](reference-runtime-certificate-policy.md)
 
 Startup creates the configured certificate directories, not their contents.
 Removing a trust anchor from the selected shelf is not undone on restart.

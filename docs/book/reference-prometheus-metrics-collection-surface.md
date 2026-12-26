@@ -4,7 +4,7 @@ The Prometheus metrics-collection surface tracks scrape requests and
 remote-write batches across exporters, Prometheus servers, and compatible
 receivers.
 
-Family hub: [Prometheus surface](docs/book/reference-prometheus-surface.md)
+Family hub: [Prometheus surface](reference-prometheus-surface.md)
 
 Canonical entries: `scrape`, `remote-write`
 

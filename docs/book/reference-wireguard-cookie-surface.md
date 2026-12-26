@@ -40,7 +40,7 @@ publishes:
   `Cookie Reply`
 
 For the broader family map, see
-[docs/book/reference-wireguard-surface.md](docs/book/reference-wireguard-surface.md).
+[docs/book/reference-wireguard-surface.md](reference-wireguard-surface.md).
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

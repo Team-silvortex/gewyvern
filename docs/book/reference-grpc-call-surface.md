@@ -28,9 +28,9 @@ assuming the service succeeded.
 
 ## Reading Order
 
-1. [docs/book/reference-grpc-surface.md](docs/book/reference-grpc-surface.md)
-2. [docs/book/reference-grpc-status-surface.md](docs/book/reference-grpc-status-surface.md)
-3. [docs/book/reference-protocol-command-paths.md](docs/book/reference-protocol-command-paths.md)
+1. [docs/book/reference-grpc-surface.md](reference-grpc-surface.md)
+2. [docs/book/reference-grpc-status-surface.md](reference-grpc-status-surface.md)
+3. [docs/book/reference-protocol-command-paths.md](reference-protocol-command-paths.md)
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

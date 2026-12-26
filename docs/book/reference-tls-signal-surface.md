@@ -27,10 +27,10 @@ Entry aliases:
 
 Read in this order:
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-2. [docs/book/reference-tls-surface.md](docs/book/reference-tls-surface.md)
+1. [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+2. [docs/book/reference-tls-surface.md](reference-tls-surface.md)
 3. this page
-4. [docs/book/reference-diagnosis-spine.md](docs/book/reference-diagnosis-spine.md)
+4. [docs/book/reference-diagnosis-spine.md](reference-diagnosis-spine.md)
 
 ## Alert
 

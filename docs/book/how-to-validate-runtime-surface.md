@@ -9,9 +9,9 @@ Use this guide when the question is:
 This page is task-first. It is not trying to explain every subsystem.
 
 For the broader validation philosophy, see
-[docs/field-validation.md](docs/field-validation.md).
+[docs/field-validation.md](../field-validation.md).
 For the current running record of what has already passed, see
-[docs/field-findings.md](docs/field-findings.md).
+[docs/field-findings.md](../field-findings.md).
 
 ## Book Path
 
@@ -26,9 +26,9 @@ to answering:
 
 Then continue with:
 
-- [docs/field-validation.md](docs/field-validation.md)
-- [docs/field-findings.md](docs/field-findings.md)
-- [docs/book/reference-diagnosis-spine.md](docs/book/reference-diagnosis-spine.md)
+- [docs/field-validation.md](../field-validation.md)
+- [docs/field-findings.md](../field-findings.md)
+- [docs/book/reference-diagnosis-spine.md](reference-diagnosis-spine.md)
 
 ## When To Use This Guide
 
@@ -455,5 +455,5 @@ That is enough to say:
 - but it is already usable on purpose
 
 For the release posture around that judgment, see
-[docs/history/v0.20.x.md](docs/history/v0.20.x.md) and
-[docs/release-checklist.md](docs/release-checklist.md).
+[docs/history/v0.20.x.md](../history/v0.20.x.md) and
+[docs/release-checklist.md](../release-checklist.md).

@@ -5,9 +5,9 @@ prepared IPv4 or IPv6 facts. IP protocol numbers alone are insufficient.
 
 Read this alongside:
 
-- [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-- [docs/book/reference-ipsec-security-surface.md](docs/book/reference-ipsec-security-surface.md)
-- [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+- [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+- [docs/book/reference-ipsec-security-surface.md](reference-ipsec-security-surface.md)
+- [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)
 
 ## Entries
 

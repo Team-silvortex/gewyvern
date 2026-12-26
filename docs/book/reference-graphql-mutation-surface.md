@@ -2,7 +2,7 @@
 
 The `graphql/mutation` entry tracks write-style GraphQL traffic over HTTP POST.
 
-Family hub: [GraphQL surface](docs/book/reference-graphql-surface.md)
+Family hub: [GraphQL surface](reference-graphql-surface.md)
 
 Canonical entry: `mutation`
 

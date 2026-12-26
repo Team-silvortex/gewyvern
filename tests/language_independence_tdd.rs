@@ -5,8 +5,7 @@ pub mod upstream;
 
 use upstream::{
     assert_consumer_file as assert_upstream_acceptance,
-    assert_consumer_test as assert_upstream_hir_test, checkout as upstream_checkout,
-    product_metadata as workspace_metadata,
+    assert_consumer_test as assert_upstream_hir_test, product_metadata as workspace_metadata,
 };
 
 const NATIVE_HIR_CI_COMMAND: &str =
@@ -146,16 +145,38 @@ fn queued_native_example_uses_separate_owners_and_original_reply_boundaries() {
     for forbidden in ["tokio", "async fn", "std::thread", "Mutex", "Arc<"] {
         assert!(!text.contains(forbidden), "{forbidden}");
     }
-    let ci = std::fs::read_to_string(upstream_checkout().join(".github/workflows/ci.yml")).unwrap();
+    let ci = upstream::read(".github/workflows/ci.yml");
+    assert!(ci.contains("run: sh scripts/check.sh smoke"));
+    let script = upstream::read("scripts/check.sh");
+    let smoke = script
+        .split_once("smoke)")
+        .unwrap()
+        .1
+        .split_once(";;")
+        .unwrap()
+        .0;
+    let modes = smoke.split_once("for mode in ").unwrap().1;
+    let (options, body) = modes.split_once("; do").unwrap();
+    let body = body.split_once("done").unwrap().0;
     for mode in [
         "--queued",
         "--queued-cancel-pending",
         "--queued-cancel-reply",
     ] {
-        assert_eq!(
-            ci.matches(&format!("lean -- {mode}\n")).count(),
-            2,
+        assert!(
+            options.split_whitespace().any(|option| option == mode),
             "{mode}"
+        );
+    }
+    for invocation in [
+        r#"cargo_checked run --example native_counter -- "$mode""#,
+        r#"cargo_checked run --manifest-path consumer/Cargo.toml --example native_counter -- "$mode""#,
+    ] {
+        assert_eq!(
+            body.lines()
+                .filter(|line| line.trim() == invocation)
+                .count(),
+            1
         );
     }
 }
@@ -190,7 +211,7 @@ fn runnable_native_example_uses_public_facade_without_including_test_adapters() 
     for forbidden in [".unwrap()", ".expect(", "panic!", "unsafe {"] {
         assert!(!adapter.contains(forbidden), "{forbidden}");
     }
-    assert_upstream_acceptance("examples/native_counter.rs", Some("example"));
+    upstream::assert_consumer_example("native_counter");
 }
 
 #[test]
@@ -408,7 +429,7 @@ fn native_group_disk_reopen_restores_parent_and_collector_under_one_owner() {
     for forbidden in ["leserpent", "rusqlite", "unsafe {", "#[cfg("] {
         assert!(!portable.contains(forbidden), "{forbidden}");
     }
-    assert_upstream_acceptance("tests/support/native_group_checkpoint.rs", None);
+    assert_upstream_acceptance("consumer/tests/support/native_group_checkpoint.rs");
 }
 
 #[test]
@@ -436,7 +457,7 @@ fn native_disk_reopen_reuses_original_frames_and_host_owned_receipts() {
     for forbidden in ["leserpent", "rusqlite", "unsafe {", "#[cfg("] {
         assert!(!fixture.contains(forbidden), "{forbidden}");
     }
-    assert_upstream_acceptance("tests/support/native_checkpoint.rs", None);
+    assert_upstream_acceptance("consumer/tests/support/native_checkpoint.rs");
 }
 
 #[test]
@@ -1975,11 +1996,18 @@ fn real_shared_control_entries_retain_owned_outputs_through_prefix_and_native_ow
         upstream::read_source(root.join("crates/leselang-hir-core/src/effect_stack.rs")).unwrap();
     let session =
         upstream::read_source(root.join("crates/leselang-hir-core/src/effect_session.rs")).unwrap();
-    for source in [&single, &stacked, &session] {
-        assert!(source.contains("with_owned_scope_state("));
+    assert!(single.contains("with_owned_scope_state("));
+    let fence = upstream::read("crates/leselang-hir-core/src/local_scope.rs");
+    let bindings = fence.split_once("fn with_bindings<").unwrap().1;
+    assert!(bindings.contains("with_owned_scope_state(bindings, fuel,"));
+    for source in [&stacked, &session] {
+        assert!(source.contains("CallFence::with_bindings("));
     }
     assert!(single.contains("drop((capture, reply, identity))"));
-    assert!(stacked.contains("drop((current, frames, reply, returned, identity))"));
+    assert!(
+        stacked
+            .contains("fence.finish_after(output, (current, frames, reply, returned, identity))")
+    );
     assert!(stacked.contains("frames.by_ref()"));
     assert!(session.contains("drop(continuation)"));
     let tests =
@@ -2167,7 +2195,14 @@ fn shared_argument_typing_uses_native_domains_and_the_reference_ir_bridge() {
     assert!(lower.contains("Type::Scalar(ty) => Some(ty)"));
     let source =
         upstream::read_source(root.join("crates/leselang-hir-core/src/source_call.rs")).unwrap();
-    assert!(source.contains("check_argument_type(&parameter.domain, facts)"));
+    let lower = source.split_once("self.lower_with(lower,").unwrap().1;
+    let check = lower.split_once("check_argument_type(").unwrap().1;
+    assert!(
+        check
+            .trim_start()
+            .starts_with("&schema.parameters[parameter_index].domain,")
+    );
+    assert!(check.contains("scalar_type: *scalar_type"));
     assert!(source.contains("is_pure: true"));
     let domains =
         std::fs::read_to_string(root.join("crates/leserpent-hir/src/host_call.rs")).unwrap();
@@ -3075,7 +3110,7 @@ fn shared_call_preparation_connects_native_catalogs_and_values_to_the_reference_
     }
     assert!(
         source
-            .find("let names = preflight(arguments, scope, limits)?;")
+            .find("let names = preflight(arguments, scope, limits, &mut single_name)?;")
             .unwrap()
             < source.find("evaluate_arguments(arguments, &names").unwrap()
     );
@@ -4492,16 +4527,20 @@ fn borrowed_control_session_keeps_reply_ready_and_owned_fuel_without_product_sta
     let poll = source.split_once("pub(crate) fn poll_with<").unwrap().1;
     let close = poll.find("std::mem::replace").unwrap();
     assert!(poll.find("EffectSessionPoll::Awaiting").unwrap() < close);
-    assert!(close < poll.find("with_owned_scope_state(").unwrap());
+    assert!(close < poll.find("CallFence::with_bindings(").unwrap());
     assert!(close < poll.find("resume(accepted,").unwrap());
     let legacy = source.split_once("pub fn poll<Environment>").unwrap().1;
     assert!(legacy.contains("self.core.poll_with("));
     assert!(legacy.contains("evaluate_resumable_effects_in_scope("));
     assert!(legacy.contains("resume_accepted_effects("));
-    assert!(
-        poll.find("with_owned_scope_state(").unwrap()
-            < poll.find("self.state = State::AwaitingFinal").unwrap()
-    );
+    let correlate = poll.find("environment.correlate_request(").unwrap();
+    let recheck = poll[correlate..]
+        .find("if closed(execution_scope)")
+        .unwrap()
+        + correlate;
+    assert!(poll.find("CallFence::with_bindings(").unwrap() < correlate);
+    assert!(recheck < poll.find("None => State::AwaitingFinal(").unwrap());
+    assert!(recheck < poll.find("Some(frame) => State::AwaitingBinding(").unwrap());
     assert!(
         poll.find("drop(identity)").unwrap() < poll.find("EffectSessionEnd::Completed").unwrap()
     );
@@ -8917,7 +8956,10 @@ fn catalog_expression_pipeline_owns_source_orchestration_before_native_metadata_
         ".bind_arguments(&names)",
         "lower_scalar_source_with_scope(",
         "lower_catalog_projection_source(",
-        "lower_source_call(",
+        "bind_source_arguments(arguments, schema, self.limits.control.source)",
+        ".lower_with(",
+        "self.pure_argument(&arg.value, scope.bindings())",
+        "check_argument_type(",
         "operation != schema.key",
         "operation.borrow() != schema.key.borrow()",
         "infer_call_flow_type(",
@@ -9003,17 +9045,18 @@ fn catalog_multifunction_entry_owns_helper_recursion_hygiene_and_nonrefunding_wo
         .unwrap()
         .1;
     for preflight in [
-        "accept_helper_declarations(",
+        "accept_helper_declarations_profile(",
         "helper_dependency_order(",
         "preflight_control_source(",
         "cold_catalog(",
         "bind_named_arguments(",
     ] {
+        assert!(entry.find(preflight).unwrap() < entry.find("program.body_with(").unwrap());
         assert!(entry.find(preflight).unwrap() < entry.find("program.body(").unwrap());
     }
     for shared in [
         "lower_catalog_expression(",
-        "lower_helper_arguments(",
+        "lower_typed_helper_arguments(",
         "hygienic_helper_body(",
         "bind_helper_arguments(",
         "prepared.nodes",
@@ -9033,15 +9076,41 @@ fn catalog_multifunction_entry_owns_helper_recursion_hygiene_and_nonrefunding_wo
             "missing shared helper boundary {shared}"
         );
     }
+    // Only the opt-in typed entry projects an already admitted signature. The
+    // original compiler and the common preflight must remain fallible.
+    let (original, typed) = program
+        .split_once("pub fn compile_catalog_typed_program")
+        .unwrap();
+    let (typed, common) = typed
+        .split_once("pub(crate) fn compile_catalog_program_with_entry")
+        .unwrap();
+    assert!(!original.contains(".expect(") && !common.contains(".expect("));
+    let (admission, projected) = typed.split_once(")?;").unwrap();
+    assert!(admission.contains("compile_catalog_program_with_entry("));
+    assert!(!admission.contains(".expect("));
+    for check in projected.lines().filter(|line| line.contains(".expect(")) {
+        assert!(
+            matches!(
+                check.trim(),
+                ".expect(\"admitted typed program retains its entry\");"
+                    | ".expect(\"admitted typed entry has a scalar signature\")"
+            ),
+            "unexpected typed projection: {check}"
+        );
+    }
+    assert!(
+        program
+            .lines()
+            .filter(|line| line.contains("Clone +"))
+            .all(|line| line.contains("ResultType: Clone + PartialEq"))
+    );
     for forbidden in [
         "leserpent_domain",
         "leselang_vm",
         "rusqlite",
         "unsafe",
         ".unwrap(",
-        ".expect(",
         "panic!",
-        "Clone +",
         "Send +",
         "Serialize +",
     ] {
@@ -9122,13 +9191,14 @@ fn group_entry_program_reuses_helper_preflight_hygiene_work_and_final_flow_witho
         .unwrap()
         .1;
     for preflight in [
-        "accept_helper_declarations(",
+        "accept_helper_declarations_profile(",
         "helper_dependency_order(",
         "preflight_closed_control_source(",
         "cold_groups_with(",
         "bind_named_arguments(",
         "cold_catalog_profile(",
     ] {
+        assert!(shared.find(preflight).unwrap() < shared.find("program.body_with(").unwrap());
         assert!(shared.find(preflight).unwrap() < shared.find("program.body(").unwrap());
     }
     let entry_tail = shared.split_once("program.charge(entry_nodes)?").unwrap().1;
@@ -9140,10 +9210,10 @@ fn group_entry_program_reuses_helper_preflight_hygiene_work_and_final_flow_witho
         .split_once("pub fn compile_catalog_program")
         .unwrap()
         .1
-        .split_once("pub(crate) fn compile_catalog_program_with_entry")
+        .split_once("pub fn compile_catalog_typed_program")
         .unwrap()
         .0;
-    assert!(original.contains("None,"));
+    assert!(original.contains("CatalogProgramProfile::default(),"));
     assert!(original.contains("program.compile(source, prefix, host, environment)"));
     for forbidden in [
         "hygienic_helper_body(",
@@ -9436,7 +9506,9 @@ fn nested_return_frames_reuse_one_walker_and_original_reply_protocol_without_a_s
     assert!(walker.contains("pub(crate) trait SuspensionProfile"));
     assert!(walker.contains("evaluate_with_profile::<_, _, _, _, _, SingleFrame>"));
     assert!(
-        walker.find("Profile::admits(Some(&continuation)").unwrap()
+        walker
+            .find("Profile::admits(continuation.as_ref(), max_frames)")
+            .unwrap()
             < walker.rfind(".capture(name, body, scope, fuel)").unwrap()
     );
     let tests =
@@ -9641,7 +9713,7 @@ fn stacked_control_sessions_delegate_owned_fuel_and_all_lifecycle_transitions_to
         "self.core.cancel()",
         "self.core.try_accept(identity, reply, authority)",
         "self.core.poll_with(",
-        "evaluate_stacked_effects_in_scope(",
+        "evaluate_stacked_with_scope(",
         "resume_accepted_stacked_effects_with_scope(",
         "stack_failure",
     ] {
@@ -10268,7 +10340,8 @@ fn local_poll_fences_retained_owners_through_shared_execution_without_catching_l
     for forbidden in [
         "catch_unwind",
         "enum State",
-        "Fuel",
+        "Fuel::",
+        "fuel.charge(",
         "unsafe ",
         "pub fn",
         "serde",
@@ -10288,13 +10361,22 @@ fn local_poll_fences_retained_owners_through_shared_execution_without_catching_l
         .unwrap()
         .1;
     let output = body.find("let output =").unwrap();
-    let cleanup = body.find("let cleanup_fence = fence;").unwrap();
-    let revoke = body.find("cleanup_fence.close()").unwrap();
-    let dispose = body
-        .find("drop((current, frames, reply, returned, identity))")
+    let cleanup = body
+        .find("fence.finish_after(output, (current, frames, reply, returned, identity))")
         .unwrap();
-    assert!(output < cleanup && cleanup < revoke && revoke < dispose);
-    assert!(body.contains("CallFence::run(execution_scope"));
+    assert!(output < cleanup);
+    let finish = fence
+        .split_once("fn finish_after<")
+        .unwrap()
+        .1
+        .split_once("fn with_bindings<")
+        .unwrap()
+        .0;
+    let dispose = finish.find("drop(owners)").unwrap();
+    assert!(finish.find("fence.close()").unwrap() < dispose);
+    assert!(dispose < finish.find("fence.finish()").unwrap());
+    assert!(body.contains("CallFence::with_bindings(execution_scope, bindings, fuel,"));
+    assert!(fence.contains("fuel: &mut Fuel"));
     let tests =
         std::fs::read_to_string(root.join("crates/leselang-hir/tests/effect_session.rs")).unwrap();
     for proof in [
@@ -10472,7 +10554,17 @@ fn scoped_group_entries_reuse_original_reply_cores_without_storing_scope_or_refi
             assert!(
                 publish.find("self.cancel()").unwrap() < publish.find("HostUncertain").unwrap()
             );
-            assert!(publish.contains("scope.is_some_and(|scope| !scope.is_open())"));
+            if file == "sequence_evaluation" {
+                let fence = upstream::read("crates/leselang-hir-core/src/local_scope.rs");
+                assert!(fence.contains("scope.is_some_and(|scope| !scope.is_open())"));
+                let (before, after) = publish.split_once("let outcome = prepare(").unwrap();
+                assert!(before.contains("if closed(scope)"));
+                assert!(
+                    after.find("if closed(scope)").unwrap() < after.find("drop(outcome)").unwrap()
+                );
+            } else {
+                assert!(publish.contains("scope.is_some_and(|scope| !scope.is_open())"));
+            }
         }
     }
     let tests =

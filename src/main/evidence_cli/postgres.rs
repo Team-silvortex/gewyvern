@@ -1,5 +1,5 @@
-use super::{Assessment, MachineError, emit, input, read_file, report_args};
-use gewyvern::evidence::postgres::{Cycle, InputError, MAX_REPORT_BYTES, Ready, Report, diagnose};
+use gewyvern::evidence::Assessment;
+use gewyvern::evidence::postgres::{Cycle, InputError, MAX_REPORT_BYTES, Ready, Report};
 
 pub(super) const HELP: &str = "gewyvern evidence postgres --report REPORT.json [--json]
   Read one capture-postgres v1 backend report or a separate, ordered
@@ -9,33 +9,24 @@ pub(super) const HELP: &str = "gewyvern evidence postgres --report REPORT.json [
   No capture, database connection, runtime configuration or state writes.
   Exit 0: observed, including errors; 3: gaps or no observations; 2: input error.";
 
-pub(super) fn run(args: &[String]) -> Result<i32, MachineError> {
-    let Some((path, json)) = report_args(args, "evidence_postgres_options_invalid", HELP)? else {
-        return Ok(0);
-    };
-    let raw = read_file(
-        path,
-        MAX_REPORT_BYTES,
-        "PostgreSQL report",
-        "evidence_postgres_read_failed",
-    )?;
-    let report = diagnose(&raw).map_err(|err| {
-        let message = match err {
-            InputError::TooLarge => format!("PostgreSQL report exceeds {MAX_REPORT_BYTES} bytes"),
-            InputError::InvalidReport => "expected a capture-postgres v1 report or a postgres_v3_exchange_trace v1 tag sequence".into(),
-            InputError::InvalidConnection(i) => format!("inconsistent PostgreSQL observations at connections[{i}]"),
-            InputError::InvalidEvent(i, j) => format!("inconsistent PostgreSQL message or response order at connections[{i}].events[{j}]"),
-            InputError::InconsistentCoverage => "inconsistent PostgreSQL coverage: check incomplete, counters and connection outcomes".into(),
-        };
-        input("evidence_postgres_report_invalid", message)
-    })?;
-    emit(
-        &report,
-        &report.assessment,
-        json,
-        "evidence_postgres_encode_failed",
-        render,
-    )
+pub(super) fn explain(err: InputError) -> String {
+    match err {
+        InputError::TooLarge => format!("PostgreSQL report exceeds {MAX_REPORT_BYTES} bytes"),
+        InputError::InvalidReport => {
+            "expected a capture-postgres v1 report or a postgres_v3_exchange_trace v1 tag sequence"
+                .into()
+        }
+        InputError::InvalidConnection(i) => {
+            format!("inconsistent PostgreSQL observations at connections[{i}]")
+        }
+        InputError::InvalidEvent(i, j) => format!(
+            "inconsistent PostgreSQL message or response order at connections[{i}].events[{j}]"
+        ),
+        InputError::InconsistentCoverage => {
+            "inconsistent PostgreSQL coverage: check incomplete, counters and connection outcomes"
+                .into()
+        }
+    }
 }
 
 fn ready(value: Option<Ready>) -> String {
@@ -117,7 +108,7 @@ fn examples(report: &Report) {
     }
 }
 
-fn render(report: &Report) {
+pub(super) fn render(report: &Report) {
     let label = match report.assessment {
         Assessment::Observed => "observed",
         Assessment::Gaps => "gaps; check incomplete captures and open response boundaries",

@@ -8,13 +8,13 @@ line.
 
 Read this alongside:
 
-- [docs/book/reference-protocol-operator-playbook.md](docs/book/reference-protocol-operator-playbook.md)
-- [docs/book/reference-protocol-command-paths.md](docs/book/reference-protocol-command-paths.md)
-- [docs/release-checklist.md](docs/release-checklist.md)
-- [docs/history/v0.20.x.md](docs/history/v0.20.x.md)
-- [docs/history/v0.19.x.md](docs/history/v0.19.x.md)
-- [docs/history/v0.18.x.md](docs/history/v0.18.x.md)
-- [docs/field-validation.md](docs/field-validation.md)
+- [docs/book/reference-protocol-operator-playbook.md](reference-protocol-operator-playbook.md)
+- [docs/book/reference-protocol-command-paths.md](reference-protocol-command-paths.md)
+- [docs/release-checklist.md](../release-checklist.md)
+- [docs/history/v0.20.x.md](../history/v0.20.x.md)
+- [docs/history/v0.19.x.md](../history/v0.19.x.md)
+- [docs/history/v0.18.x.md](../history/v0.18.x.md)
+- [docs/field-validation.md](../field-validation.md)
 
 ## What This Page Is For
 
@@ -68,8 +68,8 @@ bash scripts/validation/high_frequency_validation.sh
 
 Key grouped routes:
 
-- [scripts/validation/registry_validation.sh](scripts/validation/registry_validation.sh)
-- [scripts/validation/high_frequency_validation.sh](scripts/validation/high_frequency_validation.sh)
+- [scripts/validation/registry_validation.sh](../../scripts/validation/registry_validation.sh)
+- [scripts/validation/high_frequency_validation.sh](../../scripts/validation/high_frequency_validation.sh)
 
 Use these to answer:
 
@@ -106,9 +106,9 @@ cargo run --quiet --bin gewyvern_validate -- pathological-container-validation
 
 Key release routes:
 
-- [docs/script-entrypoints.md](docs/script-entrypoints.md)
-- [docs/release-checklist.md](docs/release-checklist.md)
-- [scripts/packaging/release_container_check.sh](scripts/packaging/release_container_check.sh)
+- [docs/script-entrypoints.md](../script-entrypoints.md)
+- [docs/release-checklist.md](../release-checklist.md)
+- [scripts/packaging/release_container_check.sh](../../scripts/packaging/release_container_check.sh)
 
 Use this layer when the real question is:
 

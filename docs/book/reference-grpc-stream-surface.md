@@ -28,9 +28,9 @@ message continuity matters more than the first request.
 
 ## Reading Order
 
-1. [docs/book/reference-grpc-surface.md](docs/book/reference-grpc-surface.md)
-2. [docs/book/reference-grpc-status-surface.md](docs/book/reference-grpc-status-surface.md)
-3. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+1. [docs/book/reference-grpc-surface.md](reference-grpc-surface.md)
+2. [docs/book/reference-grpc-status-surface.md](reference-grpc-status-surface.md)
+3. [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

@@ -1,6 +1,6 @@
 # Reference: etcd Health Surface
 
-Navigation: [etcd surface](docs/book/reference-etcd-surface.md), [protocol surface](docs/book/reference-protocol-surface.md)
+Navigation: [etcd surface](reference-etcd-surface.md), [protocol surface](reference-protocol-surface.md)
 
 This shelf covers the `health` entry for etcd.
 

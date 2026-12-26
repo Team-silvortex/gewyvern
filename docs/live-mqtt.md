@@ -1,5 +1,9 @@
 # Observe MQTT 3.1.1 Broker Frames
 
+Already have a JSON report? [Inspect MQTT evidence offline](mqtt-evidence.md)
+with `gewyvern evidence mqtt --report REPORT.json`. Only an independent
+bidirectional trace can link a QoS handshake across connections.
+
 On Linux, start the observer **before** the client connects. Select the
 client's canonical, non-root cgroup v2 directory and the broker's TCP port:
 
@@ -24,8 +28,9 @@ PUBREC, PUBREL, PUBCOMP and UNSUBACK carry their packet identifiers.
 PINGRESP has no body. Topics, client IDs, credentials and message contents
 are not exported.
 
-For example, on a reconnect, `session_present: true` followed by a QoS 2
-PUBLISH with `dup: true` is evidence of a broker retransmission. Packet IDs
+For example, `session_present: true` followed by a QoS 2 PUBLISH with
+`dup: true` reports stored session state and a possible retransmission.
+Neither flag proves that the earlier PUBLISH was observed. Packet IDs
 are scoped to the exchange, not global message identities. The CLI neither
 reads client acknowledgements nor correlates separate connections; it cannot
 certify application delivery, persistence across broker restarts or protocol

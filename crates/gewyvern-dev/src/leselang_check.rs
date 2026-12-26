@@ -22,6 +22,12 @@ const NATIVE: &[&str] = &[
 ];
 const CONSUMER: &str = "leselang-native-source-consumer";
 const FIXTURE: &str = "tests/fixtures/leselang-product-hir-boundary/Cargo.toml";
+const HUB: &str = "apps/leserpent-lese/Cargo.toml";
+const INTERFACES: &[(&str, &str)] = &[
+    ("leselang-interface", "packages/rust"),
+    ("leselang-interface-macros", "packages/rust/macros"),
+    ("leselang-interface-schema", "packages/rust/schema"),
+];
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Options {
@@ -151,6 +157,45 @@ fn pinned_root(
     checkout.ok_or_else(|| "no native package identities requested".into())
 }
 
+// Only the upstream test consumer uses the binding generator. Never accept
+// an interface dependency in the native runtime or a sibling checkout.
+fn consumer_dependency(owner: &str, dependency: &Value, checkout: &Path) -> Result<(), String> {
+    let name = text(dependency, "name")?;
+    let expected = if NATIVE.contains(&name) {
+        checkout.join("crates").join(name)
+    } else if let Some((_, dir)) = INTERFACES.iter().find(|(id, _)| *id == name) {
+        let allowed = match (owner, name) {
+            (CONSUMER, "leselang-interface") => dependency["kind"] == "dev",
+            ("leselang-interface", "leselang-interface-macros" | "leselang-interface-schema")
+            | ("leselang-interface-macros", "leselang-interface-schema") => {
+                dependency["kind"].is_null()
+            }
+            _ => false,
+        };
+        if !allowed {
+            return Err(format!(
+                "unreviewed interface dependency: {owner} -> {name}"
+            ));
+        }
+        checkout.join(dir)
+    } else {
+        let allowed = matches!(name, "serde" | "serde_json")
+            || (owner == "leselang-interface-macros"
+                && matches!(name, "proc-macro2" | "quote" | "syn"));
+        if allowed
+            && dependency["path"].is_null()
+            && text(dependency, "source")?.starts_with("registry+")
+        {
+            return Ok(());
+        }
+        return Err(format!("{owner} has an unreviewed dependency: {name}"));
+    };
+    if !dependency["source"].is_null() || absolute(dependency, "path")? != expected {
+        return Err(format!("{owner} has a foreign native dependency: {name}"));
+    }
+    Ok(())
+}
+
 fn validate_consumer(metadata: &Value, checkout: &Path, pin: &Pin) -> Result<(), String> {
     let consumer = unique(metadata, CONSUMER)?;
     if array(metadata, "workspace_members")? != [consumer["id"].clone()]
@@ -159,17 +204,21 @@ fn validate_consumer(metadata: &Value, checkout: &Path, pin: &Pin) -> Result<(),
         return Err("native consumer must own a separate upstream workspace".into());
     }
     let mut ids = BTreeSet::new();
-    for name in NATIVE.iter().copied().chain([CONSUMER]) {
+    let owners = NATIVE
+        .iter()
+        .map(|&name| (name, checkout.join("crates").join(name)))
+        .chain(
+            INTERFACES
+                .iter()
+                .map(|&(name, dir)| (name, checkout.join(dir))),
+        )
+        .chain([(CONSUMER, checkout.join("consumer"))]);
+    for (name, dir) in owners {
         let package = unique(metadata, name)?;
-        let expected = if name == CONSUMER {
-            checkout.join("consumer/Cargo.toml")
-        } else {
-            checkout.join("crates").join(name).join("Cargo.toml")
-        };
         if !package["source"].is_null()
             || text(package, "version")? != pin.version
             || text(package, "license")? != "MIT"
-            || absolute(package, "manifest_path")? != expected
+            || absolute(package, "manifest_path")? != dir.join("Cargo.toml")
         {
             return Err(format!("upstream consumer substituted {name}"));
         }
@@ -182,18 +231,7 @@ fn validate_consumer(metadata: &Value, checkout: &Path, pin: &Pin) -> Result<(),
             return Err(format!("{name} still exposes a product feature"));
         }
         for dependency in array(package, "dependencies")? {
-            let dependency_name = text(dependency, "name")?;
-            if NATIVE.contains(&dependency_name) {
-                if absolute(dependency, "path")? != checkout.join("crates").join(dependency_name) {
-                    return Err(format!("{name} has a foreign native dependency"));
-                }
-            } else if !["serde", "serde_json"].contains(&dependency_name)
-                || !dependency["path"].is_null()
-            {
-                return Err(format!(
-                    "{name} has an unreviewed dependency: {dependency_name}"
-                ));
-            }
+            consumer_dependency(name, dependency, checkout)?;
         }
     }
     for package in array(metadata, "packages")? {
@@ -357,10 +395,14 @@ pub(crate) fn check(root: &Path, options: &Options) -> Result<(), String> {
             .map_err(|error| format!("invalid Leselang handoff: {error}"))?,
     )?;
     let product = metadata(root, &root.join("Cargo.toml"))?;
-    let fixture = metadata(root, &root.join(FIXTURE))?;
     let checkout = pinned_root(&product, CORES, &pin, root)?;
-    if pinned_root(&fixture, NATIVE, &pin, root)? != checkout {
-        return Err("product and foreign consumer resolve different Leselang checkouts".into());
+    for manifest in [FIXTURE, HUB] {
+        let graph = metadata(root, &root.join(manifest))?;
+        if pinned_root(&graph, NATIVE, &pin, root)? != checkout {
+            return Err(format!(
+                "product and {manifest} resolve different Leselang checkouts"
+            ));
+        }
     }
     let canonical = checkout
         .canonicalize()
@@ -434,6 +476,10 @@ mod tests {
         value["workspace_members"] = json!([CONSUMER]);
         let packages = value["packages"].as_array_mut().unwrap();
         packages.push(json!({"name": CONSUMER, "id": CONSUMER, "version": "0.1.0", "manifest_path": checkout().join("consumer/Cargo.toml")}));
+        for &(name, dir) in INTERFACES {
+            packages.push(json!({"name": name, "id": name, "version": pin().version,
+                "manifest_path": checkout().join(dir).join("Cargo.toml")}));
+        }
         for package in packages {
             package["source"] = Value::Null;
             package["license"] = json!("MIT");
@@ -548,6 +594,28 @@ mod tests {
             changed["packages"][4]["dependencies"] = json!([dependency]);
             assert!(validate_consumer(&changed, &checkout(), &pin()).is_err());
         }
+    }
+
+    #[test]
+    fn interface_bindings_are_test_only_and_pinned_to_the_reviewed_source() {
+        let edge = json!({"name":"leselang-interface","path": checkout().join("packages/rust"),"kind":"dev"});
+        consumer_dependency(CONSUMER, &edge, &checkout()).unwrap();
+        assert!(consumer_dependency("leselang-vm", &edge, &checkout()).is_err());
+        for (key, other) in [
+            ("kind", Value::Null),
+            ("path", json!(product())),
+            ("source", json!("registry+test")),
+        ] {
+            let mut altered = edge.clone();
+            altered[key] = other;
+            assert!(consumer_dependency(CONSUMER, &altered, &checkout()).is_err());
+        }
+        let syn = json!({"name":"syn","source":"registry+test"});
+        consumer_dependency("leselang-interface-macros", &syn, &checkout()).unwrap();
+        assert!(consumer_dependency("leselang-hir", &syn, &checkout()).is_err());
+        let mut altered = consumer();
+        altered["packages"].as_array_mut().unwrap().pop();
+        assert!(validate_consumer(&altered, &checkout(), &pin()).is_err());
     }
 
     #[test]

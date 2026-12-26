@@ -8,15 +8,15 @@ Default entry: `service`
 
 Protocol aliases: `consul-agent`, `consul-health`, `consul_health`, `consul-catalog`, `consul_catalog`, `consul-service`, `consul_service`, `service-discovery`, `consul-kv`, `consul_kv`, `consul-session`, `consul_session`
 
-Navigation: [protocol surface](docs/book/reference-protocol-surface.md), [IR lowering](docs/book/reference-ir-lowering.md)
+Navigation: [protocol surface](reference-protocol-surface.md), [IR lowering](reference-ir-lowering.md)
 
 ## Entries
 
-- [`health`](docs/book/reference-consul-discovery-surface.md) matches `GET /v1/health/{checks,node,state}/{name}`.
-- [`catalog`](docs/book/reference-consul-discovery-surface.md) matches GET under `/v1/catalog/` for `nodes`, `services`, `datacenters`, `node/{name}` or `service/{name}`.
-- [`service`](docs/book/reference-consul-discovery-surface.md) matches GET on `/v1/health/service/{name}`, `/v1/agent/service/{id}` or `/v1/agent/services`.
-- [`kv`](docs/book/reference-consul-state-surface.md) matches GET or PUT on `/v1/kv/` with one or more key segments.
-- [`session`](docs/book/reference-consul-state-surface.md) matches PUT on `/v1/session/create`, `/v1/session/renew/{id}` or `/v1/session/destroy/{id}`.
+- [`health`](reference-consul-discovery-surface.md) matches `GET /v1/health/{checks,node,state}/{name}`.
+- [`catalog`](reference-consul-discovery-surface.md) matches GET under `/v1/catalog/` for `nodes`, `services`, `datacenters`, `node/{name}` or `service/{name}`.
+- [`service`](reference-consul-discovery-surface.md) matches GET on `/v1/health/service/{name}`, `/v1/agent/service/{id}` or `/v1/agent/services`.
+- [`kv`](reference-consul-state-surface.md) matches GET or PUT on `/v1/kv/` with one or more key segments.
+- [`session`](reference-consul-state-surface.md) matches PUT on `/v1/session/create`, `/v1/session/renew/{id}` or `/v1/session/destroy/{id}`.
 
 ## Operator Use
 

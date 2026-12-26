@@ -4,7 +4,7 @@ Use this page when you need the current exact lookup surface for Redis set
 membership traffic.
 
 For the broader family map, see
-[docs/book/reference-redis-surface.md](docs/book/reference-redis-surface.md).
+[docs/book/reference-redis-surface.md](reference-redis-surface.md).
 
 ## Covered Entries
 

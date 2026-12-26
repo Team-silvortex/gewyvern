@@ -17,8 +17,8 @@ development of an in-house model or training stack.
 
 For the collaboration boundary itself, see:
 
-- [docs/sidecar-collaboration.md](docs/sidecar-collaboration.md)
-- [docs/external-engine-contract.md](docs/external-engine-contract.md)
+- [docs/sidecar-collaboration.md](../sidecar-collaboration.md)
+- [docs/external-engine-contract.md](../external-engine-contract.md)
 
 ## Book Path
 
@@ -32,9 +32,9 @@ Read it when the task is no longer “what is a sidecar?” but:
 
 Then continue with:
 
-- [docs/sidecar-collaboration.md](docs/sidecar-collaboration.md)
-- [docs/book/explanation-stack-topology.md](docs/book/explanation-stack-topology.md)
-- [docs/book/how-to-validate-runtime-surface.md](docs/book/how-to-validate-runtime-surface.md)
+- [docs/sidecar-collaboration.md](../sidecar-collaboration.md)
+- [docs/book/explanation-stack-topology.md](explanation-stack-topology.md)
+- [docs/book/how-to-validate-runtime-surface.md](how-to-validate-runtime-surface.md)
 
 ## What “Nearby Sidecar” Means Here
 
@@ -348,8 +348,8 @@ Before calling the nearby sidecar path healthy, confirm:
 ## Where To Go Next
 
 - For the exact process-boundary and payload contract:
-  [docs/external-engine-contract.md](docs/external-engine-contract.md)
+  [docs/external-engine-contract.md](../external-engine-contract.md)
 - For the additive-only merge posture:
-  [docs/sidecar-collaboration.md](docs/sidecar-collaboration.md)
+  [docs/sidecar-collaboration.md](../sidecar-collaboration.md)
 - For the broader three-layer system view:
-  [docs/book/explanation-stack-topology.md](docs/book/explanation-stack-topology.md)
+  [docs/book/explanation-stack-topology.md](explanation-stack-topology.md)

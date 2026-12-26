@@ -16,9 +16,9 @@ This page is not the best first stop for:
 
 For those, use:
 
-- [docs/book/reference-diagnosis-spine.md](docs/book/reference-diagnosis-spine.md)
-- [docs/machine-contract.md](docs/machine-contract.md)
-- [docs/system.md](docs/system.md)
+- [docs/book/reference-diagnosis-spine.md](book/reference-diagnosis-spine.md)
+- [docs/machine-contract.md](machine-contract.md)
+- [docs/system.md](system.md)
 
 The export format is designed for deterministic replay, not for generic
 analytics ingestion.
@@ -655,12 +655,12 @@ For now, when the export format changes:
 
 ## Companion References
 
-- [docs/book/reference-diagnosis-spine.md](docs/book/reference-diagnosis-spine.md)
+- [docs/book/reference-diagnosis-spine.md](book/reference-diagnosis-spine.md)
   Exact meanings for the runtime diagnosis spine that sits above exported
   facts and flow state.
-- [docs/machine-contract.md](docs/machine-contract.md)
+- [docs/machine-contract.md](machine-contract.md)
   Machine-facing latest API and additive sidecar context contract candidate.
-- [docs/surface-stability.md](docs/surface-stability.md)
+- [docs/surface-stability.md](surface-stability.md)
   Stable versus intentionally evolving surfaces across CLI, API, and export.
-- [docs/system.md](docs/system.md)
+- [docs/system.md](system.md)
   Broader compiler/runtime/export layering.

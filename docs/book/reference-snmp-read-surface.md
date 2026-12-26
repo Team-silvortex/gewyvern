@@ -58,7 +58,7 @@ SET/notifications, general throughput, or production request correlation.
 
 Return to the family hub:
 
-- [docs/book/reference-snmp-surface.md](docs/book/reference-snmp-surface.md)
+- [docs/book/reference-snmp-surface.md](reference-snmp-surface.md)
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

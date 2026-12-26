@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "kind": "memcached_binary_exchange_trace",
+  "connections": [
+    {
+      "events": [
+        {"type":"request","operation":"getq","tag":20},
+        {"type":"request","operation":"getkq","tag":22},
+        {"type":"request","operation":"getq","tag":23},
+        {"type":"request","operation":"getk","tag":24},
+        {"type":"reply","operation":"getkq","tag":22,"status":0,"key_bytes":2,"value_bytes":0},
+        {"type":"reply","operation":"getk","tag":24,"status":1},
+        {"type":"request","operation":"getq","tag":20},
+        {"type":"request","operation":"get","tag":21},
+        {"type":"reply","operation":"getq","tag":20,"status":0,"value_bytes":4},
+        {"type":"reply","operation":"get","tag":21,"status":0,"value_bytes":1}
+      ]
+    }
+  ]
+}

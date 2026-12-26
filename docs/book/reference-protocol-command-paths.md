@@ -16,12 +16,12 @@ without rebuilding the route from memory every time.
 
 Read this alongside:
 
-- [docs/book/reference-protocol-reading-paths.md](docs/book/reference-protocol-reading-paths.md)
-- [docs/book/reference-protocol-validation-paths.md](docs/book/reference-protocol-validation-paths.md)
-- [docs/book/reference-protocol-example-paths.md](docs/book/reference-protocol-example-paths.md)
-- [docs/book/reference-protocol-operator-playbook.md](docs/book/reference-protocol-operator-playbook.md)
-- [docs/book/reference-protocol-release-handbook.md](docs/book/reference-protocol-release-handbook.md)
-- [docs/cli-recipes.md](docs/cli-recipes.md)
+- [docs/book/reference-protocol-reading-paths.md](reference-protocol-reading-paths.md)
+- [docs/book/reference-protocol-validation-paths.md](reference-protocol-validation-paths.md)
+- [docs/book/reference-protocol-example-paths.md](reference-protocol-example-paths.md)
+- [docs/book/reference-protocol-operator-playbook.md](reference-protocol-operator-playbook.md)
+- [docs/book/reference-protocol-release-handbook.md](reference-protocol-release-handbook.md)
+- [docs/cli-recipes.md](../cli-recipes.md)
 
 ## How To Use This Page
 
@@ -42,7 +42,7 @@ The normal route is:
 ### HTTP
 
 - Hub:
-  [docs/book/reference-http-surface.md](docs/book/reference-http-surface.md)
+  [docs/book/reference-http-surface.md](reference-http-surface.md)
 - First command:
 
 ```bash
@@ -52,7 +52,7 @@ cargo run -- --protocol http --entry request --json --summary-only
 ### HTTPS
 
 - Hub:
-  [docs/book/reference-https-surface.md](docs/book/reference-https-surface.md)
+  [docs/book/reference-https-surface.md](reference-https-surface.md)
 - First command:
 
 ```bash
@@ -62,7 +62,7 @@ cargo run -- --protocol https --entry connect --json --summary-only
 ### TLS
 
 - Hub:
-  [docs/book/reference-tls-surface.md](docs/book/reference-tls-surface.md)
+  [docs/book/reference-tls-surface.md](reference-tls-surface.md)
 - First command:
 
 ```bash
@@ -72,7 +72,7 @@ cargo run -- --protocol tls --entry client --json --summary-only
 ### DNS
 
 - Hub:
-  [docs/book/reference-dns-surface.md](docs/book/reference-dns-surface.md)
+  [docs/book/reference-dns-surface.md](reference-dns-surface.md)
 - First command:
 
 ```bash
@@ -82,7 +82,7 @@ cargo run -- --protocol dns --entry udp --json --summary-only
 ### SSH
 
 - Hub:
-  [docs/book/reference-ssh-surface.md](docs/book/reference-ssh-surface.md)
+  [docs/book/reference-ssh-surface.md](reference-ssh-surface.md)
 - First command:
 
 ```bash
@@ -92,7 +92,7 @@ cargo run -- --protocol ssh --entry session --json --summary-only
 ### SOCKS5
 
 - Hub:
-  [docs/book/reference-socks5-surface.md](docs/book/reference-socks5-surface.md)
+  [docs/book/reference-socks5-surface.md](reference-socks5-surface.md)
 - First command:
 
 ```bash
@@ -102,7 +102,7 @@ cargo run -- --protocol socks5 --entry session --json --summary-only
 ### PostgreSQL
 
 - Hub:
-  [docs/book/reference-postgres-surface.md](docs/book/reference-postgres-surface.md)
+  [docs/book/reference-postgres-surface.md](reference-postgres-surface.md)
 - First command:
 
 ```bash
@@ -112,7 +112,7 @@ cargo run -- --protocol postgres --entry query --json --summary-only
 ### MySQL
 
 - Hub:
-  [docs/book/reference-mysql-surface.md](docs/book/reference-mysql-surface.md)
+  [docs/book/reference-mysql-surface.md](reference-mysql-surface.md)
 - First command:
 
 ```bash
@@ -122,7 +122,7 @@ cargo run -- --protocol mysql --entry session --json --summary-only
 ### QUIC
 
 - Hub:
-  [docs/book/reference-quic-surface.md](docs/book/reference-quic-surface.md)
+  [docs/book/reference-quic-surface.md](reference-quic-surface.md)
 - First command:
 
 ```bash
@@ -132,7 +132,7 @@ cargo run -- --protocol quic --entry initial --json --summary-only
 ### HTTP/3
 
 - Hub:
-  [docs/book/reference-http3-surface.md](docs/book/reference-http3-surface.md)
+  [docs/book/reference-http3-surface.md](reference-http3-surface.md)
 - First command:
 
 ```bash
@@ -176,9 +176,9 @@ This is the right layer when the real question is:
 - Contract -> direct command:
   family hub -> one command above
 - Contract -> example -> direct command:
-  family hub -> [docs/book/reference-protocol-example-paths.md](docs/book/reference-protocol-example-paths.md)
+  family hub -> [docs/book/reference-protocol-example-paths.md](reference-protocol-example-paths.md)
   -> one command above
 - Contract -> validation shelf:
-  family hub -> [docs/book/reference-protocol-validation-paths.md](docs/book/reference-protocol-validation-paths.md)
+  family hub -> [docs/book/reference-protocol-validation-paths.md](reference-protocol-validation-paths.md)
 - Contract -> served runtime:
   family hub -> one direct command above -> `--serve` API checks

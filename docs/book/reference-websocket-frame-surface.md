@@ -2,7 +2,7 @@
 
 The `websocket/frame` entry tracks text and binary frame opcodes after a WebSocket session has been established.
 
-Family hub: [WebSocket surface](docs/book/reference-websocket-surface.md)
+Family hub: [WebSocket surface](reference-websocket-surface.md)
 
 Canonical entry: `frame`
 

@@ -60,7 +60,7 @@ Default entry: `session`
 
 ### Start And Negotiation
 
-- [docs/book/reference-amqp-start-surface.md](docs/book/reference-amqp-start-surface.md)
+- [docs/book/reference-amqp-start-surface.md](reference-amqp-start-surface.md)
   Protocol header, `start`, and `start-ok` negotiation flow.
 
 Typical entries:
@@ -71,7 +71,7 @@ Typical entries:
 
 ### Session
 
-- [docs/book/reference-amqp-session-surface.md](docs/book/reference-amqp-session-surface.md)
+- [docs/book/reference-amqp-session-surface.md](reference-amqp-session-surface.md)
   Startup followed by publish and acknowledgement markers.
 
 Typical entries:
@@ -80,7 +80,7 @@ Typical entries:
 
 ### Publish
 
-- [docs/book/reference-amqp-publish-surface.md](docs/book/reference-amqp-publish-surface.md)
+- [docs/book/reference-amqp-publish-surface.md](reference-amqp-publish-surface.md)
   Publish request and broker acknowledgement flow.
 
 Typical entries:
@@ -89,7 +89,7 @@ Typical entries:
 
 ### Consume
 
-- [docs/book/reference-amqp-consume-surface.md](docs/book/reference-amqp-consume-surface.md)
+- [docs/book/reference-amqp-consume-surface.md](reference-amqp-consume-surface.md)
   Consumer registration and delivery flow.
 
 Typical entries:
@@ -100,10 +100,10 @@ Typical entries:
 
 If you are validating current AMQP support, the shortest useful order is:
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-2. [docs/book/reference-amqp-surface.md](docs/book/reference-amqp-surface.md)
+1. [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+2. [docs/book/reference-amqp-surface.md](reference-amqp-surface.md)
 3. one narrower AMQP subpage for the flow you care about
-4. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+4. [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)
 
 ## Stability Note
 

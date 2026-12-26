@@ -63,7 +63,7 @@ The native MySQL/Memcached field validator separately reconstructs full response
 frames and checks missing keys, empty values, binary values and error recovery.
 
 For the broader family map, see
-[docs/book/reference-memcached-surface.md](docs/book/reference-memcached-surface.md).
+[docs/book/reference-memcached-surface.md](reference-memcached-surface.md).
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

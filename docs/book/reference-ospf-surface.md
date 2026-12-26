@@ -14,8 +14,8 @@ earliest practical signals when an adjacency is unhealthy.
 
 ## Entries
 
-- [docs/book/reference-ospf-neighbor-surface.md](docs/book/reference-ospf-neighbor-surface.md)
-- [docs/book/reference-ospf-database-surface.md](docs/book/reference-ospf-database-surface.md)
+- [docs/book/reference-ospf-neighbor-surface.md](reference-ospf-neighbor-surface.md)
+- [docs/book/reference-ospf-database-surface.md](reference-ospf-database-surface.md)
 
 ## Operator Model
 
@@ -27,10 +27,10 @@ on IPv4 protocol 89. They do not establish adjacency or database equality.
 
 Read this after:
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
+1. [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
 
 Then continue with:
 
-1. [docs/book/reference-ospf-neighbor-surface.md](docs/book/reference-ospf-neighbor-surface.md)
-2. [docs/book/reference-ospf-database-surface.md](docs/book/reference-ospf-database-surface.md)
-3. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+1. [docs/book/reference-ospf-neighbor-surface.md](reference-ospf-neighbor-surface.md)
+2. [docs/book/reference-ospf-database-surface.md](reference-ospf-database-surface.md)
+3. [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)

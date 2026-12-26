@@ -3,7 +3,7 @@
 Use this page for NATS subject subscription and delivery traffic.
 
 For the broader family map, see
-[docs/book/reference-nats-surface.md](docs/book/reference-nats-surface.md).
+[docs/book/reference-nats-surface.md](reference-nats-surface.md).
 
 ## Canonical Entry
 

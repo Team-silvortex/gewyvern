@@ -12,11 +12,11 @@ This page answers:
 Use these nearby pages with it:
 
 - [docs/gewylang-contract.md](gewylang-contract.md)
-- [docs/gewyc-json.md](docs/gewyc-json.md)
-- [docs/gewyc-contract-matrix.md](docs/gewyc-contract-matrix.md)
-- [docs/gewyc-sample-index.md](docs/gewyc-sample-index.md)
-- [docs/machine-contract.md](docs/machine-contract.md)
-- [docs/surface-stability.md](docs/surface-stability.md)
+- [docs/gewyc-json.md](gewyc-json.md)
+- [docs/gewyc-contract-matrix.md](gewyc-contract-matrix.md)
+- [docs/gewyc-sample-index.md](gewyc-sample-index.md)
+- [docs/machine-contract.md](machine-contract.md)
+- [docs/surface-stability.md](surface-stability.md)
 
 ## Status Words
 

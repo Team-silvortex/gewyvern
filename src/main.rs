@@ -14,7 +14,7 @@ mod data_api;
 mod diagnosis_runtime;
 #[path = "main/diagnostics_mode.rs"]
 mod diagnostics_mode;
-#[path = "main/evidence_cli.rs"]
+#[path = "main/evidence_cli/mod.rs"]
 mod evidence_cli;
 mod external_analysis;
 mod gewyvern_install;

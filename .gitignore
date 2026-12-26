@@ -27,6 +27,7 @@ target
 
 # Local OS/editor noise
 .DS_Store
+/error.log
 *~
 *.orig
 node_modules/

@@ -1,5 +1,9 @@
 # Observe Memcached Binary Replies
 
+Already have a JSON report? Use `gewyvern evidence memcached --report REPORT.json`
+to [inspect replies offline](memcached-evidence.md). This capture does not
+export request tags. A separate client trace is required for associations.
+
 Use this for existing plaintext **classic binary** traffic on Linux IPv4
 loopback. Set the client's non-root cgroup v2 directory and the server port:
 

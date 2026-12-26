@@ -5,6 +5,8 @@ use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 
+pub const NATIVE_VERSION: &str = "0.5.1";
+
 pub const NATIVE_CRATES: &[&str] = &[
     "leselang-syntax",
     "leselang-runtime-core",
@@ -60,6 +62,59 @@ pub const CONSUMER_TESTS: &[&str] = &[
     "native_vm_embedding",
     "native_host_pipeline",
     "repository_boundary",
+    "interface_mapping",
+    "embedding",
+    "lost_reply",
+    "receipt_jobs",
+    "operation_evidence",
+    "session_logging",
+    "embedding_diagnostics",
+    "namespaced_operations",
+    "source_formatting",
+    "entry_points",
+    "task_inputs",
+    "catalog_discovery",
+    "host_protocol",
+];
+
+const CONSUMER_EXAMPLES: &[(&str, &str)] = &[
+    (
+        "embedded_counter",
+        "crates/leselang-vm/examples/embedded_counter.rs",
+    ),
+    (
+        "native_counter",
+        "crates/leselang-vm/examples/native_counter.rs",
+    ),
+    (
+        "protocol_hosts",
+        "crates/leselang-vm/examples/protocol_hosts.rs",
+    ),
+    (
+        "lost_reply_relay",
+        "consumer/tests/support/lost_reply_relay.rs",
+    ),
+    (
+        "inventory_bindings",
+        "consumer/examples/inventory_bindings/main.rs",
+    ),
+    (
+        "mapped_inventory",
+        "consumer/examples/mapped_inventory/main.rs",
+    ),
+    (
+        "inventory_endpoint",
+        "consumer/examples/inventory_endpoint/main.rs",
+    ),
+    (
+        "ticket_endpoint",
+        "consumer/examples/ticket_endpoint/main.rs",
+    ),
+    ("catalog_agent", "consumer/examples/catalog_agent.rs"),
+    (
+        "directory_catalog",
+        "consumer/examples/directory_catalog.rs",
+    ),
 ];
 
 pub fn product_root() -> &'static Path {
@@ -334,28 +389,50 @@ pub fn assert_recorded_source(path: &str) {
     recorded_source(checkout(), path, source_inventory()).unwrap();
 }
 
-pub fn assert_consumer_file(path: &str, kind: Option<&str>) {
-    let actual = checkout().join("consumer").join(relative(path));
-    recorded_source(
-        checkout(),
-        &format!("consumer/{path}"),
-        consumer_inventory(),
-    )
-    .unwrap();
-    if let Some(kind) = kind {
-        let package = consumer_package();
-        assert!(
-            package["targets"].as_array().unwrap().iter().any(|target| {
-                target["kind"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .any(|value| value == kind)
-                    && Path::new(target["src_path"].as_str().unwrap()) == actual
+pub fn assert_consumer_file(path: &str) {
+    recorded_source(checkout(), path, consumer_inventory()).unwrap();
+}
+
+// The native target and the consumer now include the same conformance body.
+// Check the exact include edge, not just an unrelated file with matching names.
+pub fn runtime_conformance(name: &str) -> String {
+    let target = format!("crates/leselang-runtime-core/tests/{name}.rs");
+    let body = format!("fixtures/rust/runtime-core/{name}.rs");
+    let wrapper = recorded_source(checkout(), &target, source_inventory()).unwrap();
+    assert_eq!(
+        std::str::from_utf8(&wrapper).unwrap().trim(),
+        format!("include!(\"../../../{body}\");")
+    );
+    String::from_utf8(recorded_source(checkout(), &body, consumer_inventory()).unwrap()).unwrap()
+}
+
+fn assert_consumer_target(name: &str, kind: &str, path: &str) {
+    assert_consumer_file(path);
+    let actual = checkout().join(relative(path));
+    // Only the three VM examples are shared via the consumer's ../crates path.
+    let shared = (kind == "example" && path.starts_with("crates/leselang-vm/examples/"))
+        .then(|| checkout().join("consumer/..").join(path));
+    assert!(
+        consumer_package()["targets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|target| {
+                let source = Path::new(target["src_path"].as_str().unwrap());
+                target["name"] == name
+                    && target["kind"].as_array().unwrap().iter().any(|k| k == kind)
+                    && (source == actual || Some(source) == shared.as_deref())
             }),
-            "upstream consumer does not execute {path}"
-        );
-    }
+        "upstream consumer does not execute {kind} {name} from {path}"
+    );
+}
+
+pub fn assert_consumer_example(name: &str) {
+    let &(_, path) = CONSUMER_EXAMPLES
+        .iter()
+        .find(|(id, _)| *id == name)
+        .expect("unmapped upstream example");
+    assert_consumer_target(name, "example", path);
 }
 
 pub fn consumer_package() -> &'static Value {
@@ -372,7 +449,7 @@ pub fn assert_consumer_test(name: &str) {
         CONSUMER_TESTS.contains(&name),
         "unmapped upstream test: {name}"
     );
-    assert_consumer_file(&format!("tests/{name}.rs"), Some("test"));
+    assert_consumer_target(name, "test", &format!("consumer/tests/{name}.rs"));
 }
 
 pub fn assert_complete_consumer_inventory() {
@@ -392,15 +469,44 @@ pub fn assert_complete_consumer_inventory() {
         .map(|target| target["name"].as_str().unwrap())
         .collect();
     assert_eq!(actual, expected, "upstream consumer test inventory changed");
-    let mut paths: BTreeSet<_> = CONSUMER_TESTS
-        .iter()
-        .map(|name| format!("consumer/tests/{name}.rs"))
-        .collect();
-    paths.extend([
-        "consumer/examples/native_counter.rs".into(),
-        "consumer/tests/support/native_checkpoint.rs".into(),
-        "consumer/tests/support/native_group_checkpoint.rs".into(),
-    ]);
+    let targets = consumer_package()["targets"].as_array().unwrap();
+    assert_eq!(
+        targets.len(),
+        CONSUMER_TESTS.len() + CONSUMER_EXAMPLES.len()
+    );
+    let mut paths = BTreeSet::new();
+    let mut dirs = [
+        "consumer/tests",
+        "consumer/examples",
+        "consumer/support",
+        "crates/leselang-vm/examples",
+        "fixtures/rust/hir",
+        "fixtures/rust/runtime-core",
+        "fixtures/rust/vm",
+    ]
+    .map(|dir| checkout().join(dir))
+    .to_vec();
+    while let Some(dir) = dirs.pop() {
+        assert!(dir.symlink_metadata().unwrap().is_dir());
+        for entry in fs::read_dir(dir).unwrap() {
+            let entry = entry.unwrap();
+            let kind = entry.file_type().unwrap();
+            if kind.is_dir() {
+                dirs.push(entry.path());
+            } else {
+                assert!(kind.is_file(), "consumer sources must not follow links");
+                let path = entry
+                    .path()
+                    .strip_prefix(checkout())
+                    .unwrap()
+                    .to_str()
+                    .unwrap()
+                    .replace('\\', "/");
+                assert_consumer_file(&path);
+                assert!(paths.insert(path));
+            }
+        }
+    }
     assert_eq!(
         consumer_inventory()
             .files
@@ -413,8 +519,7 @@ pub fn assert_complete_consumer_inventory() {
     for name in CONSUMER_TESTS {
         assert_consumer_test(name);
     }
-    assert_consumer_file("examples/native_counter.rs", Some("example"));
-    for name in ["native_checkpoint", "native_group_checkpoint"] {
-        assert_consumer_file(&format!("tests/support/{name}.rs"), None);
+    for &(name, _) in CONSUMER_EXAMPLES {
+        assert_consumer_example(name);
     }
 }

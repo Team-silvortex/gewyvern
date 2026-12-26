@@ -65,7 +65,7 @@ at fabricated message boundaries. Add/replace, text/meta, SASL, UDP, TLS and
 cache performance remain outside this fixture.
 
 For the broader family map, see
-[docs/book/reference-memcached-surface.md](docs/book/reference-memcached-surface.md).
+[docs/book/reference-memcached-surface.md](reference-memcached-surface.md).
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

@@ -14,24 +14,24 @@ Read this page when the question is:
 Read these companion pages beside it:
 
 - [docs/gewylang-contract.md](gewylang-contract.md)
-- [docs/dsl.md](docs/dsl.md)
-- [docs/dsl-syntax.md](docs/dsl-syntax.md)
-- [docs/gewyc-field-contract.md](docs/gewyc-field-contract.md)
-- [docs/gewyc-sample-index.md](docs/gewyc-sample-index.md)
-- [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
-- [docs/machine-contract.md](docs/machine-contract.md)
-- [docs/surface-stability.md](docs/surface-stability.md)
+- [docs/dsl.md](dsl.md)
+- [docs/dsl-syntax.md](dsl-syntax.md)
+- [docs/gewyc-field-contract.md](gewyc-field-contract.md)
+- [docs/gewyc-sample-index.md](gewyc-sample-index.md)
+- [docs/book/reference-ir-lowering.md](book/reference-ir-lowering.md)
+- [docs/machine-contract.md](machine-contract.md)
+- [docs/surface-stability.md](surface-stability.md)
 
 Representative fixture snapshots for this page:
 
-- [docs/fixtures/gewyc_envelope_udp_process_debug.json](docs/fixtures/gewyc_envelope_udp_process_debug.json)
-- [docs/fixtures/gewyc_findings_parse_failure.json](docs/fixtures/gewyc_findings_parse_failure.json)
-- [docs/fixtures/gewyc_frontend_udp_process_debug.json](docs/fixtures/gewyc_frontend_udp_process_debug.json)
-- [docs/fixtures/gewyc_ir_udp_process_debug.json](docs/fixtures/gewyc_ir_udp_process_debug.json)
-- [docs/fixtures/gewyc_stages_udp_process_debug.json](docs/fixtures/gewyc_stages_udp_process_debug.json)
-- [docs/fixtures/gewyc_explain_validation_udp_process_debug.json](docs/fixtures/gewyc_explain_validation_udp_process_debug.json)
-- [docs/fixtures/gewyc_explain_parse_failure.json](docs/fixtures/gewyc_explain_parse_failure.json)
-- [docs/fixtures/gewyc_explain_validation_failure.json](docs/fixtures/gewyc_explain_validation_failure.json)
+- [docs/fixtures/gewyc_envelope_udp_process_debug.json](fixtures/gewyc_envelope_udp_process_debug.json)
+- [docs/fixtures/gewyc_findings_parse_failure.json](fixtures/gewyc_findings_parse_failure.json)
+- [docs/fixtures/gewyc_frontend_udp_process_debug.json](fixtures/gewyc_frontend_udp_process_debug.json)
+- [docs/fixtures/gewyc_ir_udp_process_debug.json](fixtures/gewyc_ir_udp_process_debug.json)
+- [docs/fixtures/gewyc_stages_udp_process_debug.json](fixtures/gewyc_stages_udp_process_debug.json)
+- [docs/fixtures/gewyc_explain_validation_udp_process_debug.json](fixtures/gewyc_explain_validation_udp_process_debug.json)
+- [docs/fixtures/gewyc_explain_parse_failure.json](fixtures/gewyc_explain_parse_failure.json)
+- [docs/fixtures/gewyc_explain_validation_failure.json](fixtures/gewyc_explain_validation_failure.json)
 
 ## Scope
 
@@ -374,7 +374,7 @@ cargo run -p gewyc -- frontend dsl/udp_process_debug.gewy --json --focus functio
 
 Full fixture:
 
-- [docs/fixtures/gewyc_frontend_udp_process_debug.json](docs/fixtures/gewyc_frontend_udp_process_debug.json)
+- [docs/fixtures/gewyc_frontend_udp_process_debug.json](fixtures/gewyc_frontend_udp_process_debug.json)
 
 Top-level shape:
 
@@ -503,7 +503,7 @@ cargo run -p gewyc -- findings dsl/udp_process_debug.gewy --json
 
 Representative parse-failure fixture:
 
-- [docs/fixtures/gewyc_findings_parse_failure.json](docs/fixtures/gewyc_findings_parse_failure.json)
+- [docs/fixtures/gewyc_findings_parse_failure.json](fixtures/gewyc_findings_parse_failure.json)
 
 Current shape:
 
@@ -542,7 +542,7 @@ cargo run -p gewyc -- stages dsl/udp_process_debug.gewy --json
 
 Full fixture:
 
-- [docs/fixtures/gewyc_stages_udp_process_debug.json](docs/fixtures/gewyc_stages_udp_process_debug.json)
+- [docs/fixtures/gewyc_stages_udp_process_debug.json](fixtures/gewyc_stages_udp_process_debug.json)
 
 Grouped fields to prefer:
 
@@ -580,7 +580,7 @@ cargo run -p gewyc -- envelope dsl/udp_process_debug.gewy --json
 
 Representative success fixture:
 
-- [docs/fixtures/gewyc_envelope_udp_process_debug.json](docs/fixtures/gewyc_envelope_udp_process_debug.json)
+- [docs/fixtures/gewyc_envelope_udp_process_debug.json](fixtures/gewyc_envelope_udp_process_debug.json)
 
 Grouped fields to prefer:
 
@@ -625,7 +625,7 @@ lowering-delta and troubleshooting context.
 
 Full fixture:
 
-- [docs/fixtures/gewyc_ir_udp_process_debug.json](docs/fixtures/gewyc_ir_udp_process_debug.json)
+- [docs/fixtures/gewyc_ir_udp_process_debug.json](fixtures/gewyc_ir_udp_process_debug.json)
 
 Grouped fields to prefer:
 
@@ -670,7 +670,7 @@ cargo run -p gewyc -- explain dsl/udp_process_debug.gewy --json --focus frontend
 
 Focused validation fixture:
 
-- [docs/fixtures/gewyc_explain_validation_udp_process_debug.json](docs/fixtures/gewyc_explain_validation_udp_process_debug.json)
+- [docs/fixtures/gewyc_explain_validation_udp_process_debug.json](fixtures/gewyc_explain_validation_udp_process_debug.json)
 
 The explain surface is the umbrella machine-facing troubleshooting view.
 
@@ -816,7 +816,7 @@ Preferred read:
 
 Failure fixture:
 
-- [docs/fixtures/gewyc_explain_parse_failure.json](docs/fixtures/gewyc_explain_parse_failure.json)
+- [docs/fixtures/gewyc_explain_parse_failure.json](fixtures/gewyc_explain_parse_failure.json)
 
 ### `jq`: pull the first validation coverage issue
 
@@ -835,7 +835,7 @@ Preferred read:
 
 Failure fixture:
 
-- [docs/fixtures/gewyc_explain_validation_failure.json](docs/fixtures/gewyc_explain_validation_failure.json)
+- [docs/fixtures/gewyc_explain_validation_failure.json](fixtures/gewyc_explain_validation_failure.json)
 
 ### `jq`: pull frontend authoring context
 
@@ -915,15 +915,15 @@ existing groups already matches the meaning.
 
 These files are the current implementation anchors for the JSON surfaces:
 
-- [src/gewyc/frontend_focus/json.rs](src/gewyc/frontend_focus/json.rs)
-- [src/gewyc/render/surfaces.rs](src/gewyc/render/surfaces.rs)
-- [src/gewyc/explain/render.rs](src/gewyc/explain/render.rs)
-- [src/gewyc/explain_support/focus.rs](src/gewyc/explain_support/focus.rs)
-- [src/gewyc/ir_focus/render.rs](src/gewyc/ir_focus/render.rs)
+- [src/gewyc/frontend_focus/json.rs](../src/gewyc/frontend_focus/json.rs)
+- [src/gewyc/render/surfaces.rs](../src/gewyc/render/surfaces.rs)
+- [src/gewyc/explain/render.rs](../src/gewyc/explain/render.rs)
+- [src/gewyc/explain_support/focus.rs](../src/gewyc/explain_support/focus.rs)
+- [src/gewyc/ir_focus/render.rs](../src/gewyc/ir_focus/render.rs)
 
 These tests currently lock the grouped contract direction:
 
-- [src/gewyc/tests/frontend_surface.rs](src/gewyc/tests/frontend_surface.rs)
-- [src/gewyc/tests/explain_surface.rs](src/gewyc/tests/explain_surface.rs)
-- [src/gewyc/tests/integration.rs](src/gewyc/tests/integration.rs)
-- [src/gewyc/tests/ir.rs](src/gewyc/tests/ir.rs)
+- [src/gewyc/tests/frontend_surface.rs](../src/gewyc/tests/frontend_surface.rs)
+- [src/gewyc/tests/explain_surface.rs](../src/gewyc/tests/explain_surface.rs)
+- [src/gewyc/tests/integration.rs](../src/gewyc/tests/integration.rs)
+- [src/gewyc/tests/ir.rs](../src/gewyc/tests/ir.rs)

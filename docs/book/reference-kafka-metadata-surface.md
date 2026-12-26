@@ -4,7 +4,7 @@ Use this page when the debugger sees Kafka broker metadata or capability
 exchange on TCP port `9092`.
 
 For the broader family map, see
-[docs/book/reference-kafka-surface.md](docs/book/reference-kafka-surface.md).
+[docs/book/reference-kafka-surface.md](reference-kafka-surface.md).
 
 ## Canonical Entries
 

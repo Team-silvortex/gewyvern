@@ -140,7 +140,7 @@ An optional `inventory` names a local, protocolized source inventory. In that ca
 [Source inventory v1](../project/status/source-inventory.schema.json) records a
 credential-free HTTPS repository URL, a full lowercase Git revision, and sorted,
 unique file paths with exact byte lengths and SHA-256 digests. The Leselang
-[inventory](../project/status/leselang-source-inventory.json) covers 166 pinned
+[inventory](../project/status/leselang-source-inventory.json) covers 185 pinned
 core source/test files. It replaces local source-path existence as evidence for
 303 existing file references without changing their paths or kinds. One old
 syntax-directory reference now names its exact upstream `src/lib.rs` entry, for

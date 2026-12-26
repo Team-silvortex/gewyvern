@@ -41,7 +41,7 @@ This observation does not verify identity, forwarding or the reason for closing.
 
 Return to the family hub:
 
-- [docs/book/reference-hy2-surface.md](docs/book/reference-hy2-surface.md)
+- [docs/book/reference-hy2-surface.md](reference-hy2-surface.md)
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

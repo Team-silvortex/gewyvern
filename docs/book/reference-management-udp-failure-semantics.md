@@ -16,8 +16,8 @@ This page is the shared diagnosis frame for:
 
 Structured companion:
 
-- [docs/book/reference-management-udp-role-matrix.md](docs/book/reference-management-udp-role-matrix.md)
-- [docs/book/reference-management-udp-diagnosis-matrix.md](docs/book/reference-management-udp-diagnosis-matrix.md)
+- [docs/book/reference-management-udp-role-matrix.md](reference-management-udp-role-matrix.md)
+- [docs/book/reference-management-udp-diagnosis-matrix.md](reference-management-udp-diagnosis-matrix.md)
 
 ## Common Failure Shapes
 
@@ -98,13 +98,13 @@ freshness problem. Do not confuse it with:
 
 ## Family Reading Order
 
-1. [docs/book/reference-protocol-operator-playbook.md](docs/book/reference-protocol-operator-playbook.md)
+1. [docs/book/reference-protocol-operator-playbook.md](reference-protocol-operator-playbook.md)
 2. this page
-3. [docs/book/reference-management-udp-role-matrix.md](docs/book/reference-management-udp-role-matrix.md)
-4. [docs/book/reference-management-udp-diagnosis-matrix.md](docs/book/reference-management-udp-diagnosis-matrix.md)
+3. [docs/book/reference-management-udp-role-matrix.md](reference-management-udp-role-matrix.md)
+4. [docs/book/reference-management-udp-diagnosis-matrix.md](reference-management-udp-diagnosis-matrix.md)
 5. one exact family hub:
-   [docs/book/reference-snmp-surface.md](docs/book/reference-snmp-surface.md),
-   [docs/book/reference-ntp-surface.md](docs/book/reference-ntp-surface.md),
-   [docs/book/reference-dhcp-surface.md](docs/book/reference-dhcp-surface.md),
-   [docs/book/reference-stun-surface.md](docs/book/reference-stun-surface.md)
+   [docs/book/reference-snmp-surface.md](reference-snmp-surface.md),
+   [docs/book/reference-ntp-surface.md](reference-ntp-surface.md),
+   [docs/book/reference-dhcp-surface.md](reference-dhcp-surface.md),
+   [docs/book/reference-stun-surface.md](reference-stun-surface.md)
 6. one exact subpage for the concrete path

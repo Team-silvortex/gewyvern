@@ -12,18 +12,18 @@ This chapter follows one concrete path through `gewyvern`:
 
 It uses the built-in UDP process-aware example:
 
-- [dsl/udp_process_debug.gewy](dsl/udp_process_debug.gewy)
+- [dsl/udp_process_debug.gewy](../../dsl/udp_process_debug.gewy)
 
 This page is best read after:
 
-- [docs/book/tutorial-first-run.md](docs/book/tutorial-first-run.md)
-- [docs/book/tutorial-gewylang-package.md](docs/book/tutorial-gewylang-package.md)
+- [docs/book/tutorial-first-run.md](tutorial-first-run.md)
+- [docs/book/tutorial-gewylang-package.md](tutorial-gewylang-package.md)
 
 and alongside:
 
-- [docs/book/explanation-conservative-diagnosis.md](docs/book/explanation-conservative-diagnosis.md)
-- [docs/book/explanation-gewylang-lightweight-types.md](docs/book/explanation-gewylang-lightweight-types.md)
-- [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+- [docs/book/explanation-conservative-diagnosis.md](explanation-conservative-diagnosis.md)
+- [docs/book/explanation-gewylang-lightweight-types.md](explanation-gewylang-lightweight-types.md)
+- [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)
 
 ## Book Path
 
@@ -31,13 +31,13 @@ This chapter lives in Part III: The Runtime Spine.
 
 Read it after:
 
-- [docs/book/explanation-gewylang-to-ir.md](docs/book/explanation-gewylang-to-ir.md)
-- [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+- [docs/book/explanation-gewylang-to-ir.md](explanation-gewylang-to-ir.md)
+- [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)
 
 Then continue with:
 
-- [docs/book/reference-diagnosis-spine.md](docs/book/reference-diagnosis-spine.md)
-- [docs/book/explanation-conservative-diagnosis.md](docs/book/explanation-conservative-diagnosis.md)
+- [docs/book/reference-diagnosis-spine.md](reference-diagnosis-spine.md)
+- [docs/book/explanation-conservative-diagnosis.md](explanation-conservative-diagnosis.md)
 
 ## Best Used For
 
@@ -52,8 +52,8 @@ Do not use this page as the fastest operational checklist.
 
 For that, use:
 
-- [docs/book/tutorial-first-run.md](docs/book/tutorial-first-run.md)
-- [docs/book/how-to-validate-runtime-surface.md](docs/book/how-to-validate-runtime-surface.md)
+- [docs/book/tutorial-first-run.md](tutorial-first-run.md)
+- [docs/book/how-to-validate-runtime-surface.md](how-to-validate-runtime-surface.md)
 
 ## Step 1: Start With A `.gewy` File
 
@@ -114,8 +114,8 @@ That binding contains:
 
 In code, this boundary lives in:
 
-- [src/dsl.rs](src/dsl.rs)
-- [src/template.rs](src/template.rs)
+- [src/dsl.rs](../../src/dsl.rs)
+- [src/template.rs](../../src/template.rs)
 
 ## Step 3: Inspect Planner Diagnostics
 
@@ -156,11 +156,11 @@ Once the binding is accepted, the runtime does five important things:
 
 This path lives across:
 
-- [src/fragment.rs](src/fragment.rs)
-- [src/loader.rs](src/loader.rs)
-- [src/runtime.rs](src/runtime.rs)
-- [src/program.rs](src/program.rs)
-- [src/reason.rs](src/reason.rs)
+- [src/fragment.rs](../../src/fragment.rs)
+- [src/loader.rs](../../src/loader.rs)
+- [src/runtime.rs](../../src/runtime.rs)
+- [src/program.rs](../../src/program.rs)
+- [src/reason.rs](../../src/reason.rs)
 
 For the built-in CLI demo path, the runtime feeds a small deterministic fact
 set through this binding and then exports the session.
@@ -200,7 +200,7 @@ For more operator-facing runs, modern `summary_json` output also carries:
 
 Those fields are more useful when the session is diagnosing a real failure than
 this tiny healthy UDP baseline. See
-[docs/book/tutorial-first-run.md](docs/book/tutorial-first-run.md)
+[docs/book/tutorial-first-run.md](tutorial-first-run.md)
 for practical report-reading examples.
 
 ## Step 6: Understand What Was Materialized
@@ -275,12 +275,12 @@ rule combinations, not as a DSL that directly emits new kernel bytecode.
 ## Where To Go Next
 
 - If you want to author or debug packages directly:
-  [docs/book/how-to-add-or-debug-protocol-package.md](docs/book/how-to-add-or-debug-protocol-package.md)
+  [docs/book/how-to-add-or-debug-protocol-package.md](how-to-add-or-debug-protocol-package.md)
 - If you want exact package/module rules:
-  [docs/book/reference-gewylang-package.md](docs/book/reference-gewylang-package.md)
+  [docs/book/reference-gewylang-package.md](reference-gewylang-package.md)
 - If you want the internal source ownership map:
-  [docs/module-boundaries.md](docs/module-boundaries.md)
+  [docs/module-boundaries.md](../module-boundaries.md)
 - If you want the exact runtime-facing diagnosis contract:
-  [docs/book/reference-diagnosis-spine.md](docs/book/reference-diagnosis-spine.md)
+  [docs/book/reference-diagnosis-spine.md](reference-diagnosis-spine.md)
 - If you want the rationale for why runtime output stays conservative:
-  [docs/book/explanation-conservative-diagnosis.md](docs/book/explanation-conservative-diagnosis.md)
+  [docs/book/explanation-conservative-diagnosis.md](explanation-conservative-diagnosis.md)

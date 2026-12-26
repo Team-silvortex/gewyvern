@@ -8,10 +8,10 @@ Use this guide when the question is:
 
 This page assumes you already understand the basics of `gewylang`.
 If not, start with
-[docs/book/tutorial-gewylang-package.md](docs/book/tutorial-gewylang-package.md).
+[docs/book/tutorial-gewylang-package.md](tutorial-gewylang-package.md).
 
 For the exact protocol family/entry resolution contract behind this shelf, see
-[docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md).
+[docs/book/reference-protocol-surface.md](reference-protocol-surface.md).
 
 ## Book Path
 
@@ -25,16 +25,16 @@ Read it when the question is no longer “what is a package?” but:
 
 Then continue with:
 
-- [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-- [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
-- [docs/book/explanation-protocol-package-spine.md](docs/book/explanation-protocol-package-spine.md)
+- [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+- [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)
+- [docs/book/explanation-protocol-package-spine.md](explanation-protocol-package-spine.md)
 
 ## What A Protocol Package Is
 
 In the current repository shape, a protocol package usually means:
 
-- one directory under [protocols](protocols)
-- one [gewy.pkg](protocols/http/request/gewy.pkg)-style manifest
+- one directory under [protocols](../../protocols)
+- one [gewy.pkg](../../protocols/http/request/gewy.pkg)-style manifest
 - one `main.gewy` entry
 - optional included helper modules
 
@@ -57,11 +57,11 @@ Before authoring a new package, find the closest working sibling:
 Examples:
 
 - HTTP-like request paths:
-  [protocols/http/request](protocols/http/request)
+  [protocols/http/request](../../protocols/http/request)
 - PostgreSQL query/auth paths:
-  [protocols/postgres/query](protocols/postgres/query)
+  [protocols/postgres/query](../../protocols/postgres/query)
 - SOCKS5 auth/connect paths:
-  [protocols/socks5/session](protocols/socks5/session)
+  [protocols/socks5/session](../../protocols/socks5/session)
 
 This keeps drift low because you are extending an existing shelf shape instead
 of inventing a new one from scratch.
@@ -275,10 +275,10 @@ predictable.
 
 If the package adds a meaningful new family or entry, update at least one of:
 
-- [docs/book/tutorial-first-run.md](docs/book/tutorial-first-run.md)
-- [docs/dsl.md](docs/dsl.md)
-- [docs/process-profiles.md](docs/process-profiles.md)
-- [README.md](README.md)
+- [docs/book/tutorial-first-run.md](tutorial-first-run.md)
+- [docs/dsl.md](../dsl.md)
+- [docs/process-profiles.md](../process-profiles.md)
+- [README.md](../../README.md)
 
 The goal is simple:
 
@@ -288,8 +288,8 @@ The goal is simple:
 ## Where To Go Next
 
 - For the package authoring tutorial:
-  [docs/book/tutorial-gewylang-package.md](docs/book/tutorial-gewylang-package.md)
+  [docs/book/tutorial-gewylang-package.md](tutorial-gewylang-package.md)
 - For the current runtime validation line:
-  [docs/book/how-to-validate-runtime-surface.md](docs/book/how-to-validate-runtime-surface.md)
+  [docs/book/how-to-validate-runtime-surface.md](how-to-validate-runtime-surface.md)
 - For module and source layering:
-  [docs/module-boundaries.md](docs/module-boundaries.md)
+  [docs/module-boundaries.md](../module-boundaries.md)

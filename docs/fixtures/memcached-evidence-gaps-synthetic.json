@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "kind": "memcached_binary_replies",
+  "scope": "ipv4_loopback_client_ingress",
+  "cgroup": "/synthetic/private-memcached-client",
+  "remote_tcp_port": 11211,
+  "incomplete": true,
+  "counters": {
+    "unanchored_payload_packets": 1, "missing_cookie": 0,
+    "admission_failures": 0, "invalid_packets": 0
+  },
+  "connections": [
+    {
+      "socket_cookie": "8170401", "local_port": 49321, "outcome": "partial_frame",
+      "server_payload_segments": 1, "max_replies_per_segment": 1, "events": []
+    },
+    {
+      "socket_cookie": "8170402", "local_port": 49322, "outcome": "limit_reached",
+      "server_payload_segments": 2, "max_replies_per_segment": 24, "events": []
+    },
+    {
+      "socket_cookie": "8170403", "local_port": 49323, "outcome": "framed",
+      "server_payload_segments": 1, "max_replies_per_segment": 1,
+      "events": [{"operation":"get","status":1,"result":"miss"}]
+    }
+  ]
+}

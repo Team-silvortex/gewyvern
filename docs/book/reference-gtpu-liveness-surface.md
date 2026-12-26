@@ -5,9 +5,9 @@ protocol standard library.
 
 Read this alongside:
 
-- [docs/book/reference-gtpu-surface.md](docs/book/reference-gtpu-surface.md)
-- [docs/book/reference-protocol-family-shelves.md](docs/book/reference-protocol-family-shelves.md)
-- [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+- [docs/book/reference-gtpu-surface.md](reference-gtpu-surface.md)
+- [docs/book/reference-protocol-family-shelves.md](reference-protocol-family-shelves.md)
+- [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)
 
 ## Shelf
 

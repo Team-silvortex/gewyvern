@@ -7,7 +7,7 @@ defines the invariant destination; this page defines ordered delivery gates.
 The delivery sequence was capability-gated, not date-gated. Its completed gates
 remain the maintenance baseline for the released system.
 
-Current implementation checkpoint: shared release `v2.9.0`. The
+Current implementation checkpoint: shared release `v2.9.1`. The
 [project status tensor](project-status-system.md) remains authoritative for
 per-feature maturity, evidence, dependencies, and next gates.
 
@@ -62,7 +62,7 @@ before projecting it. Gewyvern owns protocol interpretation, not the UI.
 The post-release [Leselang extraction readiness track](leselang-embedding.md#repository-extraction-readiness)
 continues in the 2.3.0-and-later development phase. Repository bootstrap is separate
 from full runtime acceptance: the native foundation has a local MIT `leselang`
-repository, and the product now pins its published 0.1.0 Git revision.
+repository, and the product now pins its published 0.5.1 Git revision.
 Complete host verticals, durable recovery and reference-adapter parity still gate
 full runtime acceptance, with no replacement version or date. This is not a claim of full VM independence
 or a rewrite of the completed 2.0 delivery record. The development phase does

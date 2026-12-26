@@ -11,23 +11,23 @@ protocol shelf:
 This page is not a tutorial for writing `gewylang`.
 For package authoring and debugging flow, see:
 
-- [docs/book/how-to-add-or-debug-protocol-package.md](docs/book/how-to-add-or-debug-protocol-package.md)
-- [docs/book/reference-gewylang-package.md](docs/book/reference-gewylang-package.md)
+- [docs/book/how-to-add-or-debug-protocol-package.md](how-to-add-or-debug-protocol-package.md)
+- [docs/book/reference-gewylang-package.md](reference-gewylang-package.md)
 
 For the lowering contract after resolution, see:
 
-- [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+- [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)
 
 For the narrower built-in protocol family shelves, see:
 
-- [docs/book/reference-protocol-standard-library.md](docs/book/reference-protocol-standard-library.md)
-- [docs/book/reference-protocol-volume.md](docs/book/reference-protocol-volume.md)
-- [docs/book/reference-protocol-family-shelves.md](docs/book/reference-protocol-family-shelves.md)
-- [docs/book/reference-protocol-reading-paths.md](docs/book/reference-protocol-reading-paths.md)
+- [docs/book/reference-protocol-standard-library.md](reference-protocol-standard-library.md)
+- [docs/book/reference-protocol-volume.md](reference-protocol-volume.md)
+- [docs/book/reference-protocol-family-shelves.md](reference-protocol-family-shelves.md)
+- [docs/book/reference-protocol-reading-paths.md](reference-protocol-reading-paths.md)
 
 For the current generated-style alias index, see:
 
-- [docs/book/reference-protocol-alias-index.md](docs/book/reference-protocol-alias-index.md)
+- [docs/book/reference-protocol-alias-index.md](reference-protocol-alias-index.md)
 
 ## Book Path
 
@@ -42,16 +42,16 @@ Read it first when you need:
 
 Then continue with:
 
-- [docs/book/reference-protocol-standard-library.md](docs/book/reference-protocol-standard-library.md)
-- [docs/book/reference-protocol-volume.md](docs/book/reference-protocol-volume.md)
-- [docs/book/reference-protocol-groups.md](docs/book/reference-protocol-groups.md)
-- [docs/book/reference-protocol-family-shelves.md](docs/book/reference-protocol-family-shelves.md)
-- [docs/book/reference-protocol-reading-paths.md](docs/book/reference-protocol-reading-paths.md)
+- [docs/book/reference-protocol-standard-library.md](reference-protocol-standard-library.md)
+- [docs/book/reference-protocol-volume.md](reference-protocol-volume.md)
+- [docs/book/reference-protocol-groups.md](reference-protocol-groups.md)
+- [docs/book/reference-protocol-family-shelves.md](reference-protocol-family-shelves.md)
+- [docs/book/reference-protocol-reading-paths.md](reference-protocol-reading-paths.md)
 
 ## What The Protocol Surface Is
 
 In the current repository shape, the protocol surface is the registry-style
-shelf under [protocols](protocols).
+shelf under [protocols](../../protocols).
 
 At a high level:
 
@@ -77,7 +77,7 @@ It is the lookup contract between:
 
 Each built-in protocol package is expected to look like:
 
-1. one directory under [protocols](protocols)
+1. one directory under [protocols](../../protocols)
 2. one family directory such as `smtp`, `ftp`, or `kerberos`
 3. one entry directory such as `auth`, `data`, `session`, or `tgs`
 4. one `gewy.pkg`
@@ -142,76 +142,76 @@ machine-facing protocol surface can also include:
 - Built-in families: `70`
 - Built-in canonical entries: `363`
 - Family/default map:
-  - `amqp` -> default `session` in cluster `cache-queue-stream` via [docs/book/reference-amqp-surface.md](docs/book/reference-amqp-surface.md)
-  - `arp` -> default `request` in cluster `network-control-discovery` via [docs/book/reference-arp-surface.md](docs/book/reference-arp-surface.md)
-  - `bgp` -> default `open` in cluster `network-control-discovery` via [docs/book/reference-bgp-surface.md](docs/book/reference-bgp-surface.md)
-  - `cassandra` -> default `query` in cluster `database-query-session` via [docs/book/reference-cassandra-surface.md](docs/book/reference-cassandra-surface.md)
-  - `coap` -> default `get` in cluster `network-control-discovery` via [docs/book/reference-coap-surface.md](docs/book/reference-coap-surface.md)
-  - `consul` -> default `service` in cluster `database-query-session` via [docs/book/reference-consul-surface.md](docs/book/reference-consul-surface.md)
-  - `dhcp` -> default `client` in cluster `network-control-discovery` via [docs/book/reference-dhcp-surface.md](docs/book/reference-dhcp-surface.md)
-  - `dhcpv6` -> default `solicit` in cluster `network-control-discovery` via [docs/book/reference-dhcpv6-surface.md](docs/book/reference-dhcpv6-surface.md)
-  - `dns` -> default `udp` in cluster `network-control-discovery` via [docs/book/reference-dns-surface.md](docs/book/reference-dns-surface.md)
-  - `elasticsearch` -> default `search` in cluster `database-query-session` via [docs/book/reference-elasticsearch-surface.md](docs/book/reference-elasticsearch-surface.md)
-  - `etcd` -> default `range` in cluster `database-query-session` via [docs/book/reference-etcd-surface.md](docs/book/reference-etcd-surface.md)
-  - `ftp` -> default `session` in cluster `session-control-media-transfer` via [docs/book/reference-ftp-surface.md](docs/book/reference-ftp-surface.md)
-  - `geneve` -> default `encap` in cluster `network-control-discovery` via [docs/book/reference-geneve-surface.md](docs/book/reference-geneve-surface.md)
-  - `graphql` -> default `query` in cluster `web-proxy-request-response` via [docs/book/reference-graphql-surface.md](docs/book/reference-graphql-surface.md)
-  - `gre` -> default `encap` in cluster `network-control-discovery` via [docs/book/reference-gre-surface.md](docs/book/reference-gre-surface.md)
-  - `grpc` -> default `call` in cluster `web-proxy-request-response` via [docs/book/reference-grpc-surface.md](docs/book/reference-grpc-surface.md)
-  - `gtpu` -> default `echo` in cluster `network-control-discovery` via [docs/book/reference-gtpu-surface.md](docs/book/reference-gtpu-surface.md)
-  - `http` -> default `request` in cluster `web-proxy-request-response` via [docs/book/reference-http-surface.md](docs/book/reference-http-surface.md)
-  - `http3` -> default `request` in cluster `web-proxy-request-response` via [docs/book/reference-http3-surface.md](docs/book/reference-http3-surface.md)
-  - `https` -> default `connect` in cluster `web-proxy-request-response` via [docs/book/reference-https-surface.md](docs/book/reference-https-surface.md)
-  - `hy2` -> default `auth` in cluster `secure-transport-session` via [docs/book/reference-hy2-surface.md](docs/book/reference-hy2-surface.md)
-  - `icmp` -> default `echo` in cluster `network-control-discovery` via [docs/book/reference-icmp-surface.md](docs/book/reference-icmp-surface.md)
-  - `icmpv6` -> default `echo` in cluster `network-control-discovery` via [docs/book/reference-icmpv6-surface.md](docs/book/reference-icmpv6-surface.md)
-  - `imap` -> default `auth` in cluster `mail-delivery-mailbox` via [docs/book/reference-imap-surface.md](docs/book/reference-imap-surface.md)
-  - `ipsec` -> default `esp` in cluster `secure-transport-session` via [docs/book/reference-ipsec-surface.md](docs/book/reference-ipsec-surface.md)
-  - `jaeger` -> default `collector` in cluster `web-proxy-request-response` via [docs/book/reference-jaeger-surface.md](docs/book/reference-jaeger-surface.md)
-  - `kafka` -> default `metadata` in cluster `cache-queue-stream` via [docs/book/reference-kafka-surface.md](docs/book/reference-kafka-surface.md)
-  - `kerberos` -> default `as` in cluster `identity-directory-access` via [docs/book/reference-kerberos-surface.md](docs/book/reference-kerberos-surface.md)
-  - `l2tp` -> default `control` in cluster `network-control-discovery` via [docs/book/reference-l2tp-surface.md](docs/book/reference-l2tp-surface.md)
-  - `ldap` -> default `sync` in cluster `identity-directory-access` via [docs/book/reference-ldap-surface.md](docs/book/reference-ldap-surface.md)
-  - `llmnr` -> default `query` in cluster `network-control-discovery` via [docs/book/reference-llmnr-surface.md](docs/book/reference-llmnr-surface.md)
-  - `loki` -> default `push` in cluster `web-proxy-request-response` via [docs/book/reference-loki-surface.md](docs/book/reference-loki-surface.md)
-  - `mdns` -> default `query` in cluster `network-control-discovery` via [docs/book/reference-mdns-surface.md](docs/book/reference-mdns-surface.md)
-  - `memcached` -> default `get` in cluster `cache-queue-stream` via [docs/book/reference-memcached-surface.md](docs/book/reference-memcached-surface.md)
-  - `mongodb` -> default `command` in cluster `database-query-session` via [docs/book/reference-mongodb-surface.md](docs/book/reference-mongodb-surface.md)
-  - `mqtt` -> default `connect` in cluster `cache-queue-stream` via [docs/book/reference-mqtt-surface.md](docs/book/reference-mqtt-surface.md)
-  - `mssql` -> default `query` in cluster `database-query-session` via [docs/book/reference-mssql-surface.md](docs/book/reference-mssql-surface.md)
-  - `mysql` -> default `session` in cluster `database-query-session` via [docs/book/reference-mysql-surface.md](docs/book/reference-mysql-surface.md)
-  - `nats` -> default `connect` in cluster `cache-queue-stream` via [docs/book/reference-nats-surface.md](docs/book/reference-nats-surface.md)
-  - `nbns` -> default `query` in cluster `network-control-discovery` via [docs/book/reference-nbns-surface.md](docs/book/reference-nbns-surface.md)
-  - `ndp` -> default `solicit` in cluster `network-control-discovery` via [docs/book/reference-ndp-surface.md](docs/book/reference-ndp-surface.md)
-  - `ntp` -> default `client` in cluster `network-control-discovery` via [docs/book/reference-ntp-surface.md](docs/book/reference-ntp-surface.md)
-  - `ospf` -> default `hello` in cluster `network-control-discovery` via [docs/book/reference-ospf-surface.md](docs/book/reference-ospf-surface.md)
-  - `otlp` -> default `traces` in cluster `web-proxy-request-response` via [docs/book/reference-otlp-surface.md](docs/book/reference-otlp-surface.md)
-  - `pop3` -> default `auth` in cluster `mail-delivery-mailbox` via [docs/book/reference-pop3-surface.md](docs/book/reference-pop3-surface.md)
-  - `postgres` -> default `query` in cluster `database-query-session` via [docs/book/reference-postgres-surface.md](docs/book/reference-postgres-surface.md)
-  - `pptp` -> default `control` in cluster `network-control-discovery` via [docs/book/reference-pptp-surface.md](docs/book/reference-pptp-surface.md)
-  - `prometheus` -> default `scrape` in cluster `web-proxy-request-response` via [docs/book/reference-prometheus-surface.md](docs/book/reference-prometheus-surface.md)
-  - `quic` -> default `initial` in cluster `secure-transport-session` via [docs/book/reference-quic-surface.md](docs/book/reference-quic-surface.md)
-  - `radius` -> default `access` in cluster `identity-directory-access` via [docs/book/reference-radius-surface.md](docs/book/reference-radius-surface.md)
-  - `rdp` -> default `connect` in cluster `identity-directory-access` via [docs/book/reference-rdp-surface.md](docs/book/reference-rdp-surface.md)
-  - `redis` -> default `ping` in cluster `cache-queue-stream` via [docs/book/reference-redis-surface.md](docs/book/reference-redis-surface.md)
-  - `rip` -> default `request` in cluster `network-control-discovery` via [docs/book/reference-rip-surface.md](docs/book/reference-rip-surface.md)
-  - `rtsp` -> default `options` in cluster `session-control-media-transfer` via [docs/book/reference-rtsp-surface.md](docs/book/reference-rtsp-surface.md)
-  - `s3` -> default `get-object` in cluster `web-proxy-request-response` via [docs/book/reference-s3-surface.md](docs/book/reference-s3-surface.md)
-  - `sip` -> default `register` in cluster `session-control-media-transfer` via [docs/book/reference-sip-surface.md](docs/book/reference-sip-surface.md)
-  - `smb` -> default `negotiate` in cluster `identity-directory-access` via [docs/book/reference-smb-surface.md](docs/book/reference-smb-surface.md)
-  - `smtp` -> default `session` in cluster `mail-delivery-mailbox` via [docs/book/reference-smtp-surface.md](docs/book/reference-smtp-surface.md)
-  - `snmp` -> default `get` in cluster `network-control-discovery` via [docs/book/reference-snmp-surface.md](docs/book/reference-snmp-surface.md)
-  - `socks5` -> default `session` in cluster `web-proxy-request-response` via [docs/book/reference-socks5-surface.md](docs/book/reference-socks5-surface.md)
-  - `ssdp` -> default `discovery` in cluster `network-control-discovery` via [docs/book/reference-ssdp-surface.md](docs/book/reference-ssdp-surface.md)
-  - `ssh` -> default `session` in cluster `identity-directory-access` via [docs/book/reference-ssh-surface.md](docs/book/reference-ssh-surface.md)
-  - `stun` -> default `binding` in cluster `network-control-discovery` via [docs/book/reference-stun-surface.md](docs/book/reference-stun-surface.md)
-  - `syslog` -> default `udp` in cluster `web-proxy-request-response` via [docs/book/reference-syslog-surface.md](docs/book/reference-syslog-surface.md)
-  - `tftp` -> default `read` in cluster `network-control-discovery` via [docs/book/reference-tftp-surface.md](docs/book/reference-tftp-surface.md)
-  - `tls` -> default `client` in cluster `secure-transport-session` via [docs/book/reference-tls-surface.md](docs/book/reference-tls-surface.md)
-  - `vxlan` -> default `encap` in cluster `network-control-discovery` via [docs/book/reference-vxlan-surface.md](docs/book/reference-vxlan-surface.md)
-  - `websocket` -> default `upgrade` in cluster `web-proxy-request-response` via [docs/book/reference-websocket-surface.md](docs/book/reference-websocket-surface.md)
-  - `wireguard` -> default `handshake` in cluster `network-control-discovery` via [docs/book/reference-wireguard-surface.md](docs/book/reference-wireguard-surface.md)
-  - `zookeeper` -> default `read` in cluster `database-query-session` via [docs/book/reference-zookeeper-surface.md](docs/book/reference-zookeeper-surface.md)
+  - `amqp` -> default `session` in cluster `cache-queue-stream` via [docs/book/reference-amqp-surface.md](reference-amqp-surface.md)
+  - `arp` -> default `request` in cluster `network-control-discovery` via [docs/book/reference-arp-surface.md](reference-arp-surface.md)
+  - `bgp` -> default `open` in cluster `network-control-discovery` via [docs/book/reference-bgp-surface.md](reference-bgp-surface.md)
+  - `cassandra` -> default `query` in cluster `database-query-session` via [docs/book/reference-cassandra-surface.md](reference-cassandra-surface.md)
+  - `coap` -> default `get` in cluster `network-control-discovery` via [docs/book/reference-coap-surface.md](reference-coap-surface.md)
+  - `consul` -> default `service` in cluster `database-query-session` via [docs/book/reference-consul-surface.md](reference-consul-surface.md)
+  - `dhcp` -> default `client` in cluster `network-control-discovery` via [docs/book/reference-dhcp-surface.md](reference-dhcp-surface.md)
+  - `dhcpv6` -> default `solicit` in cluster `network-control-discovery` via [docs/book/reference-dhcpv6-surface.md](reference-dhcpv6-surface.md)
+  - `dns` -> default `udp` in cluster `network-control-discovery` via [docs/book/reference-dns-surface.md](reference-dns-surface.md)
+  - `elasticsearch` -> default `search` in cluster `database-query-session` via [docs/book/reference-elasticsearch-surface.md](reference-elasticsearch-surface.md)
+  - `etcd` -> default `range` in cluster `database-query-session` via [docs/book/reference-etcd-surface.md](reference-etcd-surface.md)
+  - `ftp` -> default `session` in cluster `session-control-media-transfer` via [docs/book/reference-ftp-surface.md](reference-ftp-surface.md)
+  - `geneve` -> default `encap` in cluster `network-control-discovery` via [docs/book/reference-geneve-surface.md](reference-geneve-surface.md)
+  - `graphql` -> default `query` in cluster `web-proxy-request-response` via [docs/book/reference-graphql-surface.md](reference-graphql-surface.md)
+  - `gre` -> default `encap` in cluster `network-control-discovery` via [docs/book/reference-gre-surface.md](reference-gre-surface.md)
+  - `grpc` -> default `call` in cluster `web-proxy-request-response` via [docs/book/reference-grpc-surface.md](reference-grpc-surface.md)
+  - `gtpu` -> default `echo` in cluster `network-control-discovery` via [docs/book/reference-gtpu-surface.md](reference-gtpu-surface.md)
+  - `http` -> default `request` in cluster `web-proxy-request-response` via [docs/book/reference-http-surface.md](reference-http-surface.md)
+  - `http3` -> default `request` in cluster `web-proxy-request-response` via [docs/book/reference-http3-surface.md](reference-http3-surface.md)
+  - `https` -> default `connect` in cluster `web-proxy-request-response` via [docs/book/reference-https-surface.md](reference-https-surface.md)
+  - `hy2` -> default `auth` in cluster `secure-transport-session` via [docs/book/reference-hy2-surface.md](reference-hy2-surface.md)
+  - `icmp` -> default `echo` in cluster `network-control-discovery` via [docs/book/reference-icmp-surface.md](reference-icmp-surface.md)
+  - `icmpv6` -> default `echo` in cluster `network-control-discovery` via [docs/book/reference-icmpv6-surface.md](reference-icmpv6-surface.md)
+  - `imap` -> default `auth` in cluster `mail-delivery-mailbox` via [docs/book/reference-imap-surface.md](reference-imap-surface.md)
+  - `ipsec` -> default `esp` in cluster `secure-transport-session` via [docs/book/reference-ipsec-surface.md](reference-ipsec-surface.md)
+  - `jaeger` -> default `collector` in cluster `web-proxy-request-response` via [docs/book/reference-jaeger-surface.md](reference-jaeger-surface.md)
+  - `kafka` -> default `metadata` in cluster `cache-queue-stream` via [docs/book/reference-kafka-surface.md](reference-kafka-surface.md)
+  - `kerberos` -> default `as` in cluster `identity-directory-access` via [docs/book/reference-kerberos-surface.md](reference-kerberos-surface.md)
+  - `l2tp` -> default `control` in cluster `network-control-discovery` via [docs/book/reference-l2tp-surface.md](reference-l2tp-surface.md)
+  - `ldap` -> default `sync` in cluster `identity-directory-access` via [docs/book/reference-ldap-surface.md](reference-ldap-surface.md)
+  - `llmnr` -> default `query` in cluster `network-control-discovery` via [docs/book/reference-llmnr-surface.md](reference-llmnr-surface.md)
+  - `loki` -> default `push` in cluster `web-proxy-request-response` via [docs/book/reference-loki-surface.md](reference-loki-surface.md)
+  - `mdns` -> default `query` in cluster `network-control-discovery` via [docs/book/reference-mdns-surface.md](reference-mdns-surface.md)
+  - `memcached` -> default `get` in cluster `cache-queue-stream` via [docs/book/reference-memcached-surface.md](reference-memcached-surface.md)
+  - `mongodb` -> default `command` in cluster `database-query-session` via [docs/book/reference-mongodb-surface.md](reference-mongodb-surface.md)
+  - `mqtt` -> default `connect` in cluster `cache-queue-stream` via [docs/book/reference-mqtt-surface.md](reference-mqtt-surface.md)
+  - `mssql` -> default `query` in cluster `database-query-session` via [docs/book/reference-mssql-surface.md](reference-mssql-surface.md)
+  - `mysql` -> default `session` in cluster `database-query-session` via [docs/book/reference-mysql-surface.md](reference-mysql-surface.md)
+  - `nats` -> default `connect` in cluster `cache-queue-stream` via [docs/book/reference-nats-surface.md](reference-nats-surface.md)
+  - `nbns` -> default `query` in cluster `network-control-discovery` via [docs/book/reference-nbns-surface.md](reference-nbns-surface.md)
+  - `ndp` -> default `solicit` in cluster `network-control-discovery` via [docs/book/reference-ndp-surface.md](reference-ndp-surface.md)
+  - `ntp` -> default `client` in cluster `network-control-discovery` via [docs/book/reference-ntp-surface.md](reference-ntp-surface.md)
+  - `ospf` -> default `hello` in cluster `network-control-discovery` via [docs/book/reference-ospf-surface.md](reference-ospf-surface.md)
+  - `otlp` -> default `traces` in cluster `web-proxy-request-response` via [docs/book/reference-otlp-surface.md](reference-otlp-surface.md)
+  - `pop3` -> default `auth` in cluster `mail-delivery-mailbox` via [docs/book/reference-pop3-surface.md](reference-pop3-surface.md)
+  - `postgres` -> default `query` in cluster `database-query-session` via [docs/book/reference-postgres-surface.md](reference-postgres-surface.md)
+  - `pptp` -> default `control` in cluster `network-control-discovery` via [docs/book/reference-pptp-surface.md](reference-pptp-surface.md)
+  - `prometheus` -> default `scrape` in cluster `web-proxy-request-response` via [docs/book/reference-prometheus-surface.md](reference-prometheus-surface.md)
+  - `quic` -> default `initial` in cluster `secure-transport-session` via [docs/book/reference-quic-surface.md](reference-quic-surface.md)
+  - `radius` -> default `access` in cluster `identity-directory-access` via [docs/book/reference-radius-surface.md](reference-radius-surface.md)
+  - `rdp` -> default `connect` in cluster `identity-directory-access` via [docs/book/reference-rdp-surface.md](reference-rdp-surface.md)
+  - `redis` -> default `ping` in cluster `cache-queue-stream` via [docs/book/reference-redis-surface.md](reference-redis-surface.md)
+  - `rip` -> default `request` in cluster `network-control-discovery` via [docs/book/reference-rip-surface.md](reference-rip-surface.md)
+  - `rtsp` -> default `options` in cluster `session-control-media-transfer` via [docs/book/reference-rtsp-surface.md](reference-rtsp-surface.md)
+  - `s3` -> default `get-object` in cluster `web-proxy-request-response` via [docs/book/reference-s3-surface.md](reference-s3-surface.md)
+  - `sip` -> default `register` in cluster `session-control-media-transfer` via [docs/book/reference-sip-surface.md](reference-sip-surface.md)
+  - `smb` -> default `negotiate` in cluster `identity-directory-access` via [docs/book/reference-smb-surface.md](reference-smb-surface.md)
+  - `smtp` -> default `session` in cluster `mail-delivery-mailbox` via [docs/book/reference-smtp-surface.md](reference-smtp-surface.md)
+  - `snmp` -> default `get` in cluster `network-control-discovery` via [docs/book/reference-snmp-surface.md](reference-snmp-surface.md)
+  - `socks5` -> default `session` in cluster `web-proxy-request-response` via [docs/book/reference-socks5-surface.md](reference-socks5-surface.md)
+  - `ssdp` -> default `discovery` in cluster `network-control-discovery` via [docs/book/reference-ssdp-surface.md](reference-ssdp-surface.md)
+  - `ssh` -> default `session` in cluster `identity-directory-access` via [docs/book/reference-ssh-surface.md](reference-ssh-surface.md)
+  - `stun` -> default `binding` in cluster `network-control-discovery` via [docs/book/reference-stun-surface.md](reference-stun-surface.md)
+  - `syslog` -> default `udp` in cluster `web-proxy-request-response` via [docs/book/reference-syslog-surface.md](reference-syslog-surface.md)
+  - `tftp` -> default `read` in cluster `network-control-discovery` via [docs/book/reference-tftp-surface.md](reference-tftp-surface.md)
+  - `tls` -> default `client` in cluster `secure-transport-session` via [docs/book/reference-tls-surface.md](reference-tls-surface.md)
+  - `vxlan` -> default `encap` in cluster `network-control-discovery` via [docs/book/reference-vxlan-surface.md](reference-vxlan-surface.md)
+  - `websocket` -> default `upgrade` in cluster `web-proxy-request-response` via [docs/book/reference-websocket-surface.md](reference-websocket-surface.md)
+  - `wireguard` -> default `handshake` in cluster `network-control-discovery` via [docs/book/reference-wireguard-surface.md](reference-wireguard-surface.md)
+  - `zookeeper` -> default `read` in cluster `database-query-session` via [docs/book/reference-zookeeper-surface.md](reference-zookeeper-surface.md)
 
 <!-- gewyvern:protocol-surface-overview:end -->
 
@@ -255,7 +255,7 @@ replace canonical names in machine-facing review or documentation.
 
 The complete current alias map is intentionally maintained in:
 
-- [docs/book/reference-protocol-alias-index.md](docs/book/reference-protocol-alias-index.md)
+- [docs/book/reference-protocol-alias-index.md](reference-protocol-alias-index.md)
 
 That page is meant to stay synchronized with the live registry-backed surface.
 This page keeps only a short orientation sample:
@@ -276,7 +276,7 @@ The practical rule is:
 ## Resolution Rules
 
 The current protocol-resolution path is centered in
-[src/protocol_profiles.rs](src/protocol_profiles.rs).
+[src/protocol_profiles.rs](../../src/protocol_profiles.rs).
 
 Important behaviors:
 
@@ -406,7 +406,7 @@ The current line also exposes overlay-led reading helpers on entry surfaces:
 Use the companion contract when you want structured drill-down rules rather than
 prose-only guidance:
 
-- [docs/book/reference-protocol-reading-companions.md](docs/book/reference-protocol-reading-companions.md)
+- [docs/book/reference-protocol-reading-companions.md](reference-protocol-reading-companions.md)
 
 This complements, rather than replaces:
 

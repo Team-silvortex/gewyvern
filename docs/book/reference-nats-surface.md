@@ -25,7 +25,7 @@ The current NATS family models four text-command paths on TCP port `4222`:
 
 ### Session
 
-- [docs/book/reference-nats-session-surface.md](docs/book/reference-nats-session-surface.md)
+- [docs/book/reference-nats-session-surface.md](reference-nats-session-surface.md)
   Server greeting and client connection setup.
 
 Typical entries:
@@ -34,7 +34,7 @@ Typical entries:
 
 ### Publish
 
-- [docs/book/reference-nats-publish-surface.md](docs/book/reference-nats-publish-surface.md)
+- [docs/book/reference-nats-publish-surface.md](reference-nats-publish-surface.md)
   Subject publish from writers.
 
 Typical entries:
@@ -43,7 +43,7 @@ Typical entries:
 
 ### Subscribe
 
-- [docs/book/reference-nats-subscribe-surface.md](docs/book/reference-nats-subscribe-surface.md)
+- [docs/book/reference-nats-subscribe-surface.md](reference-nats-subscribe-surface.md)
   Subject subscription and message delivery.
 
 Typical entries:
@@ -52,7 +52,7 @@ Typical entries:
 
 ### Error
 
-- [docs/book/reference-nats-error-surface.md](docs/book/reference-nats-error-surface.md)
+- [docs/book/reference-nats-error-surface.md](reference-nats-error-surface.md)
   Server-side protocol, authorization, or parser rejection.
 
 Typical entries:
@@ -61,7 +61,7 @@ Typical entries:
 
 ## Reading Order
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-2. [docs/book/reference-nats-surface.md](docs/book/reference-nats-surface.md)
+1. [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+2. [docs/book/reference-nats-surface.md](reference-nats-surface.md)
 3. one narrower NATS subpage
-4. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+4. [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)

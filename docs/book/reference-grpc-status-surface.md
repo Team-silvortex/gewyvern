@@ -27,9 +27,9 @@ application-level failure.
 
 ## Reading Order
 
-1. [docs/book/reference-grpc-surface.md](docs/book/reference-grpc-surface.md)
-2. [docs/book/reference-grpc-call-surface.md](docs/book/reference-grpc-call-surface.md)
-3. [docs/book/reference-protocol-operator-playbook.md](docs/book/reference-protocol-operator-playbook.md)
+1. [docs/book/reference-grpc-surface.md](reference-grpc-surface.md)
+2. [docs/book/reference-grpc-call-surface.md](reference-grpc-call-surface.md)
+3. [docs/book/reference-protocol-operator-playbook.md](reference-protocol-operator-playbook.md)
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

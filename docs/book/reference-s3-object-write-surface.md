@@ -3,7 +3,7 @@
 The S3 object-write surface tracks object upload, replacement, and deletion
 requests on S3-compatible HTTP endpoints.
 
-Family hub: [S3 surface](docs/book/reference-s3-surface.md)
+Family hub: [S3 surface](reference-s3-surface.md)
 
 Canonical entries: `put-object`, `delete-object`
 

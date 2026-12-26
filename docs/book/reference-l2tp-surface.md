@@ -5,9 +5,9 @@ prepared UDP facts with port `1701` on either side.
 
 Read this alongside:
 
-- [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-- [docs/book/reference-l2tp-tunnel-surface.md](docs/book/reference-l2tp-tunnel-surface.md)
-- [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+- [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+- [docs/book/reference-l2tp-tunnel-surface.md](reference-l2tp-tunnel-surface.md)
+- [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)
 
 ## Entries
 

@@ -3,7 +3,7 @@
 The S3 object-read surface tracks bucket listing, object metadata probes, and
 object download requests on S3-compatible HTTP endpoints.
 
-Family hub: [S3 surface](docs/book/reference-s3-surface.md)
+Family hub: [S3 surface](reference-s3-surface.md)
 
 Canonical entries: `list-buckets`, `head-object`, `get-object`
 

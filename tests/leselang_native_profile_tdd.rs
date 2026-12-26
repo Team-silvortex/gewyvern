@@ -96,7 +96,7 @@ fn upstream_workspace_metadata_has_five_native_owners_without_product_features()
     assert_eq!(owners.len(), upstream::NATIVE_CRATES.len());
     for name in upstream::NATIVE_CRATES {
         let package = owners.iter().find(|p| p["name"] == *name).unwrap();
-        assert_eq!(package["version"], "0.1.0");
+        assert_eq!(package["version"], upstream::NATIVE_VERSION);
         assert_eq!(package["license"], "MIT");
         assert_eq!(
             Path::new(package["manifest_path"].as_str().unwrap()),
@@ -645,7 +645,18 @@ fn assembled_group_restore_reuses_cold_checks_without_a_second_meter_or_executio
         .split("fn check_group_reply<")
         .next()
         .unwrap();
-    assert!(restore.contains("admit(&reply).map_err(GroupReplyError::Native)?"));
+    let (checks, handoff) = restore
+        .split_once("let admission = admit(&reply);")
+        .unwrap();
+    assert!(checks.contains("check_group_reply(group, &accepted, limits)?"));
+    assert!(handoff.contains("reply.finish_admission(admission)"));
+    let finish = source.split_once("fn finish_admission<").unwrap().1;
+    let (refusal, success) = finish
+        .split_once("return Err(GroupReplyError::Native(error))")
+        .unwrap();
+    assert!(refusal.contains("if let Err(error) = admission"));
+    assert!(refusal.contains("drop(self)"));
+    assert!(success.contains("Ok(self)"));
     for forbidden in [
         "Fuel::new",
         "fuel.charge",

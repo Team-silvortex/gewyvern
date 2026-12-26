@@ -1,9 +1,10 @@
 # Leserpent read-only rules
 
 This is a Rust host for the independent, MIT-licensed
-[LeseLang 0.4.7 source release](https://github.com/Team-silvortex/leselang/tree/352ec9c2c515decc25edb15f519ab1a99555c01e).
+[LeseLang 0.5.1 source](https://github.com/Team-silvortex/leselang/tree/7e864cd7b05cdbe26a2fa516f19ab72f2d561539).
 Its own Cargo workspace and [lock](Cargo.lock) keep the standalone VM out of
-the product's 0.1.0 compatibility graph. No sibling checkout, Node, sign-in
+the product's compatibility graph while sharing the same language revision.
+The private host package version is not the VM version. No sibling checkout, Node, sign-in
 or running service is required. The legacy daemon VM does not execute these
 rules. No automatic fallback interprets them as another language profile.
 

@@ -3,7 +3,7 @@
 The Cassandra session surface tracks native protocol startup and authentication
 prompts before ordinary CQL query traffic is meaningful.
 
-Family hub: [Cassandra surface](docs/book/reference-cassandra-surface.md)
+Family hub: [Cassandra surface](reference-cassandra-surface.md)
 
 Canonical entries: `startup`, `authenticate`
 

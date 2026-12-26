@@ -12,8 +12,8 @@ Use it for:
 
 Primary subpages:
 
-- [docs/book/reference-coap-get-surface.md](docs/book/reference-coap-get-surface.md)
-- [docs/book/reference-coap-write-surface.md](docs/book/reference-coap-write-surface.md)
+- [docs/book/reference-coap-get-surface.md](reference-coap-get-surface.md)
+- [docs/book/reference-coap-write-surface.md](reference-coap-write-surface.md)
 
 Current canonical entries:
 
@@ -68,7 +68,7 @@ See [timing and truncation](../export-format.md#program_timing).
 
 Read in this order:
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-2. [docs/book/reference-coap-surface.md](docs/book/reference-coap-surface.md)
+1. [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+2. [docs/book/reference-coap-surface.md](reference-coap-surface.md)
 3. one exact CoAP subpage
-4. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+4. [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)

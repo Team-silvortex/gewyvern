@@ -38,7 +38,7 @@ Protocol package aliases also remain accepted:
 
 Return to the family hub:
 
-- [docs/book/reference-coap-surface.md](docs/book/reference-coap-surface.md)
+- [docs/book/reference-coap-surface.md](reference-coap-surface.md)
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

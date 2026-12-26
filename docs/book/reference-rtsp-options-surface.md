@@ -46,7 +46,7 @@ may report unsupported offsets; use an adequately sampled prefix, never a
 fabricated success. See the [real Linux proof](../fixtures/gewyvern_rtsp_linux_x86_64_20261113.json).
 
 For the broader family map, see
-[docs/book/reference-rtsp-surface.md](docs/book/reference-rtsp-surface.md).
+[docs/book/reference-rtsp-surface.md](reference-rtsp-surface.md).
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

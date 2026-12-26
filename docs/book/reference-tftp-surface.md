@@ -38,6 +38,6 @@ See the [offline evidence limits](../protocol-capability-map.md#udp-message-evid
 
 Read in this order:
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-2. [docs/book/reference-tftp-surface.md](docs/book/reference-tftp-surface.md)
-3. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+1. [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+2. [docs/book/reference-tftp-surface.md](reference-tftp-surface.md)
+3. [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)

@@ -35,8 +35,8 @@ See the [offline evidence limits](../protocol-capability-map.md#link-and-icmp-ev
 
 Read this alongside:
 
-- [docs/book/reference-arp-surface.md](docs/book/reference-arp-surface.md)
-- [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+- [docs/book/reference-arp-surface.md](reference-arp-surface.md)
+- [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

@@ -8,12 +8,12 @@ for the active `2.9.x` line.
 
 Read this alongside:
 
-- [docs/book/reference-protocol-command-paths.md](docs/book/reference-protocol-command-paths.md)
-- [docs/book/reference-protocol-validation-paths.md](docs/book/reference-protocol-validation-paths.md)
-- [docs/book/reference-protocol-release-handbook.md](docs/book/reference-protocol-release-handbook.md)
-- [docs/book/how-to-validate-runtime-surface.md](docs/book/how-to-validate-runtime-surface.md)
-- [docs/script-entrypoints.md](docs/script-entrypoints.md)
-- [docs/release-checklist.md](docs/release-checklist.md)
+- [docs/book/reference-protocol-command-paths.md](reference-protocol-command-paths.md)
+- [docs/book/reference-protocol-validation-paths.md](reference-protocol-validation-paths.md)
+- [docs/book/reference-protocol-release-handbook.md](reference-protocol-release-handbook.md)
+- [docs/book/how-to-validate-runtime-surface.md](how-to-validate-runtime-surface.md)
+- [docs/script-entrypoints.md](../script-entrypoints.md)
+- [docs/release-checklist.md](../release-checklist.md)
 
 ## When To Use This Page
 
@@ -47,11 +47,11 @@ That order is deliberate:
 
 Families:
 
-- [docs/book/reference-http-surface.md](docs/book/reference-http-surface.md)
-- [docs/book/reference-https-surface.md](docs/book/reference-https-surface.md)
-- [docs/book/reference-tls-surface.md](docs/book/reference-tls-surface.md)
-- [docs/book/reference-http3-surface.md](docs/book/reference-http3-surface.md)
-- [docs/book/reference-quic-surface.md](docs/book/reference-quic-surface.md)
+- [docs/book/reference-http-surface.md](reference-http-surface.md)
+- [docs/book/reference-https-surface.md](reference-https-surface.md)
+- [docs/book/reference-tls-surface.md](reference-tls-surface.md)
+- [docs/book/reference-http3-surface.md](reference-http3-surface.md)
+- [docs/book/reference-quic-surface.md](reference-quic-surface.md)
 
 First commands:
 
@@ -73,9 +73,9 @@ Use this branch when the symptom looks like:
 
 Families:
 
-- [docs/book/reference-dns-surface.md](docs/book/reference-dns-surface.md)
-- [docs/book/reference-ssh-surface.md](docs/book/reference-ssh-surface.md)
-- [docs/book/reference-socks5-surface.md](docs/book/reference-socks5-surface.md)
+- [docs/book/reference-dns-surface.md](reference-dns-surface.md)
+- [docs/book/reference-ssh-surface.md](reference-ssh-surface.md)
+- [docs/book/reference-socks5-surface.md](reference-socks5-surface.md)
 
 First commands:
 
@@ -95,13 +95,13 @@ Use this branch when the symptom looks like:
 
 Families:
 
-- [docs/book/reference-management-udp-failure-semantics.md](docs/book/reference-management-udp-failure-semantics.md)
-- [docs/book/reference-management-udp-role-matrix.md](docs/book/reference-management-udp-role-matrix.md)
-- [docs/book/reference-management-udp-diagnosis-matrix.md](docs/book/reference-management-udp-diagnosis-matrix.md)
-- [docs/book/reference-snmp-surface.md](docs/book/reference-snmp-surface.md)
-- [docs/book/reference-ntp-surface.md](docs/book/reference-ntp-surface.md)
-- [docs/book/reference-dhcp-surface.md](docs/book/reference-dhcp-surface.md)
-- [docs/book/reference-stun-surface.md](docs/book/reference-stun-surface.md)
+- [docs/book/reference-management-udp-failure-semantics.md](reference-management-udp-failure-semantics.md)
+- [docs/book/reference-management-udp-role-matrix.md](reference-management-udp-role-matrix.md)
+- [docs/book/reference-management-udp-diagnosis-matrix.md](reference-management-udp-diagnosis-matrix.md)
+- [docs/book/reference-snmp-surface.md](reference-snmp-surface.md)
+- [docs/book/reference-ntp-surface.md](reference-ntp-surface.md)
+- [docs/book/reference-dhcp-surface.md](reference-dhcp-surface.md)
+- [docs/book/reference-stun-surface.md](reference-stun-surface.md)
 
 First commands:
 
@@ -122,9 +122,9 @@ Use this branch when the symptom looks like:
 
 Families:
 
-- [docs/book/reference-postgres-surface.md](docs/book/reference-postgres-surface.md)
-- [docs/book/reference-mysql-surface.md](docs/book/reference-mysql-surface.md)
-- [docs/book/reference-redis-surface.md](docs/book/reference-redis-surface.md)
+- [docs/book/reference-postgres-surface.md](reference-postgres-surface.md)
+- [docs/book/reference-mysql-surface.md](reference-mysql-surface.md)
+- [docs/book/reference-redis-surface.md](reference-redis-surface.md)
 
 First commands:
 
@@ -153,8 +153,8 @@ bash scripts/validation/high_frequency_validation.sh
 
 Key grouped checks:
 
-- [scripts/validation/registry_validation.sh](scripts/validation/registry_validation.sh)
-- [scripts/validation/high_frequency_validation.sh](scripts/validation/high_frequency_validation.sh)
+- [scripts/validation/registry_validation.sh](../../scripts/validation/registry_validation.sh)
+- [scripts/validation/high_frequency_validation.sh](../../scripts/validation/high_frequency_validation.sh)
 
 Use this layer to answer:
 
@@ -189,7 +189,7 @@ structured jumps before inventing your own detour:
 
 For the exact machine-facing contract, keep nearby:
 
-- [docs/book/reference-protocol-reading-companions.md](docs/book/reference-protocol-reading-companions.md)
+- [docs/book/reference-protocol-reading-companions.md](reference-protocol-reading-companions.md)
 
 ## Release Confidence
 
@@ -203,9 +203,9 @@ bash scripts/validation/three_module_stack_smoke.sh
 
 Key scripts:
 
-- [scripts/packaging/release_gate.sh](scripts/packaging/release_gate.sh)
-- [scripts/packaging/release_container_check.sh](scripts/packaging/release_container_check.sh)
-- [scripts/validation/three_module_stack_smoke.sh](scripts/validation/three_module_stack_smoke.sh)
+- [scripts/packaging/release_gate.sh](../../scripts/packaging/release_gate.sh)
+- [scripts/packaging/release_container_check.sh](../../scripts/packaging/release_container_check.sh)
+- [scripts/validation/three_module_stack_smoke.sh](../../scripts/validation/three_module_stack_smoke.sh)
 
 Use this layer when the real question is:
 

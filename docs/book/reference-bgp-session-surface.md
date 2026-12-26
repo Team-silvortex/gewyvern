@@ -8,8 +8,8 @@ message proves the state of the peer.
 - family: `bgp`
 - entries: `open`, `keepalive`
 - shelf key: `session`
-- DSL: [dsl/bgp_open_path.gewy](dsl/bgp_open_path.gewy)
-- DSL: [dsl/bgp_keepalive_path.gewy](dsl/bgp_keepalive_path.gewy)
+- DSL: [dsl/bgp_open_path.gewy](../../dsl/bgp_open_path.gewy)
+- DSL: [dsl/bgp_keepalive_path.gewy](../../dsl/bgp_keepalive_path.gewy)
 
 ## Aliases
 
@@ -35,7 +35,7 @@ message proves the state of the peer.
 
 ## Related Pages
 
-- [docs/book/reference-bgp-surface.md](docs/book/reference-bgp-surface.md)
+- [docs/book/reference-bgp-surface.md](reference-bgp-surface.md)
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

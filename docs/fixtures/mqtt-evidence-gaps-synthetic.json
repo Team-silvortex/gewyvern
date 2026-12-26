@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "kind": "mqtt311_broker_frames",
+  "scope": "ipv4_loopback_client_ingress",
+  "cgroup": "/sys/fs/cgroup/private-mqtt-client",
+  "remote_tcp_port": 1883,
+  "incomplete": true,
+  "counters": {"unanchored_payload_packets":1,"missing_cookie":0,"admission_failures":0,"invalid_packets":0},
+  "connections": [
+    {
+      "socket_cookie": "76404101",
+      "local_port": 49101,
+      "outcome": "framed",
+      "server_payload_segments": 1,
+      "events": [
+        {"type":"connack","return_code":0,"session_present":false},
+        {"type":"pubrec","packet_id":18}
+      ]
+    },
+    {
+      "socket_cookie": "76404102",
+      "local_port": 49102,
+      "outcome": "partial_frame",
+      "server_payload_segments": 0,
+      "events": []
+    },
+    {
+      "socket_cookie": "76404103",
+      "local_port": 49103,
+      "outcome": "limit_reached",
+      "server_payload_segments": 4,
+      "events": []
+    }
+  ]
+}

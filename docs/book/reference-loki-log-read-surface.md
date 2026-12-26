@@ -3,7 +3,7 @@
 The Loki log-read surface tracks LogQL query, live tail, labels, and series
 metadata requests.
 
-Family hub: [Loki surface](docs/book/reference-loki-surface.md)
+Family hub: [Loki surface](reference-loki-surface.md)
 
 Canonical entries: `query`, `tail`, `labels`
 

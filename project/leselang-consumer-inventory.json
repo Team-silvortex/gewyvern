@@ -1,222 +1,862 @@
 {
   "schema_version": 1,
   "repository": "https://github.com/Team-silvortex/leselang",
-  "revision": "5f86dfb8dd79a28986fe5eb4cbfe6b044796f935",
+  "revision": "7e864cd7b05cdbe26a2fa516f19ab72f2d561539",
   "files": [
     {
-      "path": "consumer/examples/native_counter.rs",
+      "path": "consumer/examples/catalog_agent.rs",
+      "sha256": "010071d08c645a488f2c63d29bb0cab54da7a2ebfb7e2bce2b2c10b2574e9927",
+      "bytes": 16046
+    },
+    {
+      "path": "consumer/examples/catalog_agent/calculator.rs",
+      "sha256": "cfe9dadcaa00074d739ce78e6fc7251d3140f59d683301f541500915b66f1d58",
+      "bytes": 16207
+    },
+    {
+      "path": "consumer/examples/catalog_agent/plan.rs",
+      "sha256": "463cc7d25bba917020f2268a2c107825aaa87c444d23b4a10bb14ecfe226d970",
+      "bytes": 11973
+    },
+    {
+      "path": "consumer/examples/catalog_agent/plan/catalog.rs",
+      "sha256": "3d2ef73425a681f623741a5105e65a7449dc564920d02911c1e10c398bf0bf6c",
+      "bytes": 4902
+    },
+    {
+      "path": "consumer/examples/catalog_agent/plan/json.rs",
+      "sha256": "052bfeb28f99105cb99234a3e2b6f480d9b5e02f4de35a85884e0882a475fbde",
+      "bytes": 2858
+    },
+    {
+      "path": "consumer/examples/catalog_agent/plan/legacy.rs",
+      "sha256": "f0c3b8f962d71c27389329375fd900e680b6e1ab34cfb294f7596d191b31ff50",
+      "bytes": 13799
+    },
+    {
+      "path": "consumer/examples/catalog_agent/plan/tests.rs",
+      "sha256": "cce92fe6446587c2802109759181e66a3f93a043cc3d560ce29eb0c21c2d6ac4",
+      "bytes": 20198
+    },
+    {
+      "path": "consumer/examples/catalog_agent/process.rs",
+      "sha256": "6b6de22205be9e6f7b738cba8b003305287451168611881ef3679f491eb76b56",
+      "bytes": 4987
+    },
+    {
+      "path": "consumer/examples/catalog_agent/semantic/mod.rs",
+      "sha256": "e14235bba1e5a2da2e348edadf86620e4d60a6776df4e0a67cfe25b087897b1d",
+      "bytes": 657
+    },
+    {
+      "path": "consumer/examples/catalog_agent/semantic/report.rs",
+      "sha256": "0632d15f1e1caefb87eb9f30c47d81ace1bf540adf89b64763e6a44217015214",
+      "bytes": 7391
+    },
+    {
+      "path": "consumer/examples/catalog_agent/semantic/source.rs",
+      "sha256": "15357e78d5cdd2e21072faa154b7f26abf50f81ccfc1c41055c78a67481fe9f5",
+      "bytes": 12608
+    },
+    {
+      "path": "consumer/examples/catalog_agent/semantic/tests.rs",
+      "sha256": "81f135156f333196256c90f659b667fa8d1afc3215777610e5fc44360b262262",
+      "bytes": 17646
+    },
+    {
+      "path": "consumer/examples/catalog_agent/semantic/v2_tests.rs",
+      "sha256": "6bd7f75bcf02603e39f007c839ff0a34edde39ec0edac1b61ddc41ebe78d69ba",
+      "bytes": 15168
+    },
+    {
+      "path": "consumer/examples/catalog_agent/semantic/v3_tests.rs",
+      "sha256": "cc4d3c74026e71195ac07ee6dbefcb0d60d10c6431fb7fc60068e45d0175b483",
+      "bytes": 9371
+    },
+    {
+      "path": "consumer/examples/catalog_agent/tests.rs",
+      "sha256": "86bc6f860c6bc47bbfe3e8edec9d1a11b739802357e023866135b5f14c386ba2",
+      "bytes": 38136
+    },
+    {
+      "path": "consumer/examples/directory_catalog.rs",
+      "sha256": "286295256e4b353c022f2b1304b3ee6b1e1d13c3183c5cd30621b942d6efd17c",
+      "bytes": 5769
+    },
+    {
+      "path": "consumer/examples/inventory_bindings/main.rs",
+      "sha256": "df6fbaba937a4552f1d3525a112aa1583c45267319468e9cb72e5d67f39659d4",
+      "bytes": 10930
+    },
+    {
+      "path": "consumer/examples/inventory_bindings/tests.rs",
+      "sha256": "3a8bd16c08a396e9b610c1fc8cb7ab6c9e12cf3d87efa4c39698577031ece006",
+      "bytes": 2199
+    },
+    {
+      "path": "consumer/examples/inventory_endpoint/main.rs",
+      "sha256": "a53194b0114d061ffb96316a0b17fc613e318b0ce466f7e72ae5861215b1869f",
+      "bytes": 11674
+    },
+    {
+      "path": "consumer/examples/inventory_endpoint/tests.rs",
+      "sha256": "e734c9ece60bacaf19945c4e63fc3c41a5d88f9fac00632971d25ccd904b8101",
+      "bytes": 5204
+    },
+    {
+      "path": "consumer/examples/mapped_inventory/main.rs",
+      "sha256": "32d516cb194d6b9edf6b2afc09af559b5639643756a08ab5149f0eac7181a5e8",
+      "bytes": 4046
+    },
+    {
+      "path": "consumer/examples/mapped_inventory/stock.rs",
+      "sha256": "3719de21b0a18dfda402342888b7353420b048a0c907c09ed9a8f8be7a703668",
+      "bytes": 1475
+    },
+    {
+      "path": "consumer/examples/ticket_endpoint/main.rs",
+      "sha256": "36962d23c2ff6c525990e41bf97e6fd1ebc283e7c18f5bc0c97e8f7aa6c3945b",
+      "bytes": 8490
+    },
+    {
+      "path": "consumer/examples/ticket_endpoint/tests.rs",
+      "sha256": "17ff4db30c0d6fdcb4e7e6bab278d24db2f4b45e781686f58153a70ffa145456",
+      "bytes": 5795
+    },
+    {
+      "path": "consumer/support/directory_log.rs",
+      "sha256": "6028d8e835faab9c717ebd6615be8aa646410d10be2fdbae9317dd97d479809d",
+      "bytes": 1219
+    },
+    {
+      "path": "consumer/tests/argument_binding.rs",
+      "sha256": "aa64d1ef11eddf7c917cbcc98bf39a9abbea7c69e6153f70ecbd163616a41052",
+      "bytes": 57
+    },
+    {
+      "path": "consumer/tests/capture_correspondence.rs",
+      "sha256": "66315c7fc81a941aca981936900ada120e274641cc193fa556fa7482a03e1212",
+      "bytes": 72
+    },
+    {
+      "path": "consumer/tests/capture_extension.rs",
+      "sha256": "bf71c85c624cd6ef548ba0ee7b6290e3d79d6746ae15419c12a7eed1e5508793",
+      "bytes": 67
+    },
+    {
+      "path": "consumer/tests/captured_reentry.rs",
+      "sha256": "5b3f7df060d808f73097dffd90b7ac2fd96aec32b0b22470eec119db3bb14853",
+      "bytes": 57
+    },
+    {
+      "path": "consumer/tests/catalog_discovery.rs",
+      "sha256": "d1ed6564cff813124adbde65164e2be1cb24fa637841b538e57ab901c08ee313",
+      "bytes": 24677
+    },
+    {
+      "path": "consumer/tests/checkpoint_recovery.rs",
+      "sha256": "41f8a3ea6f7d51322c2cbd4b0495f1d6bed6e143c4647a2dae6fc630a93df56a",
+      "bytes": 60
+    },
+    {
+      "path": "consumer/tests/computation_profile.rs",
+      "sha256": "92be914ad439b54e31fce4632a2ecfb5a1b958ced895da36c717fd5e5f72bf4b",
+      "bytes": 223
+    },
+    {
+      "path": "consumer/tests/continuation_context.rs",
+      "sha256": "096d804d3c0007eb589694468903642c1821dc1ca09a8b4d927da37abd3faf48",
+      "bytes": 70
+    },
+    {
+      "path": "consumer/tests/continuation_frame.rs",
+      "sha256": "a39ff45937889c8e9fe39cfb857c05e7a1dc6b252778622c6ef15ff25cc91bf2",
+      "bytes": 62
+    },
+    {
+      "path": "consumer/tests/control_session.rs",
+      "sha256": "b2ca0cf5c2ad2fa6aa6da5fe25b4f681d0ade56004f7263cb76f6aee378f236b",
+      "bytes": 108
+    },
+    {
+      "path": "consumer/tests/control_session/cleanup.rs",
+      "sha256": "debf253521ff0fa114fed538d3b44ab9f318ecad5d8b19d07873d410a0926d36",
+      "bytes": 10867
+    },
+    {
+      "path": "consumer/tests/core_identity.rs",
+      "sha256": "d01a774b2064bc3dc9a4357c2f7dd908c7e313db187238a2554754a2ad433f16",
+      "bytes": 54
+    },
+    {
+      "path": "consumer/tests/declaration_source.rs",
+      "sha256": "033627e7fb3d03901d9acb8922038bf9cdde4923b11c793bffd558928ea7b996",
+      "bytes": 59
+    },
+    {
+      "path": "consumer/tests/dispatch_capacity.rs",
+      "sha256": "d74cdb4e1c0c35587b1b30ac2a05e10583a794acb237fdaa4b426a28e890088e",
+      "bytes": 67
+    },
+    {
+      "path": "consumer/tests/dispatch_data.rs",
+      "sha256": "b6ae70286f99f9455beb8b898ce12ba4ace6edc528ebc8e287647ce83b0b0c59",
+      "bytes": 63
+    },
+    {
+      "path": "consumer/tests/dispatch_lease.rs",
+      "sha256": "5654e2c462be09c29f2aaa8f950cc71620135517bc2376cc8f4ac744596a5e6e",
+      "bytes": 64
+    },
+    {
+      "path": "consumer/tests/dispatch_plan.rs",
+      "sha256": "87cdf82fbbdf36bed2c0dcf3382d12833ed2f869f32c103afd63f7ae4a347715",
+      "bytes": 63
+    },
+    {
+      "path": "consumer/tests/durable_control.rs",
+      "sha256": "c3392f2843dcd57766d114eb258532a5670108e6e9aab78412b6f14ea1e35c98",
+      "bytes": 224
+    },
+    {
+      "path": "consumer/tests/embedding.rs",
+      "sha256": "483fa69bc647c7000144797b83b8e7a22c988755661f456079db795f8d496c56",
+      "bytes": 30275
+    },
+    {
+      "path": "consumer/tests/embedding_diagnostics.rs",
+      "sha256": "e511292bcb4fe300d1d1b630580fd67e7e9267094dce1e13d8ee0bd28bedd122",
+      "bytes": 16130
+    },
+    {
+      "path": "consumer/tests/entry_points.rs",
+      "sha256": "b55ba48f387c5407db2d85d5fc617db83e4fd9261155c459797b6158d977aa52",
+      "bytes": 18412
+    },
+    {
+      "path": "consumer/tests/fold_preparation.rs",
+      "sha256": "9aa5816e143f6009f158dd8615e848ad3d0cdac35969dafd812f3c349c943c27",
+      "bytes": 57
+    },
+    {
+      "path": "consumer/tests/group_graph.rs",
+      "sha256": "18320520f13ca09716c05ced5dc052702012b43aa33005d2dc4e77447c9173f1",
+      "bytes": 61
+    },
+    {
+      "path": "consumer/tests/host_protocol.rs",
+      "sha256": "d9f09d3a9497d6397a25c5f03309c1fd782ebcfbeb94b3f9c673b6339da7bb7d",
+      "bytes": 104
+    },
+    {
+      "path": "consumer/tests/interface_mapping.rs",
+      "sha256": "bbadea29b15530e602972bee9a2a17936f514a94d46e72173fe57eece33e4e3d",
+      "bytes": 15921
+    },
+    {
+      "path": "consumer/tests/local_execution.rs",
+      "sha256": "5727a3316c35f9fdefc991f57c565fd86ff876797b53ba4b2c553be84816c602",
+      "bytes": 65
+    },
+    {
+      "path": "consumer/tests/local_names.rs",
+      "sha256": "6d97b3a2640ddcd9b6f0069b4b5e4649a4f7b1c7b76eb5a1f5a9b840ab5493a1",
+      "bytes": 52
+    },
+    {
+      "path": "consumer/tests/loop_preparation.rs",
+      "sha256": "99c7e33479892ec62f07925d353ca59b52c4fd51e6df9c1e468955c90250b6e8",
+      "bytes": 57
+    },
+    {
+      "path": "consumer/tests/lost_reply.rs",
+      "sha256": "a3650b5dab066494e27ef14e45864029a466f298548563732db0d88bb62dd3fd",
+      "bytes": 16760
+    },
+    {
+      "path": "consumer/tests/namespaced_operations.rs",
+      "sha256": "80cf93974f198f42b2496b17ef6b5d8141eca457a2f84092f6d61a48c9894aa5",
+      "bytes": 141
+    },
+    {
+      "path": "consumer/tests/native_host_pipeline.rs",
+      "sha256": "4430f6ab0428be2d4829ed24fd02bb928ff27f7627017ec8e3736bd51c37f91e",
+      "bytes": 311
+    },
+    {
+      "path": "consumer/tests/native_vm_embedding.rs",
+      "sha256": "9730d97dc090bc486d1f5545a160561bb560fc2f163d0a6c226b8da1e215fb0a",
+      "bytes": 139
+    },
+    {
+      "path": "consumer/tests/operation_evidence.rs",
+      "sha256": "0092093e649e211a31fa726ead605c02afb435c951768cb8bcff231da51cdf45",
+      "bytes": 15301
+    },
+    {
+      "path": "consumer/tests/outcome_summary.rs",
+      "sha256": "c906c50e8ea4d5cda82214d40a3368a1f8ad00389467f79177c1687c156151bc",
+      "bytes": 65
+    },
+    {
+      "path": "consumer/tests/owned_scope.rs",
+      "sha256": "1546cb887add225d2dc3e54b6c9e52bca21439daca949a669ae3a423345ae8ad",
+      "bytes": 61
+    },
+    {
+      "path": "consumer/tests/prepared_counter_host.rs",
+      "sha256": "8926bd276370781213b63df7a90eee61057a1ff62958283e5455d0cb7a42e3bc",
+      "bytes": 61
+    },
+    {
+      "path": "consumer/tests/prepared_gui_host.rs",
+      "sha256": "9223de6168ea16074509ea8e9d8b1b1123a43c9d02a9666152f80782f3b1dcbf",
+      "bytes": 130
+    },
+    {
+      "path": "consumer/tests/receipt_jobs.rs",
+      "sha256": "01f016f4ae4cca858eecface2b25e1c098866a86a5fe8b380b4f838e8718a0dc",
+      "bytes": 12386
+    },
+    {
+      "path": "consumer/tests/recovery_fences.rs",
+      "sha256": "c0ccd56856e890f717756fd431baa03a2e47712ea91682efde65b36a1d40720e",
+      "bytes": 64
+    },
+    {
+      "path": "consumer/tests/repository_boundary.rs",
+      "sha256": "e04acb42397e25c8bcd89284bb454cfe813cca4433c0678e64198b3e4cd0df06",
+      "bytes": 15626
+    },
+    {
+      "path": "consumer/tests/retry_schedule.rs",
+      "sha256": "4fd5e710c86e5fdded45b9c78beba53d58abeb5436b60737b1e3d9ad71ce8b6c",
+      "bytes": 64
+    },
+    {
+      "path": "consumer/tests/return_stack.rs",
+      "sha256": "84202e8de47cea1430390f6399bc684bc1428f2783b4fa91407a6c897e51c489",
+      "bytes": 53
+    },
+    {
+      "path": "consumer/tests/saved_call.rs",
+      "sha256": "ae86c11f50497ef2edd74e80bd28f140d5beb19470c933fb4a2a5eb1ae7411e6",
+      "bytes": 130
+    },
+    {
+      "path": "consumer/tests/saved_group.rs",
+      "sha256": "79d41ff6aafe3ae9bf58879c40ab4c61ed93558329308688f59272f8c724eb2a",
+      "bytes": 188
+    },
+    {
+      "path": "consumer/tests/saved_group/nested.rs",
+      "sha256": "ac096fb2edf392ea1215384d81025f029eafe387235f0fb82f15bf4167824e07",
+      "bytes": 17659
+    },
+    {
+      "path": "consumer/tests/saved_parallel.rs",
+      "sha256": "19721810cf3b1839b53ca93ba29955deda927dee3584f13ec16777e3150b9973",
+      "bytes": 144
+    },
+    {
+      "path": "consumer/tests/saved_sequence.rs",
+      "sha256": "dafa3b81f57548330549d811e0cc9bcdad949b3a4feefd0a547bbe940927c648",
+      "bytes": 138
+    },
+    {
+      "path": "consumer/tests/scalar_form.rs",
+      "sha256": "4414f81d812741b9cb3681e09c636b1612a724beaf5210c6f5a6ac354fc2feb8",
+      "bytes": 52
+    },
+    {
+      "path": "consumer/tests/sequence_frontier.rs",
+      "sha256": "b1ee4081163c70a155ef29c2734a0652b73abc86ae5eefca0d053c591a4d70af",
+      "bytes": 67
+    },
+    {
+      "path": "consumer/tests/sequence_watermark.rs",
+      "sha256": "4af9a6ff3dc6e4466fc3166a1a81d31340856bef0c4727f94c0ca7d86cf9292b",
+      "bytes": 68
+    },
+    {
+      "path": "consumer/tests/session_logging.rs",
+      "sha256": "6372d62de42904c760e4bf5b4a8de9e64a8386041600f992b3f65f126d9bb83f",
+      "bytes": 17433
+    },
+    {
+      "path": "consumer/tests/source_formatting.rs",
+      "sha256": "34da1ef94592e96d05356668a5e8781aacf5e0614a5500bf63ac80778e270689",
+      "bytes": 9313
+    },
+    {
+      "path": "consumer/tests/source_preparation.rs",
+      "sha256": "ef6e9bbcb2bc2a06c04b3a519ae271be9ced6aab2046bf9f60a960cf1516b409",
+      "bytes": 59
+    },
+    {
+      "path": "consumer/tests/successor_chain.rs",
+      "sha256": "ddc4ac1ed976e13d9e4d4a6c8cea495d9cc5bc03dde3b8d7e02dcbc5161b92b5",
+      "bytes": 65
+    },
+    {
+      "path": "consumer/tests/support/lost_reply_relay.rs",
+      "sha256": "a4ae4b9f9b8adad4f055b342aff0509b25c86f1c0024f2366e6bbdeee0fa0821",
+      "bytes": 6472
+    },
+    {
+      "path": "consumer/tests/support/native_authority.rs",
+      "sha256": "b007fdea6332f13c6e358ee94a21b1463340f40ab2275117577bedc699e05ff8",
+      "bytes": 3350
+    },
+    {
+      "path": "consumer/tests/support/native_checkpoint.rs",
+      "sha256": "b22305ad66ac1ca28a9d48f2cc8fafd6c7b618d0911a8d5c2c1ff61b8ca895ec",
+      "bytes": 33667
+    },
+    {
+      "path": "consumer/tests/support/native_concurrent_reopen.rs",
+      "sha256": "6dfdc6eb7d7820ee485b944ab3311dc140f842756267206d8f9019a913bd397e",
+      "bytes": 9621
+    },
+    {
+      "path": "consumer/tests/support/native_external.rs",
+      "sha256": "4d394941c91b18f13f379560849fe416f32eccdbb67da1cc608bb184c575a373",
+      "bytes": 38044
+    },
+    {
+      "path": "consumer/tests/support/native_external_cancel_intent.rs",
+      "sha256": "52f0efb99d31dfe9c6992c7118310f206c23c29045ebade4e800f06608ee554b",
+      "bytes": 6360
+    },
+    {
+      "path": "consumer/tests/support/native_external_cancel_publication.rs",
+      "sha256": "9ede4ad6344a2e96020d7849d327a2b3b6053a3094c6e71ce520ba7f8693e250",
+      "bytes": 13101
+    },
+    {
+      "path": "consumer/tests/support/native_external_cancellation.rs",
+      "sha256": "6ef2051a04778327655d15b9570fb2772849afdbb6bd79e5af7ae5c028edd885",
+      "bytes": 18959
+    },
+    {
+      "path": "consumer/tests/support/native_external_intent_publication.rs",
+      "sha256": "f8286b230bbf9b724ca61d89e2487a1982b22b2b303ecdf9492d6a1d0cf900e3",
+      "bytes": 15623
+    },
+    {
+      "path": "consumer/tests/support/native_external_overlap.rs",
+      "sha256": "ecc3eedc9aaabdc10850c77f544f125ce70bbb830dccb26259ebcdc008709975",
+      "bytes": 13890
+    },
+    {
+      "path": "consumer/tests/support/native_external_pair.rs",
+      "sha256": "8e447ee4cee4dc42d8830872cb6ea802efe26c8cc9b6c6873472b003e35b59d5",
+      "bytes": 14311
+    },
+    {
+      "path": "consumer/tests/support/native_external_panel.rs",
+      "sha256": "34b76f68e249ec4f9b298b696f1a40ef081cdfd2635ad8d7d77095a439b005b3",
+      "bytes": 7730
+    },
+    {
+      "path": "consumer/tests/support/native_external_parent_decision.rs",
+      "sha256": "c5c31aeb7013bf5b3f14568dbcdb039130e086d6776790ee75dfcb0461777a70",
+      "bytes": 15596
+    },
+    {
+      "path": "consumer/tests/support/native_external_publication.rs",
+      "sha256": "fbbfe4008fa27cfdb8e130feaa9370b803726a2e02b02d28eb45f4580ef5a32b",
+      "bytes": 10264
+    },
+    {
+      "path": "consumer/tests/support/native_external_write_pair.rs",
+      "sha256": "cf7242b95435181f1d58edb262fb501f25d6a4dbae59c2946deb42120a7ca659",
+      "bytes": 13827
+    },
+    {
+      "path": "consumer/tests/support/native_external_write_publication.rs",
+      "sha256": "3ec00401b39c204f22d0ff2ef9285a10aadf6e527e4ed90cd153d9b0e6b1b7ad",
+      "bytes": 9970
+    },
+    {
+      "path": "consumer/tests/support/native_external_write_reconciliation.rs",
+      "sha256": "2b15acbb76ca3b87b766f09f5ed121b8704c2c97e9cb7b3df472addc6360d069",
+      "bytes": 13936
+    },
+    {
+      "path": "consumer/tests/support/native_group_checkpoint.rs",
+      "sha256": "8daa0c0243ce1a200e83ce87879c20818e5b7abd499869e2ca3f64827ccc7bd9",
+      "bytes": 156742
+    },
+    {
+      "path": "consumer/tests/support/native_group_handoff.rs",
+      "sha256": "7cb2ce42e0eabf968e119bdf03116a142bdbde862147aafe678575c102763895",
+      "bytes": 18886
+    },
+    {
+      "path": "consumer/tests/support/native_report_handoff.rs",
+      "sha256": "27e8bec82fbe1480f814e2ee8fb0cd95299d6af696b5632a381f5ed92a900c5c",
+      "bytes": 9394
+    },
+    {
+      "path": "consumer/tests/support/native_report_retirement.rs",
+      "sha256": "70b2c70556e170dd5fa2a10a8e6290e69b73da0348b5e0732982cdad66f835b4",
+      "bytes": 12571
+    },
+    {
+      "path": "consumer/tests/support/native_request_storage.rs",
+      "sha256": "adff41c441f05e4d4679a076781192507ecad77eec9f404e761dea84246dcbff",
+      "bytes": 5695
+    },
+    {
+      "path": "consumer/tests/support/native_revocation.rs",
+      "sha256": "2ba59139352737f32e14714e66056e7ef16c2dcba8fcef3846144d2a5ceaeae1",
+      "bytes": 10154
+    },
+    {
+      "path": "consumer/tests/support/protocol_host.rs",
+      "sha256": "14bf627be46307f43cd70bb42249a0cd187c6a31f365ecf6fc45620f9a6b8946",
+      "bytes": 245
+    },
+    {
+      "path": "consumer/tests/task_inputs.rs",
+      "sha256": "be38ccb6694bf94ed8a7e5224f697715700e14c1bc04f95ef93ce02dc5e018b0",
+      "bytes": 29936
+    },
+    {
+      "path": "crates/leselang-vm/examples/embedded_counter.rs",
+      "sha256": "a348724394bdef87f57acc08116d827125db3b032fa9e34a978e3fadac0e1be5",
+      "bytes": 2581
+    },
+    {
+      "path": "crates/leselang-vm/examples/native_counter.rs",
       "sha256": "7cd3426dc70c686577550a88084ae756c4d1fd1bc4d2d9bd31ba52c1d069b949",
       "bytes": 34011
     },
     {
-      "path": "consumer/tests/argument_binding.rs",
+      "path": "crates/leselang-vm/examples/protocol_hosts.rs",
+      "sha256": "19df559b46f8535be021cbeb49c1e42b7599edb98396361e05fe1aeaa1b5882b",
+      "bytes": 927
+    },
+    {
+      "path": "fixtures/rust/hir/argument_binding.rs",
       "sha256": "bb373a83eb666be18e9697af902237847c57e538ebeade8694ab801ef6aad8f7",
       "bytes": 12566
     },
     {
-      "path": "consumer/tests/capture_correspondence.rs",
-      "sha256": "5d1e88fc27b1432c450f151917690e92e121d9e1a401a0b469cde6cc14455e9a",
-      "bytes": 10596
-    },
-    {
-      "path": "consumer/tests/capture_extension.rs",
-      "sha256": "d770edd88be411b4e6808169a3db84df9e629547b0cac085099e4a7f4c362171",
-      "bytes": 10566
-    },
-    {
-      "path": "consumer/tests/captured_reentry.rs",
+      "path": "fixtures/rust/hir/captured_reentry.rs",
       "sha256": "4b65dc56a483925bc70d58eff8d6284f65ec792247bc165c0aaccd0ba4c17dee",
       "bytes": 14281
     },
     {
-      "path": "consumer/tests/checkpoint_recovery.rs",
-      "sha256": "70919297d1a831a43496cad7dec0c50199039eb7e6e55c503bf1d2471ce09bfd",
-      "bytes": 38368
-    },
-    {
-      "path": "consumer/tests/computation_profile.rs",
-      "sha256": "7c0f0f225066b0b5411afc68a7059623eca134402d4923d3dc92e0d7cd2d493a",
-      "bytes": 8678
-    },
-    {
-      "path": "consumer/tests/continuation_context.rs",
-      "sha256": "338626aa2078a1e4ea134d6a7faf3104fd4fcee6bd1cae5e3edeef6866ddfff7",
-      "bytes": 9547
-    },
-    {
-      "path": "consumer/tests/continuation_frame.rs",
-      "sha256": "ca31fd8015de615958b031e90f94fbaa1b9b4ee73ce6dfb4da0d5bd10718b143",
-      "bytes": 7776
-    },
-    {
-      "path": "consumer/tests/control_session.rs",
-      "sha256": "04e69d18f629da3170735b6240dd01ef2d391391642b570c17e42fbcb16acce9",
-      "bytes": 151832
-    },
-    {
-      "path": "consumer/tests/core_identity.rs",
-      "sha256": "9b5acb1424a871ce45122aa8b15fb4722b3c6c6e179866545be97da723581283",
-      "bytes": 2782
-    },
-    {
-      "path": "consumer/tests/declaration_source.rs",
-      "sha256": "a7bd0d2876e702d4c0cc9f0451ef130c9c237927f477a7a91046ba7a8afbc5b9",
-      "bytes": 18498
-    },
-    {
-      "path": "consumer/tests/dispatch_capacity.rs",
-      "sha256": "38ed96d10b64e164b10540ab6cd4bddedf1dedd457bd54435155c56c089ab0fe",
-      "bytes": 6249
-    },
-    {
-      "path": "consumer/tests/dispatch_data.rs",
-      "sha256": "d17c78c562e2af38e51f303c3b2cc396b08ffeb3a7cc1d6b9edf8f8b48e05a34",
-      "bytes": 8919
-    },
-    {
-      "path": "consumer/tests/dispatch_lease.rs",
-      "sha256": "182d3bf91996bc362503599528c988957fa9965d5d2496b13b0ded063278d7cf",
-      "bytes": 5446
-    },
-    {
-      "path": "consumer/tests/dispatch_plan.rs",
-      "sha256": "b625ea48e78d45697229fdcad8231d8c7014e176ea5cf3265ddcb3c5b213c5be",
-      "bytes": 18861
-    },
-    {
-      "path": "consumer/tests/durable_control.rs",
-      "sha256": "d496454415ec1e7f60a82e08a6db9327b4a23b328f19310b2789c1563a2b1553",
-      "bytes": 48039
-    },
-    {
-      "path": "consumer/tests/fold_preparation.rs",
-      "sha256": "bb285631621b481f2c6d307fcb3840ccf03f3c8fc2e614e6ff3de3c2b886d152",
-      "bytes": 19938
-    },
-    {
-      "path": "consumer/tests/group_graph.rs",
-      "sha256": "7f8bc2130df429539d72aa7d130c48f52fb00182477ab75df0f32ec26de637ef",
-      "bytes": 12071
-    },
-    {
-      "path": "consumer/tests/local_execution.rs",
-      "sha256": "c8ce25d82fe0a86e3a02f62cdccfce85af416da668a485d0c68799434a296d3a",
-      "bytes": 6528
-    },
-    {
-      "path": "consumer/tests/local_names.rs",
-      "sha256": "b20de022e62107709fd53a988dcd300d3c4714dedb9c44dcd8e4f959c140acd1",
-      "bytes": 3729
-    },
-    {
-      "path": "consumer/tests/loop_preparation.rs",
-      "sha256": "7e46aee2a6010ac6cadb479ad6bf07debafa1f39c6003c9452ce10640d9769f7",
-      "bytes": 15458
-    },
-    {
-      "path": "consumer/tests/native_host_pipeline.rs",
-      "sha256": "a2d2fe421293cb215766c9d06e3b6c9a1e00df4d9e05f434f5eb836760d88506",
-      "bytes": 369006
-    },
-    {
-      "path": "consumer/tests/native_vm_embedding.rs",
-      "sha256": "077fa4a82ddbdc649ada2b8a867049068f9bf0a98f6ba8e1da2917b3065a6c0c",
-      "bytes": 45317
-    },
-    {
-      "path": "consumer/tests/outcome_summary.rs",
-      "sha256": "d9a258bdcaa877336753fc2172b6404b2036dd52745182455cb0d1daad66f0ae",
-      "bytes": 8560
-    },
-    {
-      "path": "consumer/tests/owned_scope.rs",
-      "sha256": "0427292f4af39c5e7f65793e53f200c8f85d7973a63cc033b6533e8519527eb3",
-      "bytes": 7757
-    },
-    {
-      "path": "consumer/tests/prepared_counter_host.rs",
+      "path": "fixtures/rust/hir/catalog_group_source.rs",
       "sha256": "93103c72dcd9c3a562d15cfd5a7d504bc1d8ad26b14192d91dac2bc1bbfe9dc5",
       "bytes": 157411
     },
     {
-      "path": "consumer/tests/prepared_gui_host.rs",
-      "sha256": "262384ce702d8b6a72e94926e1bd93320b32663b563ec8c52b190d25d31a8842",
-      "bytes": 141315
+      "path": "fixtures/rust/hir/computation_profile.rs",
+      "sha256": "f09a5e044b0f678c399e7364beb459ef39b8f3b6f3501102c6f65f9846cfe69d",
+      "bytes": 8515
     },
     {
-      "path": "consumer/tests/recovery_fences.rs",
-      "sha256": "f3e4e8f7fc1f917704a7582098498a192caefe742973600f0c7dd98252a98c6b",
-      "bytes": 38785
+      "path": "fixtures/rust/hir/core_identity.rs",
+      "sha256": "9b5acb1424a871ce45122aa8b15fb4722b3c6c6e179866545be97da723581283",
+      "bytes": 2782
     },
     {
-      "path": "consumer/tests/repository_boundary.rs",
-      "sha256": "bd09e57e56b0a794d692cc819952d2bf627b46a0f08501694e14bdf1e7da3240",
-      "bytes": 6282
+      "path": "fixtures/rust/hir/declaration_source.rs",
+      "sha256": "a7bd0d2876e702d4c0cc9f0451ef130c9c237927f477a7a91046ba7a8afbc5b9",
+      "bytes": 18498
     },
     {
-      "path": "consumer/tests/retry_schedule.rs",
-      "sha256": "144d7dad89ee0f50228c85c6cffadd4f1fc4cec9bff953c809fef91aa036a412",
-      "bytes": 6525
+      "path": "fixtures/rust/hir/durable_control.rs",
+      "sha256": "c07ebec9fa2f593b960e223d0ac2f2162f42971622c164e4c67724f921db3a7e",
+      "bytes": 47871
     },
     {
-      "path": "consumer/tests/return_stack.rs",
+      "path": "fixtures/rust/hir/effect_session.rs",
+      "sha256": "9af5d7d6b656814d7637932d8edcfb24f48aae0f28ddb0ddb1d082f821dd5909",
+      "bytes": 160074
+    },
+    {
+      "path": "fixtures/rust/hir/effect_stack.rs",
       "sha256": "ea74276c63db952d54ac39b3ea81ca4ba226dc89274e3ce015860b6909326328",
       "bytes": 34840
     },
     {
-      "path": "consumer/tests/saved_call.rs",
-      "sha256": "2ea493dfa28d52c5e7ee8197f5fc0f69934c3076f59956c5fab896e7f0baeeeb",
-      "bytes": 29223
+      "path": "fixtures/rust/hir/fold_preparation.rs",
+      "sha256": "bb285631621b481f2c6d307fcb3840ccf03f3c8fc2e614e6ff3de3c2b886d152",
+      "bytes": 19938
     },
     {
-      "path": "consumer/tests/saved_group.rs",
-      "sha256": "e8e6430ac1535e815ab370e2e7db2ee5507c5d156e0f16106fc451cce283eba3",
-      "bytes": 288403
+      "path": "fixtures/rust/hir/local_names.rs",
+      "sha256": "b20de022e62107709fd53a988dcd300d3c4714dedb9c44dcd8e4f959c140acd1",
+      "bytes": 3729
     },
     {
-      "path": "consumer/tests/saved_parallel.rs",
-      "sha256": "177959c11fc246dce34d6c4c0c06bb7881d20463c73b1c753a3369aa09628d6e",
-      "bytes": 48995
+      "path": "fixtures/rust/hir/loop_preparation.rs",
+      "sha256": "7e46aee2a6010ac6cadb479ad6bf07debafa1f39c6003c9452ce10640d9769f7",
+      "bytes": 15458
     },
     {
-      "path": "consumer/tests/saved_sequence.rs",
-      "sha256": "2aeb7ec1e37444fa7a4cf7f4c29d4d1db12e502eef98c3e51048fd53646985be",
-      "bytes": 60184
+      "path": "fixtures/rust/hir/prepared_gui_host.rs",
+      "sha256": "be3423cf17804e7320eb51b498fb603b40ecf3ca22a45b60e88f4a8295901287",
+      "bytes": 141243
     },
     {
-      "path": "consumer/tests/scalar_form.rs",
+      "path": "fixtures/rust/hir/saved_call.rs",
+      "sha256": "e6f945148af06860183fec5cb10cfeb01cfa6e78ac6325733631941569c63a75",
+      "bytes": 29144
+    },
+    {
+      "path": "fixtures/rust/hir/saved_group/captured.rs",
+      "sha256": "daceb00a19bd213edb5f6d121ef598bd9e5af82be4172250ff5779cc9c0e0ccf",
+      "bytes": 29134
+    },
+    {
+      "path": "fixtures/rust/hir/saved_group/captured/inflight.rs",
+      "sha256": "9b34f71ebba8eb945d94f9729fa6c3024cc1b8f3afaa130e3fec008085dfe083",
+      "bytes": 31698
+    },
+    {
+      "path": "fixtures/rust/hir/saved_group/captured/inflight/parallel.rs",
+      "sha256": "3cc1f4ae6e4c865a667e5caa9e1368d79b429b34343dd559c13a4d5f716039a0",
+      "bytes": 20201
+    },
+    {
+      "path": "fixtures/rust/hir/saved_group/captured/inflight/source.rs",
+      "sha256": "3dadd45f4ec347ab5e586228b7c4391a6d61cbf11165b81e5e2bd8bf45612505",
+      "bytes": 15759
+    },
+    {
+      "path": "fixtures/rust/hir/saved_group/captured/inflight/whole_program.rs",
+      "sha256": "fbbbbfa6865ebcee4b37b9f050bf78b88563089aa146015dec0d4f69942a2522",
+      "bytes": 16686
+    },
+    {
+      "path": "fixtures/rust/hir/saved_group/captured/inflight/whole_program/multiple.rs",
+      "sha256": "ef7ba656a80402f9e34e534c33fd03eae0ff3335cf161a31ae1d228e6f8f85fc",
+      "bytes": 20420
+    },
+    {
+      "path": "fixtures/rust/hir/saved_group/captured/inflight/whole_program/multiple/owned.rs",
+      "sha256": "bc5392dc0e8461bcd97536c95b237a6ff7c058497edcfbb8ed89d24b7dc56a3f",
+      "bytes": 20568
+    },
+    {
+      "path": "fixtures/rust/hir/saved_group/captured/inflight/whole_program/multiple/owned/successor.rs",
+      "sha256": "1cf286537a7103c929ffe523bd76472ff8e23fbe158fc13642b2a822c15ebeed",
+      "bytes": 17370
+    },
+    {
+      "path": "fixtures/rust/hir/saved_group/captured/inflight/whole_program/repeat.rs",
+      "sha256": "4605007fc30e3dca2292ea200fc9e367846322ec9e4ac43351b0c32441e16926",
+      "bytes": 14933
+    },
+    {
+      "path": "fixtures/rust/hir/saved_group/mod.rs",
+      "sha256": "60f08aeba27c072016f90a7a178541b1bdd38f2f22355ebeb5bf97248a97a8f7",
+      "bytes": 24937
+    },
+    {
+      "path": "fixtures/rust/hir/saved_parallel.rs",
+      "sha256": "21eb132d7bec7afd6559b756f1ba9f5f55bbe79e47332b324c146e7b7729a4f7",
+      "bytes": 55758
+    },
+    {
+      "path": "fixtures/rust/hir/saved_sequence.rs",
+      "sha256": "a5bb2323aa36b2a59529b53fb225c00a8a934265996278d9cb7fe85ce2d271e6",
+      "bytes": 67237
+    },
+    {
+      "path": "fixtures/rust/hir/scalar_form.rs",
       "sha256": "eb65e85a49a239d9748c4224f3ec2101c122dd502e27fbefcdb8cc198c72c4e7",
       "bytes": 18698
     },
     {
-      "path": "consumer/tests/sequence_frontier.rs",
-      "sha256": "db9a1c35ab041c6b177728f74be0a98ddc54cda2cd0cff3431ed784a1751e99e",
-      "bytes": 14008
-    },
-    {
-      "path": "consumer/tests/sequence_watermark.rs",
-      "sha256": "342dd85d50e00555e1e1d9d5f29e808a0c2eadd50199b13872f23dd496e5cedc",
-      "bytes": 7133
-    },
-    {
-      "path": "consumer/tests/source_preparation.rs",
+      "path": "fixtures/rust/hir/source_preparation.rs",
       "sha256": "86a292242487c349c2a41ccf7534368644faa1c7db237879708aa604d564f48f",
       "bytes": 13450
     },
     {
-      "path": "consumer/tests/successor_chain.rs",
+      "path": "fixtures/rust/runtime-core/capture_correspondence.rs",
+      "sha256": "5d1e88fc27b1432c450f151917690e92e121d9e1a401a0b469cde6cc14455e9a",
+      "bytes": 10596
+    },
+    {
+      "path": "fixtures/rust/runtime-core/capture_extension.rs",
+      "sha256": "d770edd88be411b4e6808169a3db84df9e629547b0cac085099e4a7f4c362171",
+      "bytes": 10566
+    },
+    {
+      "path": "fixtures/rust/runtime-core/checkpoint.rs",
+      "sha256": "70919297d1a831a43496cad7dec0c50199039eb7e6e55c503bf1d2471ce09bfd",
+      "bytes": 38368
+    },
+    {
+      "path": "fixtures/rust/runtime-core/continuation.rs",
+      "sha256": "ca31fd8015de615958b031e90f94fbaa1b9b4ee73ce6dfb4da0d5bd10718b143",
+      "bytes": 7776
+    },
+    {
+      "path": "fixtures/rust/runtime-core/continuation_context.rs",
+      "sha256": "338626aa2078a1e4ea134d6a7faf3104fd4fcee6bd1cae5e3edeef6866ddfff7",
+      "bytes": 9547
+    },
+    {
+      "path": "fixtures/rust/runtime-core/dispatch_capacity.rs",
+      "sha256": "38ed96d10b64e164b10540ab6cd4bddedf1dedd457bd54435155c56c089ab0fe",
+      "bytes": 6249
+    },
+    {
+      "path": "fixtures/rust/runtime-core/dispatch_data.rs",
+      "sha256": "d17c78c562e2af38e51f303c3b2cc396b08ffeb3a7cc1d6b9edf8f8b48e05a34",
+      "bytes": 8919
+    },
+    {
+      "path": "fixtures/rust/runtime-core/dispatch_lease.rs",
+      "sha256": "182d3bf91996bc362503599528c988957fa9965d5d2496b13b0ded063278d7cf",
+      "bytes": 5446
+    },
+    {
+      "path": "fixtures/rust/runtime-core/dispatch_plan.rs",
+      "sha256": "b625ea48e78d45697229fdcad8231d8c7014e176ea5cf3265ddcb3c5b213c5be",
+      "bytes": 18861
+    },
+    {
+      "path": "fixtures/rust/runtime-core/group_graph.rs",
+      "sha256": "7f8bc2130df429539d72aa7d130c48f52fb00182477ab75df0f32ec26de637ef",
+      "bytes": 12071
+    },
+    {
+      "path": "fixtures/rust/runtime-core/local_execution.rs",
+      "sha256": "c8ce25d82fe0a86e3a02f62cdccfce85af416da668a485d0c68799434a296d3a",
+      "bytes": 6528
+    },
+    {
+      "path": "fixtures/rust/runtime-core/outcome_summary.rs",
+      "sha256": "d9a258bdcaa877336753fc2172b6404b2036dd52745182455cb0d1daad66f0ae",
+      "bytes": 8560
+    },
+    {
+      "path": "fixtures/rust/runtime-core/owned_scope.rs",
+      "sha256": "0427292f4af39c5e7f65793e53f200c8f85d7973a63cc033b6533e8519527eb3",
+      "bytes": 7757
+    },
+    {
+      "path": "fixtures/rust/runtime-core/recovery_fence.rs",
+      "sha256": "b3096f04ac86c81a288c3a06d2f0bb4c2d56e66941f84056c0e3a1442d169b11",
+      "bytes": 42158
+    },
+    {
+      "path": "fixtures/rust/runtime-core/retry_schedule.rs",
+      "sha256": "144d7dad89ee0f50228c85c6cffadd4f1fc4cec9bff953c809fef91aa036a412",
+      "bytes": 6525
+    },
+    {
+      "path": "fixtures/rust/runtime-core/sequence_frontier.rs",
+      "sha256": "db9a1c35ab041c6b177728f74be0a98ddc54cda2cd0cff3431ed784a1751e99e",
+      "bytes": 14008
+    },
+    {
+      "path": "fixtures/rust/runtime-core/sequence_watermark.rs",
+      "sha256": "342dd85d50e00555e1e1d9d5f29e808a0c2eadd50199b13872f23dd496e5cedc",
+      "bytes": 7133
+    },
+    {
+      "path": "fixtures/rust/runtime-core/successor_chain.rs",
       "sha256": "ee6802c4e13758ba736a3c50599ab32357b2962f85ff8889b0e6281dba0b0e0b",
       "bytes": 9466
     },
     {
-      "path": "consumer/tests/support/native_checkpoint.rs",
-      "sha256": "2bc59a5254558159172ede9fead81e262dc09cdf13a2135362926416e4c3d236",
-      "bytes": 26136
+      "path": "fixtures/rust/vm/embedding.rs",
+      "sha256": "6636ffab5b01c660efeebacc884d7f531bfc4dc9013846ec5fa4bf249f9519ed",
+      "bytes": 35427
     },
     {
-      "path": "consumer/tests/support/native_group_checkpoint.rs",
-      "sha256": "cd44bd40cde9350fb8ed321c5b0514e82da4ba530b289d3d05be4391396a7312",
-      "bytes": 134473
+      "path": "fixtures/rust/vm/host_protocol.rs",
+      "sha256": "373b3558c4c0c9dcc5d8c9d0fc4513b9be56e93ff45adb7e15b1a3c4eccc5b50",
+      "bytes": 34254
+    },
+    {
+      "path": "fixtures/rust/vm/namespaced_operations.rs",
+      "sha256": "c39b005f197780888849a5805b54c7af3b6b50ed391f405108a4f8e7bff67830",
+      "bytes": 5874
+    },
+    {
+      "path": "fixtures/rust/vm/native_embedding.rs",
+      "sha256": "381bb333a8f280a5ce06077be8fb6135ecf2a34ecd12997e31fe5eea4cd4d1fb",
+      "bytes": 45234
+    },
+    {
+      "path": "fixtures/rust/vm/native_host_pipeline/final_pipeline.rs",
+      "sha256": "65181e23572143c03df0e704cbec36f528472e5a70eb695d71319bc159e21363",
+      "bytes": 10385
+    },
+    {
+      "path": "fixtures/rust/vm/native_host_pipeline/mixed.rs",
+      "sha256": "2d313644969eaf01254be8ed3929e9c74dbafa44768efc178676988b884811f0",
+      "bytes": 87603
+    },
+    {
+      "path": "fixtures/rust/vm/native_host_pipeline/mixed/coupled_transfer.rs",
+      "sha256": "71519150e20140fc3846e008a8144db8967081f70c8c4b1a72550ee8ef3d214c",
+      "bytes": 43036
+    },
+    {
+      "path": "fixtures/rust/vm/native_host_pipeline/mixed/coupled_transfer/guarded_work.rs",
+      "sha256": "2fc1ab2ec94be32fb67ac7a06c3d2f1c9784d670b7d5525f70a4a0020c001677",
+      "bytes": 14408
+    },
+    {
+      "path": "fixtures/rust/vm/native_host_pipeline/mixed/saved_mixed.rs",
+      "sha256": "fa1a83fe4a61e0a7e84c358ee2113856f9b91cdd79ba1df05347eb3a7f0ba3ab",
+      "bytes": 19514
+    },
+    {
+      "path": "fixtures/rust/vm/native_host_pipeline/mixed/selected_data.rs",
+      "sha256": "9aef2c07e514b0a481b2787e641225fbb3260f74db9a58009c696b3a3ad43128",
+      "bytes": 20566
+    },
+    {
+      "path": "fixtures/rust/vm/native_host_pipeline/mixed/selected_data/branch_ceiling_acceptance.rs",
+      "sha256": "44783fa65c8947da7d25fee4a7758c42bb7671b841a4c46242b626369109a52c",
+      "bytes": 10897
+    },
+    {
+      "path": "fixtures/rust/vm/native_host_pipeline/mixed/selected_data/control_acceptance.rs",
+      "sha256": "def7ad1df2873c66dc2865bc54e652e9c2c3f6b099e58f03064b26ac4d36cb84",
+      "bytes": 9646
+    },
+    {
+      "path": "fixtures/rust/vm/native_host_pipeline/mixed/selected_data/declaration_acceptance.rs",
+      "sha256": "5dd9b5e0a16e35aa71778d17c3be94b3f74bcd669a14aa36c8e4c3c59294f57a",
+      "bytes": 10569
+    },
+    {
+      "path": "fixtures/rust/vm/native_host_pipeline/mixed/selected_data/prepared_acceptance.rs",
+      "sha256": "a86cf3d883ee76c3c544ffe2b27a2158d85a766dcd5aa93428ce2bbe1f7b8d67",
+      "bytes": 11244
+    },
+    {
+      "path": "fixtures/rust/vm/native_host_pipeline/mixed/selected_data/program_boundary_acceptance.rs",
+      "sha256": "2e37c2ae4fdaad6d0ee1968ea88bbd091982efbda1c280b87065431a83c5999b",
+      "bytes": 14500
+    },
+    {
+      "path": "fixtures/rust/vm/native_host_pipeline/mixed/selected_data/scalar_acceptance.rs",
+      "sha256": "a35948b8176e4a5852fd36caf36679f3c02d393e0b6f2788d997748ad9cf0de1",
+      "bytes": 14696
+    },
+    {
+      "path": "fixtures/rust/vm/native_host_pipeline/mod.rs",
+      "sha256": "22a02e05830ab5b3939305aa769c9ed90b4c6729548420188d2b6a78e2579441",
+      "bytes": 41568
+    },
+    {
+      "path": "fixtures/rust/vm/protocol_host.rs",
+      "sha256": "1213dcaf4dde50c79b0eca4a565fe4722f1926c17634494b7549f79ecba35ffd",
+      "bytes": 41102
     }
   ]
 }

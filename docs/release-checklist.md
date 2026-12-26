@@ -12,15 +12,15 @@ validation mean?", but simply:
 
 For deeper background, see:
 
-- [docs/field-validation.md](docs/field-validation.md)
-- [docs/field-findings.md](docs/field-findings.md)
-- [docs/packaging.md](docs/packaging.md)
-- [docs/script-entrypoints.md](docs/script-entrypoints.md)
+- [docs/field-validation.md](field-validation.md)
+- [docs/field-findings.md](field-findings.md)
+- [docs/packaging.md](packaging.md)
+- [docs/script-entrypoints.md](script-entrypoints.md)
 - [project/release/leserpent-2-patch-seal.json](../project/release/leserpent-2-patch-seal.json)
-- [docs/history/v1.0.0.md](docs/history/v1.0.0.md)
-- [docs/history/v0.20.x.md](docs/history/v0.20.x.md)
-- [docs/history/v0.19.x.md](docs/history/v0.19.x.md)
-- [docs/history/v0.18.x.md](docs/history/v0.18.x.md)
+- [docs/history/v1.0.0.md](history/v1.0.0.md)
+- [docs/history/v0.20.x.md](history/v0.20.x.md)
+- [docs/history/v0.19.x.md](history/v0.19.x.md)
+- [docs/history/v0.18.x.md](history/v0.18.x.md)
 
 ## Role In The Shelf
 
@@ -40,20 +40,20 @@ Do not use this page as:
 
 For those, use:
 
-- [docs/field-validation.md](docs/field-validation.md)
-- [docs/history/v1.0.0.md](docs/history/v1.0.0.md)
-- [docs/history/v0.20.x.md](docs/history/v0.20.x.md)
-- [docs/field-findings.md](docs/field-findings.md)
+- [docs/field-validation.md](field-validation.md)
+- [docs/history/v1.0.0.md](history/v1.0.0.md)
+- [docs/history/v0.20.x.md](history/v0.20.x.md)
+- [docs/field-findings.md](field-findings.md)
 
 ## Companion Shelves
 
-- [docs/field-validation.md](docs/field-validation.md)
+- [docs/field-validation.md](field-validation.md)
   for the broader validation program and scenario bands
-- [docs/field-findings.md](docs/field-findings.md)
+- [docs/field-findings.md](field-findings.md)
   for the short record of what has already been demonstrated
-- [docs/history/v0.19.x.md](docs/history/v0.19.x.md)
+- [docs/history/v0.19.x.md](history/v0.19.x.md)
   for the current line's intended debugger-integration posture
-- [docs/history/v0.18.x.md](docs/history/v0.18.x.md)
+- [docs/history/v0.18.x.md](history/v0.18.x.md)
   for the protocol-breadth and physical-host validation baseline that this line
   inherits
 

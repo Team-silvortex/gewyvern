@@ -20,7 +20,7 @@ reframed before it is added.
 
 For the larger system map of how those modes fit together with top-level core
 pages, validation pages, and history pages, see
-[docs/documentation-system.md](docs/documentation-system.md).
+[docs/documentation-system.md](../documentation-system.md).
 
 For the book-specific part and chapter discipline, see
 [documentation system](../documentation-system.md).

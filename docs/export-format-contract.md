@@ -11,9 +11,9 @@ This page answers:
 
 Use these nearby pages with it:
 
-- [docs/export-format.md](docs/export-format.md)
-- [docs/machine-surface-freeze.md](docs/machine-surface-freeze.md)
-- [docs/book/reference-diagnosis-spine.md](docs/book/reference-diagnosis-spine.md)
+- [docs/export-format.md](export-format.md)
+- [docs/machine-surface-freeze.md](machine-surface-freeze.md)
+- [docs/book/reference-diagnosis-spine.md](book/reference-diagnosis-spine.md)
 
 ## Preferred Contract
 

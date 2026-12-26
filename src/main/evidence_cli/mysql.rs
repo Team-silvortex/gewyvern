@@ -1,7 +1,5 @@
-use super::{Assessment, MachineError, emit, input, read_file, report_args};
-use gewyvern::evidence::mysql::{
-    Command, InputError, MAX_REPORT_BYTES, Outcome, Report, Status, diagnose,
-};
+use gewyvern::evidence::Assessment;
+use gewyvern::evidence::mysql::{Command, InputError, MAX_REPORT_BYTES, Outcome, Report, Status};
 
 pub(super) const HELP: &str = "gewyvern evidence mysql --report REPORT.json [--json]
   Read one capture-mysql v1 backend report or a separate, ordered
@@ -11,33 +9,23 @@ pub(super) const HELP: &str = "gewyvern evidence mysql --report REPORT.json [--j
   No capture, database connection, runtime configuration or state writes.
   Exit 0: observed, including errors; 3: gaps or no observations; 2: input error.";
 
-pub(super) fn run(args: &[String]) -> Result<i32, MachineError> {
-    let Some((path, json)) = report_args(args, "evidence_mysql_options_invalid", HELP)? else {
-        return Ok(0);
-    };
-    let raw = read_file(
-        path,
-        MAX_REPORT_BYTES,
-        "MySQL report",
-        "evidence_mysql_read_failed",
-    )?;
-    let report = diagnose(&raw).map_err(|err| {
-        let message = match err {
-            InputError::TooLarge => format!("MySQL report exceeds {MAX_REPORT_BYTES} bytes"),
-            InputError::InvalidReport => "expected a capture-mysql v1 report or a mysql_classic_exchange_trace v1 tag sequence".into(),
-            InputError::InvalidConnection(i) => format!("inconsistent MySQL observations at connections[{i}]"),
-            InputError::InvalidEvent(i, j) => format!("inconsistent MySQL event or response order at connections[{i}].events[{j}]"),
-            InputError::InconsistentCoverage => "inconsistent MySQL coverage: check incomplete, counters and connection outcomes".into(),
-        };
-        input("evidence_mysql_report_invalid", message)
-    })?;
-    emit(
-        &report,
-        &report.assessment,
-        json,
-        "evidence_mysql_encode_failed",
-        render,
-    )
+pub(super) fn explain(err: InputError) -> String {
+    match err {
+        InputError::TooLarge => format!("MySQL report exceeds {MAX_REPORT_BYTES} bytes"),
+        InputError::InvalidReport => {
+            "expected a capture-mysql v1 report or a mysql_classic_exchange_trace v1 tag sequence"
+                .into()
+        }
+        InputError::InvalidConnection(i) => {
+            format!("inconsistent MySQL observations at connections[{i}]")
+        }
+        InputError::InvalidEvent(i, j) => {
+            format!("inconsistent MySQL event or response order at connections[{i}].events[{j}]")
+        }
+        InputError::InconsistentCoverage => {
+            "inconsistent MySQL coverage: check incomplete, counters and connection outcomes".into()
+        }
+    }
 }
 
 fn state(sample: Option<Status>) -> String {
@@ -129,7 +117,7 @@ fn examples(report: &Report) {
     }
 }
 
-fn render(report: &Report) {
+pub(super) fn render(report: &Report) {
     let label = match report.assessment {
         Assessment::Observed => "observed",
         Assessment::Gaps => "gaps; check coverage, missing preparations and open replies",

@@ -2,7 +2,7 @@
 
 The TDS session surface tracks pre-login negotiation and login/authentication packets before SQL batch traffic starts.
 
-Family hub: [SQL Server / TDS surface](docs/book/reference-mssql-surface.md)
+Family hub: [SQL Server / TDS surface](reference-mssql-surface.md)
 
 Canonical entries: `prelogin`, `login`
 

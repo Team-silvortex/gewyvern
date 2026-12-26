@@ -8,7 +8,9 @@ use std::sync::OnceLock;
 #[path = "support/leselang_upstream.rs"]
 pub mod upstream;
 
-const REVISION: &str = "5f86dfb8dd79a28986fe5eb4cbfe6b044796f935";
+use upstream::NATIVE_VERSION as VERSION;
+
+const REVISION: &str = "7e864cd7b05cdbe26a2fa516f19ab72f2d561539";
 const REPOSITORY: &str = "https://github.com/Team-silvortex/leselang";
 const CORES: [&str; 3] = [
     "leselang-syntax",
@@ -63,7 +65,7 @@ fn validate_packages(metadata: &Value, names: &[&str]) -> Result<(), String> {
             return Err(format!("{name} must have exactly one package identity"));
         }
         let package = matches[0];
-        if package["version"] != "0.1.0" || package["source"] != source {
+        if package["version"] != VERSION || package["source"] != source {
             return Err(format!(
                 "{name} is not the reviewed immutable native package"
             ));
@@ -435,6 +437,35 @@ fn product_and_foreign_crate_fixture_use_one_pinned_native_identity() {
 }
 
 #[test]
+fn isolated_hub_and_product_fixture_resolve_the_same_five_native_crates() {
+    let hub = metadata(&root().join("apps/leserpent-lese/Cargo.toml"));
+    let fixture = metadata(&root().join("tests/fixtures/leselang-product-hir-boundary/Cargo.toml"));
+    for graph in [&hub, &fixture] {
+        validate_packages(graph, upstream::NATIVE_CRATES).unwrap();
+    }
+    assert_eq!(hub["workspace_members"].as_array().unwrap().len(), 1);
+    for package in hub["packages"].as_array().unwrap() {
+        let name = package["name"].as_str().unwrap();
+        if upstream::NATIVE_CRATES.contains(&name) {
+            let matching = fixture["packages"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|p| p["name"] == name)
+                .unwrap();
+            assert_eq!(package["id"], matching["id"], "split identity: {name}");
+        } else if name != "leserpent-lese" {
+            assert!(
+                package["source"]
+                    .as_str()
+                    .is_some_and(|s| s.starts_with("registry+"))
+            );
+            assert!(!name.starts_with("leserpent") && name != "rusqlite");
+        }
+    }
+}
+
+#[test]
 fn foreign_fixture_uses_default_native_facades_without_product_features() {
     let fixture = metadata(&root().join("tests/fixtures/leselang-product-hir-boundary/Cargo.toml"));
     validate_packages(&fixture, &["leselang-hir", "leselang-vm"]).unwrap();
@@ -577,7 +608,7 @@ fn source_inventory_covers_every_pinned_core_file_without_reading_local_snapshot
             assert!(actual.insert(relative, bytes.len() as u64).is_none());
         }
     }
-    assert_eq!(actual.len(), 166);
+    assert_eq!(actual.len(), 185);
     assert_eq!(
         recorded
             .files
@@ -652,6 +683,11 @@ fn handoff_and_ci_track_the_verified_dependency_not_full_vm_acceptance() {
     let state: Value =
         serde_json::from_str(include_str!("../project/leselang-repository.json")).unwrap();
     assert_eq!(state["pinned_revision"], REVISION);
+    assert_eq!(state["package_version"], VERSION);
+    assert_eq!(
+        state["initial_pinned_revision"],
+        "5f86dfb8dd79a28986fe5eb4cbfe6b044796f935"
+    );
     assert_eq!(state["product_dependency_cutover"], true);
     assert_eq!(state["product_source_state"], "pinned-source-inventory");
     let cleanup = &state["compatibility_cleanup"];
@@ -676,7 +712,7 @@ fn handoff_and_ci_track_the_verified_dependency_not_full_vm_acceptance() {
         &fs::read(root().join(state["pinned_consumer_verification"].as_str().unwrap())).unwrap(),
     )
     .unwrap();
-    assert_eq!(proof["pinned_revision"], state["pinned_revision"]);
+    assert_eq!(proof["pinned_revision"], state["initial_pinned_revision"]);
     assert_eq!(proof["ci_uses_pinned_upstream_consumer"], true);
     assert_eq!(proof["source_exporter_is_ci_stage"], false);
     for flag in [
@@ -691,7 +727,10 @@ fn handoff_and_ci_track_the_verified_dependency_not_full_vm_acceptance() {
         &fs::read(root().join(state["cleanup_verification"].as_str().unwrap())).unwrap(),
     )
     .unwrap();
-    assert_eq!(retirement["pinned_revision"], state["pinned_revision"]);
+    assert_eq!(
+        retirement["pinned_revision"],
+        state["initial_pinned_revision"]
+    );
     assert_eq!(retirement["source_exporter_retired"], true);
     assert_eq!(retirement["local_facades_retired"], false);
     assert_eq!(retirement["frozen_snapshots_retired"], false);

@@ -1,7 +1,5 @@
-use super::{Assessment, MachineError, emit, input, read_file, report_args};
-use gewyvern::evidence::redis::{
-    InputError, MAX_REPORT_BYTES, Report, Timing, TimingSummary, diagnose,
-};
+use gewyvern::evidence::Assessment;
+use gewyvern::evidence::redis::{InputError, MAX_REPORT_BYTES, Report, Timing, TimingSummary};
 
 pub(super) const HELP: &str = "gewyvern evidence redis --report REPORT.json [--json]
   Read one saved capture-redis-resp v1 report (reply frames or request timing).
@@ -10,33 +8,14 @@ pub(super) const HELP: &str = "gewyvern evidence redis --report REPORT.json [--j
   No capture, Redis connection, runtime configuration or state writes.
   Exit 0: observed, including errors; 3: gaps or no observations; 2: input error.";
 
-pub(super) fn run(args: &[String]) -> Result<i32, MachineError> {
-    let Some((path, json)) = report_args(args, "evidence_redis_options_invalid", HELP)? else {
-        return Ok(0);
-    };
-    let raw = read_file(
-        path,
-        MAX_REPORT_BYTES,
-        "Redis report",
-        "evidence_redis_read_failed",
-    )?;
-    let report = diagnose(&raw).map_err(|why| {
-        let message = match why {
+pub(super) fn explain(err: InputError) -> String {
+    match err {
             InputError::TooLarge => format!("Redis report exceeds {MAX_REPORT_BYTES} bytes"),
             InputError::InvalidReport => "expected a capture-redis-resp v1 JSON report with bounded RESP2 observations".into(),
             InputError::InvalidConnection(i) => format!("inconsistent RESP2 observations at connections[{i}]"),
             InputError::InvalidTiming(i) => format!("inconsistent RESP2 request association at connections[{i}]"),
             InputError::InconsistentCoverage => "inconsistent RESP2 coverage: check map capacity, incomplete, counters and connection outcomes".into(),
-        };
-        input("evidence_redis_report_invalid", message)
-    })?;
-    emit(
-        &report,
-        &report.assessment,
-        json,
-        "evidence_redis_encode_failed",
-        render,
-    )
+        }
 }
 
 fn timings(report: &Report, summary: &TimingSummary) {
@@ -78,7 +57,7 @@ fn timings(report: &Report, summary: &TimingSummary) {
     }
 }
 
-fn render(report: &Report) {
+pub(super) fn render(report: &Report) {
     let label = match report.assessment {
         Assessment::Observed => "observed",
         Assessment::Gaps if !report.incomplete => "gaps; saved arrays lack error counts",

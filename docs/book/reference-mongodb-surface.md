@@ -6,14 +6,14 @@ Default entry: `command`
 
 Protocol aliases: `mongo`, `mongo-command`, `mongo_command`, `mongodb-command`, `mongodb_command`, `mongo-opmsg`, `mongodb-opmsg`, `mongo-reply`, `mongo_reply`, `mongodb-reply`, `mongodb_reply`, `mongo-response`, `mongodb-response`, `mongo-legacy`, `mongo_legacy`, `mongodb-legacy`, `mongodb_legacy`, `mongo-query`, `mongodb-query`, `mongo-query-failure`, `mongo_query_failure`, `mongodb-query-failure`, `mongodb_query_failure`
 
-Navigation: [protocol surface](docs/book/reference-protocol-surface.md), [IR lowering](docs/book/reference-ir-lowering.md)
+Navigation: [protocol surface](reference-protocol-surface.md), [IR lowering](reference-ir-lowering.md)
 
 ## Entries
 
-- [`command`](docs/book/reference-mongodb-command-surface.md) tracks modern `OP_MSG` command traffic.
-- [`reply`](docs/book/reference-mongodb-reply-surface.md) tracks `OP_MSG` and legacy `OP_REPLY` response traffic.
-- [`legacy-query`](docs/book/reference-mongodb-legacy-query-surface.md) tracks older `OP_QUERY` request traffic.
-- [`query-failure`](docs/book/reference-mongodb-legacy-query-surface.md) tracks legacy `OP_REPLY` QueryFailure responses.
+- [`command`](reference-mongodb-command-surface.md) tracks modern `OP_MSG` command traffic.
+- [`reply`](reference-mongodb-reply-surface.md) tracks `OP_MSG` and legacy `OP_REPLY` response traffic.
+- [`legacy-query`](reference-mongodb-legacy-query-surface.md) tracks older `OP_QUERY` request traffic.
+- [`query-failure`](reference-mongodb-legacy-query-surface.md) tracks legacy `OP_REPLY` QueryFailure responses.
 
 ## Operator Use
 

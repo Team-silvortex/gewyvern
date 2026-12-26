@@ -13,8 +13,8 @@ Use it for:
 
 Primary subpages:
 
-- [docs/book/reference-icmp-echo-surface.md](docs/book/reference-icmp-echo-surface.md)
-- [docs/book/reference-icmp-failure-surface.md](docs/book/reference-icmp-failure-surface.md)
+- [docs/book/reference-icmp-echo-surface.md](reference-icmp-echo-surface.md)
+- [docs/book/reference-icmp-failure-surface.md](reference-icmp-failure-surface.md)
 
 Current canonical entries:
 
@@ -35,7 +35,7 @@ distinguish a packet candidate from an outcome. This is not a live capture comma
 
 Read in this order:
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-2. [docs/book/reference-icmp-surface.md](docs/book/reference-icmp-surface.md)
+1. [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+2. [docs/book/reference-icmp-surface.md](reference-icmp-surface.md)
 3. one exact ICMP subpage
-4. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+4. [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)

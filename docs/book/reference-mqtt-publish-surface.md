@@ -4,7 +4,7 @@ Use this page when you need the current exact lookup surface for MQTT publish
 flows after session establishment.
 
 For the broader family map, see
-[docs/book/reference-mqtt-surface.md](docs/book/reference-mqtt-surface.md).
+[docs/book/reference-mqtt-surface.md](reference-mqtt-surface.md).
 
 ## Canonical Entry
 

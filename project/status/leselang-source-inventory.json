@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "repository": "https://github.com/Team-silvortex/leselang",
-  "revision": "5f86dfb8dd79a28986fe5eb4cbfe6b044796f935",
+  "revision": "7e864cd7b05cdbe26a2fa516f19ab72f2d561539",
   "files": [
     {
       "path": "crates/leselang-hir-core/src/argument_binding_contract_tests.rs",
@@ -20,13 +20,13 @@
     },
     {
       "path": "crates/leselang-hir-core/src/call_evaluation.rs",
-      "sha256": "255f19be9024e561ad2f0587c9651ff4828be651f0b2b95f748fbe0103c2cbe8",
-      "bytes": 19518
+      "sha256": "83bcb8a1bf663d4ee7b571b6c27c7b5cf0b8cbb7a9e600feaf24c795978b40a2",
+      "bytes": 28855
     },
     {
       "path": "crates/leselang-hir-core/src/call_typing.rs",
-      "sha256": "a13645c8cfd3c368273415ffba62a0e505972a9019fc68b97bc6c0980b3a9f21",
-      "bytes": 14339
+      "sha256": "db7da9f9aec2bcc9fbfd75eea023070089501b31d8f991d3665ff096175cf386",
+      "bytes": 15531
     },
     {
       "path": "crates/leselang-hir-core/src/catalog_atomic_source.rs",
@@ -35,18 +35,18 @@
     },
     {
       "path": "crates/leselang-hir-core/src/catalog_group_source.rs",
-      "sha256": "a53a761d9f760e7f630c862a91c80a12d5ff42fc18e4d5052d4fa6414c0fbeb6",
-      "bytes": 43356
+      "sha256": "bda3879630c4795c0bef9b0aba184286a47f3bbd096bd34da74fd9c84e850738",
+      "bytes": 43881
     },
     {
       "path": "crates/leselang-hir-core/src/catalog_program.rs",
-      "sha256": "a35e9b63f2260c67fa3e7757daaf030d0fe31f4006619b180d221d7953503e1a",
-      "bytes": 26750
+      "sha256": "abc6d77a01c614ff29712ad0e56050f59d1e11907fcbd165224e3b6141196c7e",
+      "bytes": 31700
     },
     {
       "path": "crates/leselang-hir-core/src/catalog_source.rs",
-      "sha256": "918c1d586102c5d2f968678bc82a81c09515ec9c231d057a3449bc7b8d2e7dd5",
-      "bytes": 28545
+      "sha256": "cc2f9dc9aa68d5f5b385ee4740dfcf9085cc45d5aa555ac7a61c441715b718fa",
+      "bytes": 35829
     },
     {
       "path": "crates/leselang-hir-core/src/choice_source.rs",
@@ -65,33 +65,33 @@
     },
     {
       "path": "crates/leselang-hir-core/src/effect_evaluation.rs",
-      "sha256": "8c7538120e2109a2152bbcc1c9f914da17b4d60d8e73da382375ebf5fd209e1d",
-      "bytes": 20863
+      "sha256": "9928f5ee0103aa41fd47468ed02ec998581a03d5da138049b37ee0e00ac91b08",
+      "bytes": 23210
     },
     {
       "path": "crates/leselang-hir-core/src/effect_reentry.rs",
-      "sha256": "36533a5eec7ccbc5696f4d31dc1b3dd2ad42d95664a9442273c73c5cd0b6166d",
-      "bytes": 19212
+      "sha256": "38802cb31757e3ef71c8e3425039778d41908b558398af9c33f0a52ca9c8bf67",
+      "bytes": 19409
     },
     {
       "path": "crates/leselang-hir-core/src/effect_session.rs",
-      "sha256": "1990a23cabe41c4ff39c14491fdfda64af3d6b54cf439749a26bf75cd8f3b472",
-      "bytes": 39023
+      "sha256": "97e88b868c5a1b3ed2ce95b06441b8f508359dd80623995d1bef2ca5e38d84fa",
+      "bytes": 39355
     },
     {
       "path": "crates/leselang-hir-core/src/effect_stack.rs",
-      "sha256": "7efa5c4fb8a998b68d5c4bd6d313b9bd8dbd94edef9523eb1adce68b801b0011",
-      "bytes": 23062
+      "sha256": "aa1c73c7ec72e7f2ad96061cf3fd07583a8050c9a8a421a95841587a87206514",
+      "bytes": 24218
     },
     {
       "path": "crates/leselang-hir-core/src/effect_stack_session.rs",
-      "sha256": "8fd169c0d0b4d2cb363667c45963ce3cd677ee7f011ba0ca73cb712eed77bcd2",
-      "bytes": 29979
+      "sha256": "930a8e9ae55844b7f88548af41f39f7a0e34cb3aacaefac476484287d699f48c",
+      "bytes": 30163
     },
     {
       "path": "crates/leselang-hir-core/src/flow_typing.rs",
-      "sha256": "9e9a90bb71efa44c52f53b24570be9393344f3a8bd99edf7af78ac1c40004211",
-      "bytes": 50625
+      "sha256": "de2aebe78686bb6b83855f73d5eaf2a4adec3240f39b23a0a074d4367b46f38d",
+      "bytes": 51789
     },
     {
       "path": "crates/leselang-hir-core/src/fold_source.rs",
@@ -105,8 +105,8 @@
     },
     {
       "path": "crates/leselang-hir-core/src/group_reply.rs",
-      "sha256": "1339fd31a9e699185de3cd93c3c2dd5a8f1dd53b4602ec1f41063dc1f531a7fa",
-      "bytes": 12289
+      "sha256": "a7878289412bb6a2326f8f37f14814414ec3814caccef27e3337be9bacfbf71b",
+      "bytes": 12672
     },
     {
       "path": "crates/leselang-hir-core/src/group_source.rs",
@@ -130,8 +130,8 @@
     },
     {
       "path": "crates/leselang-hir-core/src/helper_declarations.rs",
-      "sha256": "b8d8687471657939267e9fa0e8e52a4c597d55796fc4cde452a42259bbea5a35",
-      "bytes": 14420
+      "sha256": "c06b156dac410f439d61560297ecaf685970cbf89406adb565a085176437df11",
+      "bytes": 15360
     },
     {
       "path": "crates/leselang-hir-core/src/helper_dependencies.rs",
@@ -175,8 +175,8 @@
     },
     {
       "path": "crates/leselang-hir-core/src/helper_source.rs",
-      "sha256": "91ab406d9fd76569d145cf0e479b5582085b3c04b80cca1bd6bc7da2039f7280",
-      "bytes": 15073
+      "sha256": "f6bb604a018b5b4dec1be44f13bd20d131874541f3046f85ee8aab59022aa85e",
+      "bytes": 19267
     },
     {
       "path": "crates/leselang-hir-core/src/helper_templates.rs",
@@ -195,8 +195,8 @@
     },
     {
       "path": "crates/leselang-hir-core/src/lib.rs",
-      "sha256": "13b6daee3f3d94f7b3f9c0ef0e65f1b8b3ad04c095ccfa058981a293393c6a28",
-      "bytes": 1982
+      "sha256": "6bd233b7d4e6cf02eb60ff4755831b87145c5e8d78761a3c793d9087f7f0195d",
+      "bytes": 2003
     },
     {
       "path": "crates/leselang-hir-core/src/local_effect_session.rs",
@@ -205,8 +205,8 @@
     },
     {
       "path": "crates/leselang-hir-core/src/local_scope.rs",
-      "sha256": "ba1167180650079329a1a8b9f62d4428776ca97b430966206e371ffc74932c9b",
-      "bytes": 1073
+      "sha256": "484add0bef2a87d00b68e5454dbde1b5df88bac0aff5b715b1eaa6f2fa12cd0f",
+      "bytes": 2531
     },
     {
       "path": "crates/leselang-hir-core/src/loop_source.rs",
@@ -245,13 +245,18 @@
     },
     {
       "path": "crates/leselang-hir-core/src/parallel_evaluation.rs",
-      "sha256": "d6b9e6da99e6dd9aa24a14819bea153331e495703a2f68a86708a26fc3aa2427",
-      "bytes": 36970
+      "sha256": "246c0aad33db4cbc239bb7d80d4db738d4a24cfe86021554054ce345b9df3920",
+      "bytes": 36974
     },
     {
       "path": "crates/leselang-hir-core/src/parallel_evaluation/transfer_tests.rs",
       "sha256": "9af0e18cd6c87851dd2ecba5dafa882bf1e2f4f4bf8b8347068155ead705ec6b",
       "bytes": 5040
+    },
+    {
+      "path": "crates/leselang-hir-core/src/preflight_stack.rs",
+      "sha256": "fbb7847eacf72facb053f774c12e4f7c3da552b24b28c79cf1ef1a8b8ed8a702",
+      "bytes": 1977
     },
     {
       "path": "crates/leselang-hir-core/src/prepared_call_evaluation.rs",
@@ -265,8 +270,8 @@
     },
     {
       "path": "crates/leselang-hir-core/src/prepared_sequence.rs",
-      "sha256": "6f0c4e9acc0d13727d1f5b9eb45ac19db1c976e780e4ad8a28fe50f05ea21cde",
-      "bytes": 22018
+      "sha256": "1f322b764ebde8984e02c3125676e2ff8cf1ba7b1b137d9a5378171c1c66d321",
+      "bytes": 22207
     },
     {
       "path": "crates/leselang-hir-core/src/prepared_typing.rs",
@@ -295,8 +300,8 @@
     },
     {
       "path": "crates/leselang-hir-core/src/pure_typing.rs",
-      "sha256": "b7ac906440526bcc99ddbc09062f662f46ed35048605eedde16d7bc2ab95ecf8",
-      "bytes": 21093
+      "sha256": "e7b3d5b952d825b0ae89a4a9d8f00ee3b5cf873aa2a4d0c48bb21f40b1f5cbc1",
+      "bytes": 21132
     },
     {
       "path": "crates/leselang-hir-core/src/repeat_sequence_source.rs",
@@ -325,8 +330,8 @@
     },
     {
       "path": "crates/leselang-hir-core/src/sequence_evaluation.rs",
-      "sha256": "646136c2f18b3dd8542c2d696817c26ef8cdc35411bd3345e415e1c6c8c2fbb4",
-      "bytes": 36793
+      "sha256": "48ce3daf2d7f5f06afff3c5bcebe9627250169be5a21f46b679f7818d86b5854",
+      "bytes": 37714
     },
     {
       "path": "crates/leselang-hir-core/src/sequence_evaluation/transfer_tests.rs",
@@ -340,8 +345,8 @@
     },
     {
       "path": "crates/leselang-hir-core/src/source_call.rs",
-      "sha256": "cd6d8cfbe164444e879310d668ee859b62c4f0f8a597edc3165992e092c67b0f",
-      "bytes": 27953
+      "sha256": "94df96e30cd346921fc207f940e08f10804b01f9b30de792cbf247a1650097c8",
+      "bytes": 29453
     },
     {
       "path": "crates/leselang-hir-core/src/source_cost.rs",
@@ -352,6 +357,16 @@
       "path": "crates/leselang-hir-core/src/source_preparation_contract_tests.rs",
       "sha256": "00c40084426b681775316e6996393ca5ae88e0fb2640aa6f26e4b5ba8c6acdc6",
       "bytes": 15590
+    },
+    {
+      "path": "crates/leselang-hir-core/tests/typed_catalog_program.rs",
+      "sha256": "210422fe594ee7ca8ac587e13a7c0e34970dc3135299f49c2843a2da242b8ffd",
+      "bytes": 17721
+    },
+    {
+      "path": "crates/leselang-hir-core/tests/value_call_evaluation.rs",
+      "sha256": "ff2d6b2256323c3dabaf24f71b267b16f1f9a408714c16bffd6ecbbb673351bb",
+      "bytes": 26277
     },
     {
       "path": "crates/leselang-runtime-core/src/argument_typing.rs",
@@ -395,8 +410,8 @@
     },
     {
       "path": "crates/leselang-runtime-core/src/catalog.rs",
-      "sha256": "d85cbc4979b8347f3e94136000302e24b0ee97871d9bb90606fd1e0d058c081b",
-      "bytes": 11510
+      "sha256": "94d35fd3073a49c3fbce9bbaef28c3c7a5d4e77ddadb16dcc1213969bf4d1341",
+      "bytes": 13319
     },
     {
       "path": "crates/leselang-runtime-core/src/checkpoint.rs",
@@ -427,6 +442,36 @@
       "path": "crates/leselang-runtime-core/src/control.rs",
       "sha256": "77a7b4f10eba0798d049d450b77e685e1999c9438e4290e13fb50f88a0854c31",
       "bytes": 7726
+    },
+    {
+      "path": "crates/leselang-runtime-core/src/discovery.rs",
+      "sha256": "4b031b940d646e28955d755c2276fe1a179676266a4532f8dff2e39b86f2ddd7",
+      "bytes": 18495
+    },
+    {
+      "path": "crates/leselang-runtime-core/src/discovery/semantics.rs",
+      "sha256": "254360e7b7c539015777df5cefee3bdd73965abef9f99f0a964988431cf07ae1",
+      "bytes": 5870
+    },
+    {
+      "path": "crates/leselang-runtime-core/src/discovery/semantics/encode.rs",
+      "sha256": "a5b75f0b0c7f9fcea8da5fdfc128625b09360460618b33beb007b0c1a24b22c8",
+      "bytes": 12995
+    },
+    {
+      "path": "crates/leselang-runtime-core/src/discovery/semantics/v2.rs",
+      "sha256": "7359fa08e64c63e2bda6156ce337de7b02ed5507a5d2679732f49ab917ad8b2f",
+      "bytes": 5131
+    },
+    {
+      "path": "crates/leselang-runtime-core/src/discovery/semantics/v3.rs",
+      "sha256": "1e6c73ca9f7c5bf9a7f74a9ac63d766bef46042893add13810c760e7e863f367",
+      "bytes": 1047
+    },
+    {
+      "path": "crates/leselang-runtime-core/src/discovery/semantics/validation.rs",
+      "sha256": "d4d7a4c5e41fca80d748c1db2f93011a418d0e3a196e91298686dec3d1aaf701",
+      "bytes": 17662
     },
     {
       "path": "crates/leselang-runtime-core/src/dispatch_capacity.rs",
@@ -470,13 +515,18 @@
     },
     {
       "path": "crates/leselang-runtime-core/src/group_recovery.rs",
-      "sha256": "a0972c3d6ed9ea77573e86a59409e70df93ac676282875294d70e6ba3fa3454a",
-      "bytes": 5324
+      "sha256": "d3431ad900d2200f9bb92d97a5c88a31f48cacc2546c0b338733d52593b93090",
+      "bytes": 5702
     },
     {
       "path": "crates/leselang-runtime-core/src/group_recovery_batch.rs",
-      "sha256": "716310206017ac79a6edda1bd36e62105cbeba44213149da4d6b7f4d2d923c61",
-      "bytes": 5401
+      "sha256": "4f0926b17ad78bc8381edeb86cafb26536c59e0e4c84b7364e1f2271ddbd9ead",
+      "bytes": 5715
+    },
+    {
+      "path": "crates/leselang-runtime-core/src/host_protocol.rs",
+      "sha256": "d5f50812a1d202609f91b18b797b167d5baec1f3f357d519db52d3aef04dc43e",
+      "bytes": 14854
     },
     {
       "path": "crates/leselang-runtime-core/src/host_result.rs",
@@ -485,8 +535,8 @@
     },
     {
       "path": "crates/leselang-runtime-core/src/lib.rs",
-      "sha256": "f82ab635dae723aa692c335907574ae0ce46f280259689df84859baecaf68cdf",
-      "bytes": 20988
+      "sha256": "6b27038d9bb539d153ba943cf64acc84734c113baad223ba961091d4b25cfc5a",
+      "bytes": 21030
     },
     {
       "path": "crates/leselang-runtime-core/src/local_execution.rs",
@@ -540,8 +590,8 @@
     },
     {
       "path": "crates/leselang-runtime-core/src/scalar_ops.rs",
-      "sha256": "485e482bf5ab109bf84c27c4817584d1ca4781637f255bdd8503bb669f24edaa",
-      "bytes": 14504
+      "sha256": "ae5f06256a9b0941d2fabf2c6b26cf5102ab90890d54e08ad19118e840e7f438",
+      "bytes": 14759
     },
     {
       "path": "crates/leselang-runtime-core/src/scope.rs",
@@ -560,8 +610,8 @@
     },
     {
       "path": "crates/leselang-runtime-core/src/signature.rs",
-      "sha256": "9e5ee36df2378c5c6c041f69780d9b198ad3ae373d4b58e0c262305dd47bc26e",
-      "bytes": 10739
+      "sha256": "6d55711d08c46d57ce954870d33bdd2c59b0251ee48484c90eb313d9877d5afa",
+      "bytes": 11031
     },
     {
       "path": "crates/leselang-runtime-core/src/structure.rs",
@@ -600,13 +650,13 @@
     },
     {
       "path": "crates/leselang-runtime-core/tests/capture_correspondence.rs",
-      "sha256": "5d1e88fc27b1432c450f151917690e92e121d9e1a401a0b469cde6cc14455e9a",
-      "bytes": 10596
+      "sha256": "72769ba7a82b583acf0e74cee964d774bada7b87d85b9d4e0888319614125d82",
+      "bytes": 75
     },
     {
       "path": "crates/leselang-runtime-core/tests/capture_extension.rs",
-      "sha256": "d770edd88be411b4e6808169a3db84df9e629547b0cac085099e4a7f4c362171",
-      "bytes": 10566
+      "sha256": "f67d19f0315e39ef6a2103d5e6d9fb358bf2180d386bba529a3f22bce3c86123",
+      "bytes": 70
     },
     {
       "path": "crates/leselang-runtime-core/tests/capture_scope.rs",
@@ -635,13 +685,18 @@
     },
     {
       "path": "crates/leselang-runtime-core/tests/catalog.rs",
-      "sha256": "9cc30adcc08b6f7faff23d923f42c852a4947c29cef8aa5446288b177106b5d2",
-      "bytes": 18062
+      "sha256": "8f93b18da7a7162e54417a8de8de48bcb91e8e56177f9836f0a7cb36bc0a7cad",
+      "bytes": 19070
+    },
+    {
+      "path": "crates/leselang-runtime-core/tests/catalog_discovery.rs",
+      "sha256": "4fe794c1d9f22a9e2ae2e3724e5c80476566a36be3aa519d5821fe19552247d2",
+      "bytes": 1263
     },
     {
       "path": "crates/leselang-runtime-core/tests/checkpoint.rs",
-      "sha256": "70919297d1a831a43496cad7dec0c50199039eb7e6e55c503bf1d2471ce09bfd",
-      "bytes": 38368
+      "sha256": "a00b6ce15a1268bbd0b3b191b081327ea4ace2c1b730ed60c7abe63d159be2c5",
+      "bytes": 63
     },
     {
       "path": "crates/leselang-runtime-core/tests/clock.rs",
@@ -655,13 +710,13 @@
     },
     {
       "path": "crates/leselang-runtime-core/tests/continuation.rs",
-      "sha256": "ca31fd8015de615958b031e90f94fbaa1b9b4ee73ce6dfb4da0d5bd10718b143",
-      "bytes": 7776
+      "sha256": "24034d060c698be6541aab6338d781a6225f946b32d777c7976583fb035600be",
+      "bytes": 65
     },
     {
       "path": "crates/leselang-runtime-core/tests/continuation_context.rs",
-      "sha256": "338626aa2078a1e4ea134d6a7faf3104fd4fcee6bd1cae5e3edeef6866ddfff7",
-      "bytes": 9547
+      "sha256": "355b1aa5d3a92a14f229869baa8e5b04e04d243ab2f768957141ce69c353cdf4",
+      "bytes": 73
     },
     {
       "path": "crates/leselang-runtime-core/tests/control.rs",
@@ -674,24 +729,44 @@
       "bytes": 8301
     },
     {
+      "path": "crates/leselang-runtime-core/tests/discovery.rs",
+      "sha256": "24847034e328c66c8476a78da12d9d291726ee139d7e24d272084818cc5c806e",
+      "bytes": 16297
+    },
+    {
+      "path": "crates/leselang-runtime-core/tests/discovery_semantics.rs",
+      "sha256": "a1493d2ff71aaf1d63eacd8c5bb4a07790c31ffb089201fc6a5ace8784508368",
+      "bytes": 26288
+    },
+    {
+      "path": "crates/leselang-runtime-core/tests/discovery_semantics_v2.rs",
+      "sha256": "f41224d92fa6dcc6486df6c0240fd39752ab3d8ce79485e2a94ba2405c306740",
+      "bytes": 11949
+    },
+    {
+      "path": "crates/leselang-runtime-core/tests/discovery_semantics_v3.rs",
+      "sha256": "8dcba32bb2488f3a2fca4456aa08a8efde6379033a7c3172cbe24967a51f391e",
+      "bytes": 8633
+    },
+    {
       "path": "crates/leselang-runtime-core/tests/dispatch_capacity.rs",
-      "sha256": "38ed96d10b64e164b10540ab6cd4bddedf1dedd457bd54435155c56c089ab0fe",
-      "bytes": 6249
+      "sha256": "1ca3b5c1d3e3b876a1f4bbb9f2080c08a85bb19423c0e031ded277e917638d53",
+      "bytes": 70
     },
     {
       "path": "crates/leselang-runtime-core/tests/dispatch_data.rs",
-      "sha256": "d17c78c562e2af38e51f303c3b2cc396b08ffeb3a7cc1d6b9edf8f8b48e05a34",
-      "bytes": 8919
+      "sha256": "c588fe81fc7940f67ff9282ca80b8aa7b6d7d9ed8b9e1795425cdec3f7f138a8",
+      "bytes": 66
     },
     {
       "path": "crates/leselang-runtime-core/tests/dispatch_lease.rs",
-      "sha256": "182d3bf91996bc362503599528c988957fa9965d5d2496b13b0ded063278d7cf",
-      "bytes": 5446
+      "sha256": "d0b505bed24efd3c7fc4ef3d604507a263f5e94c433a2b2a1d4e5a8272f3f0f3",
+      "bytes": 67
     },
     {
       "path": "crates/leselang-runtime-core/tests/dispatch_plan.rs",
-      "sha256": "b625ea48e78d45697229fdcad8231d8c7014e176ea5cf3265ddcb3c5b213c5be",
-      "bytes": 18861
+      "sha256": "a037055f2b86c33d708dd9860c75c1f36d4bef67eb356815e564174c68b8312e",
+      "bytes": 66
     },
     {
       "path": "crates/leselang-runtime-core/tests/fold.rs",
@@ -705,13 +780,18 @@
     },
     {
       "path": "crates/leselang-runtime-core/tests/group_graph.rs",
-      "sha256": "7f8bc2130df429539d72aa7d130c48f52fb00182477ab75df0f32ec26de637ef",
-      "bytes": 12071
+      "sha256": "4d48931cef8cf15fd8f658f14e88b5baa87997f6761fdbe3ee0a4d7698ba952a",
+      "bytes": 64
     },
     {
       "path": "crates/leselang-runtime-core/tests/host_ownership.rs",
       "sha256": "66c1f0e2ac9904b65949d2edbf00a43a767cb0302a06e1e81168ab5a07d9769e",
       "bytes": 10457
+    },
+    {
+      "path": "crates/leselang-runtime-core/tests/host_protocol.rs",
+      "sha256": "1b344753b31742a22f0b865e1de5937cb4ee092b0c85627e40d84499a395b454",
+      "bytes": 9078
     },
     {
       "path": "crates/leselang-runtime-core/tests/host_result.rs",
@@ -720,8 +800,8 @@
     },
     {
       "path": "crates/leselang-runtime-core/tests/local_execution.rs",
-      "sha256": "c8ce25d82fe0a86e3a02f62cdccfce85af416da668a485d0c68799434a296d3a",
-      "bytes": 6528
+      "sha256": "da01b05e740083cc7f2c9c824b6bcf646f538f09a5adea6855ffd68b22c3966f",
+      "bytes": 68
     },
     {
       "path": "crates/leselang-runtime-core/tests/observation.rs",
@@ -730,13 +810,13 @@
     },
     {
       "path": "crates/leselang-runtime-core/tests/outcome_summary.rs",
-      "sha256": "d9a258bdcaa877336753fc2172b6404b2036dd52745182455cb0d1daad66f0ae",
-      "bytes": 8560
+      "sha256": "14000638433e420bc61d80e012e6cbc4d431fac5154e69894d02f600548adf48",
+      "bytes": 68
     },
     {
       "path": "crates/leselang-runtime-core/tests/owned_scope.rs",
-      "sha256": "0427292f4af39c5e7f65793e53f200c8f85d7973a63cc033b6533e8519527eb3",
-      "bytes": 7757
+      "sha256": "859e36258e862d182ced0ee87b2dac7235a66136a808a36f9f049b14bc9cd009",
+      "bytes": 64
     },
     {
       "path": "crates/leselang-runtime-core/tests/projection.rs",
@@ -750,8 +830,8 @@
     },
     {
       "path": "crates/leselang-runtime-core/tests/recovery_fence.rs",
-      "sha256": "f3e4e8f7fc1f917704a7582098498a192caefe742973600f0c7dd98252a98c6b",
-      "bytes": 38785
+      "sha256": "1d89145c38c3a05406efd3c5c5e8ee7d4cf1126969115e778eddb17cc3035732",
+      "bytes": 67
     },
     {
       "path": "crates/leselang-runtime-core/tests/reply.rs",
@@ -760,8 +840,8 @@
     },
     {
       "path": "crates/leselang-runtime-core/tests/retry_schedule.rs",
-      "sha256": "144d7dad89ee0f50228c85c6cffadd4f1fc4cec9bff953c809fef91aa036a412",
-      "bytes": 6525
+      "sha256": "172ef6d4ff0594e27513f500078b7a7933c20b9bc21ee8136a4680c41cdc28e9",
+      "bytes": 67
     },
     {
       "path": "crates/leselang-runtime-core/tests/scalar_contract.rs",
@@ -770,8 +850,8 @@
     },
     {
       "path": "crates/leselang-runtime-core/tests/scalar_operations.rs",
-      "sha256": "c1476a15bbc60444bcedb268c66b6d3232e961935dfc657bea1bf3663bf30601",
-      "bytes": 18322
+      "sha256": "177e385da19095f42d6f2c38a83547d15c5e8a72cae778a919a5b6daa4b7dff0",
+      "bytes": 19676
     },
     {
       "path": "crates/leselang-runtime-core/tests/scope.rs",
@@ -780,18 +860,18 @@
     },
     {
       "path": "crates/leselang-runtime-core/tests/sequence_frontier.rs",
-      "sha256": "db9a1c35ab041c6b177728f74be0a98ddc54cda2cd0cff3431ed784a1751e99e",
-      "bytes": 14008
+      "sha256": "707fbb2d794669ae66eaea9ae82944394b88c4500e3919105da5ebc1a9bc4473",
+      "bytes": 70
     },
     {
       "path": "crates/leselang-runtime-core/tests/sequence_watermark.rs",
-      "sha256": "342dd85d50e00555e1e1d9d5f29e808a0c2eadd50199b13872f23dd496e5cedc",
-      "bytes": 7133
+      "sha256": "30bfb017e644d6a5d4faed6d451abca3a57a386aac27e3d44d276beaf464312c",
+      "bytes": 71
     },
     {
       "path": "crates/leselang-runtime-core/tests/signature.rs",
-      "sha256": "bae6c2fceaf52ab8c63d34819aa22a5b98f8de258e8891592ab96f40c434bd1e",
-      "bytes": 8407
+      "sha256": "3731535dc144b86e7cf18c922d1dc04b92b1ba79c0f9a2e18b9567f6da67fe6c",
+      "bytes": 9315
     },
     {
       "path": "crates/leselang-runtime-core/tests/structure.rs",
@@ -800,8 +880,8 @@
     },
     {
       "path": "crates/leselang-runtime-core/tests/successor_chain.rs",
-      "sha256": "ee6802c4e13758ba736a3c50599ab32357b2962f85ff8889b0e6281dba0b0e0b",
-      "bytes": 9466
+      "sha256": "c012d520b3de84ad941c7aca4148d018443996e9ae863d49fcd2422f9e0a63ed",
+      "bytes": 68
     },
     {
       "path": "crates/leselang-runtime-core/tests/terminal_observation.rs",
@@ -814,9 +894,14 @@
       "bytes": 10290
     },
     {
+      "path": "crates/leselang-syntax/src/formatter.rs",
+      "sha256": "74a69f3b077cb943efc4972176eef299a53e36e7abe7b322aa26671516357654",
+      "bytes": 7615
+    },
+    {
       "path": "crates/leselang-syntax/src/lib.rs",
-      "sha256": "c9e9cbc81bc7c2de7685897db01d4b591ae91f343e6a98769183775efa0ce462",
-      "bytes": 34029
+      "sha256": "7f52cad479d706a15313d47be3e02314ed925e3864cc94478cf3b8355c93c3a4",
+      "bytes": 34081
     },
     {
       "path": "crates/leselang-syntax/tests/computation.rs",
@@ -832,6 +917,16 @@
       "path": "crates/leselang-syntax/tests/functions.rs",
       "sha256": "b6c0768734112c59d00c2b350d72ceb3181089def42d2181458a5246366b7429",
       "bytes": 4526
+    },
+    {
+      "path": "crates/leselang-syntax/tests/namespaced_calls.rs",
+      "sha256": "9fd0727ec9e251b1462541c7ec749e2ede2cdcf048e10c37703435878ce05f65",
+      "bytes": 3384
+    },
+    {
+      "path": "crates/leselang-syntax/tests/source_formatting.rs",
+      "sha256": "2071d1216149ee211335c4bb185f204f7fb3f8cda0a01f7edb30ea3b3a3fd866",
+      "bytes": 5544
     }
   ]
 }

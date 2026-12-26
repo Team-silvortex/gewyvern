@@ -39,7 +39,7 @@ Match the top Via branch, Call-ID and CSeq on the same client socket.
 A provisional response or a 200 for a different transaction is insufficient.
 
 For the broader family map, see
-[docs/book/reference-sip-surface.md](docs/book/reference-sip-surface.md).
+[docs/book/reference-sip-surface.md](reference-sip-surface.md).
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

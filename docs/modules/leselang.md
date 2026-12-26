@@ -37,7 +37,7 @@ Leselang controls explicitly adapted hosts, including Leserpent orchestration an
 The 2.3.0-and-later phase separates repository bootstrap from full runtime acceptance.
 The native foundation lives in the public MIT-licensed
 [Leselang repository](https://github.com/Team-silvortex/leselang);
-the product now pins its published 0.1.0 Git revision across all native cores.
+the product now pins its published 0.5.1 Git revision across all native cores.
 Full independent VM acceptance remains open. The native source checkpoint retains
 its original metadata and flags; it is not a durable VM or release-publication gate.
 See the handoff document for recorded source inventories, compatibility facades and the

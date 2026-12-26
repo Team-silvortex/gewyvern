@@ -30,7 +30,7 @@ is decoded.
 
 ### Log Ingest
 
-- [docs/book/reference-loki-log-ingest-surface.md](docs/book/reference-loki-log-ingest-surface.md)
+- [docs/book/reference-loki-log-ingest-surface.md](reference-loki-log-ingest-surface.md)
   Log push and write response posture.
 
 Typical entries:
@@ -39,7 +39,7 @@ Typical entries:
 
 ### Log Query And Metadata
 
-- [docs/book/reference-loki-log-read-surface.md](docs/book/reference-loki-log-read-surface.md)
+- [docs/book/reference-loki-log-read-surface.md](reference-loki-log-read-surface.md)
   Query, live tail, label, and series metadata traffic.
 
 Typical entries:
@@ -50,7 +50,7 @@ Typical entries:
 
 ### Ruler
 
-- [docs/book/reference-loki-ruler-surface.md](docs/book/reference-loki-ruler-surface.md)
+- [docs/book/reference-loki-ruler-surface.md](reference-loki-ruler-surface.md)
   Loki ruler API reads and mutations.
 
 Typical entries:
@@ -59,7 +59,7 @@ Typical entries:
 
 ## Reading Order
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-2. [docs/book/reference-loki-surface.md](docs/book/reference-loki-surface.md)
+1. [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+2. [docs/book/reference-loki-surface.md](reference-loki-surface.md)
 3. one narrower Loki subpage
-4. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+4. [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)

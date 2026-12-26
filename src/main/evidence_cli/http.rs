@@ -1,5 +1,5 @@
-use super::{Assessment, MachineError, emit, input, read_file};
-use gewyvern::evidence::http::{InputError, MAX_REPORT_BYTES, Report, Source, diagnose};
+use gewyvern::evidence::Assessment;
+use gewyvern::evidence::http::{InputError, MAX_REPORT_BYTES, Report, Source};
 use serde_json::Value;
 
 pub(super) const HELP: &str = "gewyvern evidence http --report REPORT.json [--json]
@@ -9,33 +9,13 @@ pub(super) const HELP: &str = "gewyvern evidence http --report REPORT.json [--js
   No capture, HTTP requests, runtime configuration or state writes.
   Exit 0: observed, including 4xx/5xx; 3: gaps or no observations; 2: input error.";
 
-pub(super) fn run(args: &[String]) -> Result<i32, MachineError> {
-    let Some((path, json)) = super::report_args(args, "evidence_http_options_invalid", HELP)?
-    else {
-        return Ok(0);
-    };
-    let raw = read_file(
-        path,
-        MAX_REPORT_BYTES,
-        "HTTP report",
-        "evidence_http_read_failed",
-    )?;
-    let report = diagnose(&raw).map_err(|why| {
-        let message = match why {
+pub(super) fn explain(err: InputError) -> String {
+    match err {
             InputError::TooLarge => format!("HTTP report exceeds {MAX_REPORT_BYTES} bytes"),
             InputError::InvalidReport => "expected a capture-http-status v1 JSON report with HTTP/1.1 connection observations".into(),
             InputError::InvalidConnection(i) => format!("inconsistent HTTP/1.1 observations at connections[{i}]"),
             InputError::InconsistentCoverage => "inconsistent HTTP/1.1 coverage: check map capacity, incomplete, counters and connection outcomes".into(),
-        };
-        input("evidence_http_report_invalid", message)
-    })?;
-    emit(
-        &report,
-        &report.assessment,
-        json,
-        "evidence_http_encode_failed",
-        render,
-    )
+        }
 }
 
 fn timings(summary: &Value) {
@@ -114,7 +94,7 @@ fn show_gap(index: usize, row: &Value) {
     }
 }
 
-fn render(report: &Report) {
+pub(super) fn render(report: &Report) {
     let label = match report.assessment {
         Assessment::Observed => "observed",
         Assessment::Gaps if !report.incomplete => "gaps; inspect the saved summary",

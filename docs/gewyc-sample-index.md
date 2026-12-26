@@ -8,7 +8,7 @@ semantics are fully explained.
 
 For the actual surface contract, use:
 
-- [docs/gewyc-json.md](docs/gewyc-json.md)
+- [docs/gewyc-json.md](gewyc-json.md)
 
 ## Why This Page Exists
 
@@ -36,11 +36,11 @@ Choose samples in this order:
 ### Frontend Success
 
 - file:
-  [docs/fixtures/gewyc_frontend_udp_process_debug.json](docs/fixtures/gewyc_frontend_udp_process_debug.json)
+  [docs/fixtures/gewyc_frontend_udp_process_debug.json](fixtures/gewyc_frontend_udp_process_debug.json)
 - command:
   `cargo run -p gewyc -- frontend dsl/udp_process_debug.gewy --json`
 - input:
-  [dsl/udp_process_debug.gewy](dsl/udp_process_debug.gewy)
+  [dsl/udp_process_debug.gewy](../dsl/udp_process_debug.gewy)
 - meaning:
   Healthy pipeline/frontend summary with graph, `use(...)` edge, expansion
   preview, and grouped `authoring` / `counts`.
@@ -51,11 +51,11 @@ Choose samples in this order:
 ### Analysis IR Success
 
 - file:
-  [docs/fixtures/gewyc_ir_udp_process_debug.json](docs/fixtures/gewyc_ir_udp_process_debug.json)
+  [docs/fixtures/gewyc_ir_udp_process_debug.json](fixtures/gewyc_ir_udp_process_debug.json)
 - command:
   `cargo run -p gewyc -- ir dsl/udp_process_debug.gewy --json`
 - input:
-  [dsl/udp_process_debug.gewy](dsl/udp_process_debug.gewy)
+  [dsl/udp_process_debug.gewy](../dsl/udp_process_debug.gewy)
 - meaning:
   Direct Analysis IR v1 with its language contract stamp, explicit program and
   reason models, supportability detail, and archival projection.
@@ -66,11 +66,11 @@ Choose samples in this order:
 ### Stages Success
 
 - file:
-  [docs/fixtures/gewyc_stages_udp_process_debug.json](docs/fixtures/gewyc_stages_udp_process_debug.json)
+  [docs/fixtures/gewyc_stages_udp_process_debug.json](fixtures/gewyc_stages_udp_process_debug.json)
 - command:
   `cargo run -p gewyc -- stages dsl/udp_process_debug.gewy --json`
 - input:
-  [dsl/udp_process_debug.gewy](dsl/udp_process_debug.gewy)
+  [dsl/udp_process_debug.gewy](../dsl/udp_process_debug.gewy)
 - meaning:
   Healthy phase spine with grouped `summary` / `status` / `counts` plus full
   `parse`, `validation`, and `diagnostics` sections.
@@ -80,11 +80,11 @@ Choose samples in this order:
 ### Envelope Success
 
 - file:
-  [docs/fixtures/gewyc_envelope_udp_process_debug.json](docs/fixtures/gewyc_envelope_udp_process_debug.json)
+  [docs/fixtures/gewyc_envelope_udp_process_debug.json](fixtures/gewyc_envelope_udp_process_debug.json)
 - command:
   `cargo run -p gewyc -- envelope dsl/udp_process_debug.gewy --json`
 - input:
-  [dsl/udp_process_debug.gewy](dsl/udp_process_debug.gewy)
+  [dsl/udp_process_debug.gewy](../dsl/udp_process_debug.gewy)
 - meaning:
   Healthy aggregate compiler view with grouped `summary`, grouped nested
   `surfaces`, and compatibility mirrors for `binding`, `diagnostics`,
@@ -96,11 +96,11 @@ Choose samples in this order:
 ### Explain Validation Focus Success
 
 - file:
-  [docs/fixtures/gewyc_explain_validation_udp_process_debug.json](docs/fixtures/gewyc_explain_validation_udp_process_debug.json)
+  [docs/fixtures/gewyc_explain_validation_udp_process_debug.json](fixtures/gewyc_explain_validation_udp_process_debug.json)
 - command:
   `cargo run -p gewyc -- explain dsl/udp_process_debug.gewy --json --focus validation`
 - input:
-  [dsl/udp_process_debug.gewy](dsl/udp_process_debug.gewy)
+  [dsl/udp_process_debug.gewy](../dsl/udp_process_debug.gewy)
 - meaning:
   Healthy umbrella explain output plus a focused validation view.
 - use this when:
@@ -112,7 +112,7 @@ Choose samples in this order:
 ### Explain Parse Failure
 
 - file:
-  [docs/fixtures/gewyc_explain_parse_failure.json](docs/fixtures/gewyc_explain_parse_failure.json)
+  [docs/fixtures/gewyc_explain_parse_failure.json](fixtures/gewyc_explain_parse_failure.json)
 - source shape:
   Temporary malformed input with `fn broken( =`
 - command family:
@@ -127,7 +127,7 @@ Choose samples in this order:
 ### Findings Parse Failure
 
 - file:
-  [docs/fixtures/gewyc_findings_parse_failure.json](docs/fixtures/gewyc_findings_parse_failure.json)
+  [docs/fixtures/gewyc_findings_parse_failure.json](fixtures/gewyc_findings_parse_failure.json)
 - source shape:
   Minimal malformed pipeline with `|> oops(:true)`
 - command family:
@@ -142,7 +142,7 @@ Choose samples in this order:
 ### Explain Validation Failure
 
 - file:
-  [docs/fixtures/gewyc_explain_validation_failure.json](docs/fixtures/gewyc_explain_validation_failure.json)
+  [docs/fixtures/gewyc_explain_validation_failure.json](fixtures/gewyc_explain_validation_failure.json)
 - source shape:
   Minimal `snmp_query` example that asks for unsupported payload offset `42`
 - command family:
@@ -208,7 +208,7 @@ When adding a new `gewyc` fixture:
 1. prefer one sample per distinct consumer need
 2. prefer naming by surface plus scenario
 3. add it here in the same patch
-4. link it from [docs/gewyc-json.md](docs/gewyc-json.md)
+4. link it from [docs/gewyc-json.md](gewyc-json.md)
    if it helps explain a contract branch
 
 Do not add near-duplicate success samples unless they introduce a genuinely new

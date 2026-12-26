@@ -7,7 +7,7 @@ NDP solicitation models an IPv6 Neighbor Solicitation message.
 - family: `ndp`
 - entry: `solicit`
 - shelf key: `solicit`
-- DSL: [dsl/ndp_solicit_path.gewy](dsl/ndp_solicit_path.gewy)
+- DSL: [dsl/ndp_solicit_path.gewy](../../dsl/ndp_solicit_path.gewy)
 
 ## Aliases
 
@@ -29,8 +29,8 @@ See the [offline evidence limits](../protocol-capability-map.md#link-and-icmp-ev
 
 ## Related Pages
 
-- [docs/book/reference-ndp-surface.md](docs/book/reference-ndp-surface.md)
-- [docs/book/reference-ndp-advertise-surface.md](docs/book/reference-ndp-advertise-surface.md)
+- [docs/book/reference-ndp-surface.md](reference-ndp-surface.md)
+- [docs/book/reference-ndp-advertise-surface.md](reference-ndp-advertise-surface.md)
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

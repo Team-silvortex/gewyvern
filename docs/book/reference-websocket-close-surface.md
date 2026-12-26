@@ -2,7 +2,7 @@
 
 The `websocket/close` entry treats a close-control frame as the primary session termination signal.
 
-Family hub: [WebSocket surface](docs/book/reference-websocket-surface.md)
+Family hub: [WebSocket surface](reference-websocket-surface.md)
 
 Canonical entry: `close`
 

@@ -43,7 +43,7 @@ This observation does not verify identity, forwarding or the reason for closing.
   `peer_closed`
 
 For the broader family map, see
-[docs/book/reference-hy2-surface.md](docs/book/reference-hy2-surface.md).
+[docs/book/reference-hy2-surface.md](reference-hy2-surface.md).
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

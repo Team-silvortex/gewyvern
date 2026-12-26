@@ -103,7 +103,7 @@ registry path:
 - lowering into program and reason rules
 
 For the broader family map, see
-[docs/book/reference-smtp-surface.md](docs/book/reference-smtp-surface.md).
+[docs/book/reference-smtp-surface.md](reference-smtp-surface.md).
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

@@ -96,7 +96,7 @@ dot-unstuffing and DELE/RSET checks are validation behavior, not new product
 retrieval/deletion stages. See [field findings](../field-findings.md).
 
 For the broader family map, see
-[docs/book/reference-pop3-surface.md](docs/book/reference-pop3-surface.md).
+[docs/book/reference-pop3-surface.md](reference-pop3-surface.md).
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

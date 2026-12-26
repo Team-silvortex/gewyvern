@@ -23,11 +23,11 @@ shape we want to preserve while the project matures.
 
 Read this page alongside:
 
-- [docs/architecture-blueprint-modules.md](docs/architecture-blueprint-modules.md)
+- [docs/architecture-blueprint-modules.md](architecture-blueprint-modules.md)
   for the source-cluster dependency picture
-- [docs/system.md](docs/system.md)
+- [docs/system.md](system.md)
   for the broader layered system map
-- [docs/architecture.md](docs/architecture.md)
+- [docs/architecture.md](architecture.md)
   for runtime semantics rather than file placement
 
 ## Top-Level Shape
@@ -37,6 +37,10 @@ The current top-level runtime split is:
 - `src/main.rs`
   CLI parsing, mode selection, top-level execution orchestration, and wiring
   between the major runtime subsystems.
+- [`src/main/evidence_cli/`](../src/main/evidence_cli) and [`src/evidence/`](../src/evidence)
+  The first is the read-only command adapter. The second interprets saved
+  observations without opening a live collector. See the
+  [reader boundaries](architecture-blueprint-modules.md#saved-evidence).
 - `src/external_analysis.rs`
   Runtime hook for append-only external analysis engines, bounded process
   execution, augmentation parsing, and integration into analysis snapshots.

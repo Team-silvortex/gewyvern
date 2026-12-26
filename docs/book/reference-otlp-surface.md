@@ -34,7 +34,7 @@ pipelining, protobuf, OTLP/gRPC or delivery confirmation.
 
 ### Signal Export
 
-- [docs/book/reference-otlp-signal-export-surface.md](docs/book/reference-otlp-signal-export-surface.md)
+- [docs/book/reference-otlp-signal-export-surface.md](reference-otlp-signal-export-surface.md)
   Trace, metric, and log export flows.
 
 Typical entries:
@@ -45,7 +45,7 @@ Typical entries:
 
 ### Collector Response
 
-- [docs/book/reference-otlp-collector-response-surface.md](docs/book/reference-otlp-collector-response-surface.md)
+- [docs/book/reference-otlp-collector-response-surface.md](reference-otlp-collector-response-surface.md)
   Partial-success and rejected export responses.
 
 Typical entries:
@@ -55,7 +55,7 @@ Typical entries:
 
 ## Reading Order
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-2. [docs/book/reference-otlp-surface.md](docs/book/reference-otlp-surface.md)
+1. [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+2. [docs/book/reference-otlp-surface.md](reference-otlp-surface.md)
 3. one narrower OTLP subpage
-4. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+4. [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)

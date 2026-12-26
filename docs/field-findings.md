@@ -1172,11 +1172,11 @@ It is intentionally short.
 
 It is not a replacement for:
 
-- [docs/field-validation.md](docs/field-validation.md)
-- [docs/history/v1.0.0.md](docs/history/v1.0.0.md)
-- [docs/history/v0.20.x.md](docs/history/v0.20.x.md)
-- [docs/history/v0.19.x.md](docs/history/v0.19.x.md)
-- [docs/history/v0.18.x.md](docs/history/v0.18.x.md)
+- [docs/field-validation.md](field-validation.md)
+- [docs/history/v1.0.0.md](history/v1.0.0.md)
+- [docs/history/v0.20.x.md](history/v0.20.x.md)
+- [docs/history/v0.19.x.md](history/v0.19.x.md)
+- [docs/history/v0.18.x.md](history/v0.18.x.md)
 
 Instead, it answers a narrower question for the stable line:
 
@@ -1202,10 +1202,10 @@ Do not use this page as:
 
 For those, use:
 
-- [docs/field-validation.md](docs/field-validation.md)
-- [docs/release-checklist.md](docs/release-checklist.md)
-- [docs/history/v1.0.0.md](docs/history/v1.0.0.md)
-- [docs/history/v0.20.x.md](docs/history/v0.20.x.md)
+- [docs/field-validation.md](field-validation.md)
+- [docs/release-checklist.md](release-checklist.md)
+- [docs/history/v1.0.0.md](history/v1.0.0.md)
+- [docs/history/v0.20.x.md](history/v0.20.x.md)
 
 ## `2026-11-13` RTSP Control Requires Real Header Semantics
 

@@ -172,10 +172,11 @@ impl ProtocolCatalogSnapshot {
         }
     }
 
-    #[cfg(test)]
-    fn discover_in(dir: &Path) -> Option<Self> {
-        Some(Self {
-            registry: Some(scan_protocol_registry_in(dir)?),
+    /// Read exactly one registry for checkout-scoped tools. Unlike discovery,
+    /// a missing or invalid registry must not silently select another source.
+    pub fn discover_in(dir: &Path) -> Result<Self, String> {
+        Ok(Self {
+            registry: Some(scan_protocol_registry_in_strict(dir)?),
         })
     }
 

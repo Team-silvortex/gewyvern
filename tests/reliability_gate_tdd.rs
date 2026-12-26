@@ -285,10 +285,11 @@ fn fetches_complete_locked_inputs(job: &str, cargo: &str, gate: &str) -> bool {
     // fetch the cross-platform packages required by unfiltered offline metadata.
     [
         format!("{cargo} fetch --locked"),
+        format!("{cargo} fetch --manifest-path apps/leserpent-lese/Cargo.toml --locked"),
         format!("{cargo} fetch --manifest-path tests/fixtures/leselang-product-hir-boundary/Cargo.toml --locked"),
         format!("{cargo} run --locked --profile lean -p gewyvern-dev -- check leselang --fetch-only"),
     ]
-    // The pinned fetch resolves its checkout from both offline product graphs.
+    // The pinned fetch resolves its checkout from all three offline graphs.
     .into_iter()
     .all(|required| commands.any(|command| command == required))
 }
@@ -319,7 +320,7 @@ fn offline_metadata_jobs_fetch_product_and_pinned_lockfiles_before_tests() {
             .0;
         assert!(
             fetches_complete_locked_inputs(body, cargo, gate),
-            "{job} must fetch product, fixture and pinned Leselang lockfiles before offline metadata consumers"
+            "{job} must fetch product, Hub, fixture and pinned Leselang lockfiles before offline metadata consumers"
         );
     }
 }
@@ -327,14 +328,16 @@ fn offline_metadata_jobs_fetch_product_and_pinned_lockfiles_before_tests() {
 #[test]
 fn offline_preparation_guard_rejects_missing_filtered_or_late_fetches() {
     let root_fetch = "cargo fetch --locked";
+    let hub_fetch = "cargo fetch --manifest-path apps/leserpent-lese/Cargo.toml --locked";
     let fixture_fetch = "cargo fetch --manifest-path tests/fixtures/leselang-product-hir-boundary/Cargo.toml --locked";
     let gate = "cargo test --workspace --all-features --locked";
     let pinned_fetch =
         "cargo run --locked --profile lean -p gewyvern-dev -- check leselang --fetch-only";
-    let valid =
-        format!("run: |\n  {root_fetch}\n  {fixture_fetch}\n  {pinned_fetch}\nrun: {gate}\n");
+    let valid = format!(
+        "run: |\n  {root_fetch}\n  {hub_fetch}\n  {fixture_fetch}\n  {pinned_fetch}\nrun: {gate}\n"
+    );
     assert!(fetches_complete_locked_inputs(&valid, "cargo", gate));
-    for fetch in [root_fetch, fixture_fetch, pinned_fetch] {
+    for fetch in [root_fetch, hub_fetch, fixture_fetch, pinned_fetch] {
         for replacement in [
             String::new(),
             format!("# {fetch}"),
@@ -350,8 +353,9 @@ fn offline_preparation_guard_rejects_missing_filtered_or_late_fetches() {
     }
     let late = format!("run: {gate}\n{valid}");
     assert!(!fetches_complete_locked_inputs(&late, "cargo", gate));
-    let premature =
-        format!("run: |\n  {root_fetch}\n  {pinned_fetch}\n  {fixture_fetch}\nrun: {gate}\n");
+    let premature = format!(
+        "run: |\n  {root_fetch}\n  {hub_fetch}\n  {pinned_fetch}\n  {fixture_fetch}\nrun: {gate}\n"
+    );
     assert!(!fetches_complete_locked_inputs(&premature, "cargo", gate));
 }
 

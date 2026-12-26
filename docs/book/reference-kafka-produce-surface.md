@@ -4,7 +4,7 @@ Use this page for Kafka write paths that publish records into broker topic
 partitions.
 
 For the broader family map, see
-[docs/book/reference-kafka-surface.md](docs/book/reference-kafka-surface.md).
+[docs/book/reference-kafka-surface.md](reference-kafka-surface.md).
 
 ## Canonical Entry
 

@@ -37,6 +37,6 @@ Operator notes:
 
 Read in this order:
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-2. [docs/book/reference-syslog-surface.md](docs/book/reference-syslog-surface.md)
-3. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+1. [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+2. [docs/book/reference-syslog-surface.md](reference-syslog-surface.md)
+3. [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)

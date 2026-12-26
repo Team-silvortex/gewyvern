@@ -5,8 +5,8 @@ posture.
 
 Read this alongside:
 
-- [docs/book/reference-ipsec-surface.md](docs/book/reference-ipsec-surface.md)
-- [docs/book/reference-protocol-family-shelves.md](docs/book/reference-protocol-family-shelves.md)
+- [docs/book/reference-ipsec-surface.md](reference-ipsec-surface.md)
+- [docs/book/reference-protocol-family-shelves.md](reference-protocol-family-shelves.md)
 
 ## Shelf
 

@@ -13,8 +13,9 @@ machine-facing contracts.
 
 - [Machine contract](../machine-contract.md)
 - Saved [DNS](../dns-evidence.md), [HTTP/1.1](../http-evidence.md),
-  [Redis RESP2](../redis-evidence.md), [PostgreSQL](../postgres-evidence.md)
-  and [MySQL Classic](../mysql-evidence.md) diagnostics
+  [Redis RESP2](../redis-evidence.md), [PostgreSQL](../postgres-evidence.md),
+  [MySQL Classic](../mysql-evidence.md), [Memcached](../memcached-evidence.md)
+  and [MQTT 3.1.1](../mqtt-evidence.md) diagnostics
 - [Runtime configuration](../runtime-config-contract.md)
 - [Certificate policy](../runtime-certificate-policy-contract.md)
 - [Export format](../export-format-contract.md)

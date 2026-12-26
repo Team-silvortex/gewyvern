@@ -114,20 +114,20 @@ Current JSON failure codes:
 
 ## Directory Map
 
-- [`scripts/packaging/`](scripts/packaging)
+- [`scripts/packaging/`](../scripts/packaging)
   Build packages, install them, validate packaged behavior, and run release
   gates.
-- [`scripts/validation/`](scripts/validation)
+- [`scripts/validation/`](../scripts/validation)
   Validate runtime behavior, registry coverage, field confidence, and the
   multi-project stack.
-- [`scripts/demos/`](scripts/demos)
+- [`scripts/demos/`](../scripts/demos)
   Run narrow consumer-facing roundtrips for sockets, external engines, and
   training surfaces.
-- [`scripts/linux/`](scripts/linux)
+- [`scripts/linux/`](../scripts/linux)
   Run Linux-only attach, kprobe, and tc smoke checks.
-- [`scripts/perf/`](scripts/perf)
+- [`scripts/perf/`](../scripts/perf)
   Run targeted benchmark wrappers and local maintenance helpers.
-- [`scripts/history/`](scripts/history)
+- [`scripts/history/`](../scripts/history)
   Render history artifacts such as minor-line IR snapshots.
 
 ## Goal To Script
@@ -182,8 +182,8 @@ policy, overrides, and privilege boundary are documented in
 
 Relevant docs:
 
-- [docs/release-checklist.md](docs/release-checklist.md)
-- [docs/packaging.md](docs/packaging.md)
+- [docs/release-checklist.md](release-checklist.md)
+- [docs/packaging.md](packaging.md)
 
 ### I want to verify the packaged Linux artifacts
 
@@ -1075,8 +1075,8 @@ compatibility wrappers around the native commands.
 
 Relevant docs:
 
-- [docs/field-validation.md](docs/field-validation.md)
-- [docs/book/how-to-add-or-debug-protocol-package.md](docs/book/how-to-add-or-debug-protocol-package.md)
+- [docs/field-validation.md](field-validation.md)
+- [docs/book/how-to-add-or-debug-protocol-package.md](book/how-to-add-or-debug-protocol-package.md)
 
 ### I want CI-friendly release-gate output
 
@@ -1202,9 +1202,9 @@ fault-injection runbook for the broader external-engine failure campaign.
 
 Relevant docs:
 
-- [docs/book/how-to-validate-runtime-surface.md](docs/book/how-to-validate-runtime-surface.md)
-- [docs/book/how-to-security-checklist.md](docs/book/how-to-security-checklist.md)
-- [docs/book/how-to-fault-inject-runtime-resilience.md](docs/book/how-to-fault-inject-runtime-resilience.md)
+- [docs/book/how-to-validate-runtime-surface.md](book/how-to-validate-runtime-surface.md)
+- [docs/book/how-to-security-checklist.md](book/how-to-security-checklist.md)
+- [docs/book/how-to-fault-inject-runtime-resilience.md](book/how-to-fault-inject-runtime-resilience.md)
 
 ### I want to validate the real multi-project stack
 
@@ -2161,6 +2161,10 @@ release-binary-size budgets while retaining `benchmark-summary.json` and
 `evidence-index.json`. Timing comparisons are valid only within the same
 host class. The shell summary remains the Gewyvern 1.x ignored-benchmark helper.
 
+Prefer [`cargo dev cache`](development.md#workspace-hygiene) for Rust
+intermediates. It retains top-level binaries and leaves managed app outputs
+alone. The following script also resets entire development profiles.
+
 Use `trim_workspace_disk.sh` when local iteration has left behind large
 rebuildable artifacts. It only previews by default; `--apply` removes the
 following while builds and applications are idle:
@@ -2179,11 +2183,11 @@ of the checkout's local target directory and refuses symlinked Cargo outputs.
 
 If you are new to the project and want to orient first, use:
 
-1. [README.md](README.md)
-2. [docs/index.md](docs/index.md)
-3. [docs/script-entrypoints.md](docs/script-entrypoints.md)
-4. [docs/field-validation.md](docs/field-validation.md)
-5. [docs/release-checklist.md](docs/release-checklist.md)
+1. [README.md](../README.md)
+2. [docs/index.md](index.md)
+3. [docs/script-entrypoints.md](script-entrypoints.md)
+4. [docs/field-validation.md](field-validation.md)
+5. [docs/release-checklist.md](release-checklist.md)
 
 That sequence gives you the product posture, the docs map, the script map, the
 current validation posture, and the actual ship gate.

@@ -3,7 +3,7 @@
 Use this page when you need the current exact lookup surface for AMQP publish
 and acknowledgement flow.
 
-Family hub: [AMQP surface](docs/book/reference-amqp-surface.md)
+Family hub: [AMQP surface](reference-amqp-surface.md)
 
 ## Canonical Entry
 
@@ -54,7 +54,7 @@ registry path:
 - lowering into program and reason rules
 
 For the broader family map, see
-[docs/book/reference-amqp-surface.md](docs/book/reference-amqp-surface.md).
+[docs/book/reference-amqp-surface.md](reference-amqp-surface.md).
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

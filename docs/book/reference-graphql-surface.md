@@ -8,13 +8,13 @@ Default entry: `query`
 
 Protocol aliases: `gql`, `graphql-query`, `graphql_query`, `gql-query`, `gql_query`, `graphql-mutation`, `graphql_mutation`, `gql-mutation`, `gql_mutation`, `graphql-subscription`, `graphql_subscription`, `gql-subscription`, `gql_subscription`
 
-Navigation: [protocol surface](docs/book/reference-protocol-surface.md), [IR lowering](docs/book/reference-ir-lowering.md)
+Navigation: [protocol surface](reference-protocol-surface.md), [IR lowering](reference-ir-lowering.md)
 
 ## Entries
 
-- [`query`](docs/book/reference-graphql-query-surface.md) tracks read-style GraphQL request paths over HTTP GET or POST.
-- [`mutation`](docs/book/reference-graphql-mutation-surface.md) tracks write-style GraphQL request paths over HTTP POST.
-- [`subscription`](docs/book/reference-graphql-subscription-surface.md) matches an explicit subscription in a JSON POST, not a live stream.
+- [`query`](reference-graphql-query-surface.md) tracks read-style GraphQL request paths over HTTP GET or POST.
+- [`mutation`](reference-graphql-mutation-surface.md) tracks write-style GraphQL request paths over HTTP POST.
+- [`subscription`](reference-graphql-subscription-surface.md) matches an explicit subscription in a JSON POST, not a live stream.
 
 ## Operator Use
 

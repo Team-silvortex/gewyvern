@@ -28,7 +28,7 @@ peer identity or tunnel establishment is inferred.
 
 ### Handshake
 
-- [docs/book/reference-wireguard-handshake-surface.md](docs/book/reference-wireguard-handshake-surface.md)
+- [docs/book/reference-wireguard-handshake-surface.md](reference-wireguard-handshake-surface.md)
   Peer initiation and response exchange.
 
 Typical entries:
@@ -37,7 +37,7 @@ Typical entries:
 
 ### Cookie Reply
 
-- [docs/book/reference-wireguard-cookie-surface.md](docs/book/reference-wireguard-cookie-surface.md)
+- [docs/book/reference-wireguard-cookie-surface.md](reference-wireguard-cookie-surface.md)
   Peer anti-abuse continuation branch.
 
 Typical entries:
@@ -46,7 +46,7 @@ Typical entries:
 
 ### Transport
 
-- [docs/book/reference-wireguard-transport-surface.md](docs/book/reference-wireguard-transport-surface.md)
+- [docs/book/reference-wireguard-transport-surface.md](reference-wireguard-transport-surface.md)
   Transport header candidates, including empty keepalives.
 
 Typical entries:
@@ -55,7 +55,7 @@ Typical entries:
 
 Read in this order:
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-2. [docs/book/reference-wireguard-surface.md](docs/book/reference-wireguard-surface.md)
+1. [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+2. [docs/book/reference-wireguard-surface.md](reference-wireguard-surface.md)
 3. one exact WireGuard subpage
-4. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+4. [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)

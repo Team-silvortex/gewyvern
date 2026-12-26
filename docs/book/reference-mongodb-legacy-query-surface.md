@@ -3,7 +3,7 @@
 The `mongodb/legacy-query` and `mongodb/query-failure` entries track older
 OP_QUERY request traffic and legacy OP_REPLY failure responses.
 
-Family hub: [MongoDB surface](docs/book/reference-mongodb-surface.md)
+Family hub: [MongoDB surface](reference-mongodb-surface.md)
 
 Canonical entries: `legacy-query`, `query-failure`
 

@@ -2,7 +2,7 @@
 
 The `graphql/query` entry tracks read-style GraphQL traffic over HTTP GET or POST.
 
-Family hub: [GraphQL surface](docs/book/reference-graphql-surface.md)
+Family hub: [GraphQL surface](reference-graphql-surface.md)
 
 Canonical entry: `query`
 

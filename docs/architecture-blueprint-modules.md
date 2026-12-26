@@ -40,6 +40,8 @@ Then continue with:
 ```mermaid
 flowchart TD
     CLI["main.rs / serve_runtime.rs"] --> REPORT["report_runtime / data_api / render_utils"]
+    SAVED["main/evidence_cli: read-only CLI"] --> READERS["evidence: protocol readers"]
+    READERS --> CODECS["bounded saved records / shared reply types"]
     CLI --> DIAG["diagnosis_runtime / external_analysis"]
     CLI --> CORE["runtime / flow / program / reason"]
     CLI --> COMP["dsl / gewyc / template / ir"]
@@ -75,6 +77,21 @@ Responsibilities:
 - top-level orchestration
 
 These files should stay thin.
+
+### Saved Evidence
+
+The [CLI registry](../src/main/evidence_cli/mod.rs) selects readers before
+runtime startup. It owns help, bounded file reads, error codes and rendering.
+DNS accepts several related inputs; the other readers accept one report.
+
+The [library](../src/evidence.rs) owns assessment. Known gaps take precedence
+over an empty window. [TCP metadata](../src/evidence/tcp.rs) and the
+[framed report envelope](../src/evidence/framed.rs) are shared;
+protocol modules own the meaning of each event and unresolved exchange.
+For example, [MQTT associations](../src/evidence/mqtt/exchange.rs) consume
+only ordered trace rows. Broker-only frames never enter the session tracker.
+An offline reader may reuse a collector's metadata types, never its attachment
+or service lifecycle. See [saved examples](cli-recipes.md#read-saved-reports).
 
 ### Reporting And API
 

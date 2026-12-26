@@ -32,7 +32,7 @@ rule evaluation or notification outcome is inferred.
 
 ### Metrics Collection
 
-- [docs/book/reference-prometheus-metrics-collection-surface.md](docs/book/reference-prometheus-metrics-collection-surface.md)
+- [docs/book/reference-prometheus-metrics-collection-surface.md](reference-prometheus-metrics-collection-surface.md)
   Scrape and remote-write data movement.
 
 Typical entries:
@@ -42,7 +42,7 @@ Typical entries:
 
 ### Query API
 
-- [docs/book/reference-prometheus-query-surface.md](docs/book/reference-prometheus-query-surface.md)
+- [docs/book/reference-prometheus-query-surface.md](reference-prometheus-query-surface.md)
   Query and range-query API calls.
 
 Typical entries:
@@ -51,7 +51,7 @@ Typical entries:
 
 ### Alerting
 
-- [docs/book/reference-prometheus-alerting-surface.md](docs/book/reference-prometheus-alerting-surface.md)
+- [docs/book/reference-prometheus-alerting-surface.md](reference-prometheus-alerting-surface.md)
   Alertmanager and rule evaluation posture.
 
 Typical entries:
@@ -61,7 +61,7 @@ Typical entries:
 
 ## Reading Order
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-2. [docs/book/reference-prometheus-surface.md](docs/book/reference-prometheus-surface.md)
+1. [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+2. [docs/book/reference-prometheus-surface.md](reference-prometheus-surface.md)
 3. one narrower Prometheus subpage
-4. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+4. [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)

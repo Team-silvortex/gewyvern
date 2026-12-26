@@ -4,7 +4,7 @@ Use this page when a NATS server is reachable but rejects a command or reports
 that the connection is not in a valid protocol state.
 
 For the broader family map, see
-[docs/book/reference-nats-surface.md](docs/book/reference-nats-surface.md).
+[docs/book/reference-nats-surface.md](reference-nats-surface.md).
 
 ## Canonical Entries
 

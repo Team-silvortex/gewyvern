@@ -227,13 +227,7 @@ impl Report {
         if self.incomplete != gaps {
             return Err(InputError::InconsistentCoverage);
         }
-        self.assessment = if gaps {
-            Assessment::Gaps
-        } else if self.by_status.is_empty() {
-            Assessment::NoObservations
-        } else {
-            Assessment::Observed
-        };
+        self.assessment = Assessment::from_coverage(!self.by_status.is_empty(), gaps);
         Ok(self)
     }
 }

@@ -1,5 +1,6 @@
 use super::*;
-use serde_json::{Value, json};
+use crate::live_capture::memcached::Reply;
+use serde_json::Value;
 use std::sync::atomic::AtomicBool;
 
 #[repr(C)]
@@ -37,105 +38,12 @@ struct Flow {
     items: [Item; 32],
 }
 const _: () = assert!(size_of::<Item>() == 8 && size_of::<Flow>() == 352);
-const VERSION: u8 = 0x0b;
-const STAT: u8 = 0x10;
-const QUIT: u8 = 0x07;
-const QUITQ: u8 = 0x17;
-const FLUSH: u8 = 0x08;
-const GETK: u8 = 0x0c;
-const GETKQ: u8 = 0x0d;
-const SETQ: u8 = 0x11;
-const ADDQ: u8 = 0x12;
-const REPLACEQ: u8 = 0x13;
-const DELETEQ: u8 = 0x14;
-const INCRQ: u8 = 0x15;
-const DECRQ: u8 = 0x16;
-const FLUSHQ: u8 = 0x18;
-const APPENDQ: u8 = 0x19;
-const PREPENDQ: u8 = 0x1a;
-const TOUCH: u8 = 0x1c;
-const GAT: u8 = 0x1d;
-const GATQ: u8 = 0x1e;
 
 fn event(item: Item) -> Option<Value> {
-    let Item {
-        op,
-        status,
-        key_bytes,
-        value_bytes,
-    } = item;
-    let operation = match op {
-        0 => "get",
-        1 => "set",
-        2 => "add",
-        3 => "replace",
-        4 => "delete",
-        5 => "increment",
-        6 => "decrement",
-        QUIT => "quit",
-        QUITQ => "quitq",
-        FLUSH => "flush",
-        9 => "getq",
-        10 => "noop",
-        VERSION => "version",
-        STAT => "stat",
-        GETK => "getk",
-        GETKQ => "getkq",
-        14 => "append",
-        15 => "prepend",
-        SETQ => "setq",
-        ADDQ => "addq",
-        REPLACEQ => "replaceq",
-        DELETEQ => "deleteq",
-        INCRQ => "incrementq",
-        DECRQ => "decrementq",
-        FLUSHQ => "flushq",
-        APPENDQ => "appendq",
-        PREPENDQ => "prependq",
-        TOUCH => "touch",
-        GAT => "gat",
-        GATQ => "gatq",
-        _ => return None,
-    };
-    if op == STAT && status == 0 {
-        // The tagged item's u32 stores an entry count for STAT, never a body length.
-        return (key_bytes == 0 && value_bytes <= 4096).then(
-            || json!({"operation":"stat","status":0,"result":"complete","entries":value_bytes}),
-        );
-    }
-    if matches!(op, 0 | 9 | GETK | GETKQ | GAT | GATQ) && status == 0 {
-        let keyed = matches!(op, GETK | GETKQ);
-        if keyed != (key_bytes != 0)
-            || key_bytes > 250
-            || value_bytes > 16 * 1024 * 1024 - 4 - u32::from(key_bytes)
-        {
-            return None;
-        }
-        let mut hit =
-            json!({"operation":operation,"status":0,"result":"hit","value_bytes":value_bytes});
-        if keyed {
-            hit["key_bytes"] = json!(key_bytes);
-        }
-        return Some(hit);
-    }
-    if value_bytes != 0 || key_bytes != 0 {
-        return None;
-    }
-    let result = match (op, status) {
-        (0 | 9 | GETK | GETKQ | GAT | GATQ, 1) => "miss",
-        (TOUCH, 0) => "touched",
-        (1 | 2 | 3 | 14 | 15 | SETQ | ADDQ | REPLACEQ | APPENDQ | PREPENDQ, 0) => "stored",
-        (4 | DELETEQ, 0) => "deleted",
-        (5 | 6 | 10 | INCRQ | DECRQ | FLUSH | FLUSHQ | QUIT | QUITQ | VERSION, 0) => "ok",
-        (5 | 6 | INCRQ | DECRQ, 6) => "non_numeric",
-        (_, 1) => "not_found",
-        (_, 2) => "key_exists",
-        (_, 3) => "too_large",
-        (_, 5) => "not_stored",
-        _ => "error",
-    };
-    Some(json!({"operation":operation,"status":status,"result":result}))
+    let reply = Reply::from_item(item.op, item.status, item.key_bytes, item.value_bytes)?;
+    serde_json::to_value(reply).ok()
 }
+
 fn render(cookie: u64, row: Flow) -> (Value, bool) {
     let (mut report, incomplete) = tcp_observer::EventStream {
         conflicting: row.busy != 0 || row.raced != 0,
@@ -147,7 +55,7 @@ fn render(cookie: u64, row: Flow) -> (Value, bool) {
         items: &row.items,
     }
     .render(cookie, event);
-    report["max_replies_per_segment"] = json!(row.max_batch);
+    report["max_replies_per_segment"] = row.max_batch.into();
     (report, incomplete)
 }
 pub fn observe_memcached(
@@ -171,6 +79,71 @@ pub fn observe_memcached(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    const STAT: u8 = 0x10;
+    const QUIT: u8 = 0x07;
+    const QUITQ: u8 = 0x17;
+    const FLUSH: u8 = 0x08;
+    const GETK: u8 = 0x0c;
+    const GETKQ: u8 = 0x0d;
+    const SETQ: u8 = 0x11;
+    const ADDQ: u8 = 0x12;
+    const REPLACEQ: u8 = 0x13;
+    const DELETEQ: u8 = 0x14;
+    const INCRQ: u8 = 0x15;
+    const DECRQ: u8 = 0x16;
+    const FLUSHQ: u8 = 0x18;
+    const APPENDQ: u8 = 0x19;
+    const PREPENDQ: u8 = 0x1a;
+    const TOUCH: u8 = 0x1c;
+    const GAT: u8 = 0x1d;
+    const GATQ: u8 = 0x1e;
+
+    #[test]
+    fn linux_report_roundtrips_and_withholds_incomplete_sockets() {
+        use crate::evidence::memcached::diagnose;
+        use crate::live_capture::memcached::memory::{BACKEND, traces};
+        let expected: Value = serde_json::from_str(BACKEND).unwrap();
+        for (i, trace) in traces().iter().enumerate() {
+            let mut flow = Flow {
+                port: 49321 + i as u32,
+                pos: trace.pos,
+                left: trace.left,
+                stat_entries: trace.stat_entries,
+                segments: trace.segments,
+                max_batch: trace.peak,
+                count: trace.items.len() as u32,
+                ..Flow::default()
+            };
+            for (item, &(op, status, key_bytes, value_bytes)) in
+                flow.items.iter_mut().zip(&trace.items)
+            {
+                *item = Item {
+                    op,
+                    status,
+                    key_bytes,
+                    value_bytes,
+                };
+            }
+            let raw = tcp_observer::synthetic_report(
+                "memcached_binary_replies",
+                "ipv4_loopback_client_ingress",
+                render(8170401 + i as u64, flow),
+            );
+            let result = diagnose(&raw.to_string()).unwrap();
+            assert!(result.exchange_summary.is_none());
+            if i < 2 {
+                assert_eq!(raw["connections"][0], expected["connections"][i]);
+                assert_eq!(result.incomplete, Some(false));
+            } else {
+                assert_eq!(result.observations[0].outcome, "partial_frame");
+                assert!(result.observations[0].replies.is_empty());
+                assert_eq!(result.gap_connection_indexes, [0]);
+            }
+        }
+    }
+
     #[test]
     fn stat_exports_a_bounded_completed_count_not_content() {
         let item = Item {

@@ -84,6 +84,7 @@ Check the pinned independent Leselang dependency and product boundary:
 ```bash
 # On a cold cache: prepare product and pinned upstream lockfiles before offline checks.
 cargo fetch --locked
+cargo fetch --locked --manifest-path apps/leserpent-lese/Cargo.toml
 cargo fetch --locked --manifest-path tests/fixtures/leselang-product-hir-boundary/Cargo.toml
 cargo dev check leselang --fetch-only
 cargo dev check leselang
@@ -91,12 +92,13 @@ cargo dev check leselang --dry-run
 ```
 
 This Rust workflow resolves the exact Git source/version from locked, offline Cargo
-metadata, checks all five native package identities, then runs the upstream
+metadata, checks the shared cores and all five native package identities
+in the independent Hub and HIR fixture graphs, then runs the upstream
 consumer's tests/lints and native examples plus the product-HIR boundary fixture.
 It uses the existing Cargo target directory with the `lean` profile. No sibling
 checkout, source export, temporary build cache or rewritten manifest is needed.
 `--dry-run` still checks metadata but does not compile or run tests/examples.
-On a cold cache the first two fetches let Cargo locate the pinned checkout
+On a cold cache the first three fetches let Cargo locate the pinned checkout
 offline. They do not cover the independent lockfiles in that checkout.
 `--fetch-only` fetches the upstream workspace and consumer with `--locked`,
 then checks that both resolve offline before the test jobs start. No test
@@ -143,7 +145,7 @@ Before cutting a release, use `cargo dev version check` to verify that Cargo,
 product version. Preview a deliberate version change before applying it:
 
 ```bash
-cargo dev version set 2.9.0 --dry-run
+cargo dev version set 2.9.1 --dry-run
 ```
 
 Removing `--dry-run` applies the update transactionally. CI also compares a
@@ -464,6 +466,7 @@ The default contributor commands remain:
 - `cargo tdd`: run the acceptance behavior suite first
 - `cargo tdd-one <name>`: iterate on one named acceptance test
 - `cargo tdd-rules`: run rule/invariant specs
+- `cargo dev cache`: preview compiler caches without selecting built programs
 - `bash scripts/perf/trim_workspace_disk.sh --dry-run`: preview rebuildable disk usage
 - `bash scripts/perf/trim_workspace_disk.sh --apply`: reclaim local workspace disk from rebuildable outputs after previewing
 - `cargo test --workspace`: run the full suite before finishing
@@ -478,7 +481,8 @@ a large build directory is not a reason to delete tested source modules.
 | --- | --- |
 | `target/debug/`, `target/lean/` | Rebuildable profiles; preview and trim only when local builds/tests are idle |
 | `target/release/` top-level files, `target/dev-workflow/*/publish/`, `artifacts/` | Retain current packaging/release outputs until replacement is verified |
-| Release compiler caches and managed `dotnet-artifacts/{bin,obj}` | Rebuildable; only included with explicit `--include-intermediates` |
+| Cargo release/playground intermediates | Opt in with `cargo dev cache --include-release` |
+| Managed `dotnet-artifacts/{bin,obj}` | Only the broader trim script with `--include-intermediates` selects these |
 | `target/package/`, `target/validation/`, `docs/fixtures/` | Inspect separately; package checkpoints and verification evidence are not ordinary compiler caches |
 | exported source directories and `export-manifest.json` | Retain when referenced by a proof; inspect temporary paths as carefully as repository-local paths |
 | app-local `bin/`, `obj/`, `node_modules/`, Python caches | Rebuildable only when ignored, untracked and unused; do not follow symlinks |
@@ -488,18 +492,41 @@ a large build directory is not a reason to delete tested source modules.
 Start with `du -h -d 1 .` and `du -h -d 2 target`, then preview the trim below.
 `target/lean/deps/` can still accumulate large test binaries and feature/profile
 variants even though `lean` disables incremental compilation. Do not delete
-individual hashed dependencies or fingerprints by age; use Cargo's profile
-cleanup so build metadata and outputs are reset together. A small or empty
+individual hashed dependencies or fingerprints by age; reset build metadata
+and its matching outputs together. A small or empty
 `incremental/` does not mean the whole profile is small: linked test executables
 can dominate `deps/` after repeated feature combinations and source revisions.
 
-For a documentation/housekeeping change, validate it with the existing profile
-before trimming, then record the before/after sizes without rebuilding the full
-workspace just to confirm deletion. Cleanup also removes development tools built
-inside that profile; invoke their normal Cargo entrypoint to rebuild them when
-needed. For a code change, run only the relevant checks after cleanup and retain
-their fresh cache for the next edit loop. A source checkpoint and its verifier
-logs remain valid evidence after disposable compiler outputs are removed.
+### Retain Built Programs
+
+Finish validation and stop builds and programs using these outputs first.
+The native command previews by default. Review the list before applying it:
+
+```sh
+cargo dev cache --dry-run
+cargo dev cache --apply
+```
+
+Only `.fingerprint/`, `build/`, `deps/` and `incremental/` under `debug/` and
+`lean/` are selected. Add `--include-release` to **both** commands to include
+`release/` and `playground/`. The only roots are this checkout's `target/`,
+`target/wasm32-unknown-unknown/` and `target/aarch64-unknown-none/`. A custom
+Cargo target directory does not redirect cleanup. Top-level executables,
+examples, published apps, managed outputs, packages and validation records
+stay in place. Retaining a binary does not establish that it is up to date.
+
+The tool checks the Cargo cache marker, Git ignore/tracking state, physical
+directories, nested worktrees and profile locks before removing anything.
+An I/O failure during removal is not rolled back. The preview counts logical
+bytes, including hard links; compare `du -sk target` before and after instead
+of treating this as free space. The next build or test will recompile.
+To recheck without Cargo rebuilding the tool, run the already built
+`./target/lean/gewyvern-dev cache --dry-run` with the same profile selection.
+
+### Reset Whole Development Profiles
+
+The broader script also removes development tools built in the selected
+profiles. Invoke their normal Cargo entrypoint to rebuild them when needed.
 
 Build outputs and test sources have different retention rules. Rust `target/`,
 .NET `bin/`, `obj/`, and `TestResults/`, frontend `node_modules/`, Python bytecode

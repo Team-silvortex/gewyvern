@@ -13,7 +13,7 @@ TCP packet facts. It does not inspect UPDATE messages.
 
 ## Entries
 
-- [docs/book/reference-bgp-session-surface.md](docs/book/reference-bgp-session-surface.md)
+- [docs/book/reference-bgp-session-surface.md](reference-bgp-session-surface.md)
 
 ## Operator Model
 
@@ -24,9 +24,9 @@ connection to port 179 alone is not. See the [routing evidence limits](../protoc
 
 Read this after:
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
+1. [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
 
 Then continue with:
 
-1. [docs/book/reference-bgp-session-surface.md](docs/book/reference-bgp-session-surface.md)
-2. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+1. [docs/book/reference-bgp-session-surface.md](reference-bgp-session-surface.md)
+2. [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)

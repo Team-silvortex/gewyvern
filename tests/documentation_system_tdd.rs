@@ -1487,7 +1487,10 @@ fn leselang_embedding_separates_language_hosts_and_future_shell() {
         "AdmissionAdapter<Input>",
         "independent repository has its own manifests, version and CI",
         "core directory has no Cargo manifest and is not a package entry point",
-        "facades, not the independent repository's 0.1.0 packages",
+        &format!(
+            "facades, not the independent repository's {} packages",
+            upstream::NATIVE_VERSION
+        ),
         "remain product adapters despite their historical names",
         "not a second scheduler implementation",
         "typed language-operation schema or complete evaluator acceptance gate",
@@ -2378,8 +2381,26 @@ fn current_navigation_uses_file_relative_links_without_a_repository_root_fallbac
 }
 
 #[test]
+fn generated_protocol_chapters_match_this_checkout_from_another_directory() {
+    let root = repository_root();
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_sync_protocol_alias_docs"))
+        .current_dir(root.join("docs"))
+        .env("GEWY_SHARE_ROOT", root.join("docs"))
+        .env("GEWY_PROTOCOL_REGISTRY_ROOT", root.join("docs/fixtures"))
+        .arg("--check")
+        .output()
+        .expect("run the read-only documentation check");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
 fn documentation_tree_has_no_dangling_local_links() {
     let root = repository_root();
+    let history = root.join("docs/history");
     let mut documents = vec![
         root.join("README.md"),
         root.join("LESERPENT.md"),
@@ -2407,9 +2428,10 @@ fn documentation_tree_has_no_dangling_local_links() {
             checked += 1;
 
             let relative = document.parent().unwrap_or(&root).join(path);
-            let repository_relative = root.join(path);
             assert!(
-                relative.exists() || repository_relative.exists(),
+                Path::new(path).is_relative()
+                    && (relative.exists()
+                        || (document.starts_with(&history) && root.join(path).exists())),
                 "broken local link in {}: {target}",
                 document.strip_prefix(&root).unwrap_or(&document).display()
             );
@@ -3640,7 +3662,10 @@ fn leselang_repository_bootstrap_is_distinct_from_complete_runtime_acceptance() 
     for boundary in [
         "current 2.3.0-and-later phase",
         "separates repository bootstrap from full runtime acceptance",
-        "product dependency cutover pins the reviewed 0.1.0 Git revision",
+        &format!(
+            "product dependency cutover pins the reviewed {} Git revision",
+            upstream::NATIVE_VERSION
+        ),
         "No replacement full-runtime release version or date is assigned",
         "Prioritize complete vertical proofs over more isolated helpers",
         "not increasing the number of public helpers as a progress proxy",
@@ -3685,7 +3710,10 @@ fn leselang_repository_bootstrap_is_distinct_from_complete_runtime_acceptance() 
     assert!(module.contains("2.3.0-and-later phase"));
     assert!(module.contains("public MIT-licensed"));
     assert!(module.contains("https://github.com/Team-silvortex/leselang"));
-    assert!(module.contains("product now pins its published 0.1.0 Git revision"));
+    assert!(module.contains(&format!(
+        "product now pins its published {} Git revision",
+        upstream::NATIVE_VERSION
+    )));
     let handoff = include_str!("../docs/leselang-repository-handoff.md");
     for boundary in [
         "Git commits and pushes remain user-managed",

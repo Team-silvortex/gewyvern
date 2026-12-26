@@ -11,9 +11,9 @@ Protocol aliases: `session-setup`, `share-connect`, `share-negotiate`,
 
 Read this alongside:
 
-- [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
+- [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
 - one narrower SMB subpage
-- [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+- [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)
 
 ## What This Shelf Covers
 
@@ -32,7 +32,7 @@ decision, or add a live SMB decoder.
 
 ### Session
 
-- [docs/book/reference-smb-session-surface.md](docs/book/reference-smb-session-surface.md)
+- [docs/book/reference-smb-session-surface.md](reference-smb-session-surface.md)
   Negotiate and session setup.
 
 Typical entries:
@@ -42,7 +42,7 @@ Typical entries:
 
 ### Share
 
-- [docs/book/reference-smb-share-surface.md](docs/book/reference-smb-share-surface.md)
+- [docs/book/reference-smb-share-surface.md](reference-smb-share-surface.md)
   Tree connect into a share.
 
 Typical entries:

@@ -12,7 +12,7 @@ Use it after you already have enough system context to act on purpose.
 
 For the task discipline behind this volume, see:
 
-- [docs/book/how-to-structure.md](docs/book/how-to-structure.md)
+- [docs/book/how-to-structure.md](how-to-structure.md)
 
 ## How To Use This Volume
 
@@ -32,86 +32,86 @@ The current task bands are:
 When the reader does not need a narrative task guide and only needs the right
 command or script, prefer these top-level operator shelves first:
 
-- [docs/script-entrypoints.md](docs/script-entrypoints.md)
-- [docs/cli-recipes.md](docs/cli-recipes.md)
+- [docs/script-entrypoints.md](../script-entrypoints.md)
+- [docs/cli-recipes.md](../cli-recipes.md)
 
 For release-style validation, prefer the native `gewyvern_validate`
 entrypoints before the compatibility shell wrappers.
 
 ## Operate The Runtime
 
-- [docs/book/tutorial-first-run.md](docs/book/tutorial-first-run.md)
+- [docs/book/tutorial-first-run.md](tutorial-first-run.md)
   Run a first focused target, a sweep, or the serve/API path on purpose.
-- [docs/book/how-to-security-checklist.md](docs/book/how-to-security-checklist.md)
+- [docs/book/how-to-security-checklist.md](how-to-security-checklist.md)
   Deployment-facing preflight for ingest trust, API exposure, external-engine
   wiring, and registry-root safety.
-- [docs/service-behavior.md](docs/service-behavior.md)
+- [docs/service-behavior.md](../service-behavior.md)
   Understand `--serve`, restart, degraded mode, and API behavior.
-- [docs/ingest-modes.md](docs/ingest-modes.md)
+- [docs/ingest-modes.md](../ingest-modes.md)
   Choose among demo, Unix socket, and TCP socket ingest.
 
 ## Validate The Current Surface
 
-- [docs/book/how-to-validate-runtime-surface.md](docs/book/how-to-validate-runtime-surface.md)
+- [docs/book/how-to-validate-runtime-surface.md](how-to-validate-runtime-surface.md)
   Practical validation ladder for the current CLI, compiler, registry, and
   container/runtime surfaces.
-- [docs/book/how-to-fault-inject-runtime-resilience.md](docs/book/how-to-fault-inject-runtime-resilience.md)
+- [docs/book/how-to-fault-inject-runtime-resilience.md](how-to-fault-inject-runtime-resilience.md)
   Fault-inject external-engine and socket-session failures to confirm that
   repeated failure degrades into visible bounded fallback instead of hangs.
-- [docs/script-entrypoints.md](docs/script-entrypoints.md)
+- [docs/script-entrypoints.md](../script-entrypoints.md)
   Fast validation routing when you already know what kind of check you need.
-- [docs/field-validation.md](docs/field-validation.md)
+- [docs/field-validation.md](../field-validation.md)
   Current validation matrix and local entrypoints.
-- [docs/field-findings.md](docs/field-findings.md)
+- [docs/field-findings.md](../field-findings.md)
   What the validation line has already demonstrated.
-- [docs/performance-baselines.md](docs/performance-baselines.md)
+- [docs/performance-baselines.md](../performance-baselines.md)
   Measure current runtime and compiler-facing baselines.
 
 ## Build And Package
 
-- [docs/development.md](docs/development.md)
+- [docs/development.md](../development.md)
   Contributor workflow and test layout.
-- [docs/cli-recipes.md](docs/cli-recipes.md)
+- [docs/cli-recipes.md](../cli-recipes.md)
   Compact command shelf for local CLI and helper usage.
-- [docs/headless-linux.md](docs/headless-linux.md)
+- [docs/headless-linux.md](../headless-linux.md)
   Linux and eBPF validation path.
-- [docs/packaging.md](docs/packaging.md)
+- [docs/packaging.md](../packaging.md)
   DEB/RPM packaging and container validation.
 
 ## Add Or Debug Protocol Packages
 
 - [Write and verify one .gewy file with an agent](../gewylang-agent.md)
   Check a complete example, a changed threshold and a rejected argument.
-- [docs/book/how-to-add-or-debug-protocol-package.md](docs/book/how-to-add-or-debug-protocol-package.md)
+- [docs/book/how-to-add-or-debug-protocol-package.md](how-to-add-or-debug-protocol-package.md)
   Build or repair a registry package without guessing where drift entered.
-- [docs/dsl.md](docs/dsl.md)
+- [docs/dsl.md](../dsl.md)
   Language surface and current stable subset.
-- [docs/dsl-syntax.md](docs/dsl-syntax.md)
+- [docs/dsl-syntax.md](../dsl-syntax.md)
   Stable pipeline/package authoring shape.
-- [docs/dsl-reference.md](docs/dsl-reference.md)
+- [docs/dsl-reference.md](../dsl-reference.md)
   Exact DSL vocabulary and compatibility lookup.
-- [docs/module-boundaries.md](docs/module-boundaries.md)
+- [docs/module-boundaries.md](../module-boundaries.md)
   Internal source layering when a package change spills into runtime/compiler
   code.
 
 ## Extend With External Analysis
 
-- [docs/book/how-to-wire-etragon-sidecar.md](docs/book/how-to-wire-etragon-sidecar.md)
+- [docs/book/how-to-wire-etragon-sidecar.md](how-to-wire-etragon-sidecar.md)
   Wire `etragon` as a nearby sidecar and verify the additive bridge end to end.
-- [docs/external-engine-contract.md](docs/external-engine-contract.md)
+- [docs/external-engine-contract.md](../external-engine-contract.md)
   Append-only external analysis contract.
-- [docs/sidecar-collaboration.md](docs/sidecar-collaboration.md)
+- [docs/sidecar-collaboration.md](../sidecar-collaboration.md)
   How nearby sidecars are exposed without mutating the core diagnosis spine.
 
 ## Prepare For Release Judgement
 
-- [docs/v0.15-posture.md](docs/v0.15-posture.md)
+- [docs/v0.15-posture.md](../v0.15-posture.md)
   Historical release posture for the earlier `0.15.x` line.
-- [docs/history/v0.20.x.md](docs/history/v0.20.x.md)
+- [docs/history/v0.20.x.md](../history/v0.20.x.md)
   Historical posture for the final pre-`1.0` line.
-- [docs/release-checklist.md](docs/release-checklist.md)
+- [docs/release-checklist.md](../release-checklist.md)
   Current release gate and ship/no-ship checklist.
-- [docs/security-posture.md](docs/security-posture.md)
+- [docs/security-posture.md](../security-posture.md)
   Security and exposure boundaries.
 
 ## Where This Volume Should Grow Next

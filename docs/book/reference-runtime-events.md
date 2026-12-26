@@ -18,9 +18,9 @@ Do not use this page as:
 
 For those, use:
 
-- [docs/book/reference-runtime-config.md](docs/book/reference-runtime-config.md)
-- [docs/machine-contract.md](docs/machine-contract.md)
-- [docs/service-behavior.md](docs/service-behavior.md)
+- [docs/book/reference-runtime-config.md](reference-runtime-config.md)
+- [docs/machine-contract.md](../machine-contract.md)
+- [docs/service-behavior.md](../service-behavior.md)
 
 ## Contract Posture
 

@@ -2,7 +2,7 @@
 
 The Jaeger trace-read surface tracks query API and dependency graph reads.
 
-Family hub: [Jaeger surface](docs/book/reference-jaeger-surface.md)
+Family hub: [Jaeger surface](reference-jaeger-surface.md)
 
 Canonical entries: `query`, `dependencies`
 

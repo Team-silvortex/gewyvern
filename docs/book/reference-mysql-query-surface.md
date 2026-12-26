@@ -75,7 +75,7 @@ registry path:
 - lowering into program and reason rules
 
 For the broader family map, see
-[docs/book/reference-mysql-surface.md](docs/book/reference-mysql-surface.md).
+[docs/book/reference-mysql-surface.md](reference-mysql-surface.md).
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

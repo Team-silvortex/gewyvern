@@ -4,7 +4,7 @@ Use this page when TCP/3389 is reachable but the RDP setup path is rejected or
 terminated before a useful desktop channel appears.
 
 For the broader family map, see
-[docs/book/reference-rdp-surface.md](docs/book/reference-rdp-surface.md).
+[docs/book/reference-rdp-surface.md](reference-rdp-surface.md).
 
 ## Canonical Entry
 

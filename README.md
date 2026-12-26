@@ -105,6 +105,8 @@ globally. The `lean` profile is a small development build, not a benchmark build
 | Which Redis replies were errors, and which can be tied to a command? | [Inspect RESP2 evidence offline](docs/redis-evidence.md) |
 | Did PostgreSQL reach Ready after an error, and was the transaction still failed? | [Inspect PostgreSQL evidence offline](docs/postgres-evidence.md) |
 | Which part of a MySQL execution failed, and when was transaction status next observed? | [Inspect MySQL Classic evidence offline](docs/mysql-evidence.md) |
+| Which Memcached replies were errors, and which quiet requests had no observed reply? | [Inspect Memcached binary evidence offline](docs/memcached-evidence.md) |
+| Did an MQTT retry continue an earlier QoS exchange after reconnect? | [Inspect MQTT 3.1.1 evidence offline](docs/mqtt-evidence.md) |
 | What can I reproduce from a saved session? | [Runtime and replay](docs/modules/runtime.md) |
 | Which protocols have live tests? | [Protocol capability map](docs/protocol-capability-map.md) |
 
@@ -173,8 +175,10 @@ not arbitrary eBPF bytecode. Linux capture uses [hand-written eBPF](ebpf).
 The debugger runs on one host within a bounded observation window.
 
 [Leserpent](LESERPENT.md) coordinates multiple debuggers. Its UI automation
-language, [Leselang](https://github.com/Team-silvortex/leselang), lives in a
-separate repository. [Etragon](apps/etragon) is an optional analysis
+language, [LeseLang](https://github.com/Team-silvortex/leselang), lives in a
+separate repository. The product and read-only rules host share the
+[0.5.1 source pin](docs/leselang-repository-handoff.md#current-version).
+[Etragon](apps/etragon) is an optional analysis
 assistant. Neither is needed for the example above.
 
 ## Open Source Core Guarantee
@@ -196,7 +200,7 @@ is [project/product/open-source-core.json](project/product/open-source-core.json
 
 ## Current Release Line
 
-- current release line: `v2.9.x`, with `v2.9.0` as the shared workspace version.
+- current release line: `v2.9.x`, with `v2.9.1` as the shared workspace version.
 - [Current maintenance notes](docs/history/v2.9.x.md) · [Release history](docs/history/index.md)
 - [Build the CLIs from source](#run-it-locally) or
   [package them for Debian or RPM-based systems](docs/packaging.md).
@@ -318,6 +322,9 @@ Core CLI and test entrypoints:
 - `cargo dev doctor` / `cargo dev check` / `cargo dev build`
   Check the local toolchain, run the fast unlinked edit loop, or produce the
   locked cross-stack outputs in parallel.
+- `cargo dev cache`
+  Preview local Cargo caches without removing binaries or reports. See
+  [workspace hygiene](docs/development.md#workspace-hygiene) before trimming.
 - `cargo run -- ...`
   Start the main `gewyvern` runtime CLI.
 - `cargo run -p gewyc -- ...`

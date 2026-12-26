@@ -3,7 +3,7 @@
 The Jaeger sampling surface tracks sampling strategy requests made by clients,
 agents, or collectors.
 
-Family hub: [Jaeger surface](docs/book/reference-jaeger-surface.md)
+Family hub: [Jaeger surface](reference-jaeger-surface.md)
 
 Canonical entries: `sampling`
 

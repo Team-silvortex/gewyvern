@@ -5,9 +5,9 @@ and an Enhanced GRE data header are different observations.
 
 Read this alongside:
 
-- [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-- [docs/book/reference-pptp-tunnel-surface.md](docs/book/reference-pptp-tunnel-surface.md)
-- [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+- [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+- [docs/book/reference-pptp-tunnel-surface.md](reference-pptp-tunnel-surface.md)
+- [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)
 
 ## Entries
 

@@ -275,12 +275,7 @@ pub fn diagnose(text: &str) -> Result<Report, InputError> {
     if timed {
         report.timing_summary = Some(timings.summary(report.replies.top_level));
     }
-    report.assessment = if report.incomplete || report.replies.arrays_without_error_count != 0 {
-        Assessment::Gaps
-    } else if report.replies.top_level == 0 {
-        Assessment::NoObservations
-    } else {
-        Assessment::Observed
-    };
+    let gaps = report.incomplete || report.replies.arrays_without_error_count != 0;
+    report.assessment = Assessment::from_coverage(report.replies.top_level != 0, gaps);
     Ok(report)
 }

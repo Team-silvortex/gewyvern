@@ -1,6 +1,6 @@
 # Reference: ZooKeeper Znode Surface
 
-Navigation: [ZooKeeper surface](docs/book/reference-zookeeper-surface.md), [protocol surface](docs/book/reference-protocol-surface.md)
+Navigation: [ZooKeeper surface](reference-zookeeper-surface.md), [protocol surface](reference-protocol-surface.md)
 
 This shelf covers the `read` and `write` entries for ZooKeeper.
 

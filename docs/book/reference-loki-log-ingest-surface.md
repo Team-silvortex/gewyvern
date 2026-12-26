@@ -3,7 +3,7 @@
 The Loki log-ingest surface tracks log batch pushes from agents, bridges, and
 services into a Loki-compatible receiver.
 
-Family hub: [Loki surface](docs/book/reference-loki-surface.md)
+Family hub: [Loki surface](reference-loki-surface.md)
 
 Canonical entries: `push`
 

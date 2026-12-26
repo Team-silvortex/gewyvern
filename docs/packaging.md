@@ -12,7 +12,7 @@ The packaging path is intentionally narrow:
 
 The packaging scripts now live together under:
 
-- [`scripts/packaging/`](scripts/packaging)
+- [`scripts/packaging/`](../scripts/packaging)
 
 That shelf intentionally groups:
 
@@ -39,17 +39,17 @@ Do not use this page as:
 
 For those, use:
 
-- [docs/release-checklist.md](docs/release-checklist.md)
-- [docs/script-entrypoints.md](docs/script-entrypoints.md)
-- [docs/development.md](docs/development.md)
+- [docs/release-checklist.md](release-checklist.md)
+- [docs/script-entrypoints.md](script-entrypoints.md)
+- [docs/development.md](development.md)
 
 ## Companion Shelves
 
-- [docs/script-entrypoints.md](docs/script-entrypoints.md)
+- [docs/script-entrypoints.md](script-entrypoints.md)
   for the shortest goal-based script routing
-- [docs/cli-recipes.md](docs/cli-recipes.md)
+- [docs/cli-recipes.md](cli-recipes.md)
   for the broader command shelf outside packaging-specific flows
-- [docs/release-checklist.md](docs/release-checklist.md)
+- [docs/release-checklist.md](release-checklist.md)
   for the shorter ship/no-ship gate
 
 ## What Gets Installed
@@ -80,7 +80,7 @@ That is enough for:
 For the broader runtime layout policy beyond the packaged Linux tree,
 also see:
 
-- [docs/book/reference-runtime-layout.md](docs/book/reference-runtime-layout.md)
+- [docs/book/reference-runtime-layout.md](book/reference-runtime-layout.md)
 
 That page explains:
 
@@ -173,7 +173,7 @@ package smoke into a long network-bound release gate.
 
 If you already know the outcome you want and only need the shortest route to
 the right packaging script, start with
-[docs/script-entrypoints.md](docs/script-entrypoints.md).
+[docs/script-entrypoints.md](script-entrypoints.md).
 
 ### Leserpent Linux control bundle
 
@@ -459,8 +459,8 @@ cargo run --quiet --bin gewyvern_validate -- container-validation-summary
 
 That wrapper runs, in order:
 
-- [container_protocol_validation.sh](scripts/packaging/container_protocol_validation.sh)
-- [container_operator_path_validation.sh](scripts/packaging/container_operator_path_validation.sh)
+- [container_protocol_validation.sh](../scripts/packaging/container_protocol_validation.sh)
+- [container_operator_path_validation.sh](../scripts/packaging/container_operator_path_validation.sh)
 
 Naming note for the packaging scripts:
 
@@ -486,9 +486,9 @@ cargo run --quiet --bin gewyvern_validate -- release-container-check
 
 That wrapper runs, in order:
 
-- [package_install_smoke.sh](scripts/packaging/package_install_smoke.sh)
-- [container_runtime_validation.sh](scripts/packaging/container_runtime_validation.sh)
-- [container_validation_summary.sh](scripts/packaging/container_validation_summary.sh)
+- [package_install_smoke.sh](../scripts/packaging/package_install_smoke.sh)
+- [container_runtime_validation.sh](../scripts/packaging/container_runtime_validation.sh)
+- [container_validation_summary.sh](../scripts/packaging/container_validation_summary.sh)
 
 If you only want one package family, use:
 
@@ -500,7 +500,7 @@ cargo run --quiet --bin gewyvern_validate -- release-container-check --rpm
 For the shorter release-minded decision shelf that also includes the
 three-module integration gate, see:
 
-- [docs/release-checklist.md](docs/release-checklist.md)
+- [docs/release-checklist.md](release-checklist.md)
 
 If you want one orchestration command that rebuilds artifacts, runs the
 packaged release check, and then runs the three-module stack smoke, use:
@@ -510,7 +510,7 @@ cargo run --quiet --bin gewyvern_validate -- release-gate
 ```
 
 That ship gate belongs conceptually to
-[docs/release-checklist.md](docs/release-checklist.md).
+[docs/release-checklist.md](release-checklist.md).
 This page stays focused on the packaging and packaged-runtime mechanics behind
 that gate.
 

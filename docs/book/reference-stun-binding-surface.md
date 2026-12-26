@@ -46,7 +46,7 @@ The separate `allocate`/`refresh` packages are not covered by this Binding test.
 
 Return to the family hub:
 
-- [docs/book/reference-stun-surface.md](docs/book/reference-stun-surface.md)
+- [docs/book/reference-stun-surface.md](reference-stun-surface.md)
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

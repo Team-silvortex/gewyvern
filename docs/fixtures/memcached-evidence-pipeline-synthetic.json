@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "kind": "memcached_binary_exchange_trace",
+  "connections": [
+    {
+      "events": [
+        {"type":"request","operation":"setq","tag":8170401},
+        {"type":"request","operation":"getq","tag":8170402},
+        {"type":"request","operation":"addq","tag":8170403},
+        {"type":"request","operation":"getq","tag":8170404},
+        {"type":"request","operation":"getkq","tag":8170405},
+        {"type":"request","operation":"noop","tag":8170406},
+        {"type":"reply","operation":"getq","tag":8170402,"status":0,"value_bytes":0},
+        {"type":"reply","operation":"getkq","tag":8170405,"status":0,"key_bytes":3,"value_bytes":5},
+        {"type":"reply","operation":"addq","tag":8170403,"status":2},
+        {"type":"reply","operation":"noop","tag":8170406,"status":0},
+        {"type":"request","operation":"deleteq","tag":8170407},
+        {"type":"request","operation":"incrementq","tag":8170408},
+        {"type":"request","operation":"get","tag":8170409},
+        {"type":"request","operation":"noop","tag":8170410},
+        {"type":"reply","operation":"incrementq","tag":8170408,"status":6},
+        {"type":"reply","operation":"deleteq","tag":8170407,"status":1},
+        {"type":"reply","operation":"get","tag":8170409,"status":1},
+        {"type":"reply","operation":"noop","tag":8170410,"status":0}
+      ]
+    }
+  ]
+}

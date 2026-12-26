@@ -3,7 +3,7 @@
 Use this page for SMB2 tree-connect traffic after a session exists.
 
 For the broader family map, see
-[docs/book/reference-smb-surface.md](docs/book/reference-smb-surface.md).
+[docs/book/reference-smb-surface.md](reference-smb-surface.md).
 
 ## Canonical Entry
 

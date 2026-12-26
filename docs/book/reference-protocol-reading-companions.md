@@ -84,6 +84,6 @@ When a surface exposes `reading_companions`, use this order:
 
 For the broader routing spine that surrounds these companion jumps, keep nearby:
 
-- [docs/book/reference-protocol-reading-paths.md](docs/book/reference-protocol-reading-paths.md)
-- [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-- [docs/book/reference-runtime-layout.md](docs/book/reference-runtime-layout.md)
+- [docs/book/reference-protocol-reading-paths.md](reference-protocol-reading-paths.md)
+- [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+- [docs/book/reference-runtime-layout.md](reference-runtime-layout.md)

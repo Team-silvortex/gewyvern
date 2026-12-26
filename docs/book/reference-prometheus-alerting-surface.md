@@ -3,7 +3,7 @@
 The Prometheus alerting surface tracks Alertmanager API traffic and rule or
 alert-state reads used to understand evaluation posture.
 
-Family hub: [Prometheus surface](docs/book/reference-prometheus-surface.md)
+Family hub: [Prometheus surface](reference-prometheus-surface.md)
 
 Canonical entries: `alertmanager`, `rule-eval`
 

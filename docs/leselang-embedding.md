@@ -8876,7 +8876,7 @@ A dependency cutover is not full semantic independence or complete durable-runti
 acceptance; the separate host and product-parity gates still apply.
 
 The local legacy `leselang-hir` and `leselang-vm` packages are compatibility
-facades, not the independent repository's 0.1.0 packages. Their default product
+facades, not the independent repository's 0.5.1 packages. Their default product
 profiles still expose Leserpent behavior. Disabling `leserpent-profile` selects
 their native compatibility surface; it does not migrate product policy into the
 language. `leselang-host-contract`, `leselang-command`, `leselang-ui` and
@@ -12165,12 +12165,13 @@ power-loss or complete exported-source execution evidence. Independent recovery
 and physical repository extraction remain open.
 
 **The current 2.3.0-and-later phase separates repository bootstrap from full runtime acceptance.**
-The native foundation has a local MIT repository named `leselang`. The product
-dependency cutover pins the reviewed 0.1.0 Git revision for all three native cores;
+The native foundation lives in the public MIT-licensed `leselang` repository. The product
+dependency cutover pins the reviewed 0.5.1 Git revision for all three native cores;
 it is not an automatic version-triggered move. No replacement full-runtime
-release version or date is assigned. Native development belongs in the new
-repository; this monorepo retains frozen acceptance snapshots and product facades,
-not a second independently developed implementation. See the repository handoff checklist.
+release version or date is assigned. Native development belongs upstream.
+This monorepo keeps product compatibility facades and historical migration
+fixtures, not a copy of the native sources. The [repository handoff](leselang-repository-handoff.md#current-version)
+lists the shared revision used by the product, the read-only evaluator and the HIR test fixture.
 The existing language and free Leserpent capability set remain the compatibility
 baseline; this track removes product coupling rather than adding an OS shell or
 another GUI framework. Prioritize complete vertical proofs over more isolated helpers.

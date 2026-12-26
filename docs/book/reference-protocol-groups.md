@@ -10,8 +10,8 @@ volume and less like one long flat directory.
 
 Read this alongside:
 
-- [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-- [docs/book/reference-protocol-family-shelves.md](docs/book/reference-protocol-family-shelves.md)
+- [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+- [docs/book/reference-protocol-family-shelves.md](reference-protocol-family-shelves.md)
 
 ## How To Use This Volume
 
@@ -31,7 +31,7 @@ Use this page when the question is still broad, such as:
 
 If you already know the exact family, skip directly to:
 
-- [docs/book/reference-protocol-family-shelves.md](docs/book/reference-protocol-family-shelves.md)
+- [docs/book/reference-protocol-family-shelves.md](reference-protocol-family-shelves.md)
 
 When `cluster_hint` is available in the runtime API, it should agree with the
 high-level grouping shown on this page:
@@ -44,19 +44,19 @@ high-level grouping shown on this page:
 
 Families:
 
-- [docs/book/reference-http-surface.md](docs/book/reference-http-surface.md)
-- [docs/book/reference-https-surface.md](docs/book/reference-https-surface.md)
-- [docs/book/reference-http3-surface.md](docs/book/reference-http3-surface.md)
-- [docs/book/reference-grpc-surface.md](docs/book/reference-grpc-surface.md)
-- [docs/book/reference-websocket-surface.md](docs/book/reference-websocket-surface.md)
-- [docs/book/reference-graphql-surface.md](docs/book/reference-graphql-surface.md)
-- [docs/book/reference-s3-surface.md](docs/book/reference-s3-surface.md)
-- [docs/book/reference-otlp-surface.md](docs/book/reference-otlp-surface.md)
-- [docs/book/reference-prometheus-surface.md](docs/book/reference-prometheus-surface.md)
-- [docs/book/reference-loki-surface.md](docs/book/reference-loki-surface.md)
-- [docs/book/reference-jaeger-surface.md](docs/book/reference-jaeger-surface.md)
-- [docs/book/reference-syslog-surface.md](docs/book/reference-syslog-surface.md)
-- [docs/book/reference-socks5-surface.md](docs/book/reference-socks5-surface.md)
+- [docs/book/reference-http-surface.md](reference-http-surface.md)
+- [docs/book/reference-https-surface.md](reference-https-surface.md)
+- [docs/book/reference-http3-surface.md](reference-http3-surface.md)
+- [docs/book/reference-grpc-surface.md](reference-grpc-surface.md)
+- [docs/book/reference-websocket-surface.md](reference-websocket-surface.md)
+- [docs/book/reference-graphql-surface.md](reference-graphql-surface.md)
+- [docs/book/reference-s3-surface.md](reference-s3-surface.md)
+- [docs/book/reference-otlp-surface.md](reference-otlp-surface.md)
+- [docs/book/reference-prometheus-surface.md](reference-prometheus-surface.md)
+- [docs/book/reference-loki-surface.md](reference-loki-surface.md)
+- [docs/book/reference-jaeger-surface.md](reference-jaeger-surface.md)
+- [docs/book/reference-syslog-surface.md](reference-syslog-surface.md)
+- [docs/book/reference-socks5-surface.md](reference-socks5-surface.md)
 
 Cluster hint:
 
@@ -68,10 +68,10 @@ Cluster hint:
 
 Families:
 
-- [docs/book/reference-quic-surface.md](docs/book/reference-quic-surface.md)
-- [docs/book/reference-tls-surface.md](docs/book/reference-tls-surface.md)
-- [docs/book/reference-hy2-surface.md](docs/book/reference-hy2-surface.md)
-- [docs/book/reference-ipsec-surface.md](docs/book/reference-ipsec-surface.md)
+- [docs/book/reference-quic-surface.md](reference-quic-surface.md)
+- [docs/book/reference-tls-surface.md](reference-tls-surface.md)
+- [docs/book/reference-hy2-surface.md](reference-hy2-surface.md)
+- [docs/book/reference-ipsec-surface.md](reference-ipsec-surface.md)
 
 Cluster hint:
 
@@ -83,12 +83,12 @@ Cluster hint:
 
 Families:
 
-- [docs/book/reference-redis-surface.md](docs/book/reference-redis-surface.md)
-- [docs/book/reference-memcached-surface.md](docs/book/reference-memcached-surface.md)
-- [docs/book/reference-mqtt-surface.md](docs/book/reference-mqtt-surface.md)
-- [docs/book/reference-amqp-surface.md](docs/book/reference-amqp-surface.md)
-- [docs/book/reference-kafka-surface.md](docs/book/reference-kafka-surface.md)
-- [docs/book/reference-nats-surface.md](docs/book/reference-nats-surface.md)
+- [docs/book/reference-redis-surface.md](reference-redis-surface.md)
+- [docs/book/reference-memcached-surface.md](reference-memcached-surface.md)
+- [docs/book/reference-mqtt-surface.md](reference-mqtt-surface.md)
+- [docs/book/reference-amqp-surface.md](reference-amqp-surface.md)
+- [docs/book/reference-kafka-surface.md](reference-kafka-surface.md)
+- [docs/book/reference-nats-surface.md](reference-nats-surface.md)
 
 Cluster hint:
 
@@ -100,15 +100,15 @@ Cluster hint:
 
 Families:
 
-- [docs/book/reference-postgres-surface.md](docs/book/reference-postgres-surface.md)
-- [docs/book/reference-mysql-surface.md](docs/book/reference-mysql-surface.md)
-- [docs/book/reference-mongodb-surface.md](docs/book/reference-mongodb-surface.md)
-- [docs/book/reference-cassandra-surface.md](docs/book/reference-cassandra-surface.md)
-- [docs/book/reference-mssql-surface.md](docs/book/reference-mssql-surface.md)
-- [docs/book/reference-elasticsearch-surface.md](docs/book/reference-elasticsearch-surface.md)
-- [docs/book/reference-etcd-surface.md](docs/book/reference-etcd-surface.md)
-- [docs/book/reference-zookeeper-surface.md](docs/book/reference-zookeeper-surface.md)
-- [docs/book/reference-consul-surface.md](docs/book/reference-consul-surface.md)
+- [docs/book/reference-postgres-surface.md](reference-postgres-surface.md)
+- [docs/book/reference-mysql-surface.md](reference-mysql-surface.md)
+- [docs/book/reference-mongodb-surface.md](reference-mongodb-surface.md)
+- [docs/book/reference-cassandra-surface.md](reference-cassandra-surface.md)
+- [docs/book/reference-mssql-surface.md](reference-mssql-surface.md)
+- [docs/book/reference-elasticsearch-surface.md](reference-elasticsearch-surface.md)
+- [docs/book/reference-etcd-surface.md](reference-etcd-surface.md)
+- [docs/book/reference-zookeeper-surface.md](reference-zookeeper-surface.md)
+- [docs/book/reference-consul-surface.md](reference-consul-surface.md)
 
 Cluster hint:
 
@@ -120,9 +120,9 @@ Cluster hint:
 
 Families:
 
-- [docs/book/reference-smtp-surface.md](docs/book/reference-smtp-surface.md)
-- [docs/book/reference-imap-surface.md](docs/book/reference-imap-surface.md)
-- [docs/book/reference-pop3-surface.md](docs/book/reference-pop3-surface.md)
+- [docs/book/reference-smtp-surface.md](reference-smtp-surface.md)
+- [docs/book/reference-imap-surface.md](reference-imap-surface.md)
+- [docs/book/reference-pop3-surface.md](reference-pop3-surface.md)
 
 Cluster hint:
 
@@ -134,12 +134,12 @@ Cluster hint:
 
 Families:
 
-- [docs/book/reference-ldap-surface.md](docs/book/reference-ldap-surface.md)
-- [docs/book/reference-ssh-surface.md](docs/book/reference-ssh-surface.md)
-- [docs/book/reference-kerberos-surface.md](docs/book/reference-kerberos-surface.md)
-- [docs/book/reference-radius-surface.md](docs/book/reference-radius-surface.md)
-- [docs/book/reference-smb-surface.md](docs/book/reference-smb-surface.md)
-- [docs/book/reference-rdp-surface.md](docs/book/reference-rdp-surface.md)
+- [docs/book/reference-ldap-surface.md](reference-ldap-surface.md)
+- [docs/book/reference-ssh-surface.md](reference-ssh-surface.md)
+- [docs/book/reference-kerberos-surface.md](reference-kerberos-surface.md)
+- [docs/book/reference-radius-surface.md](reference-radius-surface.md)
+- [docs/book/reference-smb-surface.md](reference-smb-surface.md)
+- [docs/book/reference-rdp-surface.md](reference-rdp-surface.md)
 
 Cluster hint:
 
@@ -151,35 +151,35 @@ Cluster hint:
 
 Families:
 
-- [docs/book/reference-stun-surface.md](docs/book/reference-stun-surface.md)
-- [docs/book/reference-coap-surface.md](docs/book/reference-coap-surface.md)
-- [docs/book/reference-tftp-surface.md](docs/book/reference-tftp-surface.md)
-- [docs/book/reference-dhcp-surface.md](docs/book/reference-dhcp-surface.md)
-- [docs/book/reference-dhcpv6-surface.md](docs/book/reference-dhcpv6-surface.md)
-- [docs/book/reference-arp-surface.md](docs/book/reference-arp-surface.md)
-- [docs/book/reference-bgp-surface.md](docs/book/reference-bgp-surface.md)
-- [docs/book/reference-icmp-surface.md](docs/book/reference-icmp-surface.md)
-- [docs/book/reference-icmpv6-surface.md](docs/book/reference-icmpv6-surface.md)
-- [docs/book/reference-ndp-surface.md](docs/book/reference-ndp-surface.md)
-- [docs/book/reference-ntp-surface.md](docs/book/reference-ntp-surface.md)
-- [docs/book/reference-ospf-surface.md](docs/book/reference-ospf-surface.md)
-- [docs/book/reference-rip-surface.md](docs/book/reference-rip-surface.md)
-- [docs/book/reference-gre-surface.md](docs/book/reference-gre-surface.md)
-- [docs/book/reference-vxlan-surface.md](docs/book/reference-vxlan-surface.md)
-- [docs/book/reference-geneve-surface.md](docs/book/reference-geneve-surface.md)
-- [docs/book/reference-l2tp-surface.md](docs/book/reference-l2tp-surface.md)
-- [docs/book/reference-pptp-surface.md](docs/book/reference-pptp-surface.md)
-- [docs/book/reference-snmp-surface.md](docs/book/reference-snmp-surface.md)
-- [docs/book/reference-mdns-surface.md](docs/book/reference-mdns-surface.md)
-- [docs/book/reference-llmnr-surface.md](docs/book/reference-llmnr-surface.md)
-- [docs/book/reference-nbns-surface.md](docs/book/reference-nbns-surface.md)
-- [docs/book/reference-ssdp-surface.md](docs/book/reference-ssdp-surface.md)
-- [docs/book/reference-gtpu-surface.md](docs/book/reference-gtpu-surface.md)
-- [docs/book/reference-wireguard-surface.md](docs/book/reference-wireguard-surface.md)
-- [docs/book/reference-dns-surface.md](docs/book/reference-dns-surface.md)
-- [docs/book/reference-rtsp-surface.md](docs/book/reference-rtsp-surface.md)
-- [docs/book/reference-sip-surface.md](docs/book/reference-sip-surface.md)
-- [docs/book/reference-ftp-surface.md](docs/book/reference-ftp-surface.md)
+- [docs/book/reference-stun-surface.md](reference-stun-surface.md)
+- [docs/book/reference-coap-surface.md](reference-coap-surface.md)
+- [docs/book/reference-tftp-surface.md](reference-tftp-surface.md)
+- [docs/book/reference-dhcp-surface.md](reference-dhcp-surface.md)
+- [docs/book/reference-dhcpv6-surface.md](reference-dhcpv6-surface.md)
+- [docs/book/reference-arp-surface.md](reference-arp-surface.md)
+- [docs/book/reference-bgp-surface.md](reference-bgp-surface.md)
+- [docs/book/reference-icmp-surface.md](reference-icmp-surface.md)
+- [docs/book/reference-icmpv6-surface.md](reference-icmpv6-surface.md)
+- [docs/book/reference-ndp-surface.md](reference-ndp-surface.md)
+- [docs/book/reference-ntp-surface.md](reference-ntp-surface.md)
+- [docs/book/reference-ospf-surface.md](reference-ospf-surface.md)
+- [docs/book/reference-rip-surface.md](reference-rip-surface.md)
+- [docs/book/reference-gre-surface.md](reference-gre-surface.md)
+- [docs/book/reference-vxlan-surface.md](reference-vxlan-surface.md)
+- [docs/book/reference-geneve-surface.md](reference-geneve-surface.md)
+- [docs/book/reference-l2tp-surface.md](reference-l2tp-surface.md)
+- [docs/book/reference-pptp-surface.md](reference-pptp-surface.md)
+- [docs/book/reference-snmp-surface.md](reference-snmp-surface.md)
+- [docs/book/reference-mdns-surface.md](reference-mdns-surface.md)
+- [docs/book/reference-llmnr-surface.md](reference-llmnr-surface.md)
+- [docs/book/reference-nbns-surface.md](reference-nbns-surface.md)
+- [docs/book/reference-ssdp-surface.md](reference-ssdp-surface.md)
+- [docs/book/reference-gtpu-surface.md](reference-gtpu-surface.md)
+- [docs/book/reference-wireguard-surface.md](reference-wireguard-surface.md)
+- [docs/book/reference-dns-surface.md](reference-dns-surface.md)
+- [docs/book/reference-rtsp-surface.md](reference-rtsp-surface.md)
+- [docs/book/reference-sip-surface.md](reference-sip-surface.md)
+- [docs/book/reference-ftp-surface.md](reference-ftp-surface.md)
 
 Cluster hint:
 
@@ -193,12 +193,12 @@ Cluster hint:
 
 If you are unsure where to begin, use this order:
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-2. [docs/book/reference-protocol-groups.md](docs/book/reference-protocol-groups.md)
-3. [docs/book/reference-protocol-family-shelves.md](docs/book/reference-protocol-family-shelves.md)
+1. [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+2. [docs/book/reference-protocol-groups.md](reference-protocol-groups.md)
+3. [docs/book/reference-protocol-family-shelves.md](reference-protocol-family-shelves.md)
 4. one family hub page
 5. one narrower family subpage
-6. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+6. [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)
 
 ## Current Thesis
 

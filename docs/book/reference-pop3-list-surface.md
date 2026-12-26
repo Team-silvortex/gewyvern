@@ -58,7 +58,7 @@ explicitly and retains every raw captured byte; it does not certify server
 conformance or deletion durability after QUIT.
 
 For the broader family map, see
-[docs/book/reference-pop3-surface.md](docs/book/reference-pop3-surface.md).
+[docs/book/reference-pop3-surface.md](reference-pop3-surface.md).
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

@@ -73,7 +73,7 @@ Read this page after the DNS family hub when:
 - you need to keep UDP and TCP resolver failures distinct
 
 For the broader family map, see
-[docs/book/reference-dns-surface.md](docs/book/reference-dns-surface.md).
+[docs/book/reference-dns-surface.md](reference-dns-surface.md).
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

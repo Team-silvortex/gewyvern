@@ -3,7 +3,7 @@
 The Prometheus query surface tracks HTTP API calls that read time-series data
 through instant queries, range queries, and compatible query frontends.
 
-Family hub: [Prometheus surface](docs/book/reference-prometheus-surface.md)
+Family hub: [Prometheus surface](reference-prometheus-surface.md)
 
 Canonical entries: `query`
 

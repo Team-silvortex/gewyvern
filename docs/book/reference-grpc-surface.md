@@ -32,7 +32,7 @@ prove a unary service definition.
 
 ### Unary Call
 
-- [docs/book/reference-grpc-call-surface.md](docs/book/reference-grpc-call-surface.md)
+- [docs/book/reference-grpc-call-surface.md](reference-grpc-call-surface.md)
   Client call setup and request/response message exchange.
 
 Typical entries:
@@ -41,7 +41,7 @@ Typical entries:
 
 ### Status Trailer
 
-- [docs/book/reference-grpc-status-surface.md](docs/book/reference-grpc-status-surface.md)
+- [docs/book/reference-grpc-status-surface.md](reference-grpc-status-surface.md)
   Presence of a terminal status on the matching stream.
 
 Typical entries:
@@ -50,7 +50,7 @@ Typical entries:
 
 ### Streaming RPC
 
-- [docs/book/reference-grpc-stream-surface.md](docs/book/reference-grpc-stream-surface.md)
+- [docs/book/reference-grpc-stream-surface.md](reference-grpc-stream-surface.md)
   Repeated message envelopes, including multiple messages in a DATA frame.
 
 Typical entries:
@@ -59,7 +59,7 @@ Typical entries:
 
 ## Reading Order
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-2. [docs/book/reference-grpc-surface.md](docs/book/reference-grpc-surface.md)
+1. [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+2. [docs/book/reference-grpc-surface.md](reference-grpc-surface.md)
 3. one narrower gRPC subpage
-4. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+4. [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)

@@ -46,4 +46,4 @@ IPv6 routing, extension-header, fragmentation, checksum or recursive-resolver
 certification. A captured TC response is not completed resolution.
 
 For the broader family map, see
-[docs/book/reference-dns-surface.md](docs/book/reference-dns-surface.md).
+[docs/book/reference-dns-surface.md](reference-dns-surface.md).

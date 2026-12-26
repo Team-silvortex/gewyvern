@@ -1,6 +1,6 @@
 # Reference: Consul State Surface
 
-Navigation: [Consul surface](docs/book/reference-consul-surface.md), [protocol surface](docs/book/reference-protocol-surface.md)
+Navigation: [Consul surface](reference-consul-surface.md), [protocol surface](reference-protocol-surface.md)
 
 This shelf covers the `kv` and `session` entries for Consul.
 

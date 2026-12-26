@@ -23,4 +23,4 @@ Protocol package aliases also remain accepted:
 
 Return to the family hub:
 
-- [docs/book/reference-snmp-surface.md](docs/book/reference-snmp-surface.md)
+- [docs/book/reference-snmp-surface.md](reference-snmp-surface.md)

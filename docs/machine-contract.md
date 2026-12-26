@@ -9,14 +9,14 @@ It exists to separate:
 - the wider report/presentation payloads that may still evolve
 
 For the broader release posture, see
-[docs/v0.14-posture.md](docs/v0.14-posture.md).
+[docs/v0.14-posture.md](v0.14-posture.md).
 
 For the operator-facing surface overview, see
-[docs/surface-stability.md](docs/surface-stability.md).
+[docs/surface-stability.md](surface-stability.md).
 
 For the shared tightening ritual across compiler, runtime-config, certificate,
 and export surfaces, see
-[docs/machine-surface-freeze.md](docs/machine-surface-freeze.md).
+[docs/machine-surface-freeze.md](machine-surface-freeze.md).
 
 If you want the nearby companion shelves around this page, use:
 
@@ -39,11 +39,21 @@ If you want the nearby companion shelves around this page, use:
   Separate `mysql_evidence` v1 report. A saved backend report establishes
   reply order only. A `mysql_classic_exchange_trace` can link preparation,
   execution, result parts and status samples. An ERR is not a status sample.
-- [docs/book/reference-diagnosis-spine.md](docs/book/reference-diagnosis-spine.md)
+- [Saved Memcached evidence](memcached-evidence.md)
+  Separate `memcached_evidence` v1 report. Only an independent
+  `memcached_binary_exchange_trace` can pair responses with requests.
+  A quiet request without an observed reply is neither a hit, a miss nor
+  a confirmed mutation. The reply-only capture schema does not change.
+- [Saved MQTT evidence](mqtt-evidence.md)
+  Separate `mqtt_evidence` v1 report. Broker frames establish flags and
+  per-socket events only. Only an independent `mqtt311_exchange_trace`
+  can associate QoS confirmations and retransmissions across sessions
+  continued by the broker. Protocol completion does not prove delivery.
+- [docs/book/reference-diagnosis-spine.md](book/reference-diagnosis-spine.md)
   Exact lookup for the diagnosis fields most consumers read first.
-- [docs/service-behavior.md](docs/service-behavior.md)
+- [docs/service-behavior.md](service-behavior.md)
   Durable runtime-service note for `--serve`, API refresh, and degraded mode.
-- [docs/security-posture.md](docs/security-posture.md)
+- [docs/security-posture.md](security-posture.md)
   Practical trust and exposure boundary for using these machine-facing routes.
 
 ## Scope
@@ -65,7 +75,7 @@ stable.
 Runtime facts that do not participate in reconstruction must remain visible in
 `rejected_facts`, `rejected_fact_summary`, and `debug_summary.rejected_facts`.
 The stable rejection reasons are documented in
-[docs/export-format.md](docs/export-format.md). In particular:
+[docs/export-format.md](export-format.md). In particular:
 
 - `before_window_start` identifies evidence older than the active window
 - `after_lateness_cutoff` identifies evidence newer than the configured

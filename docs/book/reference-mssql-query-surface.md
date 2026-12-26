@@ -1,8 +1,8 @@
 # Reference: SQL Server / TDS Query Surface
 
-The TDS query surface tracks SQL batch request and tabular response packet types. Setup and login live in the sibling [TDS session surface](docs/book/reference-mssql-session-surface.md), while completion and environment-change tokens live in the sibling [TDS token surface](docs/book/reference-mssql-token-surface.md).
+The TDS query surface tracks SQL batch request and tabular response packet types. Setup and login live in the sibling [TDS session surface](reference-mssql-session-surface.md), while completion and environment-change tokens live in the sibling [TDS token surface](reference-mssql-token-surface.md).
 
-Family hub: [SQL Server / TDS surface](docs/book/reference-mssql-surface.md)
+Family hub: [SQL Server / TDS surface](reference-mssql-surface.md)
 
 Canonical entries: `query`, `response`
 

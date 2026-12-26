@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "kind": "mqtt311_broker_frames",
+  "scope": "ipv4_loopback_client_ingress",
+  "cgroup": "/sys/fs/cgroup/private-mqtt-client",
+  "remote_tcp_port": 1883,
+  "incomplete": false,
+  "counters": {"unanchored_payload_packets":0,"missing_cookie":0,"admission_failures":0,"invalid_packets":0},
+  "connections": [
+    {
+      "socket_cookie": "76404101",
+      "local_port": 49101,
+      "outcome": "framed",
+      "server_payload_segments": 5,
+      "events": [
+        {"type":"connack","return_code":0,"session_present":false},
+        {"type":"suback","packet_id":34,"codes":[1,2,128]},
+        {"type":"publish","qos":0,"dup":false,"retain":true,"packet_id":null,"payload_bytes":0},
+        {"type":"publish","qos":2,"dup":false,"retain":false,"packet_id":9,"payload_bytes":98304},
+        {"type":"puback","packet_id":9},
+        {"type":"pubrec","packet_id":13},
+        {"type":"pubcomp","packet_id":13},
+        {"type":"pingresp"}
+      ]
+    },
+    {
+      "socket_cookie": "76404102",
+      "local_port": 49102,
+      "outcome": "framed",
+      "server_payload_segments": 4,
+      "events": [
+        {"type":"connack","return_code":0,"session_present":true},
+        {"type":"publish","qos":2,"dup":true,"retain":false,"packet_id":9,"payload_bytes":98304},
+        {"type":"pubrel","packet_id":9},
+        {"type":"unsuback","packet_id":44}
+      ]
+    },
+    {
+      "socket_cookie": "76404103",
+      "local_port": 49103,
+      "outcome": "framed",
+      "server_payload_segments": 1,
+      "events": [
+        {"type":"connack","return_code":5,"session_present":false}
+      ]
+    }
+  ]
+}

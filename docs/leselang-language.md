@@ -1,6 +1,6 @@
 # Leselang Language Contract
 
-For standalone LeseLang 0.4.7 rules use the [read-only evaluator](../apps/leserpent-lese/README.md).
+For standalone LeseLang 0.5.1 rules use the [read-only evaluator](../apps/leserpent-lese/README.md).
 Hub cards and saved comparisons have separate operation catalogs. Neither
 grants access to the durable Leserpent profile below.
 
@@ -31,7 +31,7 @@ The repository boundary is executable. The independent MIT repository owns
 the syntax, runtime-core, HIR-core and native HIR/VM packages. Gewyvern consumes
 one exact Git revision for the shared cores, without local source snapshots.
 The following feature/profile discussion refers to the retained local
-compatibility packages, not the upstream 0.1.0 native facades. The
+compatibility packages, not the upstream 0.5.1 native facades. The
 `leselang-syntax`, `leselang-host-contract`, `leselang-hir-core`, and native-only
 `leselang-hir` dependency closures contain no Leserpent or Gewyvern product crate.
 The default HIR facade deliberately includes the `leserpent-hir` product adapter.

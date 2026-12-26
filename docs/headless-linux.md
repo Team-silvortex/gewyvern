@@ -39,17 +39,17 @@ Do not use this page as:
 
 For those, use:
 
-- [docs/development.md](docs/development.md)
-- [docs/packaging.md](docs/packaging.md)
-- [docs/cli-recipes.md](docs/cli-recipes.md)
+- [docs/development.md](development.md)
+- [docs/packaging.md](packaging.md)
+- [docs/cli-recipes.md](cli-recipes.md)
 
 ## Companion Shelves
 
-- [docs/development.md](docs/development.md)
+- [docs/development.md](development.md)
   for the broader contributor workflow
-- [docs/packaging.md](docs/packaging.md)
+- [docs/packaging.md](packaging.md)
   when the question shifts from Linux bring-up to native artifacts
-- [docs/script-entrypoints.md](docs/script-entrypoints.md)
+- [docs/script-entrypoints.md](script-entrypoints.md)
   for the shortest goal-based routing into Linux or packaging scripts
 
 ## Prerequisite

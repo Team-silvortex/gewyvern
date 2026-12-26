@@ -72,13 +72,15 @@ Each subject page should normally have:
 2. zero to three close companion links
 3. no copied global table of contents
 
-Use standard paths relative to the current file in new documentation. The root
-entries, application shelf, module manifests, repository map, development guide,
-repository handoff and field-validation guide have a strict file-relative link
-gate. These navigation pages cannot fall back to repository-root-style paths
-that only pass a local check but break in a Markdown viewer. The broader tree
-check still resolves historical repository-root-style links while old subject
-pages are gradually normalized.
+Use paths relative to the page containing the link. The documentation tests
+require this throughout the active tree, including generated book chapters.
+Only records under `docs/history/` retain the old repository-root fallback.
+Catalog metadata keeps repository paths; the book generator translates those
+paths when writing Markdown. Check the generated sections without writing:
+
+```sh
+cargo run --locked --profile lean --bin sync_protocol_alias_docs -- --check
+```
 
 ## Change Checklist
 

@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::fs;
 
-use super::tests_docs_support::normalize_repo_link;
+use super::tests_docs_support::markdown_book_links as markdown_links;
 
 const VALIDATION_PATHS_PATH: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -27,23 +27,6 @@ const VOLUME_GUIDE_PATH: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/docs/book/reference-protocol-volume.md"
 );
-
-fn markdown_links(content: &str) -> BTreeSet<String> {
-    let mut links = BTreeSet::new();
-    let mut rest = content;
-    while let Some(start) = rest.find("](") {
-        let candidate = &rest[start + 2..];
-        let Some(end) = candidate.find(')') else {
-            break;
-        };
-        let link = &candidate[..end];
-        if let Some(relative) = normalize_repo_link(link) {
-            links.insert(relative.to_string());
-        }
-        rest = &candidate[end + 1..];
-    }
-    links
-}
 
 #[test]
 fn protocol_validation_paths_page_links_expected_family_hubs_and_scripts() {

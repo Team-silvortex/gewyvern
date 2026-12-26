@@ -44,7 +44,7 @@ Default entry: `udp`
 
 ### UDP
 
-- [docs/book/reference-dns-udp-surface.md](docs/book/reference-dns-udp-surface.md)
+- [docs/book/reference-dns-udp-surface.md](reference-dns-udp-surface.md)
   Datagram-style DNS lookup path.
 
 Typical entries:
@@ -53,7 +53,7 @@ Typical entries:
 
 ### TCP
 
-- [docs/book/reference-dns-tcp-surface.md](docs/book/reference-dns-tcp-surface.md)
+- [docs/book/reference-dns-tcp-surface.md](reference-dns-tcp-surface.md)
   TCP-carried DNS query and response path.
 
 Typical entries:
@@ -62,7 +62,7 @@ Typical entries:
 
 ### Error
 
-- [docs/book/reference-dns-error-surface.md](docs/book/reference-dns-error-surface.md)
+- [docs/book/reference-dns-error-surface.md](reference-dns-error-surface.md)
   UDP and TCP resolver failure responses such as `NXDOMAIN`, `SERVFAIL`,
   `REFUSED`, and `FORMERR`.
 
@@ -75,21 +75,21 @@ Typical entries:
 
 If you are validating current DNS support, the shortest useful order is:
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-2. [docs/book/reference-dns-surface.md](docs/book/reference-dns-surface.md)
+1. [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+2. [docs/book/reference-dns-surface.md](reference-dns-surface.md)
 3. the UDP, TCP, or error subpage
-4. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+4. [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)
 
 ## Next Useful Checks
 
 - For runtime-confidence checks:
-  [docs/book/how-to-validate-runtime-surface.md](docs/book/how-to-validate-runtime-surface.md)
+  [docs/book/how-to-validate-runtime-surface.md](how-to-validate-runtime-surface.md)
 - For exact diagnosis-field meanings:
-  [docs/book/reference-diagnosis-spine.md](docs/book/reference-diagnosis-spine.md)
+  [docs/book/reference-diagnosis-spine.md](reference-diagnosis-spine.md)
 - For encrypted resolver intent layered on the TCP branch:
   treat `dot` as the DNS `tcp` shelf plus the TLS client handshake reading path
 - For the compact DoT reading spine itself:
-  [docs/book/reference-dot-overlay.md](docs/book/reference-dot-overlay.md)
+  [docs/book/reference-dot-overlay.md](reference-dot-overlay.md)
 
 ## Stability Note
 

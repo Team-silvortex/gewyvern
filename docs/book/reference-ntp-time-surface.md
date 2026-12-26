@@ -42,7 +42,7 @@ Protocol package aliases also remain accepted:
 
 Return to the family hub:
 
-- [docs/book/reference-ntp-surface.md](docs/book/reference-ntp-surface.md)
+- [docs/book/reference-ntp-surface.md](reference-ntp-surface.md)
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

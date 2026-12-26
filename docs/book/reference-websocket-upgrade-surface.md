@@ -2,7 +2,7 @@
 
 The `websocket/upgrade` entry watches the HTTP handshake that turns a request/response connection into a WebSocket session.
 
-Family hub: [WebSocket surface](docs/book/reference-websocket-surface.md)
+Family hub: [WebSocket surface](reference-websocket-surface.md)
 
 Canonical entry: `upgrade`
 

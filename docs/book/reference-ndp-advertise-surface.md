@@ -7,7 +7,7 @@ NDP advertisement models an IPv6 Neighbor Advertisement response.
 - family: `ndp`
 - entry: `advertise`
 - shelf key: `advertise`
-- DSL: [dsl/ndp_advertise_path.gewy](dsl/ndp_advertise_path.gewy)
+- DSL: [dsl/ndp_advertise_path.gewy](../../dsl/ndp_advertise_path.gewy)
 
 ## Aliases
 
@@ -29,8 +29,8 @@ See the [offline evidence limits](../protocol-capability-map.md#link-and-icmp-ev
 
 ## Related Pages
 
-- [docs/book/reference-ndp-surface.md](docs/book/reference-ndp-surface.md)
-- [docs/book/reference-ndp-solicit-surface.md](docs/book/reference-ndp-solicit-surface.md)
+- [docs/book/reference-ndp-surface.md](reference-ndp-surface.md)
+- [docs/book/reference-ndp-solicit-surface.md](reference-ndp-solicit-surface.md)
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

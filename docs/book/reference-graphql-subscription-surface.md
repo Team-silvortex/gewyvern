@@ -2,7 +2,7 @@
 
 The `graphql/subscription` entry identifies an HTTP subscription declaration.
 
-Family hub: [GraphQL surface](docs/book/reference-graphql-surface.md)
+Family hub: [GraphQL surface](reference-graphql-surface.md)
 
 Canonical entry: `subscription`
 

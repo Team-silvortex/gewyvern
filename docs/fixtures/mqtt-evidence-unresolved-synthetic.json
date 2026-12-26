@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "kind": "mqtt311_exchange_trace",
+  "connections": [
+    {
+      "session_tag": 10474504,
+      "clean_session": false,
+      "events": [
+        {"from":"broker","frame":{"type":"connack","return_code":0,"session_present":true}},
+        {"from":"broker","frame":{"type":"publish","qos":2,"dup":true,"retain":false,"packet_id":4,"payload_bytes":12}},
+        {"from":"client","frame":{"type":"pubcomp","packet_id":4}},
+        {"from":"client","frame":{"type":"pubrec","packet_id":4}},
+        {"from":"client","frame":{"type":"publish","qos":1,"dup":false,"retain":false,"packet_id":4,"payload_bytes":12}},
+        {"from":"client","frame":{"type":"publish","qos":1,"dup":false,"retain":false,"packet_id":4,"payload_bytes":12}},
+        {"from":"broker","frame":{"type":"puback","packet_id":4}},
+        {"from":"client","frame":{"type":"puback","packet_id":9}}
+      ]
+    }
+  ]
+}

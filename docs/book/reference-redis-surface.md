@@ -48,7 +48,7 @@ Default entry: `ping`
 
 ### Key-Value And Session
 
-- [docs/book/reference-redis-kv-surface.md](docs/book/reference-redis-kv-surface.md)
+- [docs/book/reference-redis-kv-surface.md](reference-redis-kv-surface.md)
   Session, ping, single-key read/write, counters, multi-key reads/writes,
   existence checks, delete, and TTL control.
 
@@ -70,7 +70,7 @@ Typical entries:
 
 ### Hash
 
-- [docs/book/reference-redis-hash-surface.md](docs/book/reference-redis-hash-surface.md)
+- [docs/book/reference-redis-hash-surface.md](reference-redis-hash-surface.md)
   Single-field and multi-field hash operations.
 
 Typical entries:
@@ -82,7 +82,7 @@ Typical entries:
 
 ### Publish
 
-- [docs/book/reference-redis-publish-surface.md](docs/book/reference-redis-publish-surface.md)
+- [docs/book/reference-redis-publish-surface.md](reference-redis-publish-surface.md)
   Channel publish flow.
 
 Typical entries:
@@ -91,7 +91,7 @@ Typical entries:
 
 ### Subscribe
 
-- [docs/book/reference-redis-subscribe-surface.md](docs/book/reference-redis-subscribe-surface.md)
+- [docs/book/reference-redis-subscribe-surface.md](reference-redis-subscribe-surface.md)
   Channel subscribe and delivery flow.
 
 Typical entries:
@@ -100,7 +100,7 @@ Typical entries:
 
 ### Set
 
-- [docs/book/reference-redis-set-surface.md](docs/book/reference-redis-set-surface.md)
+- [docs/book/reference-redis-set-surface.md](reference-redis-set-surface.md)
   Set member addition and full member listing.
 
 Typical entries:
@@ -110,7 +110,7 @@ Typical entries:
 
 ### List
 
-- [docs/book/reference-redis-list-surface.md](docs/book/reference-redis-list-surface.md)
+- [docs/book/reference-redis-list-surface.md](reference-redis-list-surface.md)
   Left/right push-pop flows, blocking variants, move flows, and multi-pop.
 
 Typical entries:
@@ -130,7 +130,7 @@ Typical entries:
 
 ### Sorted Set
 
-- [docs/book/reference-redis-sorted-set-surface.md](docs/book/reference-redis-sorted-set-surface.md)
+- [docs/book/reference-redis-sorted-set-surface.md](reference-redis-sorted-set-surface.md)
   Score mutation, score lookup, ranked reads, and pop/multi-pop flows.
 
 Typical entries:
@@ -155,7 +155,7 @@ Typical entries:
 
 ### Stream
 
-- [docs/book/reference-redis-stream-surface.md](docs/book/reference-redis-stream-surface.md)
+- [docs/book/reference-redis-stream-surface.md](reference-redis-stream-surface.md)
   Append/read flow, group management, pending inspection, consumer reads,
   claim/takeover, and stream metadata inspection.
 
@@ -174,7 +174,7 @@ Typical entries:
 
 ### Failure And Control Signals
 
-- [docs/book/reference-redis-failure-semantics.md](docs/book/reference-redis-failure-semantics.md)
+- [docs/book/reference-redis-failure-semantics.md](reference-redis-failure-semantics.md)
   Explicit auth, denial, command-error, and wrong-type paths for operator
   diagnosis.
 
@@ -190,10 +190,10 @@ Typical entries:
 If you are checking current Redis capability coverage, the shortest useful
 order is:
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-2. [docs/book/reference-redis-surface.md](docs/book/reference-redis-surface.md)
+1. [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+2. [docs/book/reference-redis-surface.md](reference-redis-surface.md)
 3. one narrower Redis subpage for the command family you care about
-4. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+4. [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)
 
 ## Stability Note
 

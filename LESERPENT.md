@@ -94,7 +94,8 @@ overlap **and** the two exports have the same number of facts. It passes on
 the pair and rejects a missing or stale peer without reading its counters.
 The evidence assessment stays visible independently of the rule.
 
-The desktop package builds the evaluator. For a CLI checkout, run the
+The desktop package builds the [LeseLang 0.5.1 evaluator](apps/leserpent-lese/README.md).
+For a CLI checkout, run the
 previous build and then:
 
 ```sh

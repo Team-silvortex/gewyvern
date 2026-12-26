@@ -32,7 +32,7 @@ decoding.
 
 ### Metadata
 
-- [docs/book/reference-kafka-metadata-surface.md](docs/book/reference-kafka-metadata-surface.md)
+- [docs/book/reference-kafka-metadata-surface.md](reference-kafka-metadata-surface.md)
   Broker and topic metadata lookup.
 
 Typical entries:
@@ -42,7 +42,7 @@ Typical entries:
 
 ### Produce
 
-- [docs/book/reference-kafka-produce-surface.md](docs/book/reference-kafka-produce-surface.md)
+- [docs/book/reference-kafka-produce-surface.md](reference-kafka-produce-surface.md)
   Produce request/response path for topic writes.
 
 Typical entries:
@@ -51,7 +51,7 @@ Typical entries:
 
 ### Fetch
 
-- [docs/book/reference-kafka-fetch-surface.md](docs/book/reference-kafka-fetch-surface.md)
+- [docs/book/reference-kafka-fetch-surface.md](reference-kafka-fetch-surface.md)
   Fetch request/response path for topic reads.
 
 Typical entries:
@@ -60,7 +60,7 @@ Typical entries:
 
 ## Reading Order
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-2. [docs/book/reference-kafka-surface.md](docs/book/reference-kafka-surface.md)
+1. [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+2. [docs/book/reference-kafka-surface.md](reference-kafka-surface.md)
 3. one narrower Kafka subpage
-4. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+4. [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)

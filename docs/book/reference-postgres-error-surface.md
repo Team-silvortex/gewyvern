@@ -89,10 +89,10 @@ registry path:
 - lowering into program and reason rules
 
 For the broader family map, see
-[docs/book/reference-postgres-surface.md](docs/book/reference-postgres-surface.md).
+[docs/book/reference-postgres-surface.md](reference-postgres-surface.md).
 
 For the cross-database comparison table, see
-[docs/book/reference-database-failure-semantics.md](docs/book/reference-database-failure-semantics.md).
+[docs/book/reference-database-failure-semantics.md](reference-database-failure-semantics.md).
 
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases

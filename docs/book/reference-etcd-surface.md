@@ -8,15 +8,15 @@ Default entry: `range`
 
 Protocol aliases: `etcdctl`, `etcd-kv`, `etcd_kv`, `etcd-health`, `etcd_health`, `etcd-status`, `etcd_status`, `etcd-range`, `etcd_range`, `etcd-put`, `etcd_put`, `etcd-watch`, `etcd_watch`, `etcd-lease`, `etcd_lease`
 
-Navigation: [protocol surface](docs/book/reference-protocol-surface.md), [IR lowering](docs/book/reference-ir-lowering.md)
+Navigation: [protocol surface](reference-protocol-surface.md), [IR lowering](reference-ir-lowering.md)
 
 ## Entries
 
-- [`health`](docs/book/reference-etcd-health-surface.md) matches `GET /health` or `POST /v3/maintenance/status`.
-- [`range`](docs/book/reference-etcd-kv-surface.md) matches `POST /v3/kv/range`.
-- [`put`](docs/book/reference-etcd-kv-surface.md) matches `POST /v3/kv/put`.
-- [`watch`](docs/book/reference-etcd-stream-lifecycle-surface.md) matches `POST /v3/watch`, not event delivery.
-- [`lease`](docs/book/reference-etcd-stream-lifecycle-surface.md) matches `POST /v3/lease/` followed by `grant`, `revoke`, `keepalive` or `timetolive`.
+- [`health`](reference-etcd-health-surface.md) matches `GET /health` or `POST /v3/maintenance/status`.
+- [`range`](reference-etcd-kv-surface.md) matches `POST /v3/kv/range`.
+- [`put`](reference-etcd-kv-surface.md) matches `POST /v3/kv/put`.
+- [`watch`](reference-etcd-stream-lifecycle-surface.md) matches `POST /v3/watch`, not event delivery.
+- [`lease`](reference-etcd-stream-lifecycle-surface.md) matches `POST /v3/lease/` followed by `grant`, `revoke`, `keepalive` or `timetolive`.
 
 ## Operator Use
 

@@ -5,6 +5,8 @@ pub use gewyvern_capture_contract::{CaptureSnapshot, CaptureState, KernelCounter
 
 mod fact_buffer;
 #[cfg(not(target_family = "wasm"))]
+pub(crate) mod memcached;
+#[cfg(not(target_family = "wasm"))]
 pub(crate) mod mysql;
 #[cfg(not(target_family = "wasm"))]
 pub(crate) mod postgres;

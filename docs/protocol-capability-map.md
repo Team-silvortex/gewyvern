@@ -218,6 +218,25 @@ trace can associate prepared operations, multiple results and transaction
 flags. An error does not identify a rollback. This adds no live support
 for binary rows, multiple results or negotiated EOF behavior.
 
+## Saved Memcached Binary Observations
+
+The [offline Memcached reader](memcached-evidence.md) distinguishes empty
+hits, explicit misses, quiet errors and completed STAT series in a saved
+[`capture-memcached`](live-memcached.md) report. Only a separate ordered
+client trace shows request runs and per-connection tag associations.
+The [CLI matrix](../tests/machine_error_contract_tdd/memcached_matrix.rs)
+varies reply order and omissions. A segment containing multiple frames
+does not prove pipelining; silence is never counted as a successful write.
+
+## Saved MQTT 3.1.1 Observations
+
+The [offline MQTT reader](mqtt-evidence.md) counts broker-side Session
+Present, DUP, SUBACK outcomes and QoS controls per saved
+[`capture-mqtt`](live-mqtt.md) report. Only a separate ordered, bidirectional
+trace can follow a publication across accepted session resumptions.
+It keeps the two publishers' packet ID spaces separate and does not
+equate a handshake with delivery to the application.
+
 ## UDP Message Evidence
 
 The [offline cases](../tests/protocol_runtime_cases/udp_message_protocol_runtime_ir_tdd.rs) feed

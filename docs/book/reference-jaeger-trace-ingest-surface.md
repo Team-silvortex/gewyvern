@@ -3,7 +3,7 @@
 The Jaeger trace-ingest surface tracks span emission into agents and collector
 ingest endpoints.
 
-Family hub: [Jaeger surface](docs/book/reference-jaeger-surface.md)
+Family hub: [Jaeger surface](reference-jaeger-surface.md)
 
 Canonical entries: `collector`, `agent-thrift`
 

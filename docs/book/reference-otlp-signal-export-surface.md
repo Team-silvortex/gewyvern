@@ -3,7 +3,7 @@
 The OTLP signal-export surface tracks telemetry batches leaving an instrumented
 process and heading toward an OpenTelemetry collector or compatible gateway.
 
-Family hub: [OTLP surface](docs/book/reference-otlp-surface.md)
+Family hub: [OTLP surface](reference-otlp-surface.md)
 
 Canonical entries: `traces`, `metrics`, `logs`
 

@@ -5,10 +5,10 @@ TLS interpretation.
 
 Read this alongside:
 
-- [docs/book/reference-https-surface.md](docs/book/reference-https-surface.md)
-- [docs/book/reference-tls-surface.md](docs/book/reference-tls-surface.md)
-- [docs/book/reference-protocol-reading-companions.md](docs/book/reference-protocol-reading-companions.md)
-- [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+- [docs/book/reference-https-surface.md](reference-https-surface.md)
+- [docs/book/reference-tls-surface.md](reference-tls-surface.md)
+- [docs/book/reference-protocol-reading-companions.md](reference-protocol-reading-companions.md)
+- [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)
 
 ## Shelf
 

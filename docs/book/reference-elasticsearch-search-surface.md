@@ -3,7 +3,7 @@
 The Elasticsearch search surface tracks search requests over the
 Elasticsearch-compatible HTTP API.
 
-Family hub: [Elasticsearch surface](docs/book/reference-elasticsearch-surface.md)
+Family hub: [Elasticsearch surface](reference-elasticsearch-surface.md)
 
 Canonical entries: `search`
 

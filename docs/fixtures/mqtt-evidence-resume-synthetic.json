@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "kind": "mqtt311_exchange_trace",
+  "connections": [
+    {
+      "session_tag": 10474501,
+      "clean_session": false,
+      "events": [
+        {"from":"broker","frame":{"type":"connack","return_code":0,"session_present":false}},
+        {"from":"broker","frame":{"type":"publish","qos":1,"dup":false,"retain":false,"packet_id":1,"payload_bytes":8}},
+        {"from":"client","frame":{"type":"puback","packet_id":1}},
+        {"from":"broker","frame":{"type":"publish","qos":2,"dup":false,"retain":false,"packet_id":2,"payload_bytes":98304}}
+      ]
+    },
+    {
+      "session_tag": 10474501,
+      "clean_session": false,
+      "events": [
+        {"from":"broker","frame":{"type":"connack","return_code":0,"session_present":true}},
+        {"from":"broker","frame":{"type":"publish","qos":2,"dup":true,"retain":false,"packet_id":2,"payload_bytes":98304}},
+        {"from":"client","frame":{"type":"pubrec","packet_id":2}},
+        {"from":"broker","frame":{"type":"pubrel","packet_id":2}}
+      ]
+    },
+    {
+      "session_tag": 10474501,
+      "clean_session": false,
+      "events": [
+        {"from":"broker","frame":{"type":"connack","return_code":0,"session_present":true}},
+        {"from":"broker","frame":{"type":"pubrel","packet_id":2}},
+        {"from":"client","frame":{"type":"pubcomp","packet_id":2}},
+        {"from":"broker","frame":{"type":"pingresp"}}
+      ]
+    }
+  ]
+}

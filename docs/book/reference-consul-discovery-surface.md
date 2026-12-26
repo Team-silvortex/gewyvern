@@ -1,6 +1,6 @@
 # Reference: Consul Discovery Surface
 
-Navigation: [Consul surface](docs/book/reference-consul-surface.md), [protocol surface](docs/book/reference-protocol-surface.md)
+Navigation: [Consul surface](reference-consul-surface.md), [protocol surface](reference-protocol-surface.md)
 
 This shelf covers the `health`, `catalog`, and `service` entries for Consul.
 

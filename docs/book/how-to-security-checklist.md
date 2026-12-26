@@ -16,10 +16,10 @@ This is not a penetration-test guide.
 It is a practical operator checklist for the active `2.9.x` runtime shape.
 
 For the broader posture statement, see
-[docs/security-posture.md](docs/security-posture.md).
+[docs/security-posture.md](../security-posture.md).
 
 For long-lived service expectations, see
-[docs/service-behavior.md](docs/service-behavior.md).
+[docs/service-behavior.md](../service-behavior.md).
 
 ## 1. Confirm The Deployment Shape
 
@@ -209,7 +209,7 @@ Pair it with the debugger cross-check before release-style automation:
 
 The legacy shell wrapper remains available for older automation:
 
-- [scripts/validation/runtime_operator_validation.sh](scripts/validation/runtime_operator_validation.sh)
+- [scripts/validation/runtime_operator_validation.sh](../../scripts/validation/runtime_operator_validation.sh)
 
 The runtime-operator check exercises the practical serve/API shell by checking
 that:

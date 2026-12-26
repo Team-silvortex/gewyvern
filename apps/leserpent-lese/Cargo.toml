@@ -1,4 +1,4 @@
-# This evaluator consumes the standalone language, not the product's 0.1 facades.
+# This evaluator consumes the standalone language, not the product's compatibility facades.
 [workspace]
 resolver = "3"
 
@@ -15,6 +15,6 @@ debug = 0
 incremental = false
 
 [dependencies]
-leselang-vm = { git = "https://github.com/Team-silvortex/leselang", rev = "352ec9c2c515decc25edb15f519ab1a99555c01e", version = "=0.4.7", default-features = false }
+leselang-vm = { git = "https://github.com/Team-silvortex/leselang", rev = "7e864cd7b05cdbe26a2fa516f19ab72f2d561539", version = "=0.5.1", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"

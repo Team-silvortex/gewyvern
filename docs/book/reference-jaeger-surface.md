@@ -33,7 +33,7 @@ or prove storage. Native gRPC and binary Thrift are outside this fixture.
 
 ### Trace Ingest
 
-- [docs/book/reference-jaeger-trace-ingest-surface.md](docs/book/reference-jaeger-trace-ingest-surface.md)
+- [docs/book/reference-jaeger-trace-ingest-surface.md](reference-jaeger-trace-ingest-surface.md)
   Collector and agent span ingress.
 
 Typical entries:
@@ -43,7 +43,7 @@ Typical entries:
 
 ### Trace Query And Dependencies
 
-- [docs/book/reference-jaeger-trace-read-surface.md](docs/book/reference-jaeger-trace-read-surface.md)
+- [docs/book/reference-jaeger-trace-read-surface.md](reference-jaeger-trace-read-surface.md)
   Trace query and service dependency reads.
 
 Typical entries:
@@ -53,7 +53,7 @@ Typical entries:
 
 ### Sampling Control
 
-- [docs/book/reference-jaeger-sampling-surface.md](docs/book/reference-jaeger-sampling-surface.md)
+- [docs/book/reference-jaeger-sampling-surface.md](reference-jaeger-sampling-surface.md)
   Sampling strategy requests.
 
 Typical entries:
@@ -62,7 +62,7 @@ Typical entries:
 
 ## Reading Order
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-2. [docs/book/reference-jaeger-surface.md](docs/book/reference-jaeger-surface.md)
+1. [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+2. [docs/book/reference-jaeger-surface.md](reference-jaeger-surface.md)
 3. one narrower Jaeger subpage
-4. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+4. [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)

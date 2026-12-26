@@ -12,9 +12,9 @@ Protocol aliases: `desktop-channel`, `desktop-connect`, `rdp-channel`,
 
 Read this alongside:
 
-- [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
+- [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
 - one narrower RDP subpage
-- [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+- [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)
 
 ## What This Shelf Covers
 
@@ -33,7 +33,7 @@ confirmation. No login, desktop interaction or live capture is established.
 
 ### Connect
 
-- [docs/book/reference-rdp-connect-surface.md](docs/book/reference-rdp-connect-surface.md)
+- [docs/book/reference-rdp-connect-surface.md](reference-rdp-connect-surface.md)
   X.224 connection request and confirmation.
 
 Typical entries:
@@ -42,7 +42,7 @@ Typical entries:
 
 ### Channel
 
-- [docs/book/reference-rdp-channel-surface.md](docs/book/reference-rdp-channel-surface.md)
+- [docs/book/reference-rdp-channel-surface.md](reference-rdp-channel-surface.md)
   Data TPDU channel traffic.
 
 Typical entries:
@@ -51,7 +51,7 @@ Typical entries:
 
 ### Denied
 
-- [docs/book/reference-rdp-denied-surface.md](docs/book/reference-rdp-denied-surface.md)
+- [docs/book/reference-rdp-denied-surface.md](reference-rdp-denied-surface.md)
   X.224 disconnect and negotiation failure traffic.
 
 Typical entries:

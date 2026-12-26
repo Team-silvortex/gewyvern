@@ -3,7 +3,7 @@
 The Elasticsearch health surface tracks cluster-health probes against an
 Elasticsearch-compatible HTTP API.
 
-Family hub: [Elasticsearch surface](docs/book/reference-elasticsearch-surface.md)
+Family hub: [Elasticsearch surface](reference-elasticsearch-surface.md)
 
 Canonical entries: `health`
 

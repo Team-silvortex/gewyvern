@@ -1,20 +1,9 @@
+use super::{MachineError, emit, input, read_file};
 use gewyvern::evidence::dns::{
     self, Assessment, GapExample, GapReason, Gaps, InputError, Messages, Report,
 };
-use gewyvern::machine_error::{ErrorCategory, MachineError};
-use silvortex_bounded_io::read_bounded_utf8_regular_file;
-use std::path::Path;
 
-#[path = "http_evidence_cli.rs"]
-mod http;
-#[path = "mysql_evidence_cli.rs"]
-mod mysql;
-#[path = "postgres_evidence_cli.rs"]
-mod postgres;
-#[path = "redis_evidence_cli.rs"]
-mod redis;
-
-const DNS_HELP: &str =
+pub(super) const HELP: &str =
     "gewyvern evidence dns [--udp EXPORT.json [--status STATUS.json]] [--tcp REPORT.json] [--json]
   Read a saved UDP/53 capture export or capture-dns-tcp report, or both.
   No live capture, DNS queries, runtime configuration or state writes.
@@ -23,122 +12,13 @@ const DNS_HELP: &str =
   Never proves resolution, timeout or retry. No names or payloads in output.
   Exit 0: observed pairs; 3: gaps or no observations; 2: input error.";
 
-pub(super) fn print_help() {
-    println!(
-        "{DNS_HELP}\n\n{}\n\n{}\n\n{}\n\n{}",
-        http::HELP,
-        redis::HELP,
-        postgres::HELP,
-        mysql::HELP
-    );
-}
-
-fn input(code: &'static str, message: impl Into<String>) -> MachineError {
-    MachineError::new(code, ErrorCategory::Input, message, false, 2)
-}
-
-fn read_file(
-    path: &str,
-    limit: u64,
-    source: &str,
-    code: &'static str,
-) -> Result<String, MachineError> {
-    read_bounded_utf8_regular_file(Path::new(path), limit).map_err(|_| {
-        MachineError::new(
-            code,
-            ErrorCategory::Io,
-            format!("cannot read {source}: use a regular non-symlink UTF-8 file of at most {limit} bytes"),
-            false,
-            2,
-        )
-    })
-}
-
-fn report_args<'a>(
-    args: &'a [String],
-    code: &'static str,
-    help: &'static str,
-) -> Result<Option<(&'a str, bool)>, MachineError> {
-    if matches!(args, [arg] if matches!(arg.as_str(), "--help" | "-h")) {
-        println!("{help}");
-        return Ok(None);
-    }
-    let invalid = || input(code, help);
-    let (mut path, mut json) = (None, false);
-    let mut args = args.iter().map(String::as_str);
-    while let Some(arg) = args.next() {
-        match arg {
-            "--json" if !json => json = true,
-            "--report" if path.is_none() => {
-                path = Some(
-                    args.next()
-                        .filter(|p| !p.is_empty() && !p.starts_with('-'))
-                        .ok_or_else(invalid)?,
-                );
-            }
-            _ => return Err(invalid()),
-        }
-    }
-    Ok(Some((path.ok_or_else(invalid)?, json)))
-}
-
 fn read(path: Option<&str>, limit: u64, source: &str) -> Result<Option<String>, MachineError> {
     path.map(|p| read_file(p, limit, source, "evidence_dns_read_failed"))
         .transpose()
 }
 
-fn emit<T: serde::Serialize>(
-    report: &T,
-    assessment: &Assessment,
-    json: bool,
-    encode_error: &'static str,
-    render: fn(&T),
-) -> Result<i32, MachineError> {
-    if json {
-        let output = serde_json::to_string(report).map_err(|_| {
-            MachineError::new(
-                encode_error,
-                ErrorCategory::Internal,
-                "could not encode the evidence report",
-                false,
-                1,
-            )
-        })?;
-        println!("{output}");
-    } else {
-        render(report);
-    }
-    Ok(if *assessment == Assessment::Observed {
-        0
-    } else {
-        3
-    })
-}
-
-pub(super) fn run(args: &[String]) -> Result<i32, MachineError> {
-    match args {
-        [flag] if matches!(flag.as_str(), "-h" | "--help") => {
-            print_help();
-            Ok(0)
-        }
-        [command, rest @ ..] if command == "http" => http::run(rest),
-        [command, rest @ ..] if command == "redis" => redis::run(rest),
-        [command, rest @ ..] if command == "postgres" => postgres::run(rest),
-        [command, rest @ ..] if command == "mysql" => mysql::run(rest),
-        [command, rest @ ..] if command == "dns" => run_dns(rest),
-        _ => Err(input(
-            "evidence_options_invalid",
-            "expected gewyvern evidence dns, http, redis, postgres or mysql; see gewyvern evidence --help",
-        )),
-    }
-}
-
-fn run_dns(rest: &[String]) -> Result<i32, MachineError> {
-    let invalid = || input("evidence_dns_options_invalid", DNS_HELP);
-    if matches!(rest, [flag] if matches!(flag.as_str(), "-h" | "--help")) {
-        println!("{DNS_HELP}");
-        return Ok(0);
-    }
+pub(super) fn run(rest: &[String]) -> Result<i32, MachineError> {
+    let invalid = || input("evidence_dns_options_invalid", HELP);
     let mut args = rest.iter().map(String::as_str);
     let (mut udp, mut tcp, mut status, mut json) = (None, None, None, false);
     while let Some(arg) = args.next() {

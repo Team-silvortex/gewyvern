@@ -29,4 +29,4 @@ Only a later matching reply on the same socket qualifies. This does not
 verify a cryptographic handshake. See [header checks](../dsl-reference.md#tunnel-packet-observations).
 
 For the broader family map, see
-[docs/book/reference-wireguard-surface.md](docs/book/reference-wireguard-surface.md).
+[docs/book/reference-wireguard-surface.md](reference-wireguard-surface.md).

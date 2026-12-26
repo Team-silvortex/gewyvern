@@ -2,7 +2,7 @@
 
 The `mongodb/reply` entry tracks server-to-client MongoDB response traffic.
 
-Family hub: [MongoDB surface](docs/book/reference-mongodb-surface.md)
+Family hub: [MongoDB surface](reference-mongodb-surface.md)
 
 Canonical entry: `reply`
 

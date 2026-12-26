@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use gewyvern::protocol_profiles::{ProtocolSummary, protocol_summaries};
+use gewyvern::protocol_profiles::{ProtocolCatalogSnapshot, ProtocolSummary};
 
 #[path = "sync_protocol_alias_docs/catalog.rs"]
 mod catalog;
@@ -21,26 +21,43 @@ const PROTOCOL_SURFACE_OVERVIEW_BLOCK_END: &str = "<!-- gewyvern:protocol-surfac
 const PROTOCOL_SURFACE_PAGE: &str = "docs/book/reference-protocol-surface.md";
 const PROTOCOL_FAMILY_SHELVES_PAGE: &str = "docs/book/reference-protocol-family-shelves.md";
 const PROTOCOL_GROUPS_PAGE: &str = "docs/book/reference-protocol-groups.md";
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let summaries = protocol_summaries();
-    fs::write(
-        root.join("docs/book/reference-protocol-alias-index.md"),
-        render_protocol_alias_index(&summaries),
-    )?;
-    sync_generated_block(
+    let args = std::env::args_os().skip(1).collect::<Vec<_>>();
+    match args.as_slice() {
+        [] => sync(false),
+        [flag] if flag == "--check" => sync(true),
+        _ => Err("usage: sync_protocol_alias_docs [--check]".into()),
+    }
+}
+
+fn sync(check: bool) -> Result<(), Box<dyn std::error::Error>> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let summaries =
+        ProtocolCatalogSnapshot::discover_in(&root.join("protocols"))?.protocol_summaries();
+    let mut changes = Changes::default();
+    let index = root.join("docs/book/reference-protocol-alias-index.md");
+    let expected = render_protocol_alias_index(&summaries);
+    match fs::read_to_string(&index) {
+        Ok(current) if current == expected => {}
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+        _ => {
+            changes.0.insert(index, expected);
+        }
+    }
+    changes.block(
         &root.join(PROTOCOL_SURFACE_PAGE),
         PROTOCOL_SURFACE_OVERVIEW_BLOCK_START,
         PROTOCOL_SURFACE_OVERVIEW_BLOCK_END,
         &render_protocol_surface_overview(&summaries),
     )?;
-    sync_generated_block(
+    changes.block(
         &root.join(PROTOCOL_FAMILY_SHELVES_PAGE),
         FAMILY_SHELVES_BLOCK_START,
         FAMILY_SHELVES_BLOCK_END,
         &render_family_shelves_directory(&summaries),
     )?;
-    sync_generated_block(
+    changes.block(
         &root.join(PROTOCOL_GROUPS_PAGE),
         PROTOCOL_GROUPS_BLOCK_START,
         PROTOCOL_GROUPS_BLOCK_END,
@@ -50,14 +67,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if aliases.is_empty() {
             continue;
         }
-        sync_generated_block(
+        changes.block(
             &root.join(page),
             ALIAS_BLOCK_START,
             ALIAS_BLOCK_END,
             &render_alias_block(&aliases),
         )?;
     }
-    Ok(())
+    changes.finish(check)
 }
 
 fn render_protocol_alias_index(summaries: &[ProtocolSummary]) -> String {
@@ -278,7 +295,7 @@ fn current_family_hub_pages(summaries: &[ProtocolSummary]) -> BTreeMap<String, S
     summaries
         .iter()
         .map(|summary| (summary.protocol.clone(), family_hub_page(&summary.protocol)))
-        .filter(|(_, page)| PathBuf::from(page).exists())
+        .filter(|(_, page)| Path::new(env!("CARGO_MANIFEST_DIR")).join(page).is_file())
         .collect()
 }
 
@@ -286,7 +303,10 @@ fn family_shelf_sections(summaries: &[ProtocolSummary]) -> Vec<FamilyShelfSectio
     let mut sections = BTreeMap::<String, BTreeSet<String>>::new();
     for summary in summaries {
         let hub_page = family_hub_page(&summary.protocol);
-        if PathBuf::from(&hub_page).exists() {
+        if Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(&hub_page)
+            .is_file()
+        {
             sections.entry(summary.protocol.clone()).or_default();
         }
         for entry in &summary.entries {
@@ -319,30 +339,74 @@ fn family_shelf_sections(summaries: &[ProtocolSummary]) -> Vec<FamilyShelfSectio
         .collect()
 }
 
-fn sync_generated_block(
-    path: &PathBuf,
-    start_marker: &str,
-    end_marker: &str,
-    block: &str,
-) -> Result<(), Box<dyn std::error::Error>> {
-    let mut content = fs::read_to_string(path)?;
-    if let (Some(start), Some(end)) = (content.find(start_marker), content.find(end_marker)) {
-        let end = end + end_marker.len();
-        content.replace_range(start..end, block);
-    } else {
-        if !content.ends_with('\n') {
-            content.push('\n');
+// Validate all markers before writing any page. Multiple blocks can share a page.
+#[derive(Default)]
+struct Changes(BTreeMap<PathBuf, String>);
+
+impl Changes {
+    fn block(
+        &mut self,
+        path: &Path,
+        start_marker: &str,
+        end_marker: &str,
+        block: &str,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut content = match self.0.get(path) {
+            Some(pending) => pending.clone(),
+            None => fs::read_to_string(path)?,
+        };
+        let mut starts = content.match_indices(start_marker);
+        let mut ends = content.match_indices(end_marker);
+        match (starts.next(), ends.next()) {
+            (Some((start, _)), Some((end, _)))
+                if start < end && starts.next().is_none() && ends.next().is_none() =>
+            {
+                let range = start..end + end_marker.len();
+                if &content[range.clone()] == block {
+                    return Ok(());
+                }
+                content.replace_range(range, block);
+            }
+            (None, None) => {
+                if !content.ends_with('\n') {
+                    content.push('\n');
+                }
+                content.push('\n');
+                content.push_str(block);
+                content.push('\n');
+            }
+            _ => {
+                return Err(
+                    format!("invalid generated block markers in {}", path.display()).into(),
+                );
+            }
         }
-        content.push('\n');
-        content.push_str(block);
-        content.push('\n');
+        self.0.insert(path.to_owned(), content);
+        Ok(())
     }
-    fs::write(path, content)?;
-    Ok(())
+
+    fn finish(self, check: bool) -> Result<(), Box<dyn std::error::Error>> {
+        if check {
+            if let Some(path) = self.0.keys().next() {
+                return Err(
+                    format!("stale generated protocol documentation: {}", path.display()).into(),
+                );
+            }
+            return Ok(());
+        }
+        for (path, content) in self.0 {
+            fs::write(path, content)?;
+        }
+        Ok(())
+    }
 }
 
 fn markdown_link(page: &str) -> String {
-    format!("[{page}]({page})")
+    // Catalog entries are repository paths; every generated link lives in docs/book.
+    match page.strip_prefix("docs/book/") {
+        Some(other) => format!("[{page}]({other})"),
+        None => format!("[{page}](../../{page})"),
+    }
 }
 
 fn render_alias_block(aliases: &BTreeSet<String>) -> String {
@@ -364,4 +428,45 @@ struct FamilyShelfSection {
     label: &'static str,
     hub: String,
     subpages: Vec<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn malformed_markers_never_append_or_replace_text() {
+        let path = Path::new("chapter.md");
+        for raw in ["A", "B", "BA", "AAB", "ABB", "ABAB"] {
+            let mut changes = Changes::default();
+            changes.0.insert(path.to_owned(), raw.into());
+            let err = changes.block(path, "A", "B", "AnewB").unwrap_err();
+            assert!(err.to_string().contains("chapter.md"));
+            assert_eq!(changes.0[path], raw);
+        }
+    }
+
+    #[test]
+    fn check_is_read_only_and_sync_preserves_prose_and_other_blocks() {
+        let path = std::env::temp_dir().join(format!("gewyvern-doc-{}.md", std::process::id()));
+        fs::File::create_new(&path).unwrap();
+        let original = "intro\nAoldB\nend\n";
+        fs::write(&path, original).unwrap();
+        let prepare = || {
+            let mut changes = Changes::default();
+            changes.block(&path, "A", "B", "AnewB").unwrap();
+            changes.block(&path, "C", "D", "CmoreD").unwrap();
+            changes
+        };
+        let err = prepare().finish(true).unwrap_err();
+        assert!(err.to_string().contains("stale generated"));
+        assert_eq!(fs::read_to_string(&path).unwrap(), original);
+        prepare().finish(false).unwrap();
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "intro\nAnewB\nend\n\nCmoreD\n"
+        );
+        prepare().finish(true).unwrap();
+        fs::remove_file(path).unwrap();
+    }
 }

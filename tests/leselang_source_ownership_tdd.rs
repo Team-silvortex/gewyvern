@@ -64,12 +64,14 @@ fn consumer_acceptance_has_its_own_pinned_source_inventory() {
     .unwrap();
     assert_eq!(inventory.repository, state["remote_url"]);
     assert_eq!(inventory.revision, state["pinned_revision"]);
-    assert_eq!(inventory.files.len(), 43);
+    assert_eq!(inventory.files.len(), 171);
     assert!(
         inventory
             .files
             .iter()
-            .all(|file| file.path.starts_with("consumer/"))
+            .all(|file| file.path.starts_with("consumer/")
+                || file.path.starts_with("crates/leselang-vm/examples/")
+                || file.path.starts_with("fixtures/rust/"))
     );
     upstream::assert_complete_consumer_inventory();
 }

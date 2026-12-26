@@ -157,6 +157,52 @@ connections.
 These figures exclude fixture construction, process startup, file reads
 and output serialization. They are not live MySQL timings or CI thresholds.
 
+### Saved Memcached Reader
+
+```sh
+cargo test --release --locked -p gewyvern --test memcached_evidence_tdd limits::saved_window_profile -- --exact --ignored --nocapture
+```
+
+On macOS arm64 with Rust 1.98.0, five runs of the
+[offline reader](memcached-evidence.md) used 64 synthetic connections.
+Each run warmed up once per input, then took the median of 21 in-memory
+calls including decoding, consistency checks, report construction and drop.
+
+| Input | Events | JSON bytes | Median range |
+| --- | ---: | ---: | ---: |
+| Saved GETQ hits, lengths only | 2,048 | 151,912 | 0.757 to 0.978 ms |
+| Ordered traces with 128 GETQ requests per connection and replies in reverse order | 16,384 | 987,405 | 6.44 to 7.70 ms |
+
+In five alternating pairs against the first local implementation, decoding
+fields directly instead of buffering tagged events and borrowing unescaped
+operation names reduced the trace median of medians from 11.24 to 7.03 ms.
+This compares two development builds, not two releases. It excludes file
+I/O, fixture generation, process startup and rendering. These are not live
+cache timings or CI thresholds.
+
+### Saved MQTT Reader
+
+```sh
+cargo test --release --locked -p gewyvern --test mqtt_evidence_tdd limits::saved_window_profile -- --exact --ignored --nocapture
+```
+
+On macOS arm64 with Rust 1.98.0, five alternating pairs of local Release
+executables processed the same 64-connection [MQTT inputs](mqtt-evidence.md).
+Each invocation warms up once per input, then takes the median of 21
+in-memory calls to `diagnose`, including report construction and drop.
+The two timing columns are medians of those five medians.
+
+| Synthetic input | Events | JSON bytes | Buffered tag | Direct fields |
+| --- | ---: | ---: | ---: | ---: |
+| Broker CONNACK and QoS 0 PUBLISH metadata | 2,048 | 198,947 | 1.174 ms | 0.796 ms |
+| Ordered trace, 8,128 QoS 1 exchanges with reverse-order PUBACKs | 16,384 | 1,420,347 | 9.555 ms | 7.552 ms |
+
+The direct decoder borrows unescaped tags and checks field sets without
+buffering a tagged JSON object per frame. This compares two development
+implementations, not released versions. It excludes fixture generation,
+process startup, file I/O and rendering. These are not live broker
+measurements or a pass threshold.
+
 ## Native Build Workflow Baseline
 
 The `2026-08-28` macOS arm64 calibration used an 8-logical-CPU, 16 GiB host,

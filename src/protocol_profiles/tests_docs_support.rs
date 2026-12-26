@@ -180,35 +180,48 @@ pub(super) fn markdown_book_links(content: &str) -> BTreeSet<String> {
             break;
         };
         let link = candidate[..end].split('#').next().unwrap_or_default();
-        if let Some(relative) = normalize_repo_link(link) {
-            links.insert(relative.to_string());
-        } else {
-            let sibling = link.strip_prefix("./").unwrap_or(link);
-            if sibling.ends_with(".md") && !sibling.contains(['/', ':', '\\']) {
-                links.insert(format!("docs/book/{sibling}"));
-            }
+        if let Some(relative) = resolve_book_link(link) {
+            links.insert(relative);
         }
         rest = &candidate[end + 1..];
     }
     links
 }
 
-pub(super) fn normalize_repo_link(link: &str) -> Option<&str> {
-    let manifest_prefix = concat!(env!("CARGO_MANIFEST_DIR"), "/");
-    if let Some(relative) = link.strip_prefix(manifest_prefix) {
-        return Some(relative);
+// Chapter links are relative to docs/book/, not to the Cargo manifest.
+fn resolve_book_link(link: &str) -> Option<String> {
+    if link.is_empty() || link.starts_with('/') || link.contains([':', '\\']) {
+        return None;
     }
-    if link.starts_with("docs/") || link.starts_with("scripts/") || link.starts_with("dsl/") {
-        return Some(link);
+    let mut parts = vec!["docs", "book"];
+    for part in link.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop()?;
+            }
+            name => parts.push(name),
+        }
     }
-    let marker = "/gewyvern/";
-    link.find(marker)
-        .map(|index| &link[index + marker.len()..])
-        .filter(|relative| {
-            relative.starts_with("docs/")
-                || relative.starts_with("scripts/")
-                || relative.starts_with("dsl/")
-        })
+    Some(parts.join("/"))
+}
+
+#[test]
+fn chapter_links_resolve_from_the_book_and_cannot_escape_the_checkout() {
+    let links = markdown_book_links(
+        "[here](./guide.md#section) [up](../index.md) [example](../../dsl/input.gewy)
+         [legacy](docs/index.md) [outside](../../../docs/index.md)
+         [absolute](/docs/index.md) [external](https://example.org/docs/index.md)",
+    );
+    assert_eq!(
+        links,
+        BTreeSet::from([
+            "docs/book/guide.md".into(),
+            "docs/index.md".into(),
+            "dsl/input.gewy".into(),
+            "docs/book/docs/index.md".into(),
+        ])
+    );
 }
 
 pub(super) fn markdown_backtick_tokens(content: &str) -> BTreeSet<String> {

@@ -5,8 +5,8 @@ VNI marking.
 
 Read this alongside:
 
-- [docs/book/reference-vxlan-surface.md](docs/book/reference-vxlan-surface.md)
-- [docs/book/reference-protocol-family-shelves.md](docs/book/reference-protocol-family-shelves.md)
+- [docs/book/reference-vxlan-surface.md](reference-vxlan-surface.md)
+- [docs/book/reference-protocol-family-shelves.md](reference-protocol-family-shelves.md)
 
 ## Shelf
 

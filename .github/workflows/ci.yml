@@ -34,6 +34,7 @@ jobs:
       - name: Fetch pinned native core and product dependencies
         run: |
           cargo +1.98.0 fetch --locked
+          cargo +1.98.0 fetch --manifest-path apps/leserpent-lese/Cargo.toml --locked
           cargo +1.98.0 fetch --manifest-path tests/fixtures/leselang-product-hir-boundary/Cargo.toml --locked
           cargo +1.98.0 run --locked --profile lean -p gewyvern-dev -- check leselang --fetch-only
 

@@ -63,7 +63,7 @@ at exactly the 90 ms total, 20 ms cumulative wait and 10 ms gap limits.
 
 ### Access
 
-- [docs/book/reference-radius-access-surface.md](docs/book/reference-radius-access-surface.md)
+- [docs/book/reference-radius-access-surface.md](reference-radius-access-surface.md)
   Matched `Access-Request` and `Access-Accept` headers.
 
 Typical entries:
@@ -72,7 +72,7 @@ Typical entries:
 
 ### Challenge
 
-- [docs/book/reference-radius-challenge-surface.md](docs/book/reference-radius-challenge-surface.md)
+- [docs/book/reference-radius-challenge-surface.md](reference-radius-challenge-surface.md)
   Continuation branch for `Access-Challenge` responses.
 
 Typical entries:
@@ -81,7 +81,7 @@ Typical entries:
 
 ### Denied
 
-- [docs/book/reference-radius-denied-surface.md](docs/book/reference-radius-denied-surface.md)
+- [docs/book/reference-radius-denied-surface.md](reference-radius-denied-surface.md)
   Explicit refusal branch for `Access-Reject` responses.
 
 Typical entries:
@@ -90,7 +90,7 @@ Typical entries:
 
 Read in this order:
 
-1. [docs/book/reference-protocol-surface.md](docs/book/reference-protocol-surface.md)
-2. [docs/book/reference-radius-surface.md](docs/book/reference-radius-surface.md)
+1. [docs/book/reference-protocol-surface.md](reference-protocol-surface.md)
+2. [docs/book/reference-radius-surface.md](reference-radius-surface.md)
 3. one exact RADIUS subpage
-4. [docs/book/reference-ir-lowering.md](docs/book/reference-ir-lowering.md)
+4. [docs/book/reference-ir-lowering.md](reference-ir-lowering.md)

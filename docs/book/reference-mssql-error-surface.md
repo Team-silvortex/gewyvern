@@ -2,7 +2,7 @@
 
 The `mssql/error` entry treats a TDS error token as an explicit SQL Server failure signal.
 
-Family hub: [SQL Server / TDS surface](docs/book/reference-mssql-surface.md)
+Family hub: [SQL Server / TDS surface](reference-mssql-surface.md)
 
 Canonical entry: `error`
 

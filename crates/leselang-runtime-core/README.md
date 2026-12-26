@@ -7,9 +7,9 @@ Native development belongs to the independent MIT repository.
 
 ## Documentation Owner
 
-- [Pinned runtime-core source](https://github.com/Team-silvortex/leselang/tree/5f86dfb8dd79a28986fe5eb4cbfe6b044796f935/crates/leselang-runtime-core): authoritative implementation.
-- [Pinned runtime-core guide](https://github.com/Team-silvortex/leselang/blob/5f86dfb8dd79a28986fe5eb4cbfe6b044796f935/crates/leselang-runtime-core/README.md): current package responsibilities and native checks.
-- [Pinned historical provenance](https://github.com/Team-silvortex/leselang/blob/5f86dfb8dd79a28986fe5eb4cbfe6b044796f935/docs/provenance/runtime-core-baseline.md): the original detailed capture, dispatch and recovery boundaries.
+- [Pinned runtime-core source](https://github.com/Team-silvortex/leselang/tree/7e864cd7b05cdbe26a2fa516f19ab72f2d561539/crates/leselang-runtime-core): authoritative implementation.
+- [Pinned runtime-core guide](https://github.com/Team-silvortex/leselang/blob/7e864cd7b05cdbe26a2fa516f19ab72f2d561539/crates/leselang-runtime-core/README.md): current package responsibilities and native checks.
+- [Pinned historical provenance](https://github.com/Team-silvortex/leselang/blob/7e864cd7b05cdbe26a2fa516f19ab72f2d561539/docs/provenance/runtime-core-baseline.md): the original detailed capture, dispatch and recovery boundaries.
 - [Product embedding contracts](../../docs/leselang-embedding.md): Leserpent policy, authority, wire and durable-state obligations.
 - [Repository handoff](../../docs/leselang-repository-handoff.md#runtime-documentation-ownership): current source ownership and verification rules.
 

@@ -77,12 +77,28 @@ fn dispatch_authority_oracles_are_product_owned_without_a_native_export_prerequi
                 .unwrap()
                 .map(|entry| entry.unwrap().file_name())
                 .collect();
-        assert_eq!(
-            names,
-            ["native_checkpoint.rs", "native_group_checkpoint.rs"]
+        let expected = if directory == "consumer/tests/support" {
+            upstream::consumer_inventory()
+                .files
+                .iter()
+                .filter_map(|file| file.path.strip_prefix("consumer/tests/support/"))
                 .map(std::ffi::OsString::from)
-                .into_iter()
                 .collect()
+        } else {
+            [
+                "native_checkpoint.rs",
+                "native_group_checkpoint.rs",
+                "protocol_host.rs",
+            ]
+            .map(std::ffi::OsString::from)
+            .into_iter()
+            .collect()
+        };
+        assert_eq!(names, expected);
+        assert!(
+            !names
+                .iter()
+                .any(|n| n.to_string_lossy().starts_with("reference_"))
         );
     }
     let ci = read(".github/workflows/ci.yml");
@@ -225,7 +241,7 @@ fn product_benchmark_is_not_owned_or_required_by_the_native_facade() {
     assert!(benchmark.contains("use leserpent_vm::{Step, Vm};"));
     assert!(!benchmark.contains("leselang_hir::"));
     assert!(!benchmark.contains("leselang_vm::"));
-    upstream::assert_consumer_file("examples/native_counter.rs", Some("example"));
+    upstream::assert_consumer_example("native_counter");
     assert!(
         !upstream::checkout()
             .join("crates/leselang-vm/examples/language_benchmark.rs")
@@ -6230,9 +6246,7 @@ fn complete_checkpoint_finalization_is_shared_without_importing_product_audit_po
     ] {
         assert!(frozen.contains(proof), "{proof}");
     }
-    let consumer =
-        upstream::read_source(root().join("crates/leselang-runtime-core/tests/checkpoint.rs"))
-            .unwrap();
+    let consumer = upstream::runtime_conformance("checkpoint");
     for test in [
         "ordered_finalization_joins_original_maxima_without_clamping_or_early_handoff",
         "ordered_finalization_keeps_native_error_ownership_and_exact_refusal_prefix",
@@ -6341,9 +6355,7 @@ fn complete_dispatch_recovery_is_shared_before_checkpoint_commit() {
     ));
     upstream::assert_recorded_source("crates/leselang-runtime-core/src/dispatch_recovery.rs");
     upstream::assert_consumer_test("dispatch_plan");
-    let consumer =
-        upstream::read_source(root().join("crates/leselang-runtime-core/tests/dispatch_plan.rs"))
-            .unwrap();
+    let consumer = upstream::runtime_conformance("dispatch_plan");
     for test in [
         "dispatch_recovery_numeric_and_history_order_matches_boundary_oracle",
         "dispatch_recovery_preserves_move_only_local_owners_and_lazy_error_decode",
@@ -6485,9 +6497,7 @@ fn complete_effect_record_recovery_is_shared_before_opaque_checkpoint_staging() 
     assert!(!frozen.contains("inspect_record_recovery("));
     assert!(frozen.contains("assert_eq!(comparisons, 784)"));
     assert!(frozen.contains("assert_eq!(snapshot(&tx), before)"));
-    let consumer =
-        upstream::read_source(root().join("crates/leselang-runtime-core/tests/checkpoint.rs"))
-            .unwrap();
+    let consumer = upstream::runtime_conformance("checkpoint");
     for test in [
         "stored_record_moves_original_noncomparable_local_owners_and_defers_pending_receipts",
         "stored_record_errors_keep_original_ownership_and_exact_native_stage",
@@ -6514,7 +6524,9 @@ fn assert_complete_group_recovery_order() {
         "host.stored_state()",
         "validate_group_receipt(",
         "host.validate_records(receipt.as_ref())",
-        "Ok(receipt)",
+        "Ok(receipt.take())",
+        "drop((receipt, encoded))",
+        "outcome",
     ] {
         offset += ordered[offset..]
             .find(stage)
@@ -6536,13 +6548,18 @@ fn assert_complete_group_batch_order() {
     for step in [
         "groups.len() > limits.max_groups",
         "SequenceReservations::new(",
-        "for stored in groups",
+        "let mut groups = groups.into_iter()",
+        "groups.try_for_each(|stored|",
         ".admit_group(stored)",
         "host.highest_sequence(&group)",
         "host.reserved_sequences(&group)",
         ".insert(sequence)",
         "host.validate_order(&group)",
+        "drop(group)",
+        "return Err(GroupRecoveryBatchError::Order(error))",
         "host.inspect_group(group)",
+        "drop(groups)",
+        "inspected?",
         ".finish()",
         "Ok(GroupRecoveryBatchSummary",
     ] {
@@ -10245,9 +10262,7 @@ fn complete_stored_group_recovery_is_core_owned_without_native_storage_or_produc
     assert!(frozen.contains("assert_eq!(comparisons, 374)"));
     assert!(frozen.contains("assert_eq!(snapshot(&tx), before)"));
     assert!(!frozen.contains("inspect_group_recovery("));
-    let consumer =
-        upstream::read_source(root().join("crates/leselang-runtime-core/tests/recovery_fence.rs"))
-            .unwrap();
+    let consumer = upstream::runtime_conformance("recovery_fence");
     for required in [
         "complete_group_recovery_preserves_state_matrix_short_circuit_and_original_receipt",
         "group_recovery_keeps_each_native_failure_owned_redacted_and_stops_before_later_gates",

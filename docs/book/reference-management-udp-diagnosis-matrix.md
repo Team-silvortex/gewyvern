@@ -11,8 +11,8 @@ This is the maintenance table for the current `2.9.x` management-UDP shelf.
 
 Read alongside:
 
-- [docs/book/reference-management-udp-failure-semantics.md](docs/book/reference-management-udp-failure-semantics.md)
-- [docs/book/reference-diagnosis-spine.md](docs/book/reference-diagnosis-spine.md)
+- [docs/book/reference-management-udp-failure-semantics.md](reference-management-udp-failure-semantics.md)
+- [docs/book/reference-diagnosis-spine.md](reference-diagnosis-spine.md)
 
 ## Timeout Matrix
 

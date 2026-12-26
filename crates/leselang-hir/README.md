@@ -1,7 +1,7 @@
 # Legacy Leselang HIR Compatibility Facade
 
 This product-workspace crate preserves the old product-enabled API. It is not
-the public native `leselang-hir` 0.1.0 package in the independent repository.
+the public native `leselang-hir` 0.5.1 package in the independent repository.
 
 Product code and tests use `leserpent-hir` directly. New native integrations use
 [Team-silvortex/leselang](https://github.com/Team-silvortex/leselang). Only the old

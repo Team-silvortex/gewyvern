@@ -2,7 +2,7 @@
 
 The `mssql/colmetadata`, `mssql/row`, `mssql/done`, and `mssql/envchange` entries track stable TDS response tokens that are useful before full token-stream decoding exists.
 
-Family hub: [SQL Server / TDS surface](docs/book/reference-mssql-surface.md)
+Family hub: [SQL Server / TDS surface](reference-mssql-surface.md)
 
 Canonical entries: `colmetadata`, `row`, `done`, `envchange`
 
