@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "kind": "mysql_classic_exchange_trace",
+  "connections": [
+    {
+      "deprecate_eof": true,
+      "events": [
+        {"type": "query"},
+        {"type": "ok", "status_flags": 2},
+        {"type": "query"},
+        {"type": "ok", "status_flags": 3},
+        {"type": "stmt_prepare"},
+        {"type": "prepare_ok", "statement_id": 71564801, "parameters": 0, "columns": 0},
+        {"type": "stmt_execute", "statement_id": 71564801},
+        {"type": "result_start", "columns": 1},
+        {"type": "column_def"},
+        {"type": "binary_row"},
+        {"type": "ok", "status_flags": 11},
+        {"type": "result_start", "columns": 1},
+        {"type": "column_def"},
+        {"type": "binary_row"},
+        {"type": "error", "errno": 1064, "sqlstate_bucket": "42000"},
+        {"type": "stmt_execute", "statement_id": 71564801},
+        {"type": "error", "errno": 1213, "sqlstate_bucket": "other"},
+        {"type": "stmt_close", "statement_id": 71564801},
+        {"type": "stmt_prepare"},
+        {"type": "prepare_ok", "statement_id": 71564801, "parameters": 0, "columns": 0},
+        {"type": "stmt_execute", "statement_id": 71564801},
+        {"type": "ok", "status_flags": 3},
+        {"type": "query"},
+        {"type": "ok", "status_flags": 2}
+      ]
+    },
+    {
+      "deprecate_eof": false,
+      "events": [
+        {"type": "stmt_prepare"},
+        {"type": "error", "errno": 1064, "sqlstate_bucket": "42000"},
+        {"type": "query"},
+        {"type": "ok", "status_flags": 9},
+        {"type": "error", "errno": 1045, "sqlstate_bucket": "28000"},
+        {"type": "query"},
+        {"type": "ok", "status_flags": 0}
+      ]
+    }
+  ]
+}

@@ -338,12 +338,47 @@ pub(super) unsafe fn observe_scoped<Row: Default>(
         }
         "ipv4_loopback_client_ingress"
     };
-    Ok((
-        serde_json::json!({"schema_version":1,"kind":spec.kind,
-        "scope":scope_name,"cgroup":canonical,"remote_tcp_port":port,
-        "incomplete":incomplete,"counters":counts,"connections":rows.into_values().collect::<Vec<_>>() }),
+    let report = report(
+        spec.kind,
+        scope_name,
+        &canonical,
+        port,
+        counts,
         incomplete,
-    ))
+        rows.into_values().collect(),
+    );
+    Ok((report, incomplete))
+}
+
+fn report(
+    kind: &str,
+    scope: &str,
+    cgroup: &Path,
+    port: u16,
+    counts: Counts,
+    incomplete: bool,
+    rows: Vec<serde_json::Value>,
+) -> serde_json::Value {
+    serde_json::json!({"schema_version":1,"kind":kind,
+        "scope":scope,"cgroup":cgroup,"remote_tcp_port":port,
+        "incomplete":incomplete,"counters":counts,"connections":rows})
+}
+
+#[cfg(test)]
+pub(super) fn synthetic_report(
+    kind: &str,
+    scope: &str,
+    (row, incomplete): (serde_json::Value, bool),
+) -> serde_json::Value {
+    report(
+        kind,
+        scope,
+        Path::new("/synthetic/client"),
+        8080,
+        Counts::default(),
+        incomplete,
+        vec![row],
+    )
 }
 
 // SAFETY: fd must identify a stable u64 -> Row map of at most 64 entries.

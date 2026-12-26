@@ -1,4 +1,4 @@
-# Gewyvern & GewyLang v2.8.x
+# Gewyvern & GewyLang v2.9.x
 
 [![CI](https://github.com/Team-silvortex/gewyvern/actions/workflows/ci.yml/badge.svg)](https://github.com/Team-silvortex/gewyvern/actions/workflows/ci.yml)
 
@@ -100,6 +100,11 @@ globally. The `lean` profile is a small development build, not a benchmark build
 | What exactly counts as a reply? | [GewyLang source, predicates and compiler](GEWYLANG.md) |
 | Was a slow HTTP request uploading, waiting for a reply or receiving data? | [Linux HTTP/1.1 timing](docs/live-http-status.md#phase-durations) |
 | Can I capture a few seconds from one Linux workload? | [Bounded UDP capture](docs/live-udp-capture.md) |
+| Did a saved DNS query get a reply, and is this the right run? | [Inspect DNS evidence offline](docs/dns-evidence.md) |
+| Which HTTP request was slow, and does the saved summary agree? | [Inspect HTTP/1.1 evidence offline](docs/http-evidence.md) |
+| Which Redis replies were errors, and which can be tied to a command? | [Inspect RESP2 evidence offline](docs/redis-evidence.md) |
+| Did PostgreSQL reach Ready after an error, and was the transaction still failed? | [Inspect PostgreSQL evidence offline](docs/postgres-evidence.md) |
+| Which part of a MySQL execution failed, and when was transaction status next observed? | [Inspect MySQL Classic evidence offline](docs/mysql-evidence.md) |
 | What can I reproduce from a saved session? | [Runtime and replay](docs/modules/runtime.md) |
 | Which protocols have live tests? | [Protocol capability map](docs/protocol-capability-map.md) |
 
@@ -112,7 +117,7 @@ for the baseline, CPU costs and limits of the measurement.
 
 ## Status
 
-- project version: `2.8.x`
+- project version: `2.9.x`
 - protocol registry coverage: 70 protocol families and 363 package entries
   under [protocols/](protocols/). These are **programs**, not 70 live packet decoders.
 - Input: built-in examples, supplied events over Unix/TCP sockets, or
@@ -191,8 +196,8 @@ is [project/product/open-source-core.json](project/product/open-source-core.json
 
 ## Current Release Line
 
-- current release line: `v2.8.x`, with `v2.8.9` as the shared workspace version.
-- [Current maintenance notes](docs/history/v2.8.x.md) · [Release history](docs/history/index.md)
+- current release line: `v2.9.x`, with `v2.9.0` as the shared workspace version.
+- [Current maintenance notes](docs/history/v2.9.x.md) · [Release history](docs/history/index.md)
 - [Build the CLIs from source](#run-it-locally) or
   [package them for Debian or RPM-based systems](docs/packaging.md).
 

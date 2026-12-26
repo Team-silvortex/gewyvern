@@ -7,7 +7,7 @@ use gewyvern::protocol_profiles::{
     ProtocolCatalogSnapshot, ProtocolSummary, default_protocol_scan_set, protocol_summaries,
     protocol_summary, resolve_protocol_profile, validate_protocol_registry_dir,
 };
-use gewyvern::runtime::{RuntimeSession, SessionConfig};
+use gewyvern::runtime::{RuntimeExportContext, RuntimeSession, SessionConfig};
 use gewyvern::template::TemplateBinding;
 use silvortex_bounded_io::{atomic_write_bounded_private_file, read_bounded_utf8_regular_file};
 use std::collections::HashSet;
@@ -267,6 +267,7 @@ pub(crate) fn run_session(
 pub(crate) fn run_binding_session(
     binding: TemplateBinding,
     facts: &[FactEnvelope],
+    context: &RuntimeExportContext,
 ) -> Result<ExportBundle, MachineError> {
     let config = SessionConfig::for_binding(binding).map_err(MachineError::from)?;
     let mut session = RuntimeSession::start(config).map_err(MachineError::from)?;
@@ -280,7 +281,7 @@ pub(crate) fn run_binding_session(
         session.ingest(fact.clone());
     }
     session.freeze(window_end);
-    Ok(session.into_export_bundle())
+    Ok(session.into_export_bundle_with_context(context))
 }
 
 pub(crate) fn write_or_print(

@@ -95,6 +95,6 @@ If you are validating current SIP support, the shortest useful order is:
 
 ## Stability Note
 
-This page is the lookup hub for the SIP family in the current `2.8.x` line.
+This page is the lookup hub for the SIP family in the current `2.9.x` line.
 New SIP action branches should prefer landing behind this shelf instead of
 being linked from multiple higher-level pages independently.

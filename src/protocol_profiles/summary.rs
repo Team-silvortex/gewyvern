@@ -10,33 +10,14 @@ pub(super) fn protocol_summaries_from_registry(
 ) -> Vec<ProtocolSummary> {
     let mut protocols = BTreeMap::<String, RegistryProtocolSummary>::new();
     for manifest in registry {
-        let protocol = protocols.entry(manifest.protocol.clone()).or_default();
-        protocol.aliases.extend(manifest.aliases.clone());
-        let entry = protocol.entries.entry(manifest.entry.clone()).or_default();
-        entry.default |= manifest.default;
-        entry.aliases.extend(manifest.aliases.clone());
-        entry.aliases.extend(manifest.entry_aliases.clone());
+        protocols
+            .entry(manifest.protocol.clone())
+            .or_default()
+            .add(manifest);
     }
     protocols
         .into_iter()
-        .map(|(protocol, summary)| {
-            let default_entry = summary.default_entry();
-            let entries = summary.entries(&protocol);
-            let aliases = summary
-                .aliases
-                .into_iter()
-                .chain(protocol_aliases_for(&protocol))
-                .collect::<BTreeSet<_>>()
-                .into_iter()
-                .collect();
-            ProtocolSummary {
-                cluster_hint: built_in_protocol_cluster_hint(&protocol),
-                protocol,
-                default_entry,
-                aliases,
-                entries,
-            }
-        })
+        .map(|(protocol, summary)| summary.finish(protocol))
         .collect()
 }
 
@@ -44,14 +25,13 @@ pub(super) fn protocol_summary_from_registry(
     registry: &[RegistryManifest],
     protocol: &str,
 ) -> Option<ProtocolSummary> {
-    let canonical = registry
-        .iter()
-        .find(|manifest| manifest.aliases.iter().any(|alias| alias == protocol))
-        .map(|manifest| manifest.protocol.clone())
-        .unwrap_or_else(|| protocol.to_string());
-    protocol_summaries_from_registry(registry)
-        .into_iter()
-        .find(|summary| summary.protocol == canonical)
+    let alias = super::resolve_registry_alias(registry, protocol);
+    let canonical = alias.as_deref().unwrap_or(protocol);
+    let mut summary = RegistryProtocolSummary::default();
+    for manifest in registry.iter().filter(|m| m.protocol == canonical) {
+        summary.add(manifest);
+    }
+    (!summary.entries.is_empty()).then(|| summary.finish(canonical.to_owned()))
 }
 
 pub(super) fn built_in_protocol_summaries() -> Vec<ProtocolSummary> {
@@ -76,6 +56,25 @@ struct RegistryProtocolSummary {
 }
 
 impl RegistryProtocolSummary {
+    fn add(&mut self, manifest: &RegistryManifest) {
+        self.aliases.extend(manifest.aliases.iter().cloned());
+        let entry = self.entries.entry(manifest.entry.clone()).or_default();
+        entry.default |= manifest.default;
+        entry.aliases.extend(manifest.aliases.iter().cloned());
+        entry.aliases.extend(manifest.entry_aliases.iter().cloned());
+    }
+
+    fn finish(mut self, protocol: String) -> ProtocolSummary {
+        self.aliases.extend(protocol_aliases_for(&protocol));
+        ProtocolSummary {
+            cluster_hint: built_in_protocol_cluster_hint(&protocol),
+            default_entry: self.default_entry(),
+            entries: self.entries(&protocol),
+            aliases: self.aliases.into_iter().collect(),
+            protocol,
+        }
+    }
+
     fn default_entry(&self) -> String {
         self.entries
             .iter()

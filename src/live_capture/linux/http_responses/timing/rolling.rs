@@ -177,6 +177,47 @@ mod tests {
     }
 
     #[test]
+    fn offline_evidence_ranks_rendered_rolling_samples_not_lifetime_histograms() {
+        for fault in [false, true] {
+            let (mut s, mut c) = rings();
+            c.flow.port = 43210;
+            s.flow.port = c.flow.port;
+            if fault {
+                s.boundary -= 1;
+            }
+            let mut lifetime = Lifetime::default();
+            let rendered = render(&mut lifetime, 91, Some(s), Some(c), None);
+            let mut raw = tcp_observer::synthetic_report(
+                timing_spec("").kind,
+                "ipv4_loopback_client_bidirectional",
+                rendered,
+            );
+            raw["timing_window"] = json!({"mode":"rolling", "frames_per_direction":CAP});
+            raw["lifetime_summary"] = lifetime.report();
+            raw["timing_summary"] = crate::http::timing::summarize(&raw);
+            let saved = crate::evidence::http::diagnose(&raw.to_string()).unwrap();
+            assert_eq!(saved.incomplete, fault);
+            let summary = saved.timing_summary.unwrap();
+            assert_eq!(
+                summary["rolling_window"],
+                raw["timing_summary"]["rolling_window"]
+            );
+            assert_eq!(summary["completed_requests"], if fault { 0 } else { 1 });
+            if fault {
+                assert!(summary["metrics"]["total_ns"]["slowest"].is_null());
+            } else {
+                let slow = &summary["metrics"]["total_ns"]["slowest"];
+                assert_eq!(slow["duration_ns"], 52);
+                assert_eq!(slow["socket_transaction_index"], 10);
+                assert_eq!(
+                    raw["lifetime_summary"]["metrics"]["total_ns"]["slowest"]["duration_ns"],
+                    1000
+                );
+            }
+        }
+    }
+
+    #[test]
     fn window_rebases_sequences_and_carries_idle_only_across_nonoverlapping_pairs() {
         for (previous, idle) in [(90, json!(10)), (105, Value::Null)] {
             let (mut s, c) = rings();

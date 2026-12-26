@@ -14,6 +14,8 @@ mod data_api;
 mod diagnosis_runtime;
 #[path = "main/diagnostics_mode.rs"]
 mod diagnostics_mode;
+#[path = "main/evidence_cli.rs"]
+mod evidence_cli;
 mod external_analysis;
 mod gewyvern_install;
 #[path = "main/helpers.rs"]
@@ -116,6 +118,9 @@ fn main() {
 }
 
 fn run_main(args: Vec<String>, locale: UiLocale) -> Result<i32, MachineError> {
+    if args.first().is_some_and(|arg| arg == "evidence") {
+        return evidence_cli::run(&args[1..]);
+    }
     if args.first().is_some_and(|arg| arg == "capture-http2") {
         return http_status_cli::run(http_status_cli::Mode::Http2, &args[1..]);
     }
@@ -191,6 +196,8 @@ fn run_main(args: Vec<String>, locale: UiLocale) -> Result<i32, MachineError> {
         println!("\n{}", http_status_cli::MQTT_HELP);
         println!("\n{}", http_status_cli::NATS_HELP);
         println!("\n{}", http_status_cli::DNS_TCP_HELP);
+        println!();
+        evidence_cli::print_help();
         println!("\n{}", http_status_cli::SMTP_HELP);
         println!("\n{}", http_status_cli::HTTP2_HELP);
         return Ok(0);
@@ -205,8 +212,7 @@ fn run_main(args: Vec<String>, locale: UiLocale) -> Result<i32, MachineError> {
     if cli.capture.cgroup.is_some() {
         return capture_runtime::run(&cli);
     }
-    let rendered = run_cli_main(&cli, locale)?;
-    write_or_print(&rendered, cli.out_path.as_deref(), locale)?;
+    run_cli_main(&cli, locale)?;
     Ok(0)
 }
 
@@ -224,8 +230,7 @@ fn native_command_error(code: &'static str, error: impl std::fmt::Display) -> Ma
     MachineError::new(code, ErrorCategory::Runtime, error.to_string(), false, 1)
 }
 
-fn run_cli_main(cli: &Cli, locale: UiLocale) -> Result<String, MachineError> {
-    let base = SystemTime::UNIX_EPOCH + Duration::from_secs(1_710_000_000);
+fn run_cli_main(cli: &Cli, locale: UiLocale) -> Result<(), MachineError> {
     let scan_targets = scan_targets_for_cli(cli).map_err(|err| {
         log_error_event(
             "runtime",
@@ -242,12 +247,22 @@ fn run_cli_main(cli: &Cli, locale: UiLocale) -> Result<String, MachineError> {
         )
     })?;
 
-    if cli.diagnostics {
-        return render_diagnostics_mode(cli, locale);
+    if cli.serve
+        && let Some(socket) = cli.socket_target.as_ref()
+    {
+        // The service already publishes each session. A final one-shot write
+        // would replace its append log when --max-sessions is reached.
+        return serve_runtime::serve_socket_sessions(cli, socket, &scan_targets);
     }
 
-    let outputs = collect_cli_outputs(cli, base, &scan_targets, locale)?;
-    render_cli_outputs(cli, outputs)
+    let rendered = if cli.diagnostics {
+        render_diagnostics_mode(cli, locale)?
+    } else {
+        let base = SystemTime::UNIX_EPOCH + Duration::from_secs(1_710_000_000);
+        let outputs = collect_cli_outputs(cli, base, &scan_targets, locale)?;
+        render_cli_outputs(cli, outputs)?
+    };
+    write_or_print(&rendered, cli.out_path.as_deref(), locale)
 }
 
 pub(crate) use self::cli::{Cli, IngestMode, ReportFormat, ScanTarget, SocketTarget};

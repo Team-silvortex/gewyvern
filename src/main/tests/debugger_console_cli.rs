@@ -172,6 +172,45 @@ fn local_debug_session_renders_machine_and_human_views() {
 }
 
 #[test]
+fn debug_focus_reuses_the_first_ranked_target_with_its_own_reading_steps() {
+    let cli = Cli::from_args(["--debug-session".into(), "--json".into()]).unwrap();
+    let render = |rows: &[(String, gewyvern::export::ExportBundle)]| {
+        serde_json::from_str::<serde_json::Value>(&render_debug_session_outputs(&cli, rows))
+            .unwrap()
+    };
+    let empty = render(&[]);
+    assert!(empty["recommended_focus"].is_null());
+    assert!(empty["targets"].as_array().unwrap().is_empty());
+
+    let export =
+        run_binding_demo(compile_file(&dsl_fixture_path("http_request_path.gewy")).unwrap());
+    let outputs = vec![
+        ("scan:notreal:missing".into(), export.clone()),
+        ("scan:http:request".into(), export.clone()),
+        ("local \"sample\"".into(), export),
+    ];
+    let report = render(&outputs);
+    let targets = report["targets"].as_array().unwrap();
+    assert_eq!(targets.len(), 3);
+    assert_eq!(report["recommended_focus"], targets[0]);
+    assert_eq!(targets[0]["name"], "local \"sample\"");
+    for target in targets {
+        let name = target["name"].as_str().unwrap();
+        let has_plan = name == "scan:http:request";
+        let steps = target["next_steps"].as_array().unwrap();
+        assert_eq!(target["protocol_surface"].is_object(), has_plan);
+        assert_eq!(
+            steps.iter().any(|s| s["kind"] == "read_protocol_plan"),
+            has_plan
+        );
+        assert_eq!(
+            steps.iter().any(|s| s["kind"] == "check_protocol_entry"),
+            name == "scan:notreal:missing"
+        );
+    }
+}
+
+#[test]
 fn local_debug_session_marks_unresolved_protocol_targets_for_entry_review() {
     let binding = compile_file(&dsl_fixture_path("http_request_path.gewy"))
         .expect("http request dsl should compile");

@@ -21,6 +21,7 @@ For `gewyvern`, the middle numeric component is treated as the **minor** line:
 - `v2.6.x`
 - `v2.7.x`
 - `v2.8.x`
+- `v2.9.x`
 
 The rule from here forward is simple:
 
@@ -104,7 +105,9 @@ background cleanup.
   Terminal publication, recoverable history pruning
   and clear limits on what a live collector can attest.
 - [docs/history/v2.8.x.md](v2.8.x.md)
-  Current maintenance line: protocol evidence mapping and DHCPv6 Reply attribution.
+  Protocol evidence mapping, DHCPv6 Reply attribution and GewyLang transaction chains.
+- [docs/history/v2.9.x.md](v2.9.x.md)
+  Current maintenance line: offline protocol diagnosis and bounded service output.
 - [docs/history/v0.15-to-v1-roadmap.md](v0.15-to-v1-roadmap.md)
   Forward-looking minor-line plan from `0.15.x` through `0.20.x`, intended to
   make `v1.0.0` the direct next step after the final pre-`1.0` seal.
@@ -136,7 +139,8 @@ background cleanup.
 | `v2.5.x` | Shared release alignment with command-adapter separation and preserved native transaction authority | historical snapshot | [docs/history/v2.5.x.md](v2.5.x.md) |
 | `v2.6.x` | Formal CLI and installed UDP capture, network fault and service recovery evidence | historical snapshot | [docs/history/v2.6.x.md](v2.6.x.md) |
 | `v2.7.x` | Linux capture shutdown, write failures and index-bound archive recovery | historical snapshot | [docs/history/v2.7.x.md](v2.7.x.md) |
-| `v2.8.x` | Protocol capability mapping, DHCPv6 Reply attribution, HTTP/1.1 sequences and rolling request timing, SNMP read outcomes | active line | [docs/history/v2.8.x.md](v2.8.x.md) |
+| `v2.8.x` | Protocol capability mapping, DHCPv6 Reply attribution, HTTP/1.1 sequences and rolling request timing, SNMP read outcomes | historical snapshot | [docs/history/v2.8.x.md](v2.8.x.md) |
+| `v2.9.x` | Offline evidence for five protocols, bounded socket sessions and recoverable snapshot publication | active line | [docs/history/v2.9.x.md](v2.9.x.md) |
 | `v1.0.0 release` | Formal stable-release note for the first sealed mainline ship | release note | [docs/history/v1.0.0-release-notes.md](v1.0.0-release-notes.md) |
 | `v0.15.x -> v1.0.0` | Forward roadmap through `v0.20.x` with `v1.0.0` as the intended direct successor | completed roadmap | [docs/history/v0.15-to-v1-roadmap.md](v0.15-to-v1-roadmap.md) |
 
@@ -188,7 +192,7 @@ Use other pages when you want something else:
 - for the current structured reading paths, use
   [docs/book/index.md](../book/index.md)
 - for the current active release posture, use
-  [docs/history/v2.8.x.md](v2.8.x.md)
+  [docs/history/v2.9.x.md](v2.9.x.md)
 - for the formal stable-release announcement shelf, use
   [docs/history/v1.0.0-release-notes.md](v1.0.0-release-notes.md)
 - for the shortest ledger of historical release lines, use this page

@@ -1,4 +1,4 @@
-use super::{protocol_summaries, protocol_surface};
+use super::protocol_summaries;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 
@@ -89,7 +89,7 @@ pub(super) fn expected_hub_subpages() -> BTreeMap<String, BTreeSet<String>> {
         let subpages = summary
             .entries
             .iter()
-            .filter_map(|entry| protocol_surface(&summary.protocol, &entry.mode))
+            .filter_map(|entry| summary.surface(&entry.mode))
             .filter_map(|surface| surface.shelf)
             .map(|shelf| shelf.page)
             .filter(|page| page.ends_with("-surface.md"))
@@ -107,7 +107,7 @@ pub(super) fn current_custom_subpages() -> BTreeMap<String, CustomSubpageSummary
     for summary in protocol_summaries() {
         let hub_page = family_hub_page(&summary.protocol);
         for entry in &summary.entries {
-            let Some(surface) = protocol_surface(&summary.protocol, &entry.mode) else {
+            let Some(surface) = summary.surface(&entry.mode) else {
                 continue;
             };
             let Some(shelf) = surface.shelf else {

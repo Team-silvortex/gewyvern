@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "kind": "http11_request_timing",
+  "scope": "ipv4_loopback_client_bidirectional",
+  "cgroup": "/sys/fs/cgroup/synthetic-private-http-client",
+  "remote_tcp_port": 8080,
+  "incomplete": true,
+  "counters": {
+    "unanchored_payload_packets": 1,
+    "missing_cookie": 0,
+    "admission_failures": 0,
+    "invalid_packets": 0
+  },
+  "timing_window": {
+    "mode": "rolling",
+    "frames_per_direction": 8
+  },
+  "connections": [
+    {
+      "socket_cookie": "853920001",
+      "local_port": 50741,
+      "outcome": "partial_request",
+      "first_transaction_index": 17,
+      "transactions": [
+        {
+          "method": "GET",
+          "interim_statuses": [],
+          "status": 200,
+          "reuse_idle_ns": 15000000,
+          "request_headers_ns": 1000000,
+          "request_body_ns": 0,
+          "final_ttfb_ns": 3000000,
+          "response_headers_ns": 2000000,
+          "response_body_ns": 3000000
+        },
+        {
+          "method": "GET",
+          "interim_statuses": [103],
+          "status": null,
+          "reuse_idle_ns": 40000000,
+          "request_headers_ns": 1000000,
+          "request_body_ns": 0,
+          "final_ttfb_ns": null,
+          "response_headers_ns": null,
+          "response_body_ns": null
+        }
+      ],
+      "pending_signal": "open_at_stop",
+      "open_state": {
+        "phases": [
+          "response_body",
+          "upload"
+        ],
+        "quiet_ns": 50000000
+      },
+      "body_progress": {
+        "framing": "content_length",
+        "phase": "data",
+        "observed_bytes": 24,
+        "remaining_bytes": 8
+      },
+      "upload_progress": {
+        "method": "POST",
+        "interim_statuses": [],
+        "framing": "chunked",
+        "phase": "data",
+        "observed_bytes": 16,
+        "chunk_remaining_bytes": 5
+      }
+    }
+  ],
+  "timing_summary": {
+    "completed_requests": 999,
+    "metrics": {
+      "total_ns": {
+        "p95_ns": 12000000000
+      }
+    }
+  },
+  "lifetime_summary": {
+    "completed_requests": 999
+  }
+}

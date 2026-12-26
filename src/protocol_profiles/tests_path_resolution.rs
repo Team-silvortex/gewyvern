@@ -163,6 +163,16 @@ fn catalog_snapshot_is_request_local_and_refreshes_on_rediscovery() {
     )
     .unwrap();
     let second = ProtocolCatalogSnapshot::discover_in(&root).expect("second catalog snapshot");
+    assert_eq!(
+        first.protocol_surface("custom", "observe").unwrap().entry,
+        "observe"
+    );
+    assert!(first.protocol_surface("custom", "inspect").is_none());
+    assert!(second.protocol_surface("custom", "observe").is_none());
+    assert_eq!(
+        second.protocol_surface("custom", "inspect").unwrap().entry,
+        "inspect"
+    );
 
     let mut template = crate::template::handshake_debug_template();
     template.program_model.as_mut().unwrap().operation =

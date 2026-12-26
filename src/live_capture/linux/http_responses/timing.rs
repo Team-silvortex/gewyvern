@@ -473,6 +473,40 @@ mod tests {
     }
 
     #[test]
+    fn offline_evidence_tracks_rendered_fifo_waits_and_discontinuities() {
+        for (count, fault, outcome, completed, pending) in [
+            (4, 0, "framed", 2, 0),
+            (3, 0, "awaiting_final", 1, 1),
+            (3, 2, "malformed_frame", 1, 1),
+            (4, 1, "sequence_discontinuity", 0, 0),
+        ] {
+            let (mut c, mut s) = pipeline();
+            c.port = 43210;
+            s.port = c.port;
+            s.count = count;
+            s.frames.finals = count - 2;
+            s.fault = fault;
+            let rendered = pair(81, Some(s), Some(c), None);
+            let mut raw = tcp_observer::synthetic_report(
+                timing_spec("").kind,
+                "ipv4_loopback_client_bidirectional",
+                rendered,
+            );
+            raw["timing_summary"] = crate::http::timing::summarize(&raw);
+            let saved = crate::evidence::http::diagnose(&raw.to_string()).unwrap();
+            assert_eq!(saved.observations[0]["outcome"], outcome);
+            let summary = saved.timing_summary.unwrap();
+            assert_eq!(summary["completed_requests"], completed);
+            assert_eq!(summary["pending_requests"], pending);
+            assert_eq!(
+                summary["metrics"]["total_ns"]["p95_ns"],
+                raw["timing_summary"]["metrics"]["total_ns"]["p95_ns"]
+            );
+            assert_eq!(saved.interim_responses, if completed > 0 { 2 } else { 0 });
+        }
+    }
+
+    #[test]
     fn phase_intervals_skip_interims_and_distinguish_reuse_from_a_pipeline() {
         let (mut client, mut server) = pipeline();
         let (_, tx, _) = correlate(&client, &server).unwrap();

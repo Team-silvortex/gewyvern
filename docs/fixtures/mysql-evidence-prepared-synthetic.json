@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "kind": "mysql_classic_exchange_trace",
+  "connections": [
+    {
+      "deprecate_eof": false,
+      "events": [
+        {"type": "stmt_prepare"},
+        {"type": "prepare_ok", "statement_id": 71564801, "parameters": 1, "columns": 1},
+        {"type": "parameter_def"},
+        {"type": "metadata_end"},
+        {"type": "column_def"},
+        {"type": "metadata_end"},
+        {"type": "stmt_send_long_data", "statement_id": 71564801, "parameter": 0},
+        {"type": "stmt_reset", "statement_id": 71564801},
+        {"type": "ok", "status_flags": 2},
+        {"type": "stmt_send_long_data", "statement_id": 71564801, "parameter": 0},
+        {"type": "stmt_execute", "statement_id": 71564801},
+        {"type": "result_start", "columns": 1},
+        {"type": "column_def"},
+        {"type": "metadata_end"},
+        {"type": "binary_row"},
+        {"type": "eof", "status_flags": 3},
+        {"type": "stmt_execute", "statement_id": 71564801},
+        {"type": "ok", "status_flags": 2},
+        {"type": "stmt_close", "statement_id": 71564801},
+        {"type": "stmt_prepare"},
+        {"type": "prepare_ok", "statement_id": 71564801, "parameters": 0, "columns": 0},
+        {"type": "stmt_execute", "statement_id": 71564801},
+        {"type": "ok", "status_flags": 0},
+        {"type": "stmt_close", "statement_id": 71564801}
+      ]
+    }
+  ]
+}

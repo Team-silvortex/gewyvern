@@ -1,6 +1,8 @@
 use super::*;
 use std::sync::atomic::AtomicBool;
 
+const KIND: &str = "http11_first_response_status";
+
 #[repr(C)]
 #[derive(Default)]
 struct Prefix {
@@ -36,6 +38,15 @@ impl Prefix {
     }
 }
 
+fn render(key: u64, row: Prefix) -> (serde_json::Value, bool) {
+    let (outcome, status) = row.classify();
+    (
+        serde_json::json!({"socket_cookie":key.to_string(),"local_port":row.local_port,
+            "outcome":outcome,"status":status,"prefix_segments":row.pieces}),
+        matches!(outcome, "conflicting" | "incomplete_prefix"),
+    )
+}
+
 pub fn observe_http_status(
     path: &Path,
     port: u16,
@@ -44,7 +55,7 @@ pub fn observe_http_status(
     ready: impl FnOnce(),
 ) -> Result<(serde_json::Value, bool), CaptureError> {
     let spec = tcp_observer::Spec {
-        kind: "http11_first_response_status",
+        kind: KIND,
         code: include_str!("../../../ebpf/production/http_status.bpf.c"),
         headers: &[],
         port_define: "HTTP_PORT",
@@ -52,27 +63,35 @@ pub fn observe_http_status(
         rows: c"prefixes",
     };
     // SAFETY: Prefix matches struct prefix in the embedded program.
-    unsafe {
-        tcp_observer::observe(
-            spec,
-            (path, port, seconds),
-            stop,
-            ready,
-            |key, row: Prefix| {
-                let (outcome, status) = row.classify();
-                (
-                    serde_json::json!({"socket_cookie":key.to_string(),"local_port":row.local_port,
-          "outcome":outcome,"status":status,"prefix_segments":row.pieces}),
-                    matches!(outcome, "conflicting" | "incomplete_prefix"),
-                )
-            },
-        )
-    }
+    unsafe { tcp_observer::observe(spec, (path, port, seconds), stop, ready, render) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn offline_evidence_consumes_rendered_prefixes_without_promoting_a_final() {
+        for (digit, prefixes, gap) in [(1 << 5, 1, false), (0, 0, true), (3, 0, true)] {
+            let mut row = Prefix {
+                local_port: 43210,
+                pieces: 2,
+                slots: [1; 13],
+                ..Default::default()
+            };
+            row.slots[9] = digit;
+            let raw = tcp_observer::synthetic_report(
+                KIND,
+                "ipv4_loopback_client_ingress",
+                render(9, row),
+            );
+            let saved = crate::evidence::http::diagnose(&raw.to_string()).unwrap();
+            assert_eq!(saved.verified_prefixes, prefixes);
+            assert_eq!(saved.final_responses, 0);
+            assert_eq!(saved.incomplete, gap);
+            assert!(saved.timing_summary.is_none());
+        }
+    }
     #[test]
     fn gaps_conflicts_and_invalid_digits_never_produce_status() {
         let mut row = Prefix {

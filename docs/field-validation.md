@@ -1,7 +1,7 @@
 # Field Validation
 
 This note defines the practical field-validation phase for the active
-`2.8.x` line.
+`2.9.x` line.
 
 Use the [protocol capability map](protocol-capability-map.md) to distinguish
 formal CLI observations from validation-only peer results and registry entries.
@@ -20,7 +20,7 @@ language's future full-VM work do not block Gewyvern capability field testing.
 The runtime dependency gate keeps Gewyvern itself independent of the control
 stack; its development-only integration tests are a separate concern.
 
-For the current operating scope, see the [release notes](history/v2.8.x.md).
+For the current operating scope, see the [release notes](history/v2.9.x.md).
 The [history recovery results](production-udp-offload-service.md#changing-retention-between-evictions)
 cover a single writer interrupted during eviction. [Two real collectors](field-findings.md#two-collectors-commit-in-reverse-timestamp-order)
 also cover a late terminal under a different retention policy. [Six same-host
@@ -488,7 +488,7 @@ This is the bridge between:
 
 - contract freeze
 - benchmark acceptance
-- current release judgment for the active `2.8.x` line
+- current release judgment for the active `2.9.x` line
 
 For the sealed `1.0.0` release posture and the final pre-stable checkpoint,
 see [1.0.0 release posture](history/v1.0.0.md) and
@@ -544,7 +544,7 @@ For those, use:
 
 ## Current Prelaunch Scope
 
-Keep the current `2.8.x` field-validation line intentionally narrow.
+Keep the current `2.9.x` field-validation line intentionally narrow.
 
 The question is not "what else could `gewyvern` support".
 
@@ -910,6 +910,6 @@ This note does not replace:
 - release gate judgment
 - the dedicated multi-project collaboration gate with `etragon` and `leserpent`
 
-It exists so the active `2.8.x` line has a concrete "keep validating for
+It exists so the active `2.9.x` line has a concrete "keep validating for
 real" shelf rather
 than only architecture cleanup.

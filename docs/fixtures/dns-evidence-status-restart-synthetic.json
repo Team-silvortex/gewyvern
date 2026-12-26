@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "run_id": "synthetic-2",
+  "cgroup": "/sys/fs/cgroup/synthetic-private-scope",
+  "udp_port": 53,
+  "state": "running",
+  "kernel": {
+    "matched": "0",
+    "ring_dropped": "0",
+    "unsupported": "0",
+    "malformed": "0",
+    "no_cookie": "0"
+  },
+  "received": "0",
+  "retained": "0",
+  "userspace_dropped": "0",
+  "decode_rejected": "0",
+  "incomplete": false,
+  "final_accounted": false
+}

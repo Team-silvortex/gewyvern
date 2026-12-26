@@ -1,3 +1,7 @@
+#[cfg(unix)]
+#[path = "socket_input_tdd/service.rs"]
+mod service;
+
 #[cfg(target_family = "unix")]
 mod unix_socket_tests {
     use gewyvern::export::fact_to_json;

@@ -1,6 +1,17 @@
 use super::debug_targets::{rank, ranked_targets, scan_target_protocol_entry};
 use super::*;
-use gewyvern::protocol_profiles::protocol_surface;
+use gewyvern::protocol_profiles::{ProtocolCatalogSnapshot, ProtocolSurfaceSummary};
+
+// One render observes one registry version. Non-protocol targets never need it.
+fn surface_lookup() -> impl FnMut(&str) -> Option<ProtocolSurfaceSummary> {
+    let mut catalog = None;
+    move |name| {
+        let (protocol, entry) = scan_target_protocol_entry(name)?;
+        catalog
+            .get_or_insert_with(ProtocolCatalogSnapshot::discover)
+            .protocol_surface(protocol, entry)
+    }
+}
 
 pub(super) fn render_debug_session_outputs(
     cli: &Cli,
@@ -16,22 +27,29 @@ pub(super) fn render_debug_session_outputs(
 
 fn debug_session_json(outputs: &[(String, ExportBundle)], analyses: &[AnalysisSnapshot]) -> String {
     let indexed = ranked_targets(outputs, analyses);
+    let mut lookup = surface_lookup();
     let mut json = String::with_capacity(768 + indexed.len() * 768);
     let _ = write!(
         json,
         "{{\"surface\":\"local_debug_session\",\"scope\":\"cli\",\"target_count\":{},\"recommended_focus\":",
         indexed.len()
     );
+    let focus_start = json.len();
     match indexed.first() {
-        Some((name, analysis)) => append_target_json(&mut json, name, analysis),
+        Some((name, analysis)) => {
+            append_target_json(&mut json, name, analysis, lookup(name).as_ref())
+        }
         None => json.push_str("null"),
     }
+    let focus = focus_start..json.len();
     json.push_str(",\"targets\":[");
     for (index, (name, analysis)) in indexed.iter().enumerate() {
-        if index > 0 {
+        if index == 0 {
+            json.extend_from_within(focus.clone());
+        } else {
             json.push(',');
+            append_target_json(&mut json, name, analysis, lookup(name).as_ref());
         }
-        append_target_json(&mut json, name, analysis);
     }
     json.push_str("]}");
     json
@@ -39,6 +57,7 @@ fn debug_session_json(outputs: &[(String, ExportBundle)], analyses: &[AnalysisSn
 
 fn debug_session_text(outputs: &[(String, ExportBundle)], analyses: &[AnalysisSnapshot]) -> String {
     let indexed = ranked_targets(outputs, analyses);
+    let mut lookup = surface_lookup();
     let mut text = String::with_capacity(96 + indexed.len() * 224);
     let _ = write!(text, "debug_session: targets={}", indexed.len());
     if let Some((name, analysis)) = indexed.first() {
@@ -50,6 +69,7 @@ fn debug_session_text(outputs: &[(String, ExportBundle)], analyses: &[AnalysisSn
         text.push_str(&analysis.primary_failure_stage);
     }
     for (name, analysis) in indexed {
+        let has_surface = lookup(name).is_some();
         text.push('\n');
         text.push_str("- target=");
         text.push_str(name);
@@ -63,7 +83,7 @@ fn debug_session_text(outputs: &[(String, ExportBundle)], analyses: &[AnalysisSn
         let state = debugger_posture_state(analysis);
         text.push_str(state);
         text.push_str(" route=");
-        text.push_str(debugger_route_primary_step(state, name));
+        text.push_str(debugger_route_primary_step(state, has_surface));
         text.push_str(" escalation=");
         text.push_str(if state == "ready_to_escalate" {
             "true"
@@ -71,7 +91,7 @@ fn debug_session_text(outputs: &[(String, ExportBundle)], analyses: &[AnalysisSn
             "false"
         });
         text.push_str(" next=");
-        let steps = next_step_kinds(name, analysis);
+        let steps = next_step_kinds(name, analysis, has_surface);
         for (index, step) in steps.iter().enumerate() {
             if index > 0 {
                 text.push(',');
@@ -82,7 +102,12 @@ fn debug_session_text(outputs: &[(String, ExportBundle)], analyses: &[AnalysisSn
     text
 }
 
-fn append_target_json(json: &mut String, name: &str, analysis: &AnalysisSnapshot) {
+fn append_target_json(
+    json: &mut String,
+    name: &str,
+    analysis: &AnalysisSnapshot,
+    surface: Option<&ProtocolSurfaceSummary>,
+) {
     json.push('{');
     json.push_str("\"name\":");
     append_json_string(json, name);
@@ -110,25 +135,21 @@ fn append_target_json(json: &mut String, name: &str, analysis: &AnalysisSnapshot
     json.push_str("},\"debugger_posture\":");
     append_debugger_posture_json(json, analysis);
     json.push_str(",\"debugger_route\":");
-    append_debugger_route_json(json, name, analysis);
+    append_debugger_route_json(json, name, analysis, surface.is_some());
     json.push_str(",\"first_missing_transition\":");
     match analysis.missing_transitions.first() {
         Some(value) => append_json_string(json, value),
         None => json.push_str("null"),
     }
     json.push_str(",\"protocol_surface\":");
-    append_protocol_surface_json(json, name);
+    append_protocol_surface_json(json, surface);
     json.push_str(",\"next_steps\":");
-    append_next_steps_json(json, name, analysis);
+    append_next_steps_json(json, name, analysis, surface.is_some());
     json.push('}');
 }
 
-fn append_protocol_surface_json(json: &mut String, name: &str) {
-    let Some((protocol, entry)) = scan_target_protocol_entry(name) else {
-        json.push_str("null");
-        return;
-    };
-    let Some(surface) = protocol_surface(protocol, entry) else {
+fn append_protocol_surface_json(json: &mut String, surface: Option<&ProtocolSurfaceSummary>) {
+    let Some(surface) = surface else {
         json.push_str("null");
         return;
     };
@@ -144,8 +165,13 @@ fn append_protocol_surface_json(json: &mut String, name: &str) {
     json.push('}');
 }
 
-fn append_next_steps_json(json: &mut String, name: &str, analysis: &AnalysisSnapshot) {
-    let steps = next_step_kinds(name, analysis);
+fn append_next_steps_json(
+    json: &mut String,
+    name: &str,
+    analysis: &AnalysisSnapshot,
+    has_surface: bool,
+) {
+    let steps = next_step_kinds(name, analysis, has_surface);
     json.push('[');
     for (index, step) in steps.iter().enumerate() {
         if index > 0 {
@@ -176,9 +202,14 @@ fn append_debugger_posture_json(json: &mut String, analysis: &AnalysisSnapshot) 
     json.push('}');
 }
 
-fn append_debugger_route_json(json: &mut String, name: &str, analysis: &AnalysisSnapshot) {
+fn append_debugger_route_json(
+    json: &mut String,
+    name: &str,
+    analysis: &AnalysisSnapshot,
+    has_surface: bool,
+) {
     let state = debugger_posture_state(analysis);
-    let primary_step = debugger_route_primary_step(state, name);
+    let primary_step = debugger_route_primary_step(state, has_surface);
     let fallback_step = debugger_route_fallback_step(state);
     let primary_command = debugger_route_command(primary_step, name);
     let fallback_command = debugger_route_command(fallback_step, name);
@@ -215,15 +246,19 @@ fn append_route_step(json: &mut String, field: &str, kind: &str, command: &str, 
     json.push('}');
 }
 
-fn next_step_kinds(name: &str, analysis: &AnalysisSnapshot) -> Vec<&'static str> {
+fn next_step_kinds(
+    name: &str,
+    analysis: &AnalysisSnapshot,
+    has_surface: bool,
+) -> Vec<&'static str> {
     let mut steps = vec!["read_analysis"];
-    if has_protocol_surface(name) {
+    if has_surface {
         steps.push("read_protocol_plan");
     }
     if !analysis.missing_transitions.is_empty() {
         steps.push("collect_missing_evidence");
     }
-    if !has_protocol_surface(name) && name.starts_with("scan:") {
+    if !has_surface && name.starts_with("scan:") {
         steps.push("check_protocol_entry");
     }
     steps
@@ -255,13 +290,13 @@ fn next_step_command(step: &str, name: &str) -> String {
     }
 }
 
-fn debugger_route_primary_step(state: &str, name: &str) -> &'static str {
+fn debugger_route_primary_step(state: &str, has_surface: bool) -> &'static str {
     match state {
         "healthy" => "observe",
         "ready_to_escalate" => "open_protocol_reading",
         "needs_evidence" => "open_anomaly_flow",
         "needs_hypothesis_review" => "compare_hypotheses",
-        _ if has_protocol_surface(name) => "open_protocol_reading",
+        _ if has_surface => "open_protocol_reading",
         _ => "open_analysis",
     }
 }
@@ -335,13 +370,6 @@ fn target_cli_prefix(name: &str) -> String {
     } else {
         "cargo run -- --debug-session".into()
     }
-}
-
-fn has_protocol_surface(name: &str) -> bool {
-    let Some((protocol, entry)) = scan_target_protocol_entry(name) else {
-        return false;
-    };
-    protocol_surface(protocol, entry).is_some()
 }
 
 pub(super) fn debugger_posture_state(analysis: &AnalysisSnapshot) -> &'static str {

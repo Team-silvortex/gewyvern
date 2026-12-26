@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "kind": "dns_tcp_frames",
+  "scope": "ipv4_loopback_client_bidirectional",
+  "cgroup": "/sys/fs/cgroup/synthetic-private-scope/client/resolver",
+  "remote_tcp_port": 53,
+  "incomplete": false,
+  "counters": {
+    "unanchored_payload_packets": 0,
+    "missing_cookie": 0,
+    "admission_failures": 0,
+    "invalid_packets": 0
+  },
+  "connections": [
+    {
+      "socket_cookie": "987654321",
+      "local_port": 45321,
+      "queries": {
+        "outcome": "framed",
+        "frames": [
+          {
+            "message_id": 29713,
+            "message_bytes": 37,
+            "question_type": 16,
+            "question_class": 1,
+            "tc": false,
+            "header_rcode": 0
+          },
+          {
+            "message_id": 12802,
+            "message_bytes": 39,
+            "question_type": 1,
+            "question_class": 1,
+            "tc": false,
+            "header_rcode": 0
+          }
+        ]
+      },
+      "responses": {
+        "outcome": "framed",
+        "frames": [
+          {
+            "message_id": 12802,
+            "message_bytes": 128,
+            "question_type": 1,
+            "question_class": 1,
+            "tc": false,
+            "header_rcode": 3
+          },
+          {
+            "message_id": 29713,
+            "message_bytes": 714,
+            "question_type": 16,
+            "question_class": 1,
+            "tc": false,
+            "header_rcode": 0
+          }
+        ]
+      }
+    }
+  ]
+}

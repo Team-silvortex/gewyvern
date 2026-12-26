@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "kind": "http11_request_timing",
+  "scope": "ipv4_loopback_client_bidirectional",
+  "cgroup": "/sys/fs/cgroup/synthetic-private-http-client",
+  "remote_tcp_port": 8080,
+  "incomplete": false,
+  "counters": {
+    "unanchored_payload_packets": 0,
+    "missing_cookie": 0,
+    "admission_failures": 0,
+    "invalid_packets": 0
+  },
+  "connections": [
+    {
+      "socket_cookie": "853920001",
+      "local_port": 50741,
+      "outcome": "framed",
+      "transactions": [
+        {
+          "method": "POST",
+          "interim_statuses": [100, 103],
+          "status": 201,
+          "reuse_idle_ns": null,
+          "request_headers_ns": 1000000,
+          "request_body_ns": 6000000,
+          "final_ttfb_ns": 3000000,
+          "response_headers_ns": 1000000,
+          "response_body_ns": 1000000
+        },
+        {
+          "method": "GET",
+          "interim_statuses": [],
+          "status": 503,
+          "reuse_idle_ns": 200000000,
+          "request_headers_ns": 1000000,
+          "request_body_ns": 0,
+          "final_ttfb_ns": 70000000,
+          "response_headers_ns": 2000000,
+          "response_body_ns": 2000000
+        },
+        {
+          "method": "HEAD",
+          "interim_statuses": [],
+          "status": 304,
+          "reuse_idle_ns": null,
+          "request_headers_ns": 1000000,
+          "request_body_ns": 0,
+          "final_ttfb_ns": 2000000,
+          "response_headers_ns": 1000000,
+          "response_body_ns": 0
+        }
+      ],
+      "repeated_request_segments": 1,
+      "open_state": {
+        "phases": [
+          "idle"
+        ],
+        "quiet_ns": 13000000
+      }
+    },
+    {
+      "socket_cookie": "853920002",
+      "local_port": 50742,
+      "outcome": "framed",
+      "transactions": [
+        {
+          "method": "GET",
+          "interim_statuses": [],
+          "status": 200,
+          "reuse_idle_ns": null,
+          "request_headers_ns": 1000000,
+          "request_body_ns": 0,
+          "final_ttfb_ns": 3000000,
+          "response_headers_ns": 2000000,
+          "response_body_ns": 3000000
+        }
+      ]
+    }
+  ]
+}

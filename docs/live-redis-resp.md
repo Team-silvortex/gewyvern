@@ -1,5 +1,8 @@
 # Observe Redis Pipeline Replies
 
+Already have a JSON report? [Inspect saved replies and associations offline](redis-evidence.md)
+with `gewyvern evidence redis --report REPORT.json --json`.
+
 Start this on Linux **before the client connects**, using the canonical
 cgroup v2 directory of the client (not Redis) and Redis's TCP port:
 
@@ -53,7 +56,8 @@ how long that exchange took, not how Redis spent the interval.
 
 Timing is all-or-nothing per socket: at most eight serial requests, each a
 single RESP2 array of at most eight bulk strings, contained in one TCP payload
-segment. Split or coalesced requests, overlapping exchanges, unknown commands
+segment. Split or coalesced requests, multiple replies completing in the same
+segment, overlapping exchanges, unknown commands
 (including subscriptions and transactions), unmatched frames and unexpected
 reply types produce `timing.status: "unavailable"` with a reason and **no
 samples**, not a duration of zero. Unattributable packet loss suppresses timing

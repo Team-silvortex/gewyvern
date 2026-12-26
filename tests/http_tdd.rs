@@ -4,6 +4,8 @@ use gewyvern::http::{
 };
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
 
+#[path = "http_tdd/evidence.rs"]
+mod evidence;
 mod support;
 
 use gewyvern::ledger::PacketDir;

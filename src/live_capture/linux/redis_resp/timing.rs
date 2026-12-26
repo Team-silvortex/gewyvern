@@ -36,23 +36,26 @@ fn correlate(rx: &TimedFlow, tx: &TimedFlow) -> Result<Vec<Value>, &'static str>
     if n != tx.base.count as usize || n == 0 {
         return Err("unmatched_frames");
     }
+    // Calls to the parser clock can straddle a request on another CPU.
+    // Completions in the same payload still arrived together, not serially.
+    if rx.base.max_batch > 1 {
+        return Err("overlap_or_order");
+    }
     (0..n)
         .map(|i| {
             let (start, end) = (tx.times[i], rx.times[i]);
             if start == 0 || end < start || (i > 0 && start <= rx.times[i - 1]) {
                 return Err("overlap_or_order");
             }
-            let reply = rx.base.items[i];
-            let tag = reply & 15;
-            let (command, valid) = match tx.base.items[i] {
-                1 => ("GET", matches!(tag, 4 | 5)),
-                2 => ("AUTH", tag == 1),
-                3 => ("PING", matches!(tag, 1 | 4)),
-                4 => ("BLPOP", tag == 7 || reply == (2 << 4 | 6)),
-                5 => ("BRPOP", tag == 7 || reply == (2 << 4 | 6)),
+            let command = match tx.base.items[i] {
+                1 => "GET",
+                2 => "AUTH",
+                3 => "PING",
+                4 => "BLPOP",
+                5 => "BRPOP",
                 _ => return Err("unsupported_command"),
             };
-            if !valid && tag != 2 {
+            if !Reply::unpack(rx.base.items[i]).is_some_and(|reply| reply.accepts(command)) {
                 return Err("unexpected_reply");
             }
             Ok(json!({"reply_index":i,"command":command,"elapsed_ns":end-start}))
@@ -128,6 +131,11 @@ pub fn observe_redis_resp_timed(
             Some(egress),
         )
     }?;
+    suppress_on_loss(&mut report);
+    Ok((report, partial))
+}
+
+fn suppress_on_loss(report: &mut Value) {
     // Packet-level losses without an attributable cookie invalidate timing across this capture.
     if report["counters"]
         .as_object()
@@ -138,8 +146,10 @@ pub fn observe_redis_resp_timed(
             row["timing"] = unavailable("capture_loss");
         }
     }
-    Ok((report, partial))
 }
+
+#[cfg(test)]
+mod offline;
 
 #[cfg(test)]
 mod tests {
@@ -148,6 +158,10 @@ mod tests {
     fn two() -> (TimedFlow, TimedFlow) {
         let mut tx = TimedFlow::default();
         let mut rx = TimedFlow::default();
+        rx.base.port = 53107;
+        tx.base.port = rx.base.port;
+        rx.base.segments = 2;
+        rx.base.max_batch = 1;
         tx.base.count = 2;
         rx.base.count = 2;
         tx.base.items[..2].copy_from_slice(&[1, 3]);
@@ -155,6 +169,25 @@ mod tests {
         tx.times[..2].copy_from_slice(&[10, 30]);
         rx.times[..2].copy_from_slice(&[20, 40]);
         (rx, tx)
+    }
+
+    #[test]
+    fn separate_clock_reads_do_not_turn_a_reply_batch_into_serial_exchanges() {
+        let (mut rx, tx) = two();
+        rx.base.max_batch = 2;
+        rx.base.segments = 1;
+        let report = tcp_observer::synthetic_report(
+            "redis_resp2_request_timing",
+            "ipv4_loopback_client_bidirectional",
+            pair(7, Some(rx), Some(tx)),
+        );
+        let result = crate::evidence::redis::diagnose(&report.to_string()).unwrap();
+        assert!(!result.incomplete);
+        assert_eq!(result.batched_connection_indexes, [0]);
+        let summary = result.timing_summary.unwrap();
+        assert_eq!(summary.unavailable_by_reason["overlap_or_order"], 1);
+        assert_eq!(summary.elapsed_ns.samples, 0);
+        assert_eq!(summary.uncorrelated_replies, 2);
     }
 
     #[test]
@@ -180,6 +213,16 @@ mod tests {
             let (row, incomplete) = pair(7, Some(rx), (kind != 4).then_some(tx));
             assert_eq!(row["timing"], unavailable(reason));
             assert_eq!(incomplete, kind >= 3);
+            let report = tcp_observer::synthetic_report(
+                "redis_resp2_request_timing",
+                "ipv4_loopback_client_bidirectional",
+                (row, incomplete),
+            );
+            let result = crate::evidence::redis::diagnose(&report.to_string()).unwrap();
+            let summary = result.timing_summary.unwrap();
+            assert_eq!(summary.elapsed_ns.samples, 0);
+            assert_eq!(summary.unavailable_by_reason[reason], 1);
+            assert_eq!(summary.uncorrelated_replies, result.replies.top_level);
         }
     }
 }

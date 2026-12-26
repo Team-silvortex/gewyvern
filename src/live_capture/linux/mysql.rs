@@ -1,5 +1,6 @@
 use super::*;
-use serde_json::{Value, json};
+use crate::live_capture::mysql::event;
+use serde_json::Value;
 use std::sync::atomic::AtomicBool;
 
 #[derive(Default)]
@@ -28,28 +29,7 @@ struct Flow {
     items: [u32; 32],
 }
 const _: () = assert!(size_of::<Flow>() == 216);
-fn event(item: u32) -> Option<Value> {
-    let kind = item >> 24;
-    let detail = item & 0xffffff;
-    Some(match (kind, detail) {
-        (1, 0) => json!({"type":"greeting_v10"}),
-        (2, 0) => json!({"type":"auth_ok"}),
-        (3, 0) => json!({"type":"command_ok"}),
-        (4 | 5, n) if n & 65535 != 0 => {
-            let bucket = match n >> 16 {
-                0 => "other",
-                1 => "28000",
-                2 => "42000",
-                _ => return None,
-            };
-            json!({"type":"error","phase":if kind==4 {"authentication"}else{"command"},"errno":n&65535,"sqlstate_bucket":bucket})
-        }
-        (6, n) if n < 2 * 1024 * 1024 => json!({"type":"row","value_bytes":n}),
-        (7, 0) => json!({"type":"row","value_bytes":null}),
-        (8, 0) => json!({"type":"result_end"}),
-        _ => return None,
-    })
-}
+
 fn render(cookie: u64, row: Flow) -> (Value, bool) {
     tcp_observer::EventStream {
         conflicting: row.busy != 0 || row.raced != 0,
@@ -83,6 +63,48 @@ pub fn observe_mysql(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+    #[test]
+    fn native_report_roundtrips_and_hides_prefixes_on_incomplete_sockets() {
+        use crate::evidence::mysql::diagnose;
+        use crate::live_capture::mysql::memory::{BACKEND, traces};
+        let expected: Value = serde_json::from_str(BACKEND).unwrap();
+        for (i, trace) in traces().iter().enumerate() {
+            let mut flow = Flow {
+                phase: trace.phase,
+                fault: trace.fault,
+                port: 49321 + i as u32,
+                count: trace.items.len() as u32,
+                segments: trace.segments,
+                ..Flow::default()
+            };
+            flow.items[..trace.items.len()].copy_from_slice(&trace.items);
+            let report = tcp_observer::synthetic_report(
+                "mysql_classic_single_column",
+                "ipv4_loopback_client_ingress",
+                render(8170401 + i as u64, flow),
+            );
+            let result = diagnose(&report.to_string()).unwrap();
+            assert!(result.exchange_summary.is_none());
+            if i < 2 {
+                assert_eq!(report["connections"][0], expected["connections"][i]);
+                assert_eq!(result.incomplete, Some(false));
+            } else {
+                assert_eq!(result.incomplete, Some(true));
+                assert_eq!(result.totals.events, 0);
+                assert_eq!(result.gap_connection_indexes, [0]);
+                assert_eq!(
+                    result.observations[0].outcome,
+                    if i == 2 {
+                        "unsupported_type"
+                    } else {
+                        "partial_frame"
+                    }
+                );
+            }
+        }
+    }
+
     #[test]
     fn unfinished_result_or_auth_exchange_withholds_past_events() {
         for phase in [0, 1, 3, 4, 5] {

@@ -4,7 +4,7 @@ use gewyvern::protocol_profiles::protocol_surface_from_summaries;
 use gewyvern::protocol_profiles::{
     ProtocolClusterHintSummary, ProtocolEntrySummary, ProtocolOverlaySummary, ProtocolShelfSummary,
     ProtocolSummary, ProtocolSurfaceSummary, protocol_summaries, protocol_summary,
-    protocol_surface, protocol_surface_from_summary,
+    protocol_surface,
 };
 use std::collections::BTreeMap;
 
@@ -99,7 +99,7 @@ pub(super) fn api_protocol_surface_from_summary_json(
     summary: &ProtocolSummary,
     entry: &str,
 ) -> Option<String> {
-    let surface = protocol_surface_from_summary(summary.clone(), entry)?;
+    let surface = summary.surface(entry)?;
     Some(api_protocol_surface_json(&surface))
 }
 

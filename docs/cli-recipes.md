@@ -6,7 +6,7 @@ Confirm the installed product line without loading runtime configuration:
 gewyvern --version
 ```
 
-This page keeps the practical command shelf for the active `2.8.x` line.
+This page keeps the practical command shelf for the active `2.9.x` line.
 
 Use it when you already understand the project shape and just want known-good
 commands for the runtime CLI, `gewyc`, socket ingest, and local integration
@@ -73,7 +73,7 @@ attention lists.
 ## Security Checks
 
 Use these when you want the shortest repeatable security shelf for the current
-`2.8.x` line:
+`2.9.x` line:
 
 ```bash
 cargo audit
@@ -116,6 +116,27 @@ Use these when you want the shortest runtime proof that:
   surface to open, plus local `command` hints for the next CLI move
 - the debugger cross-check still agrees across runtime, console, and compiler
   envelope surfaces
+
+## Read Saved Reports
+
+From the repository root, try the synthetic examples without live capture:
+
+```sh
+gewyvern evidence dns --tcp docs/fixtures/dns-evidence-tcp-synthetic.json --json
+gewyvern evidence http --report docs/fixtures/http-evidence-timing-synthetic.json --json
+gewyvern evidence redis --report docs/fixtures/redis-evidence-timing-synthetic.json --json
+gewyvern evidence postgres --report docs/fixtures/postgres-evidence-backend-synthetic.json --json
+gewyvern evidence postgres --report docs/fixtures/postgres-evidence-recovery-synthetic.json --json
+gewyvern evidence mysql --report docs/fixtures/mysql-evidence-backend-synthetic.json
+gewyvern evidence mysql --report docs/fixtures/mysql-evidence-recovery-synthetic.json --json
+```
+
+See [DNS](dns-evidence.md), [HTTP/1.1](http-evidence.md),
+[Redis RESP2](redis-evidence.md), [PostgreSQL](postgres-evidence.md) and
+[MySQL Classic](mysql-evidence.md) for report formats. Both database
+recovery examples use separate ordered traces, not backend captures.
+Exit 3 still has a usable report on stdout. Exit 2 with `--json`
+has a machine-readable input error on stderr instead.
 
 ## Validation JSON Recipes
 
@@ -347,6 +368,12 @@ cargo run --bin gewyvern_socket_send -- --tcp-socket 127.0.0.1:9000 --template u
 `--raw-line` are mutually exclusive; omitting both keeps the UDP template
 default. Duplicate or conflicting selections are rejected instead of using the
 last argument.
+
+For bounded socket ingest, add `--serve --max-sessions 3 --json --out events.jsonl`
+to a socket command instead of using a one-shot output. A rejected connection
+counts toward the limit but contributes no report. See
+[finishing a bounded run](service-behavior.md#finishing-a-bounded-run) for
+append, timeout and exit behavior.
 
 Live `--serve` plus API:
 

@@ -737,6 +737,38 @@ fn list_entries_output_marks_default_entry() {
 }
 
 #[test]
+fn batched_demos_and_supplied_facts_match_independent_exports() {
+    let cli = Cli::from_args(["--scan-all".to_string()]).unwrap();
+    let targets: Vec<_> = scan_targets_for_cli(&cli)
+        .unwrap()
+        .into_iter()
+        .filter(|t| {
+            matches!(
+                (t.protocol.as_str(), t.entry.as_str()),
+                ("dns", "udp") | ("http", "request") | ("mysql", "connect")
+            )
+        })
+        .collect();
+    assert_eq!(targets.len(), 3);
+    let batch = collect_cli_outputs(&cli, UNIX_EPOCH, &targets, crate::UiLocale::detect()).unwrap();
+    assert_eq!(batch.len(), targets.len());
+    let context = gewyvern::runtime::RuntimeExportContext::discover();
+    for (target, (label, export)) in targets.iter().zip(batch) {
+        let independent = run_binding_demo(target.binding().unwrap());
+        assert_eq!(label, target.label());
+        assert_eq!(
+            export,
+            crate::annotate_export_trust(independent.clone(), &cli),
+            "{label}"
+        );
+        let from_facts =
+            crate::run_binding_session(target.binding().unwrap(), &independent.facts, &context)
+                .unwrap();
+        assert_eq!(from_facts, independent, "{label}");
+    }
+}
+
+#[test]
 fn default_scan_targets_include_protocol_defaults() {
     let cli = Cli::from_args(["--scan-all".to_string()]).unwrap();
     let targets = scan_targets_for_cli(&cli).unwrap();

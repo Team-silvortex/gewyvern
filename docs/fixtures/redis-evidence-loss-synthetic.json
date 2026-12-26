@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "kind": "redis_resp2_request_timing",
+  "scope": "ipv4_loopback_client_bidirectional",
+  "cgroup": "/sys/fs/cgroup/synthetic-private-redis",
+  "remote_tcp_port": 6379,
+  "incomplete": true,
+  "counters": {
+    "unanchored_payload_packets": 0,
+    "missing_cookie": 1,
+    "admission_failures": 0,
+    "invalid_packets": 0
+  },
+  "connections": [
+    {
+      "socket_cookie": "84035002",
+      "local_port": 53102,
+      "outcome": "framed",
+      "server_payload_segments": 9,
+      "max_replies_per_segment": 1,
+      "replies": [
+        {
+          "type": "simple_string"
+        },
+        {
+          "type": "bulk_string",
+          "bytes": 17
+        },
+        {
+          "type": "error"
+        },
+        {
+          "type": "simple_string"
+        },
+        {
+          "type": "null_array"
+        },
+        {
+          "type": "array",
+          "elements": 2,
+          "error_frames": 0
+        },
+        {
+          "type": "bulk_string",
+          "bytes": 0
+        },
+        {
+          "type": "null_bulk"
+        }
+      ],
+      "timing": {
+        "status": "unavailable",
+        "reason": "capture_loss"
+      }
+    },
+    {
+      "socket_cookie": "84035003",
+      "local_port": 53103,
+      "outcome": "framed",
+      "server_payload_segments": 1,
+      "max_replies_per_segment": 3,
+      "replies": [
+        {
+          "type": "bulk_string",
+          "bytes": 17
+        },
+        {
+          "type": "error"
+        },
+        {
+          "type": "simple_string"
+        }
+      ],
+      "timing": {
+        "status": "unavailable",
+        "reason": "capture_loss"
+      }
+    }
+  ]
+}

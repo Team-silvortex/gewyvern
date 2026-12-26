@@ -1,21 +1,17 @@
 use crate::history_view::history_retention_limit;
 use crate::render_utils::append_json_string;
-use gewyvern::protocol_profiles::protocol_summaries;
+use gewyvern::protocol_profiles::{ProtocolSummary, protocol_summaries};
 use gewyvern::runtime_layout::runtime_layout;
 use silvortex_bounded_io::atomic_write_bounded_private_file;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use self::catalog::persist_protocol_catalog;
 use super::anomaly_flow_view::api_target_anomaly_flow_json;
 use super::certificate_inventory::api_runtime_certificates_json;
 use super::certificate_policy::api_runtime_certificate_policy_json;
 use super::certificate_state::api_runtime_certificate_state_json;
 use super::json::{api_snapshot_meta_json, api_target_list_json, api_target_path_segment};
-use super::protocol_catalog::{
-    api_protocol_catalog_json_from_summaries, api_protocol_cluster_json_from_summaries,
-    api_protocol_clusters_json_from_summaries, api_protocol_summary_json_from_summary,
-    api_protocol_surface_from_summary_json,
-};
 use super::runtime_capability_digest::api_runtime_capability_digest_json;
 use super::runtime_cluster_attention::{
     api_runtime_cluster_attention_json, api_runtime_cluster_attention_reasons_json,
@@ -37,6 +33,9 @@ const MAX_PERSISTED_SNAPSHOT_FILE_BYTES: u64 = 64 * 1024 * 1024;
 const HISTORY_STAGE: &str = ".gewyvern-pending-v1";
 const STAGE_OWNER: &str = ".gewyvern-stage-v1";
 
+mod catalog;
+#[cfg(all(test, target_os = "linux"))]
+mod interrupted_cleanup;
 mod prune;
 mod publication;
 
@@ -66,7 +65,7 @@ fn persist_locked_snapshot(
     snapshot: &ApiSnapshot,
 ) -> Result<(), String> {
     if snapshot.updated_unix_ms == 0 || snapshot.kind.is_empty() {
-        persist_snapshot_tree(latest_root, snapshot, true)?;
+        persist_snapshot_tree(latest_root, snapshot, true, &protocol_summaries())?;
         return write_delta_pair(latest_root, "null", &protocol_catalog_delta_markdown(None));
     }
     let indexed = crate::history_view::read_committed_index(history_root)?;
@@ -103,14 +102,19 @@ fn persist_locked_snapshot(
         }
         limit
     } else {
-        persist_snapshot_tree(latest_root, snapshot, true)?;
         history_retention_limit()
     };
+    // Latest and history describe one registry generation even if files change
+    // while the two trees are being written. Expired writers never load it.
+    let summaries = protocol_summaries();
+    if !backfill {
+        persist_snapshot_tree(latest_root, snapshot, true, &summaries)?;
+    }
     if needs_baseline {
         write_history_index(history_root, &entries, retention, None)?;
     }
     let stage = prepare_history_stage(history_root)?;
-    persist_snapshot_tree(&stage, snapshot, false)?;
+    persist_snapshot_tree(&stage, snapshot, false, &summaries)?;
     entries.insert(position, (ts, dest.clone()));
     let retired = entries.split_off(retention.min(entries.len()));
     let delta = entries
@@ -161,6 +165,8 @@ fn clear_history_stage(stage: &Path) -> Result<(), String> {
                 .is_ok_and(|m| m.is_file() && m.len() == 0)
             {
                 remove_payload_then_anchor(stage, STAGE_OWNER)?;
+                #[cfg(all(test, target_os = "linux"))]
+                interrupted_cleanup::checkpoint("marker");
             }
             // Without a valid marker only an already empty slot can be removed.
             fs::remove_dir(stage)
@@ -186,6 +192,10 @@ fn remove_payload_then_anchor(dir: &Path, anchor: &str) -> Result<(), String> {
             fs::remove_file(entry.path())
         }
         .map_err(|e| format!("prune {}: {e}", entry.path().display()))?;
+        #[cfg(all(test, target_os = "linux"))]
+        if anchor == STAGE_OWNER {
+            interrupted_cleanup::checkpoint("payload");
+        }
     }
     fs::remove_file(dir.join(anchor))
         .map_err(|e| format!("remove {anchor} in {}: {e}", dir.display()))
@@ -195,6 +205,7 @@ fn persist_snapshot_tree(
     root: &Path,
     snapshot: &ApiSnapshot,
     remove_stale_targets: bool,
+    summaries: &[ProtocolSummary],
 ) -> Result<(), String> {
     fs::create_dir_all(root).map_err(|err| {
         format!(
@@ -262,7 +273,7 @@ fn persist_snapshot_tree(
     write_optional_file(root.join("report.json"), snapshot.report_json.as_deref())?;
     write_optional_file(root.join("report.html"), snapshot.report_html.as_deref())?;
     remove_if_exists(&root.join("protocol-delta.json"))?;
-    persist_protocol_catalog(root)?;
+    persist_protocol_catalog(root, summaries)?;
 
     let targets_root = root.join("targets");
     fs::create_dir_all(&targets_root).map_err(|err| {
@@ -279,69 +290,6 @@ fn persist_snapshot_tree(
             continue;
         };
         persist_target_snapshot(&targets_root, name, target)?;
-    }
-    Ok(())
-}
-
-fn persist_protocol_catalog(root: &Path) -> Result<(), String> {
-    let summaries = protocol_summaries();
-    write_text_file(
-        &root.join("protocols.json"),
-        &api_protocol_catalog_json_from_summaries(&summaries),
-    )?;
-    write_text_file(
-        &root.join("protocol-clusters.json"),
-        &api_protocol_clusters_json_from_summaries(&summaries),
-    )?;
-    let protocols_root = root.join("protocols");
-    fs::create_dir_all(&protocols_root).map_err(|err| {
-        format!(
-            "failed to create protocol catalog root '{}': {err}",
-            protocols_root.display()
-        )
-    })?;
-    for summary in &summaries {
-        let protocol_root = protocols_root.join(&summary.protocol);
-        fs::create_dir_all(protocol_root.join("entries")).map_err(|err| {
-            format!(
-                "failed to create protocol catalog directory '{}': {err}",
-                protocol_root.display()
-            )
-        })?;
-        write_text_file(
-            &protocol_root.join("summary.json"),
-            &api_protocol_summary_json_from_summary(summary),
-        )?;
-        for entry in &summary.entries {
-            if let Some(body) = api_protocol_surface_from_summary_json(summary, &entry.mode) {
-                write_text_file(
-                    &protocol_root
-                        .join("entries")
-                        .join(&entry.mode)
-                        .join("surface.json"),
-                    &body,
-                )?;
-            }
-        }
-    }
-    let clusters_root = root.join("protocol-clusters");
-    fs::create_dir_all(&clusters_root).map_err(|err| {
-        format!(
-            "failed to create protocol cluster catalog root '{}': {err}",
-            clusters_root.display()
-        )
-    })?;
-    let mut written_clusters = std::collections::BTreeSet::new();
-    for summary in &summaries {
-        let Some(hint) = summary.cluster_hint.as_ref() else {
-            continue;
-        };
-        if !written_clusters.insert(hint.key.clone()) {
-            continue;
-        }
-        if let Some(body) = api_protocol_cluster_json_from_summaries(&summaries, &hint.key) {
-            write_text_file(&clusters_root.join(format!("{}.json", hint.key)), &body)?;
-        }
     }
     Ok(())
 }
@@ -639,7 +587,7 @@ mod tests {
     use std::path::PathBuf;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    fn temp_root(label: &str) -> PathBuf {
+    pub(super) fn temp_root(label: &str) -> PathBuf {
         std::env::temp_dir().join(format!(
             "gewyvern-persistence-{label}-{}",
             SystemTime::now()

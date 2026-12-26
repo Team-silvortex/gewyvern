@@ -1,23 +1,19 @@
 use super::overlays::overlays_for_surface;
 use super::semantics::built_in_protocol_entry_semantics;
 use super::shelves::built_in_protocol_shelf;
-use super::{ProtocolSummary, ProtocolSurfaceSummary};
+use super::{ProtocolEntrySummary, ProtocolSummary, ProtocolSurfaceSummary};
 
 pub(super) fn built_in_protocol_surface(
-    summary: ProtocolSummary,
-    selected_entry: String,
+    summary: &ProtocolSummary,
+    selected: &ProtocolEntrySummary,
     selected_overlay: Option<String>,
-) -> Option<ProtocolSurfaceSummary> {
-    let selected = summary
-        .entries
-        .iter()
-        .find(|entry| entry.mode == selected_entry)?;
+) -> ProtocolSurfaceSummary {
     let sibling_entries = summary
         .entries
         .iter()
         .map(|entry| entry.mode.clone())
         .collect::<Vec<_>>();
-    Some(ProtocolSurfaceSummary {
+    ProtocolSurfaceSummary {
         protocol: summary.protocol.clone(),
         entry: selected.mode.clone(),
         default_entry: summary.default_entry.clone(),
@@ -30,5 +26,5 @@ pub(super) fn built_in_protocol_surface(
         entry_semantics: built_in_protocol_entry_semantics(&summary.protocol, &selected.mode),
         overlays: overlays_for_surface(&summary.protocol, &selected.mode),
         selected_overlay,
-    })
+    }
 }

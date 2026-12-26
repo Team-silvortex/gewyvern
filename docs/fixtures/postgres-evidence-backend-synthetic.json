@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "kind": "postgres_v3_backend_events",
+  "scope": "ipv4_loopback_client_ingress",
+  "cgroup": "/sys/fs/cgroup/synthetic-private-postgres",
+  "remote_tcp_port": 5432,
+  "incomplete": false,
+  "counters": {
+    "unanchored_payload_packets": 0,
+    "missing_cookie": 0,
+    "admission_failures": 0,
+    "invalid_packets": 0
+  },
+  "connections": [
+    {
+      "socket_cookie": "7164001",
+      "local_port": 49321,
+      "outcome": "framed",
+      "server_payload_segments": 6,
+      "events": [
+        {
+          "type": "ready",
+          "state": "I"
+        },
+        {
+          "type": "ready",
+          "state": "T"
+        },
+        {
+          "type": "data_row"
+        },
+        {
+          "type": "error_response",
+          "sqlstate_bucket": "22012",
+          "phase": "after_first_ready"
+        },
+        {
+          "type": "ready",
+          "state": "E"
+        },
+        {
+          "type": "error_response",
+          "sqlstate_bucket": "25P02",
+          "phase": "after_first_ready"
+        },
+        {
+          "type": "ready",
+          "state": "E"
+        },
+        {
+          "type": "ready",
+          "state": "T"
+        },
+        {
+          "type": "notification_response"
+        },
+        {
+          "type": "data_row"
+        },
+        {
+          "type": "ready",
+          "state": "I"
+        }
+      ]
+    },
+    {
+      "socket_cookie": "7164002",
+      "local_port": 49322,
+      "outcome": "framed",
+      "server_payload_segments": 1,
+      "events": [
+        {
+          "type": "error_response",
+          "sqlstate_bucket": "28P01",
+          "phase": "before_first_ready"
+        }
+      ]
+    }
+  ]
+}

@@ -9,6 +9,7 @@ use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -18,13 +19,15 @@ struct Probe {
 
 impl Probe {
     fn new() -> Self {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
         let nonce = SystemTime::now()
             .duration_since(SystemTime::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
         let root =
-            std::env::temp_dir().join(format!("gewy-recovery-{}-{nonce}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
+            std::env::temp_dir().join(format!("gewy-recovery-{}-{nonce}-{id}", std::process::id()));
+        fs::create_dir(&root).unwrap();
         let probe = Self { root };
         let output = run_command_output(
             Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()))
@@ -100,6 +103,12 @@ impl Service {
         command
             .current_dir(&root)
             .env("GEWY_RECOVERY_PROBE_ROOT", &root)
+            // Keep the real API and archive writes, but do not time an entire
+            // installation's registry against the engine's five-second retry.
+            .env(
+                "GEWY_PROTOCOL_REGISTRY_ROOT",
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("protocols/dns"),
+            )
             .env("GEWY_EXTERNAL_FAILURE_CIRCUIT_THRESHOLD", "2")
             .env("GEWY_EXTERNAL_FAILURE_CIRCUIT_COOLDOWN_SECONDS", "5")
             .args([

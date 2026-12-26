@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "kind": "http11_response_sequence",
+  "scope": "ipv4_loopback_client_ingress",
+  "cgroup": "/sys/fs/cgroup/synthetic-private-http-client",
+  "remote_tcp_port": 8080,
+  "incomplete": true,
+  "counters": {
+    "unanchored_payload_packets": 0,
+    "missing_cookie": 0,
+    "admission_failures": 0,
+    "invalid_packets": 0
+  },
+  "connections": [
+    {
+      "socket_cookie": "853920001",
+      "local_port": 50741,
+      "outcome": "framed",
+      "statuses": [103, 200, 404],
+      "server_payload_segments": 5
+    },
+    {
+      "socket_cookie": "853920002",
+      "local_port": 50742,
+      "outcome": "close_delimited",
+      "statuses": [503],
+      "server_payload_segments": 2
+    },
+    {
+      "socket_cookie": "853920003",
+      "local_port": 50743,
+      "outcome": "partial_response",
+      "statuses": [100, 201],
+      "server_payload_segments": 4,
+      "body_progress": {
+        "framing": "chunked",
+        "phase": "data",
+        "observed_bytes": 32,
+        "chunk_remaining_bytes": 4
+      }
+    }
+  ]
+}

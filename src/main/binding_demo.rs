@@ -20,6 +20,12 @@ fn has_fragment(fragments: &[String], id: &str) -> bool {
 }
 
 pub(crate) fn try_run_binding_demo(binding: TemplateBinding) -> Result<ExportBundle, MachineError> {
+    binding_demo_session(binding).map(RuntimeSession::into_export_bundle)
+}
+
+pub(crate) fn binding_demo_session(
+    binding: TemplateBinding,
+) -> Result<RuntimeSession, MachineError> {
     let base = SystemTime::UNIX_EPOCH + Duration::from_secs(1_710_000_000);
     let fragments = &binding.template.fragment_set;
     let operation =
@@ -88,7 +94,7 @@ pub(crate) fn try_run_binding_demo(binding: TemplateBinding) -> Result<ExportBun
     }
     session.freeze(window_end);
 
-    Ok(session.into_export_bundle())
+    Ok(session)
 }
 
 #[cfg(test)]

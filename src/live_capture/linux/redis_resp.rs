@@ -1,4 +1,5 @@
 use super::*;
+use crate::live_capture::resp2::Reply;
 use serde_json::{Value, json};
 use std::sync::atomic::AtomicBool;
 
@@ -33,24 +34,7 @@ struct Flow {
 const _: () = assert!(size_of::<Flow>() == 216);
 
 fn reply(item: u32) -> Option<Value> {
-    let size = item >> 4;
-    Some(match item & 15 {
-        1 if size == 0 => json!({"type":"simple_string"}),
-        2 if size == 0 => json!({"type":"error"}),
-        3 if size == 0 => json!({"type":"integer"}),
-        4 if size <= 16 * 1024 * 1024 => json!({"type":"bulk_string","bytes":size}),
-        5 if size == 0 => json!({"type":"null_bulk"}),
-        6 => {
-            let elements = size & 255;
-            let errors = size >> 8;
-            if elements > 128 || errors > elements * 128 {
-                return None;
-            }
-            json!({"type":"array","elements":elements,"error_frames":errors})
-        }
-        7 if size == 0 => json!({"type":"null_array"}),
-        _ => return None,
-    })
+    Reply::unpack(item).map(|shape| json!(shape))
 }
 
 fn render(cookie: u64, row: Flow) -> (Value, bool) {

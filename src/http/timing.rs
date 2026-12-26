@@ -10,9 +10,10 @@ const PHASES: [&str; 5] = [
     "response_body_ns",
 ];
 
-struct Request<'a> {
+pub(crate) struct Request<'a> {
     cookie: u64,
     index: usize,
+    saved: Option<(usize, u32)>,
     method: &'a str,
     status: u64,
     phases: [u64; PHASES.len()],
@@ -25,20 +26,42 @@ impl<'a> Request<'a> {
         let method = tx["method"].as_str()?;
         let status = tx["status"].as_u64().filter(|s| (200..=599).contains(s))?;
         let mut phases = [0; PHASES.len()];
-        let mut total = 0u64;
         for (slot, name) in phases.iter_mut().zip(PHASES) {
             *slot = tx[name].as_u64()?;
-            total = total.checked_add(*slot)?;
         }
-        Some(Self {
+        Self::new(
             cookie,
             index,
             method,
             status,
             phases,
-            idle: tx["reuse_idle_ns"].as_u64(),
-            total,
+            tx["reuse_idle_ns"].as_u64(),
+        )
+    }
+
+    pub(crate) fn new(
+        cookie: u64,
+        index: usize,
+        method: &'a str,
+        status: u64,
+        phases: [u64; PHASES.len()],
+        idle: Option<u64>,
+    ) -> Option<Self> {
+        Some(Self {
+            cookie,
+            index,
+            saved: None,
+            method,
+            status,
+            phases,
+            idle,
+            total: phases.into_iter().try_fold(0u64, u64::checked_add)?,
         })
+    }
+
+    pub(crate) fn in_report(mut self, connection_index: usize, offset: u32) -> Self {
+        self.saved = Some((connection_index, offset));
+        self
     }
 }
 
@@ -52,10 +75,19 @@ fn distribution(samples: &mut [(u64, &Request<'_>)]) -> Value {
     let count = samples.len();
     let rank = |p| samples.get(descending_rank(count, p)).map(|s| s.0);
     let slowest = samples.first().map(|(ns, r)| {
-        json!({
-            "duration_ns":ns, "socket_cookie":r.cookie.to_string(), "transaction_index":r.index,
+        let mut location = json!({
+            "duration_ns":ns, "transaction_index":r.index,
             "method":r.method, "status":r.status
-        })
+        });
+        // Preserve the live tie break, but do not disclose socket identifiers
+        // when a saved report can be addressed by its connection array.
+        if let Some((connection, offset)) = r.saved {
+            location["connection_index"] = json!(connection);
+            location["socket_transaction_index"] = json!(u64::from(offset) + r.index as u64);
+        } else {
+            location["socket_cookie"] = json!(r.cookie.to_string());
+        }
+        location
     });
     json!({"samples":count, "p50_ns":rank(50), "p95_ns":rank(95), "p99_ns":rank(99), "slowest":slowest})
 }
@@ -135,31 +167,88 @@ fn breakdown(requests: &[&Request<'_>]) -> Value {
     result
 }
 
-pub(super) fn summarize(report: &Value) -> Value {
-    // A rejected flow may have no row at all. Counter units are not requests
-    // or distinct connections; preserve them rather than estimating losses.
-    let counters: BTreeMap<_, _> = report["counters"]
-        .as_object()
-        .into_iter()
-        .flatten()
-        .filter_map(|(name, count)| Some((name, count.as_u64().filter(|&n| n > 0)?)))
-        .collect();
+fn summarize_requests(completed: &[Request<'_>]) -> Value {
+    let mut methods = BTreeMap::<_, Vec<_>>::new();
+    for request in completed {
+        methods.entry(request.method).or_default().push(request);
+    }
+    let mut summary = breakdown(&completed.iter().collect::<Vec<_>>());
+    summary["percentile_method"] = json!("nearest_rank");
+    summary["by_method"] = json!({});
+    for (method, group) in methods {
+        summary["by_method"][method] = breakdown(&group);
+    }
+    summary
+}
+
+#[derive(Default)]
+pub(crate) struct Samples<'a> {
+    pub completed: Vec<Request<'a>>,
+    pub pending: usize,
+    pub uploads: usize,
+    pub sampled_connections: usize,
+}
+
+impl Samples<'_> {
+    pub(crate) fn summary(
+        &self,
+        rows: &[Value],
+        rolling: bool,
+        incomplete: &Value,
+        counts: &Value,
+    ) -> Value {
+        // Rejected flows may have no row at all. Counters are not request counts.
+        let counters: BTreeMap<_, _> = counts
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(name, count)| Some((name, count.as_u64().filter(|&n| n > 0)?)))
+            .collect();
+        let mut outcomes = BTreeMap::<_, usize>::new();
+        for row in rows {
+            let outcome = row["outcome"].as_str().unwrap_or("unknown");
+            *outcomes.entry(outcome).or_default() += 1;
+        }
+        let mut summary = summarize_requests(&self.completed);
+        if rolling {
+            let retired: u64 = rows
+                .iter()
+                .filter_map(|row| row["first_transaction_index"].as_u64())
+                .filter(|n| u32::try_from(*n).is_ok())
+                .sum();
+            summary["rolling_window"] = json!({
+                "sample_scope":"retained_transactions",
+                "retired_completed_requests":retired,
+                "observed_completed_requests":retired + self.completed.len() as u64
+            });
+        }
+        summary["coverage"] = json!({
+            "incomplete": incomplete,
+            "reported_connections": rows.len(),
+            "connections_with_samples": self.sampled_connections,
+            "connections_without_samples": rows.len() - self.sampled_connections,
+            "by_outcome": outcomes,
+            "nonzero_counters": counters
+        });
+        summary["pending_requests"] = json!(self.pending);
+        summary["unfinished_uploads"] = json!(self.uploads);
+        summary
+    }
+}
+
+/// Enrich a freshly captured HTTP/1.1 timing report. For untrusted saved
+/// files use [`crate::evidence::http::diagnose`] instead.
+pub fn summarize(report: &Value) -> Value {
     let rows = report["connections"]
         .as_array()
         .map_or(&[][..], Vec::as_slice);
-    let mut outcomes = BTreeMap::<_, usize>::new();
-    let mut sampled = 0usize;
-    let mut completed = Vec::new();
-    let mut pending = 0;
-    let mut uploads = 0;
+    let mut samples = Samples::default();
     for row in rows {
-        let outcome = row["outcome"].as_str().unwrap_or("unknown");
-        *outcomes.entry(outcome).or_default() += 1;
         let Some(cookie) = row["socket_cookie"].as_str().and_then(|v| v.parse().ok()) else {
             continue;
         };
-        let before = completed.len();
-        uploads += usize::from(row.get("upload_progress").is_some());
+        let before = samples.completed.len();
+        samples.uploads += usize::from(row.get("upload_progress").is_some());
         for (index, tx) in row["transactions"]
             .as_array()
             .into_iter()
@@ -167,46 +256,20 @@ pub(super) fn summarize(report: &Value) -> Value {
             .enumerate()
         {
             if let Some(request) = Request::completed(cookie, index, tx) {
-                completed.push(request);
+                samples.completed.push(request);
             } else {
-                pending += 1;
+                samples.pending += 1;
             }
         }
         // A verified prefix still contributes even if the tail is unfinished.
-        sampled += usize::from(completed.len() != before);
+        samples.sampled_connections += usize::from(samples.completed.len() != before);
     }
-    let mut methods = BTreeMap::<_, Vec<_>>::new();
-    for request in &completed {
-        methods.entry(request.method).or_default().push(request);
-    }
-    let mut summary = breakdown(&completed.iter().collect::<Vec<_>>());
-    if report["timing_window"]["mode"] == "rolling" {
-        let retired: u64 = rows
-            .iter()
-            .filter_map(|row| row["first_transaction_index"].as_u64())
-            .sum();
-        summary["rolling_window"] = json!({
-            "sample_scope":"retained_transactions",
-            "retired_completed_requests":retired,
-            "observed_completed_requests":retired + completed.len() as u64
-        });
-    }
-    summary["coverage"] = json!({
-        "incomplete": report["incomplete"],
-        "reported_connections": rows.len(),
-        "connections_with_samples": sampled,
-        "connections_without_samples": rows.len() - sampled,
-        "by_outcome": outcomes,
-        "nonzero_counters": counters
-    });
-    summary["percentile_method"] = json!("nearest_rank");
-    summary["pending_requests"] = json!(pending);
-    summary["unfinished_uploads"] = json!(uploads);
-    summary["by_method"] = json!({});
-    for (method, group) in methods {
-        summary["by_method"][method] = breakdown(&group);
-    }
-    summary
+    samples.summary(
+        rows,
+        report["timing_window"]["mode"] == "rolling",
+        &report["incomplete"],
+        &report["counters"],
+    )
 }
 
 #[cfg(test)]

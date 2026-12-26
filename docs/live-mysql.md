@@ -1,5 +1,10 @@
 # Observe MySQL Classic Replies
 
+Already have a report? Use `gewyvern evidence mysql --report REPORT.json`
+to [inspect saved replies offline](mysql-evidence.md). Only a separate
+client trace supplies statement handles, multi-result boundaries and
+transaction status flags. This observer does not produce those traces.
+
 On Linux, start the observer **before connecting**, using the client's
 canonical non-root cgroup v2 directory and the server's TCP port:
 

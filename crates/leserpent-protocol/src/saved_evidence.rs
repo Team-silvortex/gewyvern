@@ -1,4 +1,5 @@
 //! Offline, read-only projection. Never treat a saved file as proof of liveness.
+use gewyvern_capture_contract::saved::{MAX_FACTS, MAX_TIMESTAMP_MS, valid_id, valid_scope};
 use gewyvern_capture_contract::{CaptureSnapshot, CaptureState, KernelCounters};
 use ring::digest::{SHA256, digest};
 use serde::{Deserialize, Deserializer, Serialize, de};
@@ -10,7 +11,6 @@ pub use lese::LeseCheck;
 
 pub const USAGE: &str = "leserpent [--json] evidence compare AUTHORITY/RUNTIME FILE|- AUTHORITY/RUNTIME FILE|- [--since-ms UNIX_MS] [--lese-check RULE.lese]";
 const FILE_LIMIT: u64 = 16 * 1024 * 1024;
-const MAX_TIMESTAMP: u64 = 253_402_300_799_999;
 
 #[derive(Serialize, Debug)]
 pub struct Comparison {
@@ -94,7 +94,7 @@ impl<'de> Deserialize<'de> for FactSpan {
             fn visit_seq<A: de::SeqAccess<'de>>(self, mut seq: A) -> Result<FactSpan, A::Error> {
                 let mut span = FactSpan::default();
                 while let Some(Stamp { ts_ms }) = seq.next_element()? {
-                    if span.count >= 65_536 || ts_ms > MAX_TIMESTAMP {
+                    if span.count as usize >= MAX_FACTS || ts_ms > MAX_TIMESTAMP_MS {
                         return Err(de::Error::custom("invalid observation span"));
                     }
                     span.count += 1;
@@ -106,14 +106,6 @@ impl<'de> Deserialize<'de> for FactSpan {
         }
         deserializer.deserialize_seq(SpanVisitor)
     }
-}
-
-fn valid_id(id: &str) -> bool {
-    (1..=96).contains(&id.len())
-        && id.as_bytes()[0].is_ascii_alphanumeric()
-        && id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
 }
 
 fn project(text: &str, since: Option<u64>) -> Option<Observation> {
@@ -128,12 +120,10 @@ fn project(text: &str, since: Option<u64>) -> Option<Observation> {
     };
     if !s.valid_accounting()
         || !valid_id(&s.run_id)
-        || !s.cgroup.starts_with('/')
-        || s.cgroup.len() > 4096
-        || s.cgroup.chars().any(char::is_control)
+        || !valid_scope(&s.cgroup)
         || facts
             .as_ref()
-            .is_some_and(|f| u64::from(f.count) > s.retained)
+            .is_some_and(|f| !s.admits_saved_window(f.count as usize))
     {
         return None;
     }
@@ -231,7 +221,7 @@ pub fn compare(args: &[String]) -> Result<Comparison, &'static str> {
                     value
                         .parse::<u64>()
                         .ok()
-                        .filter(|v| *v <= MAX_TIMESTAMP && v.to_string() == *value)
+                        .filter(|v| *v <= MAX_TIMESTAMP_MS && v.to_string() == *value)
                         .ok_or(USAGE)?,
                 );
             }

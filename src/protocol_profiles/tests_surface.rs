@@ -1,4 +1,6 @@
-use super::{protocol_summaries, protocol_surface, protocol_surface_from_summaries};
+use super::{
+    ProtocolCatalogSnapshot, protocol_summaries, protocol_surface, protocol_surface_from_summaries,
+};
 
 #[test]
 fn shared_protocol_summaries_preserve_surface_resolution() {
@@ -30,7 +32,9 @@ fn every_built_in_protocol_family_has_a_family_hub_page() {
 #[test]
 fn every_built_in_protocol_entry_exposes_a_surface_and_shelf() {
     let _lock = super::tests_env::lock();
-    for summary in protocol_summaries() {
+    let catalog = ProtocolCatalogSnapshot::discover();
+    let summaries = catalog.protocol_summaries();
+    for summary in &summaries {
         let cluster_hint = summary
             .cluster_hint
             .clone()
@@ -51,12 +55,26 @@ fn every_built_in_protocol_entry_exposes_a_surface_and_shelf() {
         );
 
         for entry in &summary.entries {
-            let surface = protocol_surface(&summary.protocol, &entry.mode).unwrap_or_else(|| {
-                panic!(
-                    "surface missing for protocol {} entry {}",
-                    summary.protocol, entry.mode
-                )
-            });
+            let surface = catalog
+                .protocol_surface(&summary.protocol, &entry.mode)
+                .unwrap_or_else(|| {
+                    panic!(
+                        "surface missing for protocol {} entry {}",
+                        summary.protocol, entry.mode
+                    )
+                });
+            assert_eq!(summary.surface(&entry.mode).as_ref(), Some(&surface));
+            assert_eq!(
+                protocol_surface_from_summaries(&summaries, &summary.protocol, &entry.mode)
+                    .as_ref(),
+                Some(&surface)
+            );
+            for alias in &entry.aliases {
+                assert_eq!(
+                    summary.surface(alias),
+                    catalog.protocol_surface(&summary.protocol, alias)
+                );
+            }
             let shelf = surface.shelf.unwrap_or_else(|| {
                 panic!(
                     "shelf missing for protocol {} entry {}",
@@ -98,7 +116,8 @@ fn every_built_in_protocol_entry_exposes_a_surface_and_shelf() {
 #[test]
 fn every_surface_shelf_only_references_known_sibling_entries() {
     let _lock = super::tests_env::lock();
-    for summary in protocol_summaries() {
+    let catalog = ProtocolCatalogSnapshot::discover();
+    for summary in catalog.protocol_summaries() {
         let canonical_entries = summary
             .entries
             .iter()
@@ -106,7 +125,8 @@ fn every_surface_shelf_only_references_known_sibling_entries() {
             .collect::<Vec<_>>();
 
         for entry in &summary.entries {
-            let shelf = protocol_surface(&summary.protocol, &entry.mode)
+            let shelf = catalog
+                .protocol_surface(&summary.protocol, &entry.mode)
                 .expect("surface should exist")
                 .shelf
                 .expect("shelf should exist");

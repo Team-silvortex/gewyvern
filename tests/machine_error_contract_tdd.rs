@@ -6,6 +6,15 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use gewyvern::project_status::{StatusCatalog, StatusCatalogLoadError};
 
+#[path = "machine_error_contract_tdd/http_evidence.rs"]
+mod http_evidence;
+#[path = "machine_error_contract_tdd/mysql_evidence.rs"]
+mod mysql_evidence;
+#[path = "machine_error_contract_tdd/postgres_evidence.rs"]
+mod postgres_evidence;
+#[path = "machine_error_contract_tdd/redis_evidence.rs"]
+mod redis_evidence;
+
 struct Sandbox {
     root: PathBuf,
 }
@@ -116,6 +125,188 @@ fn help_is_side_effect_free_before_runtime_bootstrap() {
 
     assert!(output.status.success());
     assert!(String::from_utf8_lossy(&output.stdout).contains("usage:"));
+    assert_runtime_roots_absent(&sandbox);
+}
+
+#[test]
+fn dns_evidence_is_read_only_and_preserves_partial_observations() {
+    let sandbox = Sandbox::new("dns-evidence");
+    let udp = sandbox.path("udp-private-file.json");
+    let tcp = sandbox.path("tcp-private-file.json");
+    let bad_config = sandbox.path("bad.conf");
+    fs::write(&bad_config, "not a config").unwrap();
+    fs::write(
+        &udp,
+        include_bytes!("../docs/fixtures/dns-evidence-udp-synthetic.json"),
+    )
+    .unwrap();
+    fs::write(
+        &tcp,
+        include_bytes!("../docs/fixtures/dns-evidence-tcp-synthetic.json"),
+    )
+    .unwrap();
+    let check = || {
+        sandbox
+            .gewyvern_command()
+            .env("GEWY_CONFIG_FILE", &bad_config)
+            .args(["evidence", "dns", "--json", "--udp"])
+            .arg(&udp)
+            .arg("--tcp")
+            .arg(&tcp)
+            .output()
+            .unwrap()
+    };
+    let ok = check();
+    assert!(ok.status.success() && ok.stderr.is_empty(), "{ok:?}");
+    let observed: serde_json::Value = serde_json::from_slice(&ok.stdout).unwrap();
+    assert_eq!(observed["kind"], "dns_evidence");
+    assert_eq!(observed["assessment"], "observed");
+    assert_eq!(observed["udp"]["matched_pairs"], 1);
+    assert_eq!(observed["tcp"]["candidate_pairs"], 2);
+    assert_eq!(observed["tcp_retry"], "not_established");
+    let mut input: serde_json::Value = serde_json::from_slice(&fs::read(&udp).unwrap()).unwrap();
+    input["capture"]["incomplete"] = true.into();
+    input["capture"]["kernel"]["unsupported"] = "1".into();
+    fs::write(&udp, input.to_string()).unwrap();
+    let partial = check();
+    assert_eq!(partial.status.code(), Some(3));
+    assert!(partial.stderr.is_empty());
+    let gaps: serde_json::Value = serde_json::from_slice(&partial.stdout).unwrap();
+    assert_eq!(gaps["assessment"], "gaps");
+    assert_eq!(gaps["udp"]["matched_pairs"], 1);
+    assert_eq!(gaps["tcp"], observed["tcp"]);
+    fs::write(&udp, input["capture"].to_string()).unwrap();
+    let status_only = check();
+    assert!(status_only.stdout.is_empty());
+    assert_machine_error(&status_only, "evidence_dns_udp_invalid", "input", false, 2);
+    assert_runtime_roots_absent(&sandbox);
+}
+
+#[test]
+fn dns_status_mismatch_keeps_the_export_and_reports_an_evidence_gap() {
+    let sandbox = Sandbox::new("dns-status");
+    let udp = sandbox.path("export.json");
+    let status = sandbox.path("status.json");
+    let text = include_str!("../docs/fixtures/dns-evidence-udp-synthetic.json");
+    fs::write(&udp, text).unwrap();
+    let mut snapshot = serde_json::from_str::<serde_json::Value>(text).unwrap()["capture"].take();
+    fs::write(&status, snapshot.to_string()).unwrap();
+    let check = |flags: &[&str]| {
+        sandbox
+            .gewyvern_command()
+            .args(["evidence", "dns", "--status"])
+            .arg(&status)
+            .arg("--udp")
+            .arg(&udp)
+            .args(flags)
+            .output()
+            .unwrap()
+    };
+    let matching = check(&[]);
+    assert!(
+        matching.status.success() && matching.stderr.is_empty(),
+        "{matching:?}"
+    );
+    let human = String::from_utf8(matching.stdout).unwrap();
+    for expected in [
+        "Status metadata matches",
+        "P99 23",
+        "facts 1 -> 2",
+        "truncated: 1",
+        "do not prove",
+    ] {
+        assert!(human.contains(expected), "{human}");
+    }
+    assert!(!human.contains("synthetic-private-scope"));
+    snapshot["run_id"] = "after-restart".into();
+    fs::write(&status, snapshot.to_string()).unwrap();
+    let different = check(&["--json"]);
+    assert_eq!(different.status.code(), Some(3));
+    assert!(different.stderr.is_empty());
+    let report: serde_json::Value = serde_json::from_slice(&different.stdout).unwrap();
+    assert_eq!(report["assessment"], "gaps");
+    assert_eq!(report["udp"]["run_id"], "synthetic-1");
+    assert_eq!(report["udp"]["matched_pairs"], 1);
+    assert_eq!(report["status_check"]["status"]["run_id"], "after-restart");
+    assert_eq!(
+        report["status_check"]["differing_fields"],
+        serde_json::json!(["run_id"])
+    );
+    assert_eq!(report["status_check"]["same_metadata"], false);
+    let bad = sandbox
+        .gewyvern_command()
+        .args(["evidence", "dns", "--status"])
+        .arg(&status)
+        .arg("--json")
+        .output()
+        .unwrap();
+    assert_machine_error(&bad, "evidence_dns_options_invalid", "input", false, 2);
+    fs::write(&status, text).unwrap();
+    assert_machine_error(
+        &check(&["--json"]),
+        "evidence_dns_status_invalid",
+        "input",
+        false,
+        2,
+    );
+    assert_runtime_roots_absent(&sandbox);
+}
+
+#[test]
+fn dns_evidence_rejects_invalid_sources_without_echoing_input() {
+    let sandbox = Sandbox::new("dns-invalid");
+    let file = sandbox.path("private-client-name");
+    let check = |extra: &[&str]| {
+        sandbox
+            .gewyvern_command()
+            .args(["evidence", "dns", "--json", "--tcp"])
+            .arg(&file)
+            .args(extra)
+            .output()
+            .unwrap()
+    };
+    for bad in [
+        &["--tcp", "file"][..],
+        &["--json"],
+        &["--udp"],
+        &["--unknown"],
+    ] {
+        assert_machine_error(
+            &check(bad),
+            "evidence_dns_options_invalid",
+            "input",
+            false,
+            2,
+        );
+    }
+    let unreadable = || {
+        let result = check(&[]);
+        assert!(result.stdout.is_empty());
+        assert_machine_error(&result, "evidence_dns_read_failed", "io", false, 2);
+        assert!(!String::from_utf8_lossy(&result.stderr).contains("private-client-name"));
+    };
+    unreadable();
+    fs::write(&file, r#"{"kind":"private-raw-record"}"#).unwrap();
+    let invalid = check(&[]);
+    assert_machine_error(&invalid, "evidence_dns_tcp_invalid", "input", false, 2);
+    assert!(!String::from_utf8_lossy(&invalid.stderr).contains("private-raw-record"));
+    fs::File::create(&file)
+        .unwrap()
+        .set_len(gewyvern::evidence::dns::MAX_TCP_BYTES + 1)
+        .unwrap();
+    unreadable();
+    #[cfg(unix)]
+    {
+        let target = sandbox.path("target");
+        fs::write(
+            &target,
+            include_bytes!("../docs/fixtures/dns-evidence-tcp-synthetic.json"),
+        )
+        .unwrap();
+        fs::remove_file(&file).unwrap();
+        std::os::unix::fs::symlink(&target, &file).unwrap();
+        unreadable();
+    }
     assert_runtime_roots_absent(&sandbox);
 }
 

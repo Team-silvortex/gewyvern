@@ -1,6 +1,6 @@
 # Performance Baselines
 
-These are lightweight local baselines for the current ignored benchmark tests.
+These are lightweight local baselines for CLI workloads and the current ignored benchmark tests.
 They now serve two purposes:
 
 - a practical comparison point for day-to-day optimization work
@@ -12,6 +12,150 @@ numbers.
 
 They are the agreed local reference point for deciding whether a change keeps
 `gewyvern` within its currently accepted operational envelope.
+
+## Offline Debug Session
+
+The `2026-12-26` comparison used Rust 1.98.0 and 363 built-in synthetic
+targets. Both binaries included the same saved-DNS reader. The change under
+test replaced repeated per-target registry discovery with batch-local export
+and rendering contexts, and reused the first ranked target for the focus.
+These are end-to-end process times, **not** packet capture throughput.
+
+```sh
+gewyvern --scan-all --debug-session
+gewyvern --scan-all --debug-session --json
+```
+
+| Build and sample | Output | Before | After | Stdout bytes |
+| --- | --- | ---: | ---: | ---: |
+| macOS arm64 release, median of 3 | Text | 58.175 s | 0.435 s | 70,092 |
+| macOS arm64 release, median of 3 | JSON | 83.623 s | 0.440 s | 530,484 |
+| Codex Cloud Linux x86_64 lean, one pair | Text | 22.585 s | 1.475 s | 70,092 |
+| Codex Cloud Linux x86_64 lean, one pair | JSON | 32.052 s | 1.591 s | 530,484 |
+
+Use isolated configuration, data, cache and state roots. Capture stdout
+without terminal rendering; compare exit status, stderr and all bytes within
+each mode. The macOS run alternated binary and mode order. All comparisons
+matched, including `scan:cassandra:error` as first target and focus. Do not
+compare absolute times across build profiles or use them as CI thresholds.
+
+### Socket Service Publication
+
+On the same macOS release build, a local producer submitted four identical
+synthetic fact windows to the CLI with its API enabled and the full 70-family
+registry. Each measurement starts before sending the window and ends when
+the committed history index names the new timestamp, not when the in-memory
+API first responds. These are individual runs with separate temporary state
+roots, not percentiles or an upper bound.
+
+| Window | Before | After |
+| --- | ---: | ---: |
+| First publication | 6.288 s | 5.233 s |
+| Unchanged catalog, second window | 6.140 s | 3.790 s |
+| Unchanged catalog, third window | 6.150 s | 3.003 s |
+| Replace an altered latest DNS entry | 6.118 s | 3.086 s |
+
+The latest DNS UDP surface kept its inode through the two unchanged
+refreshes. The fourth publication replaced the altered file. Its bytes
+matched the first window and the independently stored history file in
+every check. The initial publication can still exceed five seconds.
+The [external recovery test](../tests/external_analysis_recovery_tdd.rs)
+therefore exercises the real service with the DNS family alone when
+checking the engine's five-second retry interval. A full-registry
+durability run measures different work.
+
+### Saved DNS Reader
+
+```sh
+cargo test --release --locked -p gewyvern --test dns_error_runtime_tdd evidence::large_saved_window -- --exact --ignored --nocapture
+```
+
+On macOS arm64 the in-memory reader took a median of 14.66 ms over seven
+iterations for 5,795,069 bytes, 4,096 facts and 2,048 pairs. This excludes
+file reads and fixture generation. A separate process-level comparison of
+two reader implementations used 32,768 facts and compared all 18 CLI
+reports byte-for-byte. After two warm-ups per build, median peak RSS went
+from 88.47 to 77.58 MiB. Median wall time was 215.5 vs 219.2 ms; this was a
+memory improvement, not a demonstrated latency improvement.
+
+### Saved HTTP/1.1 Reader
+
+```sh
+cargo test --release --locked -p gewyvern --test http_tdd evidence::capacity::grouped_window_profile -- --exact --ignored --nocapture
+```
+
+On macOS arm64 with Rust 1.98.0, both synthetic reports contained 64
+connections, 512 completed transactions and the capture CLI's derived
+summary. In three consecutive runs without other local test jobs, the
+median of seven in-memory reads after one warm-up ranged from 0.55 to
+0.56 ms for one method and status (108,002 bytes), and from 10.68 to
+10.97 ms for seven methods and 400 statuses (1,646,541 bytes).
+This exercises grouped recomputation, not a typical traffic mix. It
+excludes fixture preparation, file I/O, process startup and final JSON
+encoding. These are observations, not a CI threshold or live throughput.
+
+### Saved Redis RESP2 Reader
+
+```sh
+cargo test --release --locked -p gewyvern --test redis_evidence_tdd capacity::saved_window_profile -- --exact --ignored --nocapture
+```
+
+On macOS arm64 with Rust 1.98.0, five consecutive runs of the
+[offline reader](redis-evidence.md) after the other local test jobs
+finished gave these ranges. Each run used one warm-up and the median of
+seven calls to `diagnose`. Each input contained 64 synthetic connections.
+
+| Input | JSON bytes | In-memory median range |
+| --- | ---: | ---: |
+| 2,048 one-byte bulk descriptors | 76,202 | 0.213 to 0.230 ms |
+| 2,048 16 MiB bulk descriptors | 90,730 | 0.223 to 0.239 ms |
+| 512 measured serial exchanges | 52,102 | 0.186 to 0.200 ms |
+
+The second report declares 32 GiB in total but contains no bulk bodies.
+The times exclude process startup, fixture preparation, disk reads and
+output encoding. Separately, `/usr/bin/time -l` on the release CLI in text
+mode reported median peak RSS of 3.22 and 3.23 MiB for the first two
+cases, respectively (alternating inputs, two warm-ups then seven processes
+per case). These are not live Redis performance figures or CI thresholds.
+
+### Saved PostgreSQL Reader
+
+```sh
+cargo test --release --locked -p gewyvern --test postgres_evidence_tdd limits::saved_window_profile -- --exact --ignored --nocapture
+```
+
+On macOS arm64 with Rust 1.98.0, five consecutive release runs after the
+other local test jobs finished gave the following ranges. Each used one
+warm-up and the median of seven in-memory calls to
+[`diagnose`](postgres-evidence.md). Both inputs contain 64 synthetic connections.
+
+| Input | Events | JSON bytes | Median range |
+| --- | ---: | ---: | ---: |
+| Backend reports, including repeated failed states | 2,048 | 89,967 | 0.97 to 1.48 ms |
+| Ordered exchange traces, including 2,880 Sync/Ready pairs and 960 errors | 16,384 | 387,720 | 4.41 to 4.91 ms |
+
+This excludes fixture construction, process startup, disk I/O and final
+output serialization. It measures neither PostgreSQL latency nor live
+capture throughput. There is no CI time threshold.
+
+### Saved MySQL Reader
+
+```sh
+cargo test --release --locked -p gewyvern --test mysql_evidence_tdd limits::saved_window_profile -- --exact --ignored --nocapture
+```
+
+On macOS arm64 with Rust 1.98.0, five consecutive runs of the
+[offline reader](mysql-evidence.md) used one warm-up and the median of
+seven in-memory calls to `diagnose` per input. Each input has 64 synthetic
+connections.
+
+| Input | Events | JSON bytes | Median range |
+| --- | ---: | ---: | ---: |
+| Backend reports with NULL, empty rows and command errors | 2,048 | 77,997 | 0.409 to 0.507 ms |
+| Ordered traces with 1,024 prepares, 2,048 executes and 1,024 errors | 16,384 | 591,050 | 2.97 to 3.58 ms |
+
+These figures exclude fixture construction, process startup, file reads
+and output serialization. They are not live MySQL timings or CI thresholds.
 
 ## Native Build Workflow Baseline
 
@@ -279,7 +423,7 @@ Measurement notes:
 
 ## Release-Candidate Interpretation
 
-For the active `2.8.x` line, the intended acceptance rule is:
+For the active `2.9.x` line, the intended acceptance rule is:
 
 - compare against the `median`
 - judge regressions on the same developer-class machine, not across unrelated

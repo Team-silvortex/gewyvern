@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "kind": "postgres_v3_exchange_trace",
+  "connections": [
+    {
+      "events": [
+        {
+          "type": "ready",
+          "state": "I"
+        },
+        {
+          "type": "parse"
+        },
+        {
+          "type": "bind"
+        },
+        {
+          "type": "flush"
+        },
+        {
+          "type": "error_response",
+          "sqlstate_bucket": "other"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "type": "ready",
+          "state": "T"
+        },
+        {
+          "type": "bind"
+        },
+        {
+          "type": "execute"
+        },
+        {
+          "type": "sync"
+        },
+        {
+          "type": "bind_complete"
+        },
+        {
+          "type": "error_response",
+          "sqlstate_bucket": "57014"
+        },
+        {
+          "type": "notification_response"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "type": "ready",
+          "state": "I"
+        },
+        {
+          "type": "sync"
+        },
+        {
+          "type": "ready",
+          "state": "I"
+        }
+      ]
+    }
+  ]
+}

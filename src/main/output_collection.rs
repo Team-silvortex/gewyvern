@@ -3,6 +3,7 @@ use gewyvern::ledger::{
     CpuId, FactEnvelope, FactId, FactKind, PacketDir, PacketMetaFact, SessionId, TcpStateFact,
 };
 use gewyvern::machine_error::{ErrorCategory, MachineError};
+use gewyvern::runtime::RuntimeExportContext;
 use gewyvern::socket_input::{
     collect_tcp_socket_facts, collect_unix_socket_facts, run_tcp_socket_session,
     run_tcp_socket_session_with_binding, run_unix_socket_session,
@@ -13,9 +14,7 @@ use std::time::{Duration, SystemTime};
 
 use crate::runtime_events::{EVENT_SOCKET_SESSION_COLLECT_FAILED, EVENT_SOCKET_SESSION_RUN_FAILED};
 use crate::runtime_logging::log_error_event;
-use crate::serve_runtime::{
-    SOCKET_SESSION_TARGET_NAME, serve_socket_sessions, single_runtime_target_name,
-};
+use crate::serve_runtime::{SOCKET_SESSION_TARGET_NAME, single_runtime_target_name};
 use crate::{
     Cli, ScanTarget, SocketTarget, UiLocale, annotate_export_trust, filter_export_by_pid,
     route_fact, run_binding_session, run_session, selected_scan_target_for_cli,
@@ -47,11 +46,6 @@ fn collect_socket_cli_outputs(
     scan_targets: &[ScanTarget],
     locale: UiLocale,
 ) -> Result<(), MachineError> {
-    if cli.serve {
-        serve_socket_sessions(cli, socket_target)?;
-        return Ok(());
-    }
-
     if cli.scan_all {
         let facts = match socket_target {
             SocketTarget::Unix(path) => collect_unix_socket_facts(path),
@@ -74,9 +68,10 @@ fn collect_socket_cli_outputs(
                 1,
             )
         })?;
+        let context = RuntimeExportContext::discover();
         for target in scan_targets {
             let binding = target.binding()?;
-            let export = run_binding_session(binding, &facts)?;
+            let export = run_binding_session(binding, &facts, &context)?;
             push_filtered_output(outputs, cli, target.label(), export);
         }
         return Ok(());
@@ -128,9 +123,11 @@ fn collect_non_socket_cli_outputs(
     scan_targets: &[ScanTarget],
 ) -> Result<(), MachineError> {
     if cli.scan_all {
+        let context = RuntimeExportContext::discover();
         for target in scan_targets {
-            let binding = target.binding()?;
-            push_filtered_output(outputs, cli, target.label(), try_run_binding_demo(binding)?);
+            let session = crate::binding_demo::binding_demo_session(target.binding()?)?;
+            let export = session.into_export_bundle_with_context(&context);
+            push_filtered_output(outputs, cli, target.label(), export);
         }
         return Ok(());
     }

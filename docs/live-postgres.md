@@ -1,5 +1,10 @@
 # Observe PostgreSQL Backend Events
 
+Already have a saved report? Run `gewyvern evidence postgres --report REPORT.json`
+to inspect errors and transaction states [offline](postgres-evidence.md).
+This backend observer does not record frontend Sync or produce the
+separate ordered exchange traces used to check extended queries.
+
 On Linux, start the observer before your client connects. Use the client's
 canonical, non-root cgroup v2 directory (not PostgreSQL's) and server port:
 

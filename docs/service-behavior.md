@@ -46,17 +46,17 @@ It answers:
 
 ## `--serve` Lifecycle
 
-`--serve` is the long-lived session loop for socket ingest.
+This section covers socket ingest. For the separate live collector's rolling
+window and checkpoint behavior see [live UDP capture](live-udp-capture.md).
 
 Current expectations:
 
-- `--serve` requires `--unix-socket` or `--tcp-socket`
+- socket service mode uses `--unix-socket` or `--tcp-socket`
 - a single `gewyvern` process stays alive across many sessions
-- each completed session or scan refreshes the in-memory latest snapshot
-- the optional API serves that live latest snapshot
-- the standard state root mirrors that latest snapshot on disk
-- each successful refresh also archives a structured history snapshot on disk
-- the on-disk history keeps the most recent 32 refreshes and prunes older ones
+- without the API, analysis still runs but only the requested output is rendered
+- with the API, each completed session or scan refreshes the in-memory
+  snapshot and attempts to mirror and archive it under the state root
+- a persistence failure is logged separately from delivery of the session output
 
 `--serve` is intentionally session-oriented, not a historical datastore.
 
@@ -66,6 +66,25 @@ It should be understood as:
 - analyze it
 - publish the latest result
 - wait for the next one
+
+### Finishing A Bounded Run
+
+`--max-sessions N` counts handled connections, including a failed input
+session, not idle listener polls or the number of reports. A fact can span
+several writes. The five-second read timeout bounds an idle read, not total
+session duration. Closing the writer ends the input; already queued complete
+records still count.
+
+For example, with `--serve --json --max-sessions 3 --out events.jsonl`, a
+successful submission, a read timeout and another successful submission
+append **two** JSON lines to the existing private file. With `--scan-all`
+each line represents a scan, not one line per target. Without `--out` the
+same reports go to stdout. Reaching the limit does not trigger a final
+one-shot write, add a blank line or publish an empty scan. A normal exit
+does not prove all inputs were accepted; check stderr as well.
+
+An output write failure is different: it returns an error. The service does
+not attempt another unbounded append or replace the log on shutdown.
 
 ## API Snapshot Model
 
@@ -77,7 +96,16 @@ This means:
 - each new completed session replaces the previous latest snapshot
 - historical snapshots are persisted on disk for operator-side inspection, not
   served as a queryable timeline API
-- persisted history is intentionally bounded to the most recent 32 refreshes
+- persisted history defaults to 32 refreshes; `GEWY_HISTORY_RETENTION`
+  accepts 1 through 1024
+
+Each publication reads one protocol catalog for its latest and historical
+trees. Independent family directories have at most four concurrent writers;
+all writers finish before the history stage can be published. On Unix an
+unchanged, private, single-link catalog file may retain its inode. Other
+contents are replaced atomically. Latest and history are separate files, not
+hard links. Use the committed history index, not directory listings or a
+protocol file's modification time, to identify an archived snapshot.
 
 The intended use is:
 

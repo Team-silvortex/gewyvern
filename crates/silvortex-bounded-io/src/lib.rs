@@ -399,6 +399,53 @@ fn lock_file_until(file: &File, deadline: Instant) -> io::Result<()> {
     }
 }
 
+/// Refresh a derived file under a caller-held writer lock. Unlike a publication
+/// marker, its identity need not change when all bytes are already current.
+pub fn refresh_bounded_private_file(
+    path: &Path,
+    contents: &[u8],
+    max_bytes: u64,
+) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        validate_write_size(contents, max_bytes)?;
+        validate_real_parent(path)?;
+        if let Ok(Some(file)) = matching_private_file(path, contents) {
+            // Retry both durability barriers even after an earlier interrupted rename.
+            file.sync_all()?;
+            return sync_parent(path);
+        }
+    }
+    atomic_write_bounded_private_file(path, contents, max_bytes)
+}
+
+#[cfg(unix)]
+fn matching_private_file(path: &Path, contents: &[u8]) -> io::Result<Option<File>> {
+    use std::os::unix::fs::MetadataExt;
+
+    let mut file = open_bounded_regular_file_allow_empty(path, contents.len().max(1) as u64)?;
+    let before = file.metadata()?;
+    validate_private_file_metadata(&before)?;
+    if before.mode() & 0o7777 != 0o600 || before.len() != contents.len() as u64 {
+        return Ok(None);
+    }
+    let mut buffer = [0; 8192];
+    for chunk in contents.chunks(buffer.len()) {
+        file.read_exact(&mut buffer[..chunk.len()])?;
+        if &buffer[..chunk.len()] != chunk {
+            return Ok(None);
+        }
+    }
+    let after = fs::symlink_metadata(path)?;
+    validate_private_file_metadata(&after)?;
+    if (before.dev(), before.ino(), before.mode(), before.len())
+        != (after.dev(), after.ino(), after.mode(), after.len())
+    {
+        return Ok(None);
+    }
+    Ok(Some(file.file))
+}
+
 /// Atomically replaces a bounded file with private permissions in its existing real directory.
 pub fn atomic_write_bounded_private_file(
     path: &Path,
@@ -1054,6 +1101,47 @@ mod tests {
 
         result.unwrap();
         assert_eq!(contents.unwrap(), b"complete");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refresh_preserves_only_identical_private_files() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
+
+        let root = temp_root("refresh");
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join("summary.json");
+        let bytes = vec![b'x'; 8193];
+        let limit = bytes.len() as u64;
+        let refresh = || refresh_bounded_private_file(&path, &bytes, limit).unwrap();
+        let inode = || fs::symlink_metadata(&path).unwrap().ino();
+        refresh();
+        let first = inode();
+        refresh();
+        assert_eq!(first, inode());
+        assert!(refresh_bounded_private_file(&path, &bytes, limit - 1).is_err());
+        assert_eq!(first, inode());
+
+        let mut changed = bytes.clone();
+        *changed.last_mut().unwrap() = b'y';
+        fs::write(&path, &changed).unwrap();
+        refresh();
+        assert_ne!(first, inode());
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+        refresh();
+        assert_eq!(fs::metadata(&path).unwrap().mode() & 0o777, 0o600);
+
+        let other = root.join("other");
+        fs::hard_link(&path, &other).unwrap();
+        refresh();
+        assert_ne!(inode(), fs::metadata(&other).unwrap().ino());
+        fs::remove_file(&path).unwrap();
+        symlink(&other, &path).unwrap();
+        refresh();
+        assert!(fs::symlink_metadata(&path).unwrap().is_file());
+        assert_eq!(fs::read(other).unwrap(), bytes);
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[cfg(unix)]

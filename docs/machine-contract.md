@@ -20,6 +20,25 @@ and export surfaces, see
 
 If you want the nearby companion shelves around this page, use:
 
+- [Saved DNS evidence](dns-evidence.md)
+  Separate read-only `dns_evidence` v1 report and exit codes. It does not
+  change the export schema or the stable diagnosis fields.
+- [Saved HTTP/1.1 evidence](http-evidence.md)
+  Separate `http_evidence` v1 report for prefixes, sequences and timed
+  transactions. Recomputes retained metrics and checks selected saved
+  totals. The capture schema and live diagnosis fields do not change.
+- [Saved Redis RESP2 evidence](redis-evidence.md)
+  Separate `redis_evidence` v1 report for ordered frame metadata, error
+  locations and measured serial command timings. Batched replies alone
+  never establish request associations.
+- [Saved PostgreSQL evidence](postgres-evidence.md)
+  Separate `postgres_evidence` v1 report. Both sources link observed Ready
+  states and errors. Only a `postgres_v3_exchange_trace` supplies the
+  ordered frontend tags needed for Sync and operation associations.
+- [Saved MySQL evidence](mysql-evidence.md)
+  Separate `mysql_evidence` v1 report. A saved backend report establishes
+  reply order only. A `mysql_classic_exchange_trace` can link preparation,
+  execution, result parts and status samples. An ERR is not a status sample.
 - [docs/book/reference-diagnosis-spine.md](docs/book/reference-diagnosis-spine.md)
   Exact lookup for the diagnosis fields most consumers read first.
 - [docs/service-behavior.md](docs/service-behavior.md)

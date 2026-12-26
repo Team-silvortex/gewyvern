@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::PathBuf;
 
-use gewyvern::protocol_profiles::{ProtocolSummary, protocol_summaries, protocol_surface};
+use gewyvern::protocol_profiles::{ProtocolSummary, protocol_summaries};
 
 #[path = "sync_protocol_alias_docs/catalog.rs"]
 mod catalog;
@@ -248,7 +248,7 @@ fn current_custom_subpages(summaries: &[ProtocolSummary]) -> BTreeMap<String, BT
     for summary in summaries {
         let hub_page = family_hub_page(&summary.protocol);
         for entry in &summary.entries {
-            let Some(surface) = protocol_surface(&summary.protocol, &entry.mode) else {
+            let Some(surface) = summary.surface(&entry.mode) else {
                 continue;
             };
             let Some(shelf) = surface.shelf else {
@@ -290,7 +290,7 @@ fn family_shelf_sections(summaries: &[ProtocolSummary]) -> Vec<FamilyShelfSectio
             sections.entry(summary.protocol.clone()).or_default();
         }
         for entry in &summary.entries {
-            let Some(surface) = protocol_surface(&summary.protocol, &entry.mode) else {
+            let Some(surface) = summary.surface(&entry.mode) else {
                 continue;
             };
             let Some(shelf) = surface.shelf else {

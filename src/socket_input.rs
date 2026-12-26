@@ -14,6 +14,7 @@ mod unix_socket;
 pub const MAX_FACT_LINE_BYTES: usize = 64 * 1024;
 const MAX_FACT_COUNT: usize = 100_000;
 const SOCKET_ACCEPT_TIMEOUT: Duration = Duration::from_secs(5);
+const SOCKET_READ_TIMEOUT: Duration = Duration::from_secs(5);
 const SOCKET_ACCEPT_POLL_INTERVAL: Duration = Duration::from_millis(25);
 
 #[derive(Debug)]
@@ -122,7 +123,16 @@ pub fn collect_unix_socket_facts_on_listener(
     listener: &std::os::unix::net::UnixListener,
 ) -> Result<Vec<FactEnvelope>, SocketInputError> {
     let stream = accept_unix_stream_with_timeout(listener, SOCKET_ACCEPT_TIMEOUT)?;
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    // A BSD accept can inherit O_NONBLOCK. On Darwin a client that closed
+    // before accept can leave readable bytes but reject SO_RCVTIMEO. In
+    // that case only drain queued data, never make an unbounded read.
+    match stream.set_read_timeout(Some(SOCKET_READ_TIMEOUT)) {
+        Ok(()) => stream.set_nonblocking(false),
+        #[cfg(target_vendor = "apple")]
+        Err(err) if err.kind() == ErrorKind::InvalidInput => stream.set_nonblocking(true),
+        Err(err) => Err(err),
+    }
+    .map_err(|err| SocketInputError::ReadFailed(err.to_string()))?;
     collect_stream_facts(BufReader::new(stream))
 }
 
@@ -176,7 +186,10 @@ pub fn collect_tcp_socket_facts_on_listener(
     listener: &TcpListener,
 ) -> Result<Vec<FactEnvelope>, SocketInputError> {
     let stream = accept_tcp_stream_with_timeout(listener, SOCKET_ACCEPT_TIMEOUT)?;
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    stream
+        .set_nonblocking(false)
+        .and_then(|()| stream.set_read_timeout(Some(SOCKET_READ_TIMEOUT)))
+        .map_err(|err| SocketInputError::ReadFailed(err.to_string()))?;
     collect_stream_facts(BufReader::new(stream))
 }
 
@@ -221,7 +234,7 @@ fn collect_stream_facts<R: Read>(
         if read == 0 {
             break;
         }
-        let line = String::from_utf8(line.clone()).map_err(|_| {
+        let line = std::str::from_utf8(&line).map_err(|_| {
             SocketInputError::ParseFailed(ExportError::InvalidValue(
                 "fact line must be utf-8".into(),
             ))
@@ -383,7 +396,7 @@ mod tests {
     use std::net::TcpListener;
     use std::time::{Duration, SystemTime};
 
-    fn valid_fact_line() -> String {
+    pub(super) fn valid_fact_line() -> String {
         let packet = FactEnvelope {
             id: FactId(1),
             ts: SystemTime::UNIX_EPOCH + Duration::from_millis(10),
@@ -469,6 +482,25 @@ mod tests {
         let facts =
             collect_stream_facts(BufReader::new(std::io::Cursor::new(input.into_bytes()))).unwrap();
         assert_eq!(facts.len(), 2);
+    }
+
+    #[test]
+    fn tcp_session_waits_for_the_rest_of_a_split_record() {
+        use std::io::Write;
+        use std::net::TcpStream;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let line = valid_fact_line();
+        client.write_all(&line.as_bytes()[..1]).unwrap();
+        let sender = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(80));
+            client.write_all(&line.as_bytes()[1..])
+        });
+        let facts = super::collect_tcp_socket_facts_on_listener(&listener);
+        let sent = sender.join().unwrap();
+        assert_eq!(facts.unwrap().len(), 1);
+        sent.unwrap();
     }
 
     #[test]

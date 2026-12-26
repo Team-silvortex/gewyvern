@@ -9,6 +9,9 @@ use gewyvern::ledger::{
 };
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
 
+#[path = "dns_error_runtime_tdd/evidence.rs"]
+mod evidence;
+
 const ERROR_CASES: [(u8, &str); 4] = [
     (1, "receive_formerr"),
     (2, "receive_servfail"),

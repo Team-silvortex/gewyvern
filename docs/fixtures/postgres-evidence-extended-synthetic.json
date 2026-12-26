@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "kind": "postgres_v3_exchange_trace",
+  "connections": [
+    {
+      "events": [
+        {
+          "type": "ready",
+          "state": "I"
+        },
+        {
+          "type": "parse"
+        },
+        {
+          "type": "describe_statement"
+        },
+        {
+          "type": "bind"
+        },
+        {
+          "type": "describe_portal"
+        },
+        {
+          "type": "execute"
+        },
+        {
+          "type": "flush"
+        },
+        {
+          "type": "parse_complete"
+        },
+        {
+          "type": "parameter_description"
+        },
+        {
+          "type": "row_description"
+        },
+        {
+          "type": "bind_complete"
+        },
+        {
+          "type": "row_description"
+        },
+        {
+          "type": "data_row"
+        },
+        {
+          "type": "portal_suspended"
+        },
+        {
+          "type": "execute"
+        },
+        {
+          "type": "close"
+        },
+        {
+          "type": "sync"
+        },
+        {
+          "type": "data_row"
+        },
+        {
+          "type": "command_complete"
+        },
+        {
+          "type": "close_complete"
+        },
+        {
+          "type": "ready",
+          "state": "T"
+        },
+        {
+          "type": "query"
+        },
+        {
+          "type": "command_complete"
+        },
+        {
+          "type": "ready",
+          "state": "I"
+        }
+      ]
+    }
+  ]
+}

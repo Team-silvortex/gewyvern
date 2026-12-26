@@ -175,6 +175,49 @@ replay. None qualifies on a route, port or short magic prefix alone.
 See [predicate names and bounds](dsl-reference.md#imap-sip-and-syslog-observations).
 The separate [Linux Syslog check](live-syslog.md) covers outbound UDP/514 only.
 
+## Saved DNS Observations
+
+The [offline DNS reader](dns-evidence.md) uses the existing UDP/53 export
+and TCP frame report. It adds no live protocol coverage. It can locate a
+truncated UDP response and reordered TCP candidates without treating either
+as proof of a fallback, timeout or successful lookup.
+
+## Saved HTTP/1.1 Observations
+
+The [offline HTTP reader](http-evidence.md) distinguishes status prefixes,
+framed response sequences and timed transactions in saved
+[`capture-http-status`](live-http-status.md) reports. Only completed timing
+records contribute durations. It checks selected saved totals without
+reconstructing retired samples. This adds no new live observer or support
+for encrypted traffic.
+
+## Saved Redis RESP2 Observations
+
+The [offline Redis reader](redis-evidence.md) separates top-level errors,
+errors inside arrays and bulk lengths in saved
+[`capture-redis-resp`](live-redis-resp.md) reports. It checks measured
+serial associations and counts uncorrelated replies without inferring
+commands from batches. These synthetic cases add no live coverage,
+general pipeline correlation, RESP3 support or access to values.
+
+## Saved PostgreSQL Observations
+
+The [offline PostgreSQL reader](postgres-evidence.md) links errors and
+ReadyForQuery states within each socket in a saved
+[`capture-postgres`](live-postgres.md) report. Only a separate ordered
+exchange trace can associate Parse, Bind, Execute and Sync. Observing a
+Ready in state `E` does not mean the transaction recovered. These synthetic
+checks do not add live extended-query coverage.
+
+## Saved MySQL Classic Observations
+
+The [offline MySQL reader](mysql-evidence.md) distinguishes authentication
+and command errors, NULL and empty rows, and later successful replies in a
+saved [`capture-mysql`](live-mysql.md) report. Only a separate ordered client
+trace can associate prepared operations, multiple results and transaction
+flags. An error does not identify a rollback. This adds no live support
+for binary rows, multiple results or negotiated EOF behavior.
+
 ## UDP Message Evidence
 
 The [offline cases](../tests/protocol_runtime_cases/udp_message_protocol_runtime_ir_tdd.rs) feed

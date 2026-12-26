@@ -2,6 +2,8 @@ use crate::export::ExportBundle;
 use crate::flow::{ModuleSeverity, ProcessView, ProgramOperation};
 use std::time::SystemTime;
 
+pub mod timing;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
 pub struct HttpTransactionId(pub u64);
 

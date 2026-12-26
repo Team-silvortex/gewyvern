@@ -7,7 +7,8 @@ runtime API. Capture is explicit, never enabled by installing the program.
 
 ## Prerequisites And Scope
 
-For DNS, see [UDP truncation versus a real TCP retry](live-dns-tcp.md).
+For DNS, see [UDP truncation versus a real TCP retry](live-dns-tcp.md)
+or [check a saved export against status.json](dns-evidence.md).
 For mDNS, see [Avahi probes, ordinary queries and unsolicited announcements](live-mdns.md).
 For Syslog, see [outbound UDP header counts and sample boundaries](live-syslog.md).
 For SNMP, see [read results, timeouts and private packet exports](live-snmp.md).

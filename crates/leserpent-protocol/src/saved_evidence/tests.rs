@@ -146,6 +146,12 @@ fn partial_running_malformed_and_disjoint_sources_remain_distinct() {
     check(&doc, Status::Incomplete, Assessment::Gaps);
     doc["capture"]["state"] = json!("failed");
     check(&doc, Status::Failed, Assessment::Gaps);
+    doc["facts"] = json!([{"ts_ms": 42}, {"ts_ms": 43}, {"ts_ms": 44}]);
+    check(&doc, Status::Invalid, Assessment::Gaps);
+    doc["capture"]["final_accounted"] = json!(false);
+    check(&doc, Status::Failed, Assessment::Gaps);
+    doc["capture"]["state"] = json!("running");
+    check(&doc, Status::Invalid, Assessment::Gaps);
     let mut running = sample();
     running["capture"]["state"] = json!("running");
     running["capture"]["final_accounted"] = json!(false);

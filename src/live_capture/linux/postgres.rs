@@ -1,5 +1,6 @@
 use super::*;
-use serde_json::{Value, json};
+use crate::live_capture::postgres::event;
+use serde_json::Value;
 use std::sync::atomic::AtomicBool;
 
 #[derive(Default)]
@@ -30,32 +31,6 @@ struct Flow {
     items: [u32; 32],
 }
 const _: () = assert!(size_of::<Flow>() == 224);
-
-fn event(n: u32) -> Option<Value> {
-    Some(match n {
-        1 => json!({"type":"data_row"}),
-        2..=4 => json!({"type":"ready","state":(["I","T","E"][(n-2) as usize])}),
-        5 => json!({"type":"notification_response"}),
-        n if matches!(n >> 16, 1 | 2) => {
-            let code = match n & 0xffff {
-                0 => "other",
-                1 => "28P01",
-                2 => "22012",
-                4 => "25P02",
-                8 => "23502",
-                16 => "23503",
-                32 => "23505",
-                64 => "23514",
-                128 => "55P03",
-                256 => "57014",
-                _ => return None,
-            };
-            json!({"type":"error_response","phase":if n >> 16 == 1 {"before_first_ready"} else {"after_first_ready"},
-            "sqlstate_bucket":code})
-        }
-        _ => return None,
-    })
-}
 
 fn render(cookie: u64, row: Flow) -> (Value, bool) {
     tcp_observer::EventStream {
@@ -92,6 +67,41 @@ pub fn observe_postgres(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn native_report_roundtrips_and_hides_prefixes_on_incomplete_sockets() {
+        use crate::evidence::postgres::diagnose;
+        use crate::live_capture::postgres::memory::{BACKEND, traces};
+        let expected: Value = serde_json::from_str(BACKEND).unwrap();
+        for (i, trace) in traces().iter().enumerate() {
+            let mut flow = Flow {
+                state: trace.state,
+                fault: trace.fault,
+                port: 49321 + i as u32,
+                count: trace.items.len() as u32,
+                segments: trace.segments,
+                ..Flow::default()
+            };
+            flow.items[..trace.items.len()].copy_from_slice(&trace.items);
+            let report = tcp_observer::synthetic_report(
+                "postgres_v3_backend_events",
+                "ipv4_loopback_client_ingress",
+                render(7164001 + i as u64, flow),
+            );
+            let result = diagnose(&report.to_string()).unwrap();
+            assert!(result.exchange_summary.is_none());
+            if i < 2 {
+                assert_eq!(report["connections"][0], expected["connections"][i]);
+                assert_eq!(result.incomplete, Some(false));
+            } else {
+                assert_eq!(result.incomplete, Some(true));
+                assert_eq!(result.totals.events, 0);
+                assert_eq!(result.gap_connection_indexes, [0]);
+            }
+        }
+    }
+
     #[test]
     fn error_events_require_an_exact_bucket_and_known_phase() {
         for (mask, code) in [

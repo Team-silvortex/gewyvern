@@ -60,6 +60,13 @@ impl UdpOffloadSegment {
         {
             return false;
         }
+        packet.prefix_fields_agree()
+    }
+}
+
+impl PacketMetaFact {
+    pub(crate) fn prefix_fields_agree(&self) -> bool {
+        let packet = self;
         let at = |offset| packet.payload_bytes.get(&offset).copied();
         let prefix2 = at(0).zip(at(1)).map(|(a, b)| u16::from_be_bytes([a, b]));
         let prefix4 = at(0)

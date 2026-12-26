@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "kind": "mysql_classic_single_column",
+  "scope": "ipv4_loopback_client_ingress",
+  "cgroup": "/sys/fs/cgroup/synthetic-private-mysql",
+  "remote_tcp_port": 3306,
+  "incomplete": true,
+  "counters": {
+    "unanchored_payload_packets": 1,
+    "missing_cookie": 0,
+    "admission_failures": 0,
+    "invalid_packets": 0
+  },
+  "connections": [
+    {
+      "socket_cookie": "8170401",
+      "local_port": 49321,
+      "outcome": "unsupported_type",
+      "server_payload_segments": 2,
+      "events": []
+    },
+    {
+      "socket_cookie": "8170402",
+      "local_port": 49322,
+      "outcome": "partial_frame",
+      "server_payload_segments": 0,
+      "events": []
+    },
+    {
+      "socket_cookie": "8170403",
+      "local_port": 49323,
+      "outcome": "framed",
+      "server_payload_segments": 3,
+      "events": [
+        {"type": "greeting_v10"},
+        {"type": "auth_ok"},
+        {"type": "error", "phase": "command", "errno": 1064, "sqlstate_bucket": "42000"}
+      ]
+    }
+  ]
+}

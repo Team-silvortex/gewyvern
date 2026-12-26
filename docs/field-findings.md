@@ -202,6 +202,26 @@ To repeat, run the ignored `production_capture_expired_only_reclaim` and
 with BPF, cgroup v2 and fanotify. Set `GEWY_EXPIRED_RECLAIM_OUT` or
 `GEWY_EXPIRED_PRUNE_OUT`, respectively, to a fresh absolute directory.
 
+### Expired writer interrupted during cleanup
+
+The [unprivileged Linux regression](../src/data_api/persistence/interrupted_cleanup.rs)
+uses the actual snapshot publisher with a synthetic two-entry shelf (300,
+200), a foreign directory (50) and only expired submissions (100). One
+child receives `SIGKILL` after removing one of two staging files. The next
+receives `SIGKILL` after unlinking the ownership marker, before removing the
+empty directory. Two more submissions finish cleanup and check idempotence.
+The test checks file bytes and inode identities outside the stage after
+each child, including the index, the referenced backfill delta and latest.
+
+```sh
+cargo test --locked -p gewyvern --bin gewyvern data_api::persistence::interrupted_cleanup::
+```
+
+This passed on x86_64 Linux in Codex Cloud, including ten additional
+repetitions. It exercises the filesystem and process death, not collector
+attachment, a machine power cut or a shared filesystem. The privileged
+records above do not cover these two additional interruption points.
+
 ## A Second Crash During Late-Terminal Recovery
 
 Six fresh Linux 7.0.0-44 x86_64 trials repeated the index-switch cuts below,
@@ -1144,7 +1164,7 @@ A generic Response PDU can contain errors or exception values and is not
 operation-success proof. Default sparse collectors retain unsupported-offset
 diagnostics; the real campaign explicitly supplies complete bounded samples.
 
-This note records the highest-signal findings inherited by the active `2.8.x` line
+This note records the highest-signal findings inherited by the active `2.9.x` line
 while preserving a shorter historical tail from the earlier `0.15.x`
 field-validation phase.
 
@@ -2617,7 +2637,7 @@ it described the attempted run.
 
 ## Practical Read Of The Current Line
 
-The current `2.8.x` line inherits strength in these areas:
+The current `2.9.x` line inherits strength in these areas:
 
 - protocol/package shelf is stable
 - current tree-native artifacts are the ones being exercised

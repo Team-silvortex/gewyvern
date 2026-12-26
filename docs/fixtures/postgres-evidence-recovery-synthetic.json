@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "kind": "postgres_v3_exchange_trace",
+  "connections": [
+    {
+      "events": [
+        {
+          "type": "ready",
+          "state": "T"
+        },
+        {
+          "type": "parse"
+        },
+        {
+          "type": "bind"
+        },
+        {
+          "type": "execute"
+        },
+        {
+          "type": "bind"
+        },
+        {
+          "type": "execute"
+        },
+        {
+          "type": "sync"
+        },
+        {
+          "type": "execute"
+        },
+        {
+          "type": "sync"
+        },
+        {
+          "type": "parse_complete"
+        },
+        {
+          "type": "bind_complete"
+        },
+        {
+          "type": "error_response",
+          "sqlstate_bucket": "22012"
+        },
+        {
+          "type": "notice_response"
+        },
+        {
+          "type": "ready",
+          "state": "E"
+        },
+        {
+          "type": "error_response",
+          "sqlstate_bucket": "25P02"
+        },
+        {
+          "type": "ready",
+          "state": "E"
+        },
+        {
+          "type": "query"
+        },
+        {
+          "type": "command_complete"
+        },
+        {
+          "type": "ready",
+          "state": "T"
+        },
+        {
+          "type": "execute"
+        },
+        {
+          "type": "sync"
+        },
+        {
+          "type": "data_row"
+        },
+        {
+          "type": "command_complete"
+        },
+        {
+          "type": "ready",
+          "state": "T"
+        },
+        {
+          "type": "query"
+        },
+        {
+          "type": "command_complete"
+        },
+        {
+          "type": "ready",
+          "state": "I"
+        }
+      ]
+    },
+    {
+      "events": [
+        {
+          "type": "ready",
+          "state": "I"
+        },
+        {
+          "type": "execute"
+        },
+        {
+          "type": "sync"
+        },
+        {
+          "type": "execute"
+        },
+        {
+          "type": "sync"
+        },
+        {
+          "type": "command_complete"
+        },
+        {
+          "type": "error_response",
+          "sqlstate_bucket": "23503"
+        },
+        {
+          "type": "ready",
+          "state": "I"
+        },
+        {
+          "type": "command_complete"
+        },
+        {
+          "type": "ready",
+          "state": "I"
+        }
+      ]
+    }
+  ]
+}

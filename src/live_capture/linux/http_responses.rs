@@ -36,6 +36,7 @@ const TRAILERS: u32 = 3;
 const UNTIL_FIN: u32 = 4;
 const BODY: u32 = 10;
 const MAX_BODY: u32 = 16 * 1024 * 1024;
+const SEQUENCE_KIND: &str = "http11_response_sequence";
 
 fn incomplete(outcome: &str) -> bool {
     !matches!(outcome, "framed" | "close_delimited")
@@ -159,6 +160,18 @@ impl Responses {
     }
 }
 
+fn render_sequence(cookie: u64, row: Responses) -> (Value, bool) {
+    let (outcome, statuses) = row.classify();
+    let mut value = json!({
+        "socket_cookie":cookie.to_string(), "local_port":row.port, "outcome":outcome,
+        "statuses":statuses, "server_payload_segments":row.segments
+    });
+    if let Some(progress) = row.body_progress(outcome) {
+        value["body_progress"] = progress;
+    }
+    (value, incomplete(outcome))
+}
+
 /// Ordered, bounded HTTP/1.1 ingress for clients that do not use HEAD or CONNECT.
 pub fn observe_http_response_sequence(
     path: &Path,
@@ -168,7 +181,7 @@ pub fn observe_http_response_sequence(
     ready: impl FnOnce(),
 ) -> Result<(Value, bool), CaptureError> {
     let spec = tcp_observer::Spec {
-        kind: "http11_response_sequence",
+        kind: SEQUENCE_KIND,
         code: include_str!("../../../ebpf/production/http_responses.bpf.c"),
         headers: tcp_observer::STREAM_HEADERS,
         port_define: "HTTP_PORT",
@@ -176,30 +189,45 @@ pub fn observe_http_response_sequence(
         rows: c"flows",
     };
     // SAFETY: Responses matches struct http_flow and the shared u64-keyed stream map.
-    unsafe {
-        tcp_observer::observe(
-            spec,
-            (path, port, seconds),
-            stop,
-            ready,
-            |cookie, row: Responses| {
-                let (outcome, statuses) = row.classify();
-                let mut value = json!({
-                    "socket_cookie":cookie.to_string(), "local_port":row.port, "outcome":outcome,
-                    "statuses":statuses, "server_payload_segments":row.segments
-                });
-                if let Some(progress) = row.body_progress(outcome) {
-                    value["body_progress"] = progress;
-                }
-                (value, incomplete(outcome))
-            },
-        )
-    }
+    unsafe { tcp_observer::observe(spec, (path, port, seconds), stop, ready, render_sequence) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn offline_evidence_does_not_release_staged_sequence_status_before_fin() {
+        for (closed, outcome, finals) in [
+            (0, "awaiting_eof", 1),
+            (4, "reset_before_eof", 1),
+            (1, "close_delimited", 2),
+        ] {
+            let mut row = Responses {
+                port: 43210,
+                count: 2,
+                segments: 4,
+                closed,
+                framing: UNTIL_FIN,
+                state: BODY,
+                status: 503,
+                decoded: 27,
+                ..Default::default()
+            };
+            row.frames[..3].copy_from_slice(&[103, 200, 503]);
+            let raw = tcp_observer::synthetic_report(
+                SEQUENCE_KIND,
+                "ipv4_loopback_client_ingress",
+                render_sequence(9, row),
+            );
+            let saved = crate::evidence::http::diagnose(&raw.to_string()).unwrap();
+            assert_eq!(saved.observations[0]["outcome"], outcome);
+            assert_eq!(saved.interim_responses, 1);
+            assert_eq!(saved.final_responses, finals);
+            assert_eq!(saved.by_status.contains_key(&503), closed == 1);
+            assert!(saved.timing_summary.is_none());
+        }
+    }
 
     #[test]
     fn partial_bodies_count_only_declared_data_not_the_next_size_or_trailer() {

@@ -1,7 +1,7 @@
 # gewyvern Roadmap
 
-This roadmap treats `v2.8.x` as the active stable line.
-The current shared community release is `v2.8.9`.
+This roadmap treats `v2.9.x` as the active stable line.
+The current shared community release is `v2.9.0`.
 
 `gewyvern` is no longer on the road to `1.0.0` or `2.0.0`; both seals are now
 release history. The current question is how to preserve the released Gewyvern
@@ -12,7 +12,7 @@ core and Rust control-plane/automation contracts while community evidence grows.
 - last fully documented historical validation baseline: `v0.10.0`
 - sealed stable baseline: `v1.0.0`
 - current documented checkpoint: the shared community release shown above
-- active line: `v2.8.x` maintenance, operator polish, and community validation
+- active line: `v2.9.x` maintenance, operator polish, and community validation
 - released architecture:
   [docs/leserpent-2-architecture.md](docs/leserpent-2-architecture.md)
 - completed delivery record and maintenance roadmap:
@@ -25,7 +25,7 @@ For the explicit `0.15.x -> 0.20.x -> 1.0.0` spine, see
 Machine-readable current progress is tracked by the
 [project status tensor](docs/project-status-system.md), not duplicated here.
 
-## What `v2.8.x` Means Right Now
+## What `v2.9.x` Means Right Now
 
 At the current checkpoint, the active line should be interpreted as:
 
@@ -85,9 +85,9 @@ a target number of protocol packages or an assumption of full packet capture.
 
 | Gate | Demonstration required |
 | --- | --- |
-| Trust the local evidence | The [equal-timestamp regression](docs/field-findings.md#two-writers-one-history-timestamp), [backfill recovery after two crashes](docs/field-findings.md#a-second-crash-during-late-terminal-recovery) and [expired-only terminals](docs/field-findings.md#only-expired-terminals-arrive-after-recovery) cover distinct cases. Next interrupt the expired writer during staging-tree removal. |
+| Trust the local evidence | The [equal-timestamp regression](docs/field-findings.md#two-writers-one-history-timestamp), [backfill recovery after two crashes](docs/field-findings.md#a-second-crash-during-late-terminal-recovery) and [expired-only terminals](docs/field-findings.md#only-expired-terminals-arrive-after-recovery) cover distinct cases. [Two interruptions during expired-writer cleanup](docs/field-findings.md#expired-writer-interrupted-during-cleanup) now pass at the publisher boundary. Repeat with a production collector. |
 | Compare two independent sources | Keep private state/output per collector. From one Leserpent session, inspect both run identities, scopes, time windows and loss counters; taking one source offline must show a gap, not a healthy merged result. Qualify this on independent hosts. |
-| Reproduce a conclusion | Start with a DNS incident. Use the same saved evidence from the GUI and a read-only machine client, check it against the workload logs, and recover the same diagnosis or explicit uncertainty without a live model or privileged remote action. |
+| Reproduce a conclusion | The read-only CLI can check saved [DNS](docs/dns-evidence.md), [HTTP/1.1](docs/http-evidence.md), [Redis RESP2](docs/redis-evidence.md), [PostgreSQL](docs/postgres-evidence.md) and [MySQL](docs/mysql-evidence.md) observations against synthetic examples. Next compare the same incident with the GUI and independent workload logs. Recover the same diagnosis or explicit uncertainty without a live model or privileged remote action. |
 
 These are acceptance targets, not claims about the current release. Keep shared
 reads distinct from shared write authority. The [status tensor](docs/project-status-system.md)
@@ -105,7 +105,7 @@ provider persistence and real-provider evaluation remain open; legacy memory
 data stays compatible. See [provider setup](apps/etragon/docs/external-providers.md).
 Etragon must never become a prerequisite for Gewyvern diagnosis or Leserpent control.
 
-### 1. `v2.8.x`: Release Maintenance And Operating Confidence
+### 1. `v2.9.x`: Release Maintenance And Operating Confidence
 
 - keep release-gate, remote-Linux, and target-lab validation paths easy to rerun
 - keep startup, stop, logs, persistence, and cleanup predictable under failed
@@ -115,7 +115,7 @@ Etragon must never become a prerequisite for Gewyvern diagnosis or Leserpent con
 - improve performance and UX where the stable core is already proven
 - keep adjacent apps aligned to the same mainline version and stable boundaries
 - distinguish the [tested process-crash cases](docs/production-udp-offload-service.md#changing-retention-between-evictions)
-  from the open gates: interruption during expired-writer staging-tree removal,
+  from the open gates: full collector interruption during expired-writer cleanup,
   power-loss durability, and independent Linux hosts/kernels
 
 The final ten-slot `v1.20.0` through `v1.20.9` closure window completed before

@@ -4,8 +4,16 @@ use std::path::PathBuf;
 pub use gewyvern_capture_contract::{CaptureSnapshot, CaptureState, KernelCounters};
 
 mod fact_buffer;
+#[cfg(not(target_family = "wasm"))]
+pub(crate) mod mysql;
+#[cfg(not(target_family = "wasm"))]
+pub(crate) mod postgres;
+#[cfg(not(target_family = "wasm"))]
+pub(crate) mod resp2;
 #[cfg(any(test, target_os = "linux"))]
 mod smtp_dialog;
+#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
+mod test_memory;
 pub use fact_buffer::{
     CaptureFactBuffer, FactBufferAccounting, UDP_OFFLOAD_ID_WINDOW, UDP_OFFLOAD_WAIT,
 };

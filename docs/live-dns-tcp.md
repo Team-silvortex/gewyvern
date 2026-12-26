@@ -4,6 +4,10 @@ The UDP truncation flag is a reason for a client to retry, not proof that it
 did. Plain TCP is also a valid first choice ([RFC 7766, section 5](https://www.rfc-editor.org/rfc/rfc7766#section-5)).
 Gewyvern reports the two observations separately.
 
+Already have the files? [Read both reports offline](dns-evidence.md) without
+attaching another collector. The walkthrough includes a reordered TCP reply
+and a saved status from a different run.
+
 1. On Linux, select a dedicated non-root client cgroup with the resolver in
    its own child cgroup. Start both observers **before** the client's sockets
    open. The scope lock is exclusive: use the parent for UDP, the child for

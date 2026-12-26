@@ -1,6 +1,13 @@
+#[cfg(test)]
+mod tests;
+mod views;
+use self::views::TargetView;
+
 use gewyvern::export::ExportBundle;
+use gewyvern::ledger::FactEnvelope;
 use gewyvern::machine_error::{ErrorCategory, MachineError};
 use gewyvern::protocol_profiles::protocol_target_name_for_template_id;
+use gewyvern::runtime::RuntimeExportContext;
 use silvortex_bounded_io::{append_bounded_private_file, atomic_write_bounded_private_file};
 use std::net::TcpListener;
 use std::path::Path;
@@ -36,9 +43,9 @@ use crate::socket_resilience::{
 };
 
 use super::{
-    Cli, ReportFormat, SocketTarget, UiLocale, analysis_snapshot, analysis_snapshot_json,
-    annotate_export_trust, findings_json_with_analysis, findings_text, run_binding_session,
-    scan_analysis_json_array, scan_targets_for_cli, summary_json_with_analysis,
+    Cli, ReportFormat, ScanTarget, SocketTarget, UiLocale, analysis_snapshot,
+    analysis_snapshot_json, annotate_export_trust, findings_json_with_analysis, findings_text,
+    run_binding_session, scan_analysis_json_array, summary_json_with_analysis,
     summary_line_with_analysis, training_example_json_array, training_example_json_with_analysis,
 };
 
@@ -49,11 +56,14 @@ const OUTPUT_APPEND_LOCK_TIMEOUT: Duration = Duration::from_secs(10);
 pub(super) fn serve_socket_sessions(
     cli: &Cli,
     socket_target: &SocketTarget,
+    scan_targets: &[ScanTarget],
 ) -> Result<(), MachineError> {
     let api_service = start_runtime_api(cli)?;
     match socket_target {
-        SocketTarget::Unix(path) => serve_unix_socket_sessions(cli, path, api_service),
-        SocketTarget::Tcp(addr) => serve_tcp_socket_sessions(cli, addr, api_service),
+        SocketTarget::Unix(path) => {
+            serve_unix_socket_sessions(cli, path, scan_targets, api_service)
+        }
+        SocketTarget::Tcp(addr) => serve_tcp_socket_sessions(cli, addr, scan_targets, api_service),
     }
 }
 
@@ -117,6 +127,7 @@ fn log_socket_idle_timeout(transport: &str, endpoint: &str, idle_polls: usize, e
 fn serve_unix_socket_sessions(
     cli: &Cli,
     path: &str,
+    scan_targets: &[ScanTarget],
     api_service: Option<ApiService>,
 ) -> Result<(), MachineError> {
     let locale = UiLocale::detect();
@@ -130,15 +141,6 @@ fn serve_unix_socket_sessions(
         ],
         "starting unix socket service",
     );
-    let scan_targets = scan_targets_for_cli(cli).map_err(|message| {
-        MachineError::new(
-            "scan_target_resolve_failed",
-            ErrorCategory::Input,
-            message,
-            false,
-            2,
-        )
-    })?;
     #[cfg(target_family = "unix")]
     {
         super::remove_unix_socket_file(path).map_err(|err| {
@@ -204,13 +206,7 @@ fn serve_unix_socket_sessions(
                     log_socket_loop_recovered("unix", path, recovered);
                 }
                 handled_sessions += 1;
-                let mut outputs = Vec::new();
-                for target in &scan_targets {
-                    let export = run_binding_session(target.binding()?, &facts)?;
-                    let export = annotate_export_trust(export, cli);
-                    outputs.push((target.label(), export));
-                }
-                emit_scan_outputs(cli, &outputs, true, api_state)?;
+                emit_socket_batch(cli, scan_targets, &facts, api_state)?;
                 continue;
             }
 
@@ -270,7 +266,7 @@ fn serve_unix_socket_sessions(
 
     #[cfg(not(target_family = "unix"))]
     {
-        let _ = path;
+        let _ = (path, scan_targets, api_state);
         Err(MachineError::new(
             "unix_socket_unsupported",
             ErrorCategory::Environment,
@@ -284,6 +280,7 @@ fn serve_unix_socket_sessions(
 fn serve_tcp_socket_sessions(
     cli: &Cli,
     addr: &str,
+    scan_targets: &[ScanTarget],
     api_service: Option<ApiService>,
 ) -> Result<(), MachineError> {
     let locale = UiLocale::detect();
@@ -297,15 +294,6 @@ fn serve_tcp_socket_sessions(
         ],
         "starting tcp socket service",
     );
-    let scan_targets = scan_targets_for_cli(cli).map_err(|message| {
-        MachineError::new(
-            "scan_target_resolve_failed",
-            ErrorCategory::Input,
-            message,
-            false,
-            2,
-        )
-    })?;
     let listener = TcpListener::bind(addr).map_err(|err| {
         log_socket_service_failure(
             EVENT_SOCKET_LISTENER_BIND_FAILED,
@@ -357,13 +345,7 @@ fn serve_tcp_socket_sessions(
                 log_socket_loop_recovered("tcp", addr, recovered);
             }
             handled_sessions += 1;
-            let mut outputs = Vec::new();
-            for target in &scan_targets {
-                let export = run_binding_session(target.binding()?, &facts)?;
-                let export = annotate_export_trust(export, cli);
-                outputs.push((target.label(), export));
-            }
-            emit_scan_outputs(cli, &outputs, true, api_state)?;
+            emit_socket_batch(cli, scan_targets, &facts, api_state)?;
             continue;
         }
 
@@ -439,97 +421,31 @@ pub(crate) fn emit_rendered_with_checkpoint(
     checkpoint: Option<&dyn Fn() -> Result<(), MachineError>>,
     on_persist_error: impl FnOnce(String),
 ) -> Result<(), MachineError> {
+    // Analysis can call the configured sidecar. Only rendering is optional.
     let analysis = analysis_snapshot(export);
-    let protocol_surface = protocol_surface_for_target(name);
-    let summary_text = summary_line_with_analysis(name, export, &analysis);
-    let summary_json_body = summary_json_with_analysis(name, export, &analysis);
-    let findings_json_body = findings_json_with_analysis(name, export, &analysis);
-    let analysis_json_body = analysis_snapshot_json(&analysis);
-    let training_example_json_body = training_example_json_with_analysis(name, export, &analysis);
-    let export_json_body = export.to_json();
-    let report_json_body = single_target_report_json_with_analysis_and_surface(
-        name,
-        export,
-        &analysis,
-        protocol_surface.as_ref(),
-    );
-    let report_html_body = single_target_report_html_with_analysis_and_surface(
-        name,
-        export,
-        &analysis,
-        protocol_surface.as_ref(),
-    );
-    let (
-        has_external_sidecar_context,
-        has_external_evidence_chain_enrichment,
-        has_external_diagnostic_opinion,
-    ) = external_sidecar_presence(&analysis);
-    let (
-        has_external_capability_profile,
-        external_capability_status,
-        external_hint_status,
-        external_context_status,
-    ) = external_capability_summary(&analysis);
-    let external_sidecar_consumption_mode = external_sidecar_consumption_mode(&analysis);
-    let external_sidecar_trust_level = external_sidecar_trust_level(&analysis);
-    let write_output = || {
-        let findings;
-        let rendered = if let Some(report_format) = cli.report_format {
-            match report_format {
-                ReportFormat::Json => &report_json_body,
-                ReportFormat::Html => &report_html_body,
-            }
-        } else if cli.findings {
-            if cli.json {
-                &findings_json_body
-            } else {
-                findings = findings_text(name, export);
-                &findings
-            }
-        } else if cli.json {
-            if cli.summary_only {
-                &summary_json_body
-            } else {
-                &export_json_body
-            }
-        } else {
-            &summary_text
-        };
-        write_rendered_output(cli, rendered, append)
+    let protocol_surface = if api_state.is_some() || cli.report_format.is_some() {
+        protocol_surface_for_target(name)
+    } else {
+        None
     };
-    if let Some(commit) = checkpoint {
+    let view = TargetView {
+        name,
+        export,
+        analysis: &analysis,
+        surface: protocol_surface.as_ref(),
+    };
+    let prepared = api_state.map(|state| (state, view.api_target()));
+    let rendered = view.output(cli, prepared.as_ref().map(|(_, target)| target));
+    let pending = if let Some(commit) = checkpoint {
         // Do not announce or archive a successful capture before both writes succeed.
-        write_output()?;
+        write_rendered_output(cli, &rendered, append)?;
         commit()?;
-    }
-    if let Some(state) = api_state {
-        update_api_snapshot_for_single_with_protocol_surface(
-            state,
-            ApiRenderedTarget {
-                name: name.to_string(),
-                primary_module_family: analysis.primary_module_family.clone(),
-                evidence_posture: analysis.evidence_posture.clone(),
-                automation_outcome: analysis.automation_outcome.clone(),
-                summary_text: summary_text.clone(),
-                summary_json: summary_json_body.clone(),
-                findings_json: findings_json_body.clone(),
-                analysis_json: analysis_json_body.clone(),
-                training_example_json: training_example_json_body.clone(),
-                has_external_sidecar_context,
-                has_external_evidence_chain_enrichment,
-                has_external_diagnostic_opinion,
-                has_external_capability_profile,
-                external_capability_status,
-                external_hint_status,
-                external_context_status,
-                external_sidecar_trust_level,
-                external_sidecar_consumption_mode,
-                export_json: export_json_body.clone(),
-                report_json: report_json_body.clone(),
-                report_html: report_html_body.clone(),
-            },
-            protocol_surface,
-        );
+        None
+    } else {
+        Some(rendered.into_owned())
+    };
+    if let Some((state, target)) = prepared {
+        update_api_snapshot_for_single_with_protocol_surface(state, target, protocol_surface);
         // Capture windows already have a bounded atomic output/status pair.
         crate::data_api::update_api_capture_status(state, export.capture.as_ref());
         // Do not duplicate the full protocol catalog/history on every tick.
@@ -552,10 +468,26 @@ pub(crate) fn emit_rendered_with_checkpoint(
             on_persist_error(err);
         }
     }
-    if checkpoint.is_none() {
-        write_output()?;
+    if let Some(rendered) = pending {
+        write_rendered_output(cli, &rendered, append)?;
     }
     Ok(())
+}
+
+fn emit_socket_batch(
+    cli: &Cli,
+    targets: &[ScanTarget],
+    facts: &[FactEnvelope],
+    api_state: Option<&ApiState>,
+) -> Result<(), MachineError> {
+    // Refresh between submissions, never between targets of the same batch.
+    let context = RuntimeExportContext::discover();
+    let mut outputs = Vec::with_capacity(targets.len());
+    for target in targets {
+        let export = run_binding_session(target.binding()?, facts, &context)?;
+        outputs.push((target.label(), annotate_export_trust(export, cli)));
+    }
+    emit_scan_outputs(cli, &outputs, true, api_state)
 }
 
 fn emit_scan_outputs(
@@ -566,96 +498,62 @@ fn emit_scan_outputs(
 ) -> Result<(), MachineError> {
     let analyses = collect_analyses(outputs);
     let protocol_surfaces = collect_protocol_surfaces(outputs);
-    let scan_summary_text =
-        scan_report_text_with_analyses_and_surfaces(outputs, &analyses, &protocol_surfaces);
-    let scan_summary_json =
-        scan_report_json_with_analyses_and_surfaces(outputs, &analyses, &protocol_surfaces);
-    let scan_analysis_json = scan_analysis_json_array(outputs, &analyses);
-    let scan_training_example_json = training_example_json_array(outputs, &analyses);
-    let scan_report_html_body =
-        scan_report_html_with_analyses_and_surfaces(outputs, &analyses, &protocol_surfaces);
-    if let Some(state) = api_state {
-        let targets = outputs
-            .iter()
-            .zip(analyses.iter())
-            .zip(protocol_surfaces.iter())
-            .map(|(((name, export), analysis), protocol_surface)| {
-                let (
-                    has_external_sidecar_context,
-                    has_external_evidence_chain_enrichment,
-                    has_external_diagnostic_opinion,
-                ) = external_sidecar_presence(analysis);
-                let (
-                    has_external_capability_profile,
-                    external_capability_status,
-                    external_hint_status,
-                    external_context_status,
-                ) = external_capability_summary(analysis);
-                let external_sidecar_consumption_mode = external_sidecar_consumption_mode(analysis);
-                let external_sidecar_trust_level = external_sidecar_trust_level(analysis);
-                ApiRenderedTarget {
-                    name: name.clone(),
-                    primary_module_family: analysis.primary_module_family.clone(),
-                    evidence_posture: analysis.evidence_posture.clone(),
-                    automation_outcome: analysis.automation_outcome.clone(),
-                    summary_text: summary_line_with_analysis(name, export, analysis),
-                    summary_json: summary_json_with_analysis(name, export, analysis),
-                    findings_json: findings_json_with_analysis(name, export, analysis),
-                    analysis_json: analysis_snapshot_json(analysis),
-                    training_example_json: training_example_json_with_analysis(
-                        name, export, analysis,
-                    ),
-                    has_external_sidecar_context,
-                    has_external_evidence_chain_enrichment,
-                    has_external_diagnostic_opinion,
-                    has_external_capability_profile,
-                    external_capability_status,
-                    external_hint_status,
-                    external_context_status,
-                    external_sidecar_trust_level,
-                    external_sidecar_consumption_mode,
-                    export_json: export.to_json(),
-                    report_json: single_target_report_json_with_analysis_and_surface(
-                        name,
-                        export,
-                        analysis,
-                        protocol_surface.as_ref(),
-                    ),
-                    report_html: single_target_report_html_with_analysis_and_surface(
-                        name,
-                        export,
-                        analysis,
-                        protocol_surface.as_ref(),
-                    ),
-                }
-            })
-            .collect::<Vec<_>>();
-        update_api_snapshot_for_scan_with_protocol_surfaces(
-            state,
-            targets,
-            protocol_surfaces,
-            scan_summary_text.clone(),
-            scan_summary_json.clone(),
-            scan_analysis_json,
-            scan_training_example_json,
-            scan_summary_json.clone(),
-            scan_report_html_body.clone(),
-        );
-        if let Err(err) = persist_api_snapshot(state) {
-            log_warn_event(
-                "api_snapshot",
-                EVENT_SNAPSHOT_PERSIST_FAILED,
-                &[("error", err.to_string())],
-                "failed to persist latest api snapshot",
-            );
+    let format = cli.report_format.or(cli.json.then_some(ReportFormat::Json));
+    let render = |format| match format {
+        Some(ReportFormat::Html) => {
+            scan_report_html_with_analyses_and_surfaces(outputs, &analyses, &protocol_surfaces)
         }
-    }
-    let rendered = match cli.report_format {
-        Some(ReportFormat::Html) => scan_report_html_body,
-        Some(ReportFormat::Json) => scan_summary_json,
-        None if cli.json => scan_summary_json,
-        None => scan_summary_text,
+        Some(ReportFormat::Json) => {
+            scan_report_json_with_analyses_and_surfaces(outputs, &analyses, &protocol_surfaces)
+        }
+        None => scan_report_text_with_analyses_and_surfaces(outputs, &analyses, &protocol_surfaces),
     };
+    let Some(state) = api_state else {
+        return write_rendered_output(cli, &render(format), append);
+    };
+
+    let targets = outputs
+        .iter()
+        .zip(&analyses)
+        .zip(&protocol_surfaces)
+        .map(|(((name, export), analysis), surface)| {
+            TargetView {
+                name,
+                export,
+                analysis,
+                surface: surface.as_ref(),
+            }
+            .api_target()
+        })
+        .collect();
+    let text = render(None);
+    let json = render(Some(ReportFormat::Json));
+    let html = render(Some(ReportFormat::Html));
+    let rendered = match format {
+        Some(ReportFormat::Html) => &html,
+        Some(ReportFormat::Json) => &json,
+        None => &text,
+    }
+    .clone();
+    update_api_snapshot_for_scan_with_protocol_surfaces(
+        state,
+        targets,
+        protocol_surfaces,
+        text,
+        json.clone(),
+        scan_analysis_json_array(outputs, &analyses),
+        training_example_json_array(outputs, &analyses),
+        json,
+        html,
+    );
+    if let Err(err) = persist_api_snapshot(state) {
+        log_warn_event(
+            "api_snapshot",
+            EVENT_SNAPSHOT_PERSIST_FAILED,
+            &[("error", err.to_string())],
+            "failed to persist latest api snapshot",
+        );
+    }
     write_rendered_output(cli, &rendered, append)
 }
 
@@ -711,69 +609,4 @@ fn write_rendered_output(cli: &Cli, rendered: &str, append: bool) -> Result<(), 
         println!("{rendered}");
     }
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::fs;
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    #[test]
-    fn append_output_does_not_read_or_rewrite_existing_bytes() {
-        let root = std::env::temp_dir().join(format!(
-            "gewyvern-render-append-{}",
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .expect("system clock must follow the epoch")
-                .as_nanos()
-        ));
-        fs::create_dir_all(&root).expect("test output directory must be created");
-        let path = root.join("report.log");
-        atomic_write_bounded_private_file(&path, &[0xff, b'\n'], MAX_RENDERED_OUTPUT_BYTES)
-            .expect("non-UTF-8 prefix must be written");
-        let cli = Cli::from_args(["--out".to_string(), path.to_string_lossy().into_owned()])
-            .expect("test CLI must parse");
-
-        write_rendered_output(&cli, "next", true).expect("append must succeed");
-
-        assert_eq!(
-            fs::read(&path).expect("appended output must be readable"),
-            [0xff, b'\n', b'n', b'e', b'x', b't', b'\n']
-        );
-        fs::remove_dir_all(root).expect("test output directory must be removed");
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn append_output_rejects_symlinks_without_touching_their_targets() {
-        use std::os::unix::fs::symlink;
-
-        let root = std::env::temp_dir().join(format!(
-            "gewyvern-render-append-symlink-{}",
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .expect("system clock must follow the epoch")
-                .as_nanos()
-        ));
-        fs::create_dir_all(&root).expect("test output directory must be created");
-        let outside = root.join("outside.log");
-        let path = root.join("report.log");
-        fs::write(&outside, b"outside").expect("outside file must be written");
-        symlink(&outside, &path).expect("output symlink must be created");
-        let cli = Cli::from_args(["--out".to_string(), path.to_string_lossy().into_owned()])
-            .expect("test CLI must parse");
-
-        let error = write_rendered_output(&cli, "next", true).unwrap_err();
-
-        assert_eq!(error.code, "output_append_failed");
-        assert_eq!(fs::read(&outside).unwrap(), b"outside");
-        assert!(
-            fs::symlink_metadata(&path)
-                .unwrap()
-                .file_type()
-                .is_symlink()
-        );
-        fs::remove_dir_all(root).expect("test output directory must be removed");
-    }
 }

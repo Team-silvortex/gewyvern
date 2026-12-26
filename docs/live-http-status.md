@@ -1,5 +1,9 @@
 # Observe HTTP/1.1 Response Statuses
 
+Already have the JSON? [Inspect a saved HTTP/1.1 report](http-evidence.md)
+on a different machine without attaching a collector. The example separates
+request timing, socket idle time and an unfinished response.
+
 Use this on Linux to check what status prefix a **new connection from your own
 client workload** actually received, including when the prefix spans TCP
 segments. Start the observer before making the request. Specify the client's

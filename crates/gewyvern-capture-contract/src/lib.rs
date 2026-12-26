@@ -1,6 +1,25 @@
 //! Shared by the Linux collector, export decoder and offline evidence readers.
 use serde::{Deserialize, Serialize};
 
+/// Common boundaries for saved observations, not live collector quotas.
+pub mod saved {
+    pub const MAX_FACTS: usize = 65_536;
+    pub const MAX_TIMESTAMP_MS: u64 = 253_402_300_799_999;
+
+    pub fn valid_id(id: &str) -> bool {
+        (1..=96).contains(&id.len())
+            && id.as_bytes()[0].is_ascii_alphanumeric()
+            && id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
+    }
+
+    /// Capture paths use Linux syntax even when read on another platform.
+    pub fn valid_scope(path: &str) -> bool {
+        path.starts_with('/') && path.len() <= 4096 && !path.chars().any(char::is_control)
+    }
+}
+
 // Decimal strings retain exact u64 counts in JavaScript/UI consumers.
 mod decimal {
     use serde::{Deserialize, Deserializer, Serializer};
@@ -63,6 +82,15 @@ pub enum CaptureState {
 }
 
 impl CaptureSnapshot {
+    /// A failed drain can publish a final batch alongside the last *earlier*
+    /// counter snapshot. Never treat that tail as reconciled or add its count
+    /// to the cumulative totals. See the failure path in capture_runtime.
+    pub fn admits_saved_window(&self, count: usize) -> bool {
+        count <= saved::MAX_FACTS
+            && (count as u64 <= self.retained
+                || (self.state == CaptureState::Failed && !self.final_accounted && self.incomplete))
+    }
+
     /// Final accounting and completeness are separate claims. A running
     /// publication may have records in flight between these counters.
     pub fn valid_accounting(&self) -> bool {

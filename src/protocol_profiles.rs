@@ -19,6 +19,7 @@ use registry::{
     scan_protocol_registry_in_strict,
 };
 use silvortex_bounded_io::open_bounded_regular_file;
+use std::borrow::Borrow;
 use std::fs;
 use std::io::Read;
 use std::path::Path;
@@ -72,6 +73,26 @@ pub struct ProtocolSummary {
     pub aliases: Vec<String>,
     pub cluster_hint: Option<ProtocolClusterHintSummary>,
     pub entries: Vec<ProtocolEntrySummary>,
+}
+
+impl ProtocolSummary {
+    /// Resolve a canonical family entry or one of its entry aliases without
+    /// rediscovering the registry or cloning the rest of this family.
+    pub fn surface(&self, entry: &str) -> Option<ProtocolSurfaceSummary> {
+        self.surface_with_overlay(entry, None)
+    }
+
+    fn surface_with_overlay(
+        &self,
+        entry: &str,
+        overlay: Option<String>,
+    ) -> Option<ProtocolSurfaceSummary> {
+        let selected = self
+            .entries
+            .iter()
+            .find(|item| item.mode == entry || item.aliases.iter().any(|alias| alias == entry))?;
+        Some(built_in_protocol_surface(self, selected, overlay))
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -173,6 +194,12 @@ impl ProtocolCatalogSnapshot {
         built_in_protocol_summary(protocol)
     }
 
+    pub fn protocol_surface(&self, protocol: &str, entry: &str) -> Option<ProtocolSurfaceSummary> {
+        protocol_surface_with_summary_lookup(protocol, entry, |family| {
+            self.protocol_summary(family)
+        })
+    }
+
     pub fn resolve_protocol_profile(
         &self,
         protocol: &str,
@@ -213,7 +240,7 @@ pub fn protocol_summary(protocol: &str) -> Option<ProtocolSummary> {
 }
 
 pub fn protocol_surface(protocol: &str, entry: &str) -> Option<ProtocolSurfaceSummary> {
-    protocol_surface_with_summary_lookup(protocol, entry, protocol_summary)
+    ProtocolCatalogSnapshot::discover().protocol_surface(protocol, entry)
 }
 
 pub fn protocol_surface_from_summaries(
@@ -222,55 +249,44 @@ pub fn protocol_surface_from_summaries(
     entry: &str,
 ) -> Option<ProtocolSurfaceSummary> {
     protocol_surface_with_summary_lookup(protocol, entry, |protocol| {
-        summaries
-            .iter()
-            .find(|summary| {
-                summary.protocol == protocol
-                    || summary.aliases.iter().any(|alias| alias == protocol)
-            })
-            .cloned()
+        summaries.iter().find(|summary| {
+            summary.protocol == protocol || summary.aliases.iter().any(|alias| alias == protocol)
+        })
     })
 }
 
-fn protocol_surface_with_summary_lookup(
+fn protocol_surface_with_summary_lookup<S: Borrow<ProtocolSummary>>(
     protocol: &str,
     entry: &str,
-    mut summary_for: impl FnMut(&str) -> Option<ProtocolSummary>,
+    mut summary_for: impl FnMut(&str) -> Option<S>,
 ) -> Option<ProtocolSurfaceSummary> {
     let raw_protocol = protocol;
     let (protocol, _) = split_protocol_alias(protocol);
     let selected_overlay = selected_overlay_for_alias(raw_protocol).map(str::to_string);
-    let (summary, selected_entry) = if let Some(summary) = summary_for(protocol) {
-        let selected_entry = summary
-            .entries
-            .iter()
-            .find(|item| item.mode == entry || item.aliases.iter().any(|alias| alias == entry))?
-            .mode
-            .clone();
-        (summary, selected_entry)
-    } else {
-        let alias = protocol_entry_aliases().find(|alias| alias.alias == protocol)?;
-        let summary = summary_for(alias.protocol)?;
-        let selected_entry = alias.entry?;
-        if selected_entry != entry {
-            return None;
-        }
-        (summary, selected_entry.to_string())
-    };
-    built_in_protocol_surface(summary, selected_entry, selected_overlay)
+    if let Some(summary) = summary_for(protocol) {
+        return summary
+            .borrow()
+            .surface_with_overlay(entry, selected_overlay);
+    }
+    let alias = protocol_entry_aliases().find(|alias| alias.alias == protocol)?;
+    if alias.entry? != entry {
+        return None;
+    }
+    let summary = summary_for(alias.protocol)?;
+    let summary = summary.borrow();
+    let selected = summary.entries.iter().find(|item| item.mode == entry)?;
+    Some(built_in_protocol_surface(
+        summary,
+        selected,
+        selected_overlay,
+    ))
 }
 
 pub fn protocol_surface_from_summary(
     summary: ProtocolSummary,
     entry: &str,
 ) -> Option<ProtocolSurfaceSummary> {
-    let selected_entry = summary
-        .entries
-        .iter()
-        .find(|item| item.mode == entry || item.aliases.iter().any(|alias| alias == entry))?
-        .mode
-        .clone();
-    built_in_protocol_surface(summary, selected_entry, None)
+    summary.surface(entry)
 }
 
 pub fn protocol_names() -> Vec<String> {

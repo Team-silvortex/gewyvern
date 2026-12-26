@@ -1,6 +1,6 @@
 # Branding Assets
 
-This directory keeps the current `gewyvern` brand assets for the `v2.8.x`
+This directory keeps the current `gewyvern` brand assets for the `v2.9.x`
 line.
 
 ## Current Files

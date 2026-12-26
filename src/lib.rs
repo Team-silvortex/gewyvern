@@ -11,6 +11,8 @@ pub mod certificate_state;
 pub mod certificate_validity;
 pub mod demo;
 pub mod dsl;
+#[cfg(not(target_family = "wasm"))]
+pub mod evidence;
 pub mod export;
 pub mod flow;
 pub mod fragment;
