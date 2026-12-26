@@ -1,0 +1,55 @@
+{
+  "kind": "otlp_exchange_trace",
+  "schema_version": 1,
+  "source": {
+    "kind": "grpc_exchange_trace",
+    "schema_version": 1,
+    "connections": [
+      {
+        "events": [
+          {"from":"client","frame":{"type":"request_headers","stream_id":1,"end_stream":false},"grpc_request":true},
+          {"from":"client","frame":{"type":"data","stream_id":1,"data_octets":69,"flow_controlled_octets":69,"end_stream":true},"message_headers":[{"compressed":false,"message_octets":64}]},
+          {"from":"client","frame":{"type":"request_headers","stream_id":3,"end_stream":false},"grpc_request":true},
+          {"from":"client","frame":{"type":"data","stream_id":3,"data_octets":69,"flow_controlled_octets":69,"end_stream":true},"message_headers":[{"compressed":false,"message_octets":64}]},
+          {"from":"client","frame":{"type":"request_headers","stream_id":5,"end_stream":false},"grpc_request":true},
+          {"from":"client","frame":{"type":"data","stream_id":5,"data_octets":69,"flow_controlled_octets":69,"end_stream":true},"message_headers":[{"compressed":false,"message_octets":64}]},
+          {"from":"server","frame":{"type":"response_headers","stream_id":1,"status":200,"end_stream":false}},
+          {"from":"server","frame":{"type":"data","stream_id":1,"data_octets":3,"flow_controlled_octets":3,"end_stream":false},"message_headers":[]},
+          {"from":"server","frame":{"type":"response_headers","stream_id":3,"status":200,"end_stream":false}},
+          {"from":"server","frame":{"type":"data","stream_id":3,"data_octets":5,"flow_controlled_octets":5,"end_stream":false},"message_headers":[{"compressed":false,"message_octets":0}]},
+          {"from":"server","frame":{"type":"response_headers","stream_id":5,"status":200,"end_stream":true},"grpc_status":14},
+          {"from":"server","frame":{"type":"trailers","stream_id":3},"grpc_status":0},
+          {"from":"server","frame":{"type":"data","stream_id":1,"data_octets":12,"flow_controlled_octets":12,"end_stream":false},"message_headers":[{"compressed":false,"message_octets":10}]},
+          {"from":"server","frame":{"type":"trailers","stream_id":1},"grpc_status":0}
+        ]
+      },
+      {
+        "events": [
+          {"from":"client","frame":{"type":"request_headers","stream_id":1,"end_stream":false},"grpc_request":true},
+          {"from":"client","frame":{"type":"data","stream_id":1,"data_octets":69,"flow_controlled_octets":69,"end_stream":true},"message_headers":[{"compressed":false,"message_octets":64}]},
+          {"from":"server","frame":{"type":"response_headers","stream_id":1,"status":200,"end_stream":false}},
+          {"from":"server","frame":{"type":"data","stream_id":1,"data_octets":21,"flow_controlled_octets":21,"end_stream":false},"message_headers":[{"compressed":false,"message_octets":16}]},
+          {"from":"server","frame":{"type":"trailers","stream_id":1},"grpc_status":0},
+          {"from":"client","frame":{"type":"request_headers","stream_id":3,"end_stream":false},"grpc_request":true},
+          {"from":"client","frame":{"type":"data","stream_id":3,"data_octets":69,"flow_controlled_octets":69,"end_stream":true},"message_headers":[{"compressed":false,"message_octets":64}]},
+          {"from":"server","frame":{"type":"response_headers","stream_id":3,"status":200,"end_stream":false}},
+          {"from":"server","frame":{"type":"data","stream_id":3,"data_octets":13,"flow_controlled_octets":13,"end_stream":false},"message_headers":[{"compressed":false,"message_octets":8}]},
+          {"from":"server","frame":{"type":"trailers","stream_id":3},"grpc_status":0}
+        ]
+      }
+    ]
+  },
+  "requests": [
+    {"at":{"connection_index":0,"stream_id":5,"event_index":4},"signal":"logs","sent_items":50},
+    {"at":{"connection_index":1,"stream_id":3,"event_index":5},"signal":"metrics","sent_items":6},
+    {"at":{"connection_index":0,"stream_id":1,"event_index":0},"signal":"traces","sent_items":10},
+    {"at":{"connection_index":1,"stream_id":1,"event_index":0},"signal":"traces","sent_items":5},
+    {"at":{"connection_index":0,"stream_id":3,"event_index":2},"signal":"logs","sent_items":7}
+  ],
+  "responses": [
+    {"at":{"connection_index":1,"stream_id":3,"event_index":8},"signal":"metrics","partial_success":{"rejected_data_points":6}},
+    {"at":{"connection_index":0,"stream_id":3,"event_index":9},"signal":"logs"},
+    {"at":{"connection_index":0,"stream_id":1,"event_index":12},"signal":"traces","partial_success":{"rejected_spans":"2"}},
+    {"at":{"connection_index":1,"stream_id":1,"event_index":3},"signal":"traces","partial_success":{"message_present":true}}
+  ]
+}

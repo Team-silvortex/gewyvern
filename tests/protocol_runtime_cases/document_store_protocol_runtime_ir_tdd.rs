@@ -1,3 +1,4 @@
+use crate::package_fixture::{EXPORT_CONTEXT, checkout_package};
 use crate::support;
 
 use gewyvern::dsl::compile_file;
@@ -5,7 +6,6 @@ use gewyvern::export::{ExportBundle, ProtocolIr};
 use gewyvern::flow::ProgramOperation;
 use gewyvern::ledger::PacketDir;
 use gewyvern::ledger::PacketDir::{Egress, Ingress};
-use gewyvern::protocol_profiles::protocol_dsl_path;
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
 use std::time::{Duration, SystemTime};
 use support::{
@@ -331,7 +331,7 @@ fn other_inbound_messages_do_not_count_as_the_selected_reply() {
 }
 
 fn package_config(family: &str, entry: &str) -> SessionConfig {
-    let path = protocol_dsl_path(family, Some(entry)).unwrap();
+    let path = checkout_package(family, entry);
     SessionConfig::for_binding(compile_file(&path).unwrap()).unwrap()
 }
 
@@ -425,7 +425,7 @@ fn run_session(
     }
 
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(100));
-    session.export_bundle()
+    session.export_bundle_with_context(&EXPORT_CONTEXT)
 }
 
 fn assert_protocol_surface(ir: &ProtocolIr, protocol: &str, entry: &str, shelf: &str) {

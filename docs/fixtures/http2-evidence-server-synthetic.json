@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "kind": "http2_server_frames",
+  "scope": "ipv4_loopback_client_ingress",
+  "cgroup": "/sys/fs/cgroup/example-private",
+  "remote_tcp_port": 8080,
+  "incomplete": false,
+  "counters": {
+    "unanchored_payload_packets": 0,
+    "missing_cookie": 0,
+    "admission_failures": 0,
+    "invalid_packets": 0
+  },
+  "connections": [
+    {
+      "socket_cookie": "82003",
+      "local_port": 45222,
+      "outcome": "framed",
+      "server_payload_segments": 4,
+      "events": [
+        {"type":"end_stream","stream_id":3,"frame":"headers"},
+        {"type":"rst_stream","stream_id":1,"error_code":8},
+        {"type":"goaway","last_stream_id":3,"error_code":0}
+      ],
+      "continued_header_blocks": 1,
+      "data_accounting": {
+        "frames": 1,
+        "data_octets": "17",
+        "flow_controlled_octets": "17",
+        "padding_overhead_octets": "0"
+      }
+    }
+  ]
+}

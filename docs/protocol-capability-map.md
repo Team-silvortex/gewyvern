@@ -191,6 +191,33 @@ records contribute durations. It checks selected saved totals without
 reconstructing retired samples. This adds no new live observer or support
 for encrypted traffic.
 
+## Saved HTTP/2 Observations
+
+The [offline HTTP/2 reader](http2-evidence.md) checks all four saved
+[`capture-http2`](live-http2.md) formats. Repeated stream IDs are scoped
+to one socket. Interleaved DATA, a reset, and a peer's grant are different
+observations. Only a separate ordered trace can establish overlapping
+requests and model sender credit. It adds no live header decoding,
+cross-direction clock, encrypted traffic support or stall measurement.
+
+## Saved gRPC Observations
+
+The [offline gRPC reader](grpc-evidence.md) keeps HTTP status, explicit
+`grpc-status` and stream resets separate. An independent
+`grpc_exchange_trace` supplies gRPC request markers, ordered message
+lengths and terminal codes. A saved HTTP/2 report alone cannot establish
+an RPC outcome. This does not expand the [gRPC fixture recognizer](book/reference-grpc-surface.md)
+or add live header, payload or Protobuf decoding.
+
+## Saved OTLP Observations
+
+The [offline OTLP reader](otlp-evidence.md) correlates separately verified
+export markers with a saved HTTP/1.1 timing report, ordered HTTP/2 trace or
+gRPC trace. A successful transport can still carry a rejection count.
+Warnings with zero rejected items, partial rejection, total rejection and
+failed calls have different evidence. This is not a live collector test or
+proof of downstream persistence. The prepared entries below are unchanged.
+
 ## Saved Redis RESP2 Observations
 
 The [offline Redis reader](redis-evidence.md) separates top-level errors,
@@ -236,6 +263,15 @@ Present, DUP, SUBACK outcomes and QoS controls per saved
 trace can follow a publication across accepted session resumptions.
 It keeps the two publishers' packet ID spaces separate and does not
 equate a handshake with delivery to the application.
+
+## Saved Kafka Produce Observations
+
+The [offline Produce reader](kafka-evidence.md) pairs requests and
+responses by connection and correlation ID, then compares results by
+topic index and partition. A complete result set can contain both
+acknowledgements and errors. Only explicit batch references join retries,
+including retries on another connection. This uses decoded synthetic
+metadata; it adds no live Kafka capture or proof of transaction commit.
 
 ## UDP Message Evidence
 
@@ -340,6 +376,9 @@ lists the sampling bounds and the limit on outstanding keys.
 
 ## RPC And Stream Evidence
 
+For saved export receipts rather than these prepared packet checks, see
+[Saved OTLP Observations](#saved-otlp-observations).
+
 The [12 offline entry checks](../tests/protocol_runtime_cases/rpc_protocol_runtime_ir_tdd.rs)
 separate packet stages from exchanges. For example, gRPC DATA on stream 3
 can still appear in `program_flows` when the request used stream 1. It cannot
@@ -413,6 +452,8 @@ in `program_flows`. An ACK seen earlier does not count. A later ACK can
 qualify the ordered pair, but the order alone cannot identify the message.
 Kafka and ZooKeeper now use `receive_broker_data` and `receive_ensemble_data`
 for uncorrelated inbound data rather than naming a specific reply.
+For Kafka partition outcomes, see the separate
+[saved Produce trace](#saved-kafka-produce-observations).
 
 ## Database Packet Evidence
 

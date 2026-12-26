@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "kind": "http2_exchange_trace",
+  "connections": [
+    {
+      "events": [
+        {"from":"client","frame":{"type":"settings_initial_window_size","initial_window_octets":32,"delta_octets":-65503}},
+        {"from":"client","frame":{"type":"request_headers","stream_id":1,"end_stream":true}},
+        {"from":"client","frame":{"type":"request_headers","stream_id":3,"end_stream":true}},
+        {"from":"server","frame":{"type":"response_headers","stream_id":1,"status":103,"end_stream":false}},
+        {"from":"server","frame":{"type":"response_headers","stream_id":1,"status":200,"end_stream":false}},
+        {"from":"server","frame":{"type":"data","stream_id":1,"data_octets":24,"flow_controlled_octets":24,"end_stream":false}},
+        {"from":"client","frame":{"type":"settings_initial_window_size","initial_window_octets":10,"delta_octets":-22}},
+        {"from":"server","frame":{"type":"response_headers","stream_id":3,"status":200,"end_stream":false}},
+        {"from":"server","frame":{"type":"data","stream_id":3,"data_octets":5,"flow_controlled_octets":7,"end_stream":false}},
+        {"from":"client","frame":{"type":"window_update","stream_id":1,"increment_octets":13}},
+        {"from":"client","frame":{"type":"window_update","stream_id":1,"increment_octets":1}},
+        {"from":"server","frame":{"type":"data","stream_id":3,"data_octets":3,"flow_controlled_octets":3,"end_stream":true}},
+        {"from":"client","frame":{"type":"window_update","stream_id":1,"increment_octets":1}},
+        {"from":"server","frame":{"type":"data","stream_id":1,"data_octets":1,"flow_controlled_octets":1,"end_stream":true}},
+        {"from":"client","frame":{"type":"request_headers","stream_id":5,"end_stream":false}},
+        {"from":"client","frame":{"type":"rst_stream","stream_id":5,"error_code":8}},
+        {"from":"server","frame":{"type":"goaway","last_stream_id":5,"error_code":0}}
+      ]
+    }
+  ]
+}

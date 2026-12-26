@@ -203,6 +203,102 @@ implementations, not released versions. It excludes fixture generation,
 process startup, file I/O and rendering. These are not live broker
 measurements or a pass threshold.
 
+### Saved HTTP/2 Reader
+
+```sh
+cargo test --release --locked -p gewyvern --test http2_evidence_tdd limits::saved_window_profile -- --exact --ignored --nocapture
+```
+
+On macOS arm64 with Rust 1.98.0, three batches (5, 9 and 9 alternating
+pairs) used 64 synthetic connections per [HTTP/2 input](http2-evidence.md).
+Each Release run warmed up once, then measured 21 in-memory calls to
+`diagnose` including validation, report construction and drop. The table
+gives the median of all 23 run medians per implementation.
+
+| Input | Events | JSON bytes | Initial implementation | Direct fields and active sending halves |
+| --- | ---: | ---: | ---: | ---: |
+| 24 DATA events per direction per socket | 3,072 | 326,305 | 1.513 ms | 1.248 ms |
+| 128 requests per socket, final headers in reverse order | 16,384 | 1,533,954 | 10.971 ms | 10.292 ms |
+
+The direct reader borrows unescaped tags, validates fields without buffering
+each tagged frame, and retires sender budgets as streams close. Its batch
+medians varied from 0.982 to 1.621 ms for DATA and 6.244 to 17.020 ms for
+ordered requests. The last batch also used the shared report-kind check.
+These development measurements are sensitive to host load, not a release
+comparison or a CI threshold. They exclude fixture construction, startup,
+file I/O, serialization and live capture.
+
+### Saved gRPC Reader
+
+```sh
+cargo test --release --locked -p gewyvern --test grpc_evidence_tdd limits::saved_window_profile -- --exact --ignored --nocapture
+```
+
+On macOS arm64 with Rust 1.98.0, nine Release runs of the
+[gRPC reader](grpc-evidence.md) used 64 synthetic connections per input.
+Each run warmed up once, then timed 21 in-memory calls to `diagnose`.
+The last two columns summarize the nine run medians.
+
+| Ordered metadata | JSON bytes | Median | Range |
+| --- | ---: | ---: | ---: |
+| 8,192 requests, reverse-order Trailers-Only responses, half with nonzero status | 1,832,961 | 9.682 ms | 9.235 to 9.788 ms |
+| 32,768 empty response messages, 32 prefixes per DATA | 1,486,401 | 4.534 ms | 4.469 to 5.842 ms |
+
+These measurements include HTTP/2 correlation, gRPC message accounting,
+report construction and drop. They exclude fixture preparation, process
+startup, file access, JSON output and any network activity. They are not
+RPC latencies, live capture rates or CI thresholds.
+
+### Saved OTLP Reader
+
+```sh
+cargo test --release --locked -p gewyvern --test otlp_evidence_tdd windows::saved_window_profile -- --exact --ignored --nocapture
+```
+
+On macOS arm64 with Rust 1.98.0, 27 Release runs of the
+[OTLP reader](otlp-evidence.md) each warmed up once per input, then
+timed 21 calls to `diagnose`. The last two columns summarize the 27
+run medians. Inputs are [synthetic metadata](../tests/otlp_evidence_tdd/windows.rs).
+
+| Saved export evidence | JSON bytes | Median | Range |
+| --- | ---: | ---: | ---: |
+| 512 rolling HTTP/1.1 pairs, int64 counter extremes | 246,245 | 2.014 ms | 1.617 to 2.907 ms |
+| 8,192 empty HTTP/2 exports, reverse response order | 3,000,152 | 33.698 ms | 28.915 to 48.685 ms |
+| 5 gRPC exports across 2 connections, mixed outcomes | 4,191 | 43.375 us | 37.333 to 71.208 us |
+
+Includes transport validation, association, OTLP totals and report drop.
+Excludes fixture generation, file I/O, CLI startup, output serialization
+and network activity. These are not exporter timings or CI thresholds.
+
+### Saved Kafka Produce Reader
+
+```sh
+cargo test --release --locked -p gewyvern --test kafka_evidence_tdd windows::saved_window_profile -- --exact --ignored --nocapture
+```
+
+On macOS arm64 with Rust 1.98.0, each of 9 Release runs warmed up the
+[Kafka reader](kafka-evidence.md) once per [synthetic input](../tests/kafka_evidence_tdd/windows.rs)
+and timed 21 calls to `diagnose`. The last two columns summarize the
+9 run medians.
+
+| Saved Produce evidence | JSON bytes | Median | Range |
+| --- | ---: | ---: | ---: |
+| 4 requests on 2 connections, mixed outcomes | 2,038 | 17.542 us | 14.750 to 19.792 us |
+| 8,192 pairs on 64 connections, 1 partition per request | 1,895,562 | 20.676 ms | 19.146 to 21.969 ms |
+| 64 retry chains of 128 attempts, reversed partition replies | 1,310,523 | 11.629 ms | 9.357 to 12.453 ms |
+
+Includes validation, request and retry association, aggregation and report
+drop. Excludes input generation, file I/O, CLI startup, output serialization
+and network activity. These are not broker latencies or CI thresholds.
+
+Separately, `/usr/bin/time -l` measured peak RSS for one text-mode
+`gewyvern evidence kafka --report` process per build, reading the same
+8,192-pair file (1,895,563 bytes with a trailing newline). Using the
+bounded sequence length hint instead of reserving 64 slots for every
+single-partition frame reduced observed RSS from 54.0 to 11.2 MiB
+(Release) and 57.8 to 16.6 MiB (lean). Text and JSON results matched
+before and after. This is a single workload, not a general memory bound.
+
 ## Native Build Workflow Baseline
 
 The `2026-08-28` macOS arm64 calibration used an 8-logical-CPU, 16 GiB host,

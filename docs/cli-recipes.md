@@ -125,6 +125,12 @@ From the repository root, try the synthetic examples without live capture:
 gewyvern evidence --help
 gewyvern evidence dns --tcp docs/fixtures/dns-evidence-tcp-synthetic.json --json
 gewyvern evidence http --report docs/fixtures/http-evidence-timing-synthetic.json --json
+gewyvern evidence http2 --report docs/fixtures/http2-evidence-flow-synthetic.json
+gewyvern evidence http2 --report docs/fixtures/http2-evidence-ordered-synthetic.json --json
+gewyvern evidence grpc --report docs/fixtures/grpc-evidence-status-synthetic.json
+gewyvern evidence grpc --report docs/fixtures/grpc-evidence-streaming-synthetic.json --json
+gewyvern evidence otlp --report docs/fixtures/otlp-evidence-grpc-synthetic.json
+gewyvern evidence otlp --report docs/fixtures/otlp-evidence-http-synthetic.json --json
 gewyvern evidence redis --report docs/fixtures/redis-evidence-timing-synthetic.json --json
 gewyvern evidence postgres --report docs/fixtures/postgres-evidence-backend-synthetic.json --json
 gewyvern evidence postgres --report docs/fixtures/postgres-evidence-recovery-synthetic.json --json
@@ -134,14 +140,21 @@ gewyvern evidence memcached --report docs/fixtures/memcached-evidence-backend-sy
 gewyvern evidence memcached --report docs/fixtures/memcached-evidence-pipeline-synthetic.json --json
 gewyvern evidence mqtt --report docs/fixtures/mqtt-evidence-backend-synthetic.json
 gewyvern evidence mqtt --report docs/fixtures/mqtt-evidence-resume-synthetic.json --json
+gewyvern evidence kafka --report docs/fixtures/kafka-evidence-produce-synthetic.json
+gewyvern evidence kafka --report docs/fixtures/kafka-evidence-retry-synthetic.json --json
 ```
 
-See [DNS](dns-evidence.md), [HTTP/1.1](http-evidence.md),
-[Redis RESP2](redis-evidence.md), [PostgreSQL](postgres-evidence.md),
-[MySQL Classic](mysql-evidence.md), [Memcached binary](memcached-evidence.md)
-and [MQTT 3.1.1](mqtt-evidence.md) for report formats. Both database recovery
-examples, the Memcached pipeline and the MQTT resumption use separate
-ordered traces, not backend captures.
+See [DNS](dns-evidence.md), [HTTP/1.1](http-evidence.md), [HTTP/2](http2-evidence.md),
+[gRPC](grpc-evidence.md), [OTLP](otlp-evidence.md), [Redis RESP2](redis-evidence.md), [PostgreSQL](postgres-evidence.md),
+[MySQL Classic](mysql-evidence.md), [Memcached binary](memcached-evidence.md),
+[MQTT 3.1.1](mqtt-evidence.md) and [Kafka Produce](kafka-evidence.md) for report formats. The second HTTP/2
+example, the gRPC traces, both database recovery examples, the Memcached
+pipeline, MQTT resumption and Kafka examples use independent ordered records, not
+capture reports. HTTP 200 alone does not establish a gRPC outcome.
+The OTLP examples pair the underlying report with independently observed
+export metadata. Even gRPC status zero alone is not an OTLP receipt.
+For Kafka, compare partition attempts with logical batches: two positive
+replies for a batch and its retry do not count the records twice.
 Exit 0 means the evidence was observed, not that each request succeeded.
 Exit 3 still has a usable report on stdout. Exit 2 with `--json`
 has a machine-readable input error on stderr instead.

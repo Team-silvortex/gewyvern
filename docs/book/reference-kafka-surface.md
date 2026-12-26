@@ -28,6 +28,10 @@ It cannot identify the API or qualify an operation without an outbound
 request. There is no length validation, correlation ID matching or outcome
 decoding.
 
+For already decoded Produce exchanges, use the separate
+[offline Kafka reader](../kafka-evidence.md). It requires independent
+request and response metadata. The packet prefixes above cannot supply it.
+
 ## Kafka Surface Map
 
 ### Metadata

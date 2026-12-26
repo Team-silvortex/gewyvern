@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "kind": "http2_push_settings",
+  "scope": "ipv4_loopback_client_bidirectional",
+  "cgroup": "/sys/fs/cgroup/example-private",
+  "remote_tcp_port": 8080,
+  "incomplete": false,
+  "counters": {
+    "unanchored_payload_packets": 0,
+    "missing_cookie": 0,
+    "admission_failures": 0,
+    "invalid_packets": 0
+  },
+  "connections": [
+    {
+      "socket_cookie": "82007",
+      "local_port": 45222,
+      "server": {
+        "outcome": "framed",
+        "payload_segments": 3,
+        "events": [
+          {"type":"push_promise","parent_stream_id":1,"promised_stream_id":2},
+          {"type":"end_stream","stream_id":1,"frame":"headers"}
+        ]
+      },
+      "client": {
+        "outcome": "framed",
+        "payload_segments": 2,
+        "events": [
+          {"type":"rst_stream","stream_id":2,"error_code":8}
+        ]
+      },
+      "push_settings": {
+        "status": "framed",
+        "client_frames": [
+          {
+            "round": 1,
+            "enable_push": true
+          },
+          {
+            "round": 2,
+            "enable_push": false
+          },
+          {
+            "round": 3,
+            "enable_push": null
+          }
+        ],
+        "acks_received": 2,
+        "pending_frames": 1,
+        "advertised_enabled": false,
+        "acknowledged_enabled": false,
+        "promises": [
+          {
+            "parent_stream_id": 1,
+            "promised_stream_id": 2,
+            "acknowledged_round": 1,
+            "evidence": "acknowledged_enabled"
+          }
+        ]
+      }
+    }
+  ]
+}

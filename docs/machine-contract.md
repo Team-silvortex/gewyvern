@@ -27,6 +27,22 @@ If you want the nearby companion shelves around this page, use:
   Separate `http_evidence` v1 report for prefixes, sequences and timed
   transactions. Recomputes retained metrics and checks selected saved
   totals. The capture schema and live diagnosis fields do not change.
+- [Saved HTTP/2 evidence](http2-evidence.md)
+  Separate `http2_evidence` v1 report for socket-local stream observations,
+  resets and grants. Only an independent `http2_exchange_trace` supplies the
+  ordered request and response markers used for association, concurrency
+  and modeled balances. The four capture formats are unchanged.
+- [Saved gRPC evidence](grpc-evidence.md)
+  Separate `grpc_evidence` v1 report. Only `grpc_exchange_trace` supplies
+  verified request markers, message lengths and explicit status codes.
+  The nested HTTP/2 report retains the request indexes; HTTP-only input
+  never produces an RPC summary. No capture or runtime schema change.
+- [Saved OTLP evidence](otlp-evidence.md)
+  Separate `otlp_evidence` v1 report. An `otlp_exchange_trace` links
+  independent markers to HTTP transactions or HTTP/2 and gRPC events.
+  Success, warnings, partial or total rejection and failed calls remain
+  distinct. Item counts are decimal strings or null. Bare transport reports
+  never produce export totals.
 - [Saved Redis RESP2 evidence](redis-evidence.md)
   Separate `redis_evidence` v1 report for ordered frame metadata, error
   locations and measured serial command timings. Batched replies alone
@@ -49,6 +65,12 @@ If you want the nearby companion shelves around this page, use:
   per-socket events only. Only an independent `mqtt311_exchange_trace`
   can associate QoS confirmations and retransmissions across sessions
   continued by the broker. Protocol completion does not prove delivery.
+- [Saved Kafka Produce evidence](kafka-evidence.md)
+  Separate `kafka_evidence` v1 report. Only an independent
+  `kafka_produce_exchange_trace` supplies socket-local correlation IDs
+  and per-partition results. `exchange_summary.requests` preserves attempts;
+  `batches` follows explicit retry links. No reply for `acks=0` is expected,
+  not proof of delivery. Broker errors do not measure lost records.
 - [docs/book/reference-diagnosis-spine.md](book/reference-diagnosis-spine.md)
   Exact lookup for the diagnosis fields most consumers read first.
 - [docs/service-behavior.md](service-behavior.md)

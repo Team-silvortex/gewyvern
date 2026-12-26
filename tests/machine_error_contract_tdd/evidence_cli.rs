@@ -16,11 +16,15 @@ fn catalog_matches_dispatch_root_help_and_unknown_command_guidance() {
     let names = [
         "dns",
         "http",
+        "http2",
+        "grpc",
+        "otlp",
         "redis",
         "postgres",
         "mysql",
         "memcached",
         "mqtt",
+        "kafka",
     ];
     let mut sections = Vec::new();
     for name in names {
@@ -40,7 +44,9 @@ fn catalog_matches_dispatch_root_help_and_unknown_command_guidance() {
         assert!(out.stdout.is_empty());
         assert_machine_error(&out, "evidence_options_invalid", "input", false, 2);
         let stderr = String::from_utf8(out.stderr).unwrap();
-        assert!(stderr.contains("dns, http, redis, postgres, mysql, memcached or mqtt;"));
+        assert!(stderr.contains(
+            "dns, http, http2, grpc, otlp, redis, postgres, mysql, memcached, mqtt or kafka;"
+        ));
     }
     assert_runtime_roots_absent(&sandbox);
 }

@@ -102,11 +102,15 @@ globally. The `lean` profile is a small development build, not a benchmark build
 | Can I capture a few seconds from one Linux workload? | [Bounded UDP capture](docs/live-udp-capture.md) |
 | Did a saved DNS query get a reply, and is this the right run? | [Inspect DNS evidence offline](docs/dns-evidence.md) |
 | Which HTTP request was slow, and does the saved summary agree? | [Inspect HTTP/1.1 evidence offline](docs/http-evidence.md) |
+| Which HTTP/2 stream was reset, and did a grant change stream or connection credit? | [Inspect HTTP/2 evidence offline](docs/http2-evidence.md) |
+| Did HTTP 200 hide an RPC error? Which request got the messages and trailers? | [Inspect gRPC evidence offline](docs/grpc-evidence.md) |
+| Did an OTLP export succeed, partially drop data or fail despite HTTP 200? | [Check saved OTLP acknowledgements](docs/otlp-evidence.md) |
 | Which Redis replies were errors, and which can be tied to a command? | [Inspect RESP2 evidence offline](docs/redis-evidence.md) |
 | Did PostgreSQL reach Ready after an error, and was the transaction still failed? | [Inspect PostgreSQL evidence offline](docs/postgres-evidence.md) |
 | Which part of a MySQL execution failed, and when was transaction status next observed? | [Inspect MySQL Classic evidence offline](docs/mysql-evidence.md) |
 | Which Memcached replies were errors, and which quiet requests had no observed reply? | [Inspect Memcached binary evidence offline](docs/memcached-evidence.md) |
 | Did an MQTT retry continue an earlier QoS exchange after reconnect? | [Inspect MQTT 3.1.1 evidence offline](docs/mqtt-evidence.md) |
+| Which Kafka partitions were acknowledged, and was a batch retried? | [Inspect saved Produce exchanges](docs/kafka-evidence.md) |
 | What can I reproduce from a saved session? | [Runtime and replay](docs/modules/runtime.md) |
 | Which protocols have live tests? | [Protocol capability map](docs/protocol-capability-map.md) |
 
@@ -200,7 +204,7 @@ is [project/product/open-source-core.json](project/product/open-source-core.json
 
 ## Current Release Line
 
-- current release line: `v2.9.x`, with `v2.9.1` as the shared workspace version.
+- current release line: `v2.9.x`, with `v2.9.2` as the shared workspace version.
 - [Current maintenance notes](docs/history/v2.9.x.md) · [Release history](docs/history/index.md)
 - [Build the CLIs from source](#run-it-locally) or
   [package them for Debian or RPM-based systems](docs/packaging.md).

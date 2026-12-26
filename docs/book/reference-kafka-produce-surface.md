@@ -32,6 +32,11 @@ The produce path emits these phases when evidence exists:
 2. `send_produce_request`
 3. `receive_broker_data` (not correlated to the request)
 
+To check a saved partition result or a retry, use
+[`gewyvern evidence kafka`](../kafka-evidence.md) with a redacted
+`kafka_produce_exchange_trace`. It does not interpret the third phase
+as a Produce acknowledgement.
+
 ## Operator Reading Order
 
 Start with `metadata` when topology is uncertain, then use `produce` when the

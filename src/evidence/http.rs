@@ -199,6 +199,28 @@ impl Sequence {
 }
 
 impl Report {
+    // Only timing mode retains FIFO pairs. The index supplied by another
+    // observer is socket-absolute, not an offset in the rolling window.
+    pub(super) fn retained_transaction(
+        &self,
+        connection: usize,
+        absolute: u64,
+    ) -> Option<(usize, &str, Option<u16>)> {
+        let row = self.observations.get(connection)?;
+        let first = row
+            .get("first_transaction_index")
+            .map_or(Some(0), Value::as_u64)?;
+        let index = usize::try_from(absolute.checked_sub(first)?).ok()?;
+        let tx = row.get("transactions")?.get(index)?;
+        let code = tx.get("status")?;
+        let status = if code.is_null() {
+            None
+        } else {
+            Some(u16::try_from(code.as_u64()?).ok()?)
+        };
+        Some((index, tx.get("method")?.as_str()?, status))
+    }
+
     fn record(&mut self, row: &impl Serialize, outcome: &str) -> Result<(), InputError> {
         *self.by_outcome.entry(outcome.to_owned()).or_default() += 1;
         if !matches!(

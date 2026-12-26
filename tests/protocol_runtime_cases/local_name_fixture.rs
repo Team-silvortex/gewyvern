@@ -1,11 +1,11 @@
 //! Prepared client-side UDP facts, not a live resolver or proof of a successful lookup.
+use crate::package_fixture::{EXPORT_CONTEXT, checkout_package};
 use crate::support::{route_fact, sock_lineage_fact};
 use gewyvern::dsl::compile_file;
 use gewyvern::export::ExportBundle;
 use gewyvern::flow::{ProgramOperation, ProgramStageKind};
 use gewyvern::ledger::{FactId, PacketDir, SessionId};
 use gewyvern::packet_capture::{CapturedUdpDatagram, PacketObservation};
-use gewyvern::protocol_profiles::protocol_dsl_path;
 use gewyvern::runtime::{RuntimeSession, SessionConfig};
 use std::net::SocketAddr;
 use std::time::{Duration, SystemTime};
@@ -19,7 +19,7 @@ pub(super) struct LocalNameEntry {
 
 impl LocalNameEntry {
     pub(super) fn new(family: &'static str, entry: &'static str, category: &'static str) -> Self {
-        let package = protocol_dsl_path(family, Some(entry)).expect("registered protocol package");
+        let package = checkout_package(family, entry);
         let binding = compile_file(&package).expect("compile the selected package");
         Self {
             family,
@@ -80,7 +80,7 @@ impl LocalNameEntry {
             .unwrap(),
         );
         session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(100));
-        let export = session.into_export_bundle();
+        let export = session.into_export_bundle_with_context(&EXPORT_CONTEXT);
         let operation = format!("{}_{}", self.family, self.entry);
         let [flow] = export.program_flows.as_slice() else {
             panic!("expected one client flow")

@@ -54,7 +54,9 @@ where
         }
 
         fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Vec<R>, A::Error> {
-            let mut items = Vec::with_capacity(N.min(64));
+            // Buffered tagged events know their list length. Avoid reserving
+            // an entire window for each one-partition request or reply.
+            let mut items = Vec::with_capacity(seq.size_hint().unwrap_or(N).min(N).min(64));
             while let Some(Object(item)) = seq.next_element()? {
                 if items.len() == N {
                     return Err(de::Error::custom("observation limit exceeded"));

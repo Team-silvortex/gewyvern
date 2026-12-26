@@ -1,0 +1,60 @@
+{
+  "kind": "otlp_exchange_trace",
+  "schema_version": 1,
+  "source": {
+    "kind": "http11_request_timing",
+    "schema_version": 1,
+    "scope": "ipv4_loopback_client_bidirectional",
+    "cgroup": "/sys/fs/cgroup/synthetic-private-otlp-client",
+    "remote_tcp_port": 4318,
+    "incomplete": true,
+    "counters": {
+      "unanchored_payload_packets": 0,
+      "missing_cookie": 0,
+      "admission_failures": 0,
+      "invalid_packets": 0
+    },
+    "timing_window": {
+      "mode": "rolling",
+      "frames_per_direction": 8
+    },
+    "connections": [
+      {
+        "socket_cookie": "827001",
+        "local_port": 53120,
+        "outcome": "awaiting_final",
+        "first_transaction_index": 17,
+        "transactions": [
+          {"method":"POST","interim_statuses":[],"status":200,"reuse_idle_ns":null,"request_headers_ns":1000,"request_body_ns":5000,"final_ttfb_ns":3000,"response_headers_ns":1000,"response_body_ns":0},
+          {"method":"GET","interim_statuses":[],"status":200,"reuse_idle_ns":null,"request_headers_ns":1000,"request_body_ns":0,"final_ttfb_ns":3000,"response_headers_ns":1000,"response_body_ns":0},
+          {"method":"POST","interim_statuses":[],"status":200,"reuse_idle_ns":null,"request_headers_ns":1000,"request_body_ns":5000,"final_ttfb_ns":3000,"response_headers_ns":1000,"response_body_ns":0},
+          {"method":"POST","interim_statuses":[],"status":200,"reuse_idle_ns":null,"request_headers_ns":1000,"request_body_ns":5000,"final_ttfb_ns":3000,"response_headers_ns":1000,"response_body_ns":0},
+          {"method":"POST","interim_statuses":[],"status":null,"reuse_idle_ns":null,"request_headers_ns":1000,"request_body_ns":5000,"final_ttfb_ns":null,"response_headers_ns":null,"response_body_ns":null}
+        ]
+      },
+      {
+        "socket_cookie": "827002",
+        "local_port": 53121,
+        "outcome": "framed",
+        "first_transaction_index": 0,
+        "transactions": [
+          {"method":"POST","interim_statuses":[],"status":200,"reuse_idle_ns":null,"request_headers_ns":1000,"request_body_ns":5000,"final_ttfb_ns":3000,"response_headers_ns":1000,"response_body_ns":0}
+        ]
+      }
+    ]
+  },
+  "requests": [
+    {"at":{"connection_index":0,"socket_transaction_index":16},"signal":"logs","sent_items":4},
+    {"at":{"connection_index":0,"socket_transaction_index":17},"signal":"traces","sent_items":8},
+    {"at":{"connection_index":0,"socket_transaction_index":18},"signal":"metrics","sent_items":32},
+    {"at":{"connection_index":0,"socket_transaction_index":19},"signal":"logs","sent_items":1},
+    {"at":{"connection_index":0,"socket_transaction_index":20},"signal":"metrics"},
+    {"at":{"connection_index":0,"socket_transaction_index":21},"signal":"traces","sent_items":10}
+  ],
+  "responses": [
+    {"at":{"connection_index":1,"socket_transaction_index":0},"signal":"logs"},
+    {"at":{"connection_index":0,"socket_transaction_index":16},"signal":"logs"},
+    {"at":{"connection_index":0,"socket_transaction_index":17},"signal":"metrics","partial_success":{"rejected_data_points":3}},
+    {"at":{"connection_index":0,"socket_transaction_index":20},"signal":"metrics","partial_success":{"rejected_data_points":1}}
+  ]
+}

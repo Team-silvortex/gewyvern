@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "kind": "grpc_exchange_trace",
+  "connections": [
+    {
+      "events": [
+        {"from":"client","frame":{"type":"request_headers","stream_id":1,"end_stream":false},"grpc_request":true},
+        {"from":"client","frame":{"type":"data","stream_id":1,"data_octets":6,"flow_controlled_octets":6,"end_stream":true},"message_headers":[{"compressed":false,"message_octets":1}]},
+        {"from":"server","frame":{"type":"response_headers","stream_id":1,"status":200,"end_stream":false}},
+        {"from":"server","frame":{"type":"data","stream_id":1,"data_octets":8,"flow_controlled_octets":8,"end_stream":false},"message_headers":[{"compressed":false,"message_octets":0}]},
+        {"from":"server","frame":{"type":"trailers","stream_id":1},"grpc_status":0},
+        {"from":"client","frame":{"type":"request_headers","stream_id":3,"end_stream":false},"grpc_request":true},
+        {"from":"client","frame":{"type":"data","stream_id":3,"data_octets":7,"flow_controlled_octets":7,"end_stream":false},"message_headers":[{"compressed":false,"message_octets":4294967295}]},
+        {"from":"server","frame":{"type":"rst_stream","stream_id":3,"error_code":8}}
+      ]
+    }
+  ]
+}

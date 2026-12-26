@@ -1,5 +1,5 @@
 //! Aligned plaintext fixtures, not encrypted wire capture.
-use crate::package_fixture::Entry;
+use crate::package_fixture::{EXPORT_CONTEXT, Entry};
 use crate::support::{http3_stream_fact, route_fact, sock_lineage_fact, udp_quic_meta_fact};
 use gewyvern::export::ExportBundle;
 use gewyvern::ledger::{
@@ -351,7 +351,7 @@ fn http3_needs_static_headers_on_the_same_request_stream_in_order() {
             session.ingest(resp);
             session.ingest(close);
             session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(100));
-            let export = session.into_export_bundle();
+            let export = session.into_export_bundle_with_context(&EXPORT_CONTEXT);
             // A peer can close after a request even if no response was seen.
             let expected = case == "aligned"
                 || (name == "close" && matches!(case, "different" | "reverse" | "bad_response"));

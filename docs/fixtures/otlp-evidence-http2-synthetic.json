@@ -1,0 +1,36 @@
+{
+  "kind": "otlp_exchange_trace",
+  "schema_version": 1,
+  "source": {
+    "kind": "http2_exchange_trace",
+    "schema_version": 1,
+    "connections": [
+      {
+        "events": [
+          {"from":"client","frame":{"type":"request_headers","stream_id":1,"end_stream":false}},
+          {"from":"client","frame":{"type":"request_headers","stream_id":3,"end_stream":false}},
+          {"from":"client","frame":{"type":"data","stream_id":1,"data_octets":32,"flow_controlled_octets":32,"end_stream":true}},
+          {"from":"client","frame":{"type":"data","stream_id":3,"data_octets":10,"flow_controlled_octets":10,"end_stream":true}},
+          {"from":"server","frame":{"type":"response_headers","stream_id":1,"status":103,"end_stream":false}},
+          {"from":"server","frame":{"type":"response_headers","stream_id":3,"status":200,"end_stream":false}},
+          {"from":"server","frame":{"type":"data","stream_id":3,"data_octets":12,"flow_controlled_octets":12,"end_stream":true}},
+          {"from":"server","frame":{"type":"response_headers","stream_id":1,"status":200,"end_stream":false}},
+          {"from":"server","frame":{"type":"data","stream_id":1,"data_octets":2,"flow_controlled_octets":2,"end_stream":false}},
+          {"from":"server","frame":{"type":"trailers","stream_id":1}},
+          {"from":"client","frame":{"type":"request_headers","stream_id":5,"end_stream":false}},
+          {"from":"client","frame":{"type":"data","stream_id":5,"data_octets":9,"flow_controlled_octets":9,"end_stream":true}},
+          {"from":"server","frame":{"type":"response_headers","stream_id":5,"status":429,"end_stream":true}}
+        ]
+      }
+    ]
+  },
+  "requests": [
+    {"at":{"connection_index":0,"stream_id":1,"event_index":0},"signal":"traces","sent_items":5},
+    {"at":{"connection_index":0,"stream_id":3,"event_index":1},"signal":"logs","sent_items":10},
+    {"at":{"connection_index":0,"stream_id":5,"event_index":10},"signal":"metrics","sent_items":18}
+  ],
+  "responses": [
+    {"at":{"connection_index":0,"stream_id":3,"event_index":6},"signal":"logs","partial_success":{"rejected_log_records":3}},
+    {"at":{"connection_index":0,"stream_id":1,"event_index":9},"signal":"traces"}
+  ]
+}

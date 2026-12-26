@@ -30,6 +30,10 @@ inbound sample on the same connection. JSON requires a complete unencoded,
 length-delimited body within a 512-byte response sample. No TCP reassembly,
 pipelining, protobuf, OTLP/gRPC or delivery confirmation.
 
+For a **separate offline CLI** that checks HTTP and gRPC associations,
+see [saved OTLP evidence](../otlp-evidence.md). It requires independent
+export markers and does not change the packet predicates on this page.
+
 ## OTLP Surface Map
 
 ### Signal Export

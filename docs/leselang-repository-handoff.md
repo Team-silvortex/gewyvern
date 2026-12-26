@@ -11,7 +11,7 @@ dev/
 
 ## Current Version
 
-Gewyvern 2.9.1 uses [LeseLang 0.5.1](https://github.com/Team-silvortex/leselang/tree/7e864cd7b05cdbe26a2fa516f19ab72f2d561539)
+Gewyvern 2.9.2 uses [LeseLang 0.5.1](https://github.com/Team-silvortex/leselang/tree/7e864cd7b05cdbe26a2fa516f19ab72f2d561539)
 at `7e864cd7b05cdbe26a2fa516f19ab72f2d561539`. Normal builds do not need a sibling checkout.
 Git commits and pushes remain user-managed in the independent repository.
 

@@ -52,6 +52,8 @@ struct Flow {
     data_padding_overhead: u64,
 }
 const _: () = assert!(size_of::<Flow>() == 360 && std::mem::offset_of!(Flow, data_frames) == 316);
+#[cfg(test)]
+mod offline;
 mod settings;
 
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -59,6 +59,10 @@ These reports cover the scoped plaintext IPv4 loopback observer. They
 do not decrypt HTTPS or describe HTTP/2 or HTTP/3. Do not join a DNS
 report to an HTTP report by arrival order, path hash or port.
 
+To check a retained export POST against an independently observed OTLP
+response, see [saved OTLP evidence](otlp-evidence.md). A status code is
+not an item count.
+
 ## Machine Contract
 
 `--json` returns `http_evidence` v1. Read `source_kind` first. The

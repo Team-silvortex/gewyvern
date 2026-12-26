@@ -9,10 +9,38 @@ use gewyvern::flow::ProgramStageKind;
 use gewyvern::ledger::PacketDir::{self, Egress, Ingress};
 use gewyvern::ledger::{FactId, SessionId};
 use gewyvern::packet_capture::{CapturedUdpDatagram, PacketObservation};
-use gewyvern::protocol_profiles::protocol_dsl_path;
-use gewyvern::runtime::{RuntimeSession, SessionConfig};
+use gewyvern::protocol_profiles::ProtocolCatalogSnapshot;
+use gewyvern::runtime::{RuntimeExportContext, RuntimeSession, SessionConfig};
 use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 use std::time::{Duration, SystemTime};
+
+// These fixtures compare packages with the checkout's standalone DSL. An
+// independently installed release must not supply one half of the comparison.
+static CHECKOUT: LazyLock<(PathBuf, ProtocolCatalogSnapshot)> = LazyLock::new(|| {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("protocols")
+        .canonicalize()
+        .expect("checkout protocol directory");
+    let catalog = ProtocolCatalogSnapshot::discover_in(&root).expect("checkout registry");
+    (root, catalog)
+});
+
+pub(super) static EXPORT_CONTEXT: LazyLock<RuntimeExportContext> =
+    LazyLock::new(|| RuntimeExportContext::from_protocol_catalog(&CHECKOUT.1));
+
+pub(super) fn checkout_package(family: &str, entry: &str) -> String {
+    let (root, catalog) = &*CHECKOUT;
+    let profile = catalog
+        .resolve_protocol_profile(family, Some(entry))
+        .expect("registered protocol package");
+    assert!(
+        Path::new(&profile.dsl_path).starts_with(root),
+        "{family}/{entry} missing from checkout registry"
+    );
+    profile.dsl_path
+}
 
 pub(super) struct Entry<'a> {
     family: &'a str,
@@ -27,7 +55,7 @@ impl<'a> Entry<'a> {
     }
 
     pub(super) fn new(family: &'a str, name: &'a str, port: u16) -> Self {
-        let package = protocol_dsl_path(family, Some(name)).unwrap();
+        let package = checkout_package(family, name);
         let binding = compile_file(&package).unwrap();
         gewyvern::fragment::builtin_registry()
             .validate_binding(&binding)
@@ -135,7 +163,7 @@ impl<'a> Entry<'a> {
         qualified: bool,
     ) -> ExportBundle {
         session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(120));
-        let export = session.into_export_bundle();
+        let export = session.into_export_bundle_with_context(&EXPORT_CONTEXT);
         let [flow] = export.program_flows.as_slice() else {
             panic!("expected one client flow")
         };

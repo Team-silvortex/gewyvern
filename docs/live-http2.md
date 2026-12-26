@@ -1,5 +1,9 @@
 # HTTP/2 stream outcomes
 
+Already have a JSON report? Use the [offline HTTP/2 reader](http2-evidence.md)
+to inspect streams, resets and flow accounting without starting a capture.
+No mode records request starts or provides a joint order across directions.
+
 Use this on a Linux client that opens a **new**, plaintext, prior-knowledge
 HTTP/2 connection over IPv4 loopback. Start the observer before the client,
 wait for `capture-http2: ready`, then initiate traffic in the specified

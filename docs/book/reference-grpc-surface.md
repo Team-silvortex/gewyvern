@@ -28,6 +28,11 @@ candidates. No TLS decryption, HPACK dynamic state, fragmented messages,
 retransmission deduplication or schema inference. A single exchange does not
 prove a unary service definition.
 
+For a separate, ordered metadata trace, see [offline gRPC
+diagnosis](../grpc-evidence.md). It can distinguish HTTP 200 from an
+explicit nonzero RPC status and follow message boundaries across DATA
+frames. The fixture entries above do not supply that trace.
+
 ## gRPC Surface Map
 
 ### Unary Call

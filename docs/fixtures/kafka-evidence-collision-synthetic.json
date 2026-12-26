@@ -1,0 +1,48 @@
+{
+  "kind": "kafka_produce_exchange_trace",
+  "schema_version": 1,
+  "connections": [
+    {
+      "events": [
+        {"type":"produce_request","correlation_id":22,"acks":1,"partitions":[
+          {"topic_index":0,"partition":1,"record_count":3}
+        ]},
+        {"type":"client_timeout","correlation_id":22,"request_event_index":0},
+        {"type":"produce_request","correlation_id":22,"acks":1,"partitions":[
+          {"topic_index":0,"partition":1,"record_count":3,"retry_of":{"connection_index":0,"event_index":0}}
+        ]},
+        {"type":"produce_response","correlation_id":22,"partitions":[
+          {"topic_index":0,"partition":1,"error_code":0,"base_offset":7}
+        ]},
+        {"type":"produce_request","correlation_id":23,"acks":1,"partitions":[
+          {"topic_index":0,"partition":1,"record_count":3}
+        ]},
+        {"type":"produce_response","correlation_id":22,"partitions":[
+          {"topic_index":0,"partition":1,"error_code":7,"base_offset":-1}
+        ]},
+        {"type":"produce_response","correlation_id":23,"partitions":[
+          {"topic_index":0,"partition":1,"error_code":0,"base_offset":10}
+        ]},
+        {"type":"produce_response","correlation_id":23,"partitions":[
+          {"topic_index":0,"partition":1,"error_code":0,"base_offset":10}
+        ]},
+        {"type":"produce_request","correlation_id":24,"acks":0,"partitions":[
+          {"topic_index":0,"partition":3,"record_count":1}
+        ]},
+        {"type":"produce_response","correlation_id":24,"partitions":[
+          {"topic_index":0,"partition":3,"error_code":0,"base_offset":4}
+        ]}
+      ]
+    },
+    {
+      "events": [
+        {"type":"produce_request","correlation_id":22,"acks":1,"partitions":[
+          {"topic_index":0,"partition":1,"record_count":3}
+        ]},
+        {"type":"produce_response","correlation_id":22,"partitions":[
+          {"topic_index":0,"partition":1,"error_code":0,"base_offset":13}
+        ]}
+      ]
+    }
+  ]
+}

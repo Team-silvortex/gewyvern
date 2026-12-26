@@ -22,6 +22,19 @@ struct Header {
     kind: String,
 }
 
+pub(super) fn source_kind(text: &str) -> Result<String, InputError> {
+    source_kind_with_limit(text, MAX_REPORT_BYTES)
+}
+
+pub(super) fn source_kind_with_limit(text: &str, limit: u64) -> Result<String, InputError> {
+    if text.len() as u64 > limit {
+        return Err(InputError::TooLarge);
+    }
+    let Object(header) =
+        serde_json::from_str::<Object<Header>>(text).map_err(|_| InputError::InvalidReport)?;
+    Ok(header.kind)
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, bound(deserialize = "E: Deserialize<'de>"))]
 pub(super) struct BackendRow<E> {
@@ -76,6 +89,18 @@ struct Exchange<Row> {
     connections: Vec<Row>,
 }
 
+pub(super) fn trace_rows<Row: DeserializeOwned>(
+    text: &str,
+    expected: &str,
+) -> Result<Vec<Row>, InputError> {
+    let Object(trace) = serde_json::from_str::<Object<Exchange<Row>>>(text)
+        .map_err(|_| InputError::InvalidReport)?;
+    if trace.schema_version != 1 || trace.kind != expected {
+        return Err(InputError::InvalidReport);
+    }
+    Ok(trace.connections)
+}
+
 pub(super) enum Source<E, Row> {
     Backend(Input<BackendRow<E>>),
     Trace(Vec<Row>),
@@ -88,20 +113,11 @@ impl<E: DeserializeOwned, Row: DeserializeOwned> Source<E, Row> {
         exchange: &str,
         layout: Layout,
     ) -> Result<Self, InputError> {
-        if text.len() as u64 > MAX_REPORT_BYTES {
-            return Err(InputError::TooLarge);
+        let kind = source_kind(text)?;
+        if kind == exchange {
+            return trace_rows(text, exchange).map(Self::Trace);
         }
-        let Object(header) =
-            serde_json::from_str::<Object<Header>>(text).map_err(|_| InputError::InvalidReport)?;
-        if header.kind == exchange {
-            let Object(trace) = serde_json::from_str::<Object<Exchange<Row>>>(text)
-                .map_err(|_| InputError::InvalidReport)?;
-            if trace.schema_version != 1 || trace.kind != exchange {
-                return Err(InputError::InvalidReport);
-            }
-            return Ok(Self::Trace(trace.connections));
-        }
-        if header.kind != backend {
+        if kind != backend {
             return Err(InputError::InvalidReport);
         }
         let saved = Input::<BackendRow<E>>::decode(text).ok_or(InputError::InvalidReport)?;

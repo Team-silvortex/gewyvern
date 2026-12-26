@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "kind": "http2_exchange_trace",
+  "connections": [
+    {
+      "events": [
+        {"from":"client","frame":{"type":"request_headers","stream_id":1,"end_stream":true}},
+        {"from":"client","frame":{"type":"request_headers","stream_id":3,"end_stream":true}},
+        {"from":"server","frame":{"type":"response_headers","stream_id":1,"status":200,"end_stream":false}},
+        {"from":"server","frame":{"type":"response_headers","stream_id":3,"status":200,"end_stream":false}},
+        {"from":"server","frame":{"type":"data","stream_id":1,"data_octets":16384,"flow_controlled_octets":16384,"end_stream":false}},
+        {"from":"server","frame":{"type":"data","stream_id":3,"data_octets":16384,"flow_controlled_octets":16384,"end_stream":false}},
+        {"from":"server","frame":{"type":"data","stream_id":1,"data_octets":16384,"flow_controlled_octets":16384,"end_stream":false}},
+        {"from":"server","frame":{"type":"data","stream_id":3,"data_octets":16383,"flow_controlled_octets":16383,"end_stream":false}},
+        {"from":"client","frame":{"type":"window_update","stream_id":1,"increment_octets":19}},
+        {"from":"client","frame":{"type":"window_update","stream_id":0,"increment_octets":13}},
+        {"from":"server","frame":{"type":"data","stream_id":1,"data_octets":5,"flow_controlled_octets":5,"end_stream":true}},
+        {"from":"server","frame":{"type":"data","stream_id":3,"data_octets":8,"flow_controlled_octets":8,"end_stream":true}}
+      ]
+    }
+  ]
+}

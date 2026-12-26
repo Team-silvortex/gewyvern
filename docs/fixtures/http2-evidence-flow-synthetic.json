@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "kind": "http2_stream_flow",
+  "scope": "ipv4_loopback_client_bidirectional",
+  "cgroup": "/sys/fs/cgroup/example-private",
+  "remote_tcp_port": 8080,
+  "incomplete": false,
+  "counters": {
+    "unanchored_payload_packets": 0,
+    "missing_cookie": 0,
+    "admission_failures": 0,
+    "invalid_packets": 0
+  },
+  "connections": [
+    {
+      "socket_cookie": "82006",
+      "local_port": 45222,
+      "server": {
+        "outcome": "framed",
+        "payload_segments": 5,
+        "events": [
+          {"type":"data","stream_id":1,"data_octets":16,"flow_controlled_octets":16,"end_stream":false},
+          {"type":"data","stream_id":3,"data_octets":4,"flow_controlled_octets":6,"end_stream":false},
+          {"type":"data","stream_id":3,"data_octets":15,"flow_controlled_octets":15,"end_stream":true},
+          {"type":"data","stream_id":1,"data_octets":9,"flow_controlled_octets":9,"end_stream":true}
+        ],
+        "data_accounting": {
+          "frames": 4,
+          "data_octets": "44",
+          "flow_controlled_octets": "46",
+          "padding_overhead_octets": "2"
+        },
+        "padded_frames": {
+          "headers": 0,
+          "data": 1
+        }
+      },
+      "client": {
+        "outcome": "framed",
+        "payload_segments": 5,
+        "events": [
+          {"type":"settings_initial_window_size","initial_window_octets":16,"delta_octets":-65519},
+          {"type":"window_update","stream_id":0,"increment_octets":37},
+          {"type":"window_update","stream_id":3,"increment_octets":5},
+          {"type":"window_update","stream_id":1,"increment_octets":9}
+        ],
+        "window_updates": {
+          "connection": {
+            "frames": 1,
+            "increment_octets": "37"
+          },
+          "streams": {
+            "frames": 2,
+            "increment_octets": "14"
+          }
+        }
+      }
+    }
+  ]
+}

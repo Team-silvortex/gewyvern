@@ -1,3 +1,4 @@
+use crate::package_fixture::EXPORT_CONTEXT;
 use crate::support;
 
 use gewyvern::dsl::compile_file;
@@ -153,7 +154,7 @@ fn check_xids(fixture: &str, operation: &str, phase: &str, msg: u8) {
             session.ingest(f);
         }
         session.freeze(SystemTime::UNIX_EPOCH + Duration::from_secs(1));
-        session.export_bundle()
+        session.export_bundle_with_context(&EXPORT_CONTEXT)
     };
     let (a, b) = (Some(0x123456), Some(0x123457));
     // IR indexes operation kinds; it is not a counter of transactions or replies.
@@ -259,7 +260,7 @@ fn renew_ir_requires_the_requesting_socket_even_when_xid_and_ports_match() {
             session.ingest(udp_payload_fact(3, 24, PacketDir::Ingress, 7));
         }
         session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(100));
-        let export = session.export_bundle();
+        let export = session.export_bundle_with_context(&EXPORT_CONTEXT);
         assert_eq!(export.flows.len(), 2);
         assert_stage(&export, "receive_reply");
         if local_reply {
@@ -307,9 +308,14 @@ fn renew_reply_attribution_requires_visible_overlapping_endpoint_reuse() {
             session.ingest(f);
         }
         session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(100));
-        let export = session.export_bundle();
+        // Check discovery against its own snapshot, even on machines where
+        // the installed catalog predates Renew. Only the checkout defines
+        // the expected operation for these fixture bytes.
+        let discovered = session.export_bundle();
+        let export = session.export_bundle_with_context(&EXPORT_CONTEXT);
         let cached = session.into_export_bundle_with_context(&context);
-        assert_eq!(cached.protocol_ir, export.protocol_ir);
+        assert_eq!(cached.protocol_ir, discovered.protocol_ir);
+        assert_eq!(cached.program_flows, discovered.program_flows);
         assert_eq!(cached.program_flows, export.program_flows);
         let mut uncertain: Vec<_> = export
             .program_flows
@@ -328,6 +334,7 @@ fn renew_reply_attribution_requires_visible_overlapping_endpoint_reuse() {
             matched
         );
         let replayed = ExportBundle::from_json(&export.to_json()).unwrap();
+        assert_eq!(replayed.protocol_ir, export.protocol_ir);
         assert_eq!(replayed.program_flows, export.program_flows);
         assert_eq!(replayed.facts, export.facts);
     };
@@ -369,7 +376,10 @@ fn request_ir_does_not_join_foreign_or_inconsistent_evidence() {
         edit(p);
         session.ingest(reply);
         session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(100));
-        assert_no_protocol_ir(&session.export_bundle(), "dhcpv6_request");
+        assert_no_protocol_ir(
+            &session.export_bundle_with_context(&EXPORT_CONTEXT),
+            "dhcpv6_request",
+        );
     }
 }
 
@@ -435,7 +445,7 @@ fn run_dhcpv6_path(fixture: &str, cookie: u64, packets: &[(PacketDir, u8)]) -> E
         session.ingest(udp_payload_fact(3 + index as u64, cookie, *dir, *byte0));
     }
     session.freeze(SystemTime::UNIX_EPOCH + Duration::from_millis(100));
-    session.export_bundle()
+    session.export_bundle_with_context(&EXPORT_CONTEXT)
 }
 
 fn udp_payload_fact(id: u64, cookie: u64, dir: PacketDir, byte0: u8) -> FactEnvelope {

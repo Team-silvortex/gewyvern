@@ -1,0 +1,52 @@
+{
+  "kind": "otlp_exchange_trace",
+  "schema_version": 1,
+  "source": {
+    "kind": "grpc_exchange_trace",
+    "schema_version": 1,
+    "connections": [
+      {
+        "events": [
+          {"from":"client","frame":{"type":"request_headers","stream_id":1,"end_stream":false},"grpc_request":true},
+          {"from":"client","frame":{"type":"data","stream_id":1,"data_octets":69,"flow_controlled_octets":69,"end_stream":true},"message_headers":[{"compressed":false,"message_octets":64}]},
+          {"from":"client","frame":{"type":"request_headers","stream_id":3,"end_stream":false},"grpc_request":true},
+          {"from":"client","frame":{"type":"data","stream_id":3,"data_octets":69,"flow_controlled_octets":69,"end_stream":true},"message_headers":[{"compressed":false,"message_octets":64}]},
+          {"from":"server","frame":{"type":"response_headers","stream_id":1,"status":200,"end_stream":false}},
+          {"from":"client","frame":{"type":"rst_stream","stream_id":1,"error_code":8}},
+          {"from":"server","frame":{"type":"response_headers","stream_id":3,"status":200,"end_stream":false}},
+          {"from":"server","frame":{"type":"data","stream_id":1,"data_octets":13,"flow_controlled_octets":13,"end_stream":false},"message_headers":[{"compressed":false,"message_octets":8}]},
+          {"from":"server","frame":{"type":"trailers","stream_id":1},"grpc_status":0},
+          {"from":"server","frame":{"type":"data","stream_id":3,"data_octets":5,"flow_controlled_octets":5,"end_stream":false},"message_headers":[{"compressed":false,"message_octets":0}]},
+          {"from":"server","frame":{"type":"trailers","stream_id":3},"grpc_status":0},
+          {"from":"client","frame":{"type":"request_headers","stream_id":5,"end_stream":false},"grpc_request":true},
+          {"from":"client","frame":{"type":"data","stream_id":5,"data_octets":69,"flow_controlled_octets":69,"end_stream":true},"message_headers":[{"compressed":false,"message_octets":64}]},
+          {"from":"server","frame":{"type":"response_headers","stream_id":5,"status":200,"end_stream":true},"grpc_status":0},
+          {"from":"client","frame":{"type":"request_headers","stream_id":7,"end_stream":false},"grpc_request":true},
+          {"from":"client","frame":{"type":"data","stream_id":7,"data_octets":69,"flow_controlled_octets":69,"end_stream":true},"message_headers":[{"compressed":false,"message_octets":64}]},
+          {"from":"server","frame":{"type":"response_headers","stream_id":7,"status":200,"end_stream":false}},
+          {"from":"server","frame":{"type":"data","stream_id":7,"data_octets":11,"flow_controlled_octets":11,"end_stream":false},"message_headers":[{"compressed":false,"message_octets":6}]},
+          {"from":"server","frame":{"type":"trailers","stream_id":7}},
+          {"from":"client","frame":{"type":"request_headers","stream_id":9,"end_stream":false},"grpc_request":true},
+          {"from":"client","frame":{"type":"data","stream_id":9,"data_octets":69,"flow_controlled_octets":69,"end_stream":true},"message_headers":[{"compressed":false,"message_octets":64}]},
+          {"from":"server","frame":{"type":"response_headers","stream_id":9,"status":200,"end_stream":false}},
+          {"from":"server","frame":{"type":"data","stream_id":9,"data_octets":5,"flow_controlled_octets":5,"end_stream":false},"message_headers":[{"compressed":false,"message_octets":0}]},
+          {"from":"server","frame":{"type":"data","stream_id":9,"data_octets":5,"flow_controlled_octets":5,"end_stream":false},"message_headers":[{"compressed":false,"message_octets":0}]},
+          {"from":"server","frame":{"type":"trailers","stream_id":9},"grpc_status":0}
+        ]
+      }
+    ]
+  },
+  "requests": [
+    {"at":{"connection_index":0,"stream_id":1,"event_index":0},"signal":"traces","sent_items":30},
+    {"at":{"connection_index":0,"stream_id":3,"event_index":2},"signal":"metrics","sent_items":11},
+    {"at":{"connection_index":0,"stream_id":5,"event_index":11},"signal":"logs","sent_items":9},
+    {"at":{"connection_index":0,"stream_id":7,"event_index":14},"signal":"metrics","sent_items":4},
+    {"at":{"connection_index":0,"stream_id":9,"event_index":19},"signal":"logs","sent_items":3}
+  ],
+  "responses": [
+    {"at":{"connection_index":0,"stream_id":1,"event_index":7},"signal":"traces","partial_success":{"rejected_spans":4}},
+    {"at":{"connection_index":0,"stream_id":3,"event_index":9},"signal":"metrics"},
+    {"at":{"connection_index":0,"stream_id":7,"event_index":17},"signal":"metrics"},
+    {"at":{"connection_index":0,"stream_id":9,"event_index":23},"signal":"logs"}
+  ]
+}

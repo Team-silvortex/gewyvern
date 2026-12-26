@@ -1,10 +1,14 @@
 //! Read-only CLI wiring. Protocol modules own their help, error explanations
 //! and text views; the library owns the evidence and assessment.
 mod dns;
+mod grpc;
 mod http;
+mod http2;
+mod kafka;
 mod memcached;
 mod mqtt;
 mod mysql;
+mod otlp;
 mod postgres;
 mod redis;
 
@@ -64,11 +68,15 @@ const READERS: &[Reader] = &[
         run: dns::run,
     },
     report_reader!(http, "HTTP"),
+    report_reader!(http2, "HTTP/2"),
+    report_reader!(grpc, "gRPC"),
+    report_reader!(otlp, "OTLP"),
     report_reader!(redis, "Redis"),
     report_reader!(postgres, "PostgreSQL"),
     report_reader!(mysql, "MySQL"),
     report_reader!(memcached, "Memcached"),
     report_reader!(mqtt, "MQTT"),
+    report_reader!(kafka, "Kafka"),
 ];
 
 pub(super) fn print_help() {

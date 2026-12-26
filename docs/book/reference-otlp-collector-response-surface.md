@@ -18,6 +18,10 @@ Canonical entries: `partial-success`, `export-error`
 Use this surface when telemetry traffic reaches a collector but the backend
 still misses data, or when exporters retry without a clear application error.
 
+With saved request positions and decoded rejection counts, use
+[OTLP evidence](../otlp-evidence.md) to separate warning-only responses,
+partial rejection, explicit total rejection and failures of unknown size.
+
 <!-- gewyvern:entry-aliases:start -->
 ## Current Entry Aliases
 

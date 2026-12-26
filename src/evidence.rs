@@ -2,10 +2,14 @@
 //! use a saved narrative, protocol IR or model opinion as primary evidence.
 pub mod dns;
 mod framed;
+pub mod grpc;
 pub mod http;
+pub mod http2;
+pub mod kafka;
 pub mod memcached;
 pub mod mqtt;
 pub mod mysql;
+pub mod otlp;
 pub mod postgres;
 mod receipt;
 pub mod redis;
