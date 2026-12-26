@@ -96,7 +96,9 @@ fn expired_writer_resumes_interrupted_stage_cleanup() {
             );
         }
     };
-    fs::File::create_new(history.join(".gewyvern-writer-v1.lock")).unwrap();
+    // Include the publisher's private lock in the baseline regardless of the runner's umask.
+    let lock = history.join(".gewyvern-writer-v1.lock");
+    drop(silvortex_bounded_io::open_private_lock_file(&lock, Duration::from_secs(5)).unwrap());
     let stage = prepare_history_stage(&history).unwrap();
     let original = fs::File::open(&stage).unwrap();
     let snapshot = || {
