@@ -1,0 +1,88 @@
+use super::{
+    Case, Daemon, LEFT, RIGHT, TLS, Target, Value, fixtures, invoke, local, pair_clients, process,
+};
+use serde_json::json;
+
+// Change recorded event time independently of the collector's clock.
+fn running(source: &str, shift: i64) -> String {
+    let mut export: Value = serde_json::from_str(source).unwrap();
+    export["capture"]["state"] = json!("running");
+    export["capture"]["final_accounted"] = json!(false);
+    let start = export["facts"][0]["ts_ms"].as_i64().unwrap() + shift;
+    export["facts"] = json!([{"ts_ms":start},{"ts_ms":start+12000}]);
+    export.to_string()
+}
+
+fn assert_band(t: &Value, offset: i64) {
+    let band = &t["clock_b_minus_a_ms"];
+    assert!(band["read_elapsed_ms"].as_u64().unwrap() <= 8000);
+    assert!(band["min"].as_i64().unwrap() <= offset);
+    assert!(band["max"].as_i64().unwrap() >= offset);
+    assert_eq!(
+        band["direction"],
+        if offset > 0 { "b_ahead" } else { "b_behind" }
+    );
+    assert_eq!(t["causality"], "not_established");
+}
+
+#[test]
+fn clock_delta_can_reverse_the_raw_reading_without_changing_accounting_or_adding_requests() {
+    let a = Target::new(&running(LEFT, 0), Case::ClockDelta(0));
+    let b = Target::new(&running(RIGHT, 24000), Case::ClockDelta(24000));
+    let early = Target::new(&running(RIGHT, 0), Case::ClockDelta(24000));
+    let old = Target::new(&running(RIGHT, 24000), Case::Stable);
+    let daemon = Daemon::new(&[("a", &a), ("b", &b), ("early", &early), ("old", &old)]);
+    let read = |x, y| invoke(&mut local(&daemon, x, y), 3);
+    let result = read("a", "b");
+    assert_eq!(result["assessment"], "gaps");
+    let t = &result["timeline"];
+    assert_band(t, 24000);
+    assert_eq!(t["reported"], "a_before_b");
+    assert_eq!(t["separation_ms"], 12016);
+    assert_eq!(t["aligned"], "overlap");
+    assert_eq!((a.count(), b.count()), (5, 5));
+    let reversed = read("b", "a");
+    assert_band(&reversed["timeline"], -24000);
+    assert_eq!(reversed["timeline"]["aligned"], "overlap");
+    let shifted = read("a", "early");
+    assert_eq!(shifted["timeline"]["reported"], "overlap");
+    assert_eq!(shifted["timeline"]["aligned"], "b_before_a");
+    let unmeasured = read("a", "old");
+    assert_eq!(unmeasured["timeline"]["aligned"], "unknown_clock");
+    assert!(unmeasured["timeline"]["clock_b_minus_a_ms"].is_null());
+    assert_eq!(unmeasured["right"]["session"], "observed");
+}
+
+#[test]
+#[ignore = "requires built leserpentd and a desktop session"]
+fn hub_and_cli_measure_fresh_intervals_and_clear_them_on_disconnect() {
+    let daemon = std::env::var_os("LESERPENTD_PATH").expect("set LESERPENTD_PATH");
+    let a = Target::authenticated(&running(LEFT, 0), Case::ClockDelta(0));
+    let b = Target::authenticated(&running(RIGHT, -24000), Case::ClockDelta(-24000));
+    let east = fixtures::Temp::new();
+    let west = fixtures::Temp::new();
+    let peer_token = "test-issuer-peer-222222222222222222222222";
+    let first = process::free_address();
+    let _primary = process::start(&daemon, &east, TLS, &[("dns", &a)], first);
+    let second = process::free_address();
+    let peer = process::start(&daemon, &west, peer_token, &[("dns", &b)], second);
+    let (mut cmd, mut window) = pair_clients(&daemon, peer_token, (&east, first), (&west, second));
+    let mut cli = invoke(&mut cmd, 3);
+    let mut hub = window.read();
+    for result in [&mut cli, &mut hub] {
+        let t = &mut result["timeline"];
+        assert_band(t, -24000);
+        assert_eq!(t["reported"], "b_before_a");
+        assert_eq!(t["aligned"], "overlap");
+        // The two clients did not take their samples at the same instant.
+        t["clock_b_minus_a_ms"].take();
+    }
+    assert_eq!(cli, hub);
+    drop(peer);
+    let gap = invoke(&mut cmd, 3);
+    assert_eq!(gap["timeline"]["right_gap"], "no_capture");
+    assert!(gap["timeline"]["clock_b_minus_a_ms"].is_null());
+    assert_eq!(gap["timeline"]["aligned"], "unavailable");
+    assert_eq!(window.read(), gap);
+    window.close();
+}

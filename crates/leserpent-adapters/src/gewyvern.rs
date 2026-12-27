@@ -9,6 +9,7 @@ use leserpent_domain::{
     RUNTIME_STATUS_REFRESH_EFFECT_KIND, RuntimeStatusObservation, RuntimeStatusRefreshRequest,
     RuntimeStatusSnapshot,
 };
+use leserpent_protocol::saved_evidence::{CaptureBinding, CaptureSnapshot};
 use leserpent_runtime::EffectExecution;
 use rustls::pki_types::{CertificateDer, ServerName, pem::PemObject};
 use rustls::{ClientConfig, ClientConnection, RootCertStore, StreamOwned};
@@ -21,6 +22,9 @@ use silvortex_bounded_io::{
 use zeroize::Zeroize;
 
 use crate::{EffectAdapter, EmptySecretStore, SecretKey, SecretStore, validate_id};
+
+mod capture;
+pub use capture::{CaptureReader, capture_read_point};
 
 pub const GEWYVERN_HEALTH_EFFECT_KIND: &str = "gewyvern.health.check";
 pub const GEWYVERN_STATUS_REFRESH_EFFECT_KIND: &str = RUNTIME_STATUS_REFRESH_EFFECT_KIND;
@@ -42,7 +46,7 @@ pub struct GewyvernTarget {
 
 #[derive(Clone, Default)]
 pub struct GewyvernTargetCatalog {
-    targets: Arc<RwLock<BTreeMap<String, GewyvernTarget>>>,
+    targets: Arc<RwLock<BTreeMap<String, Arc<GewyvernTarget>>>>,
 }
 
 impl GewyvernTargetCatalog {
@@ -59,7 +63,7 @@ impl GewyvernTargetCatalog {
         self.targets
             .write()
             .map_err(|_| "Gewyvern target catalog is unavailable".to_string())?
-            .insert(runtime_id, target);
+            .insert(runtime_id, Arc::new(target));
         Ok(())
     }
 
@@ -104,7 +108,7 @@ impl GewyvernTargetCatalog {
             .collect())
     }
 
-    pub(crate) fn target(&self, runtime_id: &str) -> Result<Option<GewyvernTarget>, String> {
+    pub(crate) fn target(&self, runtime_id: &str) -> Result<Option<Arc<GewyvernTarget>>, String> {
         Ok(self
             .targets
             .read()
@@ -413,11 +417,14 @@ impl EffectAdapter for GewyvernStatusRefreshAdapter {
 
 pub(crate) fn normalize_targets(
     targets: impl IntoIterator<Item = (String, GewyvernTarget)>,
-) -> Result<BTreeMap<String, GewyvernTarget>, String> {
+) -> Result<BTreeMap<String, Arc<GewyvernTarget>>, String> {
     let mut normalized = BTreeMap::new();
     for (runtime_id, target) in targets {
         validate_id("runtime_id", &runtime_id)?;
-        if normalized.insert(runtime_id.clone(), target).is_some() {
+        if normalized
+            .insert(runtime_id.clone(), Arc::new(target))
+            .is_some()
+        {
             return Err(format!("duplicate Gewyvern runtime '{runtime_id}'"));
         }
     }
@@ -447,12 +454,21 @@ struct HealthDocument {
     has_snapshot: bool,
     kind: Option<String>,
     updated_unix_ms: u128,
+    capture: Option<CaptureSnapshot>,
+    #[serde(default, deserialize_with = "capture::optional_clock")]
+    capture_clock_ms: Option<u64>,
+    #[serde(default, deserialize_with = "capture::present_binding")]
+    capture_binding: Option<CaptureBinding>,
     #[serde(default)]
     resilience_degraded: bool,
 }
 
 #[derive(Default, Deserialize)]
 struct MetaDocument {
+    updated_unix_ms: Option<u128>,
+    kind: Option<String>,
+    #[serde(default, deserialize_with = "capture::present_binding")]
+    capture_binding: Option<CaptureBinding>,
     target_count: Option<u64>,
     #[serde(default)]
     has_summary_json: bool,
@@ -492,6 +508,7 @@ fn fetch_status(
     } else {
         MetaDocument::default()
     };
+    capture::coherent_binding(&health, &meta)?;
     Ok(GewyvernStatusObservation {
         runtime_id: request.runtime_id.clone(),
         expected_revision: request.expected_revision,
@@ -644,10 +661,23 @@ fn exchange_json(
     stream
         .flush()
         .map_err(|_| "Gewyvern API write failed".to_string())?;
-    read_json_response(stream)
+    let limit = if method == "GET" && path == capture::EXPORT_PATH {
+        capture::MAX_EXPORT_BYTES
+    } else {
+        MAX_HTTP_BODY_BYTES
+    };
+    read_json_response_bounded(stream, limit)
 }
 
+#[cfg(test)]
 fn read_json_response(stream: &mut impl Read) -> Result<HttpJsonResponse, String> {
+    read_json_response_bounded(stream, MAX_HTTP_BODY_BYTES)
+}
+
+fn read_json_response_bounded(
+    stream: &mut impl Read,
+    limit: usize,
+) -> Result<HttpJsonResponse, String> {
     let mut response = Vec::new();
     let body_start = loop {
         if let Some(position) = response.windows(4).position(|window| window == b"\r\n\r\n") {
@@ -721,7 +751,7 @@ fn read_json_response(stream: &mut impl Read) -> Result<HttpJsonResponse, String
         content_length.ok_or_else(|| "Gewyvern API response has no Content-Length".to_string())?,
     )
     .ok_or_else(|| "Gewyvern API response Content-Length is invalid".to_string())?;
-    if content_length > MAX_HTTP_BODY_BYTES {
+    if content_length > limit {
         return Err("Gewyvern API response body is too large".into());
     }
     let buffered_body = response.len() - body_start;

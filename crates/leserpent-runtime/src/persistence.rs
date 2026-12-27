@@ -6233,13 +6233,13 @@ where
 }
 
 fn acquire_owner(connection: &mut Connection, owner_token: &str) -> Result<(), String> {
+    let transaction = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|error| error.to_string())?;
     let now = unix_time_ms()?;
     let expires_at = now
         .checked_add(OWNER_LEASE_DURATION_MS)
         .ok_or_else(|| "runtime owner lease timestamp overflow".to_string())?;
-    let transaction = connection
-        .transaction_with_behavior(TransactionBehavior::Immediate)
-        .map_err(|error| error.to_string())?;
     let changed = transaction
         .execute(
             "INSERT INTO runtime_owner (id, owner_token, lease_expires_at_unix_ms)
@@ -6252,7 +6252,19 @@ fn acquire_owner(connection: &mut Connection, owner_token: &str) -> Result<(), S
         )
         .map_err(|error| error.to_string())?;
     if changed != 1 {
-        return Err("runtime journal is owned by another live process".into());
+        // A lease survives SIGKILL. Its expiry is observable; process liveness is not.
+        let deadline: i64 = transaction
+            .query_row(
+                "SELECT lease_expires_at_unix_ms FROM runtime_owner WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(|error| error.to_string())?;
+        return Err(format!(
+            "runtime journal has an unexpired owner lease; it may be owned by another live process \
+             or awaiting expiry after an unclean stop; retry_after_ms={}",
+            deadline.saturating_sub(now)
+        ));
     }
     transaction.commit().map_err(|error| error.to_string())
 }

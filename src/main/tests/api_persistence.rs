@@ -9,6 +9,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 #[path = "api_persistence_race.rs"]
 mod race;
 
+#[path = "api_capture_binding.rs"]
+mod capture_binding;
+
 struct EnvGuard {
     key: &'static str,
     previous: Option<String>,
@@ -106,7 +109,10 @@ fn failed_capture_checkpoint_leaves_export_readable_without_publishing_api_succe
         &export,
         false,
         Some(&state),
-        Some(&checkpoint),
+        crate::serve_runtime::CaptureCommit {
+            checkpoint: Some(&checkpoint),
+            ..Default::default()
+        },
         |_| panic!("a refused checkpoint must not attempt API persistence"),
     )
     .unwrap_err();
@@ -138,7 +144,7 @@ fn api_archive_failure_is_reported_independently_of_rendered_output_failure() {
         &export,
         false,
         Some(&state),
-        None,
+        Default::default(),
         |detail| diagnostic = Some(detail),
     )
     .unwrap_err();

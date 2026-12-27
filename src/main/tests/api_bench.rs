@@ -48,6 +48,12 @@ fn api_snapshot_meta_and_routes_cover_single_export() {
     );
     let snapshot = state.lock().unwrap().clone();
     let meta = api_snapshot_meta_json(&snapshot);
+    assert!(!meta.contains("capture_binding"));
+    assert!(
+        !api_response_for_request("/health", &snapshot)
+            .2
+            .contains("capture_binding")
+    );
     assert!(meta.contains("\"kind\":\"single\""));
     assert!(meta.contains("\"name\":\"scan:http:request\""));
     assert!(meta.contains("\"target_names\":[\"scan:http:request\"]"));

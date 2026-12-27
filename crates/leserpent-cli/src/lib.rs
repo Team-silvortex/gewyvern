@@ -52,6 +52,7 @@ use leserpent_protocol::{
     RuntimeUnregistrationReceiptRequest,
 };
 
+pub mod evidence;
 mod https;
 pub use https::HttpsClient;
 
@@ -88,6 +89,7 @@ pub enum LocalExport {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum CliCommand {
+    CompareLive(Box<evidence::LiveOptions>),
     Health,
     RuntimeList(RuntimeListFilter),
     RuntimeInspect(RuntimeId),
@@ -319,7 +321,8 @@ pub fn parse_args_with_remote(
             }
             "-h" | "--help" => {
                 return Err(CliError::Usage(format!(
-                    "{USAGE}\n\nOffline (no daemon):\n  {}\n\n{REMOTE_TRUST_USAGE}",
+                    "{USAGE}\n\nAuthenticated read:\n  {}\n\nOffline (no daemon):\n  {}\n\n{REMOTE_TRUST_USAGE}",
+                    evidence::USAGE,
                     leserpent_protocol::saved_evidence::USAGE
                 )));
             }
@@ -327,6 +330,10 @@ pub fn parse_args_with_remote(
         }
     }
     let (command, local_export) = match arguments.next().as_deref() {
+        Some("evidence") => (
+            CliCommand::CompareLive(Box::new(evidence::parse(arguments)?)),
+            None,
+        ),
         Some("health") => {
             reject_trailing(arguments)?;
             (CliCommand::Health, None)
@@ -528,6 +535,11 @@ pub fn request_for(options: &CliOptions) -> Result<RequestEnvelope, CliError> {
         ));
     }
     let request = match &options.command {
+        CliCommand::CompareLive(_) => {
+            return Err(CliError::Usage(
+                "evidence compare-live requires two session reads".into(),
+            ));
+        }
         CliCommand::Health => ProtocolRequest::Health(HealthRequest {}),
         CliCommand::BootstrapInspect(bootstrap_id) => {
             ProtocolRequest::BootstrapHandoff(BootstrapHandoffRequest {
@@ -1680,6 +1692,9 @@ pub fn render_response(response: &ResponseEnvelope, json: bool) -> Result<String
             },
             safe_cell(state.endpoint.as_deref().unwrap_or("none")),
             state.mutation_authorized,
+        )),
+        ProtocolResponse::CaptureRead(_) => Err(CliError::Protocol(
+            "unexpected capture response outside a comparison".into(),
         )),
         ProtocolResponse::AuthorityWriterClaimed(_) => Err(CliError::Protocol(
             "unexpected internal authority writer response".into(),

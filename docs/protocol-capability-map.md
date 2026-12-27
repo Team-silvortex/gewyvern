@@ -20,6 +20,11 @@ indexes each observation, its limit, and the dated Linux result or fixture test.
 evidence index, not a second maturity score. A family may have multiple
 routes; count distinct family names, not records, aliases or CLI switches.
 
+The [status check](project-status-system.md#validation) matches each indexed
+report or test to its owning cell. The [saved-report readers](cli-recipes.md#read-saved-reports)
+have a separate inventory: replaying a synthetic example does not qualify
+another Linux route.
+
 The 2.8.1 development checkpoint adds evidence to the existing DHCPv6 UDP
 route, not a new decoder or a new family. The [operator reference](book/reference-dhcpv6-surface.md)
 explains when a Reply can qualify Renew; the [Linux runbook](live-dhcpv6-qualification.md)

@@ -101,6 +101,11 @@ startup. To add a reader:
    with the routes (or `wire;` then the routes), not a second template name.
 5. Add independent expectations to the [CLI contract](../tests/machine_error_contract_tdd/evidence_cli.rs)
    and synthetic fixtures. Run the [preflight and host checks](development.md#saved-evidence-iteration).
+6. Update the `saved-evidence` [status cells](project-status-system.md#december-27-calibration):
+   record the package and rule in `policy-hosts`, the command and integration
+   evidence in `offline-diagnosis`. The [inventory check](../tests/project_status_inventory/saved_evidence.rs)
+   compares both lists to the reader catalog. Keep dated results intact; add
+   a new record for a new measurement, not a claim of live capture.
 
 Keep cross-layer assembly in the product, not in Cargo edges between hosts.
 The [DNS adapter](../src/evidence/dns.rs) projects only validated window

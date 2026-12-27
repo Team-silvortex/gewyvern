@@ -73,6 +73,32 @@ pub struct CaptureSnapshot {
     pub incomplete: bool,
 }
 
+/// Equality token for a single API publication, not a clock or proof of origin.
+/// The digest covers the exact bytes of the corresponding API export.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CaptureBinding {
+    pub schema_version: u8,
+    pub generation: String,
+    pub run_id: String,
+    pub export_sha256: String,
+}
+
+impl CaptureBinding {
+    pub fn valid(&self) -> bool {
+        fn lower_hex(value: &str, len: usize) -> bool {
+            value.len() == len
+                && value
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        }
+        self.schema_version == 1
+            && saved::valid_id(&self.run_id)
+            && lower_hex(&self.generation, 32)
+            && lower_hex(&self.export_sha256, 64)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CaptureState {

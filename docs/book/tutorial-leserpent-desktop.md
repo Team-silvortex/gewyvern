@@ -110,6 +110,19 @@ clears an active filter before it can close the Hub.
 Filtering is local presentation only. It does not query a daemon, change the
 saved snapshot, or make stale data authoritative.
 
+If two instances already publish UDP captures, open **Compare captures**.
+Select **Read from connected daemons**, choose a daemon and an instance on
+each side and compare. Check each run ID, time span and loss counters
+before interpreting the overlap. A gap on either side is not a successful
+comparison. Without two live instances, use the [saved samples](../../LESERPENT.md#compare-saved-captures)
+instead. Neither option starts a capture.
+
+Read the [A/B timeline](../../LESERPENT.md#read-the-timeline) from top to
+bottom. First compare the recorded endpoints. Then look at the estimated
+offset: a positive value means B's clock is ahead. If the estimate is
+ambiguous, do not pick a midpoint to decide which event came first. Even
+overlapping spans do not show that a request travelled from A to B.
+
 **Checkpoint:** the refresh summary is terminal, and clearing the filter restores
 the same authority/runtime ownership tree.
 

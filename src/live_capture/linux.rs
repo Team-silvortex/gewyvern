@@ -12,7 +12,7 @@ use std::ptr::NonNull;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::{
-    CaptureError, CaptureFactBuffer, CaptureOptions, CaptureSnapshot, CaptureState,
+    CaptureClock, CaptureError, CaptureFactBuffer, CaptureOptions, CaptureSnapshot, CaptureState,
     FactBufferAccounting, KernelCounters,
 };
 use crate::ledger::{FactEnvelope, FactId, PacketDir, SessionId, UdpOffloadSegment};
@@ -242,7 +242,7 @@ fn link(program: c_int, scope: c_int, direction: u32) -> Result<OwnedFd, Capture
     Ok(unsafe { OwnedFd::from_raw_fd(fd as c_int) })
 }
 
-fn clock() -> Result<u64, CaptureError> {
+pub(super) fn clock() -> Result<u64, CaptureError> {
     let mut time = libc::timespec {
         tv_sec: 0,
         tv_nsec: 0,
@@ -251,6 +251,16 @@ fn clock() -> Result<u64, CaptureError> {
         return Err(std::io::Error::last_os_error().into());
     }
     Ok(time.tv_sec as u64 * 1_000_000_000 + time.tv_nsec as u64)
+}
+
+impl CaptureClock {
+    /// Take one anchor at attachment. All subsequent reads reuse this value.
+    pub fn at_attachment() -> Result<Self, CaptureError> {
+        Ok(Self {
+            monotonic_ns: clock()?,
+            epoch: SystemTime::now(),
+        })
+    }
 }
 
 pub struct Collector {
@@ -264,7 +274,7 @@ pub struct Collector {
     counters_fd: c_int,
     namespaces: BTreeMap<u64, u32>,
     endpoint_hasher: RandomState,
-    anchor: (u64, SystemTime),
+    anchor: CaptureClock,
     snapshot: CaptureSnapshot,
     facts: CaptureFactBuffer,
     next_id: u64,
@@ -276,8 +286,8 @@ impl Collector {
         let (scope, scope_path) = open_scope(&options.cgroup)?;
         let (scratch, object_path) = compile(&options)?;
         let api = Api::new()?;
-        let anchor = (clock()?, SystemTime::now());
-        let run_id = format!("{}-{}", std::process::id(), anchor.0);
+        let anchor = CaptureClock::at_attachment()?;
+        let run_id = format!("{}-{}", std::process::id(), anchor.monotonic_ns);
         let mut collector = Self {
             api,
             object: None,
@@ -363,6 +373,10 @@ impl Collector {
         Ok(collector)
     }
 
+    pub fn capture_clock(&self) -> CaptureClock {
+        self.anchor
+    }
+
     pub fn scope_alive(&self) -> bool {
         fs::metadata(&self.scope_path)
             .ok()
@@ -433,26 +447,7 @@ impl Collector {
             ));
         }
         let netns = *self.namespaces.entry(record.netns_cookie).or_insert(next);
-        let delta = record
-            .monotonic_ns
-            .checked_sub(self.anchor.0)
-            .ok_or_else(|| {
-                CaptureError::new("capture_clock_invalid", "record before attachment")
-            })?;
-        let ts = self
-            .anchor
-            .1
-            .checked_add(Duration::from_nanos(delta))
-            .ok_or_else(|| CaptureError::new("capture_clock_invalid", "clock overflow"))?;
-        let ts = UNIX_EPOCH
-            + Duration::from_millis(
-                u64::try_from(
-                    ts.duration_since(UNIX_EPOCH)
-                        .map_err(|e| CaptureError::new("capture_clock_invalid", e.to_string()))?
-                        .as_millis(),
-                )
-                .map_err(|e| CaptureError::new("capture_clock_invalid", e.to_string()))?,
-            );
+        let ts = UNIX_EPOCH + Duration::from_millis(self.anchor.project_ms(record.monotonic_ns)?);
         let address = |bytes: [u8; 16]| {
             if record.ip_version == 6 {
                 IpAddr::V6(bytes.into())

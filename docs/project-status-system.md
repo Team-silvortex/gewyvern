@@ -189,6 +189,72 @@ declared-language and host-neutral durable recovery acceptance do not. Mature
 Leserpent VM integration cannot substitute for the [embedding contract](leselang-embedding.md).
 The distant nuis OS / sirius kernel shell remains a deferred direction.
 
+## December 27 Calibration
+
+The [2.9.4 evidence record](../project/status/evidence/gewyvern_saved_evidence_20261227.json)
+distinguishes the pushed revision from the earlier migration worktree.
+On that revision the full native library suite passed 129 tests on macOS
+and Linux. The macOS product CLI returned `observed` (exit 0) for 42 saved
+examples and `gaps` (exit 3) for 28. A companion DNS status is not a
+standalone observation. The [inventory tests](../tests/project_status_inventory/saved_evidence.rs)
+replay each named verdict, not just the totals. The 56 single-package rebuild
+checks and CLI byte comparisons were **pre-release experiments**, not a
+benchmark of the pushed revision or evidence of live protocol support.
+
+The calibration date marks a review of judgments, not a new run of every
+historical test. The original cells keep their grades. New cells separate
+claims that can fail independently; adding a reader does not add another
+vote to the delivery score. For these cells, each gate below has equal
+weight within its cell. The catalog records the next unproven step.
+
+- **Shared snapshot v1:** exact decimal counts, checked reconciliation,
+  loss distinct from final accounting, and bounded saved-window admission
+  have producer and reader tests. This contract does not open a collector.
+- **Offline transition bindings:** declaration checks, typed guards and
+  projections, generated indexes and operations, and product-host parity
+  are covered. Running emitted bindings in an unrelated consumer is open.
+  This is not a change to the stable Binding IR or kernel attach path.
+- **Policy hosts:** catalog selection, independent package tests, generated
+  policy parity and experimental warm-build isolation are covered. Repeat
+  isolation on a clean pinned revision. A product relink is not a host rebuild.
+- **Offline diagnosis:** bounded input rejection, explicit gaps, ordered or
+  cross-layer correlation and per-sample CLI reproduction are covered. The
+  same incident still needs comparison with the GUI and independent logs.
+- **Linux observers:** use the [protocol map](protocol-capability-map.md),
+  not the offline reader list. Ten TCP commands cover nine families; seven
+  UDP families share `--capture-udp-port`. Each route has entry, peer and
+  boundary evidence. Independent-host/kernel repetition remains open for
+  both. No new live runs or broader capture claims are implied.
+- **Saved comparison:** bounded file reads, separate source outcomes and
+  local CLI/Hub projections exist. Retain installed parity for loss, a
+  replaced run and a missing side. The optional **read-only rules** have
+  a pinned process, two scalar profiles, execution limits and tests that
+  forbid upgrading gaps; installed desktop verification remains separate.
+- **Source-bound comparison** started as a planned [post-2.0 target](leserpent-2-roadmap.md#read-only-evidence-comparison).
+  The seven completed roadmap gates and the frozen 2.0 GUI inventory are
+  unchanged; their scores are not coverage of new features.
+
+### Working Tree: Source Records
+
+**Three of four gates** (developing, 75%) have working-tree evidence:
+the [saved-record regression](leserpent-2-roadmap.md#saved-source-records)
+rejects mixed generations, and the [authorized session reader](leserpent-2-roadmap.md#authorized-session-reads)
+obtains both read points around one export and preserves the available
+side on disconnect. [Local tests](../crates/leserpent-cli/tests/live_evidence.rs)
+exercise real IPC, HTTPS and Avalonia on macOS using synthetic target data.
+[Two separately booted KVM guests](leserpent-2-roadmap.md#two-guest-recovery-check)
+also exercised real collectors, same-named registrations and recovery.
+The [redacted run record](../project/status/evidence/leserpent_capture_pair_20261227.json)
+counts one physical Linux host. Codex Cloud could not run a collector.
+The separate [timeline trial](leserpent-2-roadmap.md#clock-trial)
+used real guest clocks with synthetic local publications. It exercises
+clock uncertainty and missing observations, not production capture in
+the guests. The [relative readings](../project/status/evidence/leserpent_timeline_pair_20261227.json)
+are replayable offline. Neither trial adds another physical host.
+The independent-host gate remains open; repeat on separate machines with
+their own collectors. This does not change the pushed 2.9.4 evidence,
+the frozen GUI inventory or the product version.
+
 ## December 13 Evidence Update
 
 The `gewylang/compiler/parser-lowering` cell now tracks the
@@ -205,8 +271,8 @@ not qualify additional live capture paths.
 ## December 7 Calibration
 
 Successful Linux attachment is a prerequisite, not proof that a protocol was
-parsed correctly. The new `gewyvern-core/linux-ebpf/scoped-tcp-observers`
-cell owns the formal CLI evidence for HTTP/1.1 status, HTTP/2, Redis RESP2,
+parsed correctly. The original `gewyvern-core/linux-ebpf/scoped-tcp-observers`
+review covered the formal CLI evidence for HTTP/1.1 status, HTTP/2, Redis RESP2,
 PostgreSQL, binary Memcached, MySQL and MQTT. The
 [field qualification guide](field-validation.md) distinguishes real peer
 results from controlled framing tests. Neither substitutes for the other.
@@ -288,10 +354,16 @@ cargo run --bin gewyvern_status -- developing \
 cargo run --bin gewyvern_status -- weakest \
   --module language-vm --json
 
+cargo run --bin gewyvern_status -- standalone --module saved-evidence --json
+cargo run --bin gewyvern_status -- weakest --architecture leserpent-2 --lifecycle target --json
+
 cargo run --bin gewyvern_status -- mature \
   --priority critical --json
 ```
 
+Use `weakest` for planned work: `developing` excludes planned cells and
+`standalone` excludes unproven internal targets. The default attention views
+exclude deferred work; use `deferred` to inspect it explicitly.
 JSON output is the automation and model-facing surface. Human output is an
 operator convenience and is not a stable parsing contract.
 
@@ -319,9 +391,17 @@ closed it.
 ## Validation
 
 ```bash
-cargo test --test project_status_tdd
-cargo run --bin gewyvern_status -- validate
+cargo status-validate
+cargo test --locked --profile lean --test project_status_tdd --test project_status_inventory_tdd
 ```
+
+`validate` checks metadata and referenced paths. It does **not** replay
+saved reports or rerun historical Linux trials. The inventory suite checks
+the CLI baseline and [route ownership](../tests/project_status_inventory/protocol_capability_map.rs):
+scoped TCP and product UDP have distinct observer cells, validation peers
+belong to Linux validation, and prepared IR cases to runtime reconstruction.
+One report can support more than one route. Use the separate
+[host tests](development.md#saved-evidence-iteration) to exercise the policies.
 
 `validate` also loads the Leserpent GUI function-chain catalog, verifies every
 source anchor, and reports its operation count, chain count, and target score.
@@ -339,7 +419,9 @@ architecture-specific: the canonical blueprint owns the system topology and
 Gewyvern Core and shared native foundations, the GewyLang system page owns the
 protocol-language shelf, the released Leserpent architecture owns its stable
 boundaries, the historical roadmap retains delivery-gate evidence, and the
-sidecar collaboration contract owns Etragon.
+sidecar collaboration contract owns Etragon. The reader catalog, compiler
+profile, CLI recipes and rule-host contract narrow those boundaries for the
+offline checks; they do not change the release gates.
 
 ## Relationship To Roadmaps
 

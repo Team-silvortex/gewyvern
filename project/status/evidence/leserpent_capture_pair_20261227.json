@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "observed_on": "2026-12-27",
+  "cell": "leserpent-2/effect-adapters/source-bound-comparison",
+  "build": {
+    "base_commit": "bde92b0941caa41df052545a8423b25807968cb0",
+    "uncommitted_changes": true,
+    "product_version": "2.9.4",
+    "profile": "lean",
+    "rust": "1.98.0",
+    "linux_gewyvern_sha256": "534953a4dc0d10a3e1b29884ab6206ad725ad1867a28c9d042c30c19ba7d2efb",
+    "linux_leserpentd_sha256": "f97ef5da4835844421f95aa0f0f2b8af6898cab2872ad623fdd65c230e531531",
+    "macos_leserpent_sha256": "199140ff38eb445a03f3deeafde57b84837ef80e9463f1f5397a09f3ec804d6e",
+    "macos_leserpentd_comparison_helper_sha256": "f4306eb86bde44c2ff7782d9cf773885d512c71f3cd583866ca2f20c4d988469",
+    "macos_avalonia_dll_sha256": "cac420bbeb3056758500f965bc36521bf59367f70a85828c9b1faacabc77c2be"
+  },
+  "scope": {
+    "physical_linux_hosts": 1,
+    "independent_host_gate_passed": false,
+    "guests_per_trial": 2,
+    "different_boot_ids_checked": true,
+    "virtualization": "KVM on one Ubuntu host, separate kernel boots and RAM filesystems",
+    "guest_kernel": "7.0.0-48-generic",
+    "architecture": "x86_64",
+    "client": "macOS 27.0.1 arm64, source-built CLI and Avalonia Hub",
+    "cloud_preflight": {
+      "kernel": "6.18.64",
+      "revision": "1e04f2af",
+      "readable_btf": false,
+      "writable_cgroup_v2": false,
+      "effective_cap_bpf": false,
+      "effective_cap_net_admin": false,
+      "real_collector_run": false
+    }
+  },
+  "method": {
+    "inputs": "Guest-local synthetic UDP only. Both ends of a request/reply were inside one non-root cgroup per guest. Four observed packets per exchange.",
+    "a": { "udp_port": 31501, "exchanges_per_burst": 3 },
+    "b": { "udp_port": 31502, "exchanges_per_burst": 5 },
+    "window_ms": 15000,
+    "mixed_window_ms_b": 10,
+    "target": "Separate leserpentd processes, private databases, credentials and TLS certificates. Same dns@1 registration on both. Different local Gewyvern APIs. No saved-file inputs.",
+    "reads": "leserpent --json evidence compare-live over two HTTPS sessions and one open Hub comparison window per trial. Only test-owned loopback forwards. Full typed comparison equality, treating omitted optional binding and rule fields as null.",
+    "reference": "Compare observed sides against guest health, latest metadata and export with a stable publication on each side across clients. Resample an inter-client window change. Reject a generation crossing within a read.",
+    "assessment": "gaps",
+    "cli_exit": 3,
+    "terminal_check": "After SIGTERM each real collector exited 0 with stopped, final_accounted=true and incomplete=false. Read terminal status separately; it was not served as a live comparison."
+  },
+  "reconnect": {
+    "same_projection": true,
+    "unchanged_identity_on_transport_return": true,
+    "new_authority_same_run_on_daemon_return": true,
+    "new_run_same_authority_on_collector_return": true,
+    "early_restart_retry_after_ms": 29966,
+    "natural_lease_expiry": true,
+    "cases": [
+      {"step": "initial", "a": {"session": "observed", "status": "unconfirmed", "window_facts": 12, "matched": 12}, "b": {"session": "observed", "status": "unconfirmed", "window_facts": 20, "matched": 20}},
+      {"step": "transport_off", "a": {"session": "observed", "status": "unconfirmed", "window_facts": 12, "matched": 12}, "b": {"session": "unavailable", "status": "missing"}},
+      {"step": "transport_on", "a": {"session": "observed", "status": "unconfirmed", "window_facts": 12, "matched": 12}, "b": {"session": "observed", "status": "unconfirmed", "window_facts": 20, "matched": 20}},
+      {"step": "b_off", "a": {"session": "observed", "status": "unconfirmed", "window_facts": 12, "matched": 12}, "b": {"session": "unavailable", "status": "missing"}},
+      {"step": "b_on", "a": {"session": "observed", "status": "unconfirmed", "window_facts": 0, "matched": 12}, "b": {"session": "observed", "status": "unconfirmed", "window_facts": 0, "matched": 20}},
+      {"step": "producer_b_off", "a": {"session": "observed", "status": "unconfirmed", "window_facts": 0, "matched": 12}, "b": {"session": "unavailable", "status": "missing"}},
+      {"step": "b_window_changed", "a": {"session": "observed", "status": "unconfirmed", "window_facts": 0, "matched": 12}, "b": {"session": "generation_mismatch", "status": "invalid"}},
+      {"step": "producer_b_reset", "a": {"session": "observed", "status": "unconfirmed", "window_facts": 0, "matched": 12}, "b": {"session": "observed", "status": "unconfirmed", "window_facts": 0, "matched": 0}},
+      {"step": "new_samples", "a": {"session": "observed", "status": "unconfirmed", "window_facts": 12, "matched": 24}, "b": {"session": "observed", "status": "unconfirmed", "window_facts": 20, "matched": 20}},
+      {"step": "a_off", "a": {"session": "unavailable", "status": "missing"}, "b": {"session": "observed", "status": "unconfirmed", "window_facts": 20, "matched": 20}},
+      {"step": "both_off", "a": {"session": "unavailable", "status": "missing"}, "b": {"session": "unavailable", "status": "missing"}},
+      {"step": "only_a_back", "a": {"session": "observed", "status": "unconfirmed", "window_facts": 12, "matched": 24}, "b": {"session": "unavailable", "status": "missing"}},
+      {"step": "both_back", "a": {"session": "observed", "status": "unconfirmed", "window_facts": 12, "matched": 24}, "b": {"session": "observed", "status": "unconfirmed", "window_facts": 20, "matched": 20}}
+    ],
+    "terminal_checks": [
+      { "side": "b", "matched": 20, "retained": 20 },
+      { "side": "b", "matched": 20, "retained": 20 },
+      { "side": "a", "matched": 24, "retained": 24 },
+      { "side": "b", "matched": 20, "retained": 20 }
+    ]
+  },
+  "pending_read": {
+    "same_projection": true,
+    "unchanged_identity_after_resume": true,
+    "new_authority_same_run_after_interruption": true,
+    "inter_client_generation_changes_resampled": 1,
+    "cases": [
+      {"step": "initial", "a": {"session": "observed", "status": "unconfirmed", "window_facts": 12, "matched": 12}, "b": {"session": "observed", "status": "unconfirmed", "window_facts": 20, "matched": 20}},
+      {"step": "b_paused", "a": {"session": "observed", "status": "unconfirmed", "window_facts": 12, "matched": 12}, "b": {"session": "timed_out", "status": "invalid"}},
+      {"step": "resumed", "a": {"session": "observed", "status": "unconfirmed", "window_facts": 12, "matched": 12}, "b": {"session": "observed", "status": "unconfirmed", "window_facts": 20, "matched": 20}},
+      {"step": "b_stopped_during_read", "a": {"session": "observed", "status": "unconfirmed", "window_facts": 12, "matched": 12}, "b": {"session": "unavailable", "status": "missing"}},
+      {"step": "after_interruption", "a": {"session": "observed", "status": "unconfirmed", "window_facts": 0, "matched": 12}, "b": {"session": "observed", "status": "unconfirmed", "window_facts": 20, "matched": 20}},
+      {"step": "new_traffic", "a": {"session": "observed", "status": "unconfirmed", "window_facts": 12, "matched": 24}, "b": {"session": "observed", "status": "unconfirmed", "window_facts": 20, "matched": 40}}
+    ],
+    "terminal_checks": [
+      { "side": "a", "matched": 24, "retained": 24 },
+      { "side": "b", "matched": 40, "retained": 40 }
+    ]
+  },
+  "limits": [
+    "One physical failure domain. Not Cloud plus Ubuntu or independent-host proof.",
+    "Running snapshots are unconfirmed even when their current windows contain facts. No claim of live terminal overlap or synchronized clocks.",
+    "Synthetic workload, not external clients, independent network paths, packaged binaries or performance qualification."
+  ]
+}

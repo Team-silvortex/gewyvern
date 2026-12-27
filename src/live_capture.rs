@@ -1,7 +1,41 @@
 //! Product capture lifecycle. No dependency on validation fixtures or Docker.
 use std::path::PathBuf;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub use gewyvern_capture_contract::{CaptureSnapshot, CaptureState, KernelCounters};
+
+/// Monotonic-to-Unix projection fixed for the lifetime of one collector.
+/// Health samples must use this same anchor even after a wall-clock adjustment.
+#[derive(Clone, Copy, Debug)]
+pub struct CaptureClock {
+    monotonic_ns: u64,
+    epoch: SystemTime,
+}
+
+impl CaptureClock {
+    fn project_ms(self, now_ns: u64) -> Result<u64, CaptureError> {
+        let delta = now_ns.checked_sub(self.monotonic_ns).ok_or_else(|| {
+            CaptureError::new("capture_clock_invalid", "record before attachment")
+        })?;
+        let ts = self
+            .epoch
+            .checked_add(Duration::from_nanos(delta))
+            .ok_or_else(|| CaptureError::new("capture_clock_invalid", "clock overflow"))?;
+        let since_epoch = ts
+            .duration_since(UNIX_EPOCH)
+            .map_err(|e| CaptureError::new("capture_clock_invalid", e.to_string()))?;
+        u64::try_from(since_epoch.as_millis())
+            .map_err(|e| CaptureError::new("capture_clock_invalid", e.to_string()))
+    }
+
+    pub fn sample_ms(self) -> Option<u64> {
+        #[cfg(target_os = "linux")]
+        let now = linux::clock().ok();
+        #[cfg(not(target_os = "linux"))]
+        let now = None;
+        self.project_ms(now?).ok()
+    }
+}
 
 mod fact_buffer;
 #[cfg(not(target_family = "wasm"))]
@@ -144,6 +178,26 @@ pub fn session_config(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn capture_clock_preserves_the_attachment_anchor_and_millisecond_floor() {
+        let clock = CaptureClock {
+            monotonic_ns: 200,
+            epoch: UNIX_EPOCH + Duration::from_micros(1999),
+        };
+        assert!(clock.project_ms(199).is_err());
+        assert_eq!(clock.project_ms(200).unwrap(), 1);
+        assert_eq!(clock.project_ms(1199).unwrap(), 1);
+        assert_eq!(clock.project_ms(1200).unwrap(), 2);
+        assert!(
+            CaptureClock {
+                epoch: UNIX_EPOCH - Duration::from_secs(1),
+                ..clock
+            }
+            .project_ms(200)
+            .is_err()
+        );
+    }
+
     #[test]
     fn capture_registry_advertises_only_the_real_udp_surface() {
         let options = CaptureOptions {

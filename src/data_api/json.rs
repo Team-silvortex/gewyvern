@@ -8,6 +8,9 @@ pub(crate) fn api_snapshot_meta_json(snapshot: &ApiSnapshot) -> String {
     let mut json = String::with_capacity(estimate_api_snapshot_meta_capacity(snapshot));
     json.push_str("{\"updated_unix_ms\":");
     json.push_str(&snapshot.updated_unix_ms.to_string());
+    if let Some(capture) = &snapshot.capture {
+        capture.append_binding(&mut json);
+    }
     json.push_str(", ");
     append_api_snapshot_index_fields_json(&mut json, snapshot);
     json.push_str(", ");

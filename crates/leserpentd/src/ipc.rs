@@ -36,8 +36,7 @@ use crate::retirement_submission::{
 };
 use crate::wire::{
     BootstrapSessionVerifier, MAX_AUTH_TOKEN_BYTES, authority_writer_fence_error_details,
-    constant_time_equals, error_response, execute_request, execute_request_with_debugger,
-    validate_auth_token,
+    constant_time_equals, error_response, execute_authenticated, validate_auth_token,
 };
 
 const MAX_IPC_FRAME_BYTES: usize = MAX_PROTOCOL_MESSAGE_BYTES + 1024;
@@ -82,6 +81,7 @@ pub struct IpcServer {
     socket_device: u64,
     socket_inode: u64,
     token: Vec<u8>,
+    capture_authority: Option<crate::CaptureAuthority>,
     debugger_authority: Option<SharedDebuggerAuthority>,
     bootstrap_verifier: Option<Arc<dyn BootstrapSessionVerifier>>,
     bootstrap_submission_enabled: bool,
@@ -114,6 +114,7 @@ impl IpcServer {
             socket_device: metadata.dev(),
             socket_inode: metadata.ino(),
             token: token.as_bytes().to_vec(),
+            capture_authority: None,
             debugger_authority: None,
             bootstrap_verifier: None,
             bootstrap_submission_enabled: false,
@@ -125,6 +126,11 @@ impl IpcServer {
 
     pub fn with_bootstrap_verifier(mut self, verifier: Arc<dyn BootstrapSessionVerifier>) -> Self {
         self.bootstrap_verifier = Some(verifier);
+        self
+    }
+
+    pub fn with_capture_authority(mut self, authority: crate::CaptureAuthority) -> Self {
+        self.capture_authority = Some(authority);
         self
     }
 
@@ -327,29 +333,15 @@ impl IpcServer {
                         )));
                     }
                 };
-                let response = match &self.debugger_authority {
-                    Some(authority) => match authority.lock() {
-                        Ok(mut debugger) => execute_request_with_debugger(
-                            runtime,
-                            request,
-                            self.bootstrap_verifier.as_deref(),
-                            authenticated.writer_fence.as_ref(),
-                            true,
-                            Some(&mut debugger),
-                        ),
-                        Err(_) => error_response(
-                            "debugger_authority_unavailable",
-                            "Leselang VM debugger authority is unavailable",
-                        ),
-                    },
-                    None => execute_request(
-                        runtime,
-                        request,
-                        self.bootstrap_verifier.as_deref(),
-                        authenticated.writer_fence.as_ref(),
-                        true,
-                    ),
-                };
+                let response = execute_authenticated(
+                    runtime,
+                    request,
+                    self.bootstrap_verifier.as_deref(),
+                    authenticated.writer_fence.as_ref(),
+                    crate::capture::Channel::Ipc,
+                    self.debugger_authority.as_ref(),
+                    self.capture_authority.as_ref(),
+                );
                 IpcResponse::Wire(Box::new(response))
             }
             IpcRoute::BootstrapV1 => IpcResponse::Bootstrap(decode_and_submit(

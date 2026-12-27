@@ -39,7 +39,7 @@ mod interrupted_cleanup;
 mod prune;
 mod publication;
 
-pub(super) fn persist_latest_snapshot(snapshot: &ApiSnapshot) -> Result<(), String> {
+pub(crate) fn persist_latest_snapshot(snapshot: &ApiSnapshot) -> Result<(), String> {
     let state_root = runtime_layout().state_root;
     let latest_root = state_root
         .join("latest")

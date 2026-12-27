@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-27",
+  "revision_scope": "local working tree after 2.9.4, not a release",
+  "scope": {
+    "physical_linux_hosts": 1,
+    "guests_per_trial": 2,
+    "guest_kernel": "7.0.0-48-generic",
+    "guest_role": "Two concurrent Ubuntu KVM clocks, 640 MiB each, no guest NIC or persistent disk. Only public Ubuntu tools ran in the guests.",
+    "test_clients": "Local macOS CLI and one Avalonia comparison window per trial, two local leserpentd processes over separate loopback TLS sessions.",
+    "publisher": "Synthetic running capture publications; event and live health times read from the guests over serial. No packets or live production collectors in this trial.",
+    "guest_production_collectors": false,
+    "independent_host_gate_passed": false
+  },
+  "method": {
+    "assessment": "gaps",
+    "cli_exit": 3,
+    "causality": "not_established",
+    "comparisons": 24,
+    "projection": "Per comparison the observed source projections, raw spans, gap reasons and conditional relations agreed. Numeric clock bounds, duration and direction are independent estimates, not equality checks.",
+    "origin": "Milliseconds relative to each comparison's first A marker. No absolute timestamps, host identifiers, credentials or payloads.",
+    "events": "a and b are retained window markers, [] is an empty window, null is an unavailable source. b_retained is cumulative. Incomplete models one synthetic ring drop.",
+    "reference": "Before and after each trial: intersect eight separate monotonic request brackets per guest, then subtract A from B. Reference intervals are checks, not inputs to either client.",
+    "reads": "For accepted offsets only: CLI then Hub. samples = [A before, A after, B before, B after] from the publishers; elapsed_ms is the client's pair duration; band = [min, max] estimated B minus A. Both bands covered each starting reference interval."
+  },
+  "trials": [
+    {
+      "mode": "guest_b_started_behind",
+      "reference_before_ms": [
+        -9494,
+        -9427
+      ],
+      "reference_after_ms": [
+        -9496,
+        -9428
+      ],
+      "comparisons": [
+        {"case":"same_interval","a":[0,2307],"b":[-9426,-7109],"b_retained":2,"reported":"b_before_a","overlap_ms":null,"separation_ms":7109,"aligned":"overlap","right_gap":null,"reads":[{"band":[-9897,-9152],"elapsed_ms":418,"samples":[3091,3135,-6437,-6386]},{"band":[-10077,-8975],"elapsed_ms":622,"samples":[3682,3724,-5875,-5771]}]},
+        {"case":"staggered","a":[0,1939],"b":[-1,1991],"b_retained":4,"reported":"overlap","overlap_ms":1939,"separation_ms":null,"aligned":"a_before_b","right_gap":null,"reads":[{"band":[-9756,-9160],"elapsed_ms":385,"samples":[11668,11760,2213,2299]},{"band":[-10042,-8877],"elapsed_ms":620,"samples":[12210,12251,2752,2790]}]},
+        {"case":"single_timestamps","a":[0],"b":[-9408],"b_retained":5,"reported":"b_before_a","overlap_ms":null,"separation_ms":9408,"aligned":"ambiguous","right_gap":null,"reads":[{"band":[-9790,-9125],"elapsed_ms":374,"samples":[275,316,-9185,-9139]},{"band":[-10000,-8829],"elapsed_ms":627,"samples":[744,786,-8672,-8627]}]},
+        {"case":"empty_new_window","a":[0],"b":[],"b_retained":5,"reported":"unavailable","overlap_ms":null,"separation_ms":null,"aligned":"unavailable","right_gap":"empty_window","reads":[]},
+        {"case":"unavailable_publisher","a":[0],"b":null,"b_retained":null,"reported":"unavailable","overlap_ms":null,"separation_ms":null,"aligned":"unavailable","right_gap":"no_capture","reads":[]},
+        {"case":"clock_omitted","a":[0,2323],"b":[-9424,-7104],"b_retained":7,"reported":"b_before_a","overlap_ms":null,"separation_ms":7104,"aligned":"unknown_clock","right_gap":null,"reads":[]},
+        {"case":"clock_restored","a":[0,2323],"b":[-9424,-7104],"b_retained":9,"reported":"b_before_a","overlap_ms":null,"separation_ms":7104,"aligned":"overlap","right_gap":null,"reads":[{"band":[-9804,-9165],"elapsed_ms":358,"samples":[3672,3714,-5811,-5772]},{"band":[-10063,-8910],"elapsed_ms":616,"samples":[4184,4232,-5296,-5261]}]},
+        {"case":"incomplete","a":[0,2323],"b":[-9424,-7104],"b_retained":11,"reported":"b_before_a","overlap_ms":null,"separation_ms":7104,"aligned":"unavailable","right_gap":"incomplete","reads":[]}
+      ]
+    },
+    {
+      "mode": "guest_b_started_ahead",
+      "reference_before_ms": [
+        7564,
+        7630
+      ],
+      "reference_after_ms": [
+        7564,
+        7632
+      ],
+      "comparisons": [
+        {"case":"same_interval","a":[0,2355],"b":[7632,10057],"b_retained":2,"reported":"a_before_b","overlap_ms":null,"separation_ms":5277,"aligned":"overlap","right_gap":null,"reads":[{"band":[7310,7900],"elapsed_ms":336,"samples":[2667,2708,10270,10315]},{"band":[7010,8182],"elapsed_ms":622,"samples":[3166,3204,10762,10800]}]},
+        {"case":"staggered","a":[0,1968],"b":[31,2083],"b_retained":4,"reported":"overlap","overlap_ms":1937,"separation_ms":null,"aligned":"b_before_a","right_gap":null,"reads":[{"band":[7276,7951],"elapsed_ms":375,"samples":[2169,2207,9781,9822]},{"band":[7068,8131],"elapsed_ms":622,"samples":[2794,2887,10394,10486]}]},
+        {"case":"single_timestamps","a":[0],"b":[7636],"b_retained":5,"reported":"a_before_b","overlap_ms":null,"separation_ms":7636,"aligned":"ambiguous","right_gap":null,"reads":[{"band":[7289,7910],"elapsed_ms":350,"samples":[351,392,7950,7992]},{"band":[7043,8153],"elapsed_ms":623,"samples":[860,930,8458,8528]}]},
+        {"case":"empty_new_window","a":[0],"b":[],"b_retained":5,"reported":"unavailable","overlap_ms":null,"separation_ms":null,"aligned":"unavailable","right_gap":"empty_window","reads":[]},
+        {"case":"unavailable_publisher","a":[0],"b":null,"b_retained":null,"reported":"unavailable","overlap_ms":null,"separation_ms":null,"aligned":"unavailable","right_gap":"no_capture","reads":[]},
+        {"case":"clock_omitted","a":[0,2352],"b":[7632,10053],"b_retained":7,"reported":"a_before_b","overlap_ms":null,"separation_ms":5280,"aligned":"unknown_clock","right_gap":null,"reads":[]},
+        {"case":"clock_restored","a":[0,2352],"b":[7632,10053],"b_retained":9,"reported":"a_before_b","overlap_ms":null,"separation_ms":5280,"aligned":"overlap","right_gap":null,"reads":[{"band":[7135,8061],"elapsed_ms":591,"samples":[3785,3916,11384,11513]},{"band":[7063,8130],"elapsed_ms":620,"samples":[4421,4509,12017,12106]}]},
+        {"case":"incomplete","a":[0,2352],"b":[7632,10053],"b_retained":11,"reported":"a_before_b","overlap_ms":null,"separation_ms":5280,"aligned":"unavailable","right_gap":"incomplete","reads":[]}
+      ]
+    },
+    {
+      "mode": "both_rtc_utc",
+      "reference_before_ms": [
+        -519,
+        -452
+      ],
+      "reference_after_ms": [
+        -521,
+        -452
+      ],
+      "comparisons": [
+        {"case":"same_interval","a":[0,2300],"b":[-439,1903],"b_retained":2,"reported":"overlap","overlap_ms":1903,"separation_ms":null,"aligned":"overlap","right_gap":null,"reads":[{"band":[-811,-160],"elapsed_ms":387,"samples":[2701,2764,2215,2279]},{"band":[-1060,89],"elapsed_ms":618,"samples":[3218,3263,2732,2778]}]},
+        {"case":"staggered","a":[0,1940],"b":[3609,5554],"b_retained":4,"reported":"a_before_b","overlap_ms":null,"separation_ms":1669,"aligned":"a_before_b","right_gap":null,"reads":[{"band":[-842,-128],"elapsed_ms":390,"samples":[6342,6376,5856,5892]},{"band":[-1087,112],"elapsed_ms":632,"samples":[6859,6894,6372,6406]}]},
+        {"case":"single_timestamps","a":[0],"b":[-449],"b_retained":5,"reported":"b_before_a","overlap_ms":null,"separation_ms":449,"aligned":"ambiguous","right_gap":null,"reads":[{"band":[-815,-160],"elapsed_ms":365,"samples":[322,362,-165,-126]},{"band":[-1080,66],"elapsed_ms":631,"samples":[802,878,311,355]}]},
+        {"case":"empty_new_window","a":[0],"b":[],"b_retained":5,"reported":"unavailable","overlap_ms":null,"separation_ms":null,"aligned":"unavailable","right_gap":"empty_window","reads":[]},
+        {"case":"unavailable_publisher","a":[0],"b":null,"b_retained":null,"reported":"unavailable","overlap_ms":null,"separation_ms":null,"aligned":"unavailable","right_gap":"no_capture","reads":[]},
+        {"case":"clock_omitted","a":[0,2353],"b":[-447,1900],"b_retained":7,"reported":"overlap","overlap_ms":1900,"separation_ms":null,"aligned":"unknown_clock","right_gap":null,"reads":[]},
+        {"case":"clock_restored","a":[0,2353],"b":[-447,1900],"b_retained":9,"reported":"overlap","overlap_ms":1900,"separation_ms":null,"aligned":"overlap","right_gap":null,"reads":[{"band":[-854,-232],"elapsed_ms":391,"samples":[3783,3823,3198,3322]},{"band":[-1069,95],"elapsed_ms":622,"samples":[4211,4254,3725,3766]}]},
+        {"case":"incomplete","a":[0,2353],"b":[-447,1900],"b_retained":11,"reported":"overlap","overlap_ms":1900,"separation_ms":null,"aligned":"unavailable","right_gap":"incomplete","reads":[]}
+      ]
+    }
+  ]
+}

@@ -46,6 +46,10 @@ internal sealed class RemoteWireTransport : IDisposable
             RemoteEventCodec.MaxMessageBytes,
             cancellationToken).ConfigureAwait(false);
 
+    public Task<byte[]> PostCaptureReadAsync(
+        ReadOnlyMemory<byte> payload, CancellationToken cancellationToken)
+        => PostAsync(payload, "capture read", "v1/wire", 8192, cancellationToken);
+
     public async Task<byte[]> PostBootstrapAsync(
         ReadOnlyMemory<byte> payload,
         string operation,

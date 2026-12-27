@@ -930,7 +930,7 @@ fn hub_getting_started_path_is_visible_safe_and_actionable() {
     for key in ["onboarding.title", "onboarding.body", "onboarding.advanced"] {
         assert!(catalog.contains(key), "Hub catalog is missing {key}");
     }
-    assert!(catalog.contains("public const int KeyCount = 111"));
+    assert!(catalog.contains("public const int KeyCount = 156"));
     for marker in [
         "getting_started=true",
         "recommended_local_action=true",
@@ -1475,14 +1475,17 @@ fn hub_topology_refresh_is_discoverable_observed_and_single_flight() {
 
     assert!(hub.contains("hub-refresh-all"));
     assert!(hub.contains("HubText(\"tooltip.refresh_all\")"));
-    assert!(hub_catalog.contains("public const int KeyCount = 111"));
-    assert_eq!(hub_catalog.matches("new(\"").count(), 111);
+    assert!(hub_catalog.contains("public const int KeyCount = 156"));
+    assert_eq!(hub_catalog.matches("new(\"").count(), 156);
     for marker in [
         "tooltip.refresh_all",
         "status.refresh_attention",
         "summary.filtered",
         "runtime.status.failed",
         "a11y.open_runtime",
+        "evidence.records",
+        "evidence.generation_mismatch",
+        "evidence.revision_mismatch",
     ] {
         assert!(
             hub_catalog.contains(marker),

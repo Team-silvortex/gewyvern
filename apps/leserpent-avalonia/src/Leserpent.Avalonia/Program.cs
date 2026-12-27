@@ -5,6 +5,13 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args is ["--verify-saved-evidence", var a, var b, var first, var second, ..] && args.Length <= 6)
+        {
+            SavedEvidenceClient.VerifyRecordsAsync(a, b, first, second, args.ElementAtOrDefault(5))
+                .GetAwaiter().GetResult();
+            Console.WriteLine("saved bindings valid: consistent=true revision_gap=true peer_preserved=true");
+            return 0;
+        }
         if (args is ["--verify-saved-evidence", var left, var right, ..] && args.Length <= 4)
         {
             SavedEvidenceClient.VerifyAsync(left, right, args.ElementAtOrDefault(3)).GetAwaiter().GetResult();

@@ -33,9 +33,10 @@ pub use discovery::{
     GewyvernDiscoveryRequest,
 };
 pub use gewyvern::{
-    GEWYVERN_HEALTH_EFFECT_KIND, GEWYVERN_STATUS_REFRESH_EFFECT_KIND, GewyvernHealthAdapter,
-    GewyvernStatusObservation, GewyvernStatusRefreshAdapter, GewyvernStatusRefreshRequest,
-    GewyvernTarget, GewyvernTargetCatalog, validate_gewyvern_admin_secret,
+    CaptureReader, GEWYVERN_HEALTH_EFFECT_KIND, GEWYVERN_STATUS_REFRESH_EFFECT_KIND,
+    GewyvernHealthAdapter, GewyvernStatusObservation, GewyvernStatusRefreshAdapter,
+    GewyvernStatusRefreshRequest, GewyvernTarget, GewyvernTargetCatalog, capture_read_point,
+    validate_gewyvern_admin_secret,
 };
 pub use leserpent_bootstrap_trust::{
     BootstrapTrustError, BootstrapTrustRecord, BootstrapTrustStore, FileBootstrapTrustStore,

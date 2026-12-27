@@ -8,6 +8,8 @@ use serde_json::{Value, json};
 
 #[path = "project_status_inventory/protocol_capability_map.rs"]
 mod protocol_capability_map;
+#[path = "project_status_inventory/saved_evidence.rs"]
+mod saved_evidence;
 
 struct Scratch(PathBuf);
 

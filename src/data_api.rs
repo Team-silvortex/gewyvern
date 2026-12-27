@@ -12,6 +12,7 @@ use gewyvern::protocol_profiles::ProtocolSurfaceSummary;
 
 mod anomaly_flow_view;
 mod anomaly_phase_hints;
+mod capture;
 mod certificate_inventory;
 mod certificate_policy;
 mod certificate_state;
@@ -29,7 +30,9 @@ mod runtime_cluster_overview;
 mod service;
 mod training_manifest;
 
+pub(crate) use self::capture::PublishedCapture;
 use self::deployment::ApiDeploymentStore;
+pub(crate) use self::persistence::persist_latest_snapshot;
 use self::routing::handle_api_client;
 pub use self::service::{
     ApiService, start_api_service, start_api_service_with_admin_token, start_tls_api_service,
@@ -97,7 +100,7 @@ pub(crate) fn api_client_is_loopback(address: IpAddr) -> bool {
 
 #[derive(Clone, Debug, Default)]
 pub struct ApiSnapshot {
-    pub capture_status: Option<gewyvern::live_capture::CaptureSnapshot>,
+    pub capture: Option<PublishedCapture>,
     pub updated_unix_ms: u128,
     pub kind: String,
     pub name: Option<String>,
@@ -225,20 +228,25 @@ pub(crate) fn api_response_for_request<'a>(
     routing::api_response_for_request(path, snapshot)
 }
 
+#[cfg(test)]
 pub(crate) fn persist_api_snapshot(state: &ApiState) -> Result<(), String> {
     let snapshot = {
         let guard = lock_api_snapshot(state);
         guard.clone()
     };
-    persistence::persist_latest_snapshot(&snapshot)
+    persist_latest_snapshot(&snapshot)
 }
 
-pub(crate) fn update_api_capture_status(
-    state: &ApiState,
-    capture: Option<&gewyvern::live_capture::CaptureSnapshot>,
-) {
+/// Return the writer's own immutable view; a later publication may already
+/// be visible by the time persistence starts.
+fn publish_snapshot(state: &ApiState, build: impl FnOnce(u128) -> ApiSnapshot) -> Arc<ApiSnapshot> {
     let mut guard = lock_api_snapshot(state);
-    Arc::make_mut(&mut guard).capture_status = capture.cloned();
+    let snapshot = Arc::new(build(current_unix_ms()));
+    let previous = std::mem::replace(&mut *guard, Arc::clone(&snapshot));
+    drop(guard);
+    // Releasing an old report tree can be expensive. Do it outside the lock.
+    drop(previous);
+    snapshot
 }
 
 pub(crate) fn render_runtime_certificate_state_json() -> String {
@@ -248,14 +256,15 @@ pub(crate) fn render_runtime_certificate_state_json() -> String {
 #[cfg(test)]
 pub fn update_api_snapshot_for_single(state: &ApiState, rendered: ApiRenderedTarget) {
     let protocol_surface = protocol_catalog::api_protocol_surface_for_target(&rendered.name);
-    update_api_snapshot_for_single_with_protocol_surface(state, rendered, protocol_surface);
+    update_api_snapshot_for_single_with_protocol_surface(state, rendered, protocol_surface, None);
 }
 
 pub(crate) fn update_api_snapshot_for_single_with_protocol_surface(
     state: &ApiState,
     rendered: ApiRenderedTarget,
     protocol_surface: Option<ProtocolSurfaceSummary>,
-) {
+    capture: Option<PublishedCapture>,
+) -> Arc<ApiSnapshot> {
     let target_name = rendered.name.clone();
     let has_external_sidecar_context = rendered.has_external_sidecar_context;
     let has_external_evidence_chain_enrichment = rendered.has_external_evidence_chain_enrichment;
@@ -271,11 +280,10 @@ pub(crate) fn update_api_snapshot_for_single_with_protocol_surface(
         .into_snapshot_with_protocol_surface(protocol_surface);
     let mut target_snapshots = HashMap::new();
     target_snapshots.insert(target_name.clone(), target_snapshot);
-    let mut guard = lock_api_snapshot(state);
-    *guard = Arc::new(ApiSnapshot {
-        updated_unix_ms: current_unix_ms(),
+    publish_snapshot(state, |updated_unix_ms| ApiSnapshot {
+        updated_unix_ms,
         kind: "single".into(),
-        capture_status: None,
+        capture,
         name: Some(target_name.clone()),
         target_count: Some(1),
         target_names: vec![target_name],
@@ -300,7 +308,7 @@ pub(crate) fn update_api_snapshot_for_single_with_protocol_surface(
         report_json: Some(rendered.report_json),
         report_html: Some(rendered.report_html),
         target_snapshots,
-    });
+    })
 }
 
 // Preserve the stable scan publication boundary used by CLI and validation callers.
@@ -343,7 +351,7 @@ pub(crate) fn update_api_snapshot_for_scan_with_protocol_surfaces(
     training_example_json: String,
     report_json: String,
     report_html: String,
-) {
+) -> Arc<ApiSnapshot> {
     debug_assert_eq!(targets.len(), protocol_surfaces.len());
     let rollup = scan_rollup_profile(&targets);
     let mut target_snapshots = HashMap::new();
@@ -387,11 +395,10 @@ pub(crate) fn update_api_snapshot_for_scan_with_protocol_surfaces(
             rendered.into_snapshot_with_protocol_surface(protocol_surface),
         );
     }
-    let mut guard = lock_api_snapshot(state);
-    *guard = Arc::new(ApiSnapshot {
-        updated_unix_ms: current_unix_ms(),
+    publish_snapshot(state, |updated_unix_ms| ApiSnapshot {
+        updated_unix_ms,
         kind: "scan".into(),
-        capture_status: None,
+        capture: None,
         name: None,
         target_count: Some(target_names.len()),
         target_names,
@@ -416,7 +423,7 @@ pub(crate) fn update_api_snapshot_for_scan_with_protocol_surfaces(
         report_json: Some(report_json),
         report_html: Some(report_html),
         target_snapshots,
-    });
+    })
 }
 
 #[derive(Default)]
@@ -521,6 +528,24 @@ fn current_unix_ms() -> u128 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn publishing_a_new_report_does_not_redirect_a_pending_archive() {
+        let state = ApiState::default();
+        let publish = |kind: &str| {
+            publish_snapshot(&state, |updated_unix_ms| ApiSnapshot {
+                updated_unix_ms,
+                kind: kind.into(),
+                ..ApiSnapshot::default()
+            })
+        };
+        let pending = publish("single");
+        let later = publish("scan");
+        assert_eq!(pending.kind, "single");
+        assert_eq!(later.kind, "scan");
+        assert!(Arc::ptr_eq(&later, &lock_api_snapshot(&state)));
+        assert!(!Arc::ptr_eq(&pending, &later));
+    }
 
     #[test]
     fn api_snapshot_lock_recovers_after_a_writer_panics() {

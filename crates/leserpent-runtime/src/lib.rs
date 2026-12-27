@@ -3847,10 +3847,18 @@ mod tests {
     fn sqlite_owner_lease_excludes_a_second_live_runtime() {
         let path = temp_journal("exclusive-owner");
         let owner = ControlRuntime::open(&path).unwrap();
-        assert!(matches!(
-            ControlRuntime::open(&path),
-            Err(RuntimeError::Storage(ref error)) if error.contains("owned by another live process")
-        ));
+        let Err(RuntimeError::Storage(error)) = ControlRuntime::open(&path) else {
+            panic!("a live owner must exclude a second runtime");
+        };
+        assert!(error.contains("owned by another live process"));
+        assert!(error.contains("unexpired owner lease"));
+        let remaining = error
+            .split_once("retry_after_ms=")
+            .unwrap()
+            .1
+            .parse::<u64>()
+            .unwrap();
+        assert!((1..=30_000).contains(&remaining));
         drop(owner);
         drop(ControlRuntime::open(&path).unwrap());
         fs::remove_file(path).unwrap();

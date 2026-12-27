@@ -105,6 +105,39 @@ invent a workload scope. It now supports an explicit installation-bound capture
 plan as described below. The Leserpent deployment UI/control-plane selection
 surface remains a separate integration boundary.
 
+### Capture Publication Identity
+
+Since 2.9.5, a capture publication adds the same optional
+[`capture_binding`](../crates/gewyvern-capture-contract/src/lib.rs) to
+`/health` and `/v1/latest/meta`. Terminal API `meta.json` carries it too.
+It has `schema_version: 1`, the collector `run_id`, an opaque `generation`
+(32 lowercase hex digits), and `export_sha256` (64 lowercase hex digits)
+over the exact bytes of `/v1/latest/export.json`. Do not reserialize the JSON
+or substitute the CLI output stream. Neither the export nor the raw status
+file needs a format change. Non-capture responses omit the binding.
+
+The generation changes on each publication, even within one millisecond
+or for identical content. Test equality, not order. It is **not** the
+archive recovery nonce, a signature or a host ID. The server replaces one
+in-memory snapshot containing both counters and export and pins it for
+terminal persistence. Separate file reads and separate requests are not
+a transaction: [check before and after](leserpent-2-roadmap.md#saved-source-records)
+and reject a changed generation or mismatched digest. Leserpent's
+[authorized reader](leserpent-2-roadmap.md#authorized-session-reads) performs
+both checks without requiring manually prepared files.
+
+While a collector is running, `/health` may also supply
+`capture_clock_ms`. This is a fresh reading in the **event** clock domain:
+the same attachment-time Unix anchor and monotonic delta as a fact, floored
+to milliseconds. A later wall-clock change does not re-anchor the run.
+It is not snapshot publication time (`updated_unix_ms`), a synchronization
+claim or a measurement of clock drift. This optional field can change
+between reads of the **same** generation. It is outside the binding and
+is not saved in metadata, status or exports. [Leserpent](../LESERPENT.md#read-the-timeline)
+can still read older publications without estimating a clock offset.
+
+### Window Limits
+
 Without `--protocol` or `--dsl`, capture uses the UDP debug template. Non-UDP
 templates and conflicting socket/demo/scan modes are rejected. Only the UDP
 packet fragment is supplied; route, lineage, QUIC and other fragments remain

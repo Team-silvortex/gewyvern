@@ -1,6 +1,11 @@
 use super::*;
 use serde_json::{Value, json};
 
+mod bindings;
+mod clock_replay;
+mod sessions;
+mod timeline;
+
 const A: &str = include_str!("../../../../docs/examples/dns-saved-a.json");
 const B: &str = include_str!("../../../../docs/examples/dns-saved-b.json");
 
@@ -16,6 +21,19 @@ pub(super) fn args() -> Vec<String> {
         "west/dns".into(),
         format!("{root}dns-saved-b.json"),
     ]
+}
+
+pub(super) fn bound_args() -> Vec<String> {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/examples/");
+    let mut inputs = args();
+    inputs[0].push_str("@7");
+    inputs[2].push_str("@11");
+    inputs.extend([
+        "--bindings".into(),
+        format!("{root}dns-binding-a.json"),
+        format!("{root}dns-binding-b.json"),
+    ]);
+    inputs
 }
 
 #[test]

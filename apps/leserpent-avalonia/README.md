@@ -210,6 +210,19 @@ in parallel. A card cannot become live unless the daemon is ready, owns the
 protocol-v1 authority, and reports internally consistent queue counters. Queue
 pressure is visible on the card; cached snapshots never invent missing health.
 
+**Compare captures** can [read two registered instances](../../LESERPENT.md#compare-connected-captures)
+through these same authenticated transports. Select a daemon and an instance
+on each side. Cached and retained cards are not offered. The modal comparison
+pauses periodic card refresh while open; each request still checks the actual
+registration revision. Closing the dialog resumes refresh. Switching to
+saved files clears the live result. See the [loopback desktop test](../../docs/development.md#leserpent-session-comparison).
+
+The [timeline](../../LESERPENT.md#read-the-timeline) shows two pairs of
+endpoint ticks on one unadjusted axis, plus each span's duration and event
+count. The estimated B-minus-A offset and conditional order are separate
+from the recorded spans. Changing the selection clears the previous
+result; an empty window or unavailable peer never reuses old ticks.
+
 **Lese check** opens the [single-card rule editor](../../LESERPENT.md#check-a-hub-card-with-lese).
 It reads the projected card, not a new network query. See the
 [read-only host](../leserpent-lese/README.md#hub-card-rules) for fields,

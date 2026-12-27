@@ -14,8 +14,9 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::data_api::{
-    ApiRenderedTarget, ApiService, ApiState, persist_api_snapshot, start_api_service,
-    start_api_service_with_admin_token, update_api_snapshot_for_scan_with_protocol_surfaces,
+    ApiRenderedTarget, ApiService, ApiState, PublishedCapture, persist_latest_snapshot,
+    start_api_service, start_api_service_with_admin_token,
+    update_api_snapshot_for_scan_with_protocol_surfaces,
     update_api_snapshot_for_single_with_protocol_surface,
 };
 use crate::diagnosis_runtime::{
@@ -409,7 +410,21 @@ pub(crate) fn emit_rendered(
     append: bool,
     api_state: Option<&ApiState>,
 ) -> Result<(), MachineError> {
-    emit_rendered_with_checkpoint(cli, name, export, append, api_state, None, |_| {})
+    emit_rendered_with_checkpoint(
+        cli,
+        name,
+        export,
+        append,
+        api_state,
+        CaptureCommit::default(),
+        |_| {},
+    )
+}
+
+#[derive(Default)]
+pub(crate) struct CaptureCommit<'a> {
+    pub checkpoint: Option<&'a dyn Fn() -> Result<(), MachineError>>,
+    pub clock: Option<gewyvern::live_capture::CaptureClock>,
 }
 
 pub(crate) fn emit_rendered_with_checkpoint(
@@ -418,7 +433,7 @@ pub(crate) fn emit_rendered_with_checkpoint(
     export: &ExportBundle,
     append: bool,
     api_state: Option<&ApiState>,
-    checkpoint: Option<&dyn Fn() -> Result<(), MachineError>>,
+    capture_commit: CaptureCommit<'_>,
     on_persist_error: impl FnOnce(String),
 ) -> Result<(), MachineError> {
     // Analysis can call the configured sidecar. Only rendering is optional.
@@ -435,8 +450,24 @@ pub(crate) fn emit_rendered_with_checkpoint(
         surface: protocol_surface.as_ref(),
     };
     let prepared = api_state.map(|state| (state, view.api_target()));
+    let capture = prepared
+        .as_ref()
+        .zip(export.capture.as_ref())
+        .map(|((_, target), status)| {
+            PublishedCapture::prepare(status, &target.export_json, capture_commit.clock)
+        })
+        .transpose()
+        .map_err(|message| {
+            MachineError::new(
+                "api_capture_publication_failed",
+                ErrorCategory::Environment,
+                message,
+                true,
+                1,
+            )
+        })?;
     let rendered = view.output(cli, prepared.as_ref().map(|(_, target)| target));
-    let pending = if let Some(commit) = checkpoint {
+    let pending = if let Some(commit) = capture_commit.checkpoint {
         // Do not announce or archive a successful capture before both writes succeed.
         write_rendered_output(cli, &rendered, append)?;
         commit()?;
@@ -445,16 +476,20 @@ pub(crate) fn emit_rendered_with_checkpoint(
         Some(rendered.into_owned())
     };
     if let Some((state, target)) = prepared {
-        update_api_snapshot_for_single_with_protocol_surface(state, target, protocol_surface);
-        // Capture windows already have a bounded atomic output/status pair.
-        crate::data_api::update_api_capture_status(state, export.capture.as_ref());
+        // Keep this publication pinned even if a concurrent writer replaces latest.
+        let snapshot = update_api_snapshot_for_single_with_protocol_surface(
+            state,
+            target,
+            protocol_surface,
+            capture,
+        );
         // Do not duplicate the full protocol catalog/history on every tick.
         let persist = export
             .capture
             .as_ref()
             .is_none_or(|capture| capture.state != gewyvern::live_capture::CaptureState::Running);
         if let Err(err) = if persist {
-            persist_api_snapshot(state)
+            persist_latest_snapshot(&snapshot)
         } else {
             Ok(())
         } {
@@ -535,7 +570,7 @@ fn emit_scan_outputs(
         None => &text,
     }
     .clone();
-    update_api_snapshot_for_scan_with_protocol_surfaces(
+    let snapshot = update_api_snapshot_for_scan_with_protocol_surfaces(
         state,
         targets,
         protocol_surfaces,
@@ -546,7 +581,7 @@ fn emit_scan_outputs(
         json,
         html,
     );
-    if let Err(err) = persist_api_snapshot(state) {
+    if let Err(err) = persist_latest_snapshot(&snapshot) {
         log_warn_event(
             "api_snapshot",
             EVENT_SNAPSHOT_PERSIST_FAILED,

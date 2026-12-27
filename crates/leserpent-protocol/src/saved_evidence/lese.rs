@@ -101,12 +101,16 @@ mod tests {
     use super::*;
     #[test]
     fn the_evaluator_gets_only_anonymous_measurements_and_the_rule() {
-        let report = super::super::compare(&super::super::tests::args()).unwrap();
+        let report = super::super::compare(&super::super::tests::bound_args()).unwrap();
         let value = request(&report, "fn main() = true");
         assert_eq!(value["left"]["capture"]["fact_count"], 2);
         assert_eq!(value["right"]["capture"]["retained"], "2");
         for name in [
             "authority",
+            "binding",
+            "generation",
+            "revision",
+            "export_sha256",
             "runtime",
             "run_id",
             "udp_port",

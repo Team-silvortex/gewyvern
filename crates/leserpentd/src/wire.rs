@@ -33,6 +33,45 @@ pub trait BootstrapSessionVerifier: Send + Sync {
     ) -> Result<DaemonSessionProof, String>;
 }
 
+pub(crate) fn execute_authenticated(
+    runtime: &mut ControlRuntime,
+    request: RequestEnvelope,
+    bootstrap_verifier: Option<&dyn BootstrapSessionVerifier>,
+    writer_fence: Option<&AuthorityWriterFence>,
+    channel: crate::capture::Channel,
+    debugger: Option<&crate::SharedDebuggerAuthority>,
+    capture: Option<&crate::CaptureAuthority>,
+) -> ResponseEnvelope {
+    if let ProtocolRequest::CaptureRead(read) = request.request {
+        use leserpent_protocol::saved_evidence::session::SessionStatus;
+        let result = capture
+            .ok_or(SessionStatus::Unsupported)
+            .and_then(|authority| authority.handle(runtime, read, channel));
+        return match result {
+            Ok(read) => response(ProtocolResponse::CaptureRead(Box::new(read))),
+            Err(reason) => error_response(reason.code(), "capture read did not complete"),
+        };
+    }
+    let local = channel == crate::capture::Channel::Ipc;
+    match debugger {
+        Some(authority) => match authority.lock() {
+            Ok(mut debugger) => execute_request_with_debugger(
+                runtime,
+                request,
+                bootstrap_verifier,
+                writer_fence,
+                local,
+                Some(&mut debugger),
+            ),
+            Err(_) => error_response(
+                "debugger_authority_unavailable",
+                "Leselang VM debugger authority is unavailable",
+            ),
+        },
+        None => execute_request(runtime, request, bootstrap_verifier, writer_fence, local),
+    }
+}
+
 pub(crate) fn execute_request(
     runtime: &mut ControlRuntime,
     request: RequestEnvelope,
@@ -666,6 +705,7 @@ fn requires_authority_writer_fence(request: &ProtocolRequest) -> bool {
         | ProtocolRequest::RuntimeUnregister(_)
         | ProtocolRequest::BootstrapSessionBind(_) => true,
         ProtocolRequest::Query(_)
+        | ProtocolRequest::CaptureRead(_)
         | ProtocolRequest::Health(_)
         | ProtocolRequest::DeploymentReceipt(_)
         | ProtocolRequest::OrchestraPlanCatalog(_)

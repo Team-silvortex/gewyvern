@@ -1,0 +1,3 @@
+# Saved source records identify the exact export bytes, including newlines.
+/docs/examples/dns-saved-a.json text eol=lf
+/docs/examples/dns-saved-b.json text eol=lf

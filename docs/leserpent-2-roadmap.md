@@ -7,15 +7,15 @@ defines the invariant destination; this page defines ordered delivery gates.
 The delivery sequence was capability-gated, not date-gated. Its completed gates
 remain the maintenance baseline for the released system.
 
-Current implementation checkpoint: shared release `v2.9.4`. The
+Current implementation checkpoint: shared release `v2.9.5`. The
 [project status tensor](project-status-system.md) remains authoritative for
 per-feature maturity, evidence, dependencies, and next gates.
 
 ## Read-Only Evidence Comparison
 
-This is an offline step toward [one incident across independent runtimes](../ROADMAP.md#toward-30-one-incident-across-independent-runtimes),
-not a change to the completed 2.0 gates. The current [Rust adapter](../crates/leserpent-adapters/src/gewyvern.rs)
-reads health and latest-snapshot metadata. A healthy service or an available
+Choose [an authorized session](#authorized-session-reads) or a saved
+comparison below. Both are steps toward [one incident across independent runtimes](../ROADMAP.md#toward-30-one-incident-across-independent-runtimes),
+not changes to the completed 2.0 gates. A healthy service or an available
 export does not establish that a capture is complete.
 
 The [Hub and CLI walkthrough](../LESERPENT.md#compare-saved-captures) uses
@@ -54,8 +54,201 @@ Omitting the rule preserves the original v1 JSON and requires no evaluator.
 Use the [collector accounting rules](live-udp-capture.md#loss-and-recovery).
 The [historical Linux DNS fixture](fixtures/gewyvern_product_dns_linux_x86_64_20261113.json)
 provides six pairs of status records, not timestamps or two-host evidence.
-Next bind each live observation to a single authorized snapshot generation
-before projecting it. Gewyvern owns protocol interpretation, not the UI.
+Gewyvern owns protocol interpretation, not the UI.
+
+### Saved Source Records
+
+**Since 2.9.5, offline only.** Follow the [two-file example](../LESERPENT.md#check-saved-source-records)
+with its two explicit records. This mode checks a recorded read against
+the requested source. It does **not** contact the named daemon, prove who
+wrote a file, or show that the revision is still current.
+
+1. Gewyvern publishes a [capture binding](live-udp-capture.md#capture-publication-identity)
+   in health and metadata. The existing status adapter rejects a one-sided
+   or conflicting binding instead of combining the two responses. Older
+   responses with neither binding still support ordinary status refresh.
+2. Given an authority and a registered runtime, the [adapter projection](../crates/leserpent-adapters/src/gewyvern/capture.rs)
+   checks the health/metadata pair and produces one read point. The session reader
+   obtains an independent point before and after reading an export,
+   resolving the registration each time. Do not copy a point twice or
+   reconstruct it from the export. The projection itself does no I/O.
+3. A [v1 record](examples/dns-binding-a.json) has exactly
+   `schema_version`, `before` and `after`. Each point holds `authority`,
+   `runtime`, `runtime_revision` (a positive canonical u64 decimal string)
+   and `capture_binding`. It contains no paths, credentials, packets, or
+   control endpoint. Supply regular non-symlink UTF-8 files, at most 8 KiB
+   per record. Unknown fields, duplicate fields and invalid versions fail.
+4. Opt in with `--bindings LEFT_RECORD RIGHT_RECORD`, using
+   `AUTHORITY/RUNTIME@REVISION` on **both** sides. Here the two IDs follow
+   registration rules (1–128 ASCII letters, digits, `-_.:`), not display
+   alias rules. Use `-` for a missing file. The original alias-only
+   command has no `binding` field. Mixed
+   command forms or malformed selectors are usage errors (exit 2).
+
+The [shared reader](../crates/leserpent-protocol/src/saved_evidence/binding.rs)
+reports `binding.expected_revision` and `binding.status` per side. A
+`consistent` result adds the generation, not the content digest. It still
+obeys all original accounting, span, cutoff and Lese rules. A mismatch
+withholds that side's projection, leaves its peer unchanged and produces
+`gaps` (exit 3 unless a separate rule error requires exit 2).
+
+| Binding result | What to check |
+| --- | --- |
+| `export_required` | The source is missing, unreadable, invalid or only a status. Inspect its separate file status. |
+| `missing_record`, `unreadable_record`, `invalid_record` | Supply the selected record; the reader never picks a neighboring file automatically. |
+| `source_mismatch`, `revision_mismatch` | Check both recorded selections against the requested daemon, runtime and revision. |
+| `run_mismatch` | The recorded runs and the export must agree. Never sum counters over a restart. |
+| `generation_mismatch` | A publication changed, even if the timestamps and bytes happen to match. |
+| `export_mismatch` | Check both recorded digests and the original bytes, including whitespace and final newline. |
+
+### Authorized Session Reads
+
+**Since 2.9.5.** [Compare two registered instances](../LESERPENT.md#compare-connected-captures)
+without passing exports or binding records. The CLI uses its normal
+`--socket` / `LESERPENT_IPC_TOKEN` or `--remote` / `--remote-ca` /
+`LESERPENT_REMOTE_TOKEN` session (existing bootstrap trust is also accepted).
+A separate peer needs its own transport and token. The Hub reuses the exact
+authenticated client that loaded each live topology. A cached view, an old
+connection after refresh, or a changed registration is not an authority.
+
+1. The authenticated wire-v1 `capture_read` operation requires a principal
+   and `runtime.read`. The caller selects a runtime ID and optionally its
+   positive revision, **not** a target URL, path or downstream credential.
+   The [daemon](../crates/leserpentd/src/capture.rs) resolves the runtime
+   and configured target, checks ownership and returns a single-use read
+   ID bound to the daemon incarnation, runtime, revision, channel and
+   principal. A daemon restart invalidates outstanding reads.
+2. A bounded [adapter](../crates/leserpent-adapters/src/gewyvern/capture.rs)
+   makes five GETs: health and latest metadata, the exact latest export,
+   then fresh health and metadata. It checks registration continuity,
+   run ID, publication generation, export digest and counters. Limits:
+   64 KiB per metadata response, 512 KiB for the export, a shared 3 s
+   target I/O budget, eight outstanding reads per daemon and a 10 s
+   ticket lifetime. Slow reads do not block the daemon loop. No read
+   enqueues a refresh or claims a writer ticket.
+3. The client polls the same ticket and revision. The [wire projection](../crates/leserpent-protocol/src/saved_evidence/session.rs)
+   contains the generation and bounded observations, not raw facts,
+   the cgroup path, credential or export digest. The shared Rust reader
+   checks accounting and spans before evaluating the cutoff and local
+   rule. The Hub uses `compare-observed-v1` solely for that local evaluation;
+   its stdin is not a standalone proof of a live session.
+4. Only `session=observed` includes an accepted capture. An unknown,
+   unavailable, denied, busy or timed-out source, an unsupported daemon
+   or a changed session, registration, run, generation or export yields a
+   gap on that side. The CLI and Hub never retry a new publication under
+   the original selection. The same authority and runtime cannot count
+   as two independent sources; a daemon incarnation is not a host identity.
+
+[Loopback regressions](../crates/leserpent-cli/tests/live_evidence.rs)
+cover CLI IPC/HTTPS, same-named instances and disconnects. The opt-in
+Avalonia run starts two built daemons with temporary TLS and synthetic
+publications. [Independent hosts](project-status-system.md#working-tree-source-records)
+remain unverified.
+
+### Cross-Instance Timeline
+
+The [shared reader](../crates/leserpent-protocol/src/saved_evidence/timeline.rs)
+separates the reported event envelopes from a conditional estimate.
+It does not match requests, establish clock synchronization or infer causes.
+The two existing health reads can contribute an optional pair of
+[`capture_clock_ms` samples](live-udp-capture.md#capture-publication-identity) for each
+verified, running publication. Neither the first event nor the publication
+time is a clock sample. No new target requests or credentials are needed.
+
+The CLI and Hub separately time their pair of fresh reads using a local
+monotonic clock. Let `D` be that total duration in whole milliseconds.
+Let `a0,a1` and `b0,b1` be the health readings, not event times. All four
+were taken inside that interval. With stable clock rates, the intersection
+of possible offsets B minus A is bounded by:
+
+```text
+min = b1 - a0 - D - 2
+max = b0 - a1 + D + 2
+```
+
+The two extra milliseconds cover truncation of the elapsed duration and
+the timestamp difference. No symmetric network delay is assumed. Reject
+calibration if either reading is missing, backwards, earlier than the last
+retained event, outside the timestamp range or spans more than `D + 1` ms;
+reject missing durations and durations above the 8 s read budget too.
+Unusable timing never upgrades or fabricates an observation.
+
+Subtract the **whole range** from B's recorded span. Report overlap or
+strict order only if all allowed offsets agree. Otherwise report
+`ambiguous`. Missing spans, incomplete/failed records and sources before
+the raw cutoff suppress alignment. Identical sources or indistinguishable
+records are not an independent pair. Estimates concern the current
+collector clocks, not a guarantee about historical drift, suspension,
+delivery, continuous sampling, or causal order. In particular, a running
+comparison can estimate overlap while remaining unconfirmed (exit 3).
+
+#### Clock Trial
+
+**December 27, 2026, local working tree.** Three trials used two
+concurrent Ubuntu KVM guests per trial on one physical host. Only their
+clocks were real Linux sources: the guests had no NICs or persistent
+disks. Two synthetic publishers on macOS used guest serial readings for
+event markers and sampled the respective guest clocks again on health
+requests. Two built local daemons exposed these publications under the
+same runtime name via separate loopback TLS sessions. The actual CLI and
+one open Avalonia window per trial read those sessions. This is **not**
+a guest collector run, a packet trace, or independent-host evidence.
+
+All 24 paired reads agreed on the source observations, reported spans,
+gaps and conditional relations. The two clients' 24 accepted offset
+intervals (12 pairs) all contained their trial's independent starting
+reference. The other 12 pairs did not assert an offset. Every running
+comparison remained `gaps` (exit 3). [Normalized readings](../project/status/evidence/leserpent_timeline_pair_20261227.json)
+and [offline replay](../crates/leserpent-protocol/src/saved_evidence/tests/clock_replay.rs)
+keep these results separate from the earlier collector recovery check.
+
+| Guest RTC setup | Independent starting B − A (ms) | Same interval | Staggered intervals |
+| --- | --- | --- | --- |
+| B started behind | −9494 to −9427 | Recorded 7109 ms apart; estimated overlap | Recorded 1939 ms overlap; estimated A before B |
+| B started ahead | +7564 to +7630 | Recorded 5277 ms apart; estimated overlap | Recorded 1937 ms overlap; estimated B before A |
+| Both started with UTC | −519 to −452 | Recorded and estimated overlap | Recorded and estimated A before B |
+
+Two single markers yielded `ambiguous` in every trial. An empty B
+window with five previously retained events was distinct from an
+unavailable publisher, a missing clock, or an incomplete capture. Restoring
+the clock restored estimation, not final accounting. With UTC on both
+guests, the CLI could identify B as behind in four reads while the Hub's
+intervals included zero. For example, one 387 ms CLI read yielded
+−811 to −160 ms; a 618 ms Hub read yielded −1060 to +89 ms. Do not turn
+either midpoint into a clock correction or force identical precision.
+
+### Two-Guest Recovery Check
+
+**December 27, 2026, working tree, not release evidence.** On one Ubuntu
+host, two KVM guests booted separate Linux 7.0.0-48-generic kernels.
+Each ran the [production UDP collector](live-udp-capture.md) and its own
+`leserpentd`, with private storage and TLS credentials. Both registered
+`dns@1`. A macOS CLI and one open Avalonia Hub window per trial used
+separate loopback forwards. No exports or source records were supplied.
+Codex Cloud was checked separately: no effective BPF or network admin
+capabilities, readable kernel BTF or writable test cgroup. No Cloud
+collector ran. Two guests do not prove independent physical hosts.
+
+The [redacted results](../project/status/evidence/leserpent_capture_pair_20261227.json)
+cover 13 reconnect and 6 pending-read comparisons. The CLI and Hub agreed
+on all 19. For observed sides, the test also checked the collector's
+own publication and counters. One inter-client window change required
+a fresh sample; that is different from a change *within* a single read.
+
+| Condition | Result |
+| --- | --- |
+| Same runtime ID, 3 vs 5 guest-local UDP exchanges | Separate authorities and runs; 12 vs 20 facts because the cgroup included both endpoints. |
+| B's forward removed, then restored | B alone became `unavailable`. Both authority and run stayed the same after reconnection. |
+| B's daemon killed and restarted on the same database | The first restart was refused with 29,966 ms left on the lease. Natural expiry allowed a new authority on the original collector run. |
+| B's collector stopped, restarted with 10 ms windows, then restored to 15 s | `unavailable`, then `generation_mismatch` with no mixed capture. A stayed readable. The next normal B run started at zero under the same authority. |
+| A stopped, both stopped, A restored, both restored | Only reachable sides had observations. A clean daemon restart did not change either collector run. |
+| B's API stalled; B's daemon stopped during a separate pending read | `timed_out` and `unavailable` respectively. After recovery, new windows had 12/20 facts and cumulative counts 24/40. |
+
+These were **running** windows. The correct assessment was `gaps` (CLI
+exit 3), not confirmed overlap. Six separate graceful collector stops
+reconciled all matched and retained packets. This is not evidence of a
+terminal publication remaining accessible after the collector exits.
+See the [repeat procedure](development.md#leserpent-session-comparison).
 
 ## Released Baseline
 

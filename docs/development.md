@@ -145,7 +145,7 @@ Before cutting a release, use `cargo dev version check` to verify that Cargo,
 product version. Preview a deliberate version change before applying it:
 
 ```bash
-cargo dev version set 2.9.4 --dry-run
+cargo dev version set 2.9.5 --dry-run
 ```
 
 Removing `--dry-run` applies the update transactionally. CI also compares a
@@ -405,6 +405,101 @@ does not compile their policies and is not a substitute for these checks.
 See [adding a reader](architecture-blueprint-modules.md#saved-evidence)
 for the module boundaries and [the host contract](gewylang-contract.md#saved-evidence-host)
 for the meaning of a compiled rule.
+
+### Leserpent Session Comparison
+
+On Unix, run the [authenticated read tests](../crates/leserpent-cli/tests/live_evidence.rs)
+with local loopback and private sockets enabled. The normal test suite uses
+synthetic publishers and in-process daemon transports:
+
+```sh
+cargo test --locked --profile lean -p leserpent-cli --test live_evidence
+```
+
+To include the actual processes, build the Avalonia app for the current host
+and set `LESERPENT_AVALONIA_PATH` to its absolute executable path (not a DLL
+or an app directory). With a graphical desktop session, run from the workspace
+root using the default target directory:
+
+```sh
+cargo build --locked --profile lean -p leserpentd -p leserpent-cli
+cargo build --locked --profile lean --manifest-path apps/leserpent-lese/Cargo.toml --target-dir target
+LESERPENTD_PATH="$PWD/target/lean/leserpentd" cargo test --locked --profile lean -p leserpent-cli --test live_evidence -- --include-ignored
+```
+
+The desktop tests use temporary databases, self-signed loopback endpoints
+and synthetic publishers. One interrupts an outstanding read. Another
+checks an unresponsive publisher and keeps the [same Hub window](../apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.PairProbe.cs)
+open across a peer crash and restart on the same address, database, socket
+and certificate. It waits for the actual owner lease (up to 30 seconds).
+The [test driver](../crates/leserpent-cli/tests/live_evidence/pair.rs)
+checks the rendered rows and compares the full typed projection with CLI
+JSON, normalizing only omitted optional binding and rule fields for those
+unclocked inputs. A [clocked case](../crates/leserpent-cli/tests/live_evidence/timeline.rs)
+checks each client's estimated range against a known offset, compares
+the remaining projection, then disconnects the peer and checks that the
+Hub clears the old range and ticks. No existing
+credentials, real collector, Team login or export files are needed.
+
+For real collectors, keep the two endpoints and trust roots separate. Use
+the [connected comparison](../LESERPENT.md#compare-connected-captures)
+with the same registered ID on both sides. Record each collector's
+publication before and after the CLI and Hub reads. Compare exact fields
+only when that side's generation stayed fixed across both clients. If a
+window changed between clients, take a new sample, not a merged report.
+Within a single read, mixed generations must instead fail closed. Check
+both a transport outage and a process restart: these have different
+identity expectations. A clean terminal checkpoint is checked at the
+collector, not inferred from an unreachable endpoint.
+
+For the [timeline check](leserpent-2-roadmap.md#clock-trial), use two
+isolated guests with UTC, then start one guest's RTC behind and repeat
+with the roles reversed. Do not change the host clock. Independently
+bracket eight serial clock reads per guest with local monotonic time,
+intersect the resulting per-guest estimates and subtract A from B.
+Repeat after the trial. The configured RTC difference is not ground truth.
+Use overlapping marker pairs, then delay one pair by the measured offset
+to create a raw overlap without concurrent intervals. Repeat with single
+markers, an empty window, a disconnected publisher, absent/restored clock
+samples and an incomplete capture. Compare each client's own uncertainty
+to the independent reference, not just to the other client's midpoint.
+The recorded trial used synthetic publishers; repeat with the production
+collector inside each guest before claiming that end-to-end combination.
+
+Replay the [normalized readings](../project/status/evidence/leserpent_timeline_pair_20261227.json)
+without a VM, daemon, network or desktop:
+
+```sh
+cargo test --locked --profile lean -p leserpent-protocol --lib saved_evidence::tests::clock_replay
+```
+
+To repeat the [two-guest trial](leserpent-2-roadmap.md#two-guest-recovery-check)
+on independently provisioned hosts:
+
+1. Use each host's own [UDP service](live-udp-capture.md#window-limits)
+   with a 15,000 ms window, 256-fact limit and 128 KiB ring. Omit
+   `--protocol` to use the default UDP debug template. Register each
+   local API as `dns` with a different daemon. The name is deliberately
+   identical; this tests provenance, not DNS decoding.
+2. Use two distinct authenticated loopback HTTPS endpoints, e.g. private
+   forwards. For the optional window probe, supply the test tokens in
+   `LESERPENT_VERIFY_CAPTURE_TOKEN` and `LESERPENT_VERIFY_PEER_TOKEN`
+   (never arguments). Start the built desktop executable with
+   `--verify-live-evidence-pair URL_A CA_A URL_B CA_B dns` and redirected
+   stdin. After `pair:ready`, send one ASCII `r` byte per comparison and
+   read a `pair:` JSON line. Send `q` to finish. The probe accepts up to
+   16 reads, waits up to 60 s per trigger and does not control either host.
+3. After attachment create a UDP client and server **inside each test
+   cgroup**. Use guest loopback ports 31501 and 31502 respectively, three
+   request/reply pairs on A and five on B. Wait for nonempty windows. Use
+   the same two authorized endpoints for the CLI, with its own token
+   variables as described in the [operator guide](../LESERPENT.md#compare-connected-captures).
+4. Vary only the test forward, daemon or collector at a time. Keep the
+   database, certificates, ports and registration fixed. After an unclean
+   stop preserve the lease and wait out its remaining time. For the
+   mixed-window case, shorten B's window to 10 ms: if a read happens to
+   stay within a generation it is valid, not proof of rejection. Require
+   an actual `generation_mismatch` from both clients before claiming it.
 
 ## TDD Workflow
 

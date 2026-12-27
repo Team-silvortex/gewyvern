@@ -50,7 +50,7 @@ use crate::web_console::{self, ConsoleApiMethod, ConsoleApiRoute, ConsoleAsset};
 use crate::web_console_write::{self, ConsoleWriteStatus};
 use crate::wire::{
     BootstrapSessionVerifier, authority_writer_fence_error_details, constant_time_equals,
-    error_response, execute_request, validate_auth_token,
+    error_response, execute_authenticated, validate_auth_token,
 };
 
 const MAX_CERTIFICATE_FILE_BYTES: u64 = 1024 * 1024;
@@ -194,6 +194,7 @@ pub struct RemoteServer {
     tls: Arc<ServerConfig>,
     token: Zeroizing<Vec<u8>>,
     event_sessions: Vec<EventSession>,
+    capture_authority: Option<crate::CaptureAuthority>,
     debugger_authority: Option<crate::SharedDebuggerAuthority>,
     bootstrap_verifier: Option<Arc<dyn BootstrapSessionVerifier>>,
     bootstrap_submission_enabled: bool,
@@ -250,6 +251,7 @@ impl RemoteServer {
             tls: Arc::new(tls),
             token: Zeroizing::new(token.as_bytes().to_vec()),
             event_sessions: Vec::new(),
+            capture_authority: None,
             debugger_authority: None,
             bootstrap_verifier: None,
             bootstrap_submission_enabled: false,
@@ -263,6 +265,11 @@ impl RemoteServer {
 
     pub fn with_bootstrap_verifier(mut self, verifier: Arc<dyn BootstrapSessionVerifier>) -> Self {
         self.bootstrap_verifier = Some(verifier);
+        self
+    }
+
+    pub fn with_capture_authority(mut self, authority: crate::CaptureAuthority) -> Self {
+        self.capture_authority = Some(authority);
         self
     }
 
@@ -486,29 +493,15 @@ impl RemoteServer {
                     writer_fence,
                 }) => {
                     let response = match decode_request(&body) {
-                        Ok(request) => match &self.debugger_authority {
-                            Some(authority) => match authority.lock() {
-                                Ok(mut debugger) => crate::wire::execute_request_with_debugger(
-                                    runtime,
-                                    request,
-                                    self.bootstrap_verifier.as_deref(),
-                                    writer_fence.as_ref(),
-                                    false,
-                                    Some(&mut debugger),
-                                ),
-                                Err(_) => error_response(
-                                    "debugger_authority_unavailable",
-                                    "Leselang VM debugger authority is unavailable",
-                                ),
-                            },
-                            None => execute_request(
-                                runtime,
-                                request,
-                                self.bootstrap_verifier.as_deref(),
-                                writer_fence.as_ref(),
-                                false,
-                            ),
-                        },
+                        Ok(request) => execute_authenticated(
+                            runtime,
+                            request,
+                            self.bootstrap_verifier.as_deref(),
+                            writer_fence.as_ref(),
+                            crate::capture::Channel::Remote,
+                            self.debugger_authority.as_ref(),
+                            self.capture_authority.as_ref(),
+                        ),
                         Err(_) => {
                             error_response("invalid_request", "wire protocol request is invalid")
                         }

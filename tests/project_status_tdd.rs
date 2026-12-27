@@ -9366,12 +9366,12 @@ fn project_status_catalog_is_protocolized_and_valid() {
     let catalog = StatusCatalog::load(default_catalog_path()).expect("catalog must decode");
     catalog.validate(&root).expect("catalog must validate");
     assert_eq!(catalog.calibration.model, STATUS_CALIBRATION_MODEL);
-    assert_eq!(catalog.calibration.as_of, "2026-12-07");
-    assert!(catalog.dimensions.architectures.len() >= 7);
-    assert!(catalog.dimensions.modules.len() >= 24);
-    assert!(catalog.dimensions.features.len() >= 26);
-    assert!(catalog.coverage_requirements.len() >= 33);
-    assert!(catalog.cells.len() >= 33);
+    assert_eq!(catalog.calibration.as_of, "2026-12-27");
+    assert!(catalog.dimensions.architectures.len() >= 8);
+    assert!(catalog.dimensions.modules.len() >= 29);
+    assert!(catalog.dimensions.features.len() >= 50);
+    assert!(catalog.coverage_requirements.len() >= 48);
+    assert!(catalog.cells.len() >= 50);
 
     for cell in &catalog.cells {
         assert!(!cell.contract.id.is_empty());
@@ -9389,11 +9389,14 @@ fn project_status_catalog_is_protocolized_and_valid() {
         .collect::<BTreeSet<_>>();
     assert_eq!(
         leserpent_targets,
-        BTreeSet::from(["leserpent-2/release-assurance/desktop-account-proof"])
+        BTreeSet::from([
+            "leserpent-2/effect-adapters/source-bound-comparison",
+            "leserpent-2/release-assurance/desktop-account-proof",
+        ])
     );
     assert!(catalog.cells.iter().all(|cell| {
         cell.architecture != "leserpent-2"
-            || cell.id == "leserpent-2/release-assurance/desktop-account-proof"
+            || leserpent_targets.contains(cell.id.as_str())
             || cell.lifecycle == Lifecycle::Current
     }));
     assert!(
@@ -16321,13 +16324,6 @@ fn tensor_tracks_reuse_development_and_leserpent_two_gates() {
         "explicit-binding-materializer",
         "direct-string-and-file-binding-facade",
         "host-generic-binding-output",
-        "offline-transition-declarations",
-        "generated-rust-event-state-counter-bindings",
-        "prelowered-offline-rule-rows",
-        "typed-transition-guard-dispatch",
-        "generated-counter-bank-projections",
-        "generated-transaction-indexes-and-key-projections",
-        "generated-owner-alias-and-claim-operations",
         "zero-product-dependency-closure",
     ] {
         assert!(
@@ -16350,13 +16346,34 @@ fn tensor_tracks_reuse_development_and_leserpent_two_gates() {
         item.path == "crates/gewylang-compiler/src/lowering.rs"
             && item.state == EvidenceState::Present
     }));
+    let transitions = catalog
+        .cells
+        .iter()
+        .find(|cell| cell.id == "gewylang/compiler/transition-bindings")
+        .expect("offline transitions must be assessed separately from stable lowering");
+    assert_eq!(transitions.maturity, Maturity::Stabilizing);
+    assert_eq!(transitions.contract.stability, ContractStability::Evolving);
+    for surface in [
+        "offline-transition-declarations",
+        "generated-rust-event-state-counter-bindings",
+        "prelowered-offline-rule-rows",
+        "typed-transition-guard-dispatch",
+        "generated-counter-bank-projections",
+        "generated-transaction-indexes-and-key-projections",
+        "generated-owner-alias-and-claim-operations",
+    ] {
+        assert!(
+            transitions.contract.surfaces.iter().any(|s| s == surface),
+            "missing offline compiler surface {surface}"
+        );
+    }
     for path in [
         "crates/gewylang-compiler/tests/transition_program.rs",
         "crates/gewylang-compiler/src/transitions/bindings/index.rs",
         "crates/gewylang-compiler/src/transitions/bindings/rust/indexes.rs",
     ] {
         assert!(
-            gewylang_compiler
+            transitions
                 .evidence
                 .iter()
                 .any(|item| item.path == path && item.state == EvidenceState::Present),
@@ -21299,12 +21316,16 @@ fn tensor_tracks_reuse_development_and_leserpent_two_gates() {
         "boundary-leserpent-runtime",
         "boundary-leserpent-protocol",
         "boundary-leserpent-adapters",
+        "boundary-leserpent-capture-comparison",
+        "boundary-leserpent-read-only-rules",
         "boundary-leserpent-cli",
         "boundary-leserpentd",
         "boundary-leserpent-bootstrap",
         "boundary-gewyvern-runtime-evidence",
+        "boundary-gewyvern-policy-hosts",
         "boundary-gewyvern-linux-ebpf",
         "boundary-gewylang-compiler",
+        "boundary-gewylang-transition-bindings",
         "boundary-gewylang-syntax",
         "boundary-gewylang-protocol-packages",
         "boundary-leserpent-1x-control-plane",
@@ -21313,6 +21334,7 @@ fn tensor_tracks_reuse_development_and_leserpent_two_gates() {
         "boundary-shared-bounded-io",
         "boundary-shared-identity",
         "boundary-shared-gewyvern-install-contract",
+        "boundary-shared-gewyvern-capture-contract",
         "boundary-project-status-governance",
     ];
     for requirement in required_boundaries {
@@ -21434,11 +21456,11 @@ fn native_status_cli_exposes_human_and_machine_views() {
     assert_eq!(payload["deferred_cell_count"], 2);
     assert!(payload["overall_score"].is_u64());
     assert!(payload["portfolio_score"].is_u64());
-    assert_eq!(payload["coverage"]["requirement_count"], 40);
+    assert_eq!(payload["coverage"]["requirement_count"], 48);
     assert_eq!(payload["coverage"]["architecture_count"], 8);
-    assert_eq!(payload["coverage"]["ownership_boundary_count"], 28);
+    assert_eq!(payload["coverage"]["ownership_boundary_count"], 33);
     assert_eq!(payload["coverage"]["roadmap_gate_count"], 7);
-    assert_eq!(payload["coverage"]["proof_shelf_count"], 5);
+    assert_eq!(payload["coverage"]["proof_shelf_count"], 8);
     assert_eq!(payload["weakest"].as_array().unwrap().len(), 3);
     assert!(payload["lifecycles"].as_array().unwrap().len() >= 3);
     assert!(payload["architectures"].as_array().unwrap().len() >= 6);

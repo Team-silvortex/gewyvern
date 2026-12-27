@@ -98,11 +98,13 @@ fn run_fair_daemon_turn(
 
 fn run() -> Result<(), String> {
     let arguments = std::env::args().skip(1).collect::<Vec<_>>();
-    if arguments.first().map(String::as_str) == Some("compare-saved-v1") {
+    if let Some(operation @ ("compare-saved-v1" | "compare-observed-v1")) =
+        arguments.first().map(String::as_str)
+    {
         // One-shot desktop helper. No service startup, state, secrets or network.
         use std::io::Read;
         if arguments.len() != 1 {
-            return Err("compare-saved-v1 takes a single request on stdin".into());
+            return Err(format!("{operation} takes a single request on stdin"));
         }
         let mut bytes = Vec::new();
         std::io::stdin()
@@ -113,9 +115,14 @@ fn run() -> Result<(), String> {
         if bytes.len() > 16_384 {
             return Err("comparison request too large".into());
         }
-        let args: Vec<String> =
-            serde_json::from_slice(&bytes).map_err(|_| "invalid comparison request")?;
-        let report = leserpent_protocol::saved_evidence::compare(&args)?;
+        let report = if operation == "compare-observed-v1" {
+            serde_json::from_slice::<leserpent_protocol::saved_evidence::session::SessionComparison>(&bytes)
+                .map_err(|_| "invalid observation request")?.compare()?
+        } else {
+            let args: Vec<String> =
+                serde_json::from_slice(&bytes).map_err(|_| "invalid comparison request")?;
+            leserpent_protocol::saved_evidence::compare(&args)?
+        };
         return serde_json::to_writer(std::io::stdout().lock(), &report)
             .map_err(|_| "cannot write comparison".into());
     }
@@ -346,6 +353,7 @@ fn run() -> Result<(), String> {
         })
         .transpose()?;
     let mut runtime_target_registration = None;
+    let capture_authority;
     let mut registry = AdapterRegistry::default();
     if !gewyvern_targets.is_empty() || !gewyvern_https_targets.is_empty() {
         let (configured_admin_secret, static_secrets): (Option<SecretKey>, Arc<dyn SecretStore>) =
@@ -413,6 +421,8 @@ fn run() -> Result<(), String> {
             }),
             None => static_secrets,
         };
+        capture_authority =
+            leserpentd::CaptureAuthority::new(target_catalog.clone(), adapter_secrets.clone())?;
         register_gewyvern_adapter_suite(
             &mut registry,
             target_catalog.clone(),
@@ -436,11 +446,18 @@ fn run() -> Result<(), String> {
     } else if let Some(dynamic) = dynamic_secrets {
         let target_catalog = GewyvernTargetCatalog::default();
         let secrets: Arc<dyn SecretStore> = dynamic.clone();
+        capture_authority =
+            leserpentd::CaptureAuthority::new(target_catalog.clone(), secrets.clone())?;
         register_gewyvern_adapter_suite(&mut registry, target_catalog.clone(), secrets, true)?;
         let mutable_secrets: Arc<dyn MutableSecretStore> = dynamic;
         let authority = RuntimeTargetRegistrationAuthority::new(target_catalog, mutable_secrets);
         authority.recover(&mut runtime)?;
         runtime_target_registration = Some(authority);
+    } else {
+        capture_authority = leserpentd::CaptureAuthority::new(
+            GewyvernTargetCatalog::default(),
+            Arc::new(leserpent_adapters::EmptySecretStore),
+        )?;
     }
     #[cfg(feature = "native-ssh")]
     let bootstrap_secret_service = bootstrap_origin
@@ -516,7 +533,8 @@ fn run() -> Result<(), String> {
         Some(path) => {
             let token = std::env::var("LESERPENT_IPC_TOKEN")
                 .map_err(|_| "LESERPENT_IPC_TOKEN is required with --socket".to_string())?;
-            let server = IpcServer::bind(path, &token)?;
+            let server =
+                IpcServer::bind(path, &token)?.with_capture_authority(capture_authority.clone());
             let server = server.with_debugger_authority(Arc::clone(&debugger_authority));
             let server = match &bootstrap_verifier {
                 Some(verifier) => server.with_bootstrap_verifier(Arc::clone(verifier)),
@@ -574,7 +592,8 @@ fn run() -> Result<(), String> {
                     );
                 }
             };
-            let server = RemoteServer::bind(address, certificate, private_key, &token)?;
+            let server = RemoteServer::bind(address, certificate, private_key, &token)?
+                .with_capture_authority(capture_authority.clone());
             let server = match &web_console_writer_fence {
                 Some(writer_fence) => server.with_web_console_writer(writer_fence.clone()),
                 None => server,
@@ -633,6 +652,7 @@ fn run() -> Result<(), String> {
                     &stop,
                     transport_scheduler.next_remote_first(),
                 )?;
+                capture_authority.reap_expired();
             }
         }
         None => {
@@ -645,6 +665,7 @@ fn run() -> Result<(), String> {
                     &stop,
                     transport_scheduler.next_remote_first(),
                 )?;
+                capture_authority.reap_expired();
             }
         }
     }

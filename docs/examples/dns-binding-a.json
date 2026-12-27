@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "before": {
+    "authority": "east",
+    "runtime": "dns",
+    "runtime_revision": "7",
+    "capture_binding": {
+      "schema_version": 1,
+      "run_id": "1801-825000",
+      "generation": "11111111111111111111111111111111",
+      "export_sha256": "2e62415801f87fdebc16e62eff0be88d7760c3f8510d73800972be6dee23ca24"
+    }
+  },
+  "after": {
+    "authority": "east",
+    "runtime": "dns",
+    "runtime_revision": "7",
+    "capture_binding": {
+      "schema_version": 1,
+      "run_id": "1801-825000",
+      "generation": "11111111111111111111111111111111",
+      "export_sha256": "2e62415801f87fdebc16e62eff0be88d7760c3f8510d73800972be6dee23ca24"
+    }
+  }
+}

@@ -63,6 +63,24 @@ GewyLang selects and parameterizes known capabilities. It does not generate
 arbitrary kernel programs. This keeps verifier risk, privilege, and evidence
 shape bounded by reviewed fragment templates.
 
+The [saved-report path](architecture-blueprint-modules.md#saved-evidence)
+does not run the collector. At build time the compiler lowers reviewed
+[offline transition rules](gewylang-contract.md#offline-event-transitions)
+into one native policy library per reader. At read time the product validates
+saved inputs and assembles cross-layer observations. Leserpent can separately
+[compare two saved UDP windows](leserpent-2-roadmap.md#read-only-evidence-comparison)
+without a rule engine. The optional [saved source record](leserpent-2-roadmap.md#saved-source-records)
+keeps the API publication generation and run ID on the Gewyvern side;
+Leserpent supplies the authority, runtime and expected revision. A changed
+generation invalidates one side, never the other. Neither path proves the
+identity of a live source.
+
+The [authorized read path](leserpent-2-roadmap.md#authorized-session-reads)
+uses the existing daemon session instead of trusting file labels. Only the
+daemon contacts its registered target. The CLI and Hub receive the same
+bounded observation and evaluate it locally. This read neither enters
+the mutation queue nor makes a daemon incarnation into a host identity.
+
 ### Authority Plane
 
 Owned by the Rust Leserpent domain, runtime, adapters, and `leserpentd`.
@@ -343,6 +361,9 @@ gewylang-contract -> gewylang-syntax -> gewylang-compiler -> external tooling
         |                                                  |
         v                                                  v
   gewylang-ir <---------------------------- Gewyvern semantic/analysis host -> gewyc
+
+Reviewed transition source -> gewylang-compiler -> native policy library (build)
+Saved report -> Gewyvern reader + native policy -> read-only diagnosis (offline)
 
 GewyLang -> gewylang-compiler -> fragment registry -> Gewyvern runtime -> export/replay
                                                       |

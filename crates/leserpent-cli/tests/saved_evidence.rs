@@ -2,6 +2,9 @@ use serde_json::Value;
 use std::path::Path;
 use std::process::{Command, Output};
 
+#[path = "saved_evidence/bindings.rs"]
+mod bindings;
+
 fn run(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_leserpent"))
         .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
@@ -23,6 +26,9 @@ fn saved_files_need_no_authority_and_partial_results_remain_machine_readable() {
     assert!(full.status.success() && full.stderr.is_empty());
     let doc: Value = serde_json::from_slice(&full.stdout).unwrap();
     assert_eq!(doc["assessment"], "overlapping_facts");
+    assert_eq!(doc["timeline"]["overlap_ms"], 19);
+    assert_eq!(doc["timeline"]["aligned"], "unknown_clock");
+    assert!(doc["timeline"]["clock_b_minus_a_ms"].is_null());
     for missing in ["-", "no-such-private-file.json"] {
         let gap = compare(missing);
         assert_eq!(gap.status.code(), Some(3));
@@ -31,6 +37,8 @@ fn saved_files_need_no_authority_and_partial_results_remain_machine_readable() {
         assert_eq!(partial["assessment"], "gaps");
         assert_eq!(partial["left"], doc["left"]);
         assert_eq!(partial["right"]["status"], "missing");
+        assert_eq!(partial["timeline"]["right_gap"], "no_capture");
+        assert_eq!(partial["timeline"]["reported"], "unavailable");
         assert!(!partial.to_string().contains("private-file"));
     }
     let rejected = run(&["east/dns", left, "west/dns", right, "--since-ms", "-1"]);
@@ -133,6 +141,11 @@ fn archived_linux_dns_status_is_not_mistaken_for_a_window_or_delivery() {
         assert_eq!(out.status.code(), Some(3));
         let result: Value = serde_json::from_slice(&out.stdout).unwrap();
         assert_eq!(result["assessment"], "unknown_span");
+        for gap in ["left_gap", "right_gap"] {
+            assert_eq!(result["timeline"][gap], "status_only");
+        }
+        assert_eq!(result["timeline"]["causality"], "not_established");
+        assert!(result["timeline"]["separation_ms"].is_null());
         for (name, source) in [("left", &pair[0]), ("right", &pair[1])] {
             let side = &result[name];
             assert_eq!(side["status"], "accounted");
@@ -153,4 +166,26 @@ fn archived_linux_dns_status_is_not_mistaken_for_a_window_or_delivery() {
     }
     assert_eq!(runs, 6);
     std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn human_output_keeps_raw_spans_separate_from_clock_and_delivery_inferences() {
+    let out = Command::new(env!("CARGO_BIN_EXE_leserpent"))
+        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        .env_clear()
+        .args([
+            "evidence",
+            "compare",
+            "east/dns",
+            "docs/examples/dns-saved-a.json",
+            "west/dns",
+            "docs/examples/dns-saved-b.json",
+        ])
+        .output()
+        .unwrap();
+    assert!(out.status.success() && out.stderr.is_empty());
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("Recorded spans: overlap (19 ms)"));
+    assert!(text.contains("clock offset unknown"));
+    assert!(text.contains("do not prove continuous coverage, delivery or causality"));
 }

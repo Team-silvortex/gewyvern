@@ -64,9 +64,88 @@ Avalonia desktop / Web / Rust CLI / Leselang
 The Hub is the normal entry point. An account is optional, and the application
 does not require a remote connection before local Orchestra can be used.
 
+### Compare Connected Captures
+
+**Available since 2.9.5.** Open **Hub → Compare captures → Read from
+connected daemons**. Select two instances and click **Compare captures**.
+The Hub offers only live instances with a verified authority, not cached
+or retained cards. The two selections can belong to one daemon or two.
+No file picker, Team account, writer ticket or deployment credential is
+required. This reads the latest published UDP windows; it never starts a
+collector, refreshes a runtime or changes its settings.
+
+With a configured CLI session, replace `a` and `b` with registered runtime
+IDs. Add `@REV` to require an exact runtime revision, or omit it to pin
+the revision at the start of the read. The optional cutoff and
+[Lese rule](#check-a-comparison-with-lese) work in either mode.
+
+```sh
+./target/lean/leserpent --json evidence compare-live a b
+./target/lean/leserpent --json evidence compare-live a@7 b@11 --since-ms 1797163200136
+```
+
+For a second daemon, specify **only the right-hand connection** after the
+two IDs. Use its own `LESERPENT_PEER_IPC_TOKEN` for `--peer-socket PATH`,
+or `LESERPENT_PEER_REMOTE_TOKEN` for HTTPS. The left side uses the normal
+[CLI transport](docs/leserpent-2-roadmap.md#authorized-session-reads).
+Never put a token on the command line.
+
+```sh
+./target/lean/leserpent --socket "$LESERPENT_SOCKET" --json evidence compare-live dns dns \
+  --peer-remote "$PEER_URL" --peer-remote-ca "$PEER_CA"
+```
+
+Check each side's `session`, `binding`, and `status` separately.
+`observed` means the selected daemon checked that publication, not that
+the capture was lossless. A disconnected or changed source leaves its
+peer visible and yields `gaps` (exit 3). Refresh the Hub and reselect if
+a registration changed. There is no silent fallback to a saved file.
+
+For a live collector, `observed` + `unconfirmed` + `gaps` is expected
+until final accounting. A new window may have zero facts while the same
+run still reports nonzero cumulative counters. Do not reuse the last
+nonempty span. On reconnect, compare these fields separately:
+
+| What changed | What to check on the next successful read |
+| --- | --- |
+| Transport only | Same daemon authority and collector `run_id`; the publication generation may advance. |
+| Daemon restarted, collector stayed up | New authority, same `run_id`. Do not resume an old read ticket. |
+| Collector restarted, daemon stayed up | Same authority, new `run_id`. Start a fresh counter series. |
+
+After an unclean daemon stop, a restart against the same database can
+report `retry_after_ms`. The remaining owner lease is not proof that the
+old process is alive. Check the supervisor before retrying; a live owner
+can renew the lease. Do not remove the journal or socket to force a restart.
+
+### Read The Timeline
+
+Both **Compare captures** and `evidence compare-live` show a timeline
+automatically. A is the left selection and B the right. In CLI JSON:
+
+| Field under `timeline` | How to read it |
+| --- | --- |
+| `reported` | Compare the original first and last retained events. `overlap_ms` measures their intersection (zero for a shared endpoint); `separation_ms` measures distance between disjoint spans. Neither is a packet count or a loss estimate. |
+| `clock_b_minus_a_ms` | Estimated range of collector B's clock minus A's, in ms. Positive means B is ahead. A range containing zero does not prove synchronization. No range means no usable measurement. |
+| `clock_b_minus_a_ms.read_elapsed_ms` | This client's monotonic time to read the pair, not a packet's travel time. Separate CLI and Hub reads can have different uncertainty, even for the same publications. |
+| `aligned` | Assuming a stable offset, is the order or overlap the same **throughout** that range? `ambiguous` means it depends on the offset; `unknown_clock` means no usable clock data. |
+| `left_gap`, `right_gap` | A missing read, status-only input, empty window, failed/incomplete capture or span before the cutoff. Inspect that side's status and counters. Do not fill the gap with a previous span. |
+
+For example, A records 10:00:00–10:00:02 and B records
+09:59:52–09:59:54. If B's clock is estimated to be 7.9–8.1 seconds
+behind A, the recorded spans are separate but the estimated spans
+overlap. The Hub's ticks stay on the **original** scale. They mark only
+the first and last event, not continuous coverage.
+
+This is not request matching, one-way latency, proof of delivery or
+causality (`causality: "not_established"`). A plausible overlap cannot
+upgrade `assessment: "gaps"`. The [calculation](docs/leserpent-2-roadmap.md#cross-instance-timeline)
+never changes the cutoff, Lese input or CLI exit status. A saved export
+alone carries no live calibration.
+
 ### Compare Saved Captures
 
-In a build from this checkout, open **Hub → Compare captures**. Use
+In a build from this checkout, open **Hub → Compare captures**. Turn off
+**Read from connected daemons** for offline comparison. Use
 `east/dns` and `west/dns` as labels and select [sample A](docs/examples/dns-saved-a.json)
 and [sample B](docs/examples/dns-saved-b.json). These are synthetic, reduced
 UDP/53 observations, not complete replay bundles. The event spans overlap.
@@ -85,6 +164,31 @@ Use the bundled `leserpentd` or, when running the desktop from source,
 set `LESERPENT_DAEMON_PATH` to the absolute path of that build's
 `target/lean/leserpentd`. The desktop invokes its one-shot local reader,
 not a running daemon or remote endpoint. See [comparison limits and exit codes](docs/leserpent-2-roadmap.md#read-only-evidence-comparison).
+
+### Check Saved Source Records
+
+In a build from this checkout, clear the cutoff and enable **Check saved
+source records**. Keep the same files and labels. For A enter revision
+`7` and choose [record A](docs/examples/dns-binding-a.json); for B use
+`11` and [record B](docs/examples/dns-binding-b.json). Both sides should
+report that the record and export agree. The CLI equivalent is:
+
+```sh
+./target/lean/leserpent --json evidence compare \
+  east/dns@7 docs/examples/dns-saved-a.json \
+  west/dns@11 docs/examples/dns-saved-b.json \
+  --bindings docs/examples/dns-binding-a.json docs/examples/dns-binding-b.json
+```
+
+Change **only** B's expected revision to `12`. Expect exit 3, `gaps` and
+`right.binding.status=revision_mismatch`, with A unchanged. Restore `11`
+and clear B's record (replace the final path with `-` in the CLI) for
+`missing_record`. Neither case falls back to comparing labels alone.
+
+These records are synthetic. A match means the [two recorded reads](docs/leserpent-2-roadmap.md#saved-source-records)
+agree with the selection and the exact export bytes. It does not verify a
+host or connect to a daemon. Without records, leave the option off and use
+the original labels without `@REVISION`.
 
 ### Check A Comparison With Lese
 

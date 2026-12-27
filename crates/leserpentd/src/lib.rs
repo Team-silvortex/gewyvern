@@ -42,7 +42,9 @@ pub use gewyvern_origin::{GEWYVERN_ORIGIN_CONFIG_SCHEMA_VERSION, GewyvernOriginC
 mod bootstrap_session;
 pub use bootstrap_session::NativeBootstrapSessionVerifier;
 mod bootstrap_submission;
+mod capture;
 mod daemon_retirement_submission;
+pub use capture::CaptureAuthority;
 mod debugger;
 pub use debugger::{DebuggerAuthority, SharedDebuggerAuthority};
 #[cfg(unix)]

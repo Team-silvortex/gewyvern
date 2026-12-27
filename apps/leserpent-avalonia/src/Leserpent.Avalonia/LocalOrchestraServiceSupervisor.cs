@@ -93,6 +93,24 @@ internal sealed class LocalOrchestraServiceSupervisor : IDisposable
         remoteToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     }
 
+    // Bind a read to the already running process, without starting, trusting
+    // or probing another instance if the original process goes away.
+    internal Func<bool> PinRunningProcess(RemoteClientOptions options)
+    {
+        lock (lifecycleGate)
+        {
+            var observed = process;
+            if (observed is null || disposed || remotePort != options.Endpoint.Port
+                || managedAuthorityPath != options.CertificateAuthorityPath)
+                return () => false;
+            return () =>
+            {
+                lock (lifecycleGate)
+                    return !disposed && ReferenceEquals(process, observed) && !observed.HasExited;
+            };
+        }
+    }
+
     public bool TryEnsureReady(
         DesktopCertificateAuthorityStore certificateStore,
         out DesktopProductStartupPlan? plan,

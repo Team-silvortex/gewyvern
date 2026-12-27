@@ -50,8 +50,16 @@ internal sealed class LeserpentApp : Application
                 base.OnFrameworkInitializationCompleted();
                 return;
             }
-            if (desktop.Args is ["--verify-hub-topology"] or ["--verify-hub-lese"] or ["--verify-saved-evidence-window", _, _]
-                or ["--verify-saved-evidence-window", _, _, _])
+            if (desktop.Args is [var probe, var url, var ca, var peerUrl, var peerCa, var selection]
+                && probe is "--verify-live-evidence-window" or "--verify-live-evidence-pair")
+            {
+                ConfigureLiveEvidenceVerification(desktop, url, ca, peerUrl, peerCa, selection,
+                    probe == "--verify-live-evidence-pair");
+                base.OnFrameworkInitializationCompleted();
+                return;
+            }
+            if (desktop.Args is ["--verify-hub-topology"] or ["--verify-hub-lese"]
+                || desktop.Args is ["--verify-saved-evidence-window", _, _, ..] && desktop.Args.Length <= 6)
             {
                 ConfigureHubTopologyVerification(desktop);
                 base.OnFrameworkInitializationCompleted();
@@ -438,6 +446,69 @@ internal sealed class LeserpentApp : Application
         desktop.MainWindow = window;
     }
 
+    private static void ConfigureLiveEvidenceVerification(
+        IClassicDesktopStyleApplicationLifetime desktop, string url, string ca,
+        string peerUrl, string peerCa, string selection, bool pair)
+    {
+        static (DesktopDaemonConnection, DesktopProductStartupPlan) Fixture(
+            string endpoint, string authority, string variable)
+        {
+            var options = RemoteClientOptions.Create(endpoint, authority,
+                Environment.GetEnvironmentVariable(variable) ?? "");
+            if (options.Endpoint.Host != "127.0.0.1")
+                throw new InvalidDataException("The comparison probe requires a loopback fixture");
+            var connection = DesktopDaemonConnection.FromProfile(new DesktopConnectionProfile
+            {
+                SchemaVersion = 1, Endpoint = options.Endpoint.ToString(), CertificateAuthorityPath = authority,
+            });
+            return (connection, new(connection.Profile, options, RemoteTokenSource.Environment));
+        }
+        var (primary, plan) = Fixture(url, ca, "LESERPENT_VERIFY_CAPTURE_TOKEN");
+        var (peer, peerPlan) = Fixture(peerUrl, peerCa, "LESERPENT_VERIFY_PEER_TOKEN");
+        var sessions = new HubEvidenceSessions();
+        bool registered = true;
+        var window = new HubWindow(
+            [primary, peer], true, null, () => null, _ => null, (_, _) => null, (_, _, _) => null,
+            _ => Task.FromResult(new RemoteTopologySnapshot(1,
+                [new RemoteRuntimeProjection { Id = "cached", Name = "Cached", Revision = 1,
+                    Tags = new RuntimeTags(), Status = new RuntimeStatusSnapshot { StatusSource = "gewyvern" } }],
+                IsStale: true)),
+            (connection, cancellation) => LoadLiveTopologyAsync(sessions, connection.DaemonId,
+                connection == primary ? plan : peerPlan, () => registered, cancellation),
+            () => { }, () => { }, () => { }, () => { }, () => { }, _ => { }, () => { }, () => { },
+            DesktopLocalization.ForVerification(), SilvortexAccountSession.DisabledForVerification(),
+            sessions.ReadAsync);
+        RegisterMainWindowLifecycle(desktop, window);
+        window.Opened += async (_, _) =>
+        {
+            try
+            {
+                await window.AwaitStartupTopologyAsync();
+                if (window.LiveTopologyCount != 2 || window.VerifiedAuthorityCount != 2)
+                    throw new InvalidDataException("Live fixture topology missing");
+                window.ProbeSavedEvidenceEntry();
+                var comparison = desktop.Windows.OfType<SavedEvidenceWindow>().Single();
+                if (pair)
+                {
+                    await comparison.ProbePairAsync(primary.DaemonId, peer.DaemonId, selection);
+                }
+                else
+                {
+                    await comparison.ProbeLiveAsync(selection, primary.DaemonId, () => registered = false);
+                    Console.WriteLine("Live comparison: tls=true cached_excluded=true pinned=true gap=true reset=true compact=true rule=true peer=true disconnect=true");
+                }
+                comparison.Close();
+                window.Close();
+            }
+            catch (Exception error)
+            {
+                ReportVerificationFailure(desktop, "Live comparison controls", error);
+            }
+        };
+        window.Closed += (_, _) => { sessions.Dispose(); desktop.Shutdown(0); };
+        desktop.MainWindow = window;
+    }
+
     private static void ConfigureHubTopologyVerification(
         IClassicDesktopStyleApplicationLifetime desktop)
     {
@@ -584,7 +655,13 @@ internal sealed class LeserpentApp : Application
                     {
                         window.ProbeSavedEvidenceEntry();
                         var comparison = desktop.Windows.OfType<SavedEvidenceWindow>().Single();
-                        await comparison.ProbeAsync(a, b, probe.ElementAtOrDefault(3));
+                        var rule = probe.ElementAtOrDefault(probe.Length >= 5 ? 5 : 3);
+                        await comparison.ProbeAsync(a, b, rule);
+                        if (probe.Length >= 5)
+                        {
+                            await comparison.ProbeRecordsAsync(b, probe[3], probe[4], rule);
+                            Console.WriteLine("Saved bindings: records=true revision=true clear=true compact=true");
+                        }
                         comparison.Close();
                         Console.WriteLine("Saved comparison: hub=true offline=true clear=true compact=true");
                     }
@@ -1986,6 +2063,7 @@ internal sealed class LeserpentApp : Application
                 : $"{sourceError}{Environment.NewLine}{initialError}";
         }
 
+        var sessions = new HubEvidenceSessions();
         var hub = new HubWindow(
             catalog.Connections,
             !IsMobilePlatform(),
@@ -2009,9 +2087,11 @@ internal sealed class LeserpentApp : Application
                 runtime,
                 revision),
             cancellationToken => LoadLocalTopologyAsync(
+                sessions,
                 certificateStore,
                 cancellationToken),
             (connection, cancellationToken) => LoadRemoteTopologyAsync(
+                sessions,
                 catalogStore,
                 certificateStore,
                 connection,
@@ -2025,7 +2105,9 @@ internal sealed class LeserpentApp : Application
             () => DesktopApplicationLifecycle.ShowTutorial(desktop, localization),
             () => ShowDesktopLanguageSettings(desktop),
             localization,
-            SilvortexAccount());
+            SilvortexAccount(),
+            sessions.ReadAsync);
+        hub.Closed += (_, _) => sessions.Dispose();
         RegisterMainWindowLifecycle(desktop, hub);
         desktop.MainWindow = hub;
     }
@@ -2231,9 +2313,11 @@ internal sealed class LeserpentApp : Application
     }
 
     private static async Task<RemoteTopologySnapshot> LoadLocalTopologyAsync(
+        HubEvidenceSessions sessions,
         DesktopCertificateAuthorityStore certificateStore,
         CancellationToken cancellationToken)
     {
+        sessions.Forget("local-orchestra");
         localOrchestraService ??= new LocalOrchestraServiceSupervisor();
         var plan = await Task.Run(() =>
         {
@@ -2249,15 +2333,18 @@ internal sealed class LeserpentApp : Application
             }
             return localPlan;
         }, cancellationToken);
-        return await LoadLiveTopologyAsync(plan, cancellationToken);
+        return await LoadLiveTopologyAsync(sessions, "local-orchestra", plan,
+            localOrchestraService.PinRunningProcess(plan.Options), cancellationToken);
     }
 
     private static async Task<RemoteTopologySnapshot> LoadRemoteTopologyAsync(
+        HubEvidenceSessions sessions,
         DesktopConnectionCatalogStore catalogStore,
         DesktopCertificateAuthorityStore certificateStore,
         DesktopDaemonConnection expected,
         CancellationToken cancellationToken)
     {
+        sessions.Forget(expected.DaemonId);
         var catalog = catalogStore.Load();
         var current = catalog.Connections.SingleOrDefault(
             item => item.DaemonId == expected.DaemonId);
@@ -2274,7 +2361,9 @@ internal sealed class LeserpentApp : Application
                 certificateStore);
             current = catalog.Connections.Single(item => item.DaemonId == expected.DaemonId);
             var plan = DesktopProductStartup.Resolve(current.Profile, certificateStore);
-            return await LoadLiveTopologyAsync(plan, cancellationToken);
+            return await LoadLiveTopologyAsync(sessions, current.DaemonId, plan,
+                () => catalogStore.Load().Connections.Any(item => item == current),
+                cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -2307,15 +2396,29 @@ internal sealed class LeserpentApp : Application
     }
 
     private static async Task<RemoteTopologySnapshot> LoadLiveTopologyAsync(
+        HubEvidenceSessions sessions,
+        string id,
         DesktopProductStartupPlan plan,
+        Func<bool> stillRegistered,
         CancellationToken cancellationToken)
     {
-        using var topologyClient = new RemoteTopologyClient(plan.Options);
-        using var healthClient = new RemoteHealthClient(plan.Options);
-        var topologyTask = topologyClient.LoadAsync("avalonia-hub", cancellationToken);
-        var healthTask = healthClient.CheckAsync(cancellationToken);
-        await Task.WhenAll(topologyTask, healthTask);
-        return (await topologyTask) with { Health = await healthTask };
+        var topologyClient = new RemoteTopologyClient(plan.Options);
+        try
+        {
+            using var healthClient = new RemoteHealthClient(plan.Options);
+            var topologyTask = topologyClient.LoadAsync("avalonia-hub", cancellationToken);
+            var healthTask = healthClient.CheckAsync(cancellationToken);
+            await Task.WhenAll(topologyTask, healthTask);
+            cancellationToken.ThrowIfCancellationRequested();
+            var snapshot = (await topologyTask) with { Health = await healthTask };
+            sessions.Remember(id, snapshot, topologyClient, stillRegistered);
+            return snapshot;
+        }
+        catch
+        {
+            topologyClient.Dispose();
+            throw;
+        }
     }
 
     private static bool IsMobilePlatform() => OperatingSystem.IsIOS()

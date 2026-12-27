@@ -17,6 +17,11 @@ public sealed class RemoteTopologyClient : IDisposable
         transport = new RemoteWireTransport(options);
     }
 
+    // Reuse the same authenticated transport as the live topology, never its cache.
+    public Task<RemoteCaptureSide> ReadCaptureAsync(
+        string runtimeId, ulong revision, CancellationToken cancellationToken = default)
+        => RemoteCaptureReader.ReadAsync(transport, runtimeId, revision, cancellationToken);
+
     public async Task<RemoteTopologySnapshot> LoadAsync(
         string principal,
         CancellationToken cancellationToken = default)

@@ -43,6 +43,7 @@ pub enum ProtocolRequest {
     Command(CommandEnvelope),
     Query(QueryEnvelope),
     Health(HealthRequest),
+    CaptureRead(saved_evidence::session::CaptureReadRequest),
     DeploymentReceipt(DeploymentReceiptRequest),
     OrchestraPersist(OrchestraPersistenceRequest),
     OrchestraPlanCatalog(OrchestraPlanCatalogRequest),
@@ -303,6 +304,7 @@ pub enum ProtocolResponse {
     Command(Box<CommandResult>),
     Query(QueryResult),
     Health(HealthResponse),
+    CaptureRead(Box<saved_evidence::session::CaptureReadResponse>),
     DeploymentReceipt(DeploymentReceiptResponse),
     OrchestraPersisted(OrchestraPersistenceResponse),
     OrchestraPlanCatalog(OrchestraPlanCatalogResponse),
@@ -719,6 +721,7 @@ pub fn decode_request(bytes: &[u8]) -> Result<RequestEnvelope, DecodeError> {
         ProtocolRequest::Command(command) => command.schema_version,
         ProtocolRequest::Query(query) => query.schema_version,
         ProtocolRequest::Health(_)
+        | ProtocolRequest::CaptureRead(_)
         | ProtocolRequest::DeploymentReceipt(_)
         | ProtocolRequest::OrchestraPersist(_)
         | ProtocolRequest::OrchestraPlanCatalog(_)

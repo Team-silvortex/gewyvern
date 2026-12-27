@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "observed_on": "2026-12-27",
+  "scope": "Bundled saved-report readers. Offline synthetic data only; not Linux capture, independent hosts, UI parity or a performance baseline.",
+  "release_check": {
+    "version": "2.9.4",
+    "revision": "bde92b0941caa41df052545a8423b25807968cb0",
+    "rust": "1.98.0",
+    "ci": "https://github.com/Team-silvortex/gewyvern/actions/runs/52083435879",
+    "ci_passed": [
+      "TypeScript and .NET quality gates",
+      "Pinned Leselang product integration",
+      "Rust quality gates",
+      "Current artifact release packaging gate"
+    ],
+    "linux_x86_64": {
+      "environment": "Codex Cloud, clean revision, locked dependencies, offline after fetch",
+      "version_check": "passed",
+      "policies_checked": 14,
+      "library_tests_passed": 129,
+      "library_tests_failed": 0
+    },
+    "macos_arm64": {
+      "library_tests_passed": 129,
+      "library_tests_failed": 0,
+      "standalone_cli_inputs": {
+        "observed_exit_0": 42,
+        "gaps_exit_3": 28,
+        "unexpected": 0,
+        "selection": "docs/fixtures/*-evidence-*-synthetic.json excluding dns-evidence-status-* companion files",
+        "cases": {
+          "amqp": { "observed": ["channels", "redelivery"], "gaps": ["epochs", "gaps"] },
+          "dns": { "observed": ["tcp", "udp"], "gaps": [] },
+          "grpc": { "observed": ["resets", "status", "streaming"], "gaps": ["partial", "unresolved"] },
+          "http": { "observed": ["prefix", "timing"], "gaps": ["rolling", "sequence"] },
+          "http2": { "observed": ["connection", "flow", "ordered", "push", "resets", "server"], "gaps": ["gaps", "unresolved"] },
+          "kafka": { "observed": ["produce", "retry"], "gaps": ["collision", "gaps"] },
+          "memcached": { "observed": ["backend", "multiget", "pipeline", "reuse"], "gaps": ["gaps", "unresolved"] },
+          "mqtt": { "observed": ["backend", "duplex", "resume"], "gaps": ["gaps", "reset", "unresolved"] },
+          "mysql": { "observed": ["backend", "multiple", "prepared", "recovery"], "gaps": ["gaps", "pending"] },
+          "nats": { "observed": ["backend", "fanout", "requests"], "gaps": ["epochs", "reuse"] },
+          "otlp": { "observed": ["grpc", "http", "http2"], "gaps": ["grpc-early", "grpc-gaps", "http-gaps"] },
+          "postgres": { "observed": ["backend", "extended", "recovery"], "gaps": ["gaps", "pending"] },
+          "redis": { "observed": ["pipeline", "timing"], "gaps": ["loss", "partial"] },
+          "smtp": { "observed": ["backend", "partial", "recovery"], "gaps": ["backend-gaps", "gaps"] }
+        }
+      }
+    }
+  },
+  "pre_release_worktree": {
+    "base_revision": "ecfe9c0137a70ed16cb8e9ced3cc15869e70bb60",
+    "scope": "Uncommitted migration before the version bump, not a measurement on either clean Git revision. Linux used an isolated subset.",
+    "warm_library_edits": {
+      "platforms": [
+        "macos-arm64",
+        "linux-x86_64"
+      ],
+      "files_per_reader": [
+        "*.gewy",
+        "policy.rs"
+      ],
+      "trials": 56,
+      "matching_host_rebuilt_per_trial": 1,
+      "other_hosts_fresh_per_trial": 13,
+      "limit": "Fixed toolchain, features, profile and target directory. No claim about shared inputs, product relinking or wall time."
+    },
+    "macos_cli_comparison": {
+      "profiles": [
+        "lean",
+        "release"
+      ],
+      "matches_per_profile": 261,
+      "fields": [
+        "exit",
+        "stdout",
+        "stderr"
+      ],
+      "reference": "Local pre-migration snapshot"
+    }
+  }
+}

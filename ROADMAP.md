@@ -1,7 +1,7 @@
 # gewyvern Roadmap
 
 This roadmap treats `v2.9.x` as the active stable line.
-The current shared community release is `v2.9.4`.
+The current shared community release is `v2.9.5`.
 
 `gewyvern` is no longer on the road to `1.0.0` or `2.0.0`; both seals are now
 release history. The current question is how to preserve the released Gewyvern
@@ -62,8 +62,16 @@ the corrected copy, then verify the saved binding and the 30/29 ms timing
 boundary in the offline demo. This is not a new release or a Linux capture test.
 
 Leserpent starts with [two saved inputs](docs/leserpent-2-roadmap.md#read-only-evidence-comparison).
-Next, bind each observation to its actual authority, runtime and snapshot
-generation. Live independent-host qualification remains a separate gate below.
+Since 2.9.5 the CLI and Hub can [read directly from an authorized daemon](LESERPENT.md#compare-connected-captures)
+or [check saved source records](LESERPENT.md#check-saved-source-records).
+[Two Linux guests](docs/leserpent-2-roadmap.md#two-guest-recovery-check)
+ran separate collectors. CLI and Hub agreed through a publication change,
+timeout, disconnect and restart. The independent-host gate is still open:
+the guests share one physical Ubuntu machine.
+The [cross-instance timeline](LESERPENT.md#read-the-timeline) separates
+recorded spans, estimated clock offsets and observation gaps. The
+[clock trial](docs/leserpent-2-roadmap.md#clock-trial) used guest clocks
+and synthetic publications, not the earlier production collector setup.
 
 ### Development Compatibility Boundary
 
@@ -87,7 +95,7 @@ a target number of protocol packages or an assumption of full packet capture.
 | --- | --- |
 | Trust the local evidence | The [equal-timestamp regression](docs/field-findings.md#two-writers-one-history-timestamp), [backfill recovery after two crashes](docs/field-findings.md#a-second-crash-during-late-terminal-recovery) and [expired-only terminals](docs/field-findings.md#only-expired-terminals-arrive-after-recovery) cover distinct cases. [Two interruptions during expired-writer cleanup](docs/field-findings.md#expired-writer-interrupted-during-cleanup) now pass at the publisher boundary. Repeat with a production collector. |
 | Compare two independent sources | Keep private state/output per collector. From one Leserpent session, inspect both run identities, scopes, time windows and loss counters; taking one source offline must show a gap, not a healthy merged result. Qualify this on independent hosts. |
-| Reproduce a conclusion | The read-only CLI can check saved [DNS](docs/dns-evidence.md), [HTTP/1.1](docs/http-evidence.md), [Redis RESP2](docs/redis-evidence.md), [PostgreSQL](docs/postgres-evidence.md), [MySQL](docs/mysql-evidence.md), [Memcached](docs/memcached-evidence.md) and [MQTT 3.1.1](docs/mqtt-evidence.md) observations against synthetic examples. Memcached request attribution and MQTT handshake correlation require ordered traces, not one-sided captures. Next compare the same incident with the GUI and independent workload logs. Recover the same diagnosis or explicit uncertainty without a live model or privileged remote action. |
+| Reproduce a conclusion | The [read-only CLI](docs/cli-recipes.md#read-saved-reports) has [14 readers with synthetic examples](docs/project-status-system.md#december-27-calibration). Reader availability is not live capture coverage. Memcached request attribution and MQTT handshake correlation require ordered traces, not one-sided captures. Next compare the same incident with the GUI and independent workload logs. Recover the same diagnosis or explicit uncertainty without a live model or privileged remote action. |
 
 These are acceptance targets, not claims about the current release. Keep shared
 reads distinct from shared write authority. The [status tensor](docs/project-status-system.md)

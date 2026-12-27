@@ -20,6 +20,9 @@ use leserpent_domain::retirement::RetirementPhase;
 use leserpent_protocol::{AuthorityWriterFence, ProtocolResponse, RequestEnvelope};
 use zeroize::Zeroizing;
 
+#[path = "main/evidence.rs"]
+mod evidence;
+
 fn main() {
     match run() {
         Ok(exit_code) => std::process::exit(exit_code),
@@ -41,67 +44,9 @@ fn run() -> Result<i32, CliError> {
         && group == "evidence"
         && verb == "compare"
     {
-        use leserpent_protocol::saved_evidence::{Assessment, LeseCheck, compare};
-        let result = compare(inputs).map_err(|message| CliError::Usage(message.into()))?;
-        if json {
-            serde_json::to_writer(io::stdout().lock(), &result)
-                .map_err(|_| CliError::Protocol("cannot write evidence comparison".into()))?;
-            println!();
-        } else {
-            println!("Saved evidence only: {:?}", result.assessment);
-            if let Some(check) = &result.lese_check {
-                println!("Lese rule: {check:?}");
-            }
-            for source in [&result.left, &result.right] {
-                println!(
-                    "{}/{}: {:?}",
-                    source.authority, source.runtime, source.status
-                );
-                if let Some(c) = &source.capture {
-                    println!(
-                        "  run={} state={:?} udp={} scope={} final={} incomplete={}",
-                        c.run_id,
-                        c.state,
-                        c.udp_port,
-                        &c.scope_sha256[..12],
-                        c.final_accounted,
-                        c.incomplete
-                    );
-                    println!(
-                        "  retained={} ring_dropped={} userspace_dropped={} decode_rejected={} unsupported={} malformed={} no_cookie={}",
-                        c.retained,
-                        c.kernel.ring_dropped,
-                        c.userspace_dropped,
-                        c.decode_rejected,
-                        c.kernel.unsupported,
-                        c.kernel.malformed,
-                        c.kernel.no_cookie
-                    );
-                    match c.facts.as_ref().and_then(|f| f.first_ms.zip(f.last_ms)) {
-                        Some((first, last)) => println!(
-                            "  observed_ms={first}..{last}{}",
-                            if c.before_cutoff == Some(true) {
-                                " (before cutoff)"
-                            } else {
-                                ""
-                            }
-                        ),
-                        None => println!("  observed_ms=unknown"),
-                    }
-                }
-            }
-        }
-        return Ok(match result.lese_check {
-            Some(LeseCheck::Rejected { .. }) => 3,
-            None | Some(LeseCheck::Passed { .. }) => {
-                if result.assessment == Assessment::OverlappingFacts {
-                    0
-                } else {
-                    3
-                }
-            }
-            Some(_) => 2,
-        });
+        let result = leserpent_protocol::saved_evidence::compare(inputs)
+            .map_err(|message| CliError::Usage(message.into()))?;
+        return print_comparison(result, json, false);
     }
     let options = parse_args_with_remote(
         args,
@@ -110,6 +55,9 @@ fn run() -> Result<i32, CliError> {
         std::env::var_os("LESERPENT_REMOTE_CA").map(PathBuf::from),
         std::env::var("LESERPENT_PRINCIPAL").ok(),
     )?;
+    if let CliCommand::CompareLive(live) = &options.command {
+        return print_comparison(evidence::compare(&options, live)?, options.json, true);
+    }
     if let Some(source) = try_export_leselang(&options)? {
         print!("{source}");
         return Ok(0);
@@ -121,35 +69,12 @@ fn run() -> Result<i32, CliError> {
     let writer_id = optional_utf8_env("LESERPENT_AUTHORITY_WRITER_ID")?;
     let generation = optional_utf8_env("LESERPENT_AUTHORITY_WRITER_GENERATION")?;
     let writer_fence = parse_authority_writer_fence(writer_id.as_deref(), generation.as_deref())?;
-    let transport = match (&options.socket, &options.remote) {
-        (Some(socket), None) => {
-            let token = std::env::var("LESERPENT_IPC_TOKEN")
-                .map_err(|_| CliError::Configuration("LESERPENT_IPC_TOKEN is required".into()))?;
-            ActiveTransport::Local {
-                socket: socket.clone(),
-                token: Zeroizing::new(token),
-                writer_fence,
-            }
-        }
-        (None, Some(remote)) => {
-            let token = std::env::var("LESERPENT_REMOTE_TOKEN").map_err(|_| {
-                CliError::Configuration("LESERPENT_REMOTE_TOKEN is required".into())
-            })?;
-            let client = match &remote.trust {
-                RemoteTrust::CaFile(path) => HttpsClient::new(&remote.endpoint, path, token)?,
-                RemoteTrust::BootstrapHandle { root, handle } => {
-                    HttpsClient::new_with_bootstrap_trust(&remote.endpoint, root, handle, token)?
-                }
-            }
-            .with_authority_writer_fence(writer_fence)?;
-            ActiveTransport::Remote(client)
-        }
-        _ => {
-            return Err(CliError::Configuration(
-                "exactly one daemon transport is required for execution".into(),
-            ));
-        }
-    };
+    let transport = connect(
+        options.socket.as_ref(),
+        options.remote.as_ref(),
+        writer_fence,
+        false,
+    )?;
     if let Some(request) = bootstrap_request_for(&options)? {
         let response = transport.send_bootstrap(&request)?;
         let is_error = matches!(
@@ -216,6 +141,143 @@ fn run() -> Result<i32, CliError> {
         Err(error) => return Err(error),
     }
     Ok(if is_error { 3 } else { 0 })
+}
+
+fn print_comparison(
+    result: leserpent_protocol::saved_evidence::Comparison,
+    json: bool,
+    live: bool,
+) -> Result<i32, CliError> {
+    use leserpent_protocol::saved_evidence::{Assessment, LeseCheck};
+    if json {
+        serde_json::to_writer(io::stdout().lock(), &result)
+            .map_err(|_| CliError::Protocol("cannot write evidence comparison".into()))?;
+        println!();
+    } else {
+        println!(
+            "{}: {:?}",
+            if live {
+                "Daemon observations"
+            } else {
+                "Saved evidence only"
+            },
+            result.assessment
+        );
+        evidence::print_timeline(&result.timeline);
+        if let Some(check) = &result.lese_check {
+            println!("Lese rule: {check:?}");
+        }
+        for (label, source) in [("A", &result.left), ("B", &result.right)] {
+            if let Some(session) = source.session {
+                println!("{label} {}: session={session:?}", source.runtime);
+                if source.capture.is_some() {
+                    println!(
+                        "  authority={} capture={:?}",
+                        source.authority, source.status
+                    );
+                }
+            } else {
+                println!(
+                    "{}/{}: {:?}",
+                    source.authority, source.runtime, source.status
+                );
+            }
+            if let Some(binding) = &source.binding {
+                println!(
+                    "  {} revision={} {} binding={:?}",
+                    if live { "pinned" } else { "requested" },
+                    binding.expected_revision,
+                    if live { "session" } else { "saved" },
+                    binding.check
+                );
+            }
+            if let Some(c) = &source.capture {
+                println!(
+                    "  run={} state={:?} udp={} scope={} final={} incomplete={}",
+                    c.run_id,
+                    c.state,
+                    c.udp_port,
+                    &c.scope_sha256[..12],
+                    c.final_accounted,
+                    c.incomplete
+                );
+                println!(
+                    "  retained={} ring_dropped={} userspace_dropped={} decode_rejected={} unsupported={} malformed={} no_cookie={}",
+                    c.retained,
+                    c.kernel.ring_dropped,
+                    c.userspace_dropped,
+                    c.decode_rejected,
+                    c.kernel.unsupported,
+                    c.kernel.malformed,
+                    c.kernel.no_cookie
+                );
+                match c.facts.as_ref().and_then(|f| f.first_ms.zip(f.last_ms)) {
+                    Some((first, last)) => println!(
+                        "  observed_ms={first}..{last}{}",
+                        if c.before_cutoff == Some(true) {
+                            " (before cutoff)"
+                        } else {
+                            ""
+                        }
+                    ),
+                    None => println!("  observed_ms=unknown"),
+                }
+            }
+        }
+    }
+    Ok(match result.lese_check {
+        Some(LeseCheck::Rejected { .. }) => 3,
+        None | Some(LeseCheck::Passed { .. }) => {
+            if result.assessment == Assessment::OverlappingFacts {
+                0
+            } else {
+                3
+            }
+        }
+        Some(_) => 2,
+    })
+}
+
+fn connect(
+    socket: Option<&PathBuf>,
+    remote: Option<&leserpent_cli::RemoteOptions>,
+    writer_fence: Option<AuthorityWriterFence>,
+    peer: bool,
+) -> Result<ActiveTransport, CliError> {
+    let token = |kind| {
+        let name = if peer {
+            format!("LESERPENT_PEER_{kind}_TOKEN")
+        } else {
+            format!("LESERPENT_{kind}_TOKEN")
+        };
+        std::env::var(&name).map_err(|_| CliError::Configuration(format!("{name} is required")))
+    };
+    Ok(match (socket, remote) {
+        (Some(socket), None) => {
+            let token = token("IPC")?;
+            ActiveTransport::Local {
+                socket: socket.clone(),
+                token: Zeroizing::new(token),
+                writer_fence,
+            }
+        }
+        (None, Some(remote)) => {
+            let token = token("REMOTE")?;
+            let client = match &remote.trust {
+                RemoteTrust::CaFile(path) => HttpsClient::new(&remote.endpoint, path, token)?,
+                RemoteTrust::BootstrapHandle { root, handle } => {
+                    HttpsClient::new_with_bootstrap_trust(&remote.endpoint, root, handle, token)?
+                }
+            }
+            .with_authority_writer_fence(writer_fence)?;
+            ActiveTransport::Remote(client)
+        }
+        _ => {
+            return Err(CliError::Configuration(
+                "exactly one daemon transport is required for execution".into(),
+            ));
+        }
+    })
 }
 
 fn optional_utf8_env(name: &str) -> Result<Option<String>, CliError> {

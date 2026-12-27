@@ -195,6 +195,7 @@ mod linux {
                 export.ingest_trust_mode = "unverified-local".into();
                 Ok(export)
             };
+        let clock = collector.capture_clock();
         let mut api_persist_error = None;
         let mut emit = |export: &mut ExportBundle, snapshot: &CaptureSnapshot, checkpoint: bool| {
             export.debug_summary.degraded |= snapshot.incomplete;
@@ -207,7 +208,10 @@ mod linux {
                 export,
                 false,
                 api_state,
-                if checkpoint { Some(&commit) } else { None },
+                crate::serve_runtime::CaptureCommit {
+                    checkpoint: if checkpoint { Some(&commit) } else { None },
+                    clock: Some(clock),
+                },
                 |err| api_persist_error = Some(err),
             )
         };

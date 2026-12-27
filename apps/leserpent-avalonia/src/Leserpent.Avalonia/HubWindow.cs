@@ -146,7 +146,8 @@ internal sealed class HubWindow : Window
         Action openTutorial,
         Action openLanguage,
         DesktopLocalization localization,
-        SilvortexAccountSession accountSession)
+        SilvortexAccountSession accountSession,
+        HubCaptureReader? captureReader = null)
     {
         this.localization = localization;
         ProductAccessPolicy.RequireCompleteOpenSourceCore(HubOpenSourceCoreCapabilities);
@@ -317,7 +318,19 @@ internal sealed class HubWindow : Window
         SetActionGuidance(compare, HubText("evidence.intro"));
         auditedControls.Add(compare);
         compare.Click += async (_, _) =>
-            await new SavedEvidenceWindow(localization).ShowDialog(this);
+        {
+            // A scheduled refresh would invalidate the selected transports
+            // while their owner is blocked by this modal dialog.
+            topologyRefreshTimer.Stop();
+            try
+            {
+                await new SavedEvidenceWindow(localization, CaptureChoices(captureReader)).ShowDialog(this);
+            }
+            finally
+            {
+                if (!lifetime.IsCancellationRequested) topologyRefreshTimer.Start();
+            }
+        };
         gettingStartedActions.Children.Add(compare);
         gettingStartedActions.Children.Add(addButton);
         gettingStartedActions.Children.Add(deployButton);
@@ -1099,6 +1112,9 @@ internal sealed class HubWindow : Window
         }
     }
 
+    internal Task AwaitStartupTopologyAsync() =>
+        refreshAllPresentationOperation ?? Task.CompletedTask;
+
     public void ProbeSavedEvidenceEntry() =>
         auditedControls.OfType<Button>()
             .Single(control => AutomationProperties.GetAutomationId(control) == "hub-compare-saved")
@@ -1393,6 +1409,32 @@ internal sealed class HubWindow : Window
         refreshButton.Click += (_, _) => ObserveTopologyOperation(
             RefreshTopologyAsync(topologyCard));
         return root;
+    }
+
+    private IReadOnlyList<HubCaptureGroup> CaptureChoices(HubCaptureReader? reader)
+    {
+        var choices = new List<HubCaptureGroup>();
+        if (reader is null) return choices;
+        foreach (var card in topologyCards)
+        {
+            var state = card.State.State;
+            if (state.Phase != RemoteTopologyPhase.Live
+                || state.Snapshot is not { IsStale: false,
+                    Health: { Status: "ready", AuthorityOwned: true, ProtocolSchemaVersion: 1 } } snapshot)
+                continue;
+            if (!snapshot.Runtimes.Any(runtime => runtime.Revision > 0)) continue;
+            bool Current() => !lifetime.IsCancellationRequested && ReferenceEquals(state, card.State.State);
+            choices.Add(new HubCaptureGroup(card.DaemonId, Safe(card.Name), snapshot.Runtimes,
+                async (id, revision, cancellation) =>
+                {
+                    RemoteCaptureSide Changed() => new(id, revision, null, "session_changed");
+                    if (!Current()) return Changed();
+                    var side = await reader(card.DaemonId, snapshot, id, revision, cancellation);
+                    return Current() && side.RuntimeId == id && side.ExpectedRevision == revision
+                        ? side : Changed();
+                }));
+        }
+        return choices;
     }
 
     private async Task ShowRuleAsync(DaemonTopologyCard card)

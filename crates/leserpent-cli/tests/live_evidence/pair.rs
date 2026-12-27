@@ -1,0 +1,88 @@
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{self, Receiver};
+use std::time::{Duration, Instant};
+
+use serde_json::Value;
+
+/// One visible window, not a new client per sample. Its loopback test credentials
+/// stay in the child environment; the pipe carries only a read byte and reports.
+pub(super) struct PairWindow {
+    child: Child,
+    reports: Receiver<String>,
+}
+
+impl PairWindow {
+    pub(super) fn open(command: &mut Command) -> Self {
+        let mut child = command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let output = child.stdout.take().unwrap();
+        let (send, reports) = mpsc::channel();
+        std::thread::spawn(move || {
+            for line in BufReader::new(output).lines().map_while(Result::ok) {
+                if let Some(report) = line.strip_prefix("pair:")
+                    && send.send(report.to_owned()).is_err()
+                {
+                    break;
+                }
+            }
+        });
+        let window = Self { child, reports };
+        assert_eq!(window.receive(), "ready");
+        window
+    }
+
+    fn receive(&self) -> String {
+        self.reports
+            .recv_timeout(Duration::from_secs(40))
+            .expect("live pair window closed or timed out")
+    }
+
+    pub(super) fn read(&mut self) -> Value {
+        self.child.stdin.as_mut().unwrap().write_all(b"r").unwrap();
+        let line = self.receive();
+        for private in [
+            "read_id",
+            "export_sha256",
+            "/sys/fs",
+            "127.0.0.1",
+            "only-synthetic-target-may-see",
+        ] {
+            assert!(
+                !line.contains(private),
+                "Unexpected private field in Hub report"
+            );
+        }
+        let mut report: Value = serde_json::from_str(&line).unwrap();
+        // Rust omits these optional members; the desktop serializer emits null.
+        if report["lese_check"].is_null() {
+            report.as_object_mut().unwrap().remove("lese_check");
+        }
+        for side in ["left", "right"] {
+            if report[side]["binding"].is_null() {
+                report[side].as_object_mut().unwrap().remove("binding");
+            }
+        }
+        report
+    }
+
+    pub(super) fn close(mut self) {
+        self.child.stdin.take().unwrap().write_all(b"q").unwrap();
+        let deadline = Instant::now() + Duration::from_secs(15);
+        while self.child.try_wait().unwrap().is_none() {
+            assert!(Instant::now() < deadline, "pair window did not exit");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(self.child.wait().unwrap().success());
+    }
+}
+
+impl Drop for PairWindow {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}

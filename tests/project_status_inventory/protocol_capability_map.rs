@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use gewyvern::project_status::{StatusCatalog, default_catalog_path};
+use gewyvern::project_status::{EvidenceKind, EvidenceState, StatusCatalog, default_catalog_path};
 use gewyvern::protocol_profiles::validate_protocol_registry_dir;
 use serde::Deserialize;
 use serde_json::Value;
@@ -91,15 +91,22 @@ fn every_registered_family_has_an_explicit_disposition() {
 fn evidence_and_product_entry_points_match_the_claimed_routes() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let tensor = StatusCatalog::load(default_catalog_path()).unwrap();
-    let tcp = tensor
-        .cells
-        .iter()
-        .find(|c| c.id == "gewyvern-core/linux-ebpf/scoped-tcp-observers")
-        .unwrap();
+    let cell = |id: &str| {
+        tensor
+            .cells
+            .iter()
+            .find(|c| c.id == id)
+            .unwrap_or_else(|| panic!("missing {id}"))
+    };
+    let tcp = cell("gewyvern-core/linux-ebpf/scoped-tcp-observers");
+    let udp = cell("gewyvern-core/linux-ebpf/product-udp-observers");
+    let peer = cell("gewyvern-core/linux-ebpf/linux-attach");
+    let runtime = cell("gewyvern-core/runtime-evidence/evidence-reconstruction");
     let mut commands = BTreeSet::new();
+    let mut udp_families = BTreeSet::new();
     for record in load().records {
         assert!(!record.observed.trim().is_empty() && !record.limit.trim().is_empty());
-        match record.route {
+        let owner = match record.route {
             Route::ScopedTcp => {
                 let command = record
                     .surface
@@ -108,16 +115,36 @@ fn evidence_and_product_entry_points_match_the_claimed_routes() {
                     commands.insert(command.clone()),
                     "duplicate command: {command}"
                 );
+                tcp
             }
-            Route::ProductUdp => assert_eq!(record.surface.as_deref(), Some("--capture-udp-port")),
-            Route::ValidationPeer | Route::FixtureIr => assert!(record.surface.is_none()),
-        }
+            Route::ProductUdp => {
+                assert_eq!(record.surface.as_deref(), Some("--capture-udp-port"));
+                udp_families.extend(record.families.iter().cloned());
+                udp
+            }
+            Route::ValidationPeer => {
+                assert!(record.surface.is_none());
+                peer
+            }
+            Route::FixtureIr => {
+                assert!(record.surface.is_none());
+                runtime
+            }
+        };
         assert!(
             !record.evidence.is_empty(),
             "no evidence for {:?}",
             record.families
         );
         for evidence in record.evidence {
+            assert!(
+                owner.evidence.iter().any(|e| e.path == evidence
+                    && e.kind == EvidenceKind::Test
+                    && e.state == EvidenceState::Present
+                    && e.inventory.is_none()),
+                "{} missing route evidence: {evidence}",
+                owner.id
+            );
             let relative = Path::new(&evidence);
             if matches!(record.route, Route::FixtureIr) {
                 assert_eq!(
@@ -140,6 +167,10 @@ fn evidence_and_product_entry_points_match_the_claimed_routes() {
         }
     }
     assert_eq!(commands, tcp.contract.surfaces.iter().cloned().collect());
+    assert_eq!(
+        udp_families,
+        udp.contract.surfaces.iter().cloned().collect()
+    );
 }
 
 fn report_hash(mut report: Value) -> String {
