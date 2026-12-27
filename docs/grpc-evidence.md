@@ -168,3 +168,16 @@ It is not evidence of a new live gRPC capture. The [framing
 tests](../tests/grpc_evidence_tdd/framing.rs) exercise split and coalesced
 messages without using message contents. See the [in-memory
 benchmark](performance-baselines.md#saved-grpc-reader) for the larger inputs.
+
+## Maintaining the status rules
+
+[status.gewy](../src/evidence/grpc/status.gewy) defines the offline decisions.
+An ambiguous stream takes precedence over a status annotation. A known
+gRPC status takes precedence over a later reset. HTTP 200 can highlight an
+RPC error but cannot supply an RPC status. The [product adapter](../src/evidence/grpc/exchange.rs)
+checks transport indexes; the host tracks messages without linking HTTP/2.
+
+Use `cargo dev check evidence grpc` to preflight the rules and
+`cargo dev test evidence grpc` for the [Rust bindings](../src/evidence/grpc/policy.rs).
+Run `cargo test --locked --offline --profile lean -p gewyvern --test grpc_evidence_tdd`
+for the product path. Neither the report nor the CLI can replace the policy at runtime.

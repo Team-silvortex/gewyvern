@@ -1,10 +1,9 @@
 use super::{
-    BTreeMap, GapExample, GapReason, Gaps, Group, MAX_EXAMPLES, MAX_TCP_BYTES, Messages, Pair,
-    Serialize,
+    BTreeMap, GapExample, Gaps, Group, MAX_EXAMPLES, MAX_TCP_BYTES, Messages, Pair, Serialize,
 };
-use crate::evidence::scope_id;
-use crate::evidence::tcp::{BIDIRECTIONAL, Counters, Input, MAP_CAPACITY, Sockets};
-use crate::export::observations::{bounded, object};
+use gewyvern_evidence::observations::{bounded, object};
+use gewyvern_evidence::scope_id;
+use gewyvern_evidence::tcp::{BIDIRECTIONAL, Counters, Input, MAP_CAPACITY, Sockets};
 use serde::Deserialize;
 
 #[derive(Debug, Serialize)]
@@ -131,9 +130,10 @@ impl Tcp {
                     continue;
                 }
             };
-            if (q.question_type, q.question_class) != (r.question_type, r.question_class) {
-                self.gaps.question_mismatch += 1;
-                explain(GapReason::QuestionMismatch);
+            let mismatch =
+                (q.question_type, q.question_class) != (r.question_type, r.question_class);
+            if let Some(reason) = self.gaps.compare(mismatch, false) {
+                explain(reason);
                 continue;
             }
             // There is no name or cross-direction clock in this format.

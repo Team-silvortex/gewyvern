@@ -158,10 +158,17 @@ An opt-in subset of `ordinary_call` for
 addition to the observation pipeline. After comments and spacing:
 
 ```ebnf
-transition_file = "template", hws, symbol, newline, { declaration }, row, { row } ;
-declaration     = "|>", hws, ( "events" | "states" | "facts" | "effect" | "counters" ),
+transition_file = "template", hws, symbol, newline, { declaration | index_decl }, row, { row } ;
+declaration     = "|>", hws, ( "events" | "states" | "facts" | "effect" | "counters" | "binding" ),
                   hws, atom, { comma, atom }, newline, { continuation } ;
 continuation    = "|>", hws, "members", hws, atom, { comma, atom }, newline ;
+index_decl      = "|>", hws, "index", hws, symbol, ".",
+                  ( "slot" | "resettable" | "unique" | "claim" ),
+                  comma, key_input, { comma, key_input }, newline, { projection } ;
+key_input       = symbol, ".", ( "u8" | "u16" | "u32" | "u64" | "usize"
+                              | "bool" | "host", [ ".", ident ] ) ;
+projection      = "|>", hws, "by", hws, symbol, ".", ident,
+                  comma, symbol, { comma, symbol }, newline ;
 row             = "|>", hws, "on", hws, symbol,
                   [ comma, unsigned_integer, [ comma, unsigned_integer ] ],
                   { comma, atom }, comma, output, { comma, output }, newline ;
@@ -174,7 +181,10 @@ For [Rust host generation](gewylang-contract.md#generated-rust-bindings)
 declare exactly one event set and one state type before the first row.
 At most 16 declarations, 64 declaration lines (including continuations)
 and 64 members per local type. Hand-bound templates may omit the entire
-preamble. The declarations do not reduce the rule budget.
+preamble. The declarations do not reduce the rule budget. Each index counts
+as one declaration, each `by` as a continuation line. See
+[generated indexes](gewylang-contract.md#generated-indexes) for operation
+roles, input types and exhaustive projection checks.
 
 One host-selected template, 1..128 rows, 2..16 arguments per row including
 the event and at least one output. Selectors are exact or ascending

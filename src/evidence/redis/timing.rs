@@ -1,9 +1,9 @@
-use super::super::framed::ordered::Prefix;
 use super::{
     BTreeMap, Connection, Deserialize, Deserializer, MAP_CAPACITY, Policy, Reply, ReplyView,
     Report, Serialize, State, present,
 };
-use crate::export::observations::bounded;
+use gewyvern_evidence::framed::ordered::Prefix;
+use gewyvern_evidence::observations::bounded;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -109,6 +109,8 @@ fn serial(policy: &Policy, row: &Connection, samples: &[Sample]) -> Option<()> {
 }
 
 impl Timings {
+    // Keep optional timing validation out of the reply projection loop.
+    #[inline(never)]
     pub(super) fn validate(
         &mut self,
         policy: &Policy,

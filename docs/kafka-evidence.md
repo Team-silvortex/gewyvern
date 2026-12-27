@@ -155,3 +155,16 @@ Rust API: `gewyvern::evidence::kafka::diagnose(&str)`.
 See [reader tests](../tests/kafka_evidence_tdd.rs),
 [CLI contract](../tests/machine_error_contract_tdd/kafka_evidence.rs)
 and [saved-reader measurements](performance-baselines.md#saved-kafka-produce-reader).
+
+## Maintaining the produce rules
+
+[produce.gewy](../src/evidence/kafka/produce.gewy) defines the offline decisions.
+Missing partitions take precedence over an apparently unanimous result.
+The policy distinguishes no-ack requests, timeouts, collisions and mixed
+partition outcomes. Batch lineage, late replies, offsets and the actual
+number of acknowledged records stay in the [host](../src/evidence/kafka/exchange.rs).
+
+Use `cargo dev check evidence kafka` to preflight the rules and
+`cargo dev test evidence kafka` for the [Rust bindings](../src/evidence/kafka/policy.rs).
+Run `cargo test --locked --offline --profile lean -p gewyvern --test kafka_evidence_tdd`
+for the product path. Neither the report nor the CLI can replace the policy at runtime.

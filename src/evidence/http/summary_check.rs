@@ -1,8 +1,8 @@
 //! Compare a small, explicit set of redundant claims. No histogram,
 //! per-method breakdown, socket identifier or narrative is read back.
 use super::Report;
-use crate::evidence::Assessment;
-use crate::export::observations::named;
+use gewyvern_evidence::Assessment;
+use gewyvern_evidence::observations::named;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
 

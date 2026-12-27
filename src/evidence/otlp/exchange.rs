@@ -1,18 +1,10 @@
 use super::input::{Reply, Start};
-use super::{Delivery, InputError, Issue, Items, Link, Position, Signal, Transport};
+use super::{
+    Delivery, ExchangeSummary, InputError, Issue, Items, Link, Outcome, Position, Projection,
+    Signal, Trace, policy::compiled,
+};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Outcome {
-    FullSuccess,
-    PartialRejection,
-    AllRejected,
-    RejectionsObserved,
-    Failure,
-    Unknown,
-}
 
 #[derive(Debug, Serialize)]
 pub struct Export {
@@ -65,25 +57,6 @@ pub struct SignalTotals {
     pub unknown_rejected_counts: usize,
 }
 
-#[derive(Debug, Default, Serialize)]
-pub struct ExchangeSummary {
-    pub requests: Vec<Export>,
-    pub unlinked: Vec<Unlinked>,
-    pub by_signal: BTreeMap<Signal, SignalTotals>,
-    pub http_200: usize,
-    pub grpc_ok: usize,
-    pub transport_success: usize,
-    pub full_success: usize,
-    pub warning_only: usize,
-    pub partial_rejection: usize,
-    pub all_rejected: usize,
-    pub rejections_observed: usize,
-    pub failure: usize,
-    pub unknown: usize,
-    pub http_200_grpc_error_indexes: Vec<usize>,
-    pub transport_success_with_rejections: Vec<usize>,
-}
-
 impl Export {
     fn attach(&mut self, i: usize, reply: &Reply, rejected: Items) -> Result<(), InputError> {
         let message_present = reply
@@ -103,19 +76,18 @@ impl Export {
         self.issue = None;
         self.rejected_items = Some(rejected);
         self.accepted_items = self.sent_items.map(|sent| Items(sent.0 - rejected.0));
-        self.outcome = match (rejected, self.accepted_items) {
-            (Items(0), _) => Outcome::FullSuccess,
-            (_, Some(Items(0))) => Outcome::AllRejected,
-            (_, Some(_)) => Outcome::PartialRejection,
-            (_, None) => Outcome::RejectionsObserved,
-        };
+        compiled()
+            .finish(rejected, self.accepted_items)
+            .project(&mut self.outcome);
         Ok(())
     }
 }
 
 impl ExchangeSummary {
     fn count(&mut self, gaps: &mut Vec<usize>) {
-        for (index, export) in self.requests.iter().enumerate() {
+        for index in 0..self.requests.len() {
+            let action = self.apply(compiled().summary(self.requests[index].outcome, None));
+            let export = &self.requests[index];
             let link = &export.link;
             let http_200 = link.http_status == Some(200);
             self.http_200 += usize::from(http_200);
@@ -129,20 +101,7 @@ impl ExchangeSummary {
             }
             self.warning_only +=
                 usize::from(export.response.as_ref().is_some_and(|r| r.warning_only));
-            match export.outcome {
-                Outcome::FullSuccess => self.full_success += 1,
-                Outcome::PartialRejection => self.partial_rejection += 1,
-                Outcome::AllRejected => self.all_rejected += 1,
-                Outcome::RejectionsObserved => self.rejections_observed += 1,
-                Outcome::Failure => self.failure += 1,
-                Outcome::Unknown => self.unknown += 1,
-            }
-            if export.issue.is_some()
-                || matches!(
-                    export.outcome,
-                    Outcome::Unknown | Outcome::RejectionsObserved
-                )
-            {
+            if export.issue.is_some() || action.mark.is_some() {
                 gaps.push(link.request_at.connection());
             }
             let totals = self.by_signal.entry(export.signal).or_default();
@@ -158,14 +117,17 @@ impl ExchangeSummary {
     }
 }
 
-pub(super) fn read(
-    transport: &Transport,
-    starts: Vec<Start>,
-    replies: Vec<Reply>,
+pub fn read(
+    links: &impl Projection,
+    trace: Trace<'_>,
     gaps: &mut Vec<usize>,
 ) -> Result<ExchangeSummary, InputError> {
     let mut summary = ExchangeSummary::default();
-    let links = transport.links();
+    let Trace {
+        requests: starts,
+        responses: replies,
+        ..
+    } = trace;
     let mut requests = BTreeMap::new();
     let mut seen = BTreeSet::new();
     for (i, start) in starts.into_iter().enumerate() {
@@ -174,7 +136,7 @@ pub(super) fn read(
             signal,
             sent_items,
         } = start;
-        if !transport.valid_position(at) || !seen.insert(at) {
+        if !links.valid_position(at) || !seen.insert(at) {
             return Err(InputError::InvalidRequest(i));
         }
         let resolved = match links.resolve(at, false) {
@@ -195,7 +157,10 @@ pub(super) fn read(
         }
         let link = resolved.link;
         // A failed call gives no evidence of an exact dropped-item count.
-        let failure = matches!(link.delivery, Delivery::GrpcError | Delivery::HttpError);
+        let outcome = compiled()
+            .begin(link.delivery)
+            .next
+            .unwrap_or(Outcome::Unknown);
         requests.insert(
             at,
             Export {
@@ -203,11 +168,7 @@ pub(super) fn read(
                 signal,
                 sent_items,
                 link,
-                outcome: if failure {
-                    Outcome::Failure
-                } else {
-                    Outcome::Unknown
-                },
+                outcome,
                 accepted_items: None,
                 rejected_items: None,
                 response: None,
@@ -220,7 +181,7 @@ pub(super) fn read(
     seen.clear();
     for (i, reply) in replies.into_iter().enumerate() {
         let at = reply.at;
-        if !transport.valid_position(at) || !seen.insert(at) {
+        if !links.valid_position(at) || !seen.insert(at) {
             return Err(InputError::InvalidResponse(i));
         }
         let rejected = reply.rejected(i)?;

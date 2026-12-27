@@ -1,9 +1,14 @@
-//! One connection. The host indexes by the private (tag, operation) pair.
+//! The connection is a hard boundary. Tags and keys never leave the host.
 template :memcached_binary
 
-|> events :request, :reply, :status, :finish, :summary
+|> events :request, :reply, :status, :finish, :summary, :identity
 |> states :state, :replied, :quiet_without_reply, :pending, :ambiguous
 |> facts :quiet, :read, :empty, :operation.host
+|> effect :scope, :scope, :operation_tag, :tag
+|> binding :keep, :replace, :taint, :release
+|> index :open.slot, :tag.u32, :operation.host
+    |> by :scope.operation_tag, :tag, :operation
+    |> by :scope.tag, :tag, :none
 |> effect :fence, :fence.default, :none, :prefix, :run
 |> effect :result, :result_kind, :success, :failure
 |> counters :count.extra, :counts, :replies.total, :by_operation.host, :hits, :empty_hits
@@ -15,23 +20,24 @@ template :memcached_binary
     |> members :pipelined_connection_indexes.host
 
 # An overlapping reuse taints the old and new slots until the trace ends.
-|> on :request, :orphan, next: :pending
-|> on :request, next: :ambiguous
+|> on :identity, scope: :operation_tag
+|> on :request, :orphan, next: :pending, bind: :replace
+|> on :request, next: :ambiguous, bind: :taint
 |> on :reply, :orphan, tally: :unmatched_replies
-|> on :reply, :state.ambiguous, tally: :ambiguous_replies
-|> on :reply, 0, :state.pending, :noop, next: :replied, fence: :prefix
-|> on :reply, 0, 1, :state.pending, :get, next: :replied, fence: :run
-|> on :reply, 0, 1, :state.pending, :getk, next: :replied, fence: :run
-|> on :reply, :state.pending, next: :replied
+|> on :reply, :unless.pending, tally: :ambiguous_replies
+|> on :reply, 0, :state.pending, :noop, next: :replied, fence: :prefix, bind: :release
+|> on :reply, 0, 1, :state.pending, :get, next: :replied, fence: :run, bind: :release
+|> on :reply, 0, 1, :state.pending, :getk, next: :replied, fence: :run, bind: :release
+|> on :reply, :state.pending, next: :replied, bind: :release
 
 # A run stops at any intervening reply or non-member. Membership is
 # independent of whether an earlier read has already received its reply.
-|> on :finish, :state.pending, :getq, fence: :run, next: :quiet_without_reply
-|> on :finish, :state.pending, :getkq, fence: :run, next: :quiet_without_reply
+|> on :finish, :state.pending, :getq, fence: :run, next: :quiet_without_reply, bind: :release
+|> on :finish, :state.pending, :getkq, fence: :run, next: :quiet_without_reply, bind: :release
 |> on :finish, :getq, fence: :run
 |> on :finish, :getkq, fence: :run
 |> on :finish, :quitq, fence: :none
-|> on :finish, :state.pending, :quiet, next: :quiet_without_reply
+|> on :finish, :state.pending, :quiet, next: :quiet_without_reply, bind: :release
 
 # Count all observed replies, including those without a request witness.
 # A miss is neither an error nor evidence of a later successful reply.

@@ -1,15 +1,15 @@
 //! Saved OTLP export evidence. The validated HTTP or gRPC reader owns
 //! correlation. Only independently observed response markers assert acceptance.
-mod exchange;
-mod input;
 mod transport;
 
 use super::{Assessment, framed, http};
-use crate::export::observations::Object;
-pub use exchange::{ExchangeSummary, Export, Marker, Outcome, Response, SignalTotals, Unlinked};
-pub use input::{Items, Position, Signal};
+use gewyvern_evidence::observations::Object;
+use gewyvern_evidence_otlp as host;
+pub use host::{Delivery, Issue, Link};
+pub use host::{ExchangeSummary, Export, Marker, Outcome, Response, SignalTotals, Unlinked};
+pub use host::{Items, Position, Signal};
 use serde::Serialize;
-pub use transport::{Delivery, Issue, Link, Transport};
+pub use transport::Transport;
 
 pub const MAX_REPORT_BYTES: u64 = http::MAX_REPORT_BYTES;
 const TRACE: &str = "otlp_exchange_trace";
@@ -57,7 +57,7 @@ fn kind(text: &str) -> Result<String, InputError> {
 pub fn diagnose(text: &str) -> Result<Report, InputError> {
     let source_kind = kind(text)?;
     let (transport, markers) = if source_kind == TRACE {
-        let Object(trace) = serde_json::from_str::<Object<input::Trace<'_>>>(text)
+        let Object(trace) = serde_json::from_str::<Object<host::Trace<'_>>>(text)
             .map_err(|_| InputError::InvalidReport)?;
         if trace.kind != TRACE || trace.schema_version != 1 {
             return Err(InputError::InvalidReport);
@@ -67,15 +67,19 @@ pub fn diagnose(text: &str) -> Result<Report, InputError> {
         if !transport.accepts_markers() {
             return Err(InputError::InvalidReport);
         }
-        (transport, Some((trace.requests, trace.responses)))
+        (transport, Some(trace))
     } else {
         (Transport::read(text, &source_kind)?, None)
     };
     let (connections, inherited, coverage) = transport.coverage();
     let mut gaps = inherited.to_vec();
     let (scope, exchange_summary) = match markers {
-        Some((requests, responses)) => {
-            let summary = exchange::read(&transport, requests, responses, &mut gaps)?;
+        Some(trace) => {
+            let summary =
+                host::read(&transport.links(), trace, &mut gaps).map_err(|error| match error {
+                    host::InputError::InvalidRequest(i) => InputError::InvalidRequest(i),
+                    host::InputError::InvalidResponse(i) => InputError::InvalidResponse(i),
+                })?;
             (Scope::OtlpExchange, Some(summary))
         }
         None => (Scope::TransportOnly, None),

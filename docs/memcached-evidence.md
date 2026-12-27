@@ -133,21 +133,30 @@ keys, values, flags, CAS, stat contents and error bodies. Keep inputs private.
 ## Maintaining the binary rules
 
 [`binary.gewy`](../src/evidence/memcached/binary.gewy) separates reply
-classification (`status`) from ownership (`request` and `reply`). The
-[host](../src/evidence/memcached/exchange.rs) looks up the private pair
-first. A missing or ambiguous owner cannot establish a fence, even if the
-reply is a successful NOOP. A capture without requests runs only the
-status rules.
+classification (`status`) from ownership (`identity`, `request` and `reply`).
+The [host](../src/evidence/memcached/exchange.rs) asks for the scope once
+per connection. The [generated index](gewylang-contract.md#generated-indexes)
+projects `operation_tag` to the tag and operation code for requests, replies
+and delayed fences alike. The alternate `tag` scope broadens collision detection,
+not reply eligibility: the opcode must still match. A capture without requests
+runs only the status rules.
 
 The [declarations](gewylang-contract.md#generated-rust-bindings) generate
 the two counter banks and fence decisions. The last fact, `operation.host`,
-reuses the existing typed operation decoder, not a second opcode list.
+binds to the existing operation variants [at build time](gewylang-contract.md#compiled-guard-dispatch).
+There is no second opcode list. Status counters do not apply exchange tallies.
 
+- `bind: :replace` installs a fresh request. On overlap, `taint` also
+  marks the unresolved prior owner ambiguous. A recorded reply or boundary
+  is final. `release` frees its key; `keep` retains it without a second witness.
+  An unmatched or ambiguous NOOP cannot establish a fence.
 - `prefix` advances the [ordered cursor](../src/evidence/framed/ordered.rs)
   through the **request** position. It cannot move backwards.
 - `run` inspects the contiguous suffix before a marker without consuming
   the rest of the prefix. In `finish`, an already answered GETQ can still
   be a run member, but only a pending request can acquire a boundary.
+  The [live slot](gewylang-contract.md#transaction-lifecycle) must still
+  refer to that exact request, not a later reuse of the same tag and operation.
 - `summary` counts the final states after tag collisions and boundaries
   have settled. `quiet_without_reply` never produces a synthetic reply.
 
@@ -159,8 +168,8 @@ in memory and check both the saved-capture and trace projections.
 ## Reproduce
 
 ```sh
+cargo dev test evidence memcached
 cargo test --locked -p gewyvern --test memcached_evidence_tdd
-cargo test --locked -p gewyvern --lib evidence::memcached::policy::
 cargo test --locked -p gewyvern --test machine_error_contract_tdd memcached_evidence
 cargo test --locked -p gewyvern --lib live_capture::memcached
 ```

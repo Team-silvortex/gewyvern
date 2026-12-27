@@ -5,7 +5,7 @@ use std::process::Command;
 
 use serde_json::Value;
 
-use super::{ProcessSpec, run_one};
+use super::{ProcessSpec, cargo, run_one};
 
 const REPOSITORY: &str = "https://github.com/Team-silvortex/leselang";
 const CORES: &[&str] = &[
@@ -246,10 +246,6 @@ fn validate_consumer(metadata: &Value, checkout: &Path, pin: &Pin) -> Result<(),
         }
     }
     Ok(())
-}
-
-fn cargo() -> OsString {
-    std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into())
 }
 
 fn metadata(root: &Path, manifest: &Path) -> Result<Value, String> {

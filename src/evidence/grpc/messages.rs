@@ -67,12 +67,8 @@ impl MessageTotals {
 impl Messages {
     // The frame's data_octets exclude HTTP/2 padding. Each iteration consumes
     // at least one such octet. No allocation depends on the declared length.
-    pub(super) fn consume(
-        &mut self,
-        at: usize,
-        mut bytes: u32,
-        headers: Vec<MessageHeader>,
-    ) -> bool {
+    #[doc(hidden)]
+    pub fn consume(&mut self, at: usize, mut bytes: u32, headers: Vec<MessageHeader>) -> bool {
         let mut headers = headers.into_iter();
         while bytes != 0 {
             let in_progress = self.partial.take().unwrap_or(Partial::Prefix {

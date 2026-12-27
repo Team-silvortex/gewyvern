@@ -1,0 +1,49 @@
+//! Confirm and delivery tags inhabit separate lanes within a channel lifetime.
+template :amqp_settlement
+
+|> events :publish, :consume, :delivery, :ack, :nack, :reject
+    |> members :finish, :summary
+|> states :outcome.default, :pending, :confirmed, :publish_nacked, :confirm_not_requested
+    |> members :consume_ok, :no_wait, :delivery_acked, :delivery_nacked, :rejected, :auto_ack
+    |> members :closed_unresolved, :superseded, :ambiguous, :missing_context
+|> facts :unconfirmed, :confirming, :sequenced, :no_wait, :no_ack, :broker, :closed
+|> effect :warning, :warning, :confirm_mode_lost, :missing_publish_sequence
+|> effect :mark, :mark, :gap
+|> counters :tally, :exchange_summary, :requests.host, :channel_lifetimes.total, :confirmed
+    |> members :publish_nacked, :confirm_not_requested, :linked_returns.total
+    |> members :confirmed_returns.total, :consume_ok, :no_wait, :delivery_acked
+    |> members :delivery_nacked, :rejected, :auto_ack, :requeue_requested.total
+    |> members :without_requeue.total, :linked_redeliveries.total, :pending, :closed_unresolved
+    |> members :superseded, :missing_context, :ambiguous, :events_with_issues.total
+
+|> on :publish, :unconfirmed, :confirming, next: :missing_context, warning: :confirm_mode_lost
+|> on :publish, :unconfirmed, next: :confirm_not_requested
+|> on :publish, :sequenced, next: :pending
+|> on :publish, next: :missing_context, warning: :missing_publish_sequence
+|> on :consume, :no_wait, next: :no_wait
+|> on :consume, next: :pending
+|> on :delivery, :no_ack, next: :auto_ack
+|> on :delivery, next: :pending
+
+|> on :ack, :broker, next: :confirmed
+|> on :ack, next: :delivery_acked
+|> on :nack, :broker, next: :publish_nacked
+|> on :nack, next: :delivery_nacked
+|> on :reject, next: :rejected
+|> on :finish, :state.pending, :closed, next: :closed_unresolved
+|> on :finish, :state.pending, next: :superseded
+
+|> on :summary, :state.pending, tally: :pending, mark: :gap
+|> on :summary, :state.confirmed, tally: :confirmed
+|> on :summary, :state.publish_nacked, tally: :publish_nacked
+|> on :summary, :state.confirm_not_requested, tally: :confirm_not_requested
+|> on :summary, :state.consume_ok, tally: :consume_ok
+|> on :summary, :state.no_wait, tally: :no_wait
+|> on :summary, :state.delivery_acked, tally: :delivery_acked
+|> on :summary, :state.delivery_nacked, tally: :delivery_nacked
+|> on :summary, :state.rejected, tally: :rejected
+|> on :summary, :state.auto_ack, tally: :auto_ack
+|> on :summary, :state.closed_unresolved, tally: :closed_unresolved, mark: :gap
+|> on :summary, :state.superseded, tally: :superseded, mark: :gap
+|> on :summary, :state.ambiguous, tally: :ambiguous, mark: :gap
+|> on :summary, :state.missing_context, tally: :missing_context, mark: :gap

@@ -80,10 +80,37 @@ These files should stay thin.
 
 ### Saved Evidence
 
-The [CLI registry](../src/main/evidence_cli/mod.rs) runs before runtime
-startup. Register a single-file reader with `report_reader!` rather than
-copying file access, options, error codes or exit status handling. DNS has
-separate inputs. The [text preview](../src/main/evidence_cli/preview.rs)
+The [CLI dispatcher](../src/main/evidence_cli/mod.rs) runs before runtime
+startup. To add a reader:
+
+1. Expose the reader through the [library](../src/evidence.rs) and declare
+   its CLI module. Each reader has one native policy host.
+2. Add one row in the [reader catalog](../src/evidence/catalog.rs), in help
+   order. A label selects the common single-report CLI; `framed` also shares
+   frame errors. Use `custom` only for a distinct input contract such as DNS.
+3. Append the rule stem, e.g. `mqtt("MQTT", framed) => delivery;`.
+   Put `delivery.gewy` under `src/evidence/mqtt/` and name its template
+   `mqtt_delivery`. A parenthesized event such as `submission(flow)` supplies
+   the optional cause role.
+4. Follow the [MQTT manifest](../src/evidence/mqtt/Cargo.toml)
+   and [library](../src/evidence/mqtt/lib.rs). Name the package
+   `gewyvern-evidence-<reader>`, use the [shared build script](../src/evidence/host_build.rs)
+   and add a non-Wasm dependency and library re-export in the product. Keep
+   shared logic in [gewyvern-evidence](../src/evidence/lib.rs), never in a sibling
+   host. The package name selects the catalog entry. Start `machine::policy!`
+   with the routes (or `wire;` then the routes), not a second template name.
+5. Add independent expectations to the [CLI contract](../tests/machine_error_contract_tdd/evidence_cli.rs)
+   and synthetic fixtures. Run the [preflight and host checks](development.md#saved-evidence-iteration).
+
+Keep cross-layer assembly in the product, not in Cargo edges between hosts.
+The [DNS adapter](../src/evidence/dns.rs) projects only validated window
+fields. The [gRPC adapter](../src/evidence/grpc/exchange.rs) checks stream
+identity before applying RPC markers. The [OTLP adapter](../src/evidence/otlp/transport.rs)
+resolves receipts against the selected transport. Shared [stream facts](../src/evidence/stream.rs)
+carry sender and association errors, not a second HTTP/2 decoder. A policy-only
+test does not cover these adapters; retain the CLI integration suites.
+
+The [text preview](../src/main/evidence_cli/preview.rs)
 selects examples by priority and quota; it never limits JSON or changes the
 [library assessment](../src/evidence.rs).
 
@@ -96,7 +123,7 @@ actually proves, not by the protocol name:
 | Ordered, connection-local trace | `Report::trace` | Interpret each connection and finalize its request summary, as in [SMTP](../src/evidence/smtp/exchange.rs). |
 | Explicit cross-connection evidence | `Report::correlated` | Resolve the whole timeline before marking gaps on earlier rows, as in [MQTT](../src/evidence/mqtt/exchange.rs). |
 
-Reuse [bounded named records](../src/export/observations.rs) and the
+Reuse [bounded named records](../src/evidence/observations.rs) and the
 [framed input checks](../src/evidence/framed.rs). Use `Events<E>` for
 event-only rows and `map_events` for one-to-one projections; invalid input
 must keep its original connection and event indexes. Omitted fields are not
@@ -107,9 +134,17 @@ transport success.
 
 For event-driven readers, start with the [saved evidence bindings](gewylang-contract.md#saved-evidence-host).
 Declare the event vocabulary, states, effects and counters next to the rules.
-The [build adapter](../build.rs) asks the independent compiler for Rust types
-and increments. Do not mirror them in handwritten Rust. The host still
-validates input fields, maintains indexes and computes weighted totals.
+The [build adapter](../src/evidence/policy_build.rs) selects event roles and numeric bounds.
+The compiler generates [ordered dispatch](gewylang-contract.md#compiled-guard-dispatch),
+typed guards and per-bank projections. Bind each validated observation to a
+[host route](gewylang-contract.md#binding-a-host-observation) rather than
+calling the selector directly. The binder supplies lazy facts and handles
+fallback. Use the [transaction lifecycle](gewylang-contract.md#transaction-lifecycle)
+to keep stable report positions separate from reusable lookup keys. Rules
+select a declared scope, collision response and binding lifetime. The compiler
+generates [index storage, key projections and binding operations](gewylang-contract.md#generated-indexes).
+The host supplies validated inputs, owns each index instance and decides
+when to accept witnesses, settle records and weight totals.
 The [ordered prefix](../src/evidence/framed/ordered.rs) is a cursor, not
 a universal FIFO. Choose the association model supported by the input:
 
@@ -119,6 +154,7 @@ a universal FIFO. Choose the association model supported by the input:
 | [Redis RESP2](../src/evidence/redis/serial.gewy) | An exact, isolated sample for every frame on a measured socket. No inferred links for a batch. |
 | [Memcached](../src/evidence/memcached/binary.gewy) | A unique connection-local tag and operation. Only a matched marker can bound earlier silence. |
 | [MQTT](../src/evidence/mqtt/delivery.gewy) | A directional packet ID and an explicit session timeline, not a positional match. |
+| [Core NATS](../src/evidence/nats/routing.gewy) | An unambiguous inbox or explicit request reference links a response. Only its first linked copy on the requester counts as a receipt. |
 
 An offline reader may reuse a collector's metadata types, never its attachment
 or service lifecycle. Check the [CLI contract](../tests/machine_error_contract_tdd/evidence_cli.rs)

@@ -1,6 +1,8 @@
 //! Read-only CLI wiring. Protocol modules own their help, error explanations
 //! and text views; the library owns the evidence and assessment.
 mod amqp;
+#[path = "../../evidence/catalog.rs"]
+mod catalog;
 mod dns;
 mod grpc;
 mod http;
@@ -31,6 +33,13 @@ struct Reader {
 // Keep the public error codes static and bind each renderer to the report
 // type produced by the same protocol's decoder.
 macro_rules! report_reader {
+    ($protocol:ident, custom) => {
+        Reader {
+            name: stringify!($protocol),
+            help: $protocol::HELP,
+            run: $protocol::run,
+        }
+    };
     ($protocol:ident, $label:literal) => {
         report_reader!($protocol, $label, $protocol::explain)
     };
@@ -80,26 +89,12 @@ macro_rules! report_reader {
     };
 }
 
-const READERS: &[Reader] = &[
-    Reader {
-        name: "dns",
-        help: dns::HELP,
-        run: dns::run,
-    },
-    report_reader!(http, "HTTP"),
-    report_reader!(http2, "HTTP/2"),
-    report_reader!(grpc, "gRPC"),
-    report_reader!(otlp, "OTLP"),
-    report_reader!(redis, "Redis"),
-    report_reader!(postgres, "PostgreSQL", framed),
-    report_reader!(mysql, "MySQL", framed),
-    report_reader!(memcached, "Memcached", framed),
-    report_reader!(mqtt, "MQTT", framed),
-    report_reader!(kafka, "Kafka"),
-    report_reader!(amqp, "AMQP"),
-    report_reader!(nats, "NATS", framed),
-    report_reader!(smtp, "SMTP", framed),
-];
+macro_rules! bind_readers {
+    (readers { $($reader:ident ($($cli:tt)*);)+ } policies $policies:tt) => {
+        const READERS: &[Reader] = &[$(report_reader!($reader, $($cli)*)),+];
+    };
+}
+catalog::readers!(bind_readers);
 
 pub(super) fn print_help() {
     for (i, reader) in READERS.iter().enumerate() {

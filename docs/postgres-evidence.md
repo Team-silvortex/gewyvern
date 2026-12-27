@@ -163,3 +163,16 @@ step function with `cc` on synthetic bytes, not a database. On Linux,
 also checks map rendering and withheld event lists. No BPF load or
 database connection is part of these checks. For the separate in-memory
 timing sample see the [performance baseline](performance-baselines.md#saved-postgresql-reader).
+
+## Maintaining the cycle rules
+
+[cycle.gewy](../src/evidence/postgres/cycle.gewy) defines the offline decisions.
+An extended cycle can fail before Sync, after Sync or with a corresponding
+ReadyForQuery. Only the last case permits an inferred skipped tail. Simple
+queries do not count toward Sync recovery. The Rust FIFO validates message
+order and retains the original operation and ReadyForQuery indexes.
+
+Use `cargo dev check evidence postgres` to preflight the rules and
+`cargo dev test evidence postgres` for the [Rust bindings](../src/evidence/postgres/policy.rs).
+Run `cargo test --locked --offline --profile lean -p gewyvern --test postgres_evidence_tdd`
+for the product path. Neither the report nor the CLI can replace the policy at runtime.

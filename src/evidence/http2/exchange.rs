@@ -1,19 +1,22 @@
-use super::super::framed::map_events;
 use super::credit::Ledger;
 use super::summary::Socket;
-use super::{Counts, Credit, Frame, InputError, KIND, Mode, Observation, Report, Side, TRACE};
-use crate::export::observations::object;
+use super::{
+    Counts, Credit, Frame, InputError, Issue, KIND, Mode, Observation, Report, Side, TRACE,
+};
+use super::{ExchangeSummary, State, policy::compiled};
+use gewyvern_evidence::framed::map_events;
+use gewyvern_evidence::observations::object;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub(in crate::evidence) type Trace = super::super::framed::Events<Ordered>;
+pub type Trace = gewyvern_evidence::framed::Events<Ordered>;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(in crate::evidence) struct Ordered {
-    pub(in crate::evidence) from: Side,
+pub struct Ordered {
+    pub from: Side,
     #[serde(deserialize_with = "object")]
-    pub(in crate::evidence) frame: Frame,
+    pub frame: Frame,
 }
 
 #[derive(Debug, Serialize)]
@@ -26,27 +29,6 @@ pub struct Event {
     pub issue: Option<Issue>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub modeled_credit_after: Option<Credit>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Issue {
-    Unmatched,
-    StreamIdReuse,
-    OutOfOrder,
-    AfterReset,
-    AfterEnd,
-    WrongStage,
-}
-
-#[derive(Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum State {
-    Pending,
-    Complete,
-    Reset,
-    ResponseEndedThenReset,
-    Ambiguous,
 }
 
 #[derive(Debug, Serialize)]
@@ -64,6 +46,17 @@ pub struct Request {
 }
 
 impl Request {
+    fn update_state(&mut self) {
+        compiled()
+            .finish(
+                self.state,
+                self.request_end_at.is_some(),
+                self.response_end_at.is_some(),
+                self.reset_at.is_some(),
+            )
+            .project(&mut self.state);
+    }
+
     fn observe(&mut self, from: Side, frame: &Frame, j: usize) -> Result<(), Issue> {
         // Credit can be in flight when either endpoint closes its half.
         if matches!(frame, Frame::WindowUpdate { .. }) {
@@ -113,26 +106,10 @@ impl Request {
         }
         if frame.ends() {
             *end = Some(j);
-            if self.request_end_at.is_some() && self.response_end_at.is_some() {
-                self.state = State::Complete;
-            }
+            self.update_state();
         }
         Ok(())
     }
-}
-
-#[derive(Debug, Default, Serialize)]
-pub struct ExchangeSummary {
-    pub requests: Vec<Request>,
-    pub complete: usize,
-    pub reset: usize,
-    pub response_ended_then_reset: usize,
-    pub pending: usize,
-    pub ambiguous: usize,
-    pub association_issues: usize,
-    pub credit_conflicts: usize,
-    pub multiplexed_connections: usize,
-    pub peak_open_requests: usize,
 }
 
 #[derive(Default)]
@@ -160,10 +137,11 @@ impl Tracker {
         if let Frame::RequestHeaders { end_stream, .. } = *frame {
             if let Some(index) = self.ids.get(&id) {
                 if let Some(index) = *index
-                    && requests[index].state == State::Pending
+                    && compiled()
+                        .reuse(requests[index].state)
+                        .project(&mut requests[index].state)
                 {
                     self.open -= 1;
-                    requests[index].state = State::Ambiguous;
                 }
                 self.ids.insert(id, None);
                 return Err(Issue::StreamIdReuse);
@@ -203,16 +181,7 @@ impl Tracker {
 }
 
 pub(super) fn read(rows: Vec<Trace>) -> Result<Report, InputError> {
-    Report::trace(KIND, TRACE, rows, observe, |totals, summary| {
-        for request in &summary.requests {
-            match request.state {
-                State::Complete => summary.complete += 1,
-                State::Pending => summary.pending += 1,
-                State::Reset => summary.reset += 1,
-                State::ResponseEndedThenReset => summary.response_ended_then_reset += 1,
-                State::Ambiguous => summary.ambiguous += 1,
-            }
-        }
+    Report::trace(KIND, TRACE, rows, observe, |totals, _| {
         totals.observed_connections
     })
 }
@@ -228,6 +197,7 @@ fn observe(
     }
     let mut socket = Socket::default();
     let mut tracker = Tracker::default();
+    let first = summary.requests.len();
     let mut ledger = Ledger::default();
     let mut gap = false;
     let events = map_events(i, trace.events, |j, Ordered { from, frame }| {
@@ -258,7 +228,11 @@ fn observe(
     })?;
     let (streams, interleaved_data) = socket.finish(totals, false);
     summary.peak_open_requests = summary.peak_open_requests.max(tracker.peak);
-    summary.multiplexed_connections += usize::from(tracker.peak > 1);
+    summary.apply(compiled().peak(tracker.peak));
+    for index in first..summary.requests.len() {
+        let action = compiled().summary(summary.requests[index].state, None);
+        gap |= summary.apply(action).mark.is_some();
+    }
     Ok(Observation {
         outcome: "traced".into(),
         server: None,
@@ -268,6 +242,6 @@ fn observe(
         peak_open_requests: Some(tracker.peak),
         streams,
         interleaved_data,
-        gap: gap || tracker.open != 0,
+        gap,
     })
 }

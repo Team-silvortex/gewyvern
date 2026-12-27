@@ -171,3 +171,17 @@ Rust API: `gewyvern::evidence::otlp::diagnose(&str)`.
 See the [reader tests](../tests/otlp_evidence_tdd.rs) and
 [CLI contract](../tests/machine_error_contract_tdd/otlp_evidence.rs) and
 [in-memory measurements](performance-baselines.md#saved-otlp-reader).
+
+## Maintaining the export rules
+
+[export.gewy](../src/evidence/otlp/export.gewy) defines the offline decisions.
+Transport success alone leaves the export unknown. Only a linked receipt
+with validated item counts can establish success or rejection. Exact counts
+stay in Rust; rules distinguish zero from unknown without narrowing them.
+The [transport adapter](../src/evidence/otlp/transport.rs) supplies positions,
+not a second copy of the HTTP or gRPC pairing algorithm.
+
+Use `cargo dev check evidence otlp` to preflight the rules and
+`cargo dev test evidence otlp` for the [Rust bindings](../src/evidence/otlp/policy.rs).
+Run `cargo test --locked --offline --profile lean -p gewyvern --test otlp_evidence_tdd`
+for the product path. Neither the report nor the CLI can replace the policy at runtime.

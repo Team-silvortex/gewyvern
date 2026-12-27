@@ -1,6 +1,6 @@
 //! Shared constraints of the saved TCP observer maps, independent of the
 //! protocol-specific interpretation of a row.
-use crate::export::observations::{Object, bounded, object};
+use crate::observations::{Object, bounded, object};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -13,13 +13,13 @@ pub struct Counters {
     pub invalid_packets: u64,
 }
 
-pub(super) const MAP_CAPACITY: usize = 64;
-pub(super) const INGRESS: &str = "ipv4_loopback_client_ingress";
-pub(super) const BIDIRECTIONAL: &str = "ipv4_loopback_client_bidirectional";
+pub const MAP_CAPACITY: usize = 64;
+pub const INGRESS: &str = "ipv4_loopback_client_ingress";
+pub const BIDIRECTIONAL: &str = "ipv4_loopback_client_bidirectional";
 
 #[derive(Deserialize)]
 #[serde(bound(deserialize = "Row: Deserialize<'de>"))]
-pub(super) struct Input<Row> {
+pub struct Input<Row> {
     schema_version: u8,
     pub kind: String,
     pub scope: String,
@@ -48,10 +48,10 @@ impl<Row> Input<Row> {
 }
 
 #[derive(Default)]
-pub(super) struct Sockets(BTreeSet<u64>);
+pub struct Sockets(BTreeSet<u64>);
 
 impl Sockets {
-    pub(super) fn register(&mut self, cookie: &str, port: u16) -> Option<u64> {
+    pub fn register(&mut self, cookie: &str, port: u16) -> Option<u64> {
         let id = cookie.parse::<u64>().ok()?;
         (port != 0 && id != 0 && id.to_string() == cookie && self.0.insert(id)).then_some(id)
     }

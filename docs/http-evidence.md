@@ -91,7 +91,7 @@ outcome-specific observations, FIFO constraints and loss accounting.
   `pending_requests`; a withheld row is not eight inferred lost requests.
   `gap_connection_indexes` lists the affected source rows (text shows up
   to four). Counter-only gaps and stale summaries do not invent rows.
-- **Timing:** the [same calculation as the capture CLI](../src/http/timing.rs)
+- **Timing:** the [same calculation as the capture CLI](../src/evidence/http/metrics.rs)
   uses nearest rank on complete requests, globally, by method, status and
   class. A zero is a real sample; no samples yields null percentiles.
   `metrics.total_ns.slowest` locates a source connection and retained
@@ -113,3 +113,17 @@ outcome-specific observations, FIFO constraints and loss accounting.
 
 See [offline regression tests](../tests/http_tdd/evidence.rs) and
 [CLI tests](../tests/machine_error_contract_tdd/http_evidence.rs).
+
+## Maintaining the response rules
+
+[response.gewy](../src/evidence/http/response.gewy) defines the offline decisions.
+Prefixes and framed responses have separate populations. A valid prefix
+can report 101, but the framed decoder does not support protocol upgrades.
+The policy assigns coverage gaps and status counters. Body boundaries,
+FIFO validation and [timing arithmetic](../src/evidence/http/metrics.rs)
+stay in Rust.
+
+Use `cargo dev check evidence http` to preflight the rules and
+`cargo dev test evidence http` for the [Rust bindings](../src/evidence/http/policy.rs).
+Run `cargo test --locked --offline --profile lean -p gewyvern --test http_tdd`
+for the product path. Neither the report nor the CLI can replace the policy at runtime.

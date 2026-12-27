@@ -11,6 +11,7 @@ use std::time::{Instant, SystemTime};
 use ring::digest::{Context, SHA256, digest};
 
 mod cache;
+mod evidence_check;
 mod leselang_check;
 #[cfg(unix)]
 mod package_tool;
@@ -35,6 +36,8 @@ const USAGE: &str = r#"Usage:
   cargo dev version check
   cargo dev version set VERSION [--dry-run]
   cargo dev check [--scope core|control|desktop|all] [--restore] [--dry-run]
+  cargo dev check evidence [READER]
+  cargo dev test evidence [READER]
   cargo dev check leselang [--dry-run]
   cargo dev check leselang --fetch-only
   cargo dev build [--scope core|control|desktop|all] [--release] [--restore] [--dry-run]
@@ -44,6 +47,8 @@ const USAGE: &str = r#"Usage:
   cargo dev deploy control [--output DIR] [--reuse] [--no-start] [--keep-releases N] [--dry-run]
   cargo dev deploy desktop [--output APP] [--silvortex-issuer URL] [--identity ID --notary-profile PROFILE] [--launch] [--dry-run]
 
+Check evidence compiles rules in memory. Test evidence runs the Rust host
+unit tests. Omit READER to cover all bundled policies.
 Build and package commands keep compiler caches intact. Cache cleanup defaults
 to a preview. Stop builds before applying; top-level outputs are retained."#;
 
@@ -189,6 +194,8 @@ enum Workflow {
     Cache(cache::Options),
     Version(version::VersionAction),
     Check(BuildOptions),
+    CheckEvidence(Option<String>),
+    TestEvidence(Option<String>),
     CheckLeselang(leselang_check::Options),
     Build(BuildOptions),
     PackageLinux(LinuxPackageOptions),
@@ -208,12 +215,27 @@ impl Workflow {
             Some("version") => version::VersionAction::parse(arguments).map(Self::Version),
             Some("check") => {
                 let mut arguments = arguments.peekable();
-                if arguments.peek().is_some_and(|value| value == "leselang") {
-                    arguments.next();
-                    leselang_check::Options::parse(arguments).map(Self::CheckLeselang)
-                } else {
-                    parse_check(arguments).map(Self::Check)
+                match arguments.peek().map(String::as_str) {
+                    Some("evidence") => {
+                        arguments.next();
+                        let reader = arguments.next();
+                        reject_trailing(arguments)?;
+                        Ok(Self::CheckEvidence(reader))
+                    }
+                    Some("leselang") => {
+                        arguments.next();
+                        leselang_check::Options::parse(arguments).map(Self::CheckLeselang)
+                    }
+                    _ => parse_check(arguments).map(Self::Check),
                 }
+            }
+            Some("test") => {
+                if arguments.next().as_deref() != Some("evidence") {
+                    return Err(format!("test requires evidence\n{USAGE}"));
+                }
+                let reader = arguments.next();
+                reject_trailing(arguments)?;
+                Ok(Self::TestEvidence(reader))
             }
             Some("build") => parse_build(arguments).map(Self::Build),
             Some("package") => match arguments.next().as_deref() {
@@ -493,6 +515,20 @@ fn execute(workflow: Workflow, root: PathBuf) -> Result<WorkflowOutcome, String>
                 artifact: None,
             })
         }
+        Workflow::CheckEvidence(reader) => {
+            evidence_check::check(&root, reader.as_deref())?;
+            Ok(WorkflowOutcome {
+                action: "check-evidence",
+                artifact: None,
+            })
+        }
+        Workflow::TestEvidence(reader) => {
+            run_one(evidence_check::test_spec(&root, reader.as_deref())?, false)?;
+            Ok(WorkflowOutcome {
+                action: "test-evidence",
+                artifact: None,
+            })
+        }
         Workflow::CheckLeselang(options) => {
             leselang_check::check(&root, &options)?;
             Ok(WorkflowOutcome {
@@ -549,6 +585,10 @@ fn repo_root() -> Result<PathBuf, String> {
         .ok_or_else(|| "developer workflow crate must live under crates/".to_string())
 }
 
+fn cargo() -> OsString {
+    env::var_os("CARGO").unwrap_or_else(|| "cargo".into())
+}
+
 #[derive(Clone, Debug)]
 struct ProcessSpec {
     label: &'static str,
@@ -597,6 +637,16 @@ impl ProcessSpec {
 
     fn command(&self) -> Command {
         let mut command = Command::new(&self.program);
+        if self.program == "cargo" || self.program == cargo() {
+            // cargo run exports the *driver's* package identity. Let nested Cargo
+            // supply its own, or rerun-if-env-changed invalidates direct builds.
+            for (key, _) in env::vars_os() {
+                let name = key.as_encoded_bytes();
+                if name.starts_with(b"CARGO_PKG_") || name.starts_with(b"CARGO_MANIFEST_") {
+                    command.env_remove(key);
+                }
+            }
+        }
         if let Some(tool) = &self.package_tool {
             command.env("GEWY_PACKAGE_TOOL", tool);
         }

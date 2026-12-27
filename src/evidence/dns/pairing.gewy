@@ -1,0 +1,30 @@
+//! Count messages separately from gaps in a scoped transaction group.
+template :dns_pairing
+
+|> events :message, :finish, :compare, :summary
+|> states :pairing.default, :ambiguous_id, :query_only, :response_only, :candidate
+    |> members :question_mismatch, :reversed_pair
+|> facts :response, :truncated, :query, :repeated, :mismatch, :reversed
+|> effect :reason, :gap_reason, :query_only, :response_only, :ambiguous_id
+    |> members :question_mismatch, :reversed_pair
+|> counters :count.extra, :messages, :queries, :responses, :truncated_responses
+    |> members :header_rcode_counts.host
+|> counters :tally, :gaps, :query_only, :response_only, :ambiguous_id, :question_mismatch
+
+|> on :message, :response, :truncated, count: :responses, extra: :truncated_responses
+|> on :message, :response, count: :responses
+|> on :message, count: :queries
+
+# Repetition outranks even an apparently complete pair.
+|> on :finish, :repeated, next: :ambiguous_id
+|> on :finish, :query, :response, next: :candidate
+|> on :finish, :query, next: :query_only
+|> on :finish, next: :response_only
+|> on :compare, :state.candidate, :mismatch, next: :question_mismatch
+|> on :compare, :state.candidate, :reversed, next: :reversed_pair
+
+|> on :summary, :state.ambiguous_id, tally: :ambiguous_id, reason: :ambiguous_id
+|> on :summary, :state.query_only, tally: :query_only, reason: :query_only
+|> on :summary, :state.response_only, tally: :response_only, reason: :response_only
+|> on :summary, :state.question_mismatch, tally: :question_mismatch, reason: :question_mismatch
+|> on :summary, :state.reversed_pair, reason: :reversed_pair

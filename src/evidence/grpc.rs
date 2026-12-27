@@ -2,12 +2,13 @@
 //! A saved transport report alone cannot identify an RPC or its status.
 mod exchange;
 mod input;
-mod messages;
 
 pub use super::framed::{InputError, MAX_REPORT_BYTES};
 use super::{Assessment, framed, http2};
-pub use exchange::{ExchangeSummary, Outcome, Request, Reset, StatusSource, Unlinked, status_name};
-pub use messages::{Message, MessageHeader, MessageTotals, Messages, Partial};
+pub use gewyvern_evidence_grpc::{
+    ExchangeSummary, Outcome, Request, Reset, StatusSource, Unlinked, status_name,
+};
+pub use gewyvern_evidence_grpc::{Message, MessageHeader, MessageTotals, Messages, Partial};
 use serde::Serialize;
 
 pub(super) const TRACE: &str = "grpc_exchange_trace";

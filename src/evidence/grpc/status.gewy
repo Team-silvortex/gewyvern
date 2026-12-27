@@ -1,0 +1,34 @@
+//! gRPC status must be annotated; HTTP 200 never supplies an RPC status.
+template :grpc_status
+
+|> events :finish, :summary, :client, :server
+|> states :outcome.default, :pending, :status_ok, :status_error, :reset_without_status
+    |> members :missing_status, :ambiguous
+|> facts :ambiguous, :has_status, :response_end, :reset, :repeated, :client_repeated
+|> effect :mark, :mark, :gap
+|> effect :record, :record, :status, :http200_error
+|> counters :tally.extra, :exchange_summary, :requests.host, :by_grpc_status.host, :status_ok
+    |> members :status_error, :http_200_rpc_errors, :http_200_rpc_error_indexes.host
+    |> members :trailers_only.total, :reset_without_status, :missing_status, :pending
+    |> members :ambiguous, :repeated_client, :repeated_server, :repeated_both, :client.host
+    |> members :server.host, :unlinked.host
+
+# Never double count a late reset or attribute an ambiguous status.
+|> on :finish, :ambiguous, next: :ambiguous
+|> on :finish, 0, next: :status_ok
+|> on :finish, :has_status, next: :status_error
+|> on :finish, :response_end, next: :missing_status
+|> on :finish, :reset, next: :reset_without_status
+|> on :finish, next: :pending
+
+|> on :summary, 200, :state.status_error, tally: :status_error, extra: :http_200_rpc_errors, record: :http200_error
+|> on :summary, :state.status_error, tally: :status_error, record: :status
+|> on :summary, :state.status_ok, tally: :status_ok, record: :status
+|> on :summary, :state.reset_without_status, tally: :reset_without_status
+|> on :summary, :state.missing_status, tally: :missing_status, mark: :gap
+|> on :summary, :state.pending, tally: :pending, mark: :gap
+|> on :summary, :state.ambiguous, tally: :ambiguous, mark: :gap
+
+|> on :client, :repeated, tally: :repeated_client
+|> on :server, :repeated, :client_repeated, tally: :repeated_server, extra: :repeated_both
+|> on :server, :repeated, tally: :repeated_server

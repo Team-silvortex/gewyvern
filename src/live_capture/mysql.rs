@@ -2,7 +2,8 @@
 #[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
 pub(crate) mod memory;
 
-pub(crate) const SQLSTATES: [&str; 3] = ["other", "28000", "42000"];
+#[cfg(any(target_os = "linux", all(test, target_os = "macos")))]
+use gewyvern_evidence_mysql::SQLSTATES;
 
 #[cfg(any(target_os = "linux", all(test, target_os = "macos")))]
 pub(crate) fn event(item: u32) -> Option<serde_json::Value> {

@@ -1,0 +1,26 @@
+//! ReadyForQuery closes a cycle, not each statement in a pipelined query.
+template :postgres_cycle
+
+|> events :finish, :summary
+|> states :status.default, :awaiting_response, :awaiting_sync, :awaiting_ready
+    |> members :error_awaiting_sync, :error_awaiting_ready, :error_ready, :ready
+|> facts :failed, :ready, :needs_sync, :unanswered
+|> effect :remaining, :disposition, :pending, :completed, :suspended, :error
+    |> members :unanswered_after_error, :inferred_skipped
+|> counters :tally, :exchange_summary, :cycles.total, :open_cycles.total, :syncs.total
+    |> members :syncs_with_ready.total, :errors_with_sync_and_ready, :errors_without_sync
+    |> members :errors_awaiting_ready, :inferred_skipped.total, :portal_suspensions.total
+
+|> on :finish, :failed, :ready, next: :error_ready
+|> on :finish, :failed, :needs_sync, next: :error_awaiting_sync
+|> on :finish, :failed, next: :error_awaiting_ready
+|> on :finish, :ready, next: :ready
+|> on :finish, :unanswered, next: :awaiting_response
+|> on :finish, :needs_sync, next: :awaiting_sync
+|> on :finish, next: :awaiting_ready
+
+# Only extended groups (1) can have a skipped tail. A simple Query (0)
+# can report an error and a Ready without ever requiring a Sync.
+|> on :summary, 1, :state.error_ready, tally: :errors_with_sync_and_ready, remaining: :inferred_skipped
+|> on :summary, 1, :state.error_awaiting_sync, tally: :errors_without_sync, remaining: :unanswered_after_error
+|> on :summary, 1, :state.error_awaiting_ready, tally: :errors_awaiting_ready, remaining: :unanswered_after_error

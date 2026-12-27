@@ -1,6 +1,6 @@
 //! Assemble saved capture or independent trace rows. No parsing or CLI policy.
 use super::{Capture, InputError};
-use crate::evidence::{Assessment, TcpCounters};
+use crate::{Assessment, TcpCounters};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -93,7 +93,7 @@ impl<C: Default, R: Connection, S> Report<C, R, S> {
     }
 
     /// A saved socket row cannot acquire a trace summary through this path.
-    pub(in crate::evidence) fn captured<T>(
+    pub fn captured<T>(
         kind: &'static str,
         capture: Capture,
         rows: Vec<T>,
@@ -114,7 +114,7 @@ impl<C: Default, R: Connection, S> Report<C, R, S> {
 
     /// Only the protocol can decide when a session or a cross-socket
     /// timeline has settled. Reuse its vector rather than copying every row.
-    pub(in crate::evidence) fn correlated(
+    pub fn correlated(
         kind: &'static str,
         source: &'static str,
         scan: impl FnOnce(&mut C) -> Result<(Vec<R>, S), InputError>,
@@ -128,7 +128,7 @@ impl<C: Default, R: Connection, S> Report<C, R, S> {
         report.finish(count)
     }
 
-    pub(in crate::evidence) fn trace<T>(
+    pub fn trace<T>(
         kind: &'static str,
         source: &'static str,
         rows: Vec<T>,

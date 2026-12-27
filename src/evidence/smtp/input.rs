@@ -1,7 +1,7 @@
-use super::super::framed::MAX_EVENTS;
-use super::super::machine;
 use super::policy::Stage;
-use crate::export::observations::{bounded, present};
+use gewyvern_evidence::framed::MAX_EVENTS;
+use gewyvern_evidence::machine;
+use gewyvern_evidence::observations::{bounded, present};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]

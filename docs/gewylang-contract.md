@@ -163,13 +163,70 @@ only `switches`. No row implies no update, **not** a reset to the first state.
 | `facts` | Optional `Fact` vocabulary. Omit it if no local facts are used. A final `:name.host` delegates remaining matches to an existing typed decoder. |
 | `effect :key, :type` | Optional by default. `.default` selects the first variant on omission. `.host` uses an existing enum with a default and unit variants. The host must use the same snake_case to Rust variant mapping. |
 | `counters :key, :bank` | The first key names the increment type. Up to four dot-separated keys share the same bank; no cross-bank writes. Bare members are writable unit increments. `.total` (usize), `.bytes` (u64) and `.host` (a type named for the field) are read-only to rules. |
-| `members` | Append to the immediately preceding declaration, preserving field and variant order. Not a rule or a new declaration. |
+| `binding` | Closed `Decision.bind` vocabulary for owner slots. Default `keep`, required `replace`, optional `taint` and `release`. |
+| `index`, `by` | [Generated indexes](#generated-indexes) with optional rows selecting a typed composite key. No map access in a guard. |
+| `members` | Extend the preceding local vocabulary, not an index. Not a rule or a new declaration. |
 
 Use ASCII snake_case names of at most 64 bytes, each component beginning
-with a letter. Events may also be all uppercase. Names that would collapse
-to the same Rust variant are rejected. Host aliases cannot shadow generated
+with a letter. Events may also be all uppercase. Only counter members may
+use a digits-only component after the first word, for example
+`http_200_rpc_errors`. The wire field keeps its spelling. Names that would
+collapse to the same Rust variant (e.g. `status_200` and `status200`) are
+rejected, even across `members` lines. Host aliases cannot shadow generated
 types. No arbitrary Rust expressions, type paths or file names are accepted. The [compiler tests](../crates/gewylang-compiler/tests/transition_bindings.rs)
 exercise this example, rejected names, output types and bounds.
+
+### Compiled Guard Dispatch
+
+Use `compile_transition_program` instead of `compile_transition_bindings` when
+the host can name its summary and finish events at build time. The row API
+above remains available for custom qualifiers and dynamic tables. For the
+compiled path, add `gewylang-ir` (default features optional) alongside Serde.
+For example, extend the lamp's events with `:stop, :report`, change
+`:color` to `:color.default`, and use this in the build script:
+
+```rust
+use gewylang_compiler::{TransitionProfile, compile_transition_program};
+
+let code = compile_transition_program(&source, "lamp", TransitionProfile {
+    summary: "report",
+    finish: "stop",
+    cause: Some("show"),
+    max_value: u16::MAX.into(),
+}).map_err(|error| format!("lamp.gewy: {error}"))?;
+```
+
+The generated module has `bound_select` instead of `bound_rules`. Example
+inside that module, with the lamp initially off:
+
+```rust
+let mut mode = Mode::Off;
+let mut totals = Totals::default();
+let action = bound_select(Stage::Switch, BoundInput::Observation(None), |guard| {
+    guard.matches(None, Some(mode), Color::Red, false, |fact| fact == Fact::Enabled)
+}).unwrap();
+assert!(totals.apply(action).project(&mut mode));
+assert_eq!((mode, action.show, totals.switches), (Mode::On, Color::Green, 1));
+```
+
+- `BoundInput::Command` is separate from `Observation(None)` and
+  `Observation(Some(0))`. A raw numeric lookup rejects every guard
+  (`|_| false`); it must not invent an orphaned transaction.
+- The first matching row wins. Numeric tests precede lazy guards in source
+  order. Pass the **same** number and the pre-transition state to
+  `matches`. Unknown qualifiers, duplicate commands, out-of-bounds selectors
+  and rows covered by earlier ranges with equal or weaker guards fail the
+  build. Even `0..=u64::MAX` needs a number.
+- Only the finish event can use `cause.X`. The profile names a defaulted
+  **effect key**, not a Rust type. Set `cause: None` to disable cause
+  guards and use `()`. Rust resolves variants of a final `.host` fact.
+- `bank.apply(action)` increments all selected aliases of **that bank** in
+  declaration order and returns the action. `action.project(&mut state)`
+  returns whether `next` was specified, even for a self-loop. Neither
+  operation performs the other. No match returns `None`.
+
+See [standalone tests](../crates/gewylang-compiler/tests/transition_program.rs)
+for role checks, range coverage, host facts and source diagnostics.
 
 ### Saved Evidence Host
 
@@ -183,27 +240,136 @@ rejects any skip; [Memcached](memcached-evidence.md#maintaining-the-binary-rules
 bounds earlier silence only after a unique key match.
 [MQTT](mqtt-evidence.md#maintaining-the-delivery-rules) instead follows
 directional packet IDs across an explicit session timeline.
+[Core NATS](nats-evidence.md#maintaining-the-routing-rules) distinguishes a
+linked publication from the first observed receipt on the requester.
 
 | Binding | Contract |
 | --- | --- |
 | `events!` | Bind validated wire fields to generated event IDs. Internal events cannot appear in a saved frame. An optional field may be omitted; a required nullable field must be present. |
-| `policy!` | Bind one embedded template once. A `summary` row reads an already known state, optionally refined by a number. Only a single `state.X` guard or no guard is allowed, never `next`. |
-| `count`, `extra`, `tally` | The first two select declared observation counters. The last selects an exchange counter only if declared. Unknown names and wrong destinations fail binding. |
+| `policy!` | Bind typed Rust observations to the compiled selector. A `summary` row reads an already known state, optionally refined by a number. Only a single `state.X` guard or no guard is allowed, never `next`. |
+| `scope`, `bind` | Typed decisions, not arbitrary key expressions. Select a bounded lookup before reading state; decide what happens to that binding separately from the reported outcome. |
+| `count`, `extra`, `tally` | Use the keys declared for each bank. For example, `count.extra` and `tally.extra` each allow two increments from one decision in that bank. Unknown names and wrong destinations fail binding. |
 
-[Cargo](../build.rs) compiles only the four bundled templates into
-`OUT_DIR`; rebuild when changing declarations. A saved report cannot supply
-source or activate code generation. The [Rust host](../src/evidence/machine/bindings.rs)
-retains wire validation and the timing of projections. The compiler checks
-declared names; Rust resolves host types. Initial table construction still
-validates host guards and rejects shadowed rules. It does not parse source
-or convert decisions through JSON. Source compilation is retained as a
-test oracle: compare every generated row and exercise rule substitutions. The [mapping tests](../src/evidence/machine/tests.rs)
-check each field against the actual generated Rust types. These are
-typed increments, not offsets or report-supplied code. The host chooses
+Each native host's [build script](../src/evidence/host_build.rs) selects exactly
+one policy from the [reader catalog](../src/evidence/catalog.rs). It watches that
+source and writes [compiled dispatch](#compiled-guard-dispatch) to the package's
+own `OUT_DIR` only after validation and only if the generated bytes changed.
+A broken sibling policy blocks a full product build, not a targeted host test.
+The [preflight](development.md#saved-evidence-iteration) uses the same
+[adapter](../src/evidence/policy_build.rs) without writing Rust.
+Rebuild after editing rules. Reports cannot supply source. The [Rust host](../src/evidence/machine/bindings.rs)
+validates incoming fields and calls the selector directly. There is no
+first-use table allocation, guard-name lookup or fallible policy load.
+The [reference tests](../src/evidence/machine/tests.rs) bind the original
+source independently, compare decisions and guard order around selector
+boundaries, and check each generated counter bank. The host chooses
 **when** to apply each projection. A captured frame cannot increment an
 exchange tally. A retransmission can contribute multiple frame observations
-but only one terminal transaction. Identity, ordering, weighted sums and
+but only one terminal transaction. Raw keys, ordering, weighted sums and
 links to original event positions stay with the host.
+
+#### Binding A Host Observation
+
+Inside `machine::policy!`, declare a route as **(event, number, prior state)**.
+For example, the [MQTT host](../src/evidence/mqtt/policy.rs) separates
+session evidence from packet evidence:
+
+```rust
+fn session(&self, present: bool, previous: Option<usize>)
+    => (Stage::Session, Some(present.into()), None) {
+    Fact::Previous => previous.is_some(),
+    Fact::Duplicate | Fact::Same => false,
+}
+```
+
+This is a Rust macro fragment, not report input or new Gewylang syntax.
+The number and state are evaluated once. Fact expressions run only when a
+rule reaches that guard, in source order. Keep them pure: later rows may
+ask again. The optional last two inputs are the cause and gap flag, as in
+[SMTP](../src/evidence/smtp/policy.rs). A route with `or Control` tries
+that stage only on **no match**, never after a matching no-op. The
+[dispatch tests](../src/evidence/mqtt/policy/tests.rs) check both cases.
+
+#### Generated Indexes
+
+Both Rust emitters support indexes. The row visitor validates the same
+declarations but does not generate storage. Without an `index` there is
+no index code. With one, create a fresh `BoundIndexes::default()` for each
+independent timeline, session or connection. Storage uses `alloc`, not
+global state. Keep the same append-only report vectors for its lifetime.
+
+For example, [Memcached](../src/evidence/memcached/binary.gewy) uses the
+same projection for normal lookups and delayed boundaries (excerpt):
+
+```gewy
+|> effect :scope, :scope, :operation_tag, :tag
+|> binding :keep, :replace, :taint, :release
+|> index :open.slot, :tag.u32, :operation.host
+    |> by :scope.operation_tag, :tag, :operation
+    |> by :scope.tag, :tag, :none
+|> on :identity, scope: :operation_tag
+|> on :request, :orphan, next: :pending, bind: :replace
+|> on :request, next: :ambiguous, bind: :taint
+```
+
+Call `indexes.slot_open(scope, tag, operation)` with the validated inputs in
+declaration order. This selects `(tag, Some(operation))` or `(tag, None)`.
+The scope is **not** another key component. In
+[MQTT](../src/evidence/mqtt/delivery.gewy) the sender of a publication
+and the peer of its acknowledgement must address the same slot.
+
+| Index mode | Generated operations for an index named `x` |
+| --- | --- |
+| `slot` | `slot_x(...)` opens one entry without inserting. Read `index()`, then consume the entry with `begin` or, when release is declared, `resolve`. |
+| `resettable` | As above. `drain_x()` immediately detaches all live owners and returns their indexes, not already released records. |
+| `unique` | One input. `bind_x(&key, rows, row)` appends a record. `lookup_x(&key)` returns `None` for unseen, `Some(Some(i))` for unique and `Some(None)` for reused until the timeline ends. |
+| `claim` | `claim_x(...)` is true only for the first occurrence of that tuple. Distinct indexes never share claims. |
+
+- Declare `binding` before a slot. Put `keep` first. Other local effects
+  are not binding operations, even if they use the same variant names.
+- Inputs: 1..4 distinct names with `u8`, `u16`, `u32`, `u64`, `usize`, `bool`,
+  `.host` (same name in PascalCase) or `.host.side` (shared `Side` alias).
+  Host keys need a total order; unique aliases also need `Clone`.
+- Without `by`, all inputs form the key. Only slots accept projections.
+  Cover every variant of one preceding local effect exactly once, using
+  1..4 columns of the same width and types. `:none` makes a column optional;
+  it is not a wildcard. No empty rows or columns, unused inputs or repeated
+  input in one row. These checks run [before any rule](../crates/gewylang-compiler/tests/transition_program.rs).
+- Rebuild after changing declarations. The report supplies no program,
+  key expressions or capacity overrides. Input validation, cardinality
+  limits, epoch and opcode checks stay with the host.
+
+#### Transaction Lifecycle
+
+Keep the visible record and its live lookup separate. The [host helpers](../src/evidence/machine/lifecycle.rs)
+and generated indexes append to the existing report vector.
+The returned index stays valid after
+completion, reset or key reuse. It is not a wire ID or a position in the input.
+
+1. Validate the event, then ask the policy for the lookup scope **before**
+   reading transaction state. A missing key does not create a record. Use a
+   single optional index for a serial envelope, not a synthetic map key.
+2. Read the prior state, then let the rule decide whether to start, link,
+   advance or close. On `replace`, `slot.begin(decision, rows, make)`
+   appends and binds a new row. Declaring `taint` adds a fourth argument:
+   a callback on the prior owner before binding a new row. It runs only
+   on `taint` and requires a live record. Rejected starts do not call `make`.
+3. Use `slot.resolve(index, decision)` to check ownership for `keep` or
+   `release`. A stale index or a creation operation returns false without
+   changing the key. A delayed boundary must verify ownership **before** recording a
+   witness. Retaining a key cannot overwrite an existing completion.
+   Discarding a session drops its keys even if `finish` leaves the state unchanged.
+4. Run [`settle!`](../src/evidence/machine/lifecycle.rs) once per disjoint range
+   of settled records. It asks `summary` for the final state and optional number,
+   projects host metadata and applies the exchange tally, not the frame count.
+   Pending records participate. End of input is not evidence of success.
+
+[SMTP](../src/evidence/smtp/summary.rs) settles each connection's new suffix,
+keeping absolute indexes. [MQTT](../src/evidence/mqtt/exchange.rs) and
+[NATS](../src/evidence/nats/exchange.rs) wait for the full timeline. A NATS
+inbox stays ambiguous after reuse, even if its first request timed out.
+Redis timing samples require exact ordered coverage; do not open a transaction
+from a reply shape.
 
 ## Contract Identity
 

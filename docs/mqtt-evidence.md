@@ -121,9 +121,10 @@ examples and prioritizes problems. All indexes are zero-based.
 ## Maintaining The Delivery Rules
 
 Edit [delivery.gewy](../src/evidence/mqtt/delivery.gewy), then rebuild.
-The [shared offline bindings](gewylang-contract.md#saved-evidence-host)
-load the generated rules from the binary, not from a report or runtime path.
-It does not change packet capture, the live DSL or the v1 JSON schema.
+The [compiled selector](gewylang-contract.md#compiled-guard-dispatch)
+keeps a command boundary distinct from an event without a number. Rules
+cannot come from the report. Packet capture, the live DSL and v1 JSON
+schema are unchanged.
 
 The [declarations](gewylang-contract.md#generated-rust-bindings) generate
 the state, relation and counter mappings. QoS buckets and payload-byte
@@ -132,13 +133,24 @@ totals remain host calculations, not selectable counts.
 - Both inputs count frames using the numeric CONNACK rules or the
   `command` rows. A PUBCOMP is still an observation if it cannot be linked.
 - Only a trace enters `session` after an accepted CONNACK. The selector is
-  Session Present (0/1); `previous` requires an earlier accepted persistent
-  connection for the same tag. A reset runs `finish` on pending work.
-- The [host](../src/evidence/mqtt/exchange.rs) looks up the original publisher
-  and ID. For `publish`, the number is QoS. `same` compares visible QoS,
-  RETAIN and payload length, not message content. A control first tries its
-  exact event, then `control` for unmatched, ambiguous or wrong-stage cases.
-- `flow` tells the host which position to record or link. `relation` labels
+  Session Present (0/1). Linking requires **both** Session Present and
+  `previous`: an earlier accepted persistent connection for the same tag
+  that allowed continuity. On `session`, `bind: :release` declines future
+  continuity without disabling this connection's acknowledgements. A reset
+  clears both directions, never rewriting a retained completion.
+- The command's `scope` selects the packet-ID namespace before lookup:
+  `session_sender` for PUBLISH/PUBREL and `session_peer` for PUBACK/PUBREC/PUBCOMP.
+  Both project into one [generated index](gewylang-contract.md#generated-indexes)
+  per session, keyed by publisher and packet ID. A new tracked publication
+  requires `flow: :begin` and `bind: :replace`; QoS 0 never opens a slot.
+  The [host](../src/evidence/mqtt/exchange.rs) always records the observed
+  publisher. For `publish`, the number is QoS. `same` compares visible QoS,
+  RETAIN and payload length, not message content. The [control route](../src/evidence/mqtt/policy.rs)
+  tries the exact event first. Only a miss reaches `control`; a matched rule
+  without a state change still counts as a match.
+- On packet events, `bind: :release` frees the ID independently of recording
+  completion. The shipped rules release only on a matching PUBACK or PUBCOMP.
+  `flow` tells the host which position to record or link. `relation` labels
   the event, `next` changes state and `gap: :mark` records uncertainty.
   Once all connections are read, `summary` selects one tally per transaction
   by final state and original QoS. A pending gap belongs to the origin.
@@ -151,7 +163,7 @@ the frame, and changing a summary destination leaves the links intact.
 ## Verify Offline
 
 ```sh
-cargo test --locked -p gewyvern --lib evidence::mqtt
+cargo dev test evidence mqtt
 cargo test --locked -p gewyvern --test mqtt_evidence_tdd
 cargo test --locked -p gewyvern --test machine_error_contract_tdd mqtt_evidence
 ```

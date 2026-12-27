@@ -3,8 +3,8 @@ use super::{
     InputError, MAP_CAPACITY, Report, Sockets, Source, bounded, decode, interim, nullable, stopped,
     values, withheld,
 };
-use crate::export::observations::{named, present};
-use crate::http::timing::{Request, Samples};
+use crate::metrics::{Request, Samples};
+use gewyvern_evidence::observations::{named, present};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -146,7 +146,7 @@ impl Connection {
 
 fn observe<'a>(
     samples: &mut Samples<'a>,
-    report: &mut Report,
+    counts: &mut super::ResponseCounts,
     row: &'a Connection,
     connection: usize,
     cookie: u64,
@@ -164,7 +164,7 @@ fn observe<'a>(
             return None;
         }
         for &code in &tx.interim_statuses {
-            report.response(code);
+            counts.response(code);
             responses += 1;
         }
         match (
@@ -195,7 +195,7 @@ fn observe<'a>(
                     )?
                     .in_report(connection, offset),
                 );
-                report.response(status);
+                counts.response(status);
                 responses += 1;
             }
             (None, None, None, None) => {
@@ -214,7 +214,7 @@ fn observe<'a>(
             return None;
         }
         for &code in codes {
-            report.response(code);
+            counts.response(code);
             responses += 1;
         }
     }
@@ -227,12 +227,13 @@ pub(super) fn diagnose(text: &str, rolling: bool) -> Result<Report, InputError> 
     let (mut report, rows) = decode::<Connection>(text, Source::Timing)?;
     let mut sockets = Sockets::default();
     let mut samples = Samples::default();
+    let mut counts = super::ResponseCounts::default();
     let mut paired = 0;
     for (i, row) in rows.iter().enumerate() {
         let cookie = sockets
             .register(&row.socket_cookie, row.local_port)
             .ok_or(InputError::InvalidConnection(i))?;
-        observe(&mut samples, &mut report, row, i, cookie, rolling)
+        observe(&mut samples, &mut counts, row, i, cookie, rolling)
             .ok_or(InputError::InvalidConnection(i))?;
         paired += usize::from(row.outcome != "missing_direction");
         report.record(row, &row.outcome)?;
@@ -242,7 +243,7 @@ pub(super) fn diagnose(text: &str, rolling: bool) -> Result<Report, InputError> 
     if paired + rows.len() > 2 * MAP_CAPACITY {
         return Err(InputError::InconsistentCoverage);
     }
-    let mut report = report.finish()?;
+    let mut report = report.finish(counts)?;
     report.timing_summary = Some(samples.summary(
         &report.observations,
         rolling,

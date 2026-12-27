@@ -1,17 +1,17 @@
 //! Saved framed observations have two distinct sources. Never supplement
 //! missing request tags or status flags with a saved summary.
-pub(super) mod ordered;
+pub mod ordered;
 mod report;
 
 use super::tcp::{INGRESS, Input, Sockets};
 use super::{TcpCounters, scope_id};
-use crate::export::observations::{Object, bounded, present};
+use crate::observations::{Object, bounded, present};
 pub use report::{Connection, EventLog, Report};
 use serde::{Deserialize, de::DeserializeOwned};
 
 pub const MAX_REPORT_BYTES: u64 = 2 * 1024 * 1024;
-pub(super) const MAX_CONNECTIONS: usize = 64;
-pub(super) const MAX_EVENTS: usize = 256;
+pub const MAX_CONNECTIONS: usize = 64;
+pub const MAX_EVENTS: usize = 256;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum InputError {
@@ -27,18 +27,18 @@ struct Header {
     kind: String,
 }
 
-pub(super) fn source_kind(text: &str) -> Result<String, InputError> {
+pub fn source_kind(text: &str) -> Result<String, InputError> {
     source_kind_with_limit(text, MAX_REPORT_BYTES)
 }
 
-pub(super) fn check_size(text: &str, limit: u64) -> Result<(), InputError> {
+pub fn check_size(text: &str, limit: u64) -> Result<(), InputError> {
     if text.len() as u64 > limit {
         return Err(InputError::TooLarge);
     }
     Ok(())
 }
 
-pub(super) fn source_kind_with_limit(text: &str, limit: u64) -> Result<String, InputError> {
+pub fn source_kind_with_limit(text: &str, limit: u64) -> Result<String, InputError> {
     check_size(text, limit)?;
     let Object(header) =
         serde_json::from_str::<Object<Header>>(text).map_err(|_| InputError::InvalidReport)?;
@@ -47,7 +47,7 @@ pub(super) fn source_kind_with_limit(text: &str, limit: u64) -> Result<String, I
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, bound(deserialize = "E: Deserialize<'de>"))]
-pub(super) struct BackendRow<E> {
+pub struct BackendRow<E> {
     socket_cookie: String,
     local_port: u16,
     pub outcome: String,
@@ -61,7 +61,7 @@ pub(super) struct BackendRow<E> {
 // MySQL and MQTT expose the greeting as a frame. Core NATS requires
 // INFO for alignment but exports only subsequent MSG/HMSG deliveries.
 #[derive(Clone, Copy)]
-pub(super) enum Layout {
+pub enum Layout {
     Boundary,
     Greeting,
     SilentGreeting,
@@ -105,14 +105,14 @@ struct Exchange<Row> {
 /// Per-connection options (e.g. SMTP PIPELINING) require their own row.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, bound(deserialize = "E: Deserialize<'de>"))]
-pub(super) struct Events<E> {
+pub struct Events<E> {
     #[serde(deserialize_with = "bounded::<_, _, MAX_EVENTS>")]
     pub events: Vec<E>,
 }
 
 /// Project one validated row without losing its original positions. A missing
 /// projection is malformed input, never a reason to skip or renumber an event.
-pub(super) fn map_events<T, U>(
+pub fn map_events<T, U>(
     connection: usize,
     events: impl IntoIterator<Item = T, IntoIter: ExactSizeIterator>,
     mut project: impl FnMut(usize, T) -> Option<U>,
@@ -125,7 +125,7 @@ pub(super) fn map_events<T, U>(
     Ok(mapped)
 }
 
-pub(super) fn trace_rows<Row: DeserializeOwned>(
+pub fn trace_rows<Row: DeserializeOwned>(
     text: &str,
     expected: &str,
 ) -> Result<Vec<Row>, InputError> {
@@ -140,7 +140,7 @@ pub(super) fn trace_rows<Row: DeserializeOwned>(
 
 /// Only validated, redacted capture metadata crosses into report assembly.
 /// Directional readers can normalize their rows without owning a partial report.
-pub(super) struct Capture {
+pub struct Capture {
     source: &'static str,
     scope_sha256: String,
     port: u16,
@@ -149,7 +149,7 @@ pub(super) struct Capture {
 }
 
 impl Capture {
-    pub(super) fn directional<T: DeserializeOwned>(
+    pub fn directional<T: DeserializeOwned>(
         text: &str,
         source: &'static str,
         scope: &str,
@@ -173,13 +173,15 @@ impl Capture {
     }
 }
 
-pub(super) enum Source<E, Row> {
+pub enum Source<E, Row> {
     Backend(Capture, Vec<BackendRow<E>>),
     Trace(Vec<Row>),
 }
 
 impl<E, Row: DeserializeOwned> Source<E, Row> {
-    pub(super) fn decode<'de>(
+    // Decode once per report, outside the per-protocol transaction scanner.
+    #[inline(never)]
+    pub fn decode<'de>(
         text: &'de str,
         backend: &'static str,
         exchange: &str,

@@ -192,3 +192,49 @@ fn active_collision_quarantines_sid_until_explicit_new_epoch() {
     assert_eq!(s.subscriptions[1].end_order, None);
     assert_eq!(s.publishes[1].delivery_orders, [11]);
 }
+
+#[test]
+fn unlinked_receipts_count_toward_the_limit_but_not_a_later_subscription() {
+    let mut fresh = msg(1, json!([1]), 6);
+    fresh["epoch"] = json!(1);
+    let r = run(vec![vec![
+        at(1, sub(1, json!([1]))),
+        at(2, msg(1, json!([1]), 99)),
+        at(3, json!({"type":"unsubscribe","sid":1,"max_messages":1})),
+        at(
+            4,
+            json!({"type":"subscribe","sid":1,"epoch":1,"filter":[1]}),
+        ),
+        at(5, json!({"type":"unsubscribe","sid":1})),
+        at(6, publish(json!([1]))),
+        at(7, fresh.clone()),
+        at(
+            8,
+            json!({"type":"unsubscribe","sid":1,"epoch":1,"max_messages":3}),
+        ),
+        at(9, json!({"type":"unsubscribe","sid":1,"epoch":1})),
+        at(10, fresh),
+    ]]);
+    assert_eq!(link(&r, 2).issues, [Issue::MissingPublish]);
+    assert_eq!(link(&r, 2).subscription_index, Some(0));
+    for order in [5, 10] {
+        assert_eq!(link(&r, order).issues, [Issue::RetiredSubscription]);
+        assert_eq!(link(&r, order).subscription_index, None);
+    }
+    let s = r.exchange_summary.unwrap();
+    let [old, new] = s.subscriptions.as_slice() else {
+        panic!("expected two epochs")
+    };
+    assert_eq!(
+        (old.state, old.end_order),
+        (SubscriptionState::LimitReached, Some(3))
+    );
+    assert_eq!(
+        (new.state, new.end_order),
+        (SubscriptionState::Unsubscribed, Some(9))
+    );
+    assert_eq!(old.delivery_orders, [2]);
+    assert_eq!(new.delivery_orders, [7]);
+    assert_eq!(new.max_messages, None);
+    assert_eq!(s.publishes[0].delivery_orders, [7]);
+}

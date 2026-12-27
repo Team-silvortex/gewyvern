@@ -180,3 +180,16 @@ step function with a host C compiler on macOS or Linux. On Linux add
 to verify map rendering. No BPF attach, live MySQL service or new field
 coverage is implied. See the [in-memory baseline](performance-baselines.md#saved-mysql-reader)
 for the two maximum-window cases.
+
+## Maintaining the command rules
+
+[command.gewy](../src/evidence/mysql/command.gewy) defines the offline decisions.
+An unanswered multi-part command remains open. Count completed result sets
+separately from observed parts, and count transaction transitions only after
+a baseline status sample. The Rust reader validates metadata order, statement
+identity and the exact position of the next result.
+
+Use `cargo dev check evidence mysql` to preflight the rules and
+`cargo dev test evidence mysql` for the [Rust bindings](../src/evidence/mysql/policy.rs).
+Run `cargo test --locked --offline --profile lean -p gewyvern --test mysql_evidence_tdd`
+for the product path. Neither the report nor the CLI can replace the policy at runtime.

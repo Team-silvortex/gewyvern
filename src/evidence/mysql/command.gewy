@@ -1,0 +1,32 @@
+//! An observed part need not be a completed result set.
+template :mysql_command
+
+|> events :request, :finish, :summary, :sets, :transaction, :autocommit
+|> states :outcome.default, :pending, :completed, :error, :no_response_expected
+|> facts :close, :long_data, :failed, :enabled, :previous_on, :previous_off
+|> counters :tally.extra, :exchange_summary, :commands.total, :by_request.host
+    |> members :completed_prepares.total, :linked_executes.total
+    |> members :unmatched_statement_requests.total, :open_commands, :multi_part_commands
+    |> members :multi_result_set_commands, :errors_after_more, :status_samples.total
+    |> members :in_trans_samples, :autocommit_samples, :entered_transaction, :left_transaction
+    |> members :autocommit_changes, :errors_with_next_status.total
+
+|> on :request, :close, next: :no_response_expected
+|> on :request, :long_data, next: :no_response_expected
+|> on :finish, :failed, next: :error
+|> on :finish, next: :completed
+
+# Summary observes all parts, sets only those with both format and status.
+|> on :summary, 2, 65535, :state.pending, tally: :multi_part_commands, extra: :open_commands
+|> on :summary, 2, 65535, :state.error, tally: :multi_part_commands, extra: :errors_after_more
+|> on :summary, 2, 65535, tally: :multi_part_commands
+|> on :summary, :state.pending, tally: :open_commands
+|> on :sets, 2, 65535, tally: :multi_result_set_commands
+
+# The first sample has no predecessor. It is not a transaction transition.
+|> on :transaction, :enabled, :previous_off, tally: :in_trans_samples, extra: :entered_transaction
+|> on :transaction, :enabled, tally: :in_trans_samples
+|> on :transaction, :previous_on, tally: :left_transaction
+|> on :autocommit, :enabled, :previous_off, tally: :autocommit_samples, extra: :autocommit_changes
+|> on :autocommit, :enabled, tally: :autocommit_samples
+|> on :autocommit, :previous_on, tally: :autocommit_changes

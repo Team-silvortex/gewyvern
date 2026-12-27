@@ -1,5 +1,5 @@
-use super::{Policy, SOURCE, serial};
-use crate::evidence::redis::{InputError, Observed, Reply, read, replies};
+use super::{Policy, SOURCE, compiled};
+use crate::{InputError, Observed, Reply, read, replies};
 use serde_json::json;
 
 const TIMING: &str = include_str!("../../../../docs/fixtures/redis-evidence-timing-synthetic.json");
@@ -23,7 +23,7 @@ fn an_edited_selector_can_reject_a_whole_connection_but_cannot_create_samples() 
         read(TIMING, &policy).unwrap_err(),
         InputError::InvalidTiming(0)
     );
-    let report = read(TIMING, serial().unwrap()).unwrap();
+    let report = read(TIMING, compiled()).unwrap();
     assert_eq!(report.timing_summary.unwrap().measured_connections, 1);
     let policy = changed(
         ":request_not_isolated, :state.framed",
@@ -50,7 +50,7 @@ fn an_edited_selector_can_reject_a_whole_connection_but_cannot_create_samples() 
 
 #[test]
 fn saved_and_producer_matrices_agree_including_historical_unknown_leaf_counts() {
-    let policy = serial().unwrap();
+    let policy = compiled();
     let mut shapes = vec![
         Reply::Error,
         Reply::SimpleString,
@@ -114,8 +114,7 @@ fn internal_symbols_are_not_wire_shapes_or_free_form_rules() {
 
 #[test]
 fn generated_counters_are_one_to_one_and_ordered() {
-    use super::Decision;
-    use crate::evidence::machine::tests::bank;
-    bank(SOURCE, "count", |d: Decision, b| d.count.increment(b));
-    bank(SOURCE, "extra", |d: Decision, b| d.extra.increment(b));
+    use crate::oracle::bank;
+    bank(SOURCE, "count", super::ReplyCounts::apply);
+    bank(SOURCE, "extra", super::ReplyCounts::apply);
 }

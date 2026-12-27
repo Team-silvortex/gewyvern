@@ -22,7 +22,7 @@ pub use observation::*;
 pub use timing::*;
 pub use transaction_key::*;
 pub use transaction_reply::*;
-pub use transitions::{TransitionGuard, TransitionTable};
+pub use transitions::{TransitionGuard, TransitionInput, TransitionTable};
 
 #[cfg(feature = "std")]
 mod analysis;

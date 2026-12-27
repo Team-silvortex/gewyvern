@@ -1,11 +1,11 @@
 //! Ordered, independently decoded AMQP 0-9-1 metadata. A Basic.Publish
 //! method does not itself carry a publisher sequence number.
-use super::super::framed::{MAX_CONNECTIONS, MAX_EVENTS};
-use crate::export::observations::{named, object, present};
+use gewyvern_evidence::framed::{MAX_CONNECTIONS, MAX_EVENTS};
+use gewyvern_evidence::observations::{named, object, present};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use std::fmt;
 
-pub(super) type Trace = super::super::framed::Events<Marker>;
+pub(super) type Trace = gewyvern_evidence::framed::Events<Marker>;
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]

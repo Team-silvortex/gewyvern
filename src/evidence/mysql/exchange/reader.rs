@@ -1,5 +1,5 @@
 use super::*;
-use crate::evidence::mysql::{Phase, Position};
+use crate::{Phase, Position, policy::compiled};
 
 struct Statement {
     prepare_index: usize,
@@ -46,21 +46,18 @@ pub(super) fn scan(
             Err(Stop::Invalid(j)) => return Err(j),
             Err(Stop::Pending(stage)) => {
                 cmd.awaiting = Some(stage);
-                r.summary.open_commands += 1;
             }
         }
         r.summary.commands += 1;
         *r.summary.by_request.entry(cmd.request).or_default() += 1;
-        if cmd.parts.len() >= 2 {
-            r.summary.multi_part_commands += 1;
-            r.summary.errors_after_more += usize::from(cmd.outcome == Outcome::Error);
-            let completed_sets = cmd
-                .parts
-                .iter()
-                .filter(|p| p.format.is_some() && p.status.is_some())
-                .count();
-            r.summary.multi_result_set_commands += usize::from(completed_sets >= 2);
-        }
+        r.summary
+            .apply(compiled().summary(cmd.outcome, Some(cmd.parts.len() as u64)));
+        let completed_sets = cmd
+            .parts
+            .iter()
+            .filter(|p| p.format.is_some() && p.status.is_some())
+            .count();
+        r.summary.apply(compiled().sets(completed_sets));
         r.exchange.commands.push(cmd);
     }
     r.summary.errors_with_next_status += r
@@ -127,8 +124,7 @@ impl Reader<'_> {
     }
 
     fn replies(&mut self, cmd: &mut Command) -> Read<()> {
-        if matches!(cmd.request, Request::StmtClose | Request::StmtSendLongData) {
-            cmd.outcome = Outcome::NoResponseExpected;
+        if compiled().request(cmd.request).project(&mut cmd.outcome) {
             return Ok(());
         }
         let mut stage = Awaiting::Reply;
@@ -224,7 +220,7 @@ impl Reader<'_> {
                         .map_err(Stop::Invalid)?;
                     part.terminator = Some(Terminator::Error);
                     cmd.end_index = Some(end);
-                    cmd.outcome = Outcome::Error;
+                    compiled().finish(true).project(&mut cmd.outcome);
                     return Ok(());
                 }
                 _ => return Err(Stop::Invalid(end)),
@@ -250,7 +246,7 @@ impl Reader<'_> {
 
     fn complete(&mut self, cmd: &mut Command, i: usize) {
         cmd.end_index = Some(i);
-        cmd.outcome = Outcome::Completed;
+        compiled().finish(false).project(&mut cmd.outcome);
         self.links.success(i, self.counts);
     }
 
@@ -305,14 +301,7 @@ impl Reader<'_> {
             autocommit: flags & 2 != 0,
             more_results: flags & 8 != 0,
         };
-        self.summary.status_samples += 1;
-        self.summary.in_trans_samples += usize::from(status.in_trans);
-        self.summary.autocommit_samples += usize::from(status.autocommit);
-        if let Some(prev) = self.links.last_observed_status {
-            self.summary.entered_transaction += usize::from(!prev.in_trans && status.in_trans);
-            self.summary.left_transaction += usize::from(prev.in_trans && !status.in_trans);
-            self.summary.autocommit_changes += usize::from(prev.autocommit != status.autocommit);
-        }
+        self.summary.status(status, self.links.last_observed_status);
         self.links.status(status);
         Ok(status)
     }

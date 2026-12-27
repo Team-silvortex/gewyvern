@@ -1,0 +1,22 @@
+//! Prefix observations never contribute to framed response totals.
+template :http_response
+
+|> events :prefix, :response, :finish, :summary
+|> states :coverage.default, :unresolved, :verified, :negative, :framed, :delimited
+|> facts :verified_prefix, :not_http11, :framed, :close_delimited
+|> effect :mark, :mark, :gap
+|> counters :tally, :response_counts, :verified_prefixes, :interim_responses, :final_responses
+    |> members :by_status.host
+
+|> on :prefix, 100, 599, tally: :verified_prefixes
+# Upgrade (101) is not a supported framed response; the decoder rejects it.
+|> on :response, 100, tally: :interim_responses
+|> on :response, 102, 199, tally: :interim_responses
+|> on :response, 200, 599, tally: :final_responses
+
+|> on :finish, :verified_prefix, next: :verified
+|> on :finish, :not_http11, next: :negative
+|> on :finish, :framed, next: :framed
+|> on :finish, :close_delimited, next: :delimited
+|> on :finish, next: :unresolved
+|> on :summary, :state.unresolved, mark: :gap

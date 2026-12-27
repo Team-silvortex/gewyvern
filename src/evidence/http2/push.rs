@@ -1,7 +1,7 @@
 //! Validate the capture's FIFO join against the SETTINGS at each promise,
 //! not against the last acknowledged value at the end of the capture.
 use super::Frame;
-use crate::export::observations::{bounded, present};
+use gewyvern_evidence::observations::{bounded, present};
 use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Debug, Deserialize, Serialize)]

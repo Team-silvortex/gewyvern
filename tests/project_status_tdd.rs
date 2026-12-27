@@ -16324,6 +16324,10 @@ fn tensor_tracks_reuse_development_and_leserpent_two_gates() {
         "offline-transition-declarations",
         "generated-rust-event-state-counter-bindings",
         "prelowered-offline-rule-rows",
+        "typed-transition-guard-dispatch",
+        "generated-counter-bank-projections",
+        "generated-transaction-indexes-and-key-projections",
+        "generated-owner-alias-and-claim-operations",
         "zero-product-dependency-closure",
     ] {
         assert!(
@@ -16346,6 +16350,19 @@ fn tensor_tracks_reuse_development_and_leserpent_two_gates() {
         item.path == "crates/gewylang-compiler/src/lowering.rs"
             && item.state == EvidenceState::Present
     }));
+    for path in [
+        "crates/gewylang-compiler/tests/transition_program.rs",
+        "crates/gewylang-compiler/src/transitions/bindings/index.rs",
+        "crates/gewylang-compiler/src/transitions/bindings/rust/indexes.rs",
+    ] {
+        assert!(
+            gewylang_compiler
+                .evidence
+                .iter()
+                .any(|item| item.path == path && item.state == EvidenceState::Present),
+            "missing compiler evidence {path}"
+        );
+    }
     assert!(gewylang_compiler.evidence.iter().any(|item| {
         item.path == "src/dsl/materializer.rs" && item.state == EvidenceState::Present
     }));
@@ -16390,6 +16407,7 @@ fn tensor_tracks_reuse_development_and_leserpent_two_gates() {
         "coherent-stage-projection",
         "diagnostic-error-preservation",
         "versioned-contract-stamps",
+        "portable-transition-input-and-guard-matching",
         "zero-product-dependency-closure",
     ] {
         assert!(

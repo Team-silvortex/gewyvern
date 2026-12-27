@@ -1,6 +1,32 @@
 use gewylang_ir::TransitionTable;
 
 #[test]
+fn prebound_guards_read_only_their_input_and_call_the_host_only_for_facts() {
+    use TransitionGuard::*;
+    use gewylang_ir::{TransitionGuard, TransitionInput};
+
+    assert_ne!(TransitionInput::Command, TransitionInput::Observation(None));
+    let mut calls = Vec::new();
+    let mut test = |g: TransitionGuard<u8, u8, u8>| {
+        g.matches(None, None, 2, false, |f| {
+            calls.push(f);
+            f == 5
+        })
+    };
+    for guard in [State(0), Unless(1), Cause(3), Gap, Fact(4)] {
+        assert!(!test(guard));
+    }
+    for guard in [Orphan, Missing, Cause(2), Fact(5)] {
+        assert!(test(guard));
+    }
+    assert_eq!(calls, [4, 5]);
+    assert!(
+        !TransitionGuard::<u8, (), ()>::Missing
+            .matches(Some(0), None, (), false, |_| panic!("not a fact"))
+    );
+}
+
+#[test]
 fn event_range_and_lazy_guard_priority() {
     let mut table = TransitionTable::default();
     table

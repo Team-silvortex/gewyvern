@@ -145,15 +145,17 @@ The [declarations](gewylang-contract.md#generated-rust-bindings)
 generate `Outcome`, recipient results, issues and both counter banks.
 `wire.host` reuses the ordered cursor's typed decisions.
 
-This [GewyLang profile](gewylang-contract.md#offline-event-transitions)
-generates typed rows at build time; the table binds once per process. It is not read from
-the report, loaded from disk at startup or applied to live capture.
+The [compiled selector](gewylang-contract.md#compiled-guard-dispatch)
+binds `cause.X` to the `flow` effect only on `finish`. There is no rule table to
+load at startup or from the report. These rules do not affect live capture.
 
 - `wire` describes group boundaries, explicit re-anchoring, body scope and
   close. Only the [ordered queue](../src/evidence/framed/ordered.rs) pairs
   command and reply indexes. An unresolved prefix never becomes a trusted pair.
 - `state.X`, `unless.X` and `cause.X` test previous state or the reason for
-  finishing. `orphan`, `missing`, `gap` and the [host facts](../src/evidence/smtp/policy.rs)
+  finishing. `cause.begin` retires the previous envelope when a new MAIL
+  starts; end of input does not imply another MAIL.
+  `orphan`, `missing`, `gap` and the [host facts](../src/evidence/smtp/policy.rs)
   refer to the trace, not guesses about unseen replies. Reply codes fit u16.
 - `flow` chooses lifecycle or summary actions; `next`, `recipient` and
   `issue` select report values. `finish` and `summary` are internal events,
@@ -164,7 +166,9 @@ the report, loaded from disk at startup or applied to live capture.
   An observed DATA 354 counts as readiness even if envelope context is
   ambiguous. Only a guarded, accepted final state counts as a submission.
   Missing body ends are counted at `finish`, not on entry to the body.
+  [Settlement](gewylang-contract.md#transaction-lifecycle) covers just the
+  new envelopes on this connection; recovery never crosses a connection boundary.
 
-Rebuild and run `cargo test -p gewyvern --lib evidence::smtp` for rule
+Run `cargo dev test evidence smtp` for rule
 substitution tests and `cargo test -p gewyvern --test smtp_evidence_tdd`
 for the public behavior. The commands at the top exercise the packaged CLI.

@@ -1,30 +1,33 @@
-use super::super::machine;
+use super::{Side, Transaction};
+use gewyvern_evidence::machine;
 
 type RefusalsByCode = std::collections::BTreeMap<u8, usize>;
 type PublishesByQos = [usize; 3];
-type Transactions = Vec<super::Transaction>;
+type Transactions = Vec<Transaction>;
 
 #[cfg(test)]
 mod tests;
 
-machine::policy!(delivery, "mqtt_delivery", ());
+machine::policy! {
+    wire;
 
-impl Policy {
-    #[inline]
-    pub fn step(
-        &self,
-        event: Stage,
-        value: Option<u8>,
-        state: Option<State>,
-        fact: impl FnMut(Fact) -> bool,
-    ) -> Decision {
-        self.select(event, value.map(u64::from), state, fact)
+    fn session(&self, present: bool, previous: Option<usize>)
+        => (Stage::Session, Some(present.into()), None) {
+        Fact::Previous => previous.is_some(),
+        Fact::Duplicate | Fact::Same => false,
     }
 
-    #[inline]
-    pub fn control(&self, event: Stage, state: Option<State>) -> Decision {
-        self.0
-            .step(event.into(), None, state, (), false, |_| false)
-            .unwrap_or_else(|| self.step(Stage::Control, None, state, |_| false))
+    fn publish(&self, prior: Option<&Transaction>, qos: u8, dup: bool, retain: bool, bytes: u32)
+        => (Stage::Publish, Some(qos.into()), prior.map(|tx| tx.state)) {
+        Fact::Duplicate => dup,
+        Fact::Same => prior.is_some_and(|tx| {
+            (tx.qos, tx.retain, tx.payload_bytes) == (qos, retain, bytes)
+        }),
+        Fact::Previous => false,
     }
+
+    fn control(&self, stage: Stage, state: Option<State>)
+        => (stage, None, state) or Control { _ => false }
+
+    fn finish(&self, state: State) => (Stage::Finish, None, Some(state)) { _ => false }
 }

@@ -1,5 +1,5 @@
 use super::Subject;
-use crate::export::observations::{object, present};
+use gewyvern_evidence::observations::{object, present};
 use serde::{Deserialize, Serialize};
 
 fn valid_sizes(payload: u32, header: Option<u16>) -> bool {
@@ -33,7 +33,7 @@ impl Saved {
     }
 }
 
-pub(super) type Trace = super::super::framed::Events<Marker>;
+pub(super) type Trace = gewyvern_evidence::framed::Events<Marker>;
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]

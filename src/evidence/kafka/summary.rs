@@ -1,28 +1,8 @@
-use super::{Batch, BrokerError, Position};
+use super::{
+    Batch, BrokerError, ExchangeSummary, Outcome, PartitionOutcome, Position, policy::Policy,
+};
 use serde::Serialize;
 use std::collections::BTreeMap;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Outcome {
-    Acknowledged,
-    PartialSuccess,
-    AllErrors,
-    NoAckRequired,
-    Pending,
-    TimedOut,
-    Incomplete,
-    Ambiguous,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum PartitionOutcome {
-    Acknowledged,
-    Error,
-    NoAckRequired,
-    Unknown,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -77,38 +57,6 @@ pub struct BatchHistory {
     pub errors: usize,
 }
 
-#[derive(Debug, Default, Serialize)]
-pub struct ExchangeSummary {
-    pub requests: Vec<Request>,
-    pub batches: Vec<BatchHistory>,
-    pub acknowledged: usize,
-    pub partial_success: usize,
-    pub all_errors: usize,
-    pub no_ack_required: usize,
-    pub pending: usize,
-    pub timed_out: usize,
-    pub incomplete: usize,
-    pub ambiguous: usize,
-    pub acknowledged_partitions: usize,
-    pub leader_acknowledgements: usize,
-    pub all_isr_acknowledgements: usize,
-    pub partition_errors: usize,
-    pub unconfirmed_partitions: usize,
-    pub unknown_partitions: usize,
-    pub errors_by_code: BTreeMap<i16, usize>,
-    pub client_timeouts: usize,
-    pub late_responses: usize,
-    pub unlinked_events: usize,
-    pub unexpected_partitions: usize,
-    pub out_of_order_responses: usize,
-    pub retries: usize,
-    pub unlinked_retries: usize,
-    pub acknowledged_batches: usize,
-    pub acknowledged_records: u64,
-    pub acknowledged_on_retry: usize,
-    pub multiple_acknowledgements: usize,
-}
-
 impl ExchangeSummary {
     // The source explicitly points to the preceding send of this batch.
     // Similar counts, offsets, error codes or correlation IDs are not links.
@@ -145,7 +93,9 @@ impl ExchangeSummary {
         correlation_id: i32,
         acks: i16,
         batches: &[Batch],
+        policy: &Policy,
     ) -> usize {
+        let start = policy.produce(acks);
         let request_index = self.requests.len();
         let mut partitions = Vec::with_capacity(batches.len());
         for (partition_index, batch) in batches.iter().enumerate() {
@@ -177,11 +127,7 @@ impl ExchangeSummary {
                 partition: batch.partition,
                 record_count: batch.record_count,
                 batch_index: link.ok(),
-                outcome: if acks == 0 {
-                    PartitionOutcome::NoAckRequired
-                } else {
-                    PartitionOutcome::Unknown
-                },
+                outcome: start.part.unwrap_or(PartitionOutcome::Unknown),
                 response_partition_index: None,
                 error: None,
                 retry_issue: link.err(),
@@ -193,29 +139,27 @@ impl ExchangeSummary {
             acks,
             response_event_index: None,
             timeout_event_index: None,
-            outcome: if acks == 0 {
-                Outcome::NoAckRequired
-            } else {
-                Outcome::Pending
-            },
+            outcome: start.next.unwrap_or_default(),
             partitions,
         });
         positions.insert(request_at, request_index);
         request_index
     }
 
+    pub(super) fn settle(&mut self, first: usize, policy: &Policy) -> bool {
+        let mut unresolved = false;
+        for i in first..self.requests.len() {
+            let action = self.apply(policy.summary(self.requests[i].outcome, None));
+            unresolved |= action.mark.is_some();
+        }
+        unresolved
+            || self.requests[first..]
+                .iter()
+                .any(|r| r.partitions.iter().any(|p| p.retry_issue.is_some()))
+    }
+
     pub(super) fn finish(&mut self) {
         for r in &self.requests {
-            match r.outcome {
-                Outcome::Acknowledged => self.acknowledged += 1,
-                Outcome::PartialSuccess => self.partial_success += 1,
-                Outcome::AllErrors => self.all_errors += 1,
-                Outcome::Pending => self.pending += 1,
-                Outcome::NoAckRequired => self.no_ack_required += 1,
-                Outcome::TimedOut => self.timed_out += 1,
-                Outcome::Incomplete => self.incomplete += 1,
-                Outcome::Ambiguous => self.ambiguous += 1,
-            }
             for a in &r.partitions {
                 match a.outcome {
                     PartitionOutcome::NoAckRequired => self.unconfirmed_partitions += 1,

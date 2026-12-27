@@ -1,0 +1,41 @@
+//! A partial partition list is never evidence for an entire Produce request.
+template :kafka_produce
+
+|> events :produce, :collision, :timeout, :partition, :finish, :summary
+|> states :outcome.default, :pending, :acknowledged, :partial_success, :all_errors
+    |> members :no_ack_required, :timed_out, :incomplete, :ambiguous
+|> facts :no_ack, :failed, :incomplete, :all_failed
+|> effect :part, :partition_outcome, :acknowledged, :error, :no_ack_required, :unknown
+|> effect :mark, :mark, :gap
+|> counters :tally, :exchange_summary, :requests.host, :batches.host, :acknowledged
+    |> members :partial_success, :all_errors, :no_ack_required, :pending, :timed_out
+    |> members :incomplete, :ambiguous, :acknowledged_partitions.total, :leader_acknowledgements.total
+    |> members :all_isr_acknowledgements.total, :partition_errors.total, :unconfirmed_partitions.total
+    |> members :unknown_partitions.total, :errors_by_code.host, :client_timeouts.total
+    |> members :late_responses.total, :unlinked_events.total, :unexpected_partitions.total
+    |> members :out_of_order_responses.total, :retries.total, :unlinked_retries.total
+    |> members :acknowledged_batches.total, :acknowledged_records.host
+    |> members :acknowledged_on_retry.total, :multiple_acknowledgements.total
+
+|> on :produce, :no_ack, next: :no_ack_required, part: :no_ack_required
+|> on :produce, next: :pending, part: :unknown
+|> on :collision, next: :ambiguous
+|> on :timeout, next: :timed_out
+|> on :partition, :failed, part: :error
+|> on :partition, part: :acknowledged
+
+# A late response can settle a timeout. An incomplete set takes precedence
+# over any apparent unanimous result, including an empty response.
+|> on :finish, :incomplete, next: :incomplete
+|> on :finish, 0, next: :acknowledged
+|> on :finish, :all_failed, next: :all_errors
+|> on :finish, next: :partial_success
+
+|> on :summary, :state.pending, tally: :pending, mark: :gap
+|> on :summary, :state.timed_out, tally: :timed_out, mark: :gap
+|> on :summary, :state.ambiguous, tally: :ambiguous, mark: :gap
+|> on :summary, :state.incomplete, tally: :incomplete, mark: :gap
+|> on :summary, :state.no_ack_required, tally: :no_ack_required
+|> on :summary, :state.acknowledged, tally: :acknowledged
+|> on :summary, :state.all_errors, tally: :all_errors
+|> on :summary, :state.partial_success, tally: :partial_success

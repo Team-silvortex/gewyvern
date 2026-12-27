@@ -25,7 +25,9 @@ pub fn compile_transitions<T>(
     mut table: T,
     mut bind: impl FnMut(&mut T, Transition<'_>) -> Result<(), &'static str>,
 ) -> Result<T, SyntaxError> {
-    visit(&parse_str(source)?, template, |row| bind(&mut table, row))?;
+    visit(&parse_str(source)?, template, None, |row, _| {
+        bind(&mut table, row)
+    })?;
     Ok(table)
 }
 
@@ -33,20 +35,100 @@ pub fn compile_transitions<T>(
 /// The caller owns file selection and publication. No Rust expressions, paths
 /// or code fragments are accepted from the template.
 pub fn compile_transition_bindings(source: &str, template: &str) -> Result<String, SyntaxError> {
+    generate(source, template, None)
+}
+
+/// Roles in the host's existing vocabulary, never Rust paths or expressions.
+#[derive(Clone, Copy)]
+pub struct TransitionProfile<'a> {
+    /// A read-only event restricted to a number and at most one positive state guard.
+    pub summary: &'a str,
+    /// The only event allowed to inspect the cause.
+    pub finish: &'a str,
+    /// Key of a defaulted effect; None disables cause guards.
+    pub cause: Option<&'a str>,
+    /// Upper bound (inclusive) for numeric selectors in this profile.
+    pub max_value: u64,
+}
+
+/// Compile a closed template to ordered Rust dispatch and typed projections.
+/// The generated module depends on Serde and `gewylang-ir`, not this compiler.
+pub fn compile_transition_program(
+    source: &str,
+    template: &str,
+    profile: TransitionProfile<'_>,
+) -> Result<String, SyntaxError> {
+    generate(source, template, Some(profile))
+}
+
+type BoundRow<'a> = (Transition<'a>, Vec<bindings::Guard<'a>>);
+
+fn generate(
+    source: &str,
+    template: &str,
+    profile: Option<TransitionProfile<'_>>,
+) -> Result<String, SyntaxError> {
     let module = parse_str(source)?;
     let mut rows = Vec::new();
-    let bindings = visit(&module, template, |row| {
-        rows.push(row);
+    let bindings = visit(&module, template, profile, |row, guards| {
+        if profile.is_some() && row.shadowed(&rows) {
+            return Err(if row.is_command() {
+                "duplicate command boundary"
+            } else {
+                "transition shadowed by an earlier rule"
+            });
+        }
+        rows.push((row, guards));
         Ok(())
     })?
     .ok_or(SyntaxError::MissingField("events and states declarations"))?;
     Ok(bindings.emit(&rows))
 }
 
+impl Transition<'_> {
+    fn is_command(&self) -> bool {
+        self.guards == ["command"]
+    }
+
+    // Several earlier ranges may jointly make a later match arm unreachable.
+    // A numbered row, even 0..=u64::MAX, cannot cover an absent observation.
+    fn shadowed(&self, rows: &[BoundRow<'_>]) -> bool {
+        let mut intervals = Vec::new();
+        for (prior, _) in rows {
+            if self.event != prior.event
+                || self.is_command() != prior.is_command()
+                || !prior.guards.iter().all(|g| self.guards.contains(g))
+            {
+                continue;
+            }
+            let Some(range) = &prior.value else {
+                return true;
+            };
+            intervals.push((*range.start(), *range.end()));
+        }
+        let Some(target) = &self.value else {
+            return false;
+        };
+        intervals.sort_unstable();
+        let mut pending = *target.start();
+        for (lo, hi) in intervals {
+            if lo > pending {
+                break;
+            }
+            if hi >= *target.end() {
+                return true;
+            }
+            pending = pending.max(hi + 1);
+        }
+        false
+    }
+}
+
 fn visit<'a>(
     module: &'a PipelineModule,
     template: &str,
-    mut bind: impl FnMut(Transition<'a>) -> Result<(), &'static str>,
+    profile: Option<TransitionProfile<'a>>,
+    mut bind: impl FnMut(Transition<'a>, Vec<bindings::Guard<'a>>) -> Result<(), &'static str>,
 ) -> Result<Option<Bindings<'a>>, SyntaxError> {
     let head = module
         .template
@@ -69,15 +151,16 @@ fn visit<'a>(
         .at_line(head.line_no));
     }
     let schema = (!declarations.is_empty())
-        .then(|| Bindings::parse(declarations, head.line_no))
+        .then(|| Bindings::parse(declarations, head.line_no, profile))
         .transpose()?;
     for call in rules {
         lower(call)
             .and_then(|row| {
-                if let Some(schema) = &schema {
-                    schema.check(&row)?;
-                }
-                bind(row)
+                let guards = match &schema {
+                    Some(schema) => schema.check(&row)?,
+                    None => Vec::new(),
+                };
+                bind(row, guards)
             })
             .map_err(|why| {
                 SyntaxError::InvalidValue(why.into())

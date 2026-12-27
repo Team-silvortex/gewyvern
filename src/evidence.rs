@@ -1,60 +1,42 @@
 //! Read-only diagnostics for saved observations. Never reattach a collector or
 //! use a saved narrative, protocol IR or model opinion as primary evidence.
-pub mod amqp;
 pub mod dns;
-mod framed;
 pub mod grpc;
-pub mod http;
-pub mod http2;
-pub mod kafka;
-mod machine;
-pub mod memcached;
-pub mod mqtt;
-pub mod mysql;
-pub mod nats;
 pub mod otlp;
-pub mod postgres;
-mod receipt;
-pub mod redis;
-pub mod smtp;
-mod tcp;
+
 pub use framed::InputError as FramedInputError;
-pub use receipt::{CaptureView, StatusCheck};
-pub use tcp::Counters as TcpCounters;
+use gewyvern_evidence::framed;
+pub use gewyvern_evidence::{Assessment, TcpCounters};
+pub use gewyvern_evidence_amqp as amqp;
+pub use gewyvern_evidence_dns::{CaptureView, StatusCheck};
+pub use gewyvern_evidence_http as http;
+pub use gewyvern_evidence_http2 as http2;
+pub use gewyvern_evidence_kafka as kafka;
+pub use gewyvern_evidence_memcached as memcached;
+pub use gewyvern_evidence_mqtt as mqtt;
+pub use gewyvern_evidence_mysql as mysql;
+pub use gewyvern_evidence_nats as nats;
+pub use gewyvern_evidence_postgres as postgres;
+pub use gewyvern_evidence_redis as redis;
+pub use gewyvern_evidence_smtp as smtp;
 
-#[derive(Debug, serde::Serialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum Assessment {
-    Observed,
-    Gaps,
-    NoObservations,
-}
+#[cfg(test)]
+mod catalog;
 
-impl Assessment {
-    // An upper layer inherits every transport gap, not its claim of success.
-    fn with_annotations(&self, observed: bool, gaps: &mut Vec<usize>) -> Self {
-        gaps.sort_unstable();
-        gaps.dedup();
-        Self::from_coverage(observed, !gaps.is_empty() || *self == Self::Gaps)
-    }
-
-    // A known gap takes precedence even if no observations survived.
-    fn from_coverage(observed: bool, gaps: bool) -> Self {
-        match (observed, gaps) {
-            (_, true) => Self::Gaps,
-            (true, false) => Self::Observed,
-            (false, false) => Self::NoObservations,
+#[cfg(test)]
+macro_rules! check_offline_only {
+    (readers $readers:tt policies { $($reader:ident $rules:ident $template:tt $cause:tt;)* }) => {
+        #[test]
+        fn saved_policies_are_not_live_dsl_programs() {
+            $(
+                let path = concat!(env!("CARGO_MANIFEST_DIR"), "/src/evidence/",
+                    stringify!($reader), "/", stringify!($rules), ".gewy");
+                let source = std::fs::read_to_string(path).unwrap();
+                assert!(crate::dsl::compile_str(&source).is_err(), "{path}");
+            )*
         }
-    }
+    };
 }
 
-fn scope_id(path: &str) -> Option<String> {
-    use ring::digest::{SHA256, digest};
-    gewyvern_capture_contract::saved::valid_scope(path).then(|| {
-        digest(&SHA256, path.as_bytes())
-            .as_ref()
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect()
-    })
-}
+#[cfg(test)]
+catalog::readers!(check_offline_only);

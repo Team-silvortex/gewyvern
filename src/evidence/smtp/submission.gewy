@@ -91,6 +91,7 @@ template :smtp_submission
 |> on :finish, :state.incomplete, :cause.reset, next: :reset
 |> on :finish, :state.incomplete, :cause.reset_unknown, next: :ambiguous
 |> on :finish, :state.incomplete, :cause.close, next: :aborted
+|> on :finish, :state.incomplete, :cause.begin, issue: :incomplete_envelope
 |> on :finish, :state.incomplete, issue: :incomplete_envelope
 
 # Project the next state, not the triggering code: guards can veto a success.

@@ -185,3 +185,16 @@ do not supply the order of events across directions. The [renderer
 checks](../src/live_capture/linux/http2/offline.rs) need no kernel attach.
 See the [in-memory benchmark](performance-baselines.md#saved-http2-reader)
 for the full-window cases.
+
+## Maintaining the stream rules
+
+[stream.gewy](../src/evidence/http2/stream.gewy) defines the offline decisions.
+Only an ordered trace can close a tracked request. Both halves must end;
+a reset after the response cannot manufacture a request end. A reused
+pending ID becomes ambiguous. The host owns stream identity, ordering and
+[credit accounting](../src/evidence/http2/credit.rs).
+
+Use `cargo dev check evidence http2` to preflight the rules and
+`cargo dev test evidence http2` for the [Rust bindings](../src/evidence/http2/policy.rs).
+Run `cargo test --locked --offline --profile lean -p gewyvern --test http2_evidence_tdd`
+for the product path. Neither the report nor the CLI can replace the policy at runtime.

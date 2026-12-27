@@ -17,7 +17,7 @@ pub(crate) mod capture_window;
 mod fact_codec;
 mod json;
 #[cfg(not(target_family = "wasm"))]
-pub(crate) mod observations;
+pub(crate) use gewyvern_evidence::observations;
 mod program_codec;
 mod protocol_ir;
 mod reason_codec;

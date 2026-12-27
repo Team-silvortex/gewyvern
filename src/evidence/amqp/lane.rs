@@ -102,12 +102,10 @@ impl Lane {
 
 impl Request {
     pub(super) fn retire(&mut self, close: Option<usize>) {
-        if self.outcome == Outcome::Pending {
-            self.outcome = if close.is_some() {
-                Outcome::ClosedUnresolved
-            } else {
-                Outcome::Superseded
-            };
+        if super::policy::compiled()
+            .finish(self.outcome, close.is_some())
+            .project(&mut self.outcome)
+        {
             self.close_event_index = close;
         }
     }

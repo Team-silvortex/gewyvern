@@ -1,0 +1,23 @@
+[package]
+name = "gewyvern-evidence-nats"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+build = "../host_build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+gewylang-ir.workspace = true
+gewyvern-evidence.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[build-dependencies]
+gewylang-compiler.workspace = true
+
+[dev-dependencies]
+gewylang-compiler.workspace = true
+gewylang-syntax.workspace = true

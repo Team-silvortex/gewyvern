@@ -1,0 +1,47 @@
+//! Transport success requires a separate response marker for export success.
+template :otlp_export
+
+|> events :http, :stream, :begin, :finish, :summary
+|> states :outcome.default, :unknown, :full_success, :partial_rejection, :all_rejected
+    |> members :rejections_observed, :failure
+|> facts :ambiguous, :unfinished, :reset, :rpc, :rpc_error, :rpc_ok
+    |> members :http_error, :zero_rejected, :zero_accepted, :known_accepted
+|> effect :delivery, :delivery, :success, :http_error, :grpc_error, :unexpected_status
+    |> members :missing_grpc_status, :reset, :pending, :ambiguous
+|> effect :mark, :mark, :gap
+|> counters :tally, :exchange_summary, :requests.host, :unlinked.host, :by_signal.host
+    |> members :http_200.total, :grpc_ok.total, :transport_success.total, :full_success
+    |> members :warning_only.total, :partial_rejection, :all_rejected, :rejections_observed
+    |> members :failure, :unknown, :http_200_grpc_error_indexes.host
+    |> members :transport_success_with_rejections.host
+
+|> on :http, 200, delivery: :success
+|> on :http, 400, 599, delivery: :http_error
+|> on :http, 0, 65535, delivery: :unexpected_status
+|> on :http, delivery: :pending
+
+# A completed non-RPC stream uses the same HTTP mapping as a transaction.
+|> on :stream, :ambiguous, delivery: :ambiguous
+|> on :stream, :unfinished, :reset, delivery: :reset
+|> on :stream, :unfinished, delivery: :pending
+|> on :stream, :rpc_error, delivery: :grpc_error
+|> on :stream, 200, :rpc_ok, delivery: :success
+|> on :stream, :rpc_ok, delivery: :unexpected_status
+|> on :stream, 400, 599, :rpc, delivery: :http_error
+|> on :stream, :rpc, delivery: :missing_grpc_status
+
+|> on :begin, :rpc_error, next: :failure
+|> on :begin, :http_error, next: :failure
+|> on :begin, next: :unknown
+# Exact item counts stay in the host. Zero rejects takes priority for an empty batch.
+|> on :finish, :zero_rejected, next: :full_success
+|> on :finish, :zero_accepted, next: :all_rejected
+|> on :finish, :known_accepted, next: :partial_rejection
+|> on :finish, next: :rejections_observed
+
+|> on :summary, :state.unknown, tally: :unknown, mark: :gap
+|> on :summary, :state.full_success, tally: :full_success
+|> on :summary, :state.partial_rejection, tally: :partial_rejection
+|> on :summary, :state.all_rejected, tally: :all_rejected
+|> on :summary, :state.rejections_observed, tally: :rejections_observed, mark: :gap
+|> on :summary, :state.failure, tally: :failure

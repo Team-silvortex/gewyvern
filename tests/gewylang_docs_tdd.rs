@@ -347,6 +347,16 @@ fn generated_host_example_is_the_standalone_fixture_not_a_live_pipeline() {
     assert!(examples.iter().any(|s| s == source));
     gewylang_compiler::compile_transition_bindings(source, "lamp").unwrap();
     assert!(compile_str(source).is_err());
+
+    let source = include_str!("../src/evidence/memcached/binary.gewy");
+    let keys = examples
+        .iter()
+        .find(|block| block.contains("|> index :open.slot"))
+        .expect("document the generated index");
+    for line in keys.lines().filter(|s| !s.is_empty()) {
+        assert!(source.lines().any(|s| s == line), "stale example: {line}");
+    }
+    gewylang_compiler::compile_transition_bindings(source, "memcached_binary").unwrap();
 }
 
 #[test]

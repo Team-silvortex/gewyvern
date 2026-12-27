@@ -1,7 +1,7 @@
-use super::super::framed::ordered::{self, Link, Wire};
 use super::input::Trace;
 use super::policy::Policy;
 use super::{Frame, InputError, Issue, Links};
+use gewyvern_evidence::framed::ordered::{self, Link, Wire};
 
 pub(super) fn pair(
     row: &Trace,

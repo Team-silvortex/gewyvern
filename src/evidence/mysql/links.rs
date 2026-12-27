@@ -1,4 +1,4 @@
-use crate::live_capture::mysql::SQLSTATES;
+use crate::SQLSTATES;
 use serde::Serialize;
 use std::collections::BTreeMap;
 

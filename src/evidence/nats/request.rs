@@ -1,27 +1,19 @@
 //! Core NATS request/reply is a publication to a reply subject, not a
 //! broker acknowledgement. A response PUB and its receipt are distinct.
 use super::exchange::Scan;
-use super::{Issue, Links, Outcome, Position, PublishKind, Request, Subject};
+use super::policy::{Mark, Scope};
+use super::{Issue, Links, Position, PublishKind, Request, Subject};
 
-impl Scan {
-    pub(super) fn start_request(&mut self, inbox: &Subject) -> usize {
-        let index = self.summary.requests.len();
+impl Scan<'_> {
+    pub(super) fn start_request(&mut self, inbox: &Subject, publish_index: usize) -> usize {
+        let request = Request {
+            publish_index,
+            ..Request::default()
+        };
         // Retain closed requests in the ambiguity set: a late reply must
         // not silently attach to the next request using this same inbox.
-        self.inboxes
-            .entry(inbox.clone())
-            .and_modify(|r| *r = None)
-            .or_insert(Some(index));
-        self.summary.requests.push(Request {
-            publish_index: self.summary.publishes.len(),
-            outcome: Outcome::Pending,
-            terminal_order: None,
-            response_publish_orders: Vec::new(),
-            no_responder_orders: Vec::new(),
-            reply_orders: Vec::new(),
-            late_reply_orders: Vec::new(),
-        });
-        index
+        self.indexes
+            .bind_inboxes(inbox, &mut self.summary.requests, request)
     }
 
     fn request_at(&self, order: u32) -> Result<usize, Issue> {
@@ -39,55 +31,57 @@ impl Scan {
         subject: &Subject,
         explicit: Option<u32>,
     ) -> Result<usize, Issue> {
-        let index = if let Some(request_order) = explicit {
-            self.request_at(request_order)?
+        let inbox = if explicit.is_none() {
+            self.indexes.lookup_inboxes(subject)
         } else {
-            self.inboxes
-                .get(subject)
-                .ok_or(Issue::UnknownRequest)?
-                .ok_or(Issue::AmbiguousInbox)?
+            None
+        };
+        let action = self.policy.resolve(explicit.is_some(), inbox == Some(None));
+        let index = match (action.scope, explicit) {
+            (Some(Scope::RequestOrder), Some(order)) => self.request_at(order)?,
+            (Some(Scope::TimelineInbox), None) => inbox.flatten().ok_or(Issue::UnknownRequest)?,
+            _ => return Err(action.issue.unwrap_or(Issue::UnknownRequest)),
         };
         let req = &mut self.summary.requests[index];
-        if self.summary.publishes[req.publish_index]
-            .reply_subject
-            .as_ref()
-            != Some(subject)
-        {
+        let source = &self.summary.publishes[req.publish_index];
+        if source.reply_subject.as_ref() != Some(subject) {
             return Err(Issue::ReplyMismatch);
         }
-        if req.outcome == Outcome::NoResponders {
-            return Err(Issue::ConflictingTerminal);
-        }
+        self.policy.link(req.outcome)?;
         req.response_publish_orders.push(order);
         Ok(index)
     }
 
-    pub(super) fn receipt(&mut self, at: Position, publication: usize, links: &mut Links) {
+    pub(super) fn receipt(
+        &mut self,
+        at: Position,
+        publication: usize,
+        links: &mut Links,
+    ) -> Result<(), Issue> {
         let s = &mut self.summary;
         let p = &s.publishes[publication];
-        let Some(i) = p.request_index else { return };
+        let Some(i) = p.request_index else {
+            return Ok(());
+        };
         links.request_index = Some(i);
         let req = &mut s.requests[i];
-        if req.outcome == Outcome::NoResponders {
-            links.issues.push(Issue::ConflictingTerminal);
-            return;
-        }
+        self.policy.link(req.outcome)?;
         if p.kind != PublishKind::Response
             || p.first_requester_delivery_order.is_some()
             || s.publishes[req.publish_index].at.connection_index != at.connection_index
         {
-            return;
+            return Ok(());
         }
         s.publishes[publication].first_requester_delivery_order = Some(at.order);
-        if req.outcome == Outcome::TimedOut {
+        let action = self.policy.receipt(req.outcome);
+        if action.mark == Some(Mark::Late) {
             req.late_reply_orders.push(at.order);
-            s.late_replies += 1;
-        } else {
+        } else if action.project(&mut req.outcome) {
             req.terminal_order.get_or_insert(at.order);
-            req.outcome = Outcome::Answered;
             req.reply_orders.push(at.order);
-            s.replies_received += 1;
         }
+        s.apply(action);
+        Ok(())
     }
 
     pub(super) fn terminal(
@@ -103,29 +97,23 @@ impl Scan {
         if p.at.connection_index != at.connection_index {
             return Err(Issue::WrongRequester);
         }
-        if let Some((subject, sub)) = notification {
-            if p.reply_subject.as_ref() != Some(subject) {
-                return Err(Issue::ReplyMismatch);
-            }
-            if !matches!(req.outcome, Outcome::Pending | Outcome::NoResponders)
-                || !p.delivery_orders.is_empty()
-                || !req.response_publish_orders.is_empty()
-            {
-                return Err(Issue::ConflictingTerminal);
-            }
-            self.claim(req.terminal_order.unwrap_or(at.order), sub)?;
-            let req = &mut self.summary.requests[i];
-            req.no_responder_orders.push(at.order);
-            req.outcome = Outcome::NoResponders;
-        } else {
-            if req.outcome != Outcome::Pending {
-                return Err(Issue::ConflictingTerminal);
-            }
-            self.summary.requests[i].outcome = Outcome::TimedOut;
+        if let Some((subject, _)) = notification
+            && p.reply_subject.as_ref() != Some(subject)
+        {
+            return Err(Issue::ReplyMismatch);
         }
-        self.summary.requests[i]
-            .terminal_order
-            .get_or_insert(at.order);
+        let next = self
+            .policy
+            .finish(req, p, notification.is_some())
+            .next
+            .ok_or(Issue::ConflictingTerminal)?;
+        if let Some((_, sub)) = notification {
+            self.claim(req.terminal_order.unwrap_or(at.order), sub, true)?;
+            self.summary.requests[i].no_responder_orders.push(at.order);
+        }
+        let req = &mut self.summary.requests[i];
+        req.outcome = next;
+        req.terminal_order.get_or_insert(at.order);
         links.request_index = Some(i);
         Ok(())
     }

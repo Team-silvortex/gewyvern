@@ -2,9 +2,9 @@
 //! positions, counts and decoded status bits leave the correlator.
 mod reader;
 
-use super::super::framed::MAX_EVENTS;
-use super::{Counts, Links, Status};
-use crate::export::observations::bounded;
+use super::{Counts, ExchangeSummary, Links, Outcome, Status};
+use gewyvern_evidence::framed::MAX_EVENTS;
+use gewyvern_evidence::observations::bounded;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -72,15 +72,6 @@ pub enum Request {
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub enum Outcome {
-    Completed,
-    Error,
-    NoResponseExpected,
-    Pending,
-}
-
-#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
 pub enum Awaiting {
     Reply,
     ParameterDef,
@@ -136,26 +127,6 @@ pub struct Command {
     pub end_index: Option<usize>,
     pub awaiting: Option<Awaiting>,
     pub parts: Vec<Part>,
-}
-
-#[derive(Debug, Default, Serialize)]
-pub struct ExchangeSummary {
-    pub commands: usize,
-    pub by_request: BTreeMap<Request, usize>,
-    pub completed_prepares: usize,
-    pub linked_executes: usize,
-    pub unmatched_statement_requests: usize,
-    pub open_commands: usize,
-    pub multi_part_commands: usize,
-    pub multi_result_set_commands: usize,
-    pub errors_after_more: usize,
-    pub status_samples: usize,
-    pub in_trans_samples: usize,
-    pub autocommit_samples: usize,
-    pub entered_transaction: usize,
-    pub left_transaction: usize,
-    pub autocommit_changes: usize,
-    pub errors_with_next_status: usize,
 }
 
 #[derive(Debug, Serialize)]

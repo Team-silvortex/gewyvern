@@ -3,9 +3,8 @@
 #[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
 pub(crate) mod memory;
 
-pub(crate) const SQLSTATES: [&str; 10] = [
-    "other", "28P01", "22012", "25P02", "23502", "23503", "23505", "23514", "55P03", "57014",
-];
+#[cfg(any(target_os = "linux", all(test, target_os = "macos")))]
+use gewyvern_evidence_postgres::SQLSTATES;
 
 #[cfg(any(target_os = "linux", all(test, target_os = "macos")))]
 pub(crate) fn event(n: u32) -> Option<serde_json::Value> {

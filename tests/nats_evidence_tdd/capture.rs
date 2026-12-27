@@ -154,6 +154,22 @@ fn capture_body_and_header_bounds_match_the_native_renderer() {
 }
 
 #[test]
+fn payload_lengths_above_u16_never_match_the_empty_message_rule() {
+    let mut v = fixture(sample!("backend"));
+    v["connections"][0]["events"] = json!([
+        {"type":"message","payload_bytes":1048576},
+        {"type":"header_message","header_bytes":12,"payload_bytes":65536},
+        {"type":"header_message","header_bytes":12,"payload_bytes":0}
+    ]);
+    let report = read(&v.to_string());
+    let totals = report.totals;
+    assert_eq!((totals.messages, totals.header_messages), (3, 2));
+    assert_eq!(totals.empty_payloads, 1);
+    assert_eq!((totals.payload_bytes, totals.header_bytes), (1_114_112, 24));
+    assert!(report.exchange_summary.is_none());
+}
+
+#[test]
 fn capture_requires_consistent_scope_cookie_framing_and_limits() {
     let v = fixture(sample!("backend"));
     for (path, value) in [

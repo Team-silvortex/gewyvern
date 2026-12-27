@@ -1,5 +1,5 @@
-use super::{Policy, SOURCE, submission};
-use crate::evidence::smtp::{Outcome, TRACE, capture, exchange, framed};
+use super::{Flow, Issue, Policy, SOURCE, Stage, Transaction, Wire, compiled};
+use crate::{Outcome, TRACE, capture, exchange, framed};
 
 const PARTIAL: &str =
     include_str!("../../../../docs/fixtures/smtp-evidence-partial-synthetic.json");
@@ -14,6 +14,48 @@ fn changed(original: &str, new: &str) -> Policy {
 }
 
 #[test]
+fn raw_turns_do_not_invent_missing_codes_or_transaction_context() {
+    for policy in [compiled(), &Policy::compile(SOURCE).unwrap()] {
+        assert!(policy.reply(199).is_none());
+        assert!(policy.reply(200) == Some(Wire::Ordinary));
+        assert!(policy.command(Stage::Data).wire == Wire::Barrier);
+        assert!(policy.raw(Stage::Data, Some(354)).wire == Wire::Body);
+        assert!(policy.raw(Stage::Data, None).next.is_none());
+
+        let orphan = |stage, code| policy.step(stage, code, None, false, Flow::Keep).issue;
+        assert_eq!(orphan(Stage::Data, Some(354)), Some(Issue::MissingMail));
+        assert_eq!(orphan(Stage::Mail, None), None);
+        assert_eq!(orphan(Stage::Mail, Some(0)), Some(Issue::UnexpectedReply));
+    }
+}
+
+#[test]
+fn finish_cause_and_observed_gap_are_independent_of_the_pre_transition_state() {
+    for policy in [compiled(), &Policy::compile(SOURCE).unwrap()] {
+        let mut tx = Transaction::default();
+        let finish = |cause| {
+            policy
+                .step(Stage::Finish, None, Some(&tx), false, cause)
+                .next
+        };
+        assert_eq!(finish(Flow::Reset), Some(Outcome::Reset));
+        assert_eq!(finish(Flow::Close), Some(Outcome::Aborted));
+        assert_eq!(finish(Flow::Keep), None);
+
+        tx.outcome = Outcome::AwaitingBodyEnd;
+        tx.data_code = Some(354);
+        let end = |gap| {
+            policy
+                .step(Stage::EndOfData, Some(450), Some(&tx), gap, Flow::Keep)
+                .next
+        };
+        assert_eq!(end(false), Some(Outcome::FinalTemporaryFailure));
+        assert_eq!(end(true), Some(Outcome::Ambiguous));
+        assert_eq!(tx.outcome, Outcome::AwaitingBodyEnd);
+    }
+}
+
+#[test]
 fn recipient_rules_are_not_duplicated_by_the_host() {
     let policy = changed(":rcpt, 250, 251,", ":rcpt, 250,");
     let trace = || framed::trace_rows(PARTIAL, TRACE).unwrap();
@@ -23,7 +65,7 @@ fn recipient_rules_are_not_duplicated_by_the_host() {
     assert_eq!(summary.transactions[0].outcome, Outcome::Ambiguous);
     assert_eq!(report.totals.accepted, 0);
     assert_eq!(
-        exchange::diagnose(trace(), submission().unwrap())
+        exchange::diagnose(trace(), compiled())
             .unwrap()
             .totals
             .accepted,
@@ -101,10 +143,9 @@ fn unknown_names_and_shadowed_rows_fail_binding_instead_of_falling_back() {
 
 #[test]
 fn live_bindings_and_internal_events_are_not_accepted_as_evidence() {
-    assert!(crate::dsl::compile_str(SOURCE).is_err());
     for tag in ["summary", "finish", "command"] {
         assert!(
-            framed::trace_rows::<crate::evidence::smtp::input::Trace>(
+            framed::trace_rows::<crate::input::Trace>(
                 &PARTIAL.replace("\"mail\"", &format!("\"{tag}\"")),
                 TRACE
             )
@@ -153,13 +194,13 @@ fn only_a_declared_anchor_can_repair_an_out_of_turn_group() {
             .totals
             .accepted
     };
-    assert_eq!(accepted(submission().unwrap()), 1);
+    assert_eq!(accepted(compiled()), 1);
     assert_eq!(accepted(&policy), 0);
 }
 
 #[test]
 fn single_pass_events_reject_cross_variant_fields_and_keep_tag_order_irrelevant() {
-    use crate::evidence::smtp::Frame;
+    use crate::Frame;
     use serde_json::{from_str, json, to_value};
     let names = [
         "mail",
@@ -239,8 +280,68 @@ fn changing_the_projection_and_tally_only_redirects_the_named_counters() {
 
 #[test]
 fn generated_counters_are_one_to_one_and_ordered() {
-    use super::Decision;
-    use crate::evidence::machine::tests::bank;
-    bank(SOURCE, "count", |d: Decision, b| d.count.increment(b));
-    bank(SOURCE, "tally", |d: Decision, b| d.tally.increment(b));
+    use crate::oracle::bank;
+    bank(SOURCE, "count", super::Counts::apply);
+    bank(SOURCE, "tally", super::ExchangeSummary::apply);
+}
+
+#[test]
+fn each_connection_settles_its_own_envelopes_once_with_absolute_indexes() {
+    use serde_json::{Value, json};
+    let mut trace: Value = serde_json::from_str(PARTIAL).unwrap();
+    let accepted = trace["connections"][0].clone();
+    let rejected = json!({"events":[{"type":"mail"},{"type":"reply","smtp_code":550}]});
+    let mut retry = rejected.clone();
+    retry["pipelining"] = true.into();
+    retry["events"]
+        .as_array_mut()
+        .unwrap()
+        .extend(accepted["events"].as_array().unwrap().iter().cloned());
+    trace["connections"] = json!([rejected, accepted, {"events":[]}, retry]);
+    let policy = changed(
+        ":summary, :state.accepted, flow: :submitted",
+        ":summary, :state.accepted, flow: :submitted, tally: :resets",
+    );
+    for (rules, projected) in [(compiled(), 0), (&policy, 2)] {
+        let rows = framed::trace_rows(&trace.to_string(), TRACE).unwrap();
+        let report = exchange::diagnose(rows, rules).unwrap();
+        let s = report.exchange_summary.unwrap();
+        assert_eq!(
+            (
+                report.totals.accepted,
+                s.submitted_recipients,
+                s.partially_accepted
+            ),
+            (2, 2, 2)
+        );
+        assert_eq!(
+            (s.recovered, s.resets, s.transactions.len()),
+            (1, projected, 4)
+        );
+        assert_eq!(s.transactions[1].recovered_after_transaction_index, None);
+        assert_eq!(s.transactions[3].recovered_after_transaction_index, Some(2));
+    }
+}
+
+#[test]
+fn replacing_an_envelope_is_not_the_end_of_the_input() {
+    let policy = changed(
+        ":cause.begin, issue: :incomplete_envelope",
+        ":cause.begin, next: :aborted",
+    );
+    let text = r#"{"schema_version":1,"kind":"smtp_exchange_trace","connections":[{"events":[
+        {"type":"mail"},{"type":"reply","smtp_code":250},
+        {"type":"mail"},{"type":"reply","smtp_code":250}
+    ]}]}"#;
+    for (rules, old) in [
+        (compiled(), Outcome::Incomplete),
+        (&policy, Outcome::Aborted),
+    ] {
+        let rows = framed::trace_rows(text, TRACE).unwrap();
+        let report = exchange::diagnose(rows, rules).unwrap();
+        let s = report.exchange_summary.unwrap();
+        assert_eq!(s.transactions.len(), 2);
+        assert_eq!(s.transactions[0].outcome, old);
+        assert_eq!(s.transactions[1].outcome, Outcome::Incomplete);
+    }
 }

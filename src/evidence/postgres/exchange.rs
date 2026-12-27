@@ -1,6 +1,7 @@
 //! A connection-local FIFO of response groups. Frontend work can be queued
 //! ahead of an earlier ReadyForQuery, so send-time state is not start state.
 use super::model::{Event, Kind, Ready};
+use super::{Disposition, ExchangeSummary, Status, policy};
 use serde::Serialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -8,29 +9,6 @@ use serde::Serialize;
 pub enum Mode {
     Simple,
     Extended,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Status {
-    AwaitingResponse,
-    AwaitingSync,
-    AwaitingReady,
-    ErrorAwaitingSync,
-    ErrorAwaitingReady,
-    ErrorReady,
-    Ready,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Disposition {
-    Pending,
-    Completed,
-    Suspended,
-    Error,
-    UnansweredAfterError,
-    InferredSkipped,
 }
 
 #[derive(Debug, Serialize)]
@@ -208,55 +186,27 @@ impl Cycle {
     }
 
     fn summarize(&mut self, summary: &mut ExchangeSummary) {
-        let failed = self.error_index.is_some();
-        self.status = match (failed, self.ready.is_some(), self.needs_sync()) {
-            (true, true, _) => Status::ErrorReady,
-            (true, false, true) => Status::ErrorAwaitingSync,
-            (true, false, false) => Status::ErrorAwaitingReady,
-            (false, true, _) => Status::Ready,
-            (false, false, _) if self.next < self.operations.len() && !self.simple_terminal() => {
-                Status::AwaitingResponse
-            }
-            (false, false, true) => Status::AwaitingSync,
-            (false, false, false) => Status::AwaitingReady,
-        };
+        let p = policy::compiled();
+        p.finish(
+            self.error_index.is_some(),
+            self.ready.is_some(),
+            self.needs_sync(),
+            self.next < self.operations.len() && !self.simple_terminal(),
+        )
+        .project(&mut self.status);
         summary.cycles += 1;
         summary.open_cycles += usize::from(self.ready.is_none());
         if self.sync_index.is_some() {
             summary.syncs += 1;
             summary.syncs_with_ready += usize::from(self.ready.is_some());
         }
-        if failed && self.mode == Mode::Extended {
-            if self.ready.is_some() {
-                summary.errors_with_sync_and_ready += 1;
-            } else if self.needs_sync() {
-                summary.errors_without_sync += 1;
-            } else {
-                summary.errors_awaiting_ready += 1;
-            }
+        if let Some(tail) = summary.apply(p.recovery(self.status, self.mode)).remaining {
             for op in &mut self.operations[self.next..] {
-                op.disposition = if self.ready.is_some() {
-                    summary.inferred_skipped += 1;
-                    Disposition::InferredSkipped
-                } else {
-                    Disposition::UnansweredAfterError
-                };
+                op.disposition = tail;
+                summary.inferred_skipped += usize::from(tail == Disposition::InferredSkipped);
             }
         }
     }
-}
-
-#[derive(Debug, Default, Serialize)]
-pub struct ExchangeSummary {
-    pub cycles: usize,
-    pub open_cycles: usize,
-    pub syncs: usize,
-    pub syncs_with_ready: usize,
-    pub errors_with_sync_and_ready: usize,
-    pub errors_without_sync: usize,
-    pub errors_awaiting_ready: usize,
-    pub inferred_skipped: usize,
-    pub portal_suspensions: usize,
 }
 
 pub(super) fn correlate(

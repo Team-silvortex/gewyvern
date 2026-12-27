@@ -1,5 +1,5 @@
 use super::InputError;
-use crate::export::observations::{bounded, named, object, present};
+use gewyvern_evidence::observations::{bounded, named, object, present};
 use serde::de::{self, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::value::RawValue;
@@ -9,15 +9,15 @@ use std::fmt;
 // protocol's own decoder. The envelope never interprets raw telemetry.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Trace<'a> {
+pub struct Trace<'a> {
     pub kind: String,
     pub schema_version: u8,
     #[serde(borrow)]
     pub source: &'a RawValue,
     #[serde(deserialize_with = "bounded::<_, _, 8192>")]
-    pub requests: Vec<Start>,
+    pub(super) requests: Vec<Start>,
     #[serde(deserialize_with = "bounded::<_, _, 8192>")]
-    pub responses: Vec<Reply>,
+    pub(super) responses: Vec<Reply>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]

@@ -1,133 +1,42 @@
 //! Correlate only a single, independently ordered routing domain.
-use super::super::framed::map_events;
 use super::input::Trace;
+use super::policy::{BoundIndexes, Mark, Policy};
+use super::subscription::Change;
 use super::{
-    Counts, Event, ExchangeSummary, Frame, InputError, Issue, Links, Observation, Outcome,
-    Position, Publish, PublishKind, Subject,
+    Counts, Event, ExchangeSummary, Frame, InputError, Issue, Links, Observation, Position,
+    Publish, PublishKind,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use gewyvern_evidence::{framed::map_events, machine};
 
-#[derive(Default)]
-pub(super) struct Scan {
+pub(super) struct Scan<'a> {
+    pub(super) policy: &'a Policy,
     pub(super) summary: ExchangeSummary,
-    pub(super) sids: BTreeMap<(usize, u32), usize>,
-    pub(super) inboxes: BTreeMap<Subject, Option<usize>>,
-    recipients: BTreeSet<(u32, usize)>,
-    groups: BTreeSet<(u32, u32)>,
+    pub(super) indexes: BoundIndexes,
 }
 
-impl Scan {
-    fn publish(&mut self, at: Position, frame: &Frame, links: &mut Links) {
-        let (kind, subject, reply_subject, payload_bytes, header_bytes) = match frame {
-            Frame::Publish {
-                subject,
-                reply_subject,
-                payload_bytes,
-                header_bytes,
-            } => {
-                let kind = if let Some(inbox) = reply_subject {
-                    links.request_index = Some(self.start_request(inbox));
-                    PublishKind::Request
-                } else {
-                    PublishKind::Plain
-                };
-                (
-                    kind,
-                    subject,
-                    reply_subject.clone(),
-                    *payload_bytes,
-                    *header_bytes,
-                )
-            }
-            Frame::Response {
-                subject,
-                request_order,
-                payload_bytes,
-                header_bytes,
-            } => {
-                self.summary.responses_published += 1;
-                match self.response(at.order, subject, *request_order) {
-                    Ok(i) => links.request_index = Some(i),
-                    Err(issue) => links.issues.push(issue),
-                }
-                (
-                    PublishKind::Response,
-                    subject,
-                    None,
-                    *payload_bytes,
-                    *header_bytes,
-                )
-            }
-            _ => return,
-        };
-        links.publish_index = Some(self.summary.publishes.len());
-        self.summary.publishes.push(Publish {
-            at,
-            kind,
-            subject: subject.clone(),
-            reply_subject,
-            payload_bytes,
-            header_bytes,
-            request_index: links.request_index,
-            delivery_orders: Vec::new(),
-            first_requester_delivery_order: None,
-        });
-    }
-
-    fn delivery(&mut self, at: Position, frame: &Frame, sub: usize) -> Result<usize, Issue> {
-        let Frame::Message {
-            subject,
-            reply_subject,
-            payload_bytes,
-            header_bytes,
-            publish_order,
-            ..
-        } = frame
-        else {
-            return Err(Issue::MissingPublish);
-        };
-        let s = &self.summary;
-        let index = publish_order
-            .and_then(|order| s.publish_at(order))
-            .ok_or(Issue::MissingPublish)?;
-        let p = &s.publishes[index];
-        if p.subject != *subject
-            || p.reply_subject != *reply_subject
-            || p.payload_bytes != *payload_bytes
-            || p.header_bytes != *header_bytes
-        {
-            return Err(Issue::PublishMismatch);
-        }
-        let recipient = &s.subscriptions[sub];
-        if recipient.at.order >= p.at.order {
-            return Err(Issue::SubscriptionTooNew);
-        }
-        let queued = recipient.queue.is_some();
-        let order = p.at.order;
-        self.claim(order, sub)?;
-        if queued {
-            self.summary.queue_deliveries += 1;
-        } else {
-            self.summary.ordinary_deliveries += 1;
-        }
-        self.summary.publishes[index].delivery_orders.push(at.order);
-        Ok(index)
-    }
-
+impl Scan<'_> {
     // A status notification can fan out like a PUB. Its first observation
     // supplies the distinct order key; no synthetic publisher is added.
-    pub(super) fn claim(&mut self, order: u32, sub: usize) -> Result<(), Issue> {
-        if !self.recipients.insert((order, sub)) {
-            self.summary.duplicate_deliveries += 1;
-            return Err(Issue::DuplicateDelivery);
+    pub(super) fn claim(
+        &mut self,
+        order: u32,
+        sub: usize,
+        notification: bool,
+    ) -> Result<(), Issue> {
+        let duplicate = !self.indexes.claim_recipients(order, sub);
+        let group_taken = self.summary.subscriptions[sub]
+            .queue
+            .map(|group| !duplicate && !self.indexes.claim_groups(order, group));
+        let action = self.policy.claim(duplicate, group_taken, notification);
+        // No policy can grant a second delivery to an occupied slot.
+        if action.issue.is_none() && (duplicate || group_taken == Some(true)) {
+            return Err(if duplicate {
+                Issue::DuplicateDelivery
+            } else {
+                Issue::QueueConflict
+            });
         }
-        if let Some(group) = self.summary.subscriptions[sub].queue
-            && !self.groups.insert((order, group))
-        {
-            self.summary.queue_conflicts += 1;
-            return Err(Issue::QueueConflict);
-        }
-        Ok(())
+        self.summary.apply(action).issue.map_or(Ok(()), Err)
     }
 
     fn observe(&mut self, at: Position, frame: &Frame, links: &mut Links) -> Result<(), Issue> {
@@ -137,19 +46,85 @@ impl Scan {
                 sid,
                 epoch,
                 max_messages,
-            } => self.unsubscribe(at, *sid, *epoch, *max_messages, links),
-            Frame::Publish { .. } | Frame::Response { .. } => self.publish(at, frame, links),
+            } => {
+                let change = Change::Unsubscribe(*max_messages);
+                links.subscription_index = Some(self.advance(at, *sid, *epoch, change)?);
+            }
+            Frame::Publish {
+                subject,
+                payload_bytes,
+                header_bytes,
+                ..
+            }
+            | Frame::Response {
+                subject,
+                payload_bytes,
+                header_bytes,
+                ..
+            } => {
+                let (kind, inbox) = match frame {
+                    Frame::Response { request_order, .. } => {
+                        self.summary.responses_published += 1;
+                        match self.response(at.order, subject, *request_order) {
+                            Ok(i) => links.request_index = Some(i),
+                            Err(issue) => links.issues.push(issue),
+                        }
+                        (PublishKind::Response, None)
+                    }
+                    Frame::Publish {
+                        reply_subject: Some(inbox),
+                        ..
+                    } => (PublishKind::Request, Some(inbox)),
+                    _ => (PublishKind::Plain, None),
+                };
+                let publication = Publish {
+                    at,
+                    kind,
+                    subject: subject.clone(),
+                    reply_subject: inbox.cloned(),
+                    payload_bytes: *payload_bytes,
+                    header_bytes: *header_bytes,
+                    request_index: links.request_index,
+                    delivery_orders: Vec::new(),
+                    first_requester_delivery_order: None,
+                };
+                let i = machine::append(&mut self.summary.publishes, publication);
+                links.publish_index = Some(i);
+                if let Some(inbox) = inbox {
+                    links.request_index = Some(self.start_request(inbox, i));
+                    self.summary.publishes[i].request_index = links.request_index;
+                }
+            }
             Frame::Message {
                 sid,
                 epoch,
                 subject,
-                ..
+                reply_subject,
+                payload_bytes,
+                header_bytes,
+                publish_order,
             } => {
-                let sub = self.recipient(at, *sid, *epoch, subject)?;
+                let sub = self.advance(at, *sid, *epoch, Change::Deliver(subject))?;
                 links.subscription_index = Some(sub);
-                let index = self.delivery(at, frame, sub)?;
+                let s = &self.summary;
+                let index = publish_order
+                    .and_then(|order| s.publish_at(order))
+                    .ok_or(Issue::MissingPublish)?;
+                let p = &s.publishes[index];
+                if p.subject != *subject
+                    || p.reply_subject != *reply_subject
+                    || p.payload_bytes != *payload_bytes
+                    || p.header_bytes != *header_bytes
+                {
+                    return Err(Issue::PublishMismatch);
+                }
+                if s.subscriptions[sub].at.order >= p.at.order {
+                    return Err(Issue::SubscriptionTooNew);
+                }
+                self.claim(p.at.order, sub, false)?;
+                self.summary.publishes[index].delivery_orders.push(at.order);
                 links.publish_index = Some(index);
-                self.receipt(at, index, links);
+                self.receipt(at, index, links)?;
             }
             Frame::NoResponders {
                 sid,
@@ -158,7 +133,7 @@ impl Scan {
                 request_order,
                 ..
             } => {
-                let sub = self.recipient(at, *sid, *epoch, subject)?;
+                let sub = self.advance(at, *sid, *epoch, Change::Deliver(subject))?;
                 links.subscription_index = Some(sub);
                 if self.summary.subscriptions[sub].at.order >= *request_order {
                     return Err(Issue::SubscriptionTooNew);
@@ -174,6 +149,7 @@ impl Scan {
 pub(super) fn scan(
     rows: Vec<Trace>,
     totals: &mut Counts,
+    policy: &Policy,
 ) -> Result<(Vec<Observation>, ExchangeSummary), InputError> {
     let mut observations = Vec::with_capacity(rows.len());
     let mut timeline = Vec::with_capacity(rows.iter().map(|row| row.events.len()).sum());
@@ -211,7 +187,11 @@ pub(super) fn scan(
     // cannot be broken by socket, arrival time, SID or subject equality.
     timeline.sort_unstable_by_key(|at| (at.order, at.connection_index));
     let mut previous = None;
-    let mut state = Scan::default();
+    let mut state = Scan {
+        policy,
+        summary: ExchangeSummary::default(),
+        indexes: BoundIndexes::default(),
+    };
     for at in timeline {
         if previous == Some(at.order) {
             return Err(InputError::InvalidEvent(
@@ -236,10 +216,12 @@ pub(super) fn scan(
                 header_bytes,
                 ..
             } => {
-                totals.record(payload_bytes, header_bytes);
+                policy.message(totals, payload_bytes, header_bytes);
                 state.summary.unlinked_messages += usize::from(links.publish_index.is_none());
             }
-            Frame::NoResponders { header_bytes, .. } => totals.record(0, Some(header_bytes)),
+            Frame::NoResponders { header_bytes, .. } => {
+                policy.message(totals, 0, Some(header_bytes))
+            }
             _ => {}
         }
         if !links.issues.is_empty() {
@@ -248,17 +230,11 @@ pub(super) fn scan(
         }
     }
     let mut s = state.summary;
-    for req in &s.requests {
-        match req.outcome {
-            Outcome::Pending => {
-                s.pending += 1;
-                let origin = s.publishes[req.publish_index].at;
-                observations[origin.connection_index].outcome = "gaps".into();
-            }
-            Outcome::Answered => s.answered += 1,
-            Outcome::TimedOut => s.timed_out += 1,
-            Outcome::NoResponders => s.no_responders += 1,
+    machine::settle!(policy, s, s.requests[0..], |i, req| (req.outcome, None) => action {
+        if action.mark == Some(Mark::Gap) {
+            let origin = s.publishes[req.publish_index].at;
+            observations[origin.connection_index].outcome = "gaps".into();
         }
-    }
+    });
     Ok((observations, s))
 }

@@ -172,3 +172,91 @@ fn explicit_wrong_request_never_falls_back_to_subject_and_future_references_stay
     assert_eq!(s.requests[0].reply_orders, [10]);
     assert_eq!(s.requests[1].outcome, Outcome::Pending);
 }
+
+#[test]
+fn a_later_delivery_of_the_original_request_conflicts_with_a_prior_503() {
+    let mut delivery = msg(2, json!([3]), 3);
+    delivery["reply_subject"] = json!([9, 1]);
+    let report = run(vec![
+        vec![
+            at(1, sub(1, json!([9, 1]))),
+            at(3, request(1)),
+            at(4, unavailable(1, 3)),
+        ],
+        vec![at(2, sub(2, json!([3]))), at(5, delivery)],
+    ]);
+    assert_eq!(report.gap_connection_indexes, [1]);
+    assert_eq!(link(&report, 5).request_index, Some(0));
+    assert_eq!(link(&report, 5).issues, [Issue::ConflictingTerminal]);
+    let s = report.exchange_summary.unwrap();
+    assert_eq!(s.publishes[0].delivery_orders, [5]);
+    assert_eq!(s.requests[0].outcome, Outcome::NoResponders);
+    assert_eq!(s.requests[0].terminal_order, Some(4));
+    assert_eq!(
+        (s.no_responders, s.replies_received, s.late_replies),
+        (1, 0, 0)
+    );
+}
+
+#[test]
+fn timeout_between_publication_and_first_receipt_keeps_one_late_reply_per_publication() {
+    let report = run(vec![
+        vec![
+            at(1, sub(1, json!([9, 1]))),
+            at(2, sub(2, json!([9, "*"]))),
+            at(4, request(1)),
+            at(7, json!({"type":"timeout","request_order":4})),
+            at(8, msg(1, json!([9, 1]), 5)),
+            at(9, msg(2, json!([9, 1]), 5)),
+            at(11, msg(1, json!([9, 1]), 10)),
+            at(12, unavailable(1, 4)),
+        ],
+        vec![
+            at(3, sub(1, json!([9, 1]))),
+            at(5, response(1)),
+            at(6, msg(1, json!([9, 1]), 5)),
+            at(10, response(1)),
+        ],
+    ]);
+    assert_eq!(link(&report, 12).issues, [Issue::ConflictingTerminal]);
+    let s = report.exchange_summary.unwrap();
+    assert_eq!(s.publishes[1].delivery_orders, [6, 8, 9]);
+    assert_eq!(s.publishes[1].first_requester_delivery_order, Some(8));
+    let req = &s.requests[0];
+    assert_eq!(
+        (req.outcome, req.terminal_order),
+        (Outcome::TimedOut, Some(7))
+    );
+    assert_eq!(req.late_reply_orders, [8, 11]);
+    assert!(req.reply_orders.is_empty());
+    assert_eq!((s.late_replies, s.replies_received, s.timed_out), (2, 0, 1));
+}
+
+#[test]
+fn notification_conflict_and_failed_queue_claim_do_not_move_the_terminal() {
+    let mut request_delivery = msg(3, json!([3]), 4);
+    request_delivery["reply_subject"] = json!([9, 1]);
+    let member = |sid| json!({"type":"subscribe","sid":sid,"filter":[9,1],"queue":7});
+    let report = run(vec![
+        vec![
+            at(1, member(1)),
+            at(2, member(2)),
+            at(4, request(1)),
+            at(6, unavailable(1, 4)),
+            at(7, json!({"type":"timeout","request_order":4})),
+            at(8, request(1)),
+            at(9, unavailable(1, 8)),
+            at(10, unavailable(2, 8)),
+        ],
+        vec![at(3, sub(3, json!([3]))), at(5, request_delivery)],
+    ]);
+    assert_eq!(link(&report, 6).issues, [Issue::ConflictingTerminal]);
+    assert_eq!(link(&report, 10).issues, [Issue::QueueConflict]);
+    assert_eq!(link(&report, 10).request_index, None);
+    let s = report.exchange_summary.unwrap();
+    assert_eq!((s.timed_out, s.no_responders, s.queue_conflicts), (1, 1, 1));
+    assert_eq!(s.requests[0].terminal_order, Some(7));
+    assert!(s.requests[0].no_responder_orders.is_empty());
+    assert_eq!(s.requests[1].terminal_order, Some(9));
+    assert_eq!(s.requests[1].no_responder_orders, [9]);
+}

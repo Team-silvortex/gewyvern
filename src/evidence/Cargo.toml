@@ -1,0 +1,15 @@
+[package]
+name = "gewyvern-evidence"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+gewyvern-capture-contract = { path = "../../crates/gewyvern-capture-contract" }
+ring = "0.17"
+serde.workspace = true
+serde_json.workspace = true

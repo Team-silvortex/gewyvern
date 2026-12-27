@@ -21,6 +21,8 @@ to compose the lower-level entrypoints by hand:
 cargo dev doctor
 cargo dev version check
 cargo dev check
+cargo dev check evidence
+cargo dev test evidence mqtt
 cargo dev build
 cargo dev package linux --format layout
 cargo dev package control
@@ -38,6 +40,13 @@ Rust, Leserpent control service, and Avalonia outputs. Test projects remain on
 the explicit regression/release gates instead of the routine output build.
 Both run their selected stacks in parallel with locked dependency behavior and
 support narrow `--scope` values.
+For the [offline policy preflight](development.md#saved-evidence-iteration),
+use `cargo dev check evidence` for the catalog or append a reader name such
+as `mqtt` to compile just its rules without building the product.
+Use `cargo dev test evidence mqtt` for that Rust host's tests or omit the
+reader to test every policy host and the shared library. All 14 saved-evidence
+readers are selectable, including layered readers such as `grpc` and `otlp`.
+Cross-layer adapters are exercised by product tests, not by host selection.
 The package and deploy commands keep atomic output boundaries and report their
 final artifact. Use the scripts and specialized Rust binaries below when
 debugging an individual stage. Formal macOS release packaging uses the same

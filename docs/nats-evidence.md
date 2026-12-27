@@ -161,3 +161,31 @@ Rust API: `gewyvern::evidence::nats::diagnose(&str)`.
 See [reader tests](../tests/nats_evidence_tdd.rs),
 [CLI tests](../tests/machine_error_contract_tdd/nats_evidence.rs) and the
 [offline benchmark](performance-baselines.md#saved-core-nats-reader).
+
+## Maintaining The Routing Rules
+
+Edit [routing.gewy](../src/evidence/nats/routing.gewy) and rebuild. The
+[compiled selector](gewylang-contract.md#compiled-guard-dispatch) receives
+validated facts, not subjects, queue names or a program from the report.
+
+| Rule | When the host may apply it |
+| --- | --- |
+| `message` | Count header and empty-payload subsets on either input. Sizes alone never create a request. |
+| `resolve` | Select `request_order` for an explicit reference, never fall back to the inbox. Otherwise use a unique `timeline_inbox`; reuse stays ambiguous even after timeout. |
+| `subscribe`, `advance` | Bind a connection-local SID with `replace`. Replacing an existing owner requires a strictly newer epoch. Cancellation or reaching a delivery limit retires the subscription without erasing its epoch. |
+| `claim` | Distinguish a repeated delivery to the same subscription from deliveries to competing members of one queue. A 503 uses the same exclusivity checks but earns no PUB delivery count. |
+| `link` | Check a response publication or a linked delivery against the existing request state. A delivery of the original request after a no-responders notification is also contradictory. |
+| `receipt` | Count only the first copy of each linked response on the requester. A receipt after a timeout stays late, even if publication preceded the timeout. |
+| `finish` | An explicit timeout or validated 503 notification, **not** end of input. A 503 requires no delivery of the request and no linked response. A repeated notification must still pass the subscription and queue checks. |
+| `summary` | Count each request once after all connections have been processed. A pending request marks its origin as a gap. |
+
+The [generated indexes](gewylang-contract.md#generated-indexes) key SIDs by
+connection, remember inbox reuse for the whole timeline, and separately
+claim a recipient or queue group for one publication order. An explicit
+request order still searches the sorted evidence, not the inbox. The
+[host](../src/evidence/nats/request.rs) checks identity witnesses, preserves
+the first terminal order and records the original event positions. The
+[rule substitution tests](../src/evidence/nats/policy/tests.rs) check that
+a classification change cannot manufacture a delivery or redirect an inbox.
+Run `cargo dev test evidence nats` for the Rust host, then
+`cargo test --locked -p gewyvern --test nats_evidence_tdd` for product integration.

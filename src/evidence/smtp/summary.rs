@@ -1,5 +1,6 @@
 use super::policy::{Flow, Policy};
 use super::{ExchangeSummary, Issue, Outcome, RecipientOutcome};
+use gewyvern_evidence::machine::settle;
 use serde::Serialize;
 
 #[derive(Debug, Default, Serialize)]
@@ -52,6 +53,15 @@ pub struct Transaction {
     pub recovered_after_transaction_index: Option<usize>,
 }
 
+impl Recipient {
+    fn rejected(&self) -> bool {
+        matches!(
+            self.outcome,
+            RecipientOutcome::TemporaryFailure | RecipientOutcome::PermanentFailure
+        )
+    }
+}
+
 impl Transaction {
     pub(super) fn any_accepted(&self) -> bool {
         self.recipients
@@ -60,48 +70,33 @@ impl Transaction {
     }
 
     pub(super) fn all_rejected(&self) -> bool {
-        !self.recipients.is_empty()
-            && self.recipients.iter().all(|r| {
-                matches!(
-                    r.outcome,
-                    RecipientOutcome::TemporaryFailure | RecipientOutcome::PermanentFailure
-                )
-            })
+        !self.recipients.is_empty() && self.recipients.iter().all(Recipient::rejected)
     }
 }
 
 impl ExchangeSummary {
-    pub(super) fn summarize(&mut self, policy: &Policy) {
+    pub(super) fn summarize(&mut self, first: usize, policy: &Policy) {
+        // Only the immediately preceding envelope on this connection can be recovered.
         let mut previous = None;
-        for (index, tx) in self.transactions.iter_mut().enumerate() {
-            let disposition = policy.summary(tx.outcome, None).flow;
+        settle!(policy, self, self.transactions[first..], |index, tx| (tx.outcome, None) => action {
+            let submitted = action.flow == Flow::Submitted;
             let mut accepted = 0;
             let mut rejected = 0;
-            for recipient in &mut tx.recipients {
-                match recipient.outcome {
-                    RecipientOutcome::Accepted => {
-                        accepted += 1;
-                        recipient.submitted = disposition == Flow::Submitted;
-                        self.submitted_recipients += usize::from(recipient.submitted);
-                    }
-                    RecipientOutcome::TemporaryFailure | RecipientOutcome::PermanentFailure => {
-                        rejected += 1;
-                    }
-                    RecipientOutcome::Blocked | RecipientOutcome::Unknown => {}
+            for r in &mut tx.recipients {
+                if r.outcome == RecipientOutcome::Accepted {
+                    accepted += 1;
+                    r.submitted = submitted;
                 }
+                rejected += usize::from(r.rejected());
             }
             self.partially_accepted += usize::from(accepted > 0 && rejected > 0);
             self.all_rejected += usize::from(rejected > 0 && rejected == tx.recipients.len());
-            // Recovery means a subsequent, independent submission on this
-            // connection. The trace contains no basis for deduplicating mail.
-            if disposition == Flow::Submitted
-                && let Some((connection, prior)) = previous
-                && connection == tx.connection_index
-            {
-                tx.recovered_after_transaction_index = Some(prior);
-                self.recovered += 1;
+            if submitted {
+                self.submitted_recipients += accepted;
+                tx.recovered_after_transaction_index = previous;
+                self.recovered += usize::from(previous.is_some());
             }
-            previous = (disposition == Flow::Recoverable).then_some((tx.connection_index, index));
-        }
+            previous = (action.flow == Flow::Recoverable).then_some(index);
+        });
     }
 }

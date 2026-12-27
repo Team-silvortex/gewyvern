@@ -1,11 +1,33 @@
+use super::CaptureView;
 use super::{
-    BTreeMap, GapExample, GapReason, Gaps, Group, MAX_EXAMPLES, MAX_UDP_BYTES, Messages, Pair,
-    Serialize,
+    BTreeMap, GapExample, GapReason, Gaps, Group, MAX_EXAMPLES, Messages, Pair, Serialize,
 };
-use crate::evidence::CaptureView;
-use crate::export::capture_window::Window;
-use crate::ledger::{FactEnvelope, FactKind, PacketDir, system_time_to_millis};
-use crate::live_capture::CaptureState;
+use gewyvern_capture_contract::{CaptureSnapshot, CaptureState};
+
+/// An already validated product window; consume its facts without a second buffer.
+#[doc(hidden)]
+pub struct UdpWindow<I> {
+    pub capture: CaptureSnapshot,
+    pub rejected: usize,
+    pub degraded: bool,
+    pub facts: I,
+}
+
+#[doc(hidden)]
+pub struct Packet {
+    pub id: u64,
+    pub timestamp: u64,
+    pub session: u64,
+    pub netns: u32,
+    pub cookie: Option<u64>,
+    pub family: u16,
+    pub local_port: Option<u16>,
+    pub remote_port: Option<u16>,
+    pub ingress: bool,
+    pub from_aggregate: bool,
+    pub prefix: Option<u16>,
+    pub bytes: BTreeMap<u16, u8>,
+}
 
 #[derive(Debug, Serialize)]
 pub struct Udp {
@@ -101,13 +123,8 @@ struct Message {
 }
 
 impl Udp {
-    fn observe(
-        &mut self,
-        fact: &FactEnvelope,
-        bytes: &[u8],
-        response: bool,
-        from_aggregate: bool,
-    ) -> Message {
+    fn observe(&mut self, packet: &Packet, bytes: &[u8]) -> Message {
+        let response = packet.ingress;
         let tc = bytes.get(2).is_some_and(|b| b & 2 != 0);
         let rcode = bytes.get(3).copied().unwrap_or_default() & 15;
         let answers = bytes
@@ -126,13 +143,13 @@ impl Udp {
         if question.is_none() {
             self.unsupported_messages += 1;
             if self.unsupported_fact_ids.len() < MAX_EXAMPLES {
-                self.unsupported_fact_ids.push(fact.id.0.to_string());
+                self.unsupported_fact_ids.push(packet.id.to_string());
             }
         }
         Message {
-            id: fact.id.0,
-            timestamp: system_time_to_millis(fact.ts),
-            from_aggregate,
+            id: packet.id,
+            timestamp: packet.timestamp,
+            from_aggregate: packet.from_aggregate,
             question,
             rcode,
             tc,
@@ -152,13 +169,12 @@ impl Udp {
             Err(reason) => return explain(reason),
         };
         let (a, b) = (q.question.as_ref()?, r.question.as_ref()?);
-        if a != b {
-            self.gaps.question_mismatch += 1;
-            return explain(GapReason::QuestionMismatch);
-        }
-        if (q.timestamp, q.id) >= (r.timestamp, r.id) {
-            self.reversed_pairs += 1;
-            return explain(GapReason::ReversedPair);
+        if let Some(reason) = self
+            .gaps
+            .compare(a != b, (q.timestamp, q.id) >= (r.timestamp, r.id))
+        {
+            self.reversed_pairs += usize::from(reason == GapReason::ReversedPair);
+            return explain(reason);
         }
         self.pairs_with_aggregate_time += usize::from(q.from_aggregate || r.from_aggregate);
         Some(UdpPair {
@@ -173,27 +189,24 @@ impl Udp {
             response_fact_id: r.id.to_string(),
             query_from_aggregate: q.from_aggregate,
             response_from_aggregate: r.from_aggregate,
-            elapsed_ms: r.timestamp - q.timestamp,
+            elapsed_ms: r.timestamp.checked_sub(q.timestamp)?,
             header_answers: r.answers,
         })
     }
 }
 
-pub(super) fn read(text: &str) -> Option<Udp> {
-    if text.len() as u64 > MAX_UDP_BYTES {
-        return None;
-    }
-    let window = Window::decode(text)?;
+pub(super) fn read(
+    window: UdpWindow<impl ExactSizeIterator<Item = Option<Packet>>>,
+) -> Option<Udp> {
     let c = window.capture;
     if c.udp_port != 53 {
         return None;
     }
     let mut out = Udp {
         window_facts: window.facts.len(),
-        window_rejected: window.rejected_facts.len(),
-        analysis_degraded: window.debug_summary.degraded,
-        window_exceeds_retained: (window.facts.len() + window.rejected_facts.len()) as u64
-            > c.retained,
+        window_rejected: window.rejected,
+        analysis_degraded: window.degraded,
+        window_exceeds_retained: (window.facts.len() + window.rejected) as u64 > c.retained,
         capture: CaptureView::project(c)?,
         first_ms: None,
         last_ms: None,
@@ -212,36 +225,19 @@ pub(super) fn read(text: &str) -> Option<Udp> {
     };
     let mut groups = BTreeMap::<_, Group<Message>>::new();
     for fact in window.facts {
-        let FactKind::PacketMeta(p) = &fact.kind else {
-            return None;
-        };
-        let ts = system_time_to_millis(fact.ts);
+        let p = fact?;
+        let ts = p.timestamp;
         out.first_ms = Some(out.first_ms.map_or(ts, |t| t.min(ts)));
         out.last_ms = Some(out.last_ms.map_or(ts, |t| t.max(ts)));
         if p.remote_port != Some(53) || p.local_port == Some(53) {
             out.outside_client_scope += 1;
             continue;
         }
-        let bytes: Vec<_> = p.payload_bytes.values().copied().collect();
-        let msg = out.observe(
-            &fact,
-            &bytes,
-            p.dir == PacketDir::Ingress,
-            p.udp_offload.is_some(),
-        );
-        if let Some(id) = p.payload_prefix2 {
-            let key = (
-                fact.session.0,
-                p.netns,
-                p.sk_cookie?,
-                p.l3_proto,
-                p.local_port?,
-                id,
-            );
-            groups
-                .entry(key)
-                .or_default()
-                .add(p.dir == PacketDir::Ingress, msg);
+        let bytes: Vec<_> = p.bytes.values().copied().collect();
+        let msg = out.observe(&p, &bytes);
+        if let Some(id) = p.prefix {
+            let key = (p.session, p.netns, p.cookie?, p.family, p.local_port?, id);
+            groups.entry(key).or_default().add(p.ingress, msg);
         }
     }
     let mut pairs: Vec<_> = groups

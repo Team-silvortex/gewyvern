@@ -1,5 +1,5 @@
 use super::Mode;
-use crate::export::observations::present;
+use gewyvern_evidence::observations::present;
 use serde::{Deserialize, Deserializer, Serialize, de};
 use std::borrow::Cow;
 
@@ -7,35 +7,7 @@ pub(super) const DEFAULT_WINDOW: u32 = 65_535;
 pub(super) const MAX_ID: u32 = 0x7fff_ffff;
 pub(super) const MAX_FRAME: u32 = 16_384;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Side {
-    Client,
-    Server,
-}
-
-impl<'de> Deserialize<'de> for Side {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        #[derive(Deserialize)]
-        #[serde(transparent)]
-        struct Name<'a>(#[serde(borrow)] Cow<'a, str>);
-        let Name(value) = Name::deserialize(d)?;
-        match value.as_ref() {
-            "client" => Ok(Self::Client),
-            "server" => Ok(Self::Server),
-            _ => Err(de::Error::custom("expected HTTP/2 sender")),
-        }
-    }
-}
-
-impl Side {
-    pub(super) fn peer(self) -> Self {
-        match self {
-            Self::Client => Self::Server,
-            Self::Server => Self::Client,
-        }
-    }
-}
+use super::Side;
 
 #[derive(Debug, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -180,7 +152,8 @@ impl<'de> Deserialize<'de> for Frame {
 }
 
 impl Frame {
-    pub(in crate::evidence) fn stream_id(&self) -> Option<u32> {
+    #[doc(hidden)]
+    pub fn stream_id(&self) -> Option<u32> {
         match *self {
             Self::Goaway { .. }
             | Self::SettingsInitialWindowSize { .. }

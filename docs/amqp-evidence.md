@@ -149,3 +149,16 @@ Rust API: `gewyvern::evidence::amqp::diagnose(&str)`.
 See [reader tests](../tests/amqp_evidence_tdd.rs),
 [CLI contract tests](../tests/machine_error_contract_tdd/amqp_evidence.rs)
 and the [offline reader benchmark](performance-baselines.md#saved-amqp-reader).
+
+## Maintaining the settlement rules
+
+[settlement.gewy](../src/evidence/amqp/settlement.gewy) defines the offline decisions.
+A broker ACK settles a publication, not a delivery with the same number.
+The policy projects confirm mode, no-wait and automatic acknowledgements,
+negative dispositions and retirement. The [tag lanes](../src/evidence/amqp/lane.rs)
+validate ranges and settle each outstanding request at most once.
+
+Use `cargo dev check evidence amqp` to preflight the rules and
+`cargo dev test evidence amqp` for the [Rust bindings](../src/evidence/amqp/policy.rs).
+Run `cargo test --locked --offline --profile lean -p gewyvern --test amqp_evidence_tdd`
+for the product path. Neither the report nor the CLI can replace the policy at runtime.

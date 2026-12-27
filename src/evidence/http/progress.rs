@@ -1,5 +1,5 @@
 use super::{Deserialize, Serialize, interim};
-use crate::export::observations::{named, present, present_values, values};
+use gewyvern_evidence::observations::{named, present, present_values, values};
 
 const MAX_BODY: u32 = 16 * 1024 * 1024;
 

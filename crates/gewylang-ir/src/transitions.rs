@@ -2,6 +2,13 @@
 use alloc::{boxed::Box, vec::Vec};
 use core::ops::RangeInclusive;
 
+/// A command boundary is distinct from a decoded event without a numeric value.
+#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+pub enum TransitionInput {
+    Command,
+    Observation(Option<u64>),
+}
+
 /// Facts are host-defined. These selectors are shared across event hosts.
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub enum TransitionGuard<S, C, F> {
@@ -12,6 +19,29 @@ pub enum TransitionGuard<S, C, F> {
     Orphan,
     Missing,
     Gap,
+}
+
+impl<S: Eq, C: Eq, F> TransitionGuard<S, C, F> {
+    /// Dynamic tables and pre-bound selectors share the same absence semantics.
+    #[inline]
+    pub fn matches(
+        self,
+        value: Option<u64>,
+        state: Option<S>,
+        cause: C,
+        gap: bool,
+        fact: impl FnOnce(F) -> bool,
+    ) -> bool {
+        match self {
+            Self::State(s) => state == Some(s),
+            Self::Unless(s) => state.is_some_and(|current| current != s),
+            Self::Cause(c) => cause == c,
+            Self::Orphan => state.is_none(),
+            Self::Missing => value.is_none(),
+            Self::Gap => gap,
+            Self::Fact(f) => fact(f),
+        }
+    }
 }
 
 struct Rule<G, A> {
@@ -167,15 +197,8 @@ impl<S: Copy + Eq, C: Copy + Eq, F: Copy + Eq, A: Copy>
         gap: bool,
         mut fact: impl FnMut(F) -> bool,
     ) -> Option<A> {
-        use TransitionGuard::*;
-        self.select(event, value, |guard| match guard {
-            State(s) => state == Some(s),
-            Unless(s) => state.is_some_and(|current| current != s),
-            Cause(c) => cause == c,
-            Orphan => state.is_none(),
-            Missing => value.is_none(),
-            Gap => gap,
-            Fact(f) => fact(f),
+        self.select(event, value, |guard| {
+            guard.matches(value, state, cause, gap, &mut fact)
         })
         .copied()
     }

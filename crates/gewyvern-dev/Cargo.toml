@@ -6,6 +6,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
+gewylang-compiler = { path = "../gewylang-compiler" }
 ring = "0.17"
 serde_json.workspace = true
 

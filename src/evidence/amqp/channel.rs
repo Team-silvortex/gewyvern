@@ -1,4 +1,5 @@
 use super::lane::Lane;
+use super::policy::{Stage, Warning, compiled};
 use super::{
     Event, ExchangeSummary, Frame, Issue, Operation, Outcome, Position, Request, Side, Tag,
 };
@@ -91,11 +92,7 @@ impl Channel {
                 no_ack,
                 no_wait,
             } => {
-                let state = if no_wait {
-                    Outcome::NoWait
-                } else {
-                    Outcome::Pending
-                };
+                let state = compiled().consume(no_wait).outcome();
                 let op = Operation::Consume {
                     consumer_index,
                     no_ack,
@@ -152,56 +149,47 @@ impl Channel {
                 from,
                 delivery_tag,
                 multiple,
-            } => match from {
-                Side::Broker => self.publishes.settle(
-                    delivery_tag,
-                    multiple,
-                    Outcome::Confirmed,
-                    None,
-                    requests,
-                    event,
-                ),
-                Side::Client => self.deliveries.settle(
-                    delivery_tag,
-                    multiple,
-                    Outcome::DeliveryAcked,
-                    None,
-                    requests,
-                    event,
-                ),
-            },
-            Frame::BasicNack {
+            }
+            | Frame::BasicNack {
                 from,
                 delivery_tag,
                 multiple,
-                requeue,
-            } => match from {
-                // RabbitMQ specifies that the publisher ignores this requeue bit.
-                Side::Broker => self.publishes.settle(
-                    delivery_tag,
-                    multiple,
-                    Outcome::PublishNacked,
-                    None,
-                    requests,
-                    event,
-                ),
-                Side::Client => self.deliveries.settle(
-                    delivery_tag,
-                    multiple,
-                    Outcome::DeliveryNacked,
-                    Some(requeue),
-                    requests,
-                    event,
-                ),
-            },
+                ..
+            } => {
+                let (stage, requeue) = match event.marker.frame {
+                    Frame::BasicNack { requeue, .. } => (Stage::Nack, Some(requeue)),
+                    _ => (Stage::Ack, None),
+                };
+                let outcome = compiled().settle(stage, from).outcome();
+                match from {
+                    // A broker disposition has no delivery requeue bit.
+                    Side::Broker => self.publishes.settle(
+                        delivery_tag,
+                        multiple,
+                        outcome,
+                        None,
+                        requests,
+                        event,
+                    ),
+                    Side::Client => self.deliveries.settle(
+                        delivery_tag,
+                        multiple,
+                        outcome,
+                        requeue,
+                        requests,
+                        event,
+                    ),
+                }
+            }
             Frame::BasicReject {
                 delivery_tag,
                 requeue,
             } => {
+                let outcome = compiled().settle(Stage::Reject, Side::Client).outcome();
                 self.deliveries.settle(
                     delivery_tag,
                     false,
-                    Outcome::Rejected,
+                    outcome,
                     Some(requeue),
                     requests,
                     event,
@@ -217,19 +205,15 @@ impl Channel {
         sequence: Option<Tag>,
         event: &mut Event,
     ) -> Outcome {
-        if !confirms {
-            if self.confirming {
-                event.issues.push(Issue::ConfirmModeLost);
-                return Outcome::MissingContext;
-            }
-            return Outcome::ConfirmNotRequested;
+        let decision = compiled().publish(self.confirming, confirms, sequence.is_some());
+        self.confirming |= confirms;
+        if let Some(warning) = decision.warning {
+            event.issues.push(match warning {
+                Warning::ConfirmModeLost => Issue::ConfirmModeLost,
+                Warning::MissingPublishSequence => Issue::MissingPublishSequence,
+            });
         }
-        self.confirming = true;
-        if sequence.is_none() {
-            event.issues.push(Issue::MissingPublishSequence);
-            return Outcome::MissingContext;
-        }
-        Outcome::Pending
+        decision.outcome()
     }
 
     fn delivery_state(
@@ -242,14 +226,7 @@ impl Channel {
             && matches!(requests[i].outcome, Outcome::ConsumeOk | Outcome::NoWait)
             && let Operation::Consume { no_ack, .. } = requests[i].operation
         {
-            return (
-                Some(i),
-                if no_ack {
-                    Outcome::AutoAck
-                } else {
-                    Outcome::Pending
-                },
-            );
+            return (Some(i), compiled().delivery(no_ack).outcome());
         }
         event.issues.push(Issue::UnknownConsumer);
         (None, Outcome::MissingContext)

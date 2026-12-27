@@ -1,4 +1,4 @@
-//! MQTT 3.1.1 metadata only. Session tags and directional packet IDs belong to the host.
+//! MQTT 3.1.1 metadata only. The host supplies a session tag and validated packet IDs.
 template :mqtt_delivery
 
 |> events :connack, :publish, :puback, :pubrec, :pubrel, :pubcomp, :suback, :unsuback, :pingresp
@@ -6,6 +6,11 @@ template :mqtt_delivery
 |> states :state, :await_puback, :await_pubrec, :await_pubrel, :await_pubcomp, :complete
     |> members :session_reset, :ambiguous
 |> facts :previous, :duplicate, :same
+|> effect :scope, :scope, :session_sender, :session_peer
+|> binding :keep, :replace, :release
+|> index :pending.resettable, :sender.host.side, :peer.host.side, :packet_id.u16
+    |> by :scope.session_sender, :sender, :packet_id
+    |> by :scope.session_peer, :peer, :packet_id
 |> effect :relation, :relation, :resumed, :unlinked_resume, :no_ack_required, :started
     |> members :first_seen_dup, :publish_retry, :progress, :repeated_pubrec, :repeated_pubrel
     |> members :completed, :unmatched, :wrong_stage, :ambiguous
@@ -25,37 +30,43 @@ template :mqtt_delivery
 # Count observations before correlation, including unmatched acknowledgements.
 |> on :connack, 0, count: :accepted
 |> on :connack, 1, 5, count: :refused
-|> on :puback, :command, count: :puback
-|> on :pubrec, :command, count: :pubrec
-|> on :pubrel, :command, count: :pubrel
-|> on :pubcomp, :command, count: :pubcomp
+# Resolve the publisher's namespace before reading any transaction state.
+|> on :publish, :command, scope: :session_sender
+|> on :puback, :command, count: :puback, scope: :session_peer
+|> on :pubrec, :command, count: :pubrec, scope: :session_peer
+|> on :pubrel, :command, count: :pubrel, scope: :session_sender
+|> on :pubcomp, :command, count: :pubcomp, scope: :session_peer
 |> on :suback, :command, count: :suback
 |> on :unsuback, :command, count: :unsuback
 |> on :pingresp, :command, count: :pingresp
 
 # Only accepted connections enter the session timeline. A reset cannot
-# disambiguate an earlier collision.
+# disambiguate an earlier collision. Keep allows future resumption only
+# on persistent connections; release ends continuity after this one.
 |> on :session, 1, :previous, flow: :link, relation: :resumed, tally: :linked_resumptions
 |> on :session, 1, flow: :reset, relation: :unlinked_resume, tally: :unlinked_resumptions, gap: :mark
-|> on :session, 0, flow: :reset
+|> on :session, 0, flow: :reset, bind: :keep
+|> on :finish, :state.complete, flow: :none
 |> on :finish, :unless.ambiguous, next: :session_reset
 
 # The numeric selector on a publish is its QoS. DUP alone is not a retry.
 |> on :publish, 0, relation: :no_ack_required
-|> on :publish, 1, :orphan, :duplicate, next: :await_puback, flow: :begin, relation: :first_seen_dup, tally: :first_seen_dup, gap: :mark
-|> on :publish, 2, :orphan, :duplicate, next: :await_pubrec, flow: :begin, relation: :first_seen_dup, tally: :first_seen_dup, gap: :mark
-|> on :publish, 1, :orphan, next: :await_puback, flow: :begin, relation: :started
-|> on :publish, 2, :orphan, next: :await_pubrec, flow: :begin, relation: :started
+|> on :publish, 1, :orphan, :duplicate, next: :await_puback, flow: :begin, bind: :replace, relation: :first_seen_dup, tally: :first_seen_dup, gap: :mark
+|> on :publish, 2, :orphan, :duplicate, next: :await_pubrec, flow: :begin, bind: :replace, relation: :first_seen_dup, tally: :first_seen_dup, gap: :mark
+|> on :publish, 1, :orphan, next: :await_puback, flow: :begin, bind: :replace, relation: :started
+|> on :publish, 2, :orphan, next: :await_pubrec, flow: :begin, bind: :replace, relation: :started
 |> on :publish, :state.await_puback, :duplicate, :same, flow: :retry, relation: :publish_retry, tally: :publish_retries
 |> on :publish, :state.await_pubrec, :duplicate, :same, flow: :retry, relation: :publish_retry, tally: :publish_retries
 |> on :publish, :state.await_pubrel, :duplicate, :same, flow: :retry, relation: :publish_retry, tally: :publish_retries
+# A retained completion blocks reuse, but its witness is final.
+|> on :publish, :state.complete, relation: :ambiguous, tally: :ambiguous_events, gap: :mark
 |> on :publish, next: :ambiguous, relation: :ambiguous, tally: :ambiguous_events, gap: :mark
 
 # Preserve the first witness on repeats. Only a completion frees the ID.
-|> on :puback, :state.await_puback, next: :complete, flow: :complete, relation: :completed
+|> on :puback, :state.await_puback, next: :complete, flow: :complete, relation: :completed, bind: :release
 |> on :pubrec, :state.await_pubrec, next: :await_pubrel, relation: :progress, flow: :record_pubrec
 |> on :pubrel, :state.await_pubrel, next: :await_pubcomp, relation: :progress, flow: :record_pubrel
-|> on :pubcomp, :state.await_pubcomp, next: :complete, flow: :complete, relation: :completed
+|> on :pubcomp, :state.await_pubcomp, next: :complete, flow: :complete, relation: :completed, bind: :release
 |> on :pubrec, :state.await_pubrel, flow: :link, relation: :repeated_pubrec, tally: :repeated_pubrec
 |> on :pubrec, :state.await_pubcomp, flow: :link, relation: :repeated_pubrec, tally: :repeated_pubrec
 |> on :pubrel, :state.await_pubcomp, flow: :link, relation: :repeated_pubrel, tally: :repeated_pubrel

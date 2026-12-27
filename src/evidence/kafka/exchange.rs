@@ -1,6 +1,6 @@
+use super::policy::{Policy, Stage};
 use super::{
-    BrokerError, Event, ExchangeSummary, Frame, Issue, Outcome, PartitionOutcome, Position, Reply,
-    Request,
+    BrokerError, Event, ExchangeSummary, Frame, Issue, PartitionOutcome, Position, Reply, Request,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -25,6 +25,7 @@ impl Socket {
         event: &mut Event,
         positions: &mut BTreeMap<Position, usize>,
         summary: &mut ExchangeSummary,
+        policy: &Policy,
     ) -> bool {
         match &event.frame {
             Frame::ProduceRequest {
@@ -32,10 +33,10 @@ impl Socket {
                 acks,
                 partitions,
             } => {
-                let i = summary.start(positions, at, *correlation_id, *acks, partitions);
+                let i = summary.start(positions, at, *correlation_id, *acks, partitions, policy);
                 event.request_index = Some(i);
                 let slot = self.slots.entry(*correlation_id).or_insert(Slot::Closed);
-                if *acks == 0 {
+                if summary.requests[i].outcome == super::Outcome::NoAckRequired {
                     // No reply slot: in particular, never consume the next
                     // acknowledged request's response for this send.
                     if matches!(*slot, Slot::Closed) {
@@ -47,13 +48,19 @@ impl Socket {
                     Slot::Pending(_) | Slot::Ambiguous => {
                         if let Slot::Pending(old) = *slot {
                             self.waiting.remove(&old);
-                            summary.requests[old].outcome = Outcome::Ambiguous;
+                            let outcome = &mut summary.requests[old].outcome;
+                            policy
+                                .transition(Stage::Collision, *outcome)
+                                .project(outcome);
                         }
                         // A timeout is not a broker reply. Reusing its ID
                         // while a late reply is possible poisons only this ID.
                         *slot = Slot::Ambiguous;
                         event.issue = Some(Issue::AmbiguousCorrelation);
-                        summary.requests[i].outcome = Outcome::Ambiguous;
+                        let outcome = &mut summary.requests[i].outcome;
+                        policy
+                            .transition(Stage::Collision, *outcome)
+                            .project(outcome);
                     }
                     _ => {
                         *slot = Slot::Pending(i);
@@ -71,7 +78,8 @@ impl Socket {
                 {
                     summary.client_timeouts += 1;
                     summary.requests[i].timeout_event_index = Some(at.event_index);
-                    summary.requests[i].outcome = Outcome::TimedOut;
+                    let outcome = &mut summary.requests[i].outcome;
+                    policy.transition(Stage::Timeout, *outcome).project(outcome);
                     event.request_index = Some(i);
                 } else {
                     event.issue = Some(Issue::UnmatchedTimeout);
@@ -107,7 +115,7 @@ impl Socket {
                 let req = &mut summary.requests[i];
                 req.response_event_index = Some(at.event_index);
                 summary.late_responses += usize::from(req.timeout_event_index.is_some());
-                if !req.apply(partitions, &mut event.unexpected_partition_indexes) {
+                if !req.apply(policy, partitions, &mut event.unexpected_partition_indexes) {
                     return false;
                 }
                 summary.unexpected_partitions += event.unexpected_partition_indexes.len();
@@ -118,7 +126,7 @@ impl Socket {
 }
 
 impl Request {
-    fn apply(&mut self, replies: &[Reply], unexpected: &mut Vec<usize>) -> bool {
+    fn apply(&mut self, policy: &Policy, replies: &[Reply], unexpected: &mut Vec<usize>) -> bool {
         let mut expected: BTreeMap<_, _> = self
             .partitions
             .iter_mut()
@@ -134,32 +142,23 @@ impl Request {
                 return false;
             }
             p.response_partition_index = Some(i);
-            if reply.error_code == 0 {
-                p.outcome = PartitionOutcome::Acknowledged;
-            } else {
+            p.outcome = policy
+                .partition(reply.error_code)
+                .part
+                .unwrap_or(PartitionOutcome::Unknown);
+            if reply.error_code != 0 {
                 // Record error details name offenders, not a count of
                 // accepted siblings or a count of permanently lost records.
                 p.error = Some(BrokerError::from_code(reply.error_code));
-                p.outcome = PartitionOutcome::Error;
                 errors += 1;
             }
         }
-        self.outcome = if !expected.is_empty() || !unexpected.is_empty() {
-            Outcome::Incomplete
-        } else if errors == 0 {
-            Outcome::Acknowledged
-        } else if errors == replies.len() {
-            Outcome::AllErrors
-        } else {
-            Outcome::PartialSuccess
-        };
-        true
-    }
-
-    pub(super) fn unresolved(&self) -> bool {
-        matches!(
-            self.outcome,
-            Outcome::Pending | Outcome::Ambiguous | Outcome::TimedOut | Outcome::Incomplete
-        ) || self.partitions.iter().any(|p| p.retry_issue.is_some())
+        policy
+            .finish(
+                errors,
+                replies.len(),
+                !expected.is_empty() || !unexpected.is_empty(),
+            )
+            .project(&mut self.outcome)
     }
 }

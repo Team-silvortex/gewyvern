@@ -1,11 +1,11 @@
 //! A decoded Produce observation, not a wire decoder. Each request entry
 //! describes one batch for one redacted topic and partition.
-use super::super::framed::{MAX_CONNECTIONS, MAX_EVENTS};
-use crate::export::observations::{bounded, named, present};
+use gewyvern_evidence::framed::{MAX_CONNECTIONS, MAX_EVENTS};
+use gewyvern_evidence::observations::{bounded, named, present};
 use serde::{Deserialize, Serialize, Serializer};
 use std::collections::BTreeSet;
 
-pub(super) type Trace = super::super::framed::Events<Frame>;
+pub(super) type Trace = gewyvern_evidence::framed::Events<Frame>;
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, Eq, PartialEq, PartialOrd, Ord)]
 #[serde(deny_unknown_fields)]

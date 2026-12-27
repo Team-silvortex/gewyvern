@@ -145,7 +145,7 @@ Before cutting a release, use `cargo dev version check` to verify that Cargo,
 product version. Preview a deliberate version change before applying it:
 
 ```bash
-cargo dev version set 2.9.3 --dry-run
+cargo dev version set 2.9.4 --dry-run
 ```
 
 Removing `--dry-run` applies the update transactionally. CI also compares a
@@ -329,6 +329,82 @@ Run a single scenario while iterating:
 ```bash
 cargo tdd-one freeze_excludes_facts_beyond_lateness_cutoff
 ```
+
+## Saved Evidence Iteration
+
+When editing a bundled `.gewy` policy, start with the reader name, not a
+file path. With dependencies cached these commands work offline:
+
+```bash
+cargo dev check evidence mqtt
+cargo dev check evidence
+```
+
+The first command compiles just the MQTT rules in memory. The second also
+checks the [reader catalog](../src/evidence/catalog.rs) for missing module
+files, unregistered library/CLI file pairs and unlisted `src/evidence/*/*.gewy`
+files. Neither command builds the product, updates generated host files or
+runs a capture. Every registered reader has a bundled policy. Unknown names and
+paths are rejected; a file on disk does not register itself.
+
+The preflight does not type-check generated Rust. Test the real host next:
+
+```bash
+cargo dev test evidence mqtt
+cargo dev test evidence
+```
+
+The first command selects the MQTT library target, **not** a test-name
+filter on the product. It runs the generated-vs-source checks and host unit
+tests without linking the CLI. The second selects the shared library and all
+14 policy hosts. Valid selectors in CLI order are `dns`, `http`, `http2`,
+`grpc`, `otlp`, `redis`, `postgres`, `mysql`, `memcached`, `mqtt`, `kafka`,
+`amqp`, `nats` and `smtp`. Both use locked,
+offline Cargo tests in the lean profile. To pass extra test options directly:
+
+```bash
+cargo test --locked --offline --profile lean -p gewyvern-evidence-mqtt --lib
+```
+
+With the same target directory, features, toolchain and profile, Cargo reuses
+sibling hosts after a change to one reader's Rust or `.gewy` file. This uses
+package fingerprints even with per-crate incremental compilation disabled in
+`lean`. Shared code, the catalog or the compiler can invalidate several hosts.
+The product keeps the CLI and adapters for the validated UDP window (DNS),
+ordered HTTP/2 projection (gRPC) and validated transport links (OTLP). The
+hosts never compile each other. A full product build still rebuilds affected
+dependents and relinks the binary.
+
+To audit isolation, warm the **whole** group, edit a single host's rule or
+Rust file, then repeat this same command:
+
+```bash
+cargo test --locked --offline --profile lean --lib -p 'gewyvern-evidence*' -v
+```
+
+Expect `Compiling` for that host and `Fresh` for its siblings and the shared
+library. All tests still run. A third run without edits should rebuild none.
+For automation, inspect the `fresh` field on `compiler-artifact` records with
+`--message-format=json-render-diagnostics` instead of relying on wall time.
+
+Keep the saved-report and CLI checks before shipping. They test the actual
+product, not just the host:
+
+```bash
+cargo test --locked --profile lean -p gewyvern --test mqtt_evidence_tdd
+cargo test --locked --profile lean -p gewyvern --test machine_error_contract_tdd evidence_cli::
+cargo test --locked --offline --profile lean -p gewyvern --test http_tdd --test http2_evidence_tdd --test grpc_evidence_tdd --test otlp_evidence_tdd
+```
+
+`cargo tdd-all` includes both the product and the extracted host packages.
+Plain `cargo test -p gewyvern --lib` does not run dependency unit tests.
+
+The Wasm library excludes native evidence readers. A Playground Wasm build
+does not compile their policies and is not a substitute for these checks.
+
+See [adding a reader](architecture-blueprint-modules.md#saved-evidence)
+for the module boundaries and [the host contract](gewylang-contract.md#saved-evidence-host)
+for the meaning of a compiled rule.
 
 ## TDD Workflow
 

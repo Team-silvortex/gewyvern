@@ -117,8 +117,9 @@ explicit zero error count. A missing count is not `clean`. An error reply
 can be a valid association without making the command successful.
 
 The [declarations](gewylang-contract.md#generated-rust-bindings) preserve
-exact uppercase command names. `count.extra` gives two independent
-increments into the same reply bank; neither may increment `bulk_bytes`.
+exact uppercase command names. A [compiled projection](gewylang-contract.md#compiled-guard-dispatch)
+applies both `count.extra` slots to the reply bank in order. Neither may
+increment `bulk_bytes`.
 
 The [host](../src/evidence/redis/timing.rs) validates the whole socket before
 projecting any request. Unlike SMTP, every witness must advance the
@@ -136,8 +137,8 @@ against the producer and check that a rule change reaches the reader.
 ## Reproduce the Checks
 
 ```sh
+cargo dev test evidence redis
 cargo test --locked -p gewyvern --test redis_evidence_tdd
-cargo test --locked -p gewyvern --lib evidence::redis::policy::
 cargo test --locked -p gewyvern --test machine_error_contract_tdd redis_evidence
 cargo test --locked -p gewyvern --lib live_capture::resp2::memory::
 ```

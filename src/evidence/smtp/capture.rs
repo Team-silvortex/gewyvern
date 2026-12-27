@@ -1,10 +1,10 @@
-use super::super::framed::ordered::Wire;
-use super::super::framed::{Capture, map_events};
-use super::super::machine;
-use super::super::tcp::{BIDIRECTIONAL, MAP_CAPACITY, Sockets};
 use super::policy::{Policy, Stage};
 use super::{BACKEND, Event, InputError, KIND, Observation, Phase, Report, Turn};
-use crate::export::observations::bounded;
+use gewyvern_evidence::framed::ordered::Wire;
+use gewyvern_evidence::framed::{Capture, map_events};
+use gewyvern_evidence::machine;
+use gewyvern_evidence::observations::bounded;
+use gewyvern_evidence::tcp::{BIDIRECTIONAL, MAP_CAPACITY, Sockets};
 use serde::Deserialize;
 
 #[derive(Deserialize)]

@@ -1,12 +1,11 @@
-use super::super::framed::ordered::Prefix;
-use super::policy::{Fence, Policy, Stage};
-use super::{ExchangeSummary, State};
-use super::{Observation, Operation, Reply, ReplyView};
-use crate::export::observations::present;
+use super::policy::{BoundIndexes, Fence, Policy, Scope, Stage};
+use super::{ExchangeSummary, InputError, Observation, Operation, Reply, ReplyView, State};
+use gewyvern_evidence::framed::ordered::Prefix;
+use gewyvern_evidence::machine::settle;
+use gewyvern_evidence::observations::present;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, btree_map::Entry};
 
-pub(super) type Trace = super::super::framed::Events<Event>;
+pub(super) type Trace = gewyvern_evidence::framed::Events<Event>;
 
 #[derive(Clone, Copy, Deserialize)]
 #[serde(field_identifier, rename_all = "lowercase")]
@@ -66,14 +65,17 @@ pub struct Boundary {
     pub reply_index: usize,
 }
 
+impl Request {
+    fn unresolved(&self) -> bool {
+        self.reply_index.is_none() && self.boundary.is_none()
+    }
+}
+
 impl Exchange {
     pub(super) fn has_gaps(&self) -> bool {
         !self.unmatched_reply_indexes.is_empty()
             || !self.ambiguous_reply_indexes.is_empty()
-            || self
-                .requests
-                .iter()
-                .any(|r| r.reply_index.is_none() && r.boundary.is_none())
+            || self.requests.iter().any(Request::unresolved)
     }
 
     fn summarize(&mut self, index: usize, summary: &mut ExchangeSummary, policy: &Policy) {
@@ -91,106 +93,62 @@ impl Exchange {
             summary.pipelined_connection_indexes.push(index);
         }
         summary.requests += self.requests.len();
-        for r in &self.requests {
+        settle!(policy, summary, self.requests[0..], |i, r| (r.state, None) => action {
             summary.quiet_requests += usize::from(r.operation.quiet());
-            policy.summary(r.state, None).tally.increment(summary);
-        }
+        });
     }
 }
 
 impl Event {
-    fn key(&self) -> (u32, Operation) {
-        (self.tag, self.operation)
+    fn input(&self) -> Option<(Stage, Option<Reply>)> {
+        let fields = (self.status, self.key_bytes, self.value_bytes, self.entries);
+        match (self.direction, fields) {
+            (Direction::Request, (None, None, None, None)) => Some((Stage::Request, None)),
+            (Direction::Reply, (Some(status), key, value, entries)) => {
+                let reply = Reply::checked(self.operation, status, key, value, entries)?;
+                Some((Stage::Reply, Some(reply)))
+            }
+            _ => None,
+        }
     }
 }
 
 #[derive(Default)]
 struct Tracker {
     exchange: Exchange,
-    open: BTreeMap<(u32, Operation), usize>,
+    indexes: BoundIndexes,
     prefix: Prefix,
 }
 
 impl Tracker {
-    fn request(&mut self, i: usize, event: &Event, policy: &Policy) -> Option<()> {
-        let rows = &mut self.exchange.requests;
-        let previous = self.open.insert(event.key(), rows.len());
-        let prior = previous.map(|j| rows[j].state);
-        let state = policy
-            .step(Stage::Request, prior, event.operation, None)
-            .next?;
-        if let Some(j) = previous {
-            rows[j].state = state;
-        }
-        rows.push(Request {
-            request_index: i,
-            operation: event.operation,
-            state,
-            reply_index: None,
-            boundary: None,
-        });
-        Some(())
-    }
-
-    fn reply(
-        &mut self,
-        i: usize,
-        reply: Reply,
-        events: &[Event],
-        policy: &Policy,
-        summary: &mut ExchangeSummary,
-    ) -> ReplyView {
-        let slot = match self.open.entry(events[i].key()) {
-            Entry::Occupied(slot) => Some(slot),
-            Entry::Vacant(_) => None,
-        };
-        let state = slot
-            .as_ref()
-            .map(|s| self.exchange.requests[*s.get()].state);
-        let action = policy.step(Stage::Reply, state, reply.operation, Some(reply));
-        action.tally.increment(summary);
-        let mut view = ReplyView::new(i, reply);
-        match slot {
-            Some(slot) if action.next.is_some() => {
-                let j = slot.remove();
-                let r = &mut self.exchange.requests[j];
-                action.project(&mut r.state);
-                r.reply_index = Some(i);
-                view.request_index = Some(r.request_index);
-                self.bound_silence(j, i, action.fence, events, policy);
-            }
-            Some(_) => self.exchange.ambiguous_reply_indexes.push(i),
-            None => self.exchange.unmatched_reply_indexes.push(i),
-        }
-        view
-    }
-
     fn bound_silence(
         &mut self,
         end: usize,
         reply_index: usize,
         fence: Fence,
+        scope: Scope,
         events: &[Event],
         policy: &Policy,
     ) {
         let rows = &mut self.exchange.requests;
         // Only a full prefix advances the floor. An adjacent run borrows it.
-        let mut cursor = self.prefix;
+        let mut copy = self.prefix;
+        let cursor = match fence {
+            Fence::None => return,
+            Fence::Run => &mut copy,
+            Fence::Prefix => &mut self.prefix,
+        };
         let Some(before) = cursor.through(rows, end) else {
             return;
         };
-        match fence {
-            Fence::None => return,
-            Fence::Prefix => self.prefix = cursor,
-            Fence::Run => (),
-        }
         let boundary = Boundary {
             operation: rows[end].operation,
             request_index: rows[end].request_index,
             reply_index,
         };
         let mut following = boundary.request_index;
-        for r in rows[before].iter_mut().rev() {
+        for j in before.rev() {
+            let r = &mut rows[j];
             let action = policy.step(Stage::Finish, Some(r.state), r.operation, None);
             if fence == Fence::Run
                 && (r.request_index + 1 != following || action.fence != Fence::Run)
@@ -198,8 +156,13 @@ impl Tracker {
                 break;
             }
             following = r.request_index;
-            if let Some(next) = action.next {
-                self.open.remove(&events[r.request_index].key());
+            if let Some(next) = action.next
+                && r.unresolved()
+                && self
+                    .indexes
+                    .slot_open(scope, events[r.request_index].tag, r.operation.code())
+                    .resolve(j, action)
+            {
                 r.state = next;
                 r.boundary = Some(boundary);
             }
@@ -207,35 +170,77 @@ impl Tracker {
     }
 }
 
-impl Trace {
-    pub(super) fn scan(
-        self,
-        index: usize,
-        summary: &mut ExchangeSummary,
-        policy: &Policy,
-    ) -> Result<Observation, usize> {
-        let mut tracker = Tracker::default();
-        let mut replies = Vec::new();
-        for (i, e) in self.events.iter().enumerate() {
-            match (e.direction, e.status, e.key_bytes, e.value_bytes, e.entries) {
-                (Direction::Request, None, None, None, None) => {
-                    tracker.request(i, e, policy).ok_or(i)?
+pub(super) fn scan(
+    trace: Trace,
+    index: usize,
+    summary: &mut ExchangeSummary,
+    policy: &Policy,
+) -> Result<Observation, InputError> {
+    let scope = policy.identity().scope.ok_or(InputError::InvalidReport)?;
+    let mut tracker = Tracker::default();
+    let requests = trace
+        .events
+        .iter()
+        .filter(|e| matches!(e.direction, Direction::Request))
+        .count();
+    tracker.exchange.requests.reserve_exact(requests);
+    let mut replies = Vec::with_capacity(trace.events.len() - requests);
+    for (i, e) in trace.events.iter().enumerate() {
+        let invalid = || InputError::InvalidEvent(index, i);
+        let (stage, reply) = e.input().ok_or_else(invalid)?;
+        let slot = tracker.indexes.slot_open(scope, e.tag, e.operation.code());
+        let rows = &mut tracker.exchange.requests;
+        // A broader collision scope never permits a wrong-opcode reply.
+        let current = slot
+            .index()
+            .filter(|&j| reply.is_none() || rows[j].operation == e.operation);
+        let prior = current.map(|j| rows[j].state);
+        let action = policy.step(stage, prior, e.operation, reply);
+        let Some(reply) = reply else {
+            let state = action.next.ok_or_else(invalid)?;
+            slot.begin(
+                action,
+                rows,
+                || Request {
+                    request_index: i,
+                    operation: e.operation,
+                    state,
+                    reply_index: None,
+                    boundary: None,
+                },
+                |previous| {
+                    if previous.unresolved() {
+                        previous.state = state;
+                    }
+                },
+            )
+            .ok_or_else(invalid)?;
+            continue;
+        };
+        let mut view = ReplyView::new(i, reply);
+        summary.apply(action);
+        match current {
+            None => tracker.exchange.unmatched_reply_indexes.push(i),
+            Some(j) if rows[j].unresolved() && action.next.is_some() => {
+                if !slot.resolve(j, action) {
+                    return Err(InputError::InvalidReport);
                 }
-                (Direction::Reply, Some(status), key, value, entries) => {
-                    let reply =
-                        Reply::checked(e.operation, status, key, value, entries).ok_or(i)?;
-                    replies.push(tracker.reply(i, reply, &self.events, policy, summary));
-                }
-                _ => return Err(i),
+                let r = &mut rows[j];
+                action.project(&mut r.state);
+                r.reply_index = Some(i);
+                view.request_index = Some(r.request_index);
+                tracker.bound_silence(j, i, action.fence, scope, &trace.events, policy);
             }
+            Some(_) => tracker.exchange.ambiguous_reply_indexes.push(i),
         }
-        tracker.exchange.summarize(index, summary, policy);
-        Ok(Observation {
-            outcome: "trace".into(),
-            server_payload_segments: None,
-            max_replies_per_segment: None,
-            replies,
-            exchange: Some(tracker.exchange),
-        })
+        replies.push(view);
     }
+    tracker.exchange.summarize(index, summary, policy);
+    Ok(Observation {
+        outcome: "trace".into(),
+        server_payload_segments: None,
+        max_replies_per_segment: None,
+        replies,
+        exchange: Some(tracker.exchange),
+    })
 }

@@ -189,3 +189,19 @@ fn host_types_are_named_not_inline_code_and_require_a_typed_binder() {
             .contains("unknown host color at 9:")
     );
 }
+
+#[test]
+fn numeric_counter_segments_preserve_wire_names_without_aliasing_variants() {
+    let source = PROFILE
+        .replace("switches", "status_200_ok")
+        .replace("groups.host", "code_42_map.host");
+    let rust = generate(&source, "lamp").unwrap();
+    assert!(rust.contains("pub r#status_200_ok: usize"));
+    assert!(rust.contains("rename = \"status_200_ok\""));
+    assert!(rust.contains("pub r#code_42_map: Code42Map"));
+    assert_eq!(bind(&source).unwrap(), ["SWITCH", "tick"]);
+    rejected(&source.replace(":ticks\n", ":status200_ok\n"), 7);
+    rejected(&source.replace("status_200_ok", "status_2xx"), 6);
+    rejected(&source.replace("status_200_ok", "status__200"), 6);
+    rejected(&source.replace(":green", ":green_1"), 5);
+}

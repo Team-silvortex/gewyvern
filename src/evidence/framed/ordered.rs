@@ -9,14 +9,10 @@ use std::ops::Range;
 /// covered by that witness. A stale or out-of-range anchor cannot move the
 /// cursor. The caller decides whether a nonempty prefix is allowed.
 #[derive(Clone, Copy, Default)]
-pub(in crate::evidence) struct Prefix(usize);
+pub struct Prefix(usize);
 
 impl Prefix {
-    pub(in crate::evidence) fn through<T>(
-        &mut self,
-        issued: &[T],
-        at: usize,
-    ) -> Option<Range<usize>> {
+    pub fn through<T>(&mut self, issued: &[T], at: usize) -> Option<Range<usize>> {
         if !(self.0..issued.len()).contains(&at) {
             return None;
         }
@@ -28,7 +24,7 @@ impl Prefix {
 
 #[derive(Clone, Copy, Default, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "snake_case")]
-pub(in crate::evidence) enum Wire {
+pub enum Wire {
     #[default]
     Ordinary,
     Barrier,
@@ -38,7 +34,7 @@ pub(in crate::evidence) enum Wire {
     Close,
 }
 
-pub(in crate::evidence) enum Frame {
+pub enum Frame {
     Command(Wire),
     Reply {
         to: Option<usize>,
@@ -48,7 +44,7 @@ pub(in crate::evidence) enum Frame {
     Disconnect,
 }
 
-pub(in crate::evidence) enum Link {
+pub enum Link {
     Pair(usize, usize),
     Missing(usize),
     Unmatched(usize),
@@ -166,7 +162,7 @@ impl Queue {
     }
 }
 
-pub(in crate::evidence) fn pair<T: Copy>(
+pub fn pair<T: Copy>(
     connection: usize,
     events: &[T],
     pipelining: bool,

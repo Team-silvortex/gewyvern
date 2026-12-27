@@ -1,0 +1,69 @@
+//! Core NATS metadata only. The host supplies scoped aliases and witnessed order.
+template :nats_routing
+
+|> events :message, :link, :receipt, :finish, :summary
+    |> members :resolve, :subscribe, :advance, :claim
+|> states :outcome.default, :pending, :answered, :no_responders, :timed_out
+|> facts :header, :timeout, :notification, :undelivered, :no_response
+    |> members :explicit, :reused, :older, :same_epoch, :active, :cancel, :exhausted
+    |> members :duplicate, :queued, :group_taken, :delivery
+|> effect :scope, :scope, :request_order, :timeline_inbox
+|> binding :keep, :replace
+|> index :sids.slot, :connection.usize, :sid.u32
+|> index :inboxes.unique, :subject.host
+|> index :recipients.claim, :order.u32, :subscription.usize
+|> index :groups.claim, :order.u32, :group.u32
+|> effect :subscription, :subscription_state, :active, :unsubscribed, :limit_reached, :ambiguous, :superseded
+|> effect :issue, :issue, :missing_unsubscribe, :reused_sid, :unknown_sid, :retired_subscription
+    |> members :filter_mismatch, :missing_publish, :publish_mismatch, :subscription_too_new
+    |> members :duplicate_delivery, :queue_conflict, :unknown_request, :ambiguous_inbox
+    |> members :reply_mismatch, :wrong_requester, :conflicting_terminal
+|> effect :mark, :mark, :link, :late, :gap
+|> counters :count.extra, :counts, :messages.total, :header_messages, :empty_payloads
+    |> members :payload_bytes.bytes, :header_bytes.bytes
+|> counters :tally, :exchange_summary, :subscriptions.host, :publishes.host, :requests.host
+    |> members :ordinary_deliveries, :queue_deliveries, :duplicate_deliveries
+    |> members :queue_conflicts, :unlinked_messages.total, :responses_published.total
+    |> members :replies_received, :late_replies, :pending, :answered, :no_responders, :timed_out
+    |> members :events_with_issues.total
+
+# Message sizes alone never enter the request state machine.
+|> on :message, 0, :header, count: :header_messages, extra: :empty_payloads
+|> on :message, 0, count: :empty_payloads
+|> on :message, :header, count: :header_messages
+
+# An explicit reference wins even after inbox reuse. Never guess a new owner.
+|> on :resolve, :explicit, scope: :request_order
+|> on :resolve, :reused, issue: :ambiguous_inbox
+|> on :resolve, scope: :timeline_inbox
+
+# SIDs are local to one connection. A retired epoch remains a witness.
+|> on :subscribe, :older, issue: :retired_subscription
+|> on :subscribe, :same_epoch, :active, subscription: :ambiguous, issue: :reused_sid
+|> on :subscribe, :same_epoch, issue: :reused_sid
+|> on :subscribe, :active, subscription: :superseded, issue: :missing_unsubscribe, bind: :replace
+|> on :subscribe, bind: :replace
+|> on :advance, :cancel, subscription: :unsubscribed
+|> on :advance, :exhausted, subscription: :limit_reached
+
+# One copy per subscription and per queue. A 503 is not a PUB delivery.
+|> on :claim, :duplicate, issue: :duplicate_delivery, tally: :duplicate_deliveries
+|> on :claim, :group_taken, issue: :queue_conflict, tally: :queue_conflicts
+|> on :claim, :delivery, :queued, tally: :queue_deliveries
+|> on :claim, :delivery, tally: :ordinary_deliveries
+
+# Both a published response and a delivery contradict a prior no-responders status.
+# Only the first copy of a linked response on the requester reaches receipt.
+|> on :link, :unless.no_responders, mark: :link
+|> on :receipt, :state.timed_out, mark: :late, tally: :late_replies
+|> on :receipt, next: :answered, tally: :replies_received
+
+# Only explicit markers enter finish. A 503 can fan out, not overwrite a timeout.
+|> on :finish, :state.pending, :timeout, next: :timed_out
+|> on :finish, :state.pending, :notification, :undelivered, :no_response, next: :no_responders
+|> on :finish, :state.no_responders, :notification, :undelivered, :no_response, next: :no_responders
+
+|> on :summary, :state.pending, tally: :pending, mark: :gap
+|> on :summary, :state.answered, tally: :answered
+|> on :summary, :state.no_responders, tally: :no_responders
+|> on :summary, :state.timed_out, tally: :timed_out

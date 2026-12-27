@@ -1,6 +1,6 @@
 use super::frame::{MAX_FRAME, MAX_ID, Wire};
 use super::{Frame, Side};
-use crate::export::observations::named;
+use gewyvern_evidence::observations::named;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 

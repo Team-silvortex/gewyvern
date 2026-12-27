@@ -1,0 +1,24 @@
+//! Only an ordered trace can assign a stream to a request.
+template :http2_stream
+
+|> events :finish, :reuse, :peak, :summary
+|> states :state.default, :pending, :complete, :reset, :response_ended_then_reset, :ambiguous
+|> facts :reset, :response_end, :request_end
+|> effect :mark, :mark, :gap
+|> counters :tally, :exchange_summary, :requests.host, :complete, :reset
+    |> members :response_ended_then_reset, :pending, :ambiguous, :association_issues.total
+    |> members :credit_conflicts.total, :multiplexed_connections, :peak_open_requests.total
+
+# RST_STREAM after the complete response cannot synthesize a request end.
+# A later reset cannot undo a stream which had already finished both halves.
+|> on :finish, :state.pending, :reset, :response_end, next: :response_ended_then_reset
+|> on :finish, :state.pending, :reset, next: :reset
+|> on :finish, :state.pending, :request_end, :response_end, next: :complete
+|> on :reuse, :state.pending, next: :ambiguous
+|> on :peak, 2, 65535, tally: :multiplexed_connections
+
+|> on :summary, :state.pending, tally: :pending, mark: :gap
+|> on :summary, :state.complete, tally: :complete
+|> on :summary, :state.reset, tally: :reset
+|> on :summary, :state.response_ended_then_reset, tally: :response_ended_then_reset
+|> on :summary, :state.ambiguous, tally: :ambiguous, mark: :gap

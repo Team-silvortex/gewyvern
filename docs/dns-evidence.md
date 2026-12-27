@@ -107,3 +107,17 @@ Input error codes are `evidence_dns_options_invalid`,
   incomplete capture, rejects and sidecar mismatches qualify the result.
   `analysis_degraded` describes the export's broader analysis, which may
   lack optional fragments. It is not itself a packet loss count.
+
+## Maintaining the pairing rules
+
+[pairing.gewy](../src/evidence/dns/pairing.gewy) defines the offline decisions.
+A repeated scoped ID outranks an apparent pair. The same policy counts
+message directions and question mismatches for both transports. Only UDP
+supplies an observed order. The [adapter](../src/evidence/dns.rs) validates
+the product window before handing off facts; status reconciliation and the
+decision not to infer retries remain separate from pairing.
+
+Use `cargo dev check evidence dns` to preflight the rules and
+`cargo dev test evidence dns` for the [Rust bindings](../src/evidence/dns/policy.rs).
+Run `cargo test --locked --offline --profile lean -p gewyvern --test dns_error_runtime_tdd`
+for the product path. Neither the report nor the CLI can replace the policy at runtime.

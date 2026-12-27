@@ -44,11 +44,15 @@ exclude = [
 resolver = "3"
 
 [workspace.package]
-version = "2.9.3"
+version = "2.9.4"
 edition = "2024"
 license = "MIT"
 
 [workspace.dependencies]
+gewyvern-evidence = { path = "src/evidence" }
+gewylang-compiler = { path = "crates/gewylang-compiler" }
+gewylang-ir = { path = "crates/gewylang-ir" }
+gewylang-syntax = { path = "crates/gewylang-syntax" }
 leselang-syntax = { git = "https://github.com/Team-silvortex/leselang", rev = "7e864cd7b05cdbe26a2fa516f19ab72f2d561539", version = "=0.5.1" }
 leselang-runtime-core = { git = "https://github.com/Team-silvortex/leselang", rev = "7e864cd7b05cdbe26a2fa516f19ab72f2d561539", version = "=0.5.1" }
 leselang-hir-core = { git = "https://github.com/Team-silvortex/leselang", rev = "7e864cd7b05cdbe26a2fa516f19ab72f2d561539", version = "=0.5.1" }
@@ -86,9 +90,6 @@ default-run = "gewyvern"
 # Opt-in instrumentation for the validation binary only, never a service allocator.
 capture-allocation-audit = []
 
-[build-dependencies]
-gewylang-compiler = { path = "crates/gewylang-compiler" }
-
 [dependencies]
 base64 = "0.22"
 sha1 = "0.10"
@@ -102,6 +103,21 @@ gewyvern-capture-contract = { path = "crates/gewyvern-capture-contract" }
 silvortex-bounded-io = { path = "crates/silvortex-bounded-io" }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
+gewyvern-evidence.workspace = true
+gewyvern-evidence-amqp = { path = "src/evidence/amqp" }
+gewyvern-evidence-dns = { path = "src/evidence/dns" }
+gewyvern-evidence-grpc = { path = "src/evidence/grpc" }
+gewyvern-evidence-http = { path = "src/evidence/http" }
+gewyvern-evidence-http2 = { path = "src/evidence/http2" }
+gewyvern-evidence-kafka = { path = "src/evidence/kafka" }
+gewyvern-evidence-memcached = { path = "src/evidence/memcached" }
+gewyvern-evidence-mqtt = { path = "src/evidence/mqtt" }
+gewyvern-evidence-mysql = { path = "src/evidence/mysql" }
+gewyvern-evidence-nats = { path = "src/evidence/nats" }
+gewyvern-evidence-otlp = { path = "src/evidence/otlp" }
+gewyvern-evidence-postgres = { path = "src/evidence/postgres" }
+gewyvern-evidence-redis = { path = "src/evidence/redis" }
+gewyvern-evidence-smtp = { path = "src/evidence/smtp" }
 http.workspace = true
 ring = "0.17"
 rustls.workspace = true

@@ -1,6 +1,7 @@
 use super::super::framed::MAX_EVENTS;
-use super::{InputError, Position};
+use super::{Delivery, InputError, Issue, Link, Position};
 use crate::evidence::{Assessment, grpc, http, http2};
+use gewyvern_evidence_otlp::{Projection, Resolved};
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]
@@ -9,58 +10,6 @@ pub enum Transport {
     Http(Box<http::Report>),
     Http2(Box<http2::Report>),
     Grpc(Box<grpc::Report>),
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Delivery {
-    Success,
-    HttpError,
-    GrpcError,
-    UnexpectedStatus,
-    MissingGrpcStatus,
-    Reset,
-    Pending,
-    Ambiguous,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Issue {
-    NotRetained,
-    NotPost,
-    NoRequest,
-    WrongStream,
-    WrongEvent,
-    AfterReset,
-    AfterEnd,
-    SignalMismatch,
-    UnexpectedResponse,
-    MissingResponse,
-    IncompleteMessage,
-    NotUnary,
-    IncompleteUpload,
-}
-
-#[derive(Clone, Copy, Debug, Serialize)]
-pub struct Link {
-    pub request_at: Position,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub transaction_index: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub request_index: Option<usize>,
-    pub http_status: Option<u16>,
-    pub http_response_complete: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub grpc_status: Option<u8>,
-    pub delivery: Delivery,
-}
-
-pub(super) struct Resolved {
-    pub link: Link,
-    pub issue: Option<Issue>,
-    pub empty_request: bool,
-    pub empty_response: bool,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -72,40 +21,6 @@ struct HasPayload {
 pub(super) struct Links<'a> {
     source: &'a Transport,
     bodies: Vec<HasPayload>,
-}
-
-impl Delivery {
-    fn http(status: Option<u16>) -> Self {
-        match status {
-            Some(200) => Self::Success,
-            Some(400..=599) => Self::HttpError,
-            Some(_) => Self::UnexpectedStatus,
-            None => Self::Pending,
-        }
-    }
-
-    fn stream(stream: &http2::Request, rpc: Option<&grpc::Request>) -> Self {
-        if stream.state == http2::State::Ambiguous {
-            return Self::Ambiguous;
-        }
-        if stream.response_end_at.is_none() {
-            return if stream.reset_at.is_some() {
-                Self::Reset
-            } else {
-                Self::Pending
-            };
-        }
-        let Some(rpc) = rpc else {
-            return Self::http(stream.status);
-        };
-        match rpc.grpc_status {
-            Some(1..) => Self::GrpcError,
-            Some(0) if stream.status == Some(200) => Self::Success,
-            Some(0) => Self::UnexpectedStatus,
-            None if matches!(stream.status, Some(400..=599)) => Self::HttpError,
-            None => Self::MissingGrpcStatus,
-        }
-    }
 }
 
 impl Transport {
@@ -141,7 +56,7 @@ impl Transport {
         }
     }
 
-    pub(super) fn valid_position(&self, at: Position) -> bool {
+    fn valid_position(&self, at: Position) -> bool {
         at.connection() < self.coverage().0
             && match at {
                 Position::Transaction { .. } => matches!(self, Self::Http(_)),
@@ -190,10 +105,14 @@ impl Transport {
     }
 }
 
-impl Links<'_> {
+impl Projection for Links<'_> {
+    fn valid_position(&self, at: Position) -> bool {
+        self.source.valid_position(at)
+    }
+
     // A response must point back through the transport's own pairing. No
     // matching by marker order, signal, status, or a stream ID by itself.
-    pub(super) fn resolve(&self, at: Position, reply: bool) -> Result<Resolved, Issue> {
+    fn resolve(&self, at: Position, reply: bool) -> Result<Resolved, Issue> {
         let i = at.connection();
         if let Transport::Http(report) = self.source {
             let Position::Transaction {
@@ -270,7 +189,13 @@ impl Links<'_> {
         if expected != Some(event_index) {
             return Err(Issue::WrongEvent);
         }
-        let delivery = Delivery::stream(stream, rpc);
+        let delivery = Delivery::stream(
+            stream.status,
+            rpc.map(|r| r.grpc_status),
+            stream.state == http2::State::Ambiguous,
+            stream.response_end_at.is_some(),
+            stream.reset_at.is_some(),
+        );
         // Check the upload when the receipt was observed, not at EOF. A
         // gRPC status can arrive later than the Export response message.
         let receipt_at = rpc

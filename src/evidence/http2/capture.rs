@@ -1,10 +1,10 @@
-use super::super::framed::Capture;
-use super::super::tcp::{BIDIRECTIONAL, INGRESS, MAP_CAPACITY, Sockets};
 use super::summary::Socket;
 use super::{
     Data, Frame, InputError, KIND, Mode, Observation, PushSettings, Report, Side, Updates,
 };
-use crate::export::observations::{bounded, named, object, present};
+use gewyvern_evidence::framed::Capture;
+use gewyvern_evidence::observations::{bounded, named, object, present};
+use gewyvern_evidence::tcp::{BIDIRECTIONAL, INGRESS, MAP_CAPACITY, Sockets};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Deserialize, Serialize)]

@@ -1,7 +1,13 @@
 use super::exchange::Scan;
+use super::policy::Binding;
 use super::{Frame, Issue, Links, Position, Subject, Subscription, SubscriptionState};
 
-impl Scan {
+pub(super) enum Change<'a> {
+    Deliver(&'a Subject),
+    Unsubscribe(Option<u32>),
+}
+
+impl Scan<'_> {
     pub(super) fn subscribe(&mut self, at: Position, frame: &Frame, links: &mut Links) {
         let Frame::Subscribe {
             sid,
@@ -12,29 +18,20 @@ impl Scan {
         else {
             return;
         };
-        let key = (at.connection_index, *sid);
+        let slot = self.indexes.slot_sids(at.connection_index, *sid);
         let subs = &mut self.summary.subscriptions;
-        if let Some(&i) = self.sids.get(&key) {
-            let old = &mut subs[i];
-            if *epoch < old.epoch {
-                links.issues.push(Issue::RetiredSubscription);
-                return;
-            }
-            if *epoch == old.epoch {
-                if old.state == SubscriptionState::Active {
-                    old.state = SubscriptionState::Ambiguous;
-                }
-                links.issues.push(Issue::ReusedSid);
-                return;
-            }
-            if old.state == SubscriptionState::Active {
-                old.state = SubscriptionState::Superseded;
-                links.issues.push(Issue::MissingUnsubscribe);
-            }
+        let prior = slot.index().map(|i| &mut subs[i]);
+        let action = self.policy.subscribe(prior.as_deref(), *epoch);
+        // A replacement needs a fresh epoch even if a collision rule is missing.
+        if action.bind == Binding::Replace && prior.as_ref().is_some_and(|s| *epoch <= s.epoch) {
+            links.issues.push(Issue::RetiredSubscription);
+            return;
         }
-        self.sids.insert(key, subs.len());
-        links.subscription_index = Some(subs.len());
-        subs.push(Subscription {
+        links.issues.extend(action.issue);
+        if let (Some(s), Some(state)) = (prior, action.subscription) {
+            s.state = state;
+        }
+        links.subscription_index = slot.begin(action, subs, || Subscription {
             at,
             sid: *sid,
             epoch: *epoch,
@@ -47,67 +44,37 @@ impl Scan {
         });
     }
 
-    fn active(&self, connection: usize, sid: u32, epoch: u32) -> Result<usize, Issue> {
-        let &index = self.sids.get(&(connection, sid)).ok_or(Issue::UnknownSid)?;
-        let sub = &self.summary.subscriptions[index];
+    // A delivery can consume the subscription limit even without a matching PUB.
+    pub(super) fn advance(
+        &mut self,
+        at: Position,
+        sid: u32,
+        epoch: u32,
+        change: Change<'_>,
+    ) -> Result<usize, Issue> {
+        let i = self
+            .indexes
+            .slot_sids(at.connection_index, sid)
+            .index()
+            .ok_or(Issue::UnknownSid)?;
+        let sub = &mut self.summary.subscriptions[i];
         if sub.epoch != epoch || sub.state != SubscriptionState::Active {
             return Err(Issue::RetiredSubscription);
         }
-        Ok(index)
-    }
-
-    pub(super) fn unsubscribe(
-        &mut self,
-        at: Position,
-        sid: u32,
-        epoch: u32,
-        limit: Option<u32>,
-        links: &mut Links,
-    ) {
-        match self.active(at.connection_index, sid, epoch) {
-            Err(issue) => links.issues.push(issue),
-            Ok(i) => {
-                links.subscription_index = Some(i);
-                let sub = &mut self.summary.subscriptions[i];
-                sub.max_messages = limit;
-                if limit.is_some() {
-                    sub.check_limit(at.order);
-                } else {
-                    sub.state = SubscriptionState::Unsubscribed;
-                    sub.end_order = Some(at.order);
+        let cancel = matches!(change, Change::Unsubscribe(None));
+        match change {
+            Change::Deliver(subject) => {
+                if !sub.filter.matches(subject) {
+                    return Err(Issue::FilterMismatch);
                 }
+                sub.delivery_orders.push(at.order);
             }
+            Change::Unsubscribe(limit) => sub.max_messages = limit,
         }
-    }
-
-    // The SID and subject can identify a recipient even when the independent
-    // publication reference is absent. Keep these two edges separate.
-    pub(super) fn recipient(
-        &mut self,
-        at: Position,
-        sid: u32,
-        epoch: u32,
-        subject: &Subject,
-    ) -> Result<usize, Issue> {
-        let i = self.active(at.connection_index, sid, epoch)?;
-        let sub = &mut self.summary.subscriptions[i];
-        if !sub.filter.matches(subject) {
-            return Err(Issue::FilterMismatch);
+        if let Some(state) = self.policy.advance(sub, cancel).subscription {
+            sub.state = state;
+            sub.end_order = Some(at.order);
         }
-        sub.delivery_orders.push(at.order);
-        sub.check_limit(at.order);
         Ok(i)
-    }
-}
-
-impl Subscription {
-    fn check_limit(&mut self, order: u32) {
-        if self
-            .max_messages
-            .is_some_and(|n| self.delivery_orders.len() >= n as usize)
-        {
-            self.state = SubscriptionState::LimitReached;
-            self.end_order = Some(order);
-        }
     }
 }

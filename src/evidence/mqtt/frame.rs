@@ -1,8 +1,8 @@
 //! Sanitized MQTT 3.1.1 frame fields. No client identity, topic or payload.
-use super::super::machine;
 use super::policy::Stage;
 use super::{Counts, Policy};
-use crate::export::observations::{present, present_values};
+use gewyvern_evidence::machine;
+use gewyvern_evidence::observations::{present, present_values};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
@@ -119,7 +119,7 @@ impl Frame {
             Self::Pingresp {} => broker.then_some(())?,
         }
         totals.frames += 1;
-        observation.count.increment(totals);
+        totals.apply(observation);
         Some(())
     }
 }

@@ -1,10 +1,10 @@
-use super::super::framed::ordered::Wire;
 use super::input::Trace;
 use super::policy::{Flow, Policy, Stage};
 use super::{
     Counts, Event, ExchangeSummary, Frame, InputError, Issue, KIND, Links, Observation, Recipient,
     Report, TRACE, Transaction, turns,
 };
+use gewyvern_evidence::{framed::ordered::Wire, machine};
 
 pub(super) fn diagnose(rows: Vec<Trace>, policy: &Policy) -> Result<Report, InputError> {
     Report::trace(
@@ -12,10 +12,7 @@ pub(super) fn diagnose(rows: Vec<Trace>, policy: &Policy) -> Result<Report, Inpu
         TRACE,
         rows,
         |i, row, totals, summary| observe(i, row, totals, summary, policy),
-        |_, summary| {
-            summary.summarize(policy);
-            summary.transactions.len()
-        },
+        |_, summary| summary.transactions.len(),
     )
 }
 
@@ -56,6 +53,7 @@ fn observe(
         }
     }
     session.finish(&mut links, Flow::Keep);
+    summary.summarize(first, policy);
     let outcome = if links.iter().any(|l| !l.issues.is_empty()) {
         "gaps"
     } else if summary.transactions.len() == first {
@@ -98,8 +96,7 @@ impl Session<'_> {
         let action = self
             .policy
             .step(Stage::Finish, None, Some(tx), false, cause);
-        action.project(&mut tx.outcome);
-        action.count.increment(self.totals);
+        self.totals.apply(action).project(&mut tx.outcome);
         if let Some(issue) = action.issue {
             let i = if issue == Issue::MissingBodyEnd {
                 tx.data_event_index.unwrap_or(tx.mail_event_index)
@@ -119,17 +116,17 @@ impl Session<'_> {
             Flow::Keep,
         );
         if action.flow == Flow::Begin {
-            self.finish(links, Flow::Keep);
-            self.active = Some(self.summary.transactions.len());
-            self.summary.transactions.push(Transaction {
+            self.finish(links, Flow::Begin);
+            let tx = Transaction {
                 connection_index: self.connection,
                 mail_event_index: i,
                 mail_reply_event_index: links[i].reply_event_index,
                 mail_code: code,
                 ..Transaction::default()
-            });
+            };
+            self.active = Some(machine::append(&mut self.summary.transactions, tx));
         }
-        action.tally.increment(self.summary);
+        self.summary.apply(action);
         let link = &mut links[i];
         link.transaction_index = self.active;
         if let Some(issue) = action.issue {
@@ -139,15 +136,15 @@ impl Session<'_> {
             let tx = &mut self.summary.transactions[index];
             action.project(&mut tx.outcome);
             if let (Frame::Rcpt { recipient_index }, Some(outcome)) = (frame, action.recipient) {
-                link.recipient_position = Some(tx.recipients.len());
-                tx.recipients.push(Recipient {
+                let recipient = Recipient {
                     recipient_index,
                     command_event_index: i,
                     reply_event_index: link.reply_event_index,
                     smtp_code: code,
                     outcome,
                     submitted: false,
-                });
+                };
+                link.recipient_position = Some(machine::append(&mut tx.recipients, recipient));
             }
             match action.flow {
                 Flow::Track => {
