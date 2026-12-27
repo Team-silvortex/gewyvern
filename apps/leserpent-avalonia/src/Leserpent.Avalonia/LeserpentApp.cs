@@ -32,6 +32,14 @@ internal sealed class LeserpentApp : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            if (desktop.Args is ["--compare-saved", var first, var second])
+            {
+                var comparison = new SavedEvidenceWindow(DesktopLanguage(), []);
+                comparison.Opened += async (_, _) => await comparison.OpenSavedAsync(first, second);
+                desktop.MainWindow = comparison;
+                base.OnFrameworkInitializationCompleted();
+                return;
+            }
             if (desktop.Args is ["--verify-startup-error"])
             {
                 ConfigureStartupErrorVerification(desktop);
@@ -242,6 +250,24 @@ internal sealed class LeserpentApp : Application
         Console.Error.WriteLine(
             $"Leserpent verification failed during {phase}: {error.Message}");
         desktop.Shutdown(StartupFailure.ExitCode);
+    }
+
+    private static Action BeginWindowVerification(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        // App quit and last-window close can both terminate the event loop
+        // before a verifier's async continuation has reached its assertions.
+        var complete = false;
+        desktop.Exit += (_, exit) =>
+        {
+            if (complete || exit.ApplicationExitCode != 0) return;
+            Console.Error.WriteLine("Leserpent window verification interrupted before completion.");
+            exit.ApplicationExitCode = StartupFailure.ExitCode;
+        };
+        return () =>
+        {
+            complete = true;
+            desktop.Shutdown(0);
+        };
     }
 
     private static void ConfigureStartupErrorVerification(
@@ -486,8 +512,7 @@ internal sealed class LeserpentApp : Application
                 await window.AwaitStartupTopologyAsync();
                 if (window.LiveTopologyCount != 2 || window.VerifiedAuthorityCount != 2)
                     throw new InvalidDataException("Live fixture topology missing");
-                window.ProbeSavedEvidenceEntry();
-                var comparison = desktop.Windows.OfType<SavedEvidenceWindow>().Single();
+                var comparison = await window.ProbeSavedEvidenceEntry();
                 if (pair)
                 {
                     await comparison.ProbePairAsync(primary.DaemonId, peer.DaemonId, selection);
@@ -516,6 +541,7 @@ internal sealed class LeserpentApp : Application
         var localOpenCount = 0;
         var tutorialOpenCount = 0;
         var languageOpenCount = 0;
+        var verifyPresentation = desktop.Args is ["--verify-hub-topology"];
         var topology = new RemoteTopologySnapshot(7,
         [
             new RemoteRuntimeProjection
@@ -568,8 +594,10 @@ internal sealed class LeserpentApp : Application
                 return null;
             },
             _ => "verification only",
-            (_, _) =>
+            (runtime, revision) =>
             {
+                if (revision != topology.Revision || !ReferenceEquals(runtime, topology.Runtimes[0]))
+                    throw new InvalidDataException("Hub row dispatched a stale runtime or revision");
                 runtimeOpenCount++;
                 return null;
             },
@@ -586,10 +614,26 @@ internal sealed class LeserpentApp : Application
             () => { },
             () => { },
             _ => { },
-            () => tutorialOpenCount++,
-            () => languageOpenCount++,
+            () =>
+            {
+                tutorialOpenCount++;
+                if (verifyPresentation) DesktopApplicationLifecycle.ShowTutorial(desktop, localization);
+            },
+            () =>
+            {
+                languageOpenCount++;
+                if (verifyPresentation)
+                    DesktopApplicationLifecycle.ShowLanguageSettings(desktop, localization, [],
+                        (_, _, _) => throw new InvalidOperationException("Unexpected download"));
+            },
             localization,
             accountSession);
+        var finish = BeginWindowVerification(desktop);
+        if (verifyPresentation)
+        {
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
+        }
         RegisterMainWindowLifecycle(desktop, window);
         window.Opened += (_, _) =>
         {
@@ -600,6 +644,14 @@ internal sealed class LeserpentApp : Application
                     window.VerifyTopologyContract();
                     window.VerifyOpenSourceCoreAccess();
                     window.VerifyLayoutEnvelope();
+                    var hubTextSamples = 0;
+                    if (verifyPresentation)
+                    {
+                        await window.AwaitStartupTopologyAsync();
+                        await Dispatcher.Yield(DispatcherPriority.Background);
+                        window.ProbeHubViewport();
+                        window.ProbeHubStatus();
+                    }
                     var localizedAccountLayoutCount = 0;
                     var localizedHubLayoutCount = 0;
                     foreach (var locale in DesktopLocalization.OfficialLocales.Where(
@@ -619,6 +671,11 @@ internal sealed class LeserpentApp : Application
                                 "status.verification_disabled"));
                         window.ProbeLocalizedDynamicPresentation(topology);
                         window.ProbeLocalizedGettingStartedPresentation();
+                        if (verifyPresentation)
+                        {
+                            hubTextSamples += window.ProbeHubTextSizes();
+                            await Dispatcher.Yield(DispatcherPriority.Background);
+                        }
                         window.VerifyLayoutEnvelope();
                         localizedAccountLayoutCount++;
                         localizedHubLayoutCount++;
@@ -641,22 +698,43 @@ internal sealed class LeserpentApp : Application
                             "Hub topology did not render live actionable daemon-owned runtime children");
                     }
                     window.ProbeTopologyFilter();
-                    await window.ProbeRefreshAllControlAsync();
+                    if (verifyPresentation)
+                    {
+                        topology = topology with
+                        {
+                            Revision = topology.Revision + 1,
+                            Runtimes = topology.Runtimes.Reverse().ToArray(),
+                        };
+                        await window.ProbeRefreshFocusAsync();
+                        await window.ProbeRefreshActionsAsync();
+                        if (runtimeOpenCount != 0)
+                            throw new InvalidDataException("Space release opened a replacement Hub row");
+                    }
+                    else
+                    {
+                        await window.ProbeRefreshAllControlAsync();
+                        window.ProbeTutorialEntry();
+                        window.ProbeLanguageEntry();
+                    }
                     window.ProbeFirstRuntimeAction();
-                    window.ProbeGettingStartedEntry();
-                    window.ProbeTutorialEntry();
-                    window.ProbeLanguageEntry();
+                    if (verifyPresentation)
+                    {
+                        window.ProbeOpenActionFocus();
+                        await window.ProbeLanguageRoundtripAsync(desktop);
+                    }
+                    else window.ProbeGettingStartedEntry();
                     if (desktop.Args is ["--verify-hub-lese"])
                     {
-                        await window.ProbeHubRuleAsync(() => desktop.Windows.OfType<HubRuleWindow>().Single());
+                        await window.ProbeHubRuleAsync();
                         Console.WriteLine("Hub Lese: registered=true scoped=true filtered=true retained=true stale_discarded=true edit_reset=true write_denied=true");
                     }
                     if (desktop.Args is ["--verify-saved-evidence-window", var a, var b, ..] probe)
                     {
-                        window.ProbeSavedEvidenceEntry();
-                        var comparison = desktop.Windows.OfType<SavedEvidenceWindow>().Single();
+                        var comparison = await window.ProbeSavedEvidenceEntry();
                         var rule = probe.ElementAtOrDefault(probe.Length >= 5 ? 5 : 3);
                         await comparison.ProbeAsync(a, b, rule);
+                        if (rule != null)
+                            Console.WriteLine("Timeline planner: transport=memory staged=true visible_only=true paste=true approval=true cancellation=true receipt=true");
                         if (probe.Length >= 5)
                         {
                             await comparison.ProbeRecordsAsync(b, probe[3], probe[4], rule);
@@ -668,14 +746,33 @@ internal sealed class LeserpentApp : Application
                     if (runtimeOpenCount != 1
                         || localOpenCount != 1
                         || tutorialOpenCount != 1
-                        || languageOpenCount != 1)
+                        || languageOpenCount != (verifyPresentation ? 2 : 1))
                     {
                         throw new InvalidDataException(
-                            "Hub action routing did not preserve its runtime or tutorial target");
+                            $"Unexpected Hub action counts: runtime={runtimeOpenCount}, "
+                            + $"local={localOpenCount}, tutorial={tutorialOpenCount}, language={languageOpenCount}");
+                    }
+                    if (verifyPresentation)
+                    {
+                        await window.ProbeHubLifetimeAsync(topology);
+                        Console.WriteLine("Hub refresh focus valid: busy_fallback=true, action_return=true, "
+                            + "reading_retained=true, peer_row_stable=true, pending_filter=true, "
+                            + "lesson_return=true, vanished_row_retired=true, busy_return=true, "
+                            + "open_action_return=true, enabled_observed=true, background_scroll=true, "
+                            + "localized_row_return=true, busy_tab_order=true, busy_focus_label=true");
+                        Console.WriteLine("Hub lifetime valid: stale_peers_inert=true, exact_shortcuts=true, "
+                            + "preload_cancelled=true, late_success_discarded=true, late_failure_discarded=true, "
+                            + "provider_cancel_recovered=true, unexpected_fault_recovered=true, timers_stopped=true, "
+                            + "search_deduplicated=true, space_release_guard=true");
                     }
                     Console.WriteLine(
                         $"Hub topology valid: client_root=true, local_daemon=true, remote_daemons=2, live_topologies=3, authority_proofs=3, queue_health=true, runtime_children=6, runtime_actions=6, topology_filter=true, authority_filter=true, cross_authority_runtime_filter=true, empty_filter_state=true, filter_focus_recovery=true, refresh_all_control=true, refresh_all_single_flight=true, card_refresh_join=true, shared_refresh_policy=true, refresh_busy_state=true, refresh_completion_status=true, getting_started=true, recommended_local_action=true, guided_action_help=true, advanced_lifecycle_collapsed=true, onboarding_no_account=true, tutorial_entry=true, language_entry=true, daemon_route=true, authoritative_workspace_gate=true, shared_workspace_launch=true, retained_topology_state=true, revision_regression_fence=true, bounded_auto_refresh=true, bounded_preview=true, bounded_dynamic_text=true, independent_actions=true, legacy_remote_button=false, automation=true, open_source_core=true, core_license=MIT, core_price=free, current_core_paywall=false, account_core_gate=false, daemon_credentials_independent=true, subscription_scope=future_hosted_services_only, subscription_requires_account=true, subscription_requires_entitlement=true, login_only_elevation=false, localized_account_catalogs=7, localized_account_layouts=8, localized_hub_catalogs=7, hub_semantic_keys={DesktopHubCatalogs.KeyCount}, localized_hub_layouts=8, typed_hub_cards=true, opaque_operator_data=true, minimum_hub_layout=true, live_account_language_reprojection=true");
-                    window.Close();
+                    if (verifyPresentation)
+                        Console.WriteLine($"Hub presentation valid: text_samples={hubTextSamples}, "
+                            + "compact_viewport=true, repeat_find=true, offscreen_focus_released=true, "
+                            + "language_in_place=true, tutorial_retained=true, rtl_switch=true, "
+                            + "refresh_focus=true, row_reorder=true, status_paging=true, owned_keyboard_target=true");
+                    finish();
                 }
                 catch (Exception error)
                 {
@@ -683,7 +780,6 @@ internal sealed class LeserpentApp : Application
                 }
             }, TimeSpan.FromMilliseconds(150));
         };
-        window.Closed += (_, _) => desktop.Shutdown(0);
         desktop.MainWindow = window;
     }
 
@@ -1218,21 +1314,40 @@ internal sealed class LeserpentApp : Application
     private static void ConfigureTutorialVerification(
         IClassicDesktopStyleApplicationLifetime desktop)
     {
+        desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var finish = BeginWindowVerification(desktop);
         var localization = DesktopLocalization.ForVerification();
         var window = new DesktopTutorialWindow(localization);
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
         RegisterMainWindowLifecycle(desktop, window);
-        window.Opened += (_, _) =>
+        window.Opened += (_, _) => Dispatcher.UIThread.Post(async () =>
         {
-            window.VerifyAccessibility();
-            window.ProbeNavigationContract();
+            try
+            {
+                await VerifyTutorialAsync();
+                finish();
+            }
+            catch (Exception error)
+            {
+                ReportVerificationFailure(desktop, "desktop tutorial", error);
+            }
+        }, DispatcherPriority.Background);
+        desktop.MainWindow = window;
+
+        async Task VerifyTutorialAsync()
+        {
+            await DesktopReadingWindowProbe.AwaitInitialFocusAsync(window, window.Lesson.CurrentStepButton);
+            window.Lesson.VerifyAccessibility();
+            window.Lesson.ProbeNavigationContract();
             var localizedLayoutCount = 0;
             foreach (var locale in DesktopLocalization.OfficialLocales.Where(
                 locale => locale.BuiltIn))
             {
                 localization.SetPreference(locale.Locale);
-                window.ProbeLocalizedPresentation();
-                window.VerifyAccessibility();
-                window.VerifyLayoutEnvelope();
+                window.Lesson.ProbeLocalizedPresentation();
+                window.Lesson.VerifyAccessibility();
+                window.Lesson.VerifyLayoutEnvelope();
                 localizedLayoutCount++;
             }
             if (localizedLayoutCount != 8)
@@ -1240,22 +1355,24 @@ internal sealed class LeserpentApp : Application
                 throw new InvalidDataException(
                     "desktop tutorial localized layout coverage drifted");
             }
+            var reading = await DesktopReadingWindowProbe.VerifySamplesAsync(window);
             Console.WriteLine(
-                "desktop tutorial valid: offline=true, read_only=true, steps=6, direct_navigation=true, previous_next=true, keyboard=true, automation_ids=10, automation_names=10, help_texts=10, contrast=true, localized_tutorial_catalogs=7, tutorial_semantic_keys=61, localized_layouts=8, localized_step_layouts=48, localized_accessibility=true, live_language_reprojection=true");
-            DispatcherTimer.RunOnce(window.Close, TimeSpan.FromMilliseconds(100));
-        };
-        window.Closed += (_, _) => desktop.Shutdown(0);
-        desktop.MainWindow = window;
+                "desktop tutorial valid: offline=true, read_only=true, steps=6, direct_navigation=true, previous_next=true, keyboard=true, focus_follows_step=true, lesson_scroll_reset=true, automation_ids=10, automation_names=10, help_texts=10, contrast=true, localized_tutorial_catalogs=7, tutorial_semantic_keys=61, localized_layouts=8, localized_step_layouts=48, localized_accessibility=true, live_language_reprojection=true, tab_order=true, visible_focus=true, " + reading);
+        }
     }
 
     private static void ConfigureLanguageVerification(
         IClassicDesktopStyleApplicationLifetime desktop)
     {
+        desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var finish = BeginWindowVerification(desktop);
         var appliedCount = 0;
         var localization = DesktopLocalization.ForVerification(
             DesktopLocalization.SystemPreference,
             "en-US");
         var window = new DesktopLanguageWindow(localization, () => appliedCount++);
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
         RegisterMainWindowLifecycle(desktop, window);
         window.Opened += (_, _) =>
         {
@@ -1263,8 +1380,11 @@ internal sealed class LeserpentApp : Application
             {
                 try
                 {
-                    window.VerifyAccessibility();
-                    window.VerifyLayoutEnvelope();
+                    await DesktopReadingWindowProbe.AwaitInitialFocusAsync(window, window.Form.LanguageChoice);
+                    window.Form.VerifyAccessibility();
+                    window.Form.VerifyLayoutEnvelope();
+                    window.Form.ProbeFeedbackNavigation();
+                    var reading = await DesktopReadingWindowProbe.VerifySamplesAsync(window);
                     var localizationDispatch = new TaskCompletionSource<bool>(
                         TaskCreationOptions.RunContinuationsAsynchronously);
                     EventHandler dispatchProbe = (_, _) => localizationDispatch.TrySetResult(
@@ -1291,9 +1411,9 @@ internal sealed class LeserpentApp : Application
                         var localizedWindow = new DesktopLanguageWindow(
                             DesktopLocalization.ForVerification(locale.Locale),
                             () => { });
-                        localizedWindow.VerifyAccessibility();
-                        localizedWindow.VerifyLayoutEnvelope();
-                        localizedWindow.ProbeLocalizedFailurePresentation();
+                        localizedWindow.Form.VerifyAccessibility();
+                        localizedWindow.Form.VerifyLayoutEnvelope();
+                        localizedWindow.Form.ProbeLocalizedFailurePresentation();
                     }
                     var packRoot = Path.Combine(
                         Path.GetTempPath(),
@@ -1318,46 +1438,79 @@ internal sealed class LeserpentApp : Application
                             "Verification authority",
                             new Uri("https://language.example:9443/"),
                             "/verification/ca.pem");
+                        var download = new DesktopLanguagePackDownload(
+                            source.SourceId, "pt-BR", DesktopLanguagePackStore.OfficialPackVersion,
+                            digest, officialPayload);
                         var packWindow = new DesktopLanguageWindow(
                             packLocalization,
                             () => packAppliedCount++,
                             [source],
-                            (selectedSource, locale, cancellationToken) =>
+                            async (selectedSource, locale, cancellationToken) =>
                             {
+                                await Task.Yield();
                                 cancellationToken.ThrowIfCancellationRequested();
                                 if (selectedSource != source || locale != "pt-BR")
                                 {
                                     throw new InvalidDataException(
                                         "desktop language-pack download routed to the wrong source");
                                 }
-                                return Task.FromResult(new DesktopLanguagePackDownload(
-                                    source.SourceId,
-                                    locale,
-                                    DesktopLanguagePackStore.OfficialPackVersion,
-                                    digest,
-                                    officialPayload));
+                                return download;
                             });
-                        packWindow.VerifyAccessibility();
-                        packWindow.ProbeLanguagePackContract(payload);
-                        await packWindow.ProbeLanguagePackDownloadContractAsync();
-                        packWindow.VerifyLayoutEnvelope();
+                        packWindow.Width = packWindow.MinWidth;
+                        packWindow.Height = packWindow.MinHeight;
+                        packWindow.Show(window);
+                        try
+                        {
+                            await DesktopReadingWindowProbe.AwaitInitialFocusAsync(packWindow, packWindow.Form.LanguageChoice);
+                            packWindow.Form.VerifyAccessibility();
+                            packWindow.Form.ProbeLanguagePackContract(payload);
+                            await packWindow.Form.ProbeLanguagePackDownloadContractAsync();
+                            packWindow.Form.VerifyLayoutEnvelope();
+                        }
+                        finally
+                        {
+                            packWindow.Close();
+                        }
                         var cancellationLocalization =
                             DesktopLocalization.ForLanguagePackVerification(
                                 cancellationRoot);
+                        await DesktopLanguageForm.ProbeLateDownloadAsync(
+                            window, cancellationRoot, cancellationLocalization, source, download);
+                        var attempt = 0;
                         var cancellationWindow = new DesktopLanguageWindow(
                             cancellationLocalization,
                             () => cancellationAppliedCount++,
                             [source],
                             async (_, _, cancellationToken) =>
                             {
+                                if (++attempt <= 2)
+                                {
+                                    await Task.Yield();
+                                    if (attempt == 1) throw new TaskCanceledException("Offline timeout fixture");
+                                    throw new OperationCanceledException("Offline provider cancellation");
+                                }
                                 await Task.Delay(
                                     Timeout.InfiniteTimeSpan,
                                     cancellationToken);
                                 throw new InvalidOperationException(
                                     "cancelled language-pack download resumed");
                             });
-                        await cancellationWindow
-                            .ProbeLanguagePackCancellationContractAsync("it");
+                        cancellationWindow.Width = cancellationWindow.MinWidth;
+                        cancellationWindow.Height = cancellationWindow.MinHeight;
+                        cancellationWindow.Show(window);
+                        try
+                        {
+                            await DesktopReadingWindowProbe.AwaitInitialFocusAsync(
+                                cancellationWindow, cancellationWindow.Form.LanguageChoice);
+                            await cancellationWindow.Form
+                                .ProbeLanguagePackCancellationContractAsync("it");
+                            if (cancellationWindow.IsVisible || attempt != 3)
+                                throw new InvalidDataException("Keyboard cancellation did not close the pack window");
+                        }
+                        finally
+                        {
+                            if (cancellationWindow.IsVisible) cancellationWindow.Close();
+                        }
                     }
                     finally
                     {
@@ -1370,7 +1523,16 @@ internal sealed class LeserpentApp : Application
                             Directory.Delete(cancellationRoot, true);
                         }
                     }
-                    window.ProbeSelectionContract();
+                    var shortcutCount = 0;
+                    var shortcutWindow = new DesktopLanguageWindow(
+                        DesktopLocalization.ForVerification(DesktopLocalization.SystemPreference),
+                        () => shortcutCount++);
+                    shortcutWindow.Show(window);
+                    await DesktopReadingWindowProbe.AwaitInitialFocusAsync(shortcutWindow, shortcutWindow.Form.LanguageChoice);
+                    shortcutWindow.Form.ProbeSelectionContract(viaShortcut: true);
+                    if (shortcutCount != 1 || shortcutWindow.IsVisible)
+                        throw new InvalidDataException("Language shortcut did not apply exactly once");
+                    window.Form.ProbeSelectionContract();
                     var semanticSamples = new Dictionary<string, string>
                     {
                         ["zh-CN"] = "远程 runtime",
@@ -1427,7 +1589,9 @@ internal sealed class LeserpentApp : Application
                             "desktop language controls did not apply their exact mutation count");
                     }
                     Console.WriteLine(
-                        "desktop language controls valid: official_locales=30, complete_builtin_locales=8, builtin_shell_catalogs=8, builtin_layouts=8, builtin_semantic_catalogs=7, builtin_ui_ir_controls=7, system_choice=true, persistent_preference=true, live_apply=true, ui_thread_notifications=true, localized_failure_states=8, language_pack_install=true, language_pack_catalog_download=true, language_pack_source_select=true, language_pack_close_cancellation=true, language_pack_remove=true, language_pack_status=true, language_pack_applied_mutations=3, english_fallback=true, zh_cn_core=true, zh_cn_tutorial_complete=true, builtin_tutorial_complete=true, rtl=true, automation_ids=10, automation_names=10, contrast=true");
+                        "desktop language controls valid: official_locales=30, complete_builtin_locales=8, builtin_shell_catalogs=8, builtin_layouts=8, builtin_semantic_catalogs=7, builtin_ui_ir_controls=7, system_choice=true, persistent_preference=true, live_apply=true, ui_thread_notifications=true, localized_failure_states=8, language_pack_install=true, language_pack_catalog_download=true, language_pack_source_select=true, language_pack_close_cancellation=true, language_pack_remove=true, language_pack_focus=true, language_pack_status=true, language_pack_applied_mutations=3, english_fallback=true, zh_cn_core=true, zh_cn_tutorial_complete=true, builtin_tutorial_complete=true, rtl=true, language_review=true, shortcut_guard=true, automation_ids=11, automation_names=11, contrast=true, tab_order=true, visible_focus=true, live_feedback_reset=true, "
+                        + "provider_cancel_retry=true, late_pack_success_ignored=true, late_pack_failure_ignored=true, " + reading);
+                    finish();
                 }
                 catch (Exception error)
                 {
@@ -1438,7 +1602,6 @@ internal sealed class LeserpentApp : Application
                 }
             }, TimeSpan.FromMilliseconds(100));
         };
-        window.Closed += (_, _) => desktop.Shutdown(0);
         desktop.MainWindow = window;
     }
 
@@ -2130,7 +2293,6 @@ internal sealed class LeserpentApp : Application
         DesktopApplicationLifecycle.ShowLanguageSettings(
             desktop,
             DesktopLanguage(),
-            () => RefreshHub(desktop),
             languagePackSources,
             DownloadLanguagePackAsync);
 

@@ -15,6 +15,51 @@ internal sealed record DesktopTutorialStep(
 
 internal sealed class DesktopTutorialWindow : Window
 {
+    internal DesktopTutorialView Lesson { get; }
+
+    public DesktopTutorialWindow(DesktopLocalization? localization = null)
+    {
+        var locale = localization ?? DesktopLocalization.ForVerification();
+        DesktopTutorialView.VerifyContentContract();
+        Width = DesktopTutorialView.DefaultSize.Width;
+        Height = DesktopTutorialView.DefaultSize.Height;
+        MinWidth = DesktopTutorialView.Compact.Width;
+        MinHeight = DesktopTutorialView.Compact.Height;
+        SizeToContent = SizeToContent.Manual;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        CanResize = true;
+        Background = LeserpentTheme.Canvas;
+        FontFamily = DesktopReadingVisuals.Font;
+        Lesson = new DesktopTutorialView(locale, Close);
+        Content = Lesson;
+        DesktopReadingNavigation.GuardSpaceRelease(this);
+
+        void UpdateTitle()
+        {
+            Title = $"Leserpent / {locale.Text(DesktopTextKey.LearningCenter).TrimEnd('.')}";
+            FlowDirection = locale.FlowDirection;
+        }
+        void LanguageChanged(object? sender, EventArgs args)
+        {
+            UpdateTitle();
+            Lesson.ApplyLocalization();
+        }
+        UpdateTitle();
+        Opened += (_, _) => Lesson.FocusStep();
+        locale.Changed += LanguageChanged;
+        Closed += (_, _) =>
+        {
+            locale.Changed -= LanguageChanged;
+            Lesson.Retire();
+        };
+    }
+}
+
+internal sealed partial class DesktopTutorialView : Grid
+{
+    internal static readonly Size DefaultSize = new(820, 620);
+    internal static readonly Size Compact = new(520, 460);
+    private Action? requestClose;
     private readonly DesktopLocalization localization;
     private readonly List<Control> auditedControls = [];
     private readonly List<Button> stepButtons = [];
@@ -23,6 +68,7 @@ internal sealed class DesktopTutorialWindow : Window
         Foreground = LeserpentTheme.Muted,
         FontSize = 12,
         FontWeight = FontWeight.SemiBold,
+        TextWrapping = TextWrapping.Wrap,
         VerticalAlignment = VerticalAlignment.Center,
     };
     private readonly TextBlock lessonLabel = new()
@@ -31,6 +77,8 @@ internal sealed class DesktopTutorialWindow : Window
         FontSize = 12,
         FontWeight = FontWeight.Bold,
         LetterSpacing = 1.8,
+        TextWrapping = TextWrapping.Wrap,
+        VerticalAlignment = VerticalAlignment.Center,
     };
     private readonly TextBlock lessonTitle = new()
     {
@@ -46,6 +94,13 @@ internal sealed class DesktopTutorialWindow : Window
         TextWrapping = TextWrapping.Wrap,
     };
     private readonly StackPanel lessonPoints = new() { Spacing = 11 };
+    private readonly StackPanel article = new() { Spacing = 16 };
+    private readonly StackPanel guide = new() { Spacing = 5 };
+    private readonly ScrollViewer lessonScroll = new()
+    {
+        VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+        HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+    };
     private readonly TextBlock modelText = new()
     {
         Foreground = LeserpentTheme.Primary,
@@ -53,13 +108,13 @@ internal sealed class DesktopTutorialWindow : Window
         FontSize = 13,
         TextWrapping = TextWrapping.Wrap,
     };
-    private readonly TextBlock tutorialKicker = new();
-    private readonly TextBlock tutorialHeading = new();
-    private readonly TextBlock tutorialBody = new();
+    private readonly TextBlock tutorialKicker = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock tutorialHeading = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock tutorialBody = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Button previousButton = new()
     {
         Content = string.Empty,
-        Padding = new Thickness(16, 8),
+        Padding = new Thickness(10, 8),
     };
     private readonly Button nextButton = new()
     {
@@ -67,33 +122,22 @@ internal sealed class DesktopTutorialWindow : Window
         Background = LeserpentTheme.Accent,
         Foreground = Brushes.Black,
         FontWeight = FontWeight.SemiBold,
-        Padding = new Thickness(20, 8),
+        Padding = new Thickness(14, 8),
     };
     private readonly Button closeButton = new()
     {
         Content = string.Empty,
-        Padding = new Thickness(16, 8),
+        Padding = new Thickness(10, 8),
     };
     private int selectedStep;
-    private DesktopTutorialStep[] currentSteps;
-    private DesktopTutorialStep[] CurrentSteps => currentSteps;
+    private DesktopTutorialStep[] CurrentSteps { get; set; }
+    private (string Language, FlowDirection Direction)? displayedCatalog;
 
-    public DesktopTutorialWindow(DesktopLocalization? localization = null)
+    internal DesktopTutorialView(DesktopLocalization localization, Action close)
     {
-        this.localization = localization ?? DesktopLocalization.ForVerification();
-        currentSteps = DesktopTutorialCatalogs.Steps(this.localization);
-        VerifyContentContract();
-        Title = $"Leserpent / {this.localization.Text(DesktopTextKey.LearningCenter).TrimEnd('.')}";
-        Width = 820;
-        Height = 620;
-        MinWidth = 520;
-        MinHeight = 460;
-        SizeToContent = SizeToContent.Manual;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        CanResize = true;
-        Background = LeserpentTheme.Canvas;
-        FontFamily = new FontFamily("Avenir Next, Segoe UI, sans-serif");
-        FlowDirection = this.localization.FlowDirection;
+        this.localization = localization;
+        requestClose = close;
+        CurrentSteps = DesktopTutorialCatalogs.Steps(localization);
 
         ConfigureNavigationControl(
             progressText,
@@ -105,12 +149,12 @@ internal sealed class DesktopTutorialWindow : Window
             previousButton,
             "desktop-tutorial-previous",
             TutorialText("a11y.previous"),
-            TutorialText("help.previous"));
+            ArrowHelp(next: false));
         ConfigureNavigationControl(
             nextButton,
             "desktop-tutorial-next",
             TutorialText("a11y.next"),
-            TutorialText("help.next"));
+            ArrowHelp(next: true));
         ConfigureNavigationControl(
             closeButton,
             "desktop-tutorial-close",
@@ -121,12 +165,12 @@ internal sealed class DesktopTutorialWindow : Window
         {
             if (selectedStep == CurrentSteps.Length - 1)
             {
-                Close();
+                requestClose?.Invoke();
                 return;
             }
             ShowStep(selectedStep + 1);
         };
-        closeButton.Click += (_, _) => Close();
+        closeButton.Click += (_, _) => requestClose?.Invoke();
 
         var stepGrid = new Grid
         {
@@ -138,7 +182,8 @@ internal sealed class DesktopTutorialWindow : Window
             var capturedIndex = index;
             var button = new Button
             {
-                Content = $"{index + 1:00}",
+                Content = new TextBlock { Text = $"{index + 1:00}" },
+                HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Center,
                 Padding = new Thickness(10, 7),
             };
@@ -164,7 +209,6 @@ internal sealed class DesktopTutorialWindow : Window
             Spacing = 16,
             Children =
             {
-                lessonLabel,
                 lessonTitle,
                 lessonSummary,
                 new Border
@@ -192,60 +236,49 @@ internal sealed class DesktopTutorialWindow : Window
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(12),
             Padding = new Thickness(24, 22),
-            Child = new ScrollViewer
-            {
-                Content = lesson,
-                VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-            },
+            Child = lesson,
         };
-        tutorialKicker.Text = this.localization.Text(DesktopTextKey.TutorialKicker);
         tutorialKicker.Foreground = LeserpentTheme.Accent;
         tutorialKicker.FontSize = 13;
         tutorialKicker.FontWeight = FontWeight.Bold;
         tutorialKicker.LetterSpacing = 2;
-        tutorialHeading.Text = this.localization.Text(DesktopTextKey.TutorialHeading);
         tutorialHeading.Foreground = LeserpentTheme.Primary;
         tutorialHeading.FontSize = 25;
         tutorialHeading.FontWeight = FontWeight.Bold;
-        tutorialBody.Text = this.localization.Text(DesktopTextKey.TutorialBody);
         tutorialBody.Foreground = LeserpentTheme.Muted;
         tutorialBody.FontSize = 13;
-        tutorialBody.TextWrapping = TextWrapping.Wrap;
-        var header = new StackPanel
+        guide.Children.Add(tutorialKicker);
+        guide.Children.Add(tutorialHeading);
+        guide.Children.Add(tutorialBody);
+        article.Children.Add(guide);
+        article.Children.Add(lessonCard);
+        lessonScroll.Content = article;
+        var status = new Grid
         {
-            Spacing = 5,
-            Children =
-            {
-                tutorialKicker,
-                tutorialHeading,
-                tutorialBody,
-            },
-        };
-        var footer = new Grid
-        {
-            ColumnDefinitions = ColumnDefinitions.Parse("Auto,*,Auto,Auto"),
-            ColumnSpacing = 10,
-            Children = { previousButton, progressText, closeButton, nextButton },
+            ColumnDefinitions = ColumnDefinitions.Parse("*,Auto"),
+            ColumnSpacing = 12,
+            Children = { lessonLabel, progressText },
         };
         Grid.SetColumn(progressText, 1);
-        Grid.SetColumn(closeButton, 2);
-        Grid.SetColumn(nextButton, 3);
-        Content = new Grid
+        var footer = new WrapPanel
         {
-            RowDefinitions = RowDefinitions.Parse("Auto,Auto,*,Auto"),
-            RowSpacing = 16,
-            Margin = new Thickness(28, 24),
-            Children = { header, stepGrid, lessonCard, footer },
+            HorizontalAlignment = HorizontalAlignment.Right,
+            ItemSpacing = 10,
+            LineSpacing = 8,
+            Children = { previousButton, closeButton, nextButton },
         };
+        RowDefinitions = RowDefinitions.Parse("Auto,Auto,*,Auto");
+        RowSpacing = 12;
+        Margin = new Thickness(22, 18);
+        Children.Add(status);
+        Children.Add(stepGrid);
+        Children.Add(lessonScroll);
+        Children.Add(footer);
         Grid.SetRow(stepGrid, 1);
-        Grid.SetRow(lessonCard, 2);
+        Grid.SetRow(lessonScroll, 2);
         Grid.SetRow(footer, 3);
-        KeyDown += OnKeyDown;
-        this.localization.Changed += OnLocalizationChanged;
-        Closed += (_, _) => this.localization.Changed -= OnLocalizationChanged;
+        AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         ApplyLocalization();
-        ShowStep(0);
     }
 
     public static void VerifyContentContract()
@@ -290,166 +323,6 @@ internal sealed class DesktopTutorialWindow : Window
         }
     }
 
-    public void VerifyAccessibility()
-    {
-        var ids = new HashSet<string>(StringComparer.Ordinal);
-        if (auditedControls.Count != CurrentSteps.Length + 4
-            || auditedControls.Any(control =>
-                string.IsNullOrWhiteSpace(AutomationProperties.GetAutomationId(control))
-                || string.IsNullOrWhiteSpace(AutomationProperties.GetName(control))
-                || string.IsNullOrWhiteSpace(AutomationProperties.GetHelpText(control))
-                || !ids.Add(AutomationProperties.GetAutomationId(control)!))
-            || LeserpentTheme.MinimumTextContrastRatio < 4.5)
-        {
-            throw new InvalidDataException("desktop tutorial accessibility contract drifted");
-        }
-    }
-
-    public void VerifyLayoutEnvelope()
-    {
-        if (Content is not Control root)
-        {
-            throw new InvalidDataException("desktop tutorial has no control root");
-        }
-        root.Measure(new Size(MinWidth, MinHeight));
-        var desired = root.DesiredSize;
-        if (!double.IsFinite(desired.Width)
-            || !double.IsFinite(desired.Height)
-            || desired.Width <= 0
-            || desired.Height <= 0
-            || desired.Width > MinWidth
-            || desired.Height > MinHeight)
-        {
-            throw new InvalidDataException(
-                "desktop tutorial exceeded its minimum layout envelope");
-        }
-    }
-
-    public void ProbeLocalizedPresentation()
-    {
-        var expected = DesktopTutorialCatalogs.Steps(localization);
-        var originalStep = selectedStep;
-        try
-        {
-            for (var index = 0; index < expected.Length; index++)
-            {
-                ShowStep(index);
-                VerifyLocalizedPresentation(expected);
-                VerifyLayoutEnvelope();
-            }
-        }
-        finally
-        {
-            ShowStep(originalStep);
-        }
-    }
-
-    private void VerifyLocalizedPresentation(DesktopTutorialStep[] expected)
-    {
-        var selected = expected[selectedStep];
-        var finalStep = selectedStep == expected.Length - 1;
-        var renderedPoints = lessonPoints.Children
-            .OfType<Grid>()
-            .Select(point => point.Children.OfType<TextBlock>().Last().Text)
-            .ToArray();
-        if (CurrentSteps.Length != 6
-            || tutorialKicker.Text
-                != localization.Text(DesktopTextKey.TutorialKicker)
-            || tutorialHeading.Text
-                != localization.Text(DesktopTextKey.TutorialHeading)
-            || tutorialBody.Text != localization.Text(DesktopTextKey.TutorialBody)
-            || lessonLabel.Text != selected.Label
-            || lessonTitle.Text != selected.Title
-            || lessonSummary.Text != selected.Summary
-            || modelText.Text != selected.Model
-            || !renderedPoints.SequenceEqual(selected.Points)
-            || previousButton.Content as string
-                != localization.Text(DesktopTextKey.Previous)
-            || closeButton.Content as string
-                != localization.Text(DesktopTextKey.Close)
-            || AutomationProperties.GetName(progressText) != TutorialFormat(
-                "a11y.progress.current",
-                selectedStep + 1,
-                CurrentSteps.Length,
-                selected.Title)
-            || AutomationProperties.GetHelpText(progressText)
-                != TutorialText("help.progress")
-            || AutomationProperties.GetName(previousButton)
-                != TutorialText("a11y.previous")
-            || AutomationProperties.GetHelpText(previousButton)
-                != TutorialText("help.previous")
-            || AutomationProperties.GetName(closeButton)
-                != TutorialText("a11y.close")
-            || AutomationProperties.GetHelpText(closeButton)
-                != TutorialText("help.close")
-            || nextButton.Content as string != localization.Text(
-                finalStep ? DesktopTextKey.Finish : DesktopTextKey.Next)
-            || AutomationProperties.GetName(nextButton) != TutorialText(
-                finalStep ? "a11y.next.finish" : "a11y.next")
-            || AutomationProperties.GetHelpText(nextButton) != TutorialText(
-                finalStep ? "help.next.finish" : "help.next"))
-        {
-            throw new InvalidDataException(
-                "localized desktop tutorial presentation drifted");
-        }
-        for (var index = 0; index < stepButtons.Count; index++)
-        {
-            var step = expected[index];
-            var expectedName = TutorialFormat(
-                index == selectedStep
-                    ? "a11y.step.current"
-                    : "a11y.step.open",
-                index + 1,
-                step.Title);
-            if (AutomationProperties.GetName(stepButtons[index]) != expectedName
-                || AutomationProperties.GetHelpText(stepButtons[index])
-                    != TutorialFormat("help.step.jump", step.Label)
-                || ToolTip.GetTip(stepButtons[index]) as string != step.Title)
-            {
-                throw new InvalidDataException(
-                    "localized desktop tutorial step navigation drifted");
-            }
-        }
-    }
-
-    public void ProbeNavigationContract()
-    {
-        if (selectedStep != 0
-            || previousButton.IsEnabled
-            || nextButton.Content as string != localization.Text(DesktopTextKey.Next))
-        {
-            throw new InvalidDataException("desktop tutorial did not start at its first step");
-        }
-        nextButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        if (selectedStep != 1 || !previousButton.IsEnabled)
-        {
-            throw new InvalidDataException("desktop tutorial next control did not advance");
-        }
-        stepButtons[^1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        if (selectedStep != CurrentSteps.Length - 1
-            || nextButton.Content as string != localization.Text(DesktopTextKey.Finish))
-        {
-            throw new InvalidDataException("desktop tutorial direct navigation did not reach the final step");
-        }
-        if (AutomationProperties.GetName(nextButton)
-            != TutorialText("a11y.next.finish"))
-        {
-            throw new InvalidDataException(
-                "desktop tutorial final action did not update its accessible meaning");
-        }
-        previousButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        stepButtons[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        if (selectedStep != 0
-            || previousButton.IsEnabled
-            || progressText.Text != localization.Format(
-                DesktopTextKey.StepProgress,
-                1,
-                CurrentSteps.Length))
-        {
-            throw new InvalidDataException("desktop tutorial navigation did not restore its first step");
-        }
-    }
-
     private void ConfigureNavigationControl(
         Control control,
         string automationId,
@@ -459,20 +332,22 @@ internal sealed class DesktopTutorialWindow : Window
         AutomationProperties.SetAutomationId(control, automationId);
         AutomationProperties.SetName(control, name);
         AutomationProperties.SetHelpText(control, helpText);
+        if (control is Button) control.FocusAdorner = DesktopReadingVisuals.FocusRing;
         auditedControls.Add(control);
     }
 
-    private void OnLocalizationChanged(object? sender, EventArgs eventArgs)
-    {
-        _ = sender;
-        _ = eventArgs;
-        ApplyLocalization();
-    }
+    internal void FocusStep() => stepButtons[selectedStep].Focus(NavigationMethod.Tab);
+    internal void Retire() => requestClose = null;
 
-    private void ApplyLocalization()
+    internal void ApplyLocalization()
     {
-        currentSteps = DesktopTutorialCatalogs.Steps(localization);
-        Title = $"Leserpent / {localization.Text(DesktopTextKey.LearningCenter).TrimEnd('.')}";
+        // Shell-only packs do not translate the tour. Pinning the already displayed
+        // language still changes the preference, but must not restart the lesson.
+        var catalog = (localization.Active.BuiltIn ? localization.Active.Locale : "en",
+            localization.FlowDirection);
+        if (displayedCatalog == catalog) return;
+        if (displayedCatalog != null) CurrentSteps = DesktopTutorialCatalogs.Steps(localization);
+        displayedCatalog = catalog;
         FlowDirection = localization.FlowDirection;
         tutorialKicker.Text = localization.Text(DesktopTextKey.TutorialKicker);
         tutorialHeading.Text = localization.Text(DesktopTextKey.TutorialHeading);
@@ -481,7 +356,7 @@ internal sealed class DesktopTutorialWindow : Window
         closeButton.Content = localization.Text(DesktopTextKey.Close);
         AutomationProperties.SetHelpText(progressText, TutorialText("help.progress"));
         AutomationProperties.SetName(previousButton, TutorialText("a11y.previous"));
-        AutomationProperties.SetHelpText(previousButton, TutorialText("help.previous"));
+        AutomationProperties.SetHelpText(previousButton, ArrowHelp(next: false));
         AutomationProperties.SetName(closeButton, TutorialText("a11y.close"));
         AutomationProperties.SetHelpText(closeButton, TutorialText("help.close"));
         for (var index = 0; index < stepButtons.Count; index++)
@@ -491,16 +366,24 @@ internal sealed class DesktopTutorialWindow : Window
                 stepButtons[index],
                 TutorialFormat("help.step.jump", CurrentSteps[index].Label));
         }
-        ShowStep(Math.Min(selectedStep, CurrentSteps.Length - 1));
+        RenderStep();
     }
 
     private void ShowStep(int index)
     {
-        if (index < 0 || index >= CurrentSteps.Length)
-        {
-            return;
-        }
+        if (requestClose is null || index < 0 || index >= CurrentSteps.Length || selectedStep == index) return;
         selectedStep = index;
+        RenderStep();
+    }
+
+    private void RenderStep()
+    {
+        lessonScroll.Offset = default;
+        var index = selectedStep;
+        // Introduce the tour once. On later pages the lesson comes first, including for readers.
+        var guideIndex = index == 0 ? 0 : 1;
+        if (article.Children[guideIndex] != guide)
+            article.Children.Move(1 - guideIndex, guideIndex);
         var step = CurrentSteps[index];
         lessonLabel.Text = step.Label;
         lessonTitle.Text = step.Title;
@@ -519,6 +402,7 @@ internal sealed class DesktopTutorialWindow : Window
             button.Foreground = selected ? Brushes.Black : LeserpentTheme.Primary;
             button.BorderBrush = selected ? LeserpentTheme.Accent : LeserpentTheme.PanelBorder;
             button.FontWeight = selected ? FontWeight.Bold : FontWeight.SemiBold;
+            ((TextBlock)button.Content!).TextDecorations = selected ? TextDecorations.Underline : null;
             AutomationProperties.SetName(
                 button,
                 selected
@@ -531,6 +415,8 @@ internal sealed class DesktopTutorialWindow : Window
                         stepIndex + 1,
                         CurrentSteps[stepIndex].Title));
         }
+        if (index == 0 && previousButton.IsFocused)
+            stepButtons[0].Focus(NavigationMethod.Tab);
         previousButton.IsEnabled = index > 0;
         var finalStep = index == CurrentSteps.Length - 1;
         nextButton.Content = finalStep
@@ -545,7 +431,7 @@ internal sealed class DesktopTutorialWindow : Window
             nextButton,
             finalStep
                 ? TutorialText("help.next.finish")
-                : TutorialText("help.next"));
+                : ArrowHelp(next: true));
         progressText.Text = localization.Format(
             DesktopTextKey.StepProgress,
             index + 1,
@@ -565,32 +451,48 @@ internal sealed class DesktopTutorialWindow : Window
     private string TutorialFormat(string key, params object[] values) =>
         DesktopTutorialCatalogs.Format(localization, key, values);
 
+    private static Key ForwardArrow(FlowDirection direction) =>
+        direction == FlowDirection.RightToLeft ? Key.Left : Key.Right;
+
+    private string ArrowHelp(bool next) =>
+        TutorialText(next == (ForwardArrow(localization.FlowDirection) == Key.Right)
+            ? "help.next" : "help.previous");
+
+    private static int? StepForKey(Key key, KeyModifiers modifiers, FlowDirection direction, int step, int count)
+    {
+        if (modifiers != KeyModifiers.None) return null;
+        var target = key switch
+        {
+            Key.Left or Key.Right => step + (key == ForwardArrow(direction) ? 1 : -1),
+            Key.Home => 0,
+            Key.End => count - 1,
+            >= Key.D1 and <= Key.D6 => key - Key.D1,
+            >= Key.NumPad1 and <= Key.NumPad6 => key - Key.NumPad1,
+            _ => (int?)null,
+        };
+        return target is { } index ? Math.Clamp(index, 0, count - 1) : null;
+    }
+
     private void OnKeyDown(object? sender, KeyEventArgs eventArgs)
     {
-        _ = sender;
-        switch (eventArgs.Key)
+        if (eventArgs.Handled || requestClose is null) return;
+        if (StepForKey(eventArgs.Key, eventArgs.KeyModifiers, FlowDirection,
+                selectedStep, CurrentSteps.Length) is { } step)
         {
-            case Key.Left:
-                eventArgs.Handled = true;
-                ShowStep(selectedStep - 1);
-                break;
-            case Key.Right when selectedStep < CurrentSteps.Length - 1:
-                eventArgs.Handled = true;
-                ShowStep(selectedStep + 1);
-                break;
-            case Key.Home:
-                eventArgs.Handled = true;
-                ShowStep(0);
-                break;
-            case Key.End:
-                eventArgs.Handled = true;
-                ShowStep(CurrentSteps.Length - 1);
-                break;
-            case Key.Escape:
-                eventArgs.Handled = true;
-                Close();
-                break;
+            eventArgs.Handled = true;
+            if (step != selectedStep) ShowStep(step);
+            FocusStep();
+            return;
         }
+        if (eventArgs.KeyModifiers != KeyModifiers.None) return;
+        if (eventArgs.Key == Key.Escape)
+        {
+            eventArgs.Handled = true;
+            requestClose();
+            return;
+        }
+        if (eventArgs.Key is Key.Up or Key.Down or Key.PageUp or Key.PageDown)
+            eventArgs.Handled = DesktopReadingNavigation.Move(lessonScroll, eventArgs.Key, lessonSummary.FontSize);
     }
 
     private static Control Point(string text)

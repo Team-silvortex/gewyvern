@@ -145,7 +145,7 @@ Before cutting a release, use `cargo dev version check` to verify that Cargo,
 product version. Preview a deliberate version change before applying it:
 
 ```bash
-cargo dev version set 2.9.5 --dry-run
+cargo dev version set 2.9.6 --dry-run
 ```
 
 Removing `--dry-run` applies the update transactionally. CI also compares a
@@ -424,7 +424,7 @@ root using the default target directory:
 ```sh
 cargo build --locked --profile lean -p leserpentd -p leserpent-cli
 cargo build --locked --profile lean --manifest-path apps/leserpent-lese/Cargo.toml --target-dir target
-LESERPENTD_PATH="$PWD/target/lean/leserpentd" cargo test --locked --profile lean -p leserpent-cli --test live_evidence -- --include-ignored
+LESERPENTD_PATH="$PWD/target/lean/leserpentd" cargo test --locked --profile lean -p leserpent-cli --test live_evidence -- --include-ignored --test-threads=1
 ```
 
 The desktop tests use temporary databases, self-signed loopback endpoints
@@ -440,6 +440,60 @@ checks each client's estimated range against a known offset, compares
 the remaining projection, then disconnects the peer and checks that the
 Hub clears the old range and ticks. No existing
 credentials, real collector, Team login or export files are needed.
+On Linux the authorized-read test supplies a nonexistent `XDG_DATA_HOME`
+and expects the read-only Hub not to create it. Do not prepopulate that
+path to make a fresh-profile failure disappear.
+
+The clocked case also requests the [timeline Harness](../apps/leserpent-lese/README.md#timeline-harness)
+on the same view before and after disconnect. The desktop test pipe
+accepts fixed triggers only: `r` reads the selected pair, `v` reads the
+pair once and then activates its card without a second fetch, `p` runs the
+in-memory proposal probe on a fresh comparison and `q` closes the window.
+The clocked fixture offers two rows, then only the missing B row after
+disconnect. No provider, source code or model input is accepted on this
+pipe. A window accepts at most 16 triggers.
+The test compares the CLI and Hub receipts separately from the time
+estimates and checks both publishers' request counts. For the offline
+desktop check, pass the rule argument so the evaluator is present:
+
+```sh
+"$LESERPENT_AVALONIA_PATH" --verify-saved-evidence-window docs/examples/dns-saved-a.json docs/examples/dns-saved-b.json docs/examples/dns-overlap.lese
+cargo test --locked --profile lean --manifest-path apps/leserpent-lese/Cargo.toml --target-dir target --test hub harness::
+```
+
+The first command also needs `LESERPENTD_PATH` as above. It exercises
+real controls, cancellation, a successful reply held through equal-value
+replacement, altered text, a stale receipt and simulated evaluator absence.
+An ordinary repeat also has to clear the result and its accessible name.
+With a rule the same command exercises the [single-row planner](../apps/leserpent-lese/README.md#single-row-proposals).
+Expect `Timeline planner: transport=memory`: the HTTP handler is in memory,
+but card discovery, source checks, approval, Lese execution and readback
+use the desktop controls and local executable. No API key is loaded and
+no billable call is made. Check both the recorded row and a missing B,
+a declined or mismatched proposal, cancellation during generation and a
+late execution receipt. The second command replays the recorded anonymous
+timelines and checks each available row separately. Neither is a live
+provider, installed-package or independent-host check.
+
+For a macOS bundle, set `APP` to the path of the local `Leserpent.app`.
+From the repository root, check the bundled executables instead of a
+development helper. This probe uses a simulated planner and credential
+store, not the paid provider:
+
+```sh
+codesign --verify --deep --strict "$APP"
+env -u OPENAI_API_KEY -u LESERPENTD_PATH -u LESERPENT_DAEMON_PATH \
+  "$APP/Contents/MacOS/Leserpent.Avalonia" --verify-saved-evidence-window \
+  docs/examples/dns-saved-a.json docs/examples/dns-saved-b.json \
+  docs/examples/dns-binding-a.json docs/examples/dns-binding-b.json \
+  docs/examples/dns-overlap.lese
+```
+
+Changing the displayed card must not call the provider. Changing the
+preview source or target must not dispatch a read, even if a later
+receipt check would have failed. For manual review, use
+`--compare-saved docs/examples/dns-saved-a.json docs/examples/dns-saved-b.json`
+instead; **Ask OpenAI once** in that window is a real, billable action.
 
 For real collectors, keep the two endpoints and trust roots separate. Use
 the [connected comparison](../LESERPENT.md#compare-connected-captures)
@@ -463,14 +517,46 @@ to create a raw overlap without concurrent intervals. Repeat with single
 markers, an empty window, a disconnected publisher, absent/restored clock
 samples and an incomplete capture. Compare each client's own uncertainty
 to the independent reference, not just to the other client's midpoint.
-The recorded trial used synthetic publishers; repeat with the production
-collector inside each guest before claiming that end-to-end combination.
+That first trial used synthetic publishers. To reproduce the subsequent
+[live collector trial](leserpent-2-roadmap.md#live-collector-timeline), use
+the two-guest setup below with these changes:
 
-Replay the [normalized readings](../project/status/evidence/leserpent_timeline_pair_20261227.json)
+1. Use `--protocol dns --entry udp --capture-window-ms 14500 --capture-ring-kib 256`
+   and a 128-fact limit on each collector. Start B's guest RTC at −8 s,
+   +8 s or UTC. Use local request/reply traffic only. Bracket wall time
+   and independent collector health readings before and after each pair.
+2. For overlap, issue two bursts per side roughly 2.6 s apart. For
+   staggered spans, start on fresh generations, space each side's two
+   bursts by about 1.85 s and delay the lagging side by the measured skew.
+   With UTC use a 4.5 s delay on B. For narrow spans use one exchange per
+   guest. Inspect both reported and estimated relations.
+3. Deliberately place B's bursts just **after** rollover. Read the closed
+   window and its successor. Compare the change in cumulative retained
+   count with B's next window, not the window still being served. Exercise
+   empty windows on both sides, then stop only B's collector.
+4. Restart B with `--capture-max-facts 4`. Send five exchanges, then
+   one in the next window. Check that the 16 discarded observations
+   remain visible, even in the window that fits. Check B's final accounting
+   and exit 3. Restore 128 and require a new run under the same authority.
+   Stop cleanly and check exit 0. These collector exits are separate from
+   the client's exit 3 while observing running sources.
+
+For the [Harness trial](leserpent-2-roadmap.md#harness-readback-trial),
+add `--lese-harness timeline` to the CLI and use `v` in the same Hub
+window for each of the 11 pairs per guest configuration. Require both
+clients to report one observation in two effects with `status=verified`,
+including missing or incomplete views. Match the public receipts; do not
+compare private visit IDs or require identical clock bounds. Immediately
+after the first pair use `r` before the publications change. The matching
+plain view must have no receipt. Count that control separately.
+
+Replay the [synthetic publications](../project/status/evidence/leserpent_timeline_pair_20261227.json)
+and [collector readings](../project/status/evidence/leserpent_collector_timeline_20261227.json)
 without a VM, daemon, network or desktop:
 
 ```sh
 cargo test --locked --profile lean -p leserpent-protocol --lib saved_evidence::tests::clock_replay
+cargo test --locked --profile lean -p leserpent-protocol --lib saved_evidence::tests::collector_replay
 ```
 
 To repeat the [two-guest trial](leserpent-2-roadmap.md#two-guest-recovery-check)

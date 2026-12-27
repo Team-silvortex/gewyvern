@@ -1,0 +1,4 @@
+fn main() =
+  bind(card: gui.find(name: "timeline"),
+    body: bind(readback: gui.observe(target: card, field: "value"),
+      body: readback))

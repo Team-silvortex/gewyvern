@@ -148,9 +148,14 @@ internal sealed partial class SavedEvidenceWindow : Window
         form.Children.Add(summary);
         form.Children.Add(ruleResult);
         form.Children.Add(timeline);
+        form.Children.Add(HarnessPanel());
         form.Children.Add(cards);
         Content = new ScrollViewer { Content = form };
-        Closed += (_, _) => lifetime.Cancel();
+        Closed += (_, _) =>
+        {
+            BindHarness(null);
+            lifetime.Cancel();
+        };
     }
 
     private string Text(string key) => DesktopHubCatalogs.Resolve(locale, $"evidence.{key}");
@@ -237,6 +242,7 @@ internal sealed partial class SavedEvidenceWindow : Window
 
     private void InvalidateComparison()
     {
+        BindHarness(null);
         summary.Text = "";
         timeline.Children.Clear();
         timeline.IsVisible = false;
@@ -433,13 +439,18 @@ internal sealed partial class SavedEvidenceWindow : Window
             throw new InvalidDataException("Offline mode retained daemon evidence");
     }
 
-    internal async Task ProbeAsync(string first, string second, string? rule = null)
+    internal Task<SavedComparison?> OpenSavedAsync(string first, string second, string? rule = null)
     {
         live.IsChecked = false;
-        SelectFile(left, first);
-        SelectFile(right, second);
+        SelectFile(left, first == "-" ? null : first);
+        SelectFile(right, second == "-" ? null : second);
         SelectRule(rule);
-        var comparison = await CompareAsync();
+        return CompareAsync();
+    }
+
+    internal async Task ProbeAsync(string first, string second, string? rule = null)
+    {
+        var comparison = await OpenSavedAsync(first, second, rule);
         if (comparison == null || summary.Text != Text("overlapping_facts") || !timeline.IsVisible
             || (rule != null && ruleResult.Text != Text("rule_passed"))
             || left.Result.Children.Count == 0 || right.Result.Children.Count == 0)
@@ -454,7 +465,17 @@ internal sealed partial class SavedEvidenceWindow : Window
             throw new InvalidDataException("Saved comparison did not stack in a narrow window");
         CheckTimeline(comparison.Timeline);
         CheckTrackLayout();
+        if (rule != null)
+        {
+            await ProbeReviewOwnershipAsync(comparison.Timeline);
+            if ((await CompareAsync())?.Timeline != comparison.Timeline)
+                throw new InvalidDataException("The repeat did not display the same comparison");
+            CheckNoReview();
+            await ProbePlannerAsync("timeline.recorded");
+        }
         SelectFile(right, null);
+        if (harness.IsVisible || reviewResult.IsVisible || reviewTask != null || displayed != null)
+            throw new InvalidDataException("Changing the source retained a timeline visit");
         if (summary.Text != "" || timeline.IsVisible || timeline.Children.Count != 0 || ruleResult.IsVisible || left.Result.Children.Count != 0 || right.Result.Children.Count != 0)
             throw new InvalidDataException("Saved comparison retained an old selection");
         var gap = await CompareAsync();
@@ -464,6 +485,10 @@ internal sealed partial class SavedEvidenceWindow : Window
             throw new InvalidDataException("Missing source obscured peer evidence");
         CheckTimeline(gap.Timeline);
         if (rule is null) return;
+        await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(
+            () => { }, Avalonia.Threading.DispatcherPriority.Background);
+        await ProbeHarnessAsync();
+        await ProbePlannerAsync("timeline.gap_b");
         SelectRule(null);
         await CompareAsync();
         if (ruleResult.IsVisible || ruleFile.IsVisible || summary.Text != Text("gaps"))

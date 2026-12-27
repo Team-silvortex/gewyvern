@@ -2,9 +2,19 @@ use serde_json::{Value, json};
 use std::io::Write;
 use std::process::{Command, Stdio};
 
+#[path = "hub/harness.rs"]
+mod harness;
+
 const RULE: &str = include_str!("../../../docs/examples/hub-live.lese");
 
 fn run(command: &str, input: &Value) -> Option<Value> {
+    submit(
+        command,
+        (!input.is_null()).then(|| input.to_string()).as_deref(),
+    )
+}
+
+fn submit(command: &str, input: Option<&str>) -> Option<Value> {
     let mut child = Command::new(env!("CARGO_BIN_EXE_leserpent-lese"))
         .arg(command)
         .stdin(Stdio::piped())
@@ -12,12 +22,12 @@ fn run(command: &str, input: &Value) -> Option<Value> {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    if !input.is_null() {
+    if let Some(input) = input {
         child
             .stdin
             .take()
             .unwrap()
-            .write_all(input.to_string().as_bytes())
+            .write_all(input.as_bytes())
             .unwrap();
     }
     let output = child.wait_with_output().unwrap();

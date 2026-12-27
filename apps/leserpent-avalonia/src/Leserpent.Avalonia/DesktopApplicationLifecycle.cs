@@ -92,7 +92,7 @@ internal static class DesktopApplicationLifecycle
 
     public static void VerifyContract()
     {
-        DesktopTutorialWindow.VerifyContentContract();
+        DesktopTutorialView.VerifyContentContract();
         DesktopLocalization.VerifyContract();
         if (RequiredMenuItems.Length != 6
             || RequiredMenuItems.Distinct(StringComparer.Ordinal).Count() != 6
@@ -177,7 +177,6 @@ internal static class DesktopApplicationLifecycle
     internal static void ShowLanguageSettings(
         IClassicDesktopStyleApplicationLifetime desktop,
         DesktopLocalization localization,
-        Action applied,
         IReadOnlyList<DesktopLanguagePackSource> languagePackSources,
         Func<
             DesktopLanguagePackSource,
@@ -194,9 +193,8 @@ internal static class DesktopApplicationLifecycle
         }
         var window = new DesktopLanguageWindow(
             localization,
-            applied,
-            languagePackSources,
-            downloadLanguagePack);
+            languagePackSources: languagePackSources,
+            downloadLanguagePack: downloadLanguagePack);
         var owner = desktop.MainWindow is { IsVisible: true } mainWindow
             ? mainWindow
             : desktop.Windows.FirstOrDefault(candidate =>

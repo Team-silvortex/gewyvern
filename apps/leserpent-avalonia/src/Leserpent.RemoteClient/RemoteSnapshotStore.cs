@@ -18,15 +18,8 @@ public sealed class RemoteSnapshotStore
         endpointHash = HashEndpoint(endpoint);
     }
 
-    public static string DefaultPath(Uri endpoint)
-    {
-        var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (string.IsNullOrWhiteSpace(root))
-        {
-            throw new InvalidOperationException("local application data directory is unavailable");
-        }
-        return Path.Combine(root, "leserpent", $"remote-{HashEndpoint(endpoint)}.json");
-    }
+    public static string DefaultPath(Uri endpoint) =>
+        Path.Combine(LeserpentDataPaths.LocalDirectory(), $"remote-{HashEndpoint(endpoint)}.json");
 
     public RemoteSnapshotCache? Load()
     {

@@ -7,7 +7,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 
-internal sealed class HubWindow : Window
+internal sealed partial class HubWindow : Window
 {
     private const int MaxVisibleRuntimesPerDaemon = 6;
     private static readonly IReadOnlyList<ProductCapability> HubOpenSourceCoreCapabilities =
@@ -34,6 +34,7 @@ internal sealed class HubWindow : Window
     private readonly CancellationTokenSource lifetime = new();
     private Task<RemoteTopologyRefreshSummary>? refreshAllPresentationOperation;
     private bool operatorRefreshRequested;
+    private string projectedFilter = string.Empty;
     private readonly DispatcherTimer topologyRefreshTimer = new()
     {
         Interval = TimeSpan.FromSeconds(30),
@@ -45,6 +46,8 @@ internal sealed class HubWindow : Window
     private readonly int daemonCardCount;
     private readonly int expectedAuditedControlCount;
     private readonly DesktopLocalization localization;
+    private readonly List<Action> labelBindings = [];
+    private DesktopHubText? statusPresentation;
     private readonly SilvortexAccountControl accountControl;
     private readonly StackPanel topologyRoot = new() { Spacing = 10 };
     private readonly TextBox topologyFilterBox = new()
@@ -100,6 +103,7 @@ internal sealed class HubWindow : Window
         Foreground = LeserpentTheme.Muted,
         FontSize = 12,
         FontWeight = FontWeight.SemiBold,
+        TextWrapping = TextWrapping.Wrap,
         VerticalAlignment = VerticalAlignment.Center,
     };
     private readonly Border topologyFilterEmpty = new()
@@ -123,6 +127,14 @@ internal sealed class HubWindow : Window
         FontWeight = FontWeight.SemiBold,
         TextWrapping = TextWrapping.Wrap,
         IsVisible = false,
+    };
+    private readonly ScrollViewer statusArea = new()
+    {
+        MaxHeight = 112,
+        Focusable = false,
+        IsTabStop = true,
+        FocusAdorner = DesktopReadingVisuals.FocusRing,
+        HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
     };
 
     public HubWindow(
@@ -153,13 +165,6 @@ internal sealed class HubWindow : Window
         ProductAccessPolicy.RequireCompleteOpenSourceCore(HubOpenSourceCoreCapabilities);
         daemonCardCount = connections.Count + (localSupported ? 1 : 0);
         expectedAuditedControlCount = 18 + daemonCardCount + connections.Count * 3 + (localSupported ? 3 : 0);
-        topologyFilterBox.PlaceholderText = localization.Text(DesktopTextKey.FindDaemonOrRuntime);
-        clearTopologyFilterButton.Content = localization.Text(DesktopTextKey.Clear);
-        refreshAllTopologyButton.Content = localization.Text(DesktopTextKey.RefreshAll);
-        tutorialButton.Content = localization.Text(DesktopTextKey.QuickTour);
-        languageButton.Content = localization.Text(DesktopTextKey.Language);
-        ((TextBlock)topologyFilterEmpty.Child!).Text =
-            localization.Text(DesktopTextKey.NoTopologyMatches);
         refreshAllTopologyButton.IsEnabled = daemonCardCount > 0;
         Title = "Leserpent / Hub";
         Width = 900;
@@ -175,33 +180,28 @@ internal sealed class HubWindow : Window
 
         var addButton = new Button
         {
-            Content = localization.Text(DesktopTextKey.AddDaemon),
             Padding = new Thickness(17, 9),
             Margin = new Thickness(0, 0, 8, 8),
             VerticalAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetAutomationId(addButton, "hub-add-daemon");
-        AutomationProperties.SetName(addButton, HubText("a11y.add_daemon"));
-        SetActionGuidance(addButton, HubText("a11y.add_daemon"));
+        BindAction(addButton, DesktopTextKey.AddDaemon, "a11y.add_daemon");
         auditedControls.Add(addButton);
-        addButton.Click += (_, _) => addConnection();
+        BindClick(addButton, addConnection);
 
         var deployButton = new Button
         {
-            Content = localization.Text(DesktopTextKey.DeployDaemon),
             Padding = new Thickness(17, 9),
             Margin = new Thickness(0, 0, 8, 8),
             VerticalAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetAutomationId(deployButton, "hub-deploy-daemon");
-        AutomationProperties.SetName(deployButton, HubText("a11y.deploy_daemon"));
-        SetActionGuidance(deployButton, HubText("a11y.deploy_daemon"));
+        BindAction(deployButton, DesktopTextKey.DeployDaemon, "a11y.deploy_daemon");
         auditedControls.Add(deployButton);
-        deployButton.Click += (_, _) => deployDaemon();
+        BindClick(deployButton, deployDaemon);
 
         var retireDaemonButton = new Button
         {
-            Content = localization.Text(DesktopTextKey.RetireDaemon),
             Background = LeserpentTheme.Destructive,
             Foreground = Brushes.White,
             FontWeight = FontWeight.SemiBold,
@@ -210,29 +210,23 @@ internal sealed class HubWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetAutomationId(retireDaemonButton, "hub-retire-daemon");
-        AutomationProperties.SetName(
-            retireDaemonButton,
-            HubText("a11y.retire_daemon"));
-        SetActionGuidance(retireDaemonButton, HubText("a11y.retire_daemon"));
+        BindAction(retireDaemonButton, DesktopTextKey.RetireDaemon, "a11y.retire_daemon");
         auditedControls.Add(retireDaemonButton);
-        retireDaemonButton.Click += (_, _) => retireDaemon();
+        BindClick(retireDaemonButton, retireDaemon);
 
         var provisionButton = new Button
         {
-            Content = localization.Text(DesktopTextKey.ProvisionGewyvern),
             Padding = new Thickness(17, 9),
             Margin = new Thickness(0, 0, 8, 8),
             VerticalAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetAutomationId(provisionButton, "hub-provision-gewyvern");
-        AutomationProperties.SetName(provisionButton, HubText("a11y.provision_runtime"));
-        SetActionGuidance(provisionButton, HubText("a11y.provision_runtime"));
+        BindAction(provisionButton, DesktopTextKey.ProvisionGewyvern, "a11y.provision_runtime");
         auditedControls.Add(provisionButton);
-        provisionButton.Click += (_, _) => provisionRuntime();
+        BindClick(provisionButton, provisionRuntime);
 
         var retireButton = new Button
         {
-            Content = localization.Text(DesktopTextKey.RetireGewyvern),
             Background = LeserpentTheme.Destructive,
             Foreground = Brushes.White,
             FontWeight = FontWeight.SemiBold,
@@ -241,32 +235,28 @@ internal sealed class HubWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetAutomationId(retireButton, "hub-retire-gewyvern");
-        AutomationProperties.SetName(
-            retireButton,
-            HubText("a11y.retire_runtime"));
-        SetActionGuidance(retireButton, HubText("a11y.retire_runtime"));
+        BindAction(retireButton, DesktopTextKey.RetireGewyvern, "a11y.retire_runtime");
         auditedControls.Add(retireButton);
-        retireButton.Click += (_, _) => retireRuntime();
+        BindClick(retireButton, retireRuntime);
 
         AutomationProperties.SetAutomationId(tutorialButton, "hub-open-tutorial");
-        AutomationProperties.SetName(tutorialButton, HubText("a11y.tutorial"));
-        AutomationProperties.SetHelpText(
-            tutorialButton,
-            HubText("help.tutorial"));
-        ToolTip.SetTip(tutorialButton, HubText("tooltip.tutorial"));
+        BindLabels(() =>
+        {
+            tutorialButton.Content = localization.Text(DesktopTextKey.QuickTour);
+            AutomationProperties.SetName(tutorialButton, HubText("a11y.tutorial"));
+            AutomationProperties.SetHelpText(tutorialButton, HubText("help.tutorial"));
+            ToolTip.SetTip(tutorialButton, HubText("tooltip.tutorial"));
+            languageButton.Content = localization.Text(DesktopTextKey.Language);
+            AutomationProperties.SetName(languageButton, localization.Text(DesktopTextKey.LanguagePreference));
+            AutomationProperties.SetHelpText(languageButton, localization.Text(DesktopTextKey.AppliesImmediately));
+        });
         tutorialButton.Margin = new Thickness(0, 0, 8, 8);
         auditedControls.Add(tutorialButton);
-        tutorialButton.Click += (_, _) => openTutorial();
+        BindClick(tutorialButton, openTutorial);
 
         AutomationProperties.SetAutomationId(languageButton, "hub-open-language");
-        AutomationProperties.SetName(
-            languageButton,
-            localization.Text(DesktopTextKey.LanguagePreference));
-        AutomationProperties.SetHelpText(
-            languageButton,
-            localization.Text(DesktopTextKey.AppliesImmediately));
         auditedControls.Add(languageButton);
-        languageButton.Click += (_, _) => openLanguage();
+        BindClick(languageButton, openLanguage);
 
         var gettingStartedActions = new WrapPanel
         {
@@ -275,10 +265,8 @@ internal sealed class HubWindow : Window
         };
         if (localSupported)
         {
-            var localName = localization.Text(DesktopTextKey.LocalOrchestra);
             var startLocalButton = new Button
             {
-                Content = $"{localization.Text(DesktopTextKey.Open)} {localName}",
                 Background = LeserpentTheme.Accent,
                 Foreground = Brushes.Black,
                 FontWeight = FontWeight.SemiBold,
@@ -289,15 +277,8 @@ internal sealed class HubWindow : Window
             AutomationProperties.SetAutomationId(
                 startLocalButton,
                 "hub-start-local-orchestra");
-            AutomationProperties.SetName(
-                startLocalButton,
-                HubFormat("a11y.open_daemon", Safe(localName)));
-            SetActionGuidance(startLocalButton, HubText("onboarding.body"));
             auditedControls.Add(startLocalButton);
-            startLocalButton.Click += (_, _) => OpenDaemon(
-                openLocal,
-                startLocalButton,
-                localName);
+            BindClick(startLocalButton, () => OpenDaemon(openLocal, startLocalButton, null));
             gettingStartedActions.Children.Add(startLocalButton);
         }
         else
@@ -309,16 +290,20 @@ internal sealed class HubWindow : Window
         gettingStartedActions.Children.Add(tutorialButton);
         var compare = new Button
         {
-            Content = HubText("evidence.open"),
             Margin = new Thickness(0, 0, 8, 8),
             Padding = new Thickness(14, 7),
         };
         AutomationProperties.SetAutomationId(compare, "hub-compare-saved");
-        AutomationProperties.SetName(compare, HubText("evidence.open"));
-        SetActionGuidance(compare, HubText("evidence.intro"));
+        BindLabels(() =>
+        {
+            compare.Content = HubText("evidence.open");
+            AutomationProperties.SetName(compare, HubText("evidence.open"));
+            SetActionGuidance(compare, HubText("evidence.intro"));
+        });
         auditedControls.Add(compare);
         compare.Click += async (_, _) =>
         {
+            if (!CanInvoke(compare)) return;
             // A scheduled refresh would invalidate the selected transports
             // while their owner is blocked by this modal dialog.
             topologyRefreshTimer.Stop();
@@ -367,7 +352,7 @@ internal sealed class HubWindow : Window
         };
         AutomationProperties.SetAutomationId(gettingStartedCard, "hub-getting-started");
         auditedControls.Add(gettingStartedCard);
-        ApplyGettingStartedLocalization();
+        BindLabels(ApplyGettingStartedLocalization);
 
         var heading = new Grid
         {
@@ -390,20 +375,19 @@ internal sealed class HubWindow : Window
                     FontWeight = FontWeight.Bold,
                     LetterSpacing = 2.2,
                 },
-                new TextBlock
+                BindText(DesktopTextKey.ControlTopology, new TextBlock
                 {
-                    Text = localization.Text(DesktopTextKey.ControlTopology),
                     Foreground = LeserpentTheme.Primary,
                     FontSize = 31,
                     FontWeight = FontWeight.Bold,
-                },
-                new TextBlock
+                    TextWrapping = TextWrapping.Wrap,
+                }),
+                BindText(DesktopTextKey.HubSubcopy, new TextBlock
                 {
-                    Text = localization.Text(DesktopTextKey.HubSubcopy),
                     Foreground = LeserpentTheme.Muted,
                     FontSize = 13,
                     TextWrapping = TextWrapping.Wrap,
-                },
+                }),
                 new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
@@ -423,7 +407,9 @@ internal sealed class HubWindow : Window
         Grid.SetRow(gettingStartedCard, 1);
         heading.Children.Add(gettingStartedCard);
 
-        topologyRoot.Children.Add(CreateClientRoot(connections.Count, localSupported));
+        var client = new Border();
+        BindLabels(() => client.Child = CreateClientRoot(connections.Count, localSupported));
+        topologyRoot.Children.Add(client);
 
         var branch = new Border
         {
@@ -439,11 +425,7 @@ internal sealed class HubWindow : Window
         if (localSupported)
         {
             topologyRoot.Children.Add(CreateDaemonCard(
-                "local-orchestra",
-                localization.Text(DesktopTextKey.LocalOrchestra),
-                localization.Text(DesktopTextKey.ManagedOnDevice),
-                localization.Text(DesktopTextKey.Local),
-                localization.Text(DesktopTextKey.EphemeralSessionAuthority),
+                null,
                 openLocal,
                 openLocalRuntime,
                 loadLocalTopology,
@@ -454,13 +436,7 @@ internal sealed class HubWindow : Window
         {
             var captured = connection;
             topologyRoot.Children.Add(CreateDaemonCard(
-                connection.DaemonId,
-                connection.DisplayName,
-                connection.Profile.Endpoint,
-                HubText("kind.remote"),
-                connection.Profile.BootstrapTrustHandle is { } trustHandle
-                    ? $"TRUST  {trustHandle}"
-                    : $"CA  {Path.GetFileName(connection.Profile.CertificateAuthorityPath)}",
+                connection,
                 () => openRemote(captured),
                 (runtime, revision) => openRemoteRuntime(captured, runtime, revision),
                 cancellationToken => loadRemoteTopology(captured, cancellationToken),
@@ -476,12 +452,11 @@ internal sealed class HubWindow : Window
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(10),
                 Padding = new Thickness(20),
-                Child = new TextBlock
+                Child = BindText(DesktopTextKey.NoAuthorities, new TextBlock
                 {
-                    Text = localization.Text(DesktopTextKey.NoAuthorities),
                     Foreground = LeserpentTheme.Muted,
                     TextWrapping = TextWrapping.Wrap,
-                },
+                }),
             });
         }
 
@@ -503,7 +478,7 @@ internal sealed class HubWindow : Window
         {
             Orientation = Orientation.Horizontal,
             Spacing = 8,
-            Children = { clearTopologyFilterButton, refreshAllTopologyButton },
+            Children = { clearTopologyFilterButton, new RefreshSlot(refreshAllTopologyButton) },
         };
         var topologyFilter = new Grid
         {
@@ -522,29 +497,53 @@ internal sealed class HubWindow : Window
         Grid.SetRow(topologyFilterSummary, 1);
         Grid.SetColumnSpan(topologyFilterSummary, 2);
 
-        Content = new Grid
+        // Keep a single scroll path from the first action to the last card.
+        // A fixed header plus a wrapped onboarding panel can exceed the window.
+        body = new ScrollViewer
         {
-            RowDefinitions = RowDefinitions.Parse("Auto,Auto,*,Auto"),
-            RowSpacing = 18,
-            Margin = new Thickness(34, 28),
-            Children =
+            Focusable = true,
+            IsTabStop = false,
+            FocusAdorner = DesktopReadingVisuals.FocusRing,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+            Content = new StackPanel
             {
-                heading,
-                topologyFilter,
-                new ScrollViewer
-                {
-                    Content = topologyRoot,
-                    VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-                    HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-                },
-                statusText,
+                Spacing = 18,
+                Children = { heading, topologyFilter, topologyRoot },
             },
         };
-        Grid.SetRow(topologyFilter, 1);
-        Grid.SetRow(((Grid)Content).Children[2], 2);
-        Grid.SetRow(statusText, 3);
+        statusArea.Content = new Border { Margin = new Thickness(8, 4), Child = statusText };
+        BindLabels(() =>
+        {
+            AutomationProperties.SetName(body, localization.Text(DesktopTextKey.ControlTopology));
+            AutomationProperties.SetName(statusArea, HubText("a11y.status"));
+        });
+        DesktopReadingNavigation.ObserveViewport(body, reading =>
+        {
+            if (lifetime.IsCancellationRequested) return;
+            if (reading) KeepReadingPosition();
+            DesktopReadingNavigation.KeepFocusVisible(body, reading);
+        });
+        statusArea.ScrollChanged += (_, _) =>
+        {
+            if (lifetime.IsCancellationRequested) return;
+            var overflow = statusArea.ScrollBarMaximum.Y > 0;
+            if (!overflow && statusArea.IsFocused) body.Focus(NavigationMethod.Tab);
+            statusArea.Focusable = overflow;
+        };
+        AddHandler(KeyDownEvent, OnReadingKeyDown, RoutingStrategies.Tunnel);
+        Grid.SetRow(statusArea, 1);
+        Content = new Grid
+        {
+            RowDefinitions = RowDefinitions.Parse("*,Auto"),
+            RowSpacing = 10,
+            Margin = new Thickness(34, 28),
+            Children = { body, statusArea },
+        };
         ApplyTopologyFilter();
 
+        localization.Changed += OnLanguageChanged;
+        TrackTopologyFocus();
+        DesktopReadingNavigation.GuardSpaceRelease(this);
         KeyDown += OnHubKeyDown;
         topologyRefreshTimer.Tick += (_, _) => ObserveTopologyOperation(
             RefreshAllTopologiesAsync(TopologyRefreshTrigger.Periodic));
@@ -557,6 +556,10 @@ internal sealed class HubWindow : Window
         };
         Closed += (_, _) =>
         {
+            localization.Changed -= OnLanguageChanged;
+            KeyDown -= OnHubKeyDown;
+            topologyFilterBox.TextChanged -= OnTopologyFilterChanged;
+            topologyFilterBox.KeyDown -= OnTopologyFilterKeyDown;
             topologyRefreshTimer.Stop();
             topologyFilterTimer.Stop();
             lifetime.Cancel();
@@ -598,7 +601,6 @@ internal sealed class HubWindow : Window
         RemoteTopologySnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        ApplyGettingStartedLocalization();
         foreach (var card in topologyCards)
         {
             card.State.Accept(snapshot);
@@ -746,18 +748,9 @@ internal sealed class HubWindow : Window
     private void ConfigureTopologyFilter()
     {
         AutomationProperties.SetAutomationId(topologyFilterBox, "hub-topology-filter");
-        AutomationProperties.SetName(
-            topologyFilterBox,
-            localization.Text(DesktopTextKey.FindDaemonOrRuntime));
-        AutomationProperties.SetHelpText(
-            topologyFilterBox,
-            HubText("help.filter"));
         AutomationProperties.SetAutomationId(
             clearTopologyFilterButton,
             "hub-topology-filter-clear");
-        AutomationProperties.SetName(
-            clearTopologyFilterButton,
-            localization.Text(DesktopTextKey.Clear));
         AutomationProperties.SetAutomationId(topologyFilterSummary, "hub-topology-filter-summary");
         AutomationProperties.SetName(
             topologyFilterSummary,
@@ -766,20 +759,26 @@ internal sealed class HubWindow : Window
             topologyFilterSummary,
             AutomationLiveSetting.Polite);
         AutomationProperties.SetAutomationId(refreshAllTopologyButton, "hub-refresh-all");
-        AutomationProperties.SetName(
-            refreshAllTopologyButton,
-            localization.Text(DesktopTextKey.RefreshAll));
-        AutomationProperties.SetHelpText(
-            refreshAllTopologyButton,
-            HubText("help.refresh_all"));
-        ToolTip.SetTip(refreshAllTopologyButton, HubText("tooltip.refresh_all"));
+        BindLabels(() =>
+        {
+            topologyFilterBox.PlaceholderText = localization.Text(DesktopTextKey.FindDaemonOrRuntime);
+            AutomationProperties.SetName(topologyFilterBox, topologyFilterBox.PlaceholderText);
+            AutomationProperties.SetHelpText(topologyFilterBox, HubText("help.filter"));
+            var clear = localization.Text(DesktopTextKey.Clear);
+            clearTopologyFilterButton.Content = clear;
+            AutomationProperties.SetName(clearTopologyFilterButton, clear);
+            ((TextBlock)topologyFilterEmpty.Child!).Text = localization.Text(DesktopTextKey.NoTopologyMatches);
+            SetRefreshCaption(refreshAllPresentationOperation is { IsCompleted: false });
+            AutomationProperties.SetHelpText(refreshAllTopologyButton, HubText("help.refresh_all"));
+            ToolTip.SetTip(refreshAllTopologyButton, HubText("tooltip.refresh_all"));
+        });
         auditedControls.Add(topologyFilterBox);
         auditedControls.Add(clearTopologyFilterButton);
         auditedControls.Add(topologyFilterSummary);
         auditedControls.Add(refreshAllTopologyButton);
         topologyFilterBox.TextChanged += OnTopologyFilterChanged;
         topologyFilterBox.KeyDown += OnTopologyFilterKeyDown;
-        clearTopologyFilterButton.Click += (_, _) => ClearTopologyFilter();
+        BindClick(clearTopologyFilterButton, ClearTopologyFilter);
         refreshAllTopologyButton.Click += (_, _) => ObserveTopologyOperation(
             RefreshAllTopologiesAsync(TopologyRefreshTrigger.Operator));
     }
@@ -787,13 +786,15 @@ internal sealed class HubWindow : Window
     private void OnHubKeyDown(object? sender, KeyEventArgs eventArgs)
     {
         _ = sender;
-        var findModifier = eventArgs.KeyModifiers
-            & (KeyModifiers.Control | KeyModifiers.Meta);
-        if (eventArgs.Key == Key.F && findModifier != KeyModifiers.None)
+        if (eventArgs.Key == Key.F && eventArgs.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta)
         {
             eventArgs.Handled = true;
-            topologyFilterBox.Focus();
+            FocusTopologyFilter();
             topologyFilterBox.SelectAll();
+        }
+        else if (eventArgs.KeyModifiers != KeyModifiers.None)
+        {
+            return;
         }
         else if (eventArgs.Key == Key.F5)
         {
@@ -809,7 +810,7 @@ internal sealed class HubWindow : Window
         else if (eventArgs.Key == Key.Escape)
         {
             eventArgs.Handled = true;
-            if (RemoteRuntimeSearch.Normalize(topologyFilterBox.Text).Length > 0)
+            if (!string.IsNullOrEmpty(topologyFilterBox.Text))
             {
                 ClearTopologyFilter();
             }
@@ -832,17 +833,20 @@ internal sealed class HubWindow : Window
             topologyFilterBox.CaretIndex = sanitized.Length;
             return;
         }
-        clearTopologyFilterButton.IsVisible = RemoteRuntimeSearch.Normalize(sanitized).Length > 0;
+        clearTopologyFilterButton.IsVisible = sanitized.Length > 0;
         topologyFilterTimer.Stop();
-        topologyFilterTimer.Start();
+        // TextChanged is posted. Clear, refresh or localization may already
+        // have rendered this input before the notification reaches the Hub.
+        if (RemoteRuntimeSearch.Normalize(sanitized) != projectedFilter)
+            topologyFilterTimer.Start();
         updateRule?.Invoke();
     }
 
     private void OnTopologyFilterKeyDown(object? sender, KeyEventArgs eventArgs)
     {
         _ = sender;
-        if (eventArgs.Key == Key.Escape
-            && RemoteRuntimeSearch.Normalize(topologyFilterBox.Text).Length > 0)
+        if (eventArgs.Key == Key.Escape && eventArgs.KeyModifiers == KeyModifiers.None
+            && !string.IsNullOrEmpty(topologyFilterBox.Text))
         {
             eventArgs.Handled = true;
             ClearTopologyFilter();
@@ -855,10 +859,17 @@ internal sealed class HubWindow : Window
         topologyFilterBox.Text = string.Empty;
         clearTopologyFilterButton.IsVisible = false;
         ApplyTopologyFilter();
-        topologyFilterBox.Focus();
+        FocusTopologyFilter();
     }
 
-    private void ApplyTopologyFilter()
+    private void FocusTopologyFilter()
+    {
+        // New focus already scrolls automatically. Repeated Find does not.
+        if (topologyFilterBox.IsFocused) topologyFilterBox.BringIntoView();
+        else topologyFilterBox.Focus(NavigationMethod.Tab);
+    }
+
+    private void ApplyTopologyFilter(DaemonTopologyCard? refreshed = null)
     {
         topologyFilterTimer.Stop();
         var result = RemoteRuntimeSearch.FilterTopology(
@@ -870,9 +881,17 @@ internal sealed class HubWindow : Window
                 card.State.State.Snapshot?.Runtimes
                     ?? Array.Empty<RemoteRuntimeProjection>())),
             topologyFilterBox.Text);
+        // A peer refresh does not replace another card's revision-bound
+        // controls. A pending search still needs a full projection.
+        var onlyRefreshed = refreshed != null && projectedFilter == result.Filter;
+        projectedFilter = result.Filter;
         var filterActive = result.Filter.Length > 0;
+        var action = lastHubTarget as Button;
+        var focusedList = action?.Parent as StackPanel;
+        var hadFocus = action?.IsFocused == true || action?.Parent is RefreshSlot { IsFocused: true };
         foreach (var card in topologyCards)
         {
+            if (onlyRefreshed && card != refreshed) continue;
             card.Root.IsVisible = !filterActive
                 || result.VisibleAuthorityIds.Contains(card.DaemonId);
             if (card.State.State.Snapshot is not null)
@@ -911,6 +930,7 @@ internal sealed class HubWindow : Window
                 result,
                 automationName: true,
                 topologyLoading: topologyLoading).Resolve(localization));
+        ReconcileTopologyFocus(action, focusedList, hadFocus);
         updateRule?.Invoke();
     }
 
@@ -1058,7 +1078,38 @@ internal sealed class HubWindow : Window
         action.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
 
-    internal async Task ProbeHubRuleAsync(Func<HubRuleWindow> opened)
+    // A routed click isn't an acknowledgement that the native dialog has opened.
+    // Subscribe first, then accept only a fresh window owned by this Hub.
+    private async Task<T> ProbeDialogAsync<T>(Button button) where T : Window
+    {
+        if (OwnedWindows.OfType<T>().Any() || !button.IsEffectivelyEnabled)
+            throw new InvalidDataException($"Cannot start a fresh {typeof(T).Name} probe");
+        var opened = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var listener = WindowOpenedEvent.AddClassHandler<T>((dialog, _) =>
+        {
+            // On macOS the event can precede ownership registration.
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (dialog.IsVisible && OwnedWindows.Any(child => ReferenceEquals(child, dialog)))
+                    opened.TrySetResult(dialog);
+            }, DispatcherPriority.Background);
+        }, RoutingStrategies.Direct | RoutingStrategies.Bubble, handledEventsToo: true);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        T result;
+        try
+        {
+            result = await opened.Task.WaitAsync(TimeSpan.FromSeconds(5), lifetime.Token);
+        }
+        catch (TimeoutException)
+        {
+            throw new InvalidDataException($"{typeof(T).Name} did not open for this Hub");
+        }
+        if (!result.IsVisible || !OwnedWindows.OfType<T>().SequenceEqual([result]))
+            throw new InvalidDataException($"Expected one visible {typeof(T).Name} owned by this Hub");
+        return result;
+    }
+
+    internal async Task ProbeHubRuleAsync()
     {
         var card = topologyCards[1];
         var peer = topologyCards[0];
@@ -1067,10 +1118,10 @@ internal sealed class HubWindow : Window
         topologyFilterBox.Text = "runtime-b";
         await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
         ApplyTopologyFilter();
-        auditedControls.OfType<Button>()
-            .Single(button => AutomationProperties.GetAutomationId(button) == $"hub-rule-{card.DaemonId}")
-            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        var dialog = opened();
+        if (!card.Root.IsVisible || updateRule != null || card.RenderedRuntimeCount != 1)
+            throw new InvalidDataException("Filtered topology was not ready to open a fresh rule dialog");
+        var dialog = await ProbeDialogAsync<HubRuleWindow>(auditedControls.OfType<Button>()
+            .Single(button => AutomationProperties.GetAutomationId(button) == $"hub-rule-{card.DaemonId}"));
         try
         {
             dialog.Width = dialog.MinWidth;
@@ -1115,10 +1166,9 @@ internal sealed class HubWindow : Window
     internal Task AwaitStartupTopologyAsync() =>
         refreshAllPresentationOperation ?? Task.CompletedTask;
 
-    public void ProbeSavedEvidenceEntry() =>
-        auditedControls.OfType<Button>()
-            .Single(control => AutomationProperties.GetAutomationId(control) == "hub-compare-saved")
-            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    internal Task<SavedEvidenceWindow> ProbeSavedEvidenceEntry() =>
+        ProbeDialogAsync<SavedEvidenceWindow>(auditedControls.OfType<Button>()
+            .Single(control => AutomationProperties.GetAutomationId(control) == "hub-compare-saved"));
 
     public void ProbeTutorialEntry() =>
         tutorialButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -1173,7 +1223,6 @@ internal sealed class HubWindow : Window
 
     public void ProbeLocalizedGettingStartedPresentation()
     {
-        ApplyGettingStartedLocalization();
         if (gettingStartedTitle.Text != HubText("onboarding.title")
             || gettingStartedBody.Text != HubText("onboarding.body")
             || advancedLifecycleActions.Header as string
@@ -1224,125 +1273,102 @@ internal sealed class HubWindow : Window
     }
 
     private Border CreateDaemonCard(
-        string daemonId,
-        string name,
-        string endpoint,
-        string kind,
-        string detail,
+        DesktopDaemonConnection? connection,
         Func<string?> open,
         Func<RemoteRuntimeProjection, ulong, string?> openRuntime,
         Func<CancellationToken, Task<RemoteTopologySnapshot>> loadTopology,
         Action? manage)
     {
+        var daemonId = connection?.DaemonId ?? "local-orchestra";
         var openButton = new Button
         {
-            Content = localization.Text(DesktopTextKey.Open),
             Background = LeserpentTheme.Primary,
             Foreground = Brushes.Black,
             FontWeight = FontWeight.SemiBold,
             Padding = new Thickness(16, 8),
         };
         AutomationProperties.SetAutomationId(openButton, $"hub-open-{daemonId}");
-        AutomationProperties.SetName(
-            openButton,
-            HubFormat("a11y.open_daemon", Safe(name)));
         auditedControls.Add(openButton);
-        openButton.Click += (_, _) => OpenDaemon(open, openButton, name);
 
         var refreshButton = new Button
         {
-            Content = localization.Text(DesktopTextKey.Refresh),
             Padding = new Thickness(14, 8),
         };
         AutomationProperties.SetAutomationId(refreshButton, $"hub-refresh-{daemonId}");
-        AutomationProperties.SetName(
-            refreshButton,
-            HubFormat("a11y.refresh_daemon", Safe(name)));
         auditedControls.Add(refreshButton);
 
-        var actions = new StackPanel
+        var actions = new WrapPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 8,
+            ItemSpacing = 8,
+            LineSpacing = 8,
+            HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
-            Children = { refreshButton, openButton },
+            Children = { new RefreshSlot(refreshButton), openButton },
         };
+        Button? manageButton = null;
         if (manage is not null)
         {
-            var manageButton = new Button
+            manageButton = new Button
             {
-                Content = localization.Text(DesktopTextKey.Manage),
                 Padding = new Thickness(14, 8),
             };
             AutomationProperties.SetAutomationId(manageButton, $"hub-manage-{daemonId}");
-            AutomationProperties.SetName(
-                manageButton,
-                HubFormat("a11y.manage_daemon", Safe(name)));
             auditedControls.Add(manageButton);
-            manageButton.Click += (_, _) => manage();
+            BindClick(manageButton, manage);
             actions.Children.Add(manageButton);
         }
 
+        var identity = new Border();
         var body = new Grid
         {
-            ColumnDefinitions = ColumnDefinitions.Parse("Auto,*,Auto"),
+            // Do not let translated actions measure the identity column down to zero.
+            ColumnDefinitions = ColumnDefinitions.Parse("Auto,2*,3*"),
             ColumnSpacing = 14,
             Children =
             {
                 NodeGlyph("D", LeserpentTheme.PanelBorder, LeserpentTheme.Primary),
-                NodeText(name, endpoint, detail),
+                identity,
                 actions,
             },
         };
-        Grid.SetColumn(body.Children[1], 1);
+        Grid.SetColumn(identity, 1);
         Grid.SetColumn(actions, 2);
 
         var topologySummary = new TextBlock
         {
-            Text = HubText("summary.awaiting"),
+            TextWrapping = TextWrapping.Wrap,
             Foreground = LeserpentTheme.Muted,
             FontSize = 11,
             FontWeight = FontWeight.Bold,
             LetterSpacing = 0.8,
         };
-        AutomationProperties.SetName(
-            topologySummary,
-            HubFormat("a11y.summary.awaiting", Safe(name)));
         var authoritySummary = new TextBlock
         {
-            Text = HubText("authority.awaiting"),
+            TextWrapping = TextWrapping.Wrap,
             Foreground = LeserpentTheme.Muted,
             FontSize = 11,
             FontWeight = FontWeight.Bold,
             LetterSpacing = 0.8,
         };
-        AutomationProperties.SetName(
-            authoritySummary,
-            HubFormat("a11y.authority.awaiting", Safe(name)));
-        var runtimeList = new StackPanel
-        {
-            Spacing = 7,
-            Children =
-            {
-                new TextBlock
-                {
-                    Text = HubText("runtime.loading"),
-                    Foreground = LeserpentTheme.Muted,
-                    FontSize = 12,
-                },
-            },
-        };
+        var runtimeList = new StackPanel { Spacing = 7 };
         var ruleButton = new Button
         {
-            Content = HubText("lese.open"),
             Padding = new Thickness(10, 4),
             FontSize = 12,
         };
         AutomationProperties.SetAutomationId(ruleButton, $"hub-rule-{daemonId}");
-        AutomationProperties.SetName(ruleButton, $"{HubText("lese.open")}: {Safe(name)}");
-        SetActionGuidance(ruleButton, HubText("lese.intro"));
         auditedControls.Add(ruleButton);
         Grid.SetColumn(ruleButton, 1);
+        var kind = new TextBlock
+        {
+            Foreground = LeserpentTheme.Accent,
+            FontSize = 10,
+            FontWeight = FontWeight.Bold,
+            LetterSpacing = 1.5,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+        };
         var root = new Border
         {
             Background = LeserpentTheme.Panel,
@@ -1359,20 +1385,7 @@ internal sealed class HubWindow : Window
                     new Grid
                     {
                         ColumnDefinitions = ColumnDefinitions.Parse("*,Auto"),
-                        Children =
-                        {
-                            new TextBlock
-                            {
-                                Text = kind,
-                                Foreground = LeserpentTheme.Accent,
-                                FontSize = 10,
-                                FontWeight = FontWeight.Bold,
-                                LetterSpacing = 1.5,
-                                VerticalAlignment = VerticalAlignment.Center,
-                                TextWrapping = TextWrapping.Wrap,
-                            },
-                            ruleButton,
-                        },
+                        Children = { kind, ruleButton },
                     },
                     body,
                     new Border
@@ -1392,9 +1405,6 @@ internal sealed class HubWindow : Window
         };
         var topologyCard = new DaemonTopologyCard(
             daemonId,
-            name,
-            kind,
-            detail,
             openRuntime,
             loadTopology,
             topologySummary,
@@ -1402,12 +1412,55 @@ internal sealed class HubWindow : Window
             runtimeList,
             refreshButton,
             root);
+        BindLabels(() =>
+        {
+            topologyCard.Name = connection?.DisplayName ?? localization.Text(DesktopTextKey.LocalOrchestra);
+            topologyCard.Kind = connection is null ? localization.Text(DesktopTextKey.Local) : HubText("kind.remote");
+            topologyCard.Detail = connection is null
+                ? localization.Text(DesktopTextKey.EphemeralSessionAuthority)
+                : connection.Profile.BootstrapTrustHandle is { } trustHandle
+                    ? $"TRUST  {trustHandle}"
+                    : $"CA  {Path.GetFileName(connection.Profile.CertificateAuthorityPath)}";
+            var endpoint = connection?.Profile.Endpoint ?? localization.Text(DesktopTextKey.ManagedOnDevice);
+            identity.Child = NodeText(topologyCard.Name, endpoint, topologyCard.Detail);
+            kind.Text = topologyCard.Kind;
+            var name = Safe(topologyCard.Name);
+            openButton.Content = localization.Text(DesktopTextKey.Open);
+            AutomationProperties.SetName(openButton, HubFormat("a11y.open_daemon", name));
+            refreshButton.Content = localization.Text(DesktopTextKey.Refresh);
+            AutomationProperties.SetName(refreshButton, HubFormat("a11y.refresh_daemon", name));
+            if (manageButton is not null)
+            {
+                manageButton.Content = localization.Text(DesktopTextKey.Manage);
+                AutomationProperties.SetName(manageButton, HubFormat("a11y.manage_daemon", name));
+            }
+            ruleButton.Content = HubText("lese.open");
+            AutomationProperties.SetName(ruleButton, $"{ruleButton.Content}: {name}");
+            SetActionGuidance(ruleButton, HubText("lese.intro"));
+
+            // After the first result ApplyTopologyFilter renders the current state.
+            var state = topologyCard.State.State;
+            if (state.Snapshot != null || state.Phase == RemoteTopologyPhase.Unavailable) return;
+            var loading = state.Phase == RemoteTopologyPhase.Loading;
+            topologySummary.Text = loading
+                ? DesktopHubPresentation.LoadingSummary(state).Resolve(localization)
+                : HubText("summary.awaiting");
+            AutomationProperties.SetName(topologySummary,
+                HubFormat(loading ? "a11y.summary.loading" : "a11y.summary.awaiting", name));
+            authoritySummary.Text = HubText("authority.awaiting");
+            AutomationProperties.SetName(authoritySummary, HubFormat("a11y.authority.awaiting", name));
+            runtimeList.Children.Clear();
+            runtimeList.Children.Add(RuntimeMessage(HubText("runtime.loading")));
+        });
+        BindClick(openButton, () => OpenDaemon(open, openButton, connection));
         topologyCard.ReportWorkspaceResult = (runtime, error) =>
-            ReportWorkspaceOpen(name, runtime, error);
+            ReportWorkspaceOpen(connection, runtime, error);
         topologyCards.Add(topologyCard);
-        ruleButton.Click += async (_, _) => await ShowRuleAsync(topologyCard);
-        refreshButton.Click += (_, _) => ObserveTopologyOperation(
-            RefreshTopologyAsync(topologyCard));
+        ruleButton.Click += async (_, _) =>
+        {
+            if (CanInvoke(ruleButton)) await ShowRuleAsync(topologyCard);
+        };
+        BindClick(refreshButton, () => ObserveTopologyOperation(RefreshTopologyAsync(topologyCard)));
         return root;
     }
 
@@ -1465,7 +1518,7 @@ internal sealed class HubWindow : Window
         catch (Exception)
         {
             if (!lifetime.IsCancellationRequested)
-                SetOpaqueStatus(HubText("evidence.rule_unavailable"), LeserpentTheme.Destructive);
+                SetStatus(DesktopHubPresentation.Text("evidence.rule_unavailable"), LeserpentTheme.Destructive);
         }
         finally
         {
@@ -1505,14 +1558,18 @@ internal sealed class HubWindow : Window
         return refreshAllPresentationOperation;
     }
 
+    private void SetRefreshCaption(bool busy)
+    {
+        var caption = busy ? HubText("action.refreshing") : localization.Text(DesktopTextKey.RefreshAll);
+        refreshAllTopologyButton.Content = caption;
+        AutomationProperties.SetName(refreshAllTopologyButton, busy ? HubText("a11y.refreshing_all") : caption);
+    }
+
     private async Task<RemoteTopologyRefreshSummary> PresentRefreshAllAsync(
         Task<RemoteTopologyRefreshSummary> coordinated)
     {
-        refreshAllTopologyButton.Content = HubText("action.refreshing");
-        refreshAllTopologyButton.IsEnabled = false;
-        AutomationProperties.SetName(
-            refreshAllTopologyButton,
-            HubText("a11y.refreshing_all"));
+        SetRefreshCaption(busy: true);
+        SuspendHubAction(refreshAllTopologyButton);
         await Task.Yield();
         try
         {
@@ -1532,12 +1589,11 @@ internal sealed class HubWindow : Window
         {
             operatorRefreshRequested = false;
             refreshAllPresentationOperation = null;
-            refreshAllTopologyButton.Content = localization.Text(DesktopTextKey.RefreshAll);
-            AutomationProperties.SetName(
-                refreshAllTopologyButton,
-                localization.Text(DesktopTextKey.RefreshAll));
-            refreshAllTopologyButton.IsEnabled = daemonCardCount > 0
-                && !lifetime.IsCancellationRequested;
+            if (!lifetime.IsCancellationRequested)
+            {
+                SetRefreshCaption(busy: false);
+                if (daemonCardCount > 0) ResumeHubAction(refreshAllTopologyButton);
+            }
         }
     }
 
@@ -1561,7 +1617,7 @@ internal sealed class HubWindow : Window
         DaemonTopologyCard card,
         CancellationToken cancellationToken)
     {
-        card.RefreshButton.IsEnabled = false;
+        SuspendHubAction(card.RefreshButton);
         var loading = card.State.BeginRefresh();
         updateRule?.Invoke();
         card.Summary.Text = DesktopHubPresentation.LoadingSummary(loading)
@@ -1571,34 +1627,28 @@ internal sealed class HubWindow : Window
             card.Summary,
             HubFormat("a11y.summary.loading", Safe(card.Name)));
         await Task.Yield();
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             var snapshot = await card.Load(cancellationToken);
-            if (!lifetime.IsCancellationRequested)
-            {
-                card.State.Accept(snapshot);
-                ApplyTopologyFilter();
-            }
-        }
-        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
-        {
-            throw;
+            cancellationToken.ThrowIfCancellationRequested();
+            card.State.Accept(snapshot);
         }
         catch (Exception error) when (StartupFailure.IsExpected(error)
-            || error is TaskCanceledException or TimeoutException)
+            || error is OperationCanceledException or TimeoutException)
         {
-            if (!lifetime.IsCancellationRequested)
-            {
-                card.State.Reject();
-                ApplyTopologyFilter();
-            }
+            // An expired loader can be retried. A closed Hub has no UI to commit to.
+            cancellationToken.ThrowIfCancellationRequested();
         }
         finally
         {
             if (!lifetime.IsCancellationRequested)
             {
-                card.RefreshButton.IsEnabled = true;
-                updateRule?.Invoke();
+                // Settle even unexpected failures before the observer reports
+                // them. Only this refresh's unchanged loading state can fail.
+                if (ReferenceEquals(card.State.State, loading)) card.State.Reject();
+                ResumeHubAction(card.RefreshButton);
+                ApplyTopologyFilter(card);
             }
         }
         return card.State.State.Phase;
@@ -1798,6 +1848,7 @@ internal sealed class HubWindow : Window
         Grid.SetColumn(identity, 1);
         var row = new Button
         {
+            Tag = runtime.Id,
             Background = Brush.Parse("#16140F"),
             Padding = new Thickness(10, 8),
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -1828,8 +1879,10 @@ internal sealed class HubWindow : Window
             HubText("help.open_runtime"));
         row.Click += (_, _) =>
         {
+            if (!CanInvoke(row) || row.Parent != card.RuntimeList
+                || card.State.State.Snapshot?.Revision != topologyRevision) return;
             var error = card.OpenRuntime(runtime, topologyRevision);
-            card.ReportWorkspaceResult(runtime, error);
+            if (!lifetime.IsCancellationRequested) card.ReportWorkspaceResult(runtime, error);
         };
         return row;
     }
@@ -1848,14 +1901,69 @@ internal sealed class HubWindow : Window
     private string HubFormat(string key, params object[] values) =>
         DesktopHubCatalogs.Format(localization, key, values);
 
-    private void SetStatus(DesktopHubText presentation, IBrush foreground) =>
-        SetStatusValue(presentation.Resolve(localization), foreground);
+    // Bind only controls that live for the whole window. Dynamic rows are
+    // projected from the current snapshot, never registered on every refresh.
+    private void BindLabels(Action project)
+    {
+        project();
+        labelBindings.Add(project);
+    }
 
-    private void SetOpaqueStatus(string value, IBrush foreground) =>
+    private TextBlock BindText(DesktopTextKey key, TextBlock text)
+    {
+        BindLabels(() => text.Text = localization.Text(key));
+        return text;
+    }
+
+    // Automation can retain a peer after row replacement or window closure.
+    // Recheck its owner at dispatch, not just when the button is constructed.
+    private bool CanInvoke(Button button) =>
+        !lifetime.IsCancellationRequested && IsVisible && button.IsEffectivelyVisible
+        && button.IsEffectivelyEnabled && TopLevel.GetTopLevel(button) == this;
+
+    private void BindClick(Button button, Action action) =>
+        button.Click += (_, _) =>
+        {
+            if (CanInvoke(button)) action();
+        };
+
+    private void BindAction(Button button, DesktopTextKey key, string hint)
+    {
+        BindLabels(() =>
+        {
+            button.Content = localization.Text(key);
+            var guidance = HubText(hint);
+            AutomationProperties.SetName(button, guidance);
+            SetActionGuidance(button, guidance);
+        });
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs args)
+    {
+        if (lifetime.IsCancellationRequested) return;
+        FlowDirection = localization.FlowDirection;
+        foreach (var project in labelBindings) project();
+        ApplyTopologyFilter();
+        if (statusPresentation is not null)
+            statusText.Text = statusPresentation.Resolve(localization);
+        AutomationProperties.SetName(statusText, HubFormat("a11y.status_value", statusText.Text ?? ""));
+    }
+
+    private void SetStatus(DesktopHubText presentation, IBrush foreground)
+    {
+        statusPresentation = presentation;
+        SetStatusValue(presentation.Resolve(localization), foreground);
+    }
+
+    private void SetOpaqueStatus(string value, IBrush foreground)
+    {
+        statusPresentation = null;
         SetStatusValue(Safe(value), foreground);
+    }
 
     private void SetStatusValue(string value, IBrush foreground)
     {
+        statusArea.Offset = default;
         statusText.Text = value;
         statusText.Foreground = foreground;
         statusText.IsVisible = true;
@@ -1878,6 +1986,9 @@ internal sealed class HubWindow : Window
         ToolTip.SetTip(advancedLifecycleActions, body);
         if (localStartButton is { } startLocalButton)
         {
+            var localName = localization.Text(DesktopTextKey.LocalOrchestra);
+            startLocalButton.Content = $"{localization.Text(DesktopTextKey.Open)} {localName}";
+            AutomationProperties.SetName(startLocalButton, HubFormat("a11y.open_daemon", Safe(localName)));
             SetActionGuidance(startLocalButton, body);
         }
     }
@@ -1888,27 +1999,34 @@ internal sealed class HubWindow : Window
         ToolTip.SetTip(control, guidance);
     }
 
-    private void OpenDaemon(Func<string?> open, Button button, string name)
+    // Only the built-in name is a translation key. Operator labels stay literal.
+    private static object DaemonCaption(DesktopDaemonConnection? connection) =>
+        connection is null ? DesktopTextKey.LocalOrchestra : Safe(connection.DisplayName);
+
+    private void OpenDaemon(Func<string?> open, Button button, DesktopDaemonConnection? connection)
     {
-        button.IsEnabled = false;
-        SetStatus(
-            DesktopHubPresentation.Text("status.opening_daemon", Safe(name)),
-            LeserpentTheme.Primary);
-        var error = open();
-        if (error is null)
+        var name = DaemonCaption(connection);
+        SuspendHubAction(button);
+        try
         {
             SetStatus(
-                DesktopHubPresentation.Text("status.daemon_open", Safe(name)),
-                LeserpentTheme.Accent);
-            button.IsEnabled = true;
-            return;
+                DesktopHubPresentation.Text("status.opening_daemon", name),
+                LeserpentTheme.Primary);
+            var error = open();
+            if (lifetime.IsCancellationRequested) return;
+            if (error is null)
+                SetStatus(DesktopHubPresentation.Text("status.daemon_open", name), LeserpentTheme.Accent);
+            else
+                SetOpaqueStatus(error, LeserpentTheme.Destructive);
         }
-        SetOpaqueStatus(error, LeserpentTheme.Destructive);
-        button.IsEnabled = true;
+        finally
+        {
+            if (!lifetime.IsCancellationRequested) ResumeHubAction(button);
+        }
     }
 
     private void ReportWorkspaceOpen(
-        string daemonName,
+        DesktopDaemonConnection? connection,
         RemoteRuntimeProjection runtime,
         string? error)
     {
@@ -1918,7 +2036,7 @@ internal sealed class HubWindow : Window
                 DesktopHubPresentation.Text(
                     "status.opening_runtime",
                     Safe(runtime.Name),
-                    Safe(daemonName)),
+                    DaemonCaption(connection)),
                 LeserpentTheme.Accent);
             return;
         }
@@ -1956,6 +2074,8 @@ internal sealed class HubWindow : Window
             Foreground = LeserpentTheme.Body,
             FontSize = 15,
             FontWeight = FontWeight.SemiBold,
+            TextWrapping = TextWrapping.Wrap,
+            MaxLines = 2,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
         var subtitleText = new TextBlock
@@ -2013,9 +2133,6 @@ internal sealed class HubWindow : Window
 
     private sealed class DaemonTopologyCard(
         string daemonId,
-        string name,
-        string kind,
-        string detail,
         Func<RemoteRuntimeProjection, ulong, string?> openRuntime,
         Func<CancellationToken, Task<RemoteTopologySnapshot>> load,
         TextBlock summary,
@@ -2025,9 +2142,9 @@ internal sealed class HubWindow : Window
         Border root)
     {
         public string DaemonId { get; } = daemonId;
-        public string Name { get; } = name;
-        public string Kind { get; } = kind;
-        public string Detail { get; } = detail;
+        public string Name { get; set; } = string.Empty;
+        public string Kind { get; set; } = string.Empty;
+        public string Detail { get; set; } = string.Empty;
         public Func<RemoteRuntimeProjection, ulong, string?> OpenRuntime { get; } = openRuntime;
         public Func<CancellationToken, Task<RemoteTopologySnapshot>> Load { get; } = load;
         public TextBlock Summary { get; } = summary;

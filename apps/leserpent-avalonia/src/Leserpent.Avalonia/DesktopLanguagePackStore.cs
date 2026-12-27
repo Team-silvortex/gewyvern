@@ -228,15 +228,8 @@ internal sealed class DesktopLanguagePackStore(string root)
         File.Delete(target);
     }
 
-    public static string DefaultPath()
-    {
-        var localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (string.IsNullOrWhiteSpace(localData))
-        {
-            throw new InvalidOperationException("local application data directory is unavailable");
-        }
-        return Path.Combine(localData, "leserpent", "language-packs-v1");
-    }
+    public static string DefaultPath() =>
+        Path.Combine(LeserpentDataPaths.LocalDirectory(), "language-packs-v1");
 
     public static void VerifyContract()
     {

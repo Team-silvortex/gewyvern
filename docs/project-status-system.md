@@ -228,8 +228,18 @@ weight within its cell. The catalog records the next unproven step.
 - **Saved comparison:** bounded file reads, separate source outcomes and
   local CLI/Hub projections exist. Retain installed parity for loss, a
   replaced run and a missing side. The optional **read-only rules** have
-  a pinned process, two scalar profiles, execution limits and tests that
-  forbid upgrading gaps; installed desktop verification remains separate.
+  a pinned process and two Boolean profiles. A separate [timeline Harness](../apps/leserpent-lese/README.md#timeline-harness)
+  checks an explicitly approved observation against the current view. The
+  source-build checks cover cancelled and stale visits. Offline replay
+  exercises 154 client projections: 56 clock ranges and 98 without an
+  estimate. The optional [single-row proposal](../LESERPENT.md#propose-one-timeline-read)
+  path replays 238 row reads (84 recorded, 56 clocks, 28 A gaps, 70 B
+  gaps) from those same projections, not new captures. Its desktop probe
+  uses simulated model responses and a real local VM. One separate
+  [live API trial](leserpent-2-roadmap.md#timeline-proposal-trial) verified
+  a proposed read of saved synthetic spans. No read may upgrade a gap.
+  Installed desktop, cold-start vault and provider reliability checks
+  remain separate.
 - **Source-bound comparison** started as a planned [post-2.0 target](leserpent-2-roadmap.md#read-only-evidence-comparison).
   The seven completed roadmap gates and the frozen 2.0 GUI inventory are
   unchanged; their scores are not coverage of new features.
@@ -250,10 +260,14 @@ The separate [timeline trial](leserpent-2-roadmap.md#clock-trial)
 used real guest clocks with synthetic local publications. It exercises
 clock uncertainty and missing observations, not production capture in
 the guests. The [relative readings](../project/status/evidence/leserpent_timeline_pair_20261227.json)
-are replayable offline. Neither trial adds another physical host.
+are replayable offline. The [live timeline trial](leserpent-2-roadmap.md#live-collector-timeline)
+used production collectors in both guests. Its [record](../project/status/evidence/leserpent_collector_timeline_20261227.json)
+separates 33 comparisons from unmodified 2.9.5 source, 11 with a local
+Hub rendering check and [33 with the working-tree Harness](leserpent-2-roadmap.md#harness-readback-trial).
+Three ordinary repeat reads after a visit kept no old receipt. They are
+not included in the paired count. All used the same physical host.
 The independent-host gate remains open; repeat on separate machines with
-their own collectors. This does not change the pushed 2.9.4 evidence,
-the frozen GUI inventory or the product version.
+their own collectors. The frozen GUI inventory and product version are unchanged.
 
 ## December 13 Evidence Update
 

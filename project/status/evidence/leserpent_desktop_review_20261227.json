@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-27",
+  "cell": "leserpent-2/ui-renderers/desktop-localization",
+  "build": {
+    "base_version": "2.9.5",
+    "base_commit": "bda4a06dee3cf58569c1cb4563c478e2030868a5",
+    "working_tree": true,
+    "host": "macOS 27.0.1 arm64",
+    "dotnet_sdk": "10.0.201",
+    "restore": "locked, local package cache only",
+    "osx_arm64_release_dll_sha256": "8573ce5b58937545159e54093420c205499079768132a0bd26d1c49af94eab52",
+    "linux_x64_release_dll_sha256": "b0cccab4b69f4d62128212b507f103d74df2b6337dc5bd71bb74943922ce38af",
+    "linux_runtime_tested": false
+  },
+  "scope": "Detached Avalonia controls and local files. No native window, saved user preferences, model, collector or remote service.",
+  "offline_regression": {
+    "rust_toolchain": "1.98.0",
+    "cargo_profile": "lean, locked, offline",
+    "tests_passed_by_target": {
+      "documentation_system_tdd": 75,
+      "leserpent_avalonia_lifecycle_tdd": 29,
+      "leserpent_frontend_ux_adaptation_tdd": 8,
+      "project_status_inventory_tdd": 51,
+      "project_status_tdd": 307
+    },
+    "failed": 0,
+    "ignored": 0,
+    "additional_checks": ["cargo fmt --all -- --check", "clippy on the five test targets with -D warnings", "gewyvern_status validate"],
+    "process_locale_replays": {
+      "environment": ["en_US.UTF-8", "zh_CN.UTF-8", "ar_SA.UTF-8", "fr_FR.UTF-8"],
+      "entries": ["--verify-desktop-localization", "--verify-desktop-lifecycle"],
+      "result": "All eight invocations passed with the same report per entry. Synthetic locale overrides, not OS language changes."
+    }
+  },
+  "passed": [
+    {
+      "entry": "--verify-desktop-localization",
+      "fixed_preferences": 30,
+      "choices_per_preference": 31,
+      "separate_system_case": "Follow System resolving to English versus explicitly pinning English",
+      "shell_keys": 84,
+      "builtin_form_locales": 8,
+      "checks": [
+        "System preview is independent of the active preference",
+        "Changing selection clears the old error and accessible name",
+        "Escape discards the pending choice; a late Apply is ignored",
+        "Button and keyboard each apply once in separate forms",
+        "Failed preference replacement retains the draft; an explicit retry succeeds at the original path"
+      ]
+    },
+    {
+      "entry": "--verify-desktop-lifecycle",
+      "builtin_tutorial_locales": 8,
+      "steps_per_locale": 6,
+      "checks": [
+        "Rendered control text, progress, accessible names and help follow the selected step",
+        "Number keys navigate without a close action; numeric keypad, modifier and direction rules checked separately",
+        "RTL navigation, Page Down staying in the lesson, Escape closing once"
+      ]
+    },
+    {
+      "entry": "--verify-desktop-language-pack-artifacts",
+      "source": "apps/leserpent/src/Leserpent/wwwroot/language-packs",
+      "local_packs": 22,
+      "version": "1.2.0",
+      "official_keys": 42,
+      "compatibility_keys": 18,
+      "temporary_store_roundtrip": true
+    }
+  ],
+  "not_verified": [
+    "Native window probes --verify-desktop-language-controls and --verify-desktop-tutorial: actual popup, focus, scroll offsets, font metrics, layout and physical input were not exercised",
+    "Screen-reader announcements and native-speaker translation review",
+    "Linux runtime, installed app, release and remote CI"
+  ],
+  "native_aot": {
+    "profile_build": "passed, managed build only",
+    "publish": "blocked",
+    "detail": "An intermediate publish failed at ILLink ComputeManagedAssemblies: MSB4216 (arm64 task host unavailable), then MSB4027. No elevated retry or new native package."
+  }
+}

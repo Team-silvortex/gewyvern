@@ -5,7 +5,7 @@ This document is the authoritative released architecture for the
 history and continuing maintenance gates live in the
 [Leserpent 2.0 roadmap](leserpent-2-roadmap.md).
 
-The current implementation checkpoint is the shared `v2.9.5` release. The
+The current implementation checkpoint is the shared `v2.9.6` release. The
 frozen in-scope capability set is implemented; explicitly excluded post-release
 tracks remain outside this contract.
 
@@ -228,6 +228,24 @@ fences, and Leselang equivalence without opening a connection or emitting an
 effect. The tutorial is an auxiliary window, so Dock reopen continues to target
 the Hub. Stable Automation IDs, names, help text, direct step selectors, and
 keyboard navigation keep the teaching surface reachable to users and adapters.
+The renderer keeps step selection separate from focus: the current number is
+underlined even when focus moves to another control. The progress label and
+navigation stay outside the scrolling article. The detached
+`--verify-desktop-readability` probe measures localized text and layout under
+synthetic size changes. The lesson, language form and feedback share a vertical
+scroll calculation over Avalonia's `IScrollable`; shortcut ownership stays
+in each view. Detached presenter tests check actual line boxes against
+consecutive pages, not just handled key events. The native tutorial and
+language verifiers reuse those assertions with the Fluent templates still
+mounted, checking the focused control, adorner clip and viewer binding.
+When form content reflows the focused field stays in view; scrolling that
+field offscreen instead transfers focus to the form. While pack controls are
+disabled, the form or Cancel holds focus. Moving focus or reading during the
+operation cancels automatic focus restoration. A retry replaces the earlier
+error with localized progress; an empty status leaves the live region before
+being cleared. The [macOS window check](../project/status/evidence/leserpent_desktop_native_20261227.json)
+reports window automation separately from the routed-key probes. Speech
+output and physical keyboard input still need separate checks.
 
 Localization follows the same renderer boundary. The Hub and macOS application
 menu reach one singleton native language settings window with `Follow System`
@@ -237,9 +255,37 @@ plus the Web console's 30 official BCP 47-style locale identifiers. A bounded
 keys; node IDs, action kinds, form field keys, and authority bindings are never
 translated. The private `desktop-language-v1.json` preference stores only the
 selected locale through strict source-generated JSON, atomic replacement, and
-user-only file permissions. Live selection rebuilds the Hub and native menu and
-reprojects open tutorial, daemon, and runtime windows. English is the complete
-fallback baseline. Each of the eight built-in locales owns an explicit 80-key
+user-only file permissions. The language window resolves the system choice
+from the system locale, not the pinned UI language. Reviewing the pending
+preference writes nothing. Only Apply commits it; language-pack changes have
+their own commit boundary. Applying rebuilds the native menu, not the Hub.
+The same Hub reprojects labels and search results from its existing snapshots.
+This preserves the owner of the open tutorial, the current step, the filter
+and the advanced disclosure without dispatching a refresh. Open daemon and
+runtime windows observe the same locale change. A closed language form
+cannot install a late download or change the replacement form's draft.
+
+The Hub checks the current visual owner when dispatching a button, not
+just its automation ID or snapshot revision. A pending refresh must check
+the Hub lifetime both before entering its loader and before accepting the
+result. Close retires the controls and timers immediately; a loader that
+ignores cancellation still has to finish before its operation is drained.
+The [macOS input and refresh checks](../project/status/evidence/leserpent_hub_lifetime_20261227.json)
+distinguish routed key pairs, system input and the flat NativeAOT build.
+
+When the search stays the same, a single-card refresh replaces only that
+card's controls. Search changes and language changes still project the whole
+Hub. A focused runtime is identified by its owning card and runtime ID, not
+by row number. A busy refresh button can park focus on its non-interactive
+parent, keeping the native Tab order without an extra stop. Returning to the
+Hub can restore focus but cannot replay an action. A removed row falls back
+to search; a newer choice or deliberate scroll takes precedence.
+The [focus return checks](../project/status/evidence/leserpent_hub_focus_20261227.json)
+exercise both orders of window return and refresh completion with synthetic
+snapshots.
+
+English is the complete
+fallback baseline. Each of the eight built-in locales owns an explicit 85-key
 native-shell catalog validated at startup, with Web-aligned terms and bounded
 format placeholders. All eight also own the complete six-step Learning Center.
 All seven non-English built-ins additionally own the exact same 26-key core
@@ -254,10 +300,10 @@ operation/Leselang controls, plus the runtime child workspace, Orchestra
 plan/control/history workspace, debugger live execution, existing-runtime
 registration editor, Hub dynamic cards/onboarding, and Learning Center, contribute
 exact 33-key, 46-key, 43-key, 45-key, 37-key, 9-key, 37-key, 56-key, 57-key,
-78-key, 72-key, 33-key, 49-key, 72-key, and 61-key catalogs without
+78-key, 72-key, 33-key, 49-key, 178-key, and 61-key catalogs without
 overlapping the frozen core set. `DesktopDomainCatalogContract` gives these domains one exact-key,
 bounded-value, and format-placeholder validator; the full non-English built-in
-semantic set is therefore 754 keys. All eight built-in
+semantic set is therefore 860 keys. All eight built-in
 locale trees are measured inside their native dialog envelopes, and open
 controls, accessible names, controlled phases, status, and flow direction
 reproject on language change while operation identities, operator values, and

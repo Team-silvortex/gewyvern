@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-27",
+  "cell": "leserpent-2/ui-renderers/desktop-localization",
+  "baseline": "leserpent_hub_lifetime_20261227.json",
+  "scope": "Offline macOS Hub with synthetic snapshots, duplicate runtime IDs on different cards, a disabled account and in-memory open callbacks. No daemon connections, network requests or user profile changes.",
+  "build": {
+    "base_version": "2.9.5",
+    "base_commit": "bda4a06dee3cf58569c1cb4563c478e2030868a5",
+    "working_tree": true,
+    "host": "macOS 27.0.1 arm64",
+    "dotnet_sdk": "10.0.201",
+    "avalonia": "12.1.0",
+    "linux_runtime_tested": false,
+    "osx_arm64_release_dll_sha256": "845c701cd925643eb64167cddacc00dc69dc954055df0316ec9995eb05d4f91b",
+    "linux_x64_release_dll_sha256": "f769d02d760ff8dbc2f23617540b89e43165e6117740c4a6a31d52441a2e8bfe",
+    "osx_arm64_nativeaot_sha256": "e36f90636f586794567f9430af1cdd48bcddf592d5fafa191b00dbe78080c515",
+    "nativeaot": "Locked toolchain, NativeAot Release profile, flat arm64 Mach-O; not an installed or signed release bundle."
+  },
+  "native_window": true,
+  "physical_keyboard": false,
+  "screen_reader_speech": false,
+  "entries": [
+    "--verify-hub-topology",
+    "--verify-desktop-tutorial",
+    "--verify-desktop-language-controls"
+  ],
+  "before": {
+    "return_target_missing": 6,
+    "controls": "In a temporary managed host the unchanged control returned correctly. At the first observation after closing a child, six changed cases lacked focus (one had not reactivated yet). The formal probes now request window activation and await the expected input target instead of sampling a fixed delay.",
+    "refresh": "Refresh all, local refresh and remote refresh lost keyboard focus during and after a refresh. A filter that hid the selected card command could leave no target.",
+    "open": "Across three synthetic open buttons both success and failure lost focus. A thrown callback also left the button disabled.",
+    "follow_up": "Early fixes lost an immediate Find to a coalesced scroll. Scrolling the inactive Hub before a refresh could also jump back to the old row on activation.",
+    "busy_tab": "Parking on the whole scroll area made Tab jump to the first control and Shift+Tab to the final row. A generic backward focus lookup did not match native Shift+Tab."
+  },
+  "managed": {
+    "exit_codes": [0, 0, 0],
+    "hub_consecutive_exits": [0, 0, 0, 0, 0, 0, 0, 0],
+    "focus": {
+      "busy_fallback": true,
+      "action_return": true,
+      "reading_retained": true,
+      "peer_row_stable": true,
+      "pending_filter": true,
+      "lesson_return": true,
+      "vanished_row_retired": true,
+      "busy_return": true,
+      "open_action_return": true,
+      "enabled_observed": true,
+      "background_scroll": true,
+      "localized_row_return": true,
+      "busy_tab_order": true,
+      "busy_focus_label": true
+    },
+    "hub_text_samples": 32,
+    "tutorial_samples": 720,
+    "language_samples": 240,
+    "scrolled_feedback": 125
+  },
+  "nativeaot": {
+    "exit_codes": [0, 0, 0],
+    "hub_consecutive_exits": [0, 0, 0, 0, 0, 0, 0, 0],
+    "focus": {
+      "busy_fallback": true,
+      "action_return": true,
+      "reading_retained": true,
+      "peer_row_stable": true,
+      "pending_filter": true,
+      "lesson_return": true,
+      "vanished_row_retired": true,
+      "busy_return": true,
+      "open_action_return": true,
+      "enabled_observed": true,
+      "background_scroll": true,
+      "localized_row_return": true,
+      "busy_tab_order": true,
+      "busy_focus_label": true
+    },
+    "hub_text_samples": 32,
+    "tutorial_samples": 720,
+    "language_samples": 240,
+    "scrolled_feedback": 125
+  },
+  "checks": [
+    "Only the refreshed card replaces its rows when the search is unchanged. Pending filters still project all cards. A filtered command returns to Find.",
+    "After a lesson, a replaced row returns by card and runtime ID, not index. Removing and reintroducing it while away returns to search instead. An in-place switch through Chinese and RTL preserves the same filtered runtime.",
+    "Returning before a controlled loader settles places focus at the disabled refresh command. Completion restores its button only without newer intent. Paging, Find and background scrolling take precedence.",
+    "Scrolling the inactive Hub to the top persists with both a peer refresh and a replacement of its old row. Open success, synthetic failure and an observable unexpected callback fault all restore the button.",
+    "Three refresh commands x two filter states x both Tab directions. Waiting and idle Tab targets must match, and the result must survive completion. The temporary focus position has a visible ring and the command's accessible name, but is never an extra Tab stop."
+  ],
+  "detached": {
+    "both_builds": "Localization, lifecycle, readability with 0 and 22 local packs, pack artifacts, remote-filter, remote-topology and remote-layout all exited 0.",
+    "locales": 30,
+    "per_readability_run": {
+      "tutorial_samples": 720,
+      "language_samples": 240,
+      "scrolled_feedback": 125
+    }
+  },
+  "supplemental": {
+    "method": "Temporary managed macOS host using the same views, two synthetic cards and controlled loaders. Separate from the built-in verification switches.",
+    "system_input": "Cmd+F, Tab, Return held the remote refresh while local advanced to 2. macOS reported a focused container named Refreshing all daemon topologies with the action disabled. Shift+Tab reached search. Typing two, opening the tutorial with F1, completing the reordered response and pressing Escape preserved the filter, focus and one matching row per card. Tab and Return cleared the filter. Escape closed the test host with exit 0.",
+    "open": "Three controls x five outcomes: success, displayed failure, user focus change, child window and thrown callback. All re-enabled; no callback was repeated.",
+    "rapid_focus": {
+      "preferences": [
+        "en",
+        "zh-CN",
+        "de",
+        "ar"
+      ],
+      "ordered_moves": 1568,
+      "focus_lost": 0,
+      "not_fully_visible_after_first_layout_in_final_run": 748,
+      "not_fully_visible_after_second_layout": 0,
+      "unpaired_space_dispatches": 0,
+      "notes": "Programmatic focus moves before layout, not keystroke latency. A separate routed Space press interrupted by a refresh before release was checked for all three buttons per preference."
+    },
+    "system_input_before_slot": "F5 from the second remote row; F1 while refresh was held. The same ID moved to first place at revision 2 while the lesson kept focus. Right reached step 2; Escape returned to that remote ID. Cmd+F, Tab, Return and Space advanced the two revisions once each to 3 then 4. A single-card Return advanced local to 5 only. Mock Open retained its button. Escape closed the host, exit 0."
+  },
+  "limits": [
+    "macOS system input used the temporary host, not physical keys or a screen reader.",
+    "Formal probes use routed input, native windows and synthetic callbacks. No live workspace or service was opened.",
+    "Managed Linux x64 cross-build only. No Linux GUI run, installer, signing or release."
+  ]
+}

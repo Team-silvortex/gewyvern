@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-27",
+  "cell": "leserpent-2/ui-renderers/desktop-localization",
+  "build": {
+    "base_version": "2.9.5",
+    "base_commit": "bda4a06dee3cf58569c1cb4563c478e2030868a5",
+    "working_tree": true,
+    "host": "macOS 27.0.1 arm64",
+    "dotnet_sdk": "10.0.201",
+    "restore": "locked, local package cache only",
+    "osx_arm64_release_dll_sha256": "dee8e06fc9f8f853ec711976a7a6e43577308b1fa4cb62001966435e9be490bc",
+    "linux_x64_release_dll_sha256": "ba3002b4a677985c8be53d737f76131f6916af1150559d462ab7b3d5c2096c84",
+    "linux_runtime_tested": false
+  },
+  "native_window": false,
+  "physical_keyboard": false,
+  "method": "Detached Avalonia layout with local Skia/HarfBuzz text shaping. Font sizes scaled on controls, not OS display settings. Heights are allocated scroll-area bounds in DIP, not native viewport or scrolling measurements.",
+  "before": [
+    "At 520x460 and 125% synthetic text, the German and Spanish tour headings exceeded the available width.",
+    "At 520x460 and 150% synthetic text, the Japanese final step had zero height for the lesson scroll area.",
+    "At 480x430 and 200% synthetic text, the German Apply button extended past the edge.",
+    "Error text on canvas measured 4.03:1. The old contrast check only covered white on a destructive button."
+  ],
+  "runs": [
+    {
+      "entry": "--verify-desktop-readability",
+      "local_packs": 0,
+      "result": "passed"
+    },
+    {
+      "entry": "--verify-desktop-readability apps/leserpent/src/Leserpent/wwwroot/language-packs",
+      "local_packs": 22,
+      "result": "passed"
+    }
+  ],
+  "per_run": {
+    "preferences": 30,
+    "complete_builtin_tutorials": 8,
+    "other_preferences": "English tutorial fallback; downloadable catalogs only affect supported shell keys",
+    "synthetic_percent": [100, 125, 150, 200],
+    "tutorial_samples": 720,
+    "tutorial_resize_dip": [[820, 620], [520, 460], [820, 620]],
+    "language_samples": 240,
+    "language_states": ["pending", "failed save with 240-character unbroken detail"],
+    "language_resize_dip": [[610, 740], [480, 430], [610, 740]],
+    "option_labels": 3720,
+    "option_text_width_dip": 310,
+    "min_compact_lesson_area_height_dip": 214,
+    "min_compact_language_area_height_dip": 110,
+    "checks": [
+      "Shaped text dimensions, collapsed lines and missing glyphs including macOS LastResort placeholders",
+      "Fixed navigation and focus-ring clearance using transformed rectangles, including RTL",
+      "Keyboard focus template and contrast, selection underline, progress text and accessible labels",
+      "Room to read after shrinking and original reading-area height after growing"
+    ]
+  },
+  "additional_checks": [
+    "Error text on canvas 8.79:1; outer ring on panel 13.48:1 and inner edge on selection 8.61:1",
+    "Detached lifecycle, language preference/retry, three RTL arrow hints and local catalog artifact checks passed",
+    "An empty artifact directory and excess CLI arguments each returned 2 without starting the desktop"
+  ],
+  "offline_regression": {
+    "process_locale_replays": {
+      "environment": ["en_US.UTF-8", "zh_CN.UTF-8", "fr_FR.UTF-8", "ar_SA.UTF-8"],
+      "entries": ["--verify-desktop-readability with local packs", "--verify-desktop-localization", "--verify-desktop-lifecycle"],
+      "result": "All 12 passed with identical output per entry; no OS language change."
+    },
+    "rust": "1.98.0, lean, locked, offline",
+    "tests_passed_by_target": {
+      "documentation_system_tdd": 75,
+      "leserpent_avalonia_lifecycle_tdd": 30,
+      "leserpent_frontend_ux_adaptation_tdd": 8,
+      "project_status_inventory_tdd": 51,
+      "project_status_tdd": 307
+    },
+    "failed": 0,
+    "ignored": 0,
+    "additional_checks": [
+      "cargo fmt --all -- --check",
+      "clippy on the five listed targets with -D warnings",
+      "gewyvern_status validate"
+    ]
+  },
+  "temporary_controls": "An independent, local, uncommitted synthetic fixture accepted wrapping and rejected five controls: overwide text, collapsed text, absent focus ring, unsupported character and overlapping navigation.",
+  "not_verified": [
+    "Native window decorations, Fluent theme realization, actual OS text zoom, popup clipping, physical keyboard, visible focus drawing, scrolling and screen-reader output",
+    "Native-speaker review, other font installations and Linux runtime",
+    "NativeAOT publishing, installed app, remote CI or release. No retry of the earlier arm64 task-host blocker."
+  ]
+}

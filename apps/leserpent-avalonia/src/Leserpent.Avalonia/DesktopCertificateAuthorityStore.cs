@@ -182,15 +182,8 @@ internal sealed class DesktopCertificateAuthorityStore(string directory)
     public static DesktopCertificateAuthorityStore Default() =>
         new(DefaultDirectory());
 
-    public static string DefaultDirectory()
-    {
-        var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (string.IsNullOrWhiteSpace(root))
-        {
-            throw new InvalidOperationException("local application data directory is unavailable");
-        }
-        return Path.Combine(root, "leserpent", "trust-v1");
-    }
+    public static string DefaultDirectory() =>
+        Path.Combine(LeserpentDataPaths.LocalDirectory(), "trust-v1");
 
     public static void VerifyContract()
     {

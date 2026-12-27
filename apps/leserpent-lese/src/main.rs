@@ -3,6 +3,7 @@
 
 mod evaluation;
 mod evidence;
+mod harness;
 mod hub;
 
 use std::io::{self, Read};
@@ -20,27 +21,45 @@ fn run() -> Option<serde_json::Value> {
     if command == "--hub-catalog" {
         return hub::catalog();
     }
-    if command != "check-v1" && command != "hub-check-v1" {
-        return None;
+    if command == "--harness-catalog" {
+        return Some(harness::catalog());
     }
+    let command = command.to_str()?;
     // A 16 KiB rule may expand sixfold when escaped in JSON.
-    const LIMIT: u64 = 104 * 1024;
+    let limit = match command {
+        "harness-v1" | "harness-card-v1" => 4096,
+        "harness-preflight-v1" | "harness-execute-v1" => 8192,
+        "check-v1" | "hub-check-v1" => 104 * 1024,
+        _ => return None,
+    };
     let mut input = Vec::new();
     io::stdin()
         .lock()
-        .take(LIMIT + 1)
+        .take(limit + 1)
         .read_to_end(&mut input)
         .ok()?;
-    // Serde also accepts positional arrays for structs. Both requests are named objects.
-    if input.len() as u64 > LIMIT || !input.trim_ascii_start().starts_with(b"{") {
+    // Serde also accepts positional arrays for structs. Requests are named objects.
+    if input.len() as u64 > limit || !input.trim_ascii_start().starts_with(b"{") {
         return None;
     }
-    if command == "hub-check-v1" {
-        serde_json::from_slice::<hub::Request>(&input).ok()?.check()
-    } else {
-        serde_json::from_slice::<evidence::Request>(&input)
+    match command {
+        "harness-card-v1" => serde_json::from_slice::<harness::planner::Card>(&input)
             .ok()?
-            .check()
+            .describe(),
+        "harness-preflight-v1" => serde_json::from_slice::<harness::planner::Preflight>(&input)
+            .ok()?
+            .check(),
+        "harness-execute-v1" => serde_json::from_slice::<harness::planner::Execution>(&input)
+            .ok()?
+            .execute(),
+        "harness-v1" => serde_json::from_slice::<harness::Request>(&input)
+            .ok()?
+            .visit(),
+        "hub-check-v1" => serde_json::from_slice::<hub::Request>(&input).ok()?.check(),
+        "check-v1" => serde_json::from_slice::<evidence::Request>(&input)
+            .ok()?
+            .check(),
+        _ => None,
     }
 }
 

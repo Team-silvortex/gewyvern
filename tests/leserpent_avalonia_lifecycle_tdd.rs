@@ -878,7 +878,7 @@ fn hub_topology_filter_is_bounded_keyboard_accessible_and_renderer_neutral() {
         );
     }
     assert!(hub.contains("RemoteRuntimeSearch.FilterTopology"));
-    assert!(hub.contains("KeyModifiers.Control | KeyModifiers.Meta"));
+    assert!(hub.contains("eventArgs.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta"));
     assert!(hub.contains("eventArgs.Key == Key.F5"));
     assert!(hub.contains("VisibleAuthorityIds.Contains"));
     assert!(hub.contains("ProbeTopologyFilter"));
@@ -930,7 +930,7 @@ fn hub_getting_started_path_is_visible_safe_and_actionable() {
     for key in ["onboarding.title", "onboarding.body", "onboarding.advanced"] {
         assert!(catalog.contains(key), "Hub catalog is missing {key}");
     }
-    assert!(catalog.contains("public const int KeyCount = 156"));
+    assert!(catalog.contains("public const int KeyCount = 178"));
     for marker in [
         "getting_started=true",
         "recommended_local_action=true",
@@ -949,6 +949,7 @@ fn hub_getting_started_path_is_visible_safe_and_actionable() {
 #[test]
 fn desktop_tutorial_is_offline_accessible_and_ui_reachable() {
     let tutorial = avalonia_source("Leserpent.Avalonia/DesktopTutorialWindow.cs");
+    let probes = avalonia_source("Leserpent.Avalonia/DesktopTutorialView.Probes.cs");
     let tutorial_catalog = avalonia_source("Leserpent.Avalonia/DesktopTutorialCatalogs.cs");
     let hub = avalonia_source("Leserpent.Avalonia/HubWindow.cs");
     let lifecycle = avalonia_source("Leserpent.Avalonia/DesktopApplicationLifecycle.cs");
@@ -993,21 +994,40 @@ fn desktop_tutorial_is_offline_accessible_and_ui_reachable() {
         );
     }
     assert!(tutorial.contains("steps.Length != 6"));
-    assert!(tutorial.contains("VerifyAccessibility()"));
-    assert!(tutorial.contains("VerifyLayoutEnvelope()"));
-    assert!(tutorial.contains("ProbeLocalizedPresentation()"));
-    assert!(tutorial.contains("ProbeNavigationContract()"));
+    assert!(probes.contains("VerifyAccessibility()"));
+    assert!(probes.contains("VerifyLayoutEnvelope()"));
+    assert!(probes.contains("ProbeLocalizedPresentation()"));
+    assert!(probes.contains("ProbeNavigationContract()"));
+    assert!(probes.contains("VerifyReadingKeys();"));
+    assert!(probes.contains("stepButtons[selectedStep].RaiseEvent(args)"));
     assert!(tutorial.contains("TutorialText(\"a11y.next.finish\")"));
     assert!(tutorial.contains("Key.Left"));
     assert!(tutorial.contains("Key.Right"));
     assert!(tutorial.contains("Key.Home"));
     assert!(tutorial.contains("Key.End"));
     assert!(tutorial.contains("Key.Escape"));
-    assert!(tutorial.contains("LeserpentTheme.MinimumTextContrastRatio < 4.5"));
-    assert!(!tutorial.contains("HttpClient"));
-    assert!(!tutorial.contains("Process.Start"));
-    assert!(!tutorial.contains("RemoteMutation"));
-    assert!(!tutorial.contains("File."));
+    for marker in [
+        "StepForKey(",
+        "FlowDirection.RightToLeft",
+        "Key.D1",
+        "Key.NumPad1",
+        "Key.PageUp",
+        "Key.PageDown",
+        "lessonScroll.Offset = default",
+        "stepButtons[selectedStep].Focus(",
+    ] {
+        assert!(
+            tutorial.contains(marker),
+            "missing tutorial keyboard behavior {marker}"
+        );
+    }
+    assert!(probes.contains("LeserpentTheme.MinimumTextContrastRatio < 4.5"));
+    for source in [&tutorial, &probes] {
+        assert!(!source.contains("HttpClient"));
+        assert!(!source.contains("Process.Start"));
+        assert!(!source.contains("RemoteMutation"));
+        assert!(!source.contains("File."));
+    }
 
     assert!(hub.contains("hub-open-tutorial"));
     assert!(hub.contains("eventArgs.Key == Key.F1"));
@@ -1025,8 +1045,12 @@ fn desktop_tutorial_is_offline_accessible_and_ui_reachable() {
     assert!(lifecycle.contains("desktop.Windows.OfType<DesktopTutorialWindow>()"));
     assert!(lifecycle.contains("window is not DesktopTutorialWindow"));
     assert!(program.contains("offline_tutorial=true"));
+    assert!(program.contains("DesktopTutorialView.VerifyDetachedControls();"));
+    assert!(program.contains("detached_tutorial_steps=48"));
     assert!(program.contains("builtin_tutorial_catalogs=7"));
-    assert!(program.contains("builtin_semantic_keys=754"));
+    assert!(
+        program.contains("builtin_semantic_keys={DesktopLocalization.BuiltInSemanticKeyCount}")
+    );
     assert!(program.contains("builtin_tutorial_complete=true"));
     assert!(readme.contains("`--verify-desktop-tutorial`"));
     assert!(first_run.contains("(tutorial-leserpent-desktop.md)"));
@@ -1039,6 +1063,295 @@ fn desktop_tutorial_is_offline_accessible_and_ui_reachable() {
 }
 
 #[test]
+fn desktop_readability_is_a_detached_check_not_a_native_acceptance_claim() {
+    let program = avalonia_source("Leserpent.Avalonia/Program.cs");
+    let probe = avalonia_source("Leserpent.Avalonia/DesktopReadabilityProbe.cs");
+    let tutorial = avalonia_source("Leserpent.Avalonia/DesktopTutorialWindow.cs");
+    let language = avalonia_source("Leserpent.Avalonia/DesktopLanguageWindow.cs");
+    let readme = repo_source("apps/leserpent-avalonia/README.md");
+    let report: serde_json::Value = serde_json::from_str(&repo_source(
+        "project/status/evidence/leserpent_desktop_readability_20261227.json",
+    ))
+    .expect("desktop readability evidence must be valid JSON");
+
+    assert!(program.contains("DesktopReadabilityProbe.Verify(packs)"));
+    assert!(readme.contains("`--verify-desktop-readability`"));
+    for source in [&tutorial, &language] {
+        assert!(source.contains("DesktopReadingVisuals.FocusRing"));
+    }
+    assert!(tutorial.contains("TextDecorations.Underline"));
+    assert!(language.contains("LeserpentTheme.ErrorText"));
+    assert!(!language.contains("TextTrimming.CharacterEllipsis"));
+    for marker in [
+        "SetupWithoutStarting()",
+        "DesktopTutorialView.ReadingSample",
+        "DesktopLanguageForm.ReadingSample",
+        "CheckGeometry(host, compact",
+        "line.HasCollapsed",
+        "glyph.GlyphIndex == 0",
+        "native_window=false",
+    ] {
+        assert!(probe.contains(marker), "missing layout check {marker}");
+    }
+    for forbidden in [
+        "UsePlatformDetect",
+        "StartWithClassicDesktopLifetime",
+        "HttpClient",
+    ] {
+        assert!(!probe.contains(forbidden));
+    }
+    let samples = &report["per_run"];
+    let locales = samples["preferences"].as_u64().unwrap();
+    let sizes = samples["synthetic_percent"].as_array().unwrap().len() as u64;
+    assert_eq!(samples["tutorial_samples"], locales * sizes * 6);
+    assert_eq!(samples["language_samples"], locales * sizes * 2);
+    assert_eq!(samples["option_labels"], locales * sizes * 31);
+    assert_eq!(report["native_window"], false);
+    assert_eq!(report["physical_keyboard"], false);
+    assert_eq!(report["build"]["linux_runtime_tested"], false);
+}
+
+#[test]
+fn desktop_paging_checks_line_continuity_and_keeps_native_focus_separate() {
+    let navigation = avalonia_source("Leserpent.Avalonia/DesktopReadingNavigation.cs");
+    let probe = avalonia_source("Leserpent.Avalonia/DesktopReadabilityProbe.cs");
+    let app = avalonia_source("Leserpent.Avalonia/LeserpentApp.cs");
+    let report: serde_json::Value = serde_json::from_str(&repo_source(
+        "project/status/evidence/leserpent_desktop_paging_20261227.json",
+    ))
+    .unwrap();
+    for file in [
+        "DesktopTutorialWindow.cs",
+        "DesktopLanguageWindow.cs",
+        "DesktopReadabilityProbe.cs",
+    ] {
+        let source = avalonia_source(&format!("Leserpent.Avalonia/{file}"));
+        assert!(source.contains("DesktopReadingNavigation.Move("));
+    }
+    assert!(navigation.contains("block.TextLayout.TextLines"));
+    assert!(probe.contains("Traverse(Key.PageDown, last)"));
+    assert!(probe.contains("Traverse(Key.PageUp, 0)"));
+    assert!(probe.contains("ReadingLines(child)"));
+    assert!(app.contains("window.Form.ProbeFeedbackNavigation()"));
+    let run = &report["per_run"];
+    assert_eq!(run["tutorial_samples"], run["scrolled_lessons"]);
+    assert_eq!(
+        run["language_samples"],
+        run["scrolled_feedback"].as_u64().unwrap() + run["short_feedback"].as_u64().unwrap()
+    );
+    assert_eq!(run["both_paging_directions_passed"], true);
+    assert_eq!(report["native_window"], false);
+    assert_eq!(report["physical_keyboard"], false);
+}
+
+#[test]
+fn desktop_native_reading_compares_the_same_cases_without_claiming_physical_input() {
+    let app = avalonia_source("Leserpent.Avalonia/LeserpentApp.cs");
+    let probe = avalonia_source("Leserpent.Avalonia/DesktopReadingWindowProbe.cs");
+    let form = avalonia_source("Leserpent.Avalonia/DesktopLanguageWindow.cs");
+    let report: serde_json::Value = serde_json::from_str(&repo_source(
+        "project/status/evidence/leserpent_desktop_native_20261227.json",
+    ))
+    .unwrap();
+    assert_eq!(report["native_window"], true);
+    assert_eq!(report["physical_keyboard"], false);
+    assert_eq!(report["screen_reader_speech"], false);
+    assert_eq!(report["build"]["linux_runtime_tested"], false);
+    assert_eq!(report["native"]["language_pack_focus"]["passed"], true);
+    let cases = report["preferences"].as_u64().unwrap()
+        * report["synthetic_percent"].as_array().unwrap().len() as u64;
+    for kind in ["native", "detached"] {
+        let run = &report[kind];
+        assert_eq!(run["tutorial_samples"], 6 * cases);
+        assert_eq!(run["language_samples"], 2 * cases);
+        assert_eq!(run["exit_codes"], serde_json::json!([0, 0]));
+    }
+    for key in ["scrolled_lessons", "scrolled_feedback"] {
+        assert_eq!(report["native"][key], report["detached"][key]);
+    }
+    assert_eq!(
+        report["native"]["interruption"]["exit_codes"],
+        serde_json::json!([2, 2])
+    );
+    assert_eq!(
+        app.matches("DesktopReadingWindowProbe.VerifySamplesAsync(window)")
+            .count(),
+        2
+    );
+    for marker in [
+        "GetFocusedElement()",
+        "focused.RaiseEvent(args)",
+        "ring.Clip",
+        "DesktopReadabilityProbe.CheckPaging(",
+        "Reading check interrupted",
+    ] {
+        assert!(probe.contains(marker), "missing native check: {marker}");
+    }
+    // AppKit can observe the empty text during the change, before the final
+    // state of the form is inspected.
+    let clear = form.split_once("private void ClearStatus()").unwrap().1;
+    let before_empty = clear.split_once("statusText.Text =").unwrap().0;
+    assert!(before_empty.contains("AutomationLiveSetting.Off"));
+}
+
+#[test]
+fn hub_language_and_focus_checks_use_the_existing_window_and_separate_native_evidence() {
+    let app = avalonia_source("Leserpent.Avalonia/LeserpentApp.cs");
+    let hub = avalonia_source("Leserpent.Avalonia/HubWindow.cs");
+    let probes = avalonia_source("Leserpent.Avalonia/HubWindow.PresentationProbes.cs");
+    let settings = app
+        .split_once("private static void ShowDesktopLanguageSettings(")
+        .unwrap()
+        .1
+        .split_once("private static async Task<DesktopLanguagePackDownload>")
+        .unwrap()
+        .0;
+    assert!(!settings.contains("RefreshHub("));
+    assert!(hub.contains("localization.Changed += OnLanguageChanged"));
+    assert!(hub.contains("localization.Changed -= OnLanguageChanged"));
+    for marker in [
+        "ProbeHubViewport()",
+        "ProbeHubStatus()",
+        "ProbeHubTextSizes()",
+        "ProbeRefreshFocusAsync()",
+        "ProbeLanguageRoundtripAsync(",
+    ] {
+        assert!(app.contains(marker) && probes.contains(marker), "{marker}");
+    }
+    assert!(probes.contains("ProbeDialogAsync<DesktopTutorialWindow>"));
+    assert!(probes.contains("ProbeDialogAsync<DesktopLanguageWindow>"));
+    assert!(app.contains("DesktopLanguageForm.ProbeLateDownloadAsync("));
+
+    let report: serde_json::Value = serde_json::from_str(&repo_source(
+        "project/status/evidence/leserpent_hub_windows_20261227.json",
+    ))
+    .unwrap();
+    let native = &report["native"];
+    let extra = &report["supplemental"];
+    let scales = native["synthetic_percent"].as_array().unwrap().len() as u64;
+    assert_eq!(scales, 4);
+    assert_eq!(native["hub_builtins"], 8);
+    assert_eq!(native["hub_text_samples"], scales * 8);
+    assert_eq!(native["exit_codes"], serde_json::json!([0, 0, 0]));
+    assert_eq!(native["language_pack"]["stale_commits"], 0);
+    assert_eq!(
+        extra["hub_text_samples"],
+        extra["preferences"].as_u64().unwrap()
+            * extra["hub_sizes_dip"].as_array().unwrap().len() as u64
+            * scales
+    );
+    assert_eq!(extra["layout_failures"], 0);
+    assert_eq!(
+        extra["interruption"]["after_exit_codes"],
+        serde_json::json!([2, 2, 2, 2])
+    );
+    for kind in [
+        "tutorial_samples",
+        "language_samples",
+        "scrolled_lessons",
+        "scrolled_feedback",
+    ] {
+        assert_eq!(native[kind], report["detached"]["per_run"][kind]);
+    }
+    assert_eq!(report["physical_keyboard"], false);
+    assert_eq!(report["build"]["linux_runtime_tested"], false);
+}
+
+#[test]
+fn hub_verification_exercises_retired_work_and_cross_window_input() {
+    let app = avalonia_source("Leserpent.Avalonia/LeserpentApp.cs");
+    let lifetime = avalonia_source("Leserpent.Avalonia/HubWindow.LifetimeProbes.cs");
+    let roundtrip = avalonia_source("Leserpent.Avalonia/HubWindow.PresentationProbes.cs");
+    assert!(app.contains("await window.ProbeHubLifetimeAsync(topology)"));
+    for marker in [
+        "ClosePoint.BeforeLoad",
+        "ClosePoint.LateSuccess",
+        "ClosePoint.LateFailure",
+        "ProbeUnexpectedRefreshAsync(card, RemoteTopologyPhase.Unavailable)",
+        "ProbeUnexpectedRefreshAsync(card, RemoteTopologyPhase.Retained)",
+        "when (refresh.IsCanceled)",
+        "ControlAutomationPeer.CreatePeerForElement",
+    ] {
+        assert!(lifetime.contains(marker), "missing native check: {marker}");
+    }
+    assert!(roundtrip.contains("TryPress(tutorial.Lesson, Key.Down)"));
+    assert!(roundtrip.contains("TryPress(tutorial.Lesson, Key.Escape)"));
+    for surface in [
+        roundtrip,
+        avalonia_source("Leserpent.Avalonia/DesktopLanguageForm.Probes.cs"),
+        avalonia_source("Leserpent.Avalonia/DesktopTutorialView.Probes.cs"),
+    ] {
+        assert!(surface.contains("DesktopReadingWindowProbe.ReleaseSpace("));
+    }
+
+    let report: serde_json::Value = serde_json::from_str(&repo_source(
+        "project/status/evidence/leserpent_hub_lifetime_20261227.json",
+    ))
+    .unwrap();
+    let managed = &report["managed"];
+    assert_eq!(managed, &report["nativeaot"]);
+    assert_eq!(managed["exit_codes"], serde_json::json!([0, 0, 0]));
+    for field in ["tutorial_samples", "language_samples", "scrolled_feedback"] {
+        assert_eq!(
+            managed[field], report["detached"]["per_readability_run"][field],
+            "{field}"
+        );
+    }
+    let runs = managed["hub_consecutive_exits"].as_array().unwrap();
+    assert!(runs.len() >= 6 && runs.iter().all(|code| code == 0));
+    assert_eq!(
+        report["before"]["space_exit_codes"],
+        serde_json::json!([2, 2, 2])
+    );
+    assert_eq!(report["after"]["retired_dispatches"], 0);
+    assert_eq!(report["after"]["starts_after_close"], 0);
+    assert_eq!(report["after"]["late_commits"], 0);
+    assert_eq!(report["after"]["unexpected_failure_count"], 1);
+    assert_eq!(report["after"]["retry_phase"], "Live");
+    assert_eq!(report["physical_keyboard"], false);
+    assert_eq!(report["build"]["linux_runtime_tested"], false);
+}
+
+#[test]
+fn hub_return_checks_cover_the_same_window_contract_on_both_macos_builds() {
+    let app = avalonia_source("Leserpent.Avalonia/LeserpentApp.cs");
+    let probes = avalonia_source("Leserpent.Avalonia/HubWindow.FocusProbes.cs");
+    let lifetime = avalonia_source("Leserpent.Avalonia/HubWindow.LifetimeProbes.cs");
+    for entry in ["ProbeRefreshActionsAsync()", "ProbeOpenActionFocus()"] {
+        assert!(app.contains(entry) && probes.contains(entry), "{entry}");
+    }
+    assert!(lifetime.contains("await hub.ProbeBusyReturnAsync("));
+    assert!(probes.contains("await ProbeBusyTabAsync("));
+    assert!(probes.contains("DesktopReadingWindowProbe.AwaitInitialFocusAsync(this, expected)"));
+    let report: serde_json::Value = serde_json::from_str(&repo_source(
+        "project/status/evidence/leserpent_hub_focus_20261227.json",
+    ))
+    .unwrap();
+    assert_eq!(report["managed"], report["nativeaot"]);
+    let results = &report["managed"];
+    assert_eq!(results["exit_codes"], serde_json::json!([0, 0, 0]));
+    let exits = results["hub_consecutive_exits"].as_array().unwrap();
+    assert!(exits.len() >= 6 && exits.iter().all(|code| code == 0));
+    for check in [
+        "peer_row_stable",
+        "pending_filter",
+        "lesson_return",
+        "vanished_row_retired",
+        "busy_return",
+        "open_action_return",
+        "background_scroll",
+        "localized_row_return",
+        "busy_tab_order",
+        "busy_focus_label",
+    ] {
+        assert!(app.contains(&format!("{check}=true")));
+        assert_eq!(results["focus"][check], true, "{check}");
+    }
+    assert_eq!(report["physical_keyboard"], false);
+    assert_eq!(report["build"]["linux_runtime_tested"], false);
+}
+
+#[test]
 fn desktop_language_selection_is_persistent_bounded_and_ui_ir_aware() {
     let localization = avalonia_source("Leserpent.Avalonia/DesktopLocalization.cs");
     let built_in = avalonia_source("Leserpent.Avalonia/DesktopBuiltInShellCatalogs.cs");
@@ -1047,6 +1360,8 @@ fn desktop_language_selection_is_persistent_bounded_and_ui_ir_aware() {
     let pack_store = avalonia_source("Leserpent.Avalonia/DesktopLanguagePackStore.cs");
     let pack_catalog = avalonia_source("Leserpent.Avalonia/DesktopLanguagePackCatalogClient.cs");
     let window = avalonia_source("Leserpent.Avalonia/DesktopLanguageWindow.cs");
+    let probes = avalonia_source("Leserpent.Avalonia/DesktopLanguageForm.Probes.cs");
+    let review = avalonia_source("Leserpent.Avalonia/DesktopLanguageReview.cs");
     let renderer = avalonia_source("Leserpent.Avalonia/AvaloniaDocumentRenderer.cs");
     let hub = avalonia_source("Leserpent.Avalonia/HubWindow.cs");
     let lifecycle = avalonia_source("Leserpent.Avalonia/DesktopApplicationLifecycle.cs");
@@ -1096,7 +1411,16 @@ fn desktop_language_selection_is_persistent_bounded_and_ui_ir_aware() {
             "built-in catalog is missing {marker}"
         );
     }
-    assert_eq!(built_in.matches("[DesktopTextKey.").count(), 501);
+    assert_eq!(
+        built_in
+            .lines()
+            .filter(|line| line.trim_start().starts_with("[DesktopTextKey."))
+            .count(),
+        85 * 6
+    );
+    for key in ["LanguageCurrent", "LanguagePending"] {
+        assert!(built_in.contains(&format!("VerifyFormat(catalog[DesktopTextKey.{key}]")));
+    }
     assert!(built_in.contains("[DesktopTextKey.ControlTopology] = \"控制拓撲\""));
     assert!(built_in.contains("[DesktopTextKey.Close] = \"閉じる\""));
     assert!(built_in.contains("[DesktopTextKey.FollowSystem] = \"Seguir el sistema\""));
@@ -1269,6 +1593,7 @@ fn desktop_language_selection_is_persistent_bounded_and_ui_ir_aware() {
 
     for automation_id in [
         "desktop-language-choice",
+        "desktop-language-review",
         "desktop-language-coverage",
         "desktop-language-status",
         "desktop-language-cancel",
@@ -1281,15 +1606,35 @@ fn desktop_language_selection_is_persistent_bounded_and_ui_ir_aware() {
     ] {
         assert!(window.contains(automation_id));
     }
-    assert!(window.contains("choices.Count != 31"));
-    assert!(window.contains("public void VerifyLayoutEnvelope()"));
-    assert!(window.contains("desired.Width > Width"));
+    assert!(probes.contains("review.Choices.Count != 31"));
+    assert!(
+        localization.contains("SystemLanguage => ResolveActive(SystemPreference, systemLocale)")
+    );
+    assert!(review.contains("localization.SystemLanguage"));
+    assert!(review.contains("choice.Preference != localization.Preference"));
+    assert!(!review.contains(".SetPreference("));
+    assert!(!review.contains("HttpClient"));
+    assert!(!review.contains("File."));
+    assert!(window.contains("DesktopLanguageReview.ResolveShortcut("));
+    assert!(window.contains("AutomationProperties.SetName(reviewText, reviewText.Text)"));
+    assert!(window.contains("if (!CanApply(choice)) return;"));
+    assert!(window.contains("applyButton.IsEnabled = CanApply(selected)"));
+    assert!(probes.contains("ProbeKey(Key.Escape, KeyModifiers.None)"));
+    assert!(probes.contains("VerifyPreferenceRecovery();"));
+    assert!(probes.contains("Directory.CreateTempSubdirectory("));
+    assert!(!probes.contains("DefaultPath("));
+    assert!(!probes.contains("HttpClient"));
+    assert!(app.contains("ProbeSelectionContract(viaShortcut: true)"));
+    assert!(app.contains("window.Form.ProbeSelectionContract();"));
+    assert!(probes.contains("public void VerifyLayoutEnvelope()"));
+    assert!(window.contains("static readonly Size Compact = new(480, 430)"));
+    assert!(probes.contains("desired.Width > size.Width"));
     assert!(window.contains("localization.SetPreference(choice.Preference)"));
     assert!(window.contains("OpenFilePickerAsync"));
-    assert!(window.contains("ProbeLanguagePackContract"));
-    assert!(window.contains("ProbeLanguagePackDownloadContractAsync"));
-    assert!(window.contains("ProbeLanguagePackCancellationContractAsync"));
-    assert!(window.contains("ProbeLocalizedFailurePresentation"));
+    assert!(probes.contains("ProbeLanguagePackContract"));
+    assert!(probes.contains("ProbeLanguagePackDownloadContractAsync"));
+    assert!(probes.contains("ProbeLanguagePackCancellationContractAsync"));
+    assert!(probes.contains("ProbeLocalizedFailurePresentation"));
     assert!(!window.contains("statusText.Text = \"Select an official language first.\""));
     assert!(localization.contains("private void NotifyChanged()"));
     assert!(localization.contains("Dispatcher.UIThread.CheckAccess()"));
@@ -1309,20 +1654,28 @@ fn desktop_language_selection_is_persistent_bounded_and_ui_ir_aware() {
     assert!(app.contains("language_pack_install=true"));
     assert!(app.contains("language_pack_catalog_download=true"));
     assert!(app.contains("language_pack_close_cancellation=true"));
+    assert!(app.contains("language_pack_focus=true"));
+    assert!(window.contains("DesktopTextKey.LanguagePackDownloading"));
     assert!(app.contains("ui_thread_notifications=true"));
     assert!(app.contains("localized_failure_states=8"));
     assert!(app.contains("language_pack_applied_mutations=3"));
-    assert!(app.contains("automation_ids=10"));
+    assert!(app.contains("shortcut_guard=true, automation_ids=11, automation_names=11"));
     assert!(app.contains("localized UI-IR did not reach its native control"));
     assert!(program.contains("--verify-desktop-localization"));
     assert!(program.contains("--verify-desktop-language-pack-artifacts"));
     assert!(program.contains("native_store_roundtrip=true"));
     assert!(program.contains("builtin_shell_catalogs=8"));
-    assert!(program.contains("native_shell_keys=82"));
+    assert!(program.contains("DesktopLanguageReview.VerifyContract();"));
+    assert!(program.contains("DesktopLanguageForm.VerifyDetachedControls();"));
+    assert!(program.contains("detached_language_forms=8"));
+    assert!(program.contains("native_shell_keys={DesktopLocalization.NativeShellKeyCount}"));
+    assert!(localization.contains("public const int NativeShellKeyCount = 85;"));
     assert!(program.contains("complete_builtin_locales=8"));
     assert!(program.contains("builtin_semantic_catalogs=7"));
     assert!(program.contains("semantic_keys=26"));
-    assert!(program.contains("builtin_semantic_keys=754"));
+    assert!(
+        program.contains("builtin_semantic_keys={DesktopLocalization.BuiltInSemanticKeyCount}")
+    );
     assert!(program.contains("language_pack_core_ui_keys=18"));
     assert!(program.contains("language_pack_official_version=1.2.0"));
     assert!(program.contains("language_pack_official_keys=42"));
@@ -1475,8 +1828,8 @@ fn hub_topology_refresh_is_discoverable_observed_and_single_flight() {
 
     assert!(hub.contains("hub-refresh-all"));
     assert!(hub.contains("HubText(\"tooltip.refresh_all\")"));
-    assert!(hub_catalog.contains("public const int KeyCount = 156"));
-    assert_eq!(hub_catalog.matches("new(\"").count(), 156);
+    assert!(hub_catalog.contains("public const int KeyCount = 178"));
+    assert_eq!(hub_catalog.matches("new(\"").count(), 178);
     for marker in [
         "tooltip.refresh_all",
         "status.refresh_attention",
@@ -1650,7 +2003,9 @@ fn gewyvern_provisioning_is_authority_scoped_identity_locked_and_bounded() {
     assert!(program.contains("--verify-provisioning-client"));
     assert!(program.contains("builtin_provisioning_catalogs=7"));
     assert!(program.contains("provisioning_semantic_keys=43"));
-    assert!(program.contains("builtin_semantic_keys=754"));
+    assert!(
+        program.contains("builtin_semantic_keys={DesktopLocalization.BuiltInSemanticKeyCount}")
+    );
     assert!(program.contains("localized_gewyvern_provisioning=true"));
     assert!(promotion.contains("BootstrapPromotionJsonContext.Default"));
     assert!(!promotion.contains("JsonSerializer.Serialize(new\n"));
@@ -1718,7 +2073,9 @@ fn gewyvern_retirement_is_confirmed_provisioning_bound_and_failure_safe() {
     assert!(program.contains("--verify-retirement-client"));
     assert!(program.contains("builtin_retirement_catalogs=7"));
     assert!(program.contains("retirement_semantic_keys=45"));
-    assert!(program.contains("builtin_semantic_keys=754"));
+    assert!(
+        program.contains("builtin_semantic_keys={DesktopLocalization.BuiltInSemanticKeyCount}")
+    );
     assert!(program.contains("localized_gewyvern_retirement=true"));
 }
 
@@ -2280,7 +2637,9 @@ fn desktop_connection_preflight_is_explicit_cancellable_and_side_effect_free() {
     assert!(app.contains("live_language_reprojection=true"));
     assert!(program.contains("builtin_connection_catalogs=7"));
     assert!(program.contains("connection_semantic_keys=33"));
-    assert!(program.contains("builtin_semantic_keys=754"));
+    assert!(
+        program.contains("builtin_semantic_keys={DesktopLocalization.BuiltInSemanticKeyCount}")
+    );
     assert!(window.contains("if (operationInFlight || isClosed)"));
     assert!(health.contains("remote health did not prove a ready protocol-v1 authority"));
     assert!(health.contains("remote health queue counters are inconsistent"));
@@ -2353,7 +2712,9 @@ fn desktop_reverse_deployment_is_strictly_localized_and_operator_data_preserving
     assert!(app.contains("await window.ProbeWorkflowAsync(\"zh-CN\")"));
     assert!(program.contains("builtin_bootstrap_catalogs=7"));
     assert!(program.contains("bootstrap_semantic_keys=46"));
-    assert!(program.contains("builtin_semantic_keys=754"));
+    assert!(
+        program.contains("builtin_semantic_keys={DesktopLocalization.BuiltInSemanticKeyCount}")
+    );
     assert!(program.contains("localized_reverse_deployment=true"));
 }
 
@@ -2545,7 +2906,9 @@ fn silvortex_account_is_native_pkce_bound_and_offline_optional() {
     assert!(program.contains("default_client_id=true"));
     assert!(program.contains("builtin_account_catalogs=7"));
     assert!(program.contains("account_semantic_keys=37"));
-    assert!(program.contains("builtin_semantic_keys=754"));
+    assert!(
+        program.contains("builtin_semantic_keys={DesktopLocalization.BuiltInSemanticKeyCount}")
+    );
     assert!(program.contains("account_core_gate=false"));
     assert!(program.contains("open_source_core=true"));
     assert!(program.contains("core_license=MIT"));

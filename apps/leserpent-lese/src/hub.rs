@@ -12,10 +12,10 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::cell::Cell;
 
-const READ: &str = "gui.read";
+pub(crate) const READ: &str = "gui.read";
 const LIST: &str = "gui.list";
 const FIND: &str = "gui.find";
-const OBSERVE: &str = "gui.observe";
+pub(crate) const OBSERVE: &str = "gui.observe";
 const CONTROLS: [&str; 5] = [
     "topology_phase",
     "snapshot_revision",
@@ -59,8 +59,27 @@ fn host(view: Option<&Request>) -> Option<Host<'_>> {
             )))
         })
         .ok()?;
+    scalar_controls(builder, CONTROLS, move |id| {
+        let view = view?;
+        let value = match id {
+            "topology_phase" => Some(view.phase.clone()),
+            "snapshot_revision" => view.snapshot_revision.map(|n| n.to_string()),
+            "runtime_count" => view.runtime_count.map(|n| n.to_string()),
+            "visible_runtime_count" => Some(view.visible_runtime_count.to_string()),
+            "refresh" => Some(view.refresh_enabled.to_string()),
+            _ => return None,
+        };
+        Some(value.unwrap_or_else(|| "unknown".into()))
+    })
+}
+
+pub(crate) fn scalar_controls<'a, const N: usize>(
+    mut builder: HostBuilder<'a>,
+    controls: [&'static str; N],
+    read: impl Fn(&str) -> Option<String> + 'a,
+) -> Option<Host<'a>> {
     // Slots are local to one check. Never accept an index not resolved by that check.
-    let resolved = std::rc::Rc::new(Cell::new([false; CONTROLS.len()]));
+    let resolved = std::rc::Rc::new(Cell::new([false; N]));
     let found = resolved.clone();
     builder
         .register(
@@ -73,7 +92,7 @@ fn host(view: Option<&Request>) -> Option<Host<'_>> {
                 let Some(Scalar::String(name)) = args.get("name") else {
                     return Err(refused());
                 };
-                let slot = CONTROLS
+                let slot = controls
                     .iter()
                     .position(|id| *id == name)
                     .ok_or_else(refused)?;
@@ -101,20 +120,11 @@ fn host(view: Option<&Request>) -> Option<Host<'_>> {
                     return Err(refused());
                 };
                 let slot = usize::try_from(*slot).map_err(|_| refused())?;
-                let id = *CONTROLS.get(slot).ok_or_else(refused)?;
+                let id = *controls.get(slot).ok_or_else(refused)?;
                 if !resolved.get()[slot] || key != field(id) {
                     return Err(refused());
                 }
-                let view = view.ok_or_else(refused)?;
-                let value = match id {
-                    "topology_phase" => Some(view.phase.clone()),
-                    "snapshot_revision" => view.snapshot_revision.map(|n| n.to_string()),
-                    "runtime_count" => view.runtime_count.map(|n| n.to_string()),
-                    "visible_runtime_count" => Some(view.visible_runtime_count.to_string()),
-                    "refresh" => Some(view.refresh_enabled.to_string()),
-                    _ => return Err(refused()),
-                };
-                Ok(Scalar::String(value.unwrap_or_else(|| "unknown".into())))
+                read(id).map(Scalar::String).ok_or_else(refused)
             },
         )
         .ok()?;

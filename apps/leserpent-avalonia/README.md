@@ -222,6 +222,16 @@ endpoint ticks on one unadjusted axis, plus each span's duration and event
 count. The estimated B-minus-A offset and conditional order are separate
 from the recorded spans. Changing the selection clears the previous
 result; an empty window or unavailable peer never reuses old ticks.
+Under the timeline, [Verify readback](../../LESERPENT.md#verify-a-timeline-readback)
+is local. The separate [proposal panel](../../LESERPENT.md#propose-one-timeline-read)
+prepares a value-free card before any optional OpenAI call. Pasted JSON
+and generated proposals share the same local preflight and one-read
+approval. Neither an API key nor model access is required for comparison.
+For a local demo, run the desktop executable with
+`--compare-saved docs/examples/dns-saved-a.json docs/examples/dns-saved-b.json`
+from the repository root. Replace either path with `-` for a missing
+side. This opens the comparison without loading any saved connections.
+Use the Hub file picker instead of command-line arguments for private paths.
 
 **Lese check** opens the [single-card rule editor](../../LESERPENT.md#check-a-hub-card-with-lese).
 It reads the projected card, not a new network query. See the
@@ -235,8 +245,9 @@ daemon. The renderer-neutral `RemoteRuntimeSearch` policy bounds input to 128
 characters and is shared with desktop, mobile conformance, and the connected
 fleet projection. Filtering is local-only: it does not query a daemon, mutate a
 snapshot, or weaken the authoritative revision fence. `Ctrl+F` or `Cmd+F`
-focuses search, Escape clears an active filter before it can close the Hub, and
-F5 or the discoverable `Refresh all` control refreshes every daemon card. A
+focuses search. Escape clears a nonempty field, including spaces, before it
+can close the Hub. Clearing the field cancels any pending search. F1, F5 and
+Escape require no modifiers. F5 or `Refresh all` refreshes every daemon card. A
 global refresh is single-flight: operator, startup, and periodic requests join
 the active operation, as do duplicate per-daemon requests. The control exposes
 its busy state and reports a live/stale/unavailable completion summary without
@@ -250,6 +261,30 @@ coordinator. Verify the strict wire
 projection with
 `--verify-remote-topology`, the shared policy with `--verify-remote-filter`, and
 the real Hub control tree with `--verify-hub-topology`.
+
+If a refresh fails, the card marks its previous data as retained, or shows
+unavailable when it has no snapshot. Retry with F5. Closing the Hub stops its
+timers and prevents pending loads from starting. An already running loader
+may still finish, but cannot update the closed window. After a refresh, use
+the buttons on the current card: an older accessibility reference cannot
+open a replacement row, even if its ID and revision are unchanged.
+
+While a refresh button is busy, its place in the keyboard order stays the
+same. Tab and Shift+Tab still reach the neighboring controls. When Refresh
+or Open finishes, focus returns to the button unless you have moved on.
+If you open the Learning Center with F1 during a refresh, closing it returns
+to the same runtime on the same daemon, even if the rows were reordered.
+If that row disappeared, focus goes to search instead. Scrolling it out of
+view while reading the tutorial keeps your new position. Paging during a
+refresh also keeps you in the reading area when the results arrive.
+
+At the minimum 680 x 520 window size, the heading, starter actions, filter and
+cards share a scroll area. The status stays below it. Tab to a long status and
+use the arrow or page keys to read it. Scrolling a control completely offscreen
+moves keyboard input to the reading area; Cmd+F or Ctrl+F reveals search again.
+In the Hub, Learning Center and language settings, press and release Space
+on the same button. Moving focus or replacing the button before you release
+the key does not activate the new target.
 
 The Hub opens with a visible `Choose where to begin` card instead of treating
 every lifecycle command as an equal first step. Desktop users get `Open Local
@@ -265,8 +300,19 @@ offline steps explain the client/daemon/runtime topology, first authority,
 runtime workspace, focused diagnosis, mutation fences, and Leselang equivalence.
 The tutorial is read-only: it never connects, deploys, or executes a command.
 Every selector and navigation control has a stable Automation ID, name, and help
-text; Left/Right, Home/End, and Escape provide a complete keyboard path. Verify
-the real control tree with `--verify-desktop-tutorial`. The repository-level
+text. Use 1 through 6 (including the number pad) to jump, Left/Right to
+move in visual order, and Home/End for the first/last step. Keyboard focus
+follows the selected step. The underlined number marks the current lesson;
+the light outline with a dark inner edge marks keyboard focus. The step label,
+progress and navigation stay outside the scrolling text. The introduction
+comes first on step one and follows the lesson on later pages. Up/Down scroll
+by small increments. Page Up/Down adjust the overlap for the actual line
+at the page edge, even for headings taller than half a screen. Changing steps, translation
+or reading direction starts at the top. Reselecting a step or changing a
+preference without changing the displayed tutorial keeps the reading position.
+Escape closes the tour. Modified keys stay with the platform. Check the key
+mapping with `--verify-desktop-lifecycle` and the real control tree with
+`--verify-desktop-tutorial`. The repository-level
 [Desktop tutorial](../../docs/book/tutorial-leserpent-desktop.md) continues from
 this offline orientation into Local Orchestra, topology, workspaces, and
 canonical Leselang without requiring an account.
@@ -274,17 +320,26 @@ canonical Leselang without requiring an account.
 The Hub's visible `Language...` control and the macOS application menu open the
 same singleton native language settings window. The selector contains `Follow
 System` plus the same 30 official locale identifiers as the Web console: 8
-built-in locales and 22 official `core-ui` language-pack locales. The selected
+built-in locales and 22 official `core-ui` language-pack locales.
+**Follow System** previews the language resolved from the system at startup,
+even if the current preference pins another language. The review area
+distinguishes a pending choice from the active preference, including when
+both resolve to the same language. The Apply button and Cmd+Enter on macOS
+or Ctrl+Enter on Linux save only a changed preference. A pack operation
+in progress blocks both. Escape closes an open list first; Cancel discards
+the pending preference, not completed pack changes. The selected
 preference is the only value stored in private
 `desktop-language-v1.json`; it contains no endpoint, token, account, or daemon
 identity and is written through a bounded, unknown-field-rejecting, atomic
-schema. Locale changes rebuild the Hub and native menu, update an open Learning
-Center, remote session, or runtime workspace, and preserve every Automation ID
-and typed action binding. The Avalonia renderer resolves `LocalizedText.Key`
+schema. Changing the language updates the existing Hub from its current snapshots.
+It keeps the filter, expanded actions and open lesson, without reloading cards.
+The native menu is rebuilt and open tutorial, remote session and runtime windows
+update their labels. Automation IDs and typed actions stay stable.
+The Avalonia renderer resolves `LocalizedText.Key`
 through the desktop catalog instead of displaying `Fallback` unconditionally;
 unknown keys still use the validated English fallback. Arabic, Hebrew, and
 Persian select native RTL flow direction. English remains the complete fallback
-baseline. All eight built-in locales now carry an explicit 80-key native-shell
+baseline. All eight built-in locales now carry an explicit 85-key native-shell
 catalog with Web-aligned terminology. All seven non-English built-ins also cover
 the exact 26-key core semantic UI-IR set for runtime lists, workspaces, logs,
 capabilities, history, and deployment forms; per-locale native `TextBlock` probes
@@ -297,8 +352,8 @@ workspace, debugger live execution, the existing-runtime registration editor,
 Hub dynamic cards, and Learning Center,
 are complete specialist domains.
 Their exact 33-key, 46-key, 43-key, 45-key, 37-key, 9-key, 37-key, 56-key,
-57-key, 78-key, 72-key, 33-key, 49-key, 72-key, and 61-key catalogs bring the
-non-English built-in semantic set to 754 keys. One shared strict validator
+57-key, 78-key, 72-key, 33-key, 49-key, 178-key, and 61-key catalogs bring the
+non-English built-in semantic set to 860 keys. One shared strict validator
 rejects missing/extra keys, malformed placeholders, controls, or oversized
 values. Native controls have eight-locale layout probes, and live language
 changes reproject labels, controlled phases, status, accessibility, and flow
@@ -350,11 +405,59 @@ The six candidate built-in translations and both 12-key downloadable expansions
 remain pending native-speaker review on a transparent post-2.0 quality track,
 while the 22 packs stay intentionally partial beyond their exact 42-key
 official set. This does not block the complete typed localization machinery. Run
-`--verify-desktop-localization` for the
-catalog/persistence contract and `--verify-desktop-language-controls` for the
-real 31-choice and import/download/remove control tree, all eight built-in selector
+`--verify-desktop-localization` for the catalog/persistence contract,
+language preview matrix and shortcuts. It drives the same Avalonia form
+without mounting a window, including a failed save and an explicit retry
+in a temporary directory. `--verify-desktop-lifecycle` exercises the
+detached tutorial controls across 48 locale-step combinations. Neither
+command checks a native popup, visual layout, focus or actual scrolling.
+See [the 2.9.5 offline record](../../project/status/evidence/leserpent_desktop_review_20261227.json).
+
+For a windowless layout check, run the built desktop executable from the repository
+root with `--verify-desktop-readability`. Repeat with
+`--verify-desktop-readability apps/leserpent/src/Leserpent/wwwroot/language-packs`
+to include the 22 local packs after the catalog and temporary-store checks. No
+download or user preference is needed. The second run still uses English for
+missing keys; only eight languages have complete built-in tutorials.
+
+For each of the 30 preferences, the probe lays out the six lessons plus a pending
+selection and a long error at 100%, 125%, 150% and 200% synthetic text sizes.
+Each sample goes from default to minimum size and back. It checks shaped text,
+the option-label template, space for keyboard outlines, fixed navigation and
+the reading area. A detached `ScrollContentPresenter` exercises the same
+scroll calculations as the live views. The probe checks that both paging
+directions expose every line, including the end of long error messages.
+It does not mount a native window or test system zoom, popup placement,
+screen-reader output or physical input. See the [layout baseline](../../project/status/evidence/leserpent_desktop_readability_20261227.json)
+and [paging follow-up](../../project/status/evidence/leserpent_desktop_paging_20261227.json).
+
+When the language form overflows, Page Up/Down on a closed picker focuses
+the scrolling form. Tab brings the picker back. Scrolling a field completely
+out of sight moves keyboard focus to the form; resizing or changing text
+size instead keeps the active field visible. With focus in overflowing
+feedback, Up/Down and Page Up/Down scroll only
+the message and pending choice. Home/End reach its bounds. These actions
+do not apply the choice or retry a failed save. Use
+`--verify-desktop-language-controls` for native feedback focus and scrolling,
+the real 31-choice and import/download/remove control tree, all eight built-in selector
 layout envelopes, the temporary catalog-bound download roundtrip, and all seven
 non-English localized UI-IR control proofs.
+
+Run `--verify-desktop-tutorial` and `--verify-desktop-language-controls`
+in a graphical session. Each reuses one minimum-size native window for the
+same 30 preferences and four synthetic sizes as the no-pack detached run.
+Look for `native_samples=720` and `native_samples=240`, respectively, with
+`native_page_roundtrip=true` and exit code 0. Closing a window during the
+sample sweep interrupts the check. The probes route keys from the current
+Avalonia focus and check the rendered focus outline and scroll binding.
+The language check also opens compact windows with a temporary pack store
+and in-memory callbacks. `language_pack_focus=true` requires keyboard access
+to the source menu and actions, focus recovery after removal and completion,
+and no focus theft during reading, timeout, retry or keyboard cancellation.
+They do not send physical keystrokes or test spoken output. See the
+[macOS window comparison](../../project/status/evidence/leserpent_desktop_native_20261227.json)
+for the separate macOS keyboard and wheel automation pass.
+
 `--verify-remote-shell-controls` verifies typed remote presentation, live
 language reprojection, compact overlap protection, wide layout, and localized
 refresh/deployment dialog and runtime-workspace envelopes without network access.
@@ -370,8 +473,12 @@ runtime-retirement path, including immutable retirement/provisioning/runtime
 identity and a proof that the observation ceiling emits no additional request.
 `--verify-daemon-retirement-controls` applies that proof to the bootstrap-bound
 daemon path. `--verify-startup-error` measures the token-redacted recovery
-window in all eight built-ins, and `--verify-hub-topology` covers the localized
-account card and minimum Hub layout.
+window in all eight built-ins. `--verify-hub-topology` checks the minimum Hub
+window with synthetic cards, localized account and action labels at four text
+sizes, search after scrolling, paging through long feedback and a language
+change with a tutorial open. `--verify-desktop-language-controls` also checks
+provider cancellation and completions arriving after settings close and reopen.
+None of these checks requires a live account or a daemon.
 
 All four lifecycle verifiers also inject a request that deliberately ignores
 cancellation, close its native window before the non-terminal success arrives,

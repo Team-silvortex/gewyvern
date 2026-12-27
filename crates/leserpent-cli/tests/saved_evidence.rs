@@ -25,10 +25,20 @@ fn saved_files_need_no_authority_and_partial_results_remain_machine_readable() {
     let full = compare(right);
     assert!(full.status.success() && full.stderr.is_empty());
     let doc: Value = serde_json::from_slice(&full.stdout).unwrap();
+    assert!(doc.get("lese_harness").is_none());
     assert_eq!(doc["assessment"], "overlapping_facts");
     assert_eq!(doc["timeline"]["overlap_ms"], 19);
     assert_eq!(doc["timeline"]["aligned"], "unknown_clock");
     assert!(doc["timeline"]["clock_b_minus_a_ms"].is_null());
+    let planner_trial: Value = serde_json::from_str(include_str!(
+        "../../../project/status/evidence/leserpent_timeline_planner_20261227.json"
+    ))
+    .unwrap();
+    assert_eq!(
+        planner_trial["method"]["inputs"],
+        serde_json::json!([left, right])
+    );
+    assert_eq!(doc["timeline"], planner_trial["cli_replay_timeline"]);
     for missing in ["-", "no-such-private-file.json"] {
         let gap = compare(missing);
         assert_eq!(gap.status.code(), Some(3));
@@ -44,6 +54,95 @@ fn saved_files_need_no_authority_and_partial_results_remain_machine_readable() {
     let rejected = run(&["east/dns", left, "west/dns", right, "--since-ms", "-1"]);
     assert_eq!(rejected.status.code(), Some(2));
     assert!(rejected.stdout.is_empty());
+}
+
+#[test]
+fn a_harness_card_is_not_a_rule_path_or_a_general_control_selector() {
+    for extra in [
+        &["--lese-harness", "refresh"][..],
+        &["--lese-harness", "docs/examples/hub-live.lese"],
+        &["--lese-harness", "timeline", "--lese-harness", "timeline"],
+        &["--lese-harness"],
+    ] {
+        let mut args = vec!["east/dns", "-", "west/dns", "-"];
+        args.extend_from_slice(extra);
+        let output = run(&args);
+        assert_eq!(output.status.code(), Some(2));
+        assert!(output.stdout.is_empty());
+    }
+}
+
+#[test]
+fn a_missing_sibling_keeps_the_comparison_and_does_not_search_path() {
+    let cli = Path::new(env!("CARGO_BIN_EXE_leserpent"));
+    let dir = std::env::temp_dir().join(format!("lese-no-sibling-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let isolated = dir.join(cli.file_name().unwrap());
+    std::fs::copy(cli, &isolated).unwrap();
+    let inputs = [
+        "east/dns",
+        "docs/examples/dns-saved-a.json",
+        "west/dns",
+        "docs/examples/dns-saved-b.json",
+    ];
+    let result = Command::new(&isolated)
+        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        .env("PATH", cli.parent().unwrap())
+        .args(["--json", "evidence", "compare"])
+        .args(inputs)
+        .args(["--lese-harness", "timeline"])
+        .output();
+    std::fs::remove_file(isolated).unwrap();
+    std::fs::remove_dir(dir).unwrap();
+    let out = result.unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(out.stderr.is_empty());
+    let mut doc: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let visit = doc.as_object_mut().unwrap().remove("lese_harness").unwrap();
+    assert_eq!(
+        visit,
+        serde_json::json!({"status":"unavailable","card":"timeline","action":"observe"})
+    );
+    assert_eq!(
+        doc,
+        serde_json::from_slice::<Value>(&run(&inputs).stdout).unwrap()
+    );
+}
+
+#[test]
+#[ignore = "requires the standalone leserpent-lese binary alongside leserpent"]
+fn a_verified_harness_read_never_overrides_gaps_or_boolean_rules() {
+    let left = "docs/examples/dns-saved-a.json";
+    let right = "docs/examples/dns-saved-b.json";
+    for (file, extra, code) in [
+        (right, &[][..], 0),
+        ("-", &[], 3),
+        (
+            right,
+            &["--lese-check", "docs/examples/dns-overlap.lese"],
+            0,
+        ),
+        (right, &["--lese-check", "not-a-rule.lese"], 2),
+        (right, &["--since-ms", "1797163200136"], 3),
+    ] {
+        let mut args = vec!["east/dns", left, "west/dns", file];
+        args.extend_from_slice(extra);
+        let baseline: Value = serde_json::from_slice(&run(&args).stdout).unwrap();
+        args.extend(["--lese-harness", "timeline"]);
+        let reviewed = run(&args);
+        assert_eq!(reviewed.status.code(), Some(code), "{reviewed:?}");
+        assert!(reviewed.stderr.is_empty());
+        let mut doc: Value = serde_json::from_slice(&reviewed.stdout).unwrap();
+        let visit = doc.as_object_mut().unwrap().remove("lese_harness").unwrap();
+        assert_eq!(doc, baseline);
+        assert_eq!(visit["status"], "verified");
+        assert_eq!(visit["card"], "timeline");
+        assert_eq!(visit["action"], "observe");
+        assert_eq!(visit["observations"], 1);
+        assert_eq!(visit["effects"], 2);
+        assert!(visit["fuel_remaining"].as_u64().unwrap() < 10_000);
+        assert_eq!(visit.as_object().unwrap().len(), 6);
+    }
 }
 
 #[test]

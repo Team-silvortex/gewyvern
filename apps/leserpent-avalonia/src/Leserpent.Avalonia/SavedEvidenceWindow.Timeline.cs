@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -72,6 +73,53 @@ internal sealed partial class SavedEvidenceWindow
         Line("estimate", $"{Text("time_estimate")}    {TimeRelation(t.Aligned)}", LeserpentTheme.Body);
         Line("boundary", Text("time_boundary"), LeserpentTheme.Muted);
         timeline.IsVisible = true;
+        BindHarness(t);
+    }
+
+    // A visit is for the named, rendered controls, not just the last DTO.
+    private void CheckTimeline(SavedTimeline value)
+    {
+        var rows = timeline.Children.OfType<TextBlock>().ToArray();
+        int next = 0;
+        void Expect(string id, params string[] fields)
+        {
+            if (next >= rows.Length || rows[next++] is not { IsVisible: true, Text: { } text } row
+                || AutomationProperties.GetAutomationId(row) != $"evidence-timeline-{id}"
+                || AutomationProperties.GetName(row) != text
+                || !text.Split(["    ", "  ·  "], StringSplitOptions.None).SequenceEqual(fields))
+                throw new InvalidDataException($"Timeline row {id} differs from the current comparison");
+        }
+
+        var relation = TimeRelation(value.Reported);
+        if (value.Reported == "unavailable")
+            Expect("recorded", Text("time_recorded"), relation);
+        else
+        {
+            var ms = value.Reported == "overlap" ? value.OverlapMs : value.SeparationMs;
+            Expect("recorded", Text("time_recorded"), relation, $"{ms} ms");
+        }
+        foreach (var (side, gap) in new[] { ("A", value.LeftGap), ("B", value.RightGap) })
+        {
+            if (gap is null) continue;
+            var key = gap switch
+            {
+                "before_cutoff" => "stale",
+                "failed" or "incomplete" => gap,
+                _ => $"time_{gap}",
+            };
+            Expect($"gap-{side}", side, Text(key));
+        }
+        if (value.ClockBMinusAMs is { } clock)
+        {
+            var direction = clock.Min > 0 ? "time_b_ahead" : clock.Max < 0 ? "time_b_behind" : "time_includes_zero";
+            Expect("offset", Text("time_offset"), $"{Signed(clock.Min)} … {Signed(clock.Max)} ms", Text(direction),
+                DesktopHubCatalogs.Format(locale, "evidence.time_read", clock.ReadElapsedMs));
+        }
+        Expect("estimate", Text("time_estimate"), TimeRelation(value.Aligned));
+        Expect("boundary", Text("time_boundary"));
+        if (!timeline.IsVisible || next != rows.Length
+            || timeline.Children.OfType<Grid>().Count() != (value.Reported == "unavailable" ? 0 : 1))
+            throw new InvalidDataException("Unexpected timeline rows or tracks");
     }
 
     private static string Signed(long value) => value.ToString("+0;-0;0", CultureInfo.InvariantCulture);

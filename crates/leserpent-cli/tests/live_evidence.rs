@@ -191,7 +191,7 @@ fn peer_timeout_preserves_the_available_side_and_recovers_in_place() {
 #[test]
 fn disconnect_during_read_preserves_the_other_live_side_and_cannot_rebind_on_restart() {
     let a = Target::new(LEFT, Case::Stable);
-    let b = Target::new(RIGHT, Case::Slow);
+    let b = Target::new(RIGHT, Case::Unresponsive);
     let east = Daemon::new(&[("dns", &a)]);
     let west = Daemon::new(&[("dns", &b)]);
     let mut comparison = local(&east, "dns", "dns");
@@ -328,7 +328,7 @@ fn built_daemon_cli_and_avalonia_share_the_authorized_read_path() {
     let b = Target::authenticated(RIGHT, Case::Large);
     let change = Target::authenticated(RIGHT, Case::Change);
     let peer_a = Target::authenticated(RIGHT, Case::Stable);
-    let disconnect = Target::authenticated(RIGHT, Case::Slow);
+    let disconnect = Target::authenticated(RIGHT, Case::Unresponsive);
     let dir = fixtures::Temp::new();
     let other = fixtures::Temp::new();
     let peer_token = "test-issuer-peer-222222222222222222222222";
@@ -363,8 +363,13 @@ fn built_daemon_cli_and_avalonia_share_the_authorized_read_path() {
     );
     assert_eq!(cli["lese_check"]["status"], "passed");
     assert_eq!(change.count(), 0);
+    let mut desktop = Command::new(app);
+    #[cfg(target_os = "linux")]
+    let data_home = dir.0.join("fresh-xdg-data");
+    #[cfg(target_os = "linux")]
+    desktop.env("XDG_DATA_HOME", &data_home);
     let mut gui = Process(
-        Command::new(app)
+        desktop
             .env_remove("LESERPENT_DAEMON_PATH")
             .env("LESERPENTD_PATH", &daemon)
             .env("LESERPENT_VERIFY_CAPTURE_TOKEN", TLS)
@@ -408,6 +413,11 @@ fn built_daemon_cli_and_avalonia_share_the_authorized_read_path() {
     }
     assert_eq!((a.count(), b.count(), change.count()), (30, 15, 5));
     assert_eq!((peer_a.count(), disconnect.count()), (5, 1));
+    #[cfg(target_os = "linux")]
+    assert!(
+        !data_home.exists(),
+        "read-only comparison created a data directory"
+    );
 }
 
 fn pair_clients(

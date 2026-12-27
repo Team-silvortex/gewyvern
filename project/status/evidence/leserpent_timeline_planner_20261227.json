@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-27",
+  "cell": "leserpent-2/language-vm/read-only-rules",
+  "build": {
+    "base_version": "2.9.5",
+    "base_commit": "bda4a06dee3cf58569c1cb4563c478e2030868a5",
+    "working_tree": true,
+    "desktop": ".NET SDK 10.0.201, Release, macOS 27.0.1 arm64, temporary development bundle",
+    "avalonia_dll_sha256": "e6729134a1398af45edb374d4e922a3c1c730e470dc347b8df24b5dc41a4e069",
+    "leserpent_lese_sha256": "60b59bf86c6c7afe4b8ea3f21fd668c7c8a62dd9d8ef4011077a2bd99196f03d",
+    "comparison_helper_sha256": "0cc48ccabf0d63a1f6aecf6c6c3580f4d6ef4fb0565b0405ff45d0ad74a68c02"
+  },
+  "method": {
+    "entry": "Avalonia --compare-saved, same SavedEvidenceWindow as Hub",
+    "inputs": ["docs/examples/dns-saved-a.json", "docs/examples/dns-saved-b.json"],
+    "synthetic_captures": true,
+    "provider": "OpenAI Responses API",
+    "requested_model": "gpt-5.4-mini",
+    "credential_source": "macOS Keychain, environment override unset",
+    "generate_actions": 1,
+    "approval_actions": 1,
+    "limits": "One UI trial, not a provider reliability, billing, cold restart, installed package or live collector test. Clock and gap proposals use offline tests. Neither provider IDs nor any original exchange envelope are retained."
+  },
+  "native_bundle_probe": {
+    "platform": "macOS 27.0.1 arm64, NativeAOT, local ad hoc signature",
+    "installed": false,
+    "signature_check": "codesign --verify --deep --strict",
+    "avalonia_sha256": "8223329cfff05bee4cb78877077e8c7afd8936e096b6e6689bcb203ebfa012c0",
+    "leserpent_lese_sha256": "7fa07118928059819467311028cb9c50a23defa5f56f3e0b7cc4ecee6c845b92",
+    "leserpentd_sha256": "85f35d345e893b0813743156d2f94a112c4a537bdbc1eabd1c1fb5cb71d5b5e4",
+    "entry": "--verify-saved-evidence-window",
+    "provider": "in-memory handler",
+    "planner_vault": "simulated",
+    "provider_calls": 0,
+    "helper_paths": "bundled siblings, no environment override",
+    "result": "passed",
+    "additional_checks": ["--verify-hub-lese", "--verify-desktop-localization", "--verify-product-access-policy"],
+    "paired_regression": {
+      "suite": "leserpent-cli live_evidence --include-ignored",
+      "fixtures": "local IPC and loopback TLS, synthetic publications, bundled desktop and daemon selected explicitly",
+      "passed": 10,
+      "failed": 0,
+      "ignored": 0
+    },
+    "limits": "No production credentials, paid API, cold-start Keychain access, Developer ID or notarization verified by this probe."
+  },
+  "reviewed_card_without_request_id": {
+    "schema_version": 1,
+    "card": "timeline",
+    "controls": ["timeline.recorded"],
+    "field": "value",
+    "grant": "gui.read",
+    "effects": 2,
+    "observations": 1,
+    "source_bytes": 768,
+    "retries": 0
+  },
+  "preview": {
+    "target": "timeline.recorded",
+    "source": "fn main() = bind(timeline: gui.find(name: \"timeline.recorded\"), body: gui.observe(target: timeline, field: \"value\"))"
+  },
+  "observed": {
+    "awaited_separate_approval": true,
+    "status": "verified",
+    "assessment_unchanged": true,
+    "overlap_ms": 19,
+    "clock": "unknown_clock",
+    "causality": "not_established"
+  },
+  "cli_replay_timeline": {
+    "reported": "overlap",
+    "overlap_ms": 19,
+    "separation_ms": null,
+    "left_gap": null,
+    "right_gap": null,
+    "clock_b_minus_a_ms": null,
+    "aligned": "unknown_clock",
+    "causality": "not_established"
+  }
+}

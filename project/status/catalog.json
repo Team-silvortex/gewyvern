@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "project": "gewyvern",
-  "checkpoint": "v2.9.5-community-release",
+  "checkpoint": "v2.9.6-community-release",
   "calibration": {
     "model": "priority-weighted-strength-v1",
     "as_of": "2026-12-27"
@@ -320,7 +320,7 @@
       {
         "id": "read-only-rules",
         "label": "Read-Only Lese Rules",
-        "summary": "Optional isolated scalar rules over one Hub card or a saved comparison, not general VM or command authority."
+        "summary": "Optional isolated Boolean rules and a separately approved, verified timeline observation. No general GUI or command authority."
       },
       {
         "id": "effect-reentry",
@@ -669,7 +669,7 @@
       "id": "boundary-leserpent-read-only-rules",
       "architecture": "leserpent-2",
       "kind": "ownership-boundary",
-      "summary": "The separately locked LeseLang host may narrow a read-only result, never promote a gap or dispatch a mutation.",
+      "summary": "The separately locked LeseLang host may narrow a read-only result or return a scoped observation. The caller verifies its current view. Neither operation promotes gaps or dispatches mutations.",
       "source": "apps/leserpent-lese/README.md",
       "cells": ["leserpent-2/language-vm/read-only-rules"]
     },
@@ -4378,6 +4378,12 @@
         "surfaces": [
           "hub-check-v1",
           "check-v1",
+          "harness-v1",
+          "single-visit-timeline-readback",
+          "harness-card-v1",
+          "harness-preflight-v1",
+          "harness-execute-v1",
+          "explicit-single-row-approval",
           "gui.read",
           "evidence.read",
           "bounded-scalar-observation",
@@ -4390,6 +4396,24 @@
       "consumers": ["leserpent-cli", "leserpent-avalonia"],
       "evidence": [
         { "kind": "source", "path": "crates/leserpent-protocol/src/saved_evidence/lese.rs", "state": "present" },
+        { "kind": "source", "path": "crates/leserpent-protocol/src/saved_evidence/harness.rs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-lese/src/harness.rs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-lese/src/harness/timeline.lese", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-lese/src/harness/timeline.rs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-lese/src/harness/planner.rs", "state": "present" },
+        { "kind": "test", "path": "apps/leserpent-lese/tests/hub/harness/planner.rs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelinePlanner.cs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/OpenAiTimelinePlanner.cs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelineKeyWindow.cs", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_timeline_planner_20261227.json", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Planner.cs", "state": "present" },
+        { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelinePlannerProbe.cs", "state": "present" },
+        { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.PlannerProbe.cs", "state": "present" },
+        { "kind": "test", "path": "apps/leserpent-lese/tests/hub/harness.rs", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_collector_timeline_20261227.json", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelineHarness.cs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Harness.cs", "state": "present" },
+        { "kind": "test", "path": "crates/leserpent-cli/tests/live_evidence/timeline.rs", "state": "present" },
         { "kind": "source", "path": "apps/leserpent-lese/src/evidence.rs", "state": "present" },
         { "kind": "source", "path": "apps/leserpent-lese/src/hub.rs", "state": "present" },
         { "kind": "source", "path": "apps/leserpent-lese/src/evaluation.rs", "state": "present" },
@@ -4407,7 +4431,7 @@
         { "kind": "test", "path": "tests/project_status_inventory/saved_evidence.rs", "state": "present" },
         { "kind": "documentation", "path": "apps/leserpent-lese/README.md", "state": "present" }
       ],
-      "next_gate": "Verify both scalar profiles in an installed desktop package, including a missing evaluator, card replacement and a true rule over incomplete evidence. Neither profile proves a general registered-object adapter or durable recovery."
+      "next_gate": "Verify both Boolean profiles and the timeline Harness in an installed desktop package, including missing evaluator, cancelled or replaced views and a true rule over incomplete evidence. One live provider proposal on saved synthetic spans does not qualify cold-start vault access, provider reliability, a general registered-object adapter or durable recovery."
     },
     {
       "id": "leserpent-2/language-vm/effect-reentry",
@@ -5864,6 +5888,7 @@
         { "kind": "test", "path": "crates/leserpent-protocol/src/saved_evidence/tests/sessions.rs", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-protocol/src/saved_evidence/tests/timeline.rs", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-protocol/src/saved_evidence/tests/clock_replay.rs", "state": "present" },
+        { "kind": "test", "path": "crates/leserpent-protocol/src/saved_evidence/tests/collector_replay.rs", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-cli/tests/saved_evidence/bindings.rs", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-cli/tests/live_evidence.rs", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-cli/tests/live_evidence/fixtures.rs", "state": "present" },
@@ -5873,6 +5898,7 @@
         { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.PairProbe.cs", "state": "present" },
         { "kind": "test", "path": "project/status/evidence/leserpent_capture_pair_20261227.json", "state": "present" },
         { "kind": "test", "path": "project/status/evidence/leserpent_timeline_pair_20261227.json", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_collector_timeline_20261227.json", "state": "present" },
         { "kind": "test", "path": "docs/examples/dns-binding-a.json", "state": "present" },
         { "kind": "test", "path": "docs/examples/dns-binding-b.json", "state": "present" },
         { "kind": "documentation", "path": "LESERPENT.md", "state": "present" },
@@ -5880,7 +5906,7 @@
         { "kind": "documentation", "path": "ROADMAP.md", "state": "present" },
         { "kind": "documentation", "path": "docs/leserpent-2-roadmap.md", "state": "present" }
       ],
-      "next_gate": "Repeat the authorized session read, changed-generation rejection, disconnect and recovery across separate physical hosts. Two real collectors in independent KVM guests on one Ubuntu machine share a failure domain and do not establish independent-host evidence. The separate timeline trial used guest clocks with synthetic local publishers. Repeat the skew and observation-gap matrix with production collectors before upgrading that claim."
+      "next_gate": "Repeat the authorized session read, changed-generation rejection, disconnect, recovery and timeline checks across separate physical hosts. Real collectors in two KVM guests verified clock skew and observation gaps but share one Ubuntu failure domain. The independent-host gate remains open."
     },
     {
       "id": "leserpent-2/daemon-host/daemon-lifecycle",
@@ -6779,7 +6805,18 @@
           "eight-complete-built-in-shell-catalogs",
           "eight-complete-built-in-desktop-surfaces",
           "built-in-shell-format-contract",
-          "eighty-two-key-native-shell-contract",
+          "eighty-five-key-native-shell-contract",
+          "language-preference-pending-review",
+          "independent-system-language-preview",
+          "tutorial-directional-keyboard-navigation",
+          "detached-desktop-reading-layout-roundtrip",
+          "detached-reading-page-continuity",
+          "native-reading-focus-and-page-continuity",
+          "in-place-hub-language-and-lesson-continuity",
+          "compact-hub-keyboard-and-refresh-focus",
+          "hub-input-ownership-and-refresh-retirement",
+          "hub-scoped-focus-return-and-reading-position",
+          "language-pack-late-completion-after-reopen",
           "localized-language-selection-failure",
           "localized-language-preference-save-failure",
           "web-term-aligned-built-in-catalogs",
@@ -6946,7 +6983,25 @@
         { "kind": "source", "path": "src/validation_harness/remote_host.rs", "state": "present" },
         { "kind": "release", "path": "docs/fixtures/leserpent_language_pack_local_orchestra_native_aot_linux_x86_64_20260824.json", "state": "present" },
         { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/DesktopLanguageWindow.cs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/DesktopLanguageReview.cs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/DesktopReadingVisuals.cs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/DesktopReadingNavigation.cs", "state": "present" },
         { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/DesktopTutorialWindow.cs", "state": "present" },
+        { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/DesktopLanguageForm.Probes.cs", "state": "present" },
+        { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/DesktopTutorialView.Probes.cs", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_desktop_review_20261227.json", "state": "present" },
+        { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/DesktopReadabilityProbe.cs", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_desktop_readability_20261227.json", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_desktop_paging_20261227.json", "state": "present" },
+        { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/DesktopReadingWindowProbe.cs", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_desktop_native_20261227.json", "state": "present" },
+        { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/HubWindow.PresentationProbes.cs", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_hub_windows_20261227.json", "state": "present" },
+        { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/HubWindow.LifetimeProbes.cs", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_hub_lifetime_20261227.json", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/HubWindow.Focus.cs", "state": "present" },
+        { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/HubWindow.FocusProbes.cs", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_hub_focus_20261227.json", "state": "present" },
         { "kind": "test", "path": "tests/leserpent_avalonia_lifecycle_tdd.rs", "state": "present" },
         { "kind": "documentation", "path": "apps/leserpent-avalonia/README.md", "state": "present" },
         { "kind": "documentation", "path": "docs/leserpent-2-architecture.md", "state": "present" }

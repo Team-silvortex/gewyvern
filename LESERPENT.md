@@ -76,8 +76,9 @@ collector, refreshes a runtime or changes its settings.
 
 With a configured CLI session, replace `a` and `b` with registered runtime
 IDs. Add `@REV` to require an exact runtime revision, or omit it to pin
-the revision at the start of the read. The optional cutoff and
-[Lese rule](#check-a-comparison-with-lese) work in either mode.
+the revision at the start of the read. The optional cutoff,
+[Lese rule](#check-a-comparison-with-lese) and [read-only Harness](#verify-a-timeline-readback)
+work in either mode.
 
 ```sh
 ./target/lean/leserpent --json evidence compare-live a b
@@ -136,11 +137,91 @@ behind A, the recorded spans are separate but the estimated spans
 overlap. The Hub's ticks stay on the **original** scale. They mark only
 the first and last event, not continuous coverage.
 
+For a gap, check the affected side before comparing times:
+
+- `empty_window`: the latest published window has no events. The run can
+  still have a nonzero `retained` total. Check the next generation.
+- `no_capture`: inspect that side's `session`. An unavailable source
+  supplies no current counters, not zero counters.
+- `incomplete`: the recorded spans may still be visible, but alignment is
+  withheld. A later window without new loss does not reset the run's totals.
+
+See the [two-collector examples](docs/leserpent-2-roadmap.md#live-collector-timeline).
 This is not request matching, one-way latency, proof of delivery or
 causality (`causality: "not_established"`). A plausible overlap cannot
 upgrade `assessment: "gaps"`. The [calculation](docs/leserpent-2-roadmap.md#cross-instance-timeline)
-never changes the cutoff, Lese input or CLI exit status. A saved export
-alone carries no live calibration.
+never changes the cutoff, Boolean rule input or CLI exit status. A saved
+export alone carries no live calibration.
+
+### Verify A Timeline Readback
+
+**Available since 2.9.6.** In **Hub → Compare captures**,
+compare two sources. Below the timeline, review **Lese Harness · Timeline**
+and choose **Verify readback**. The card reads the displayed intervals,
+clock estimate and gaps once, locally. It does not refresh either daemon.
+Changing a selection, comparing again, cancelling or closing the window
+discards the old visit, even if the next view has the same numbers.
+
+Use the same card from the CLI after building the
+[local evaluator](apps/leserpent-lese/README.md#timeline-harness):
+
+```sh
+./target/lean/leserpent-lese --harness-catalog
+./target/lean/leserpent --json evidence compare east/dns docs/examples/dns-saved-a.json west/dns docs/examples/dns-saved-b.json --lese-harness timeline
+```
+
+Replace the second file with `-`. Expect **both**
+`lese_harness.status=verified` and `assessment=gaps` (exit 3): Lese
+faithfully read a missing side. Verification confirms the read, **not**
+clock synchronization, causality, or capture health. To review a connected
+comparison, append `--lese-harness timeline` to `evidence compare-live`.
+The optional [Boolean rule](#check-a-comparison-with-lese) remains separate.
+An unavailable evaluator or unverified receipt gives exit 2 with the
+comparison intact. Omit the flag to skip the visit entirely.
+See the [two-guest readback results](docs/leserpent-2-roadmap.md#harness-readback-trial)
+for examples where the clocks disagree or a source is missing.
+
+### Propose One Timeline Read
+
+**Since 2.9.6, Hub only.** In the same panel, expand **OpenAI · One-row
+proposal**. The direct **Verify readback** button and CLI flag above still
+work offline and never ask a model.
+
+1. **Prepare card** locally. Review the instructions and the random request
+   ID, row names and read limits. A gap name discloses that a side has a gap,
+   not why. No values, file names, daemon IDs, account details or UI tree
+   are in the prompt.
+2. Choose **Ask OpenAI once** for one potentially billable
+   [Responses API](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses)
+   request to `gpt-5.4-mini`. Alternatively, paste a JSON proposal from
+   another planner and choose **Check pasted proposal**. Pasting does not
+   contact OpenAI. Neither action runs the proposed program.
+3. Inspect the locally checked **target and Lese source**. Choose
+   **Approve one read** to run only that program against that row. Or
+   cancel. A new comparison, cancellation or provider failure needs a
+   fresh card. Cancellation discards the answer, not necessarily the cost
+   of an already submitted request. There is no automatic retry.
+
+For the API option only, choose **Set OpenAI key** before preparing a card.
+Use a dedicated [project key](https://platform.openai.com/api-keys)
+restricted to **Model capabilities → Responses → Write**. Choose a short
+expiration and low spending cap. **Save in system vault** saves or replaces
+only the local entry (macOS Keychain generic password or Linux Secret
+Service: service `org.gewyvern.leserpent.openai`, account `timeline`).
+It neither calls OpenAI nor revokes an older key at the provider. The
+alternative `OPENAI_API_KEY` process environment takes precedence and
+disables saving until you unset it and restart. Never put a key in
+the proposal, Lese source, capture files or chat. There is no Team login
+requirement. The request sets `store: false`; see the provider's
+[data controls](https://developers.openai.com/api/docs/guides/your-data)
+for retention. No readback is sent to the provider.
+
+Try [the saved examples](#compare-saved-captures) first. With both files
+the card offers `timeline.recorded`; clear B, compare again and it offers
+`timeline.gap_b` instead. A [proposal](apps/leserpent-lese/README.md#single-row-proposals)
+for the first card cannot authorize a read on the second.
+See the [single-provider trial](docs/leserpent-2-roadmap.md#timeline-proposal-trial)
+for the actual proposed program and the limits of this result.
 
 ### Compare Saved Captures
 

@@ -1,23 +1,49 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
-
-internal sealed record DesktopLanguageChoice(
-    string Preference,
-    DesktopLocaleDefinition Locale,
-    string DisplayName)
-{
-    public override string ToString() => DisplayName;
-}
+using Shortcut = DesktopLanguageReview.Shortcut;
 
 internal sealed class DesktopLanguageWindow : Window
 {
+    internal DesktopLanguageForm Form { get; }
+
+    public DesktopLanguageWindow(
+        DesktopLocalization localization,
+        Action? applied = null,
+        IReadOnlyList<DesktopLanguagePackSource>? languagePackSources = null,
+        Func<DesktopLanguagePackSource, string, CancellationToken, Task<DesktopLanguagePackDownload>>? downloadLanguagePack = null)
+    {
+        Title = localization.Text(DesktopTextKey.LanguageSettingsTitle);
+        Width = DesktopLanguageForm.DefaultSize.Width;
+        MinWidth = DesktopLanguageForm.Compact.Width;
+        Height = DesktopLanguageForm.DefaultSize.Height;
+        MinHeight = DesktopLanguageForm.Compact.Height;
+        SizeToContent = SizeToContent.Manual;
+        CanResize = true;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Background = LeserpentTheme.Canvas;
+        FontFamily = DesktopReadingVisuals.Font;
+        FlowDirection = localization.FlowDirection;
+        Form = new DesktopLanguageForm(localization, applied, Close, languagePackSources ?? [], downloadLanguagePack);
+        Content = Form;
+        DesktopReadingNavigation.GuardSpaceRelease(this);
+        Opened += (_, _) => Form.FocusChoice();
+        Closed += (_, _) => Form.Retire();
+    }
+}
+
+internal sealed partial class DesktopLanguageForm : Grid
+{
+    internal static readonly Size DefaultSize = new(610, 740);
+    internal static readonly Size Compact = new(480, 430);
+    private readonly Action close;
     private readonly DesktopLocalization localization;
-    private readonly Action applied;
+    private readonly Action? applied;
     private readonly IReadOnlyList<DesktopLanguagePackSource> languagePackSources;
     private readonly Func<
         DesktopLanguagePackSource,
@@ -37,13 +63,22 @@ internal sealed class DesktopLanguageWindow : Window
         FontSize = 13,
         TextWrapping = TextWrapping.Wrap,
     };
+    private readonly TextBlock reviewText = new()
+    {
+        Foreground = LeserpentTheme.Primary,
+        FontSize = 14,
+        FontWeight = FontWeight.SemiBold,
+        TextWrapping = TextWrapping.Wrap,
+    };
     private readonly TextBlock statusText = new()
     {
-        Foreground = LeserpentTheme.Destructive,
+        Foreground = LeserpentTheme.ErrorText,
         FontSize = 12,
         TextWrapping = TextWrapping.Wrap,
         IsVisible = false,
     };
+    private readonly ScrollViewer body = new();
+    private readonly ScrollViewer feedback = new() { MaxHeight = 132 };
     private readonly TextBlock languagePackText = new()
     {
         Foreground = LeserpentTheme.Body,
@@ -81,17 +116,14 @@ internal sealed class DesktopLanguageWindow : Window
         FontWeight = FontWeight.SemiBold,
         Padding = new Thickness(22, 8),
     };
-    private readonly IReadOnlyList<DesktopLanguageChoice> choices;
+    private readonly DesktopLanguageReview review;
     private bool languagePackOperationInProgress;
+    private (Control Origin, Control Waiting)? packFocus;
 
-    public DesktopLanguageWindow(DesktopLocalization localization, Action applied)
-        : this(localization, applied, [], null)
-    {
-    }
-
-    public DesktopLanguageWindow(
+    internal DesktopLanguageForm(
         DesktopLocalization localization,
-        Action applied,
+        Action? applied,
+        Action close,
         IReadOnlyList<DesktopLanguagePackSource> languagePackSources,
         Func<
             DesktopLanguagePackSource,
@@ -101,6 +133,7 @@ internal sealed class DesktopLanguageWindow : Window
     {
         this.localization = localization;
         this.applied = applied;
+        this.close = close;
         this.languagePackSources = languagePackSources.ToArray();
         this.downloadLanguagePack = downloadLanguagePack;
         if ((this.languagePackSources.Count > 0 && downloadLanguagePack is null)
@@ -112,20 +145,10 @@ internal sealed class DesktopLanguageWindow : Window
             throw new InvalidDataException(
                 "desktop language-pack sources are inconsistent");
         }
-        choices = BuildChoices(localization);
-        Title = localization.Text(DesktopTextKey.LanguageSettingsTitle);
-        Width = 610;
-        MinWidth = 480;
-        SizeToContent = SizeToContent.Height;
-        CanResize = false;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = LeserpentTheme.Canvas;
-        FontFamily = new FontFamily("Avenir Next, Segoe UI, sans-serif");
-        FlowDirection = localization.FlowDirection;
+        review = new DesktopLanguageReview(localization);
 
-        languageBox.ItemsSource = choices;
-        languageBox.SelectedItem = choices.Single(choice =>
-            choice.Preference == localization.Preference);
+        languageBox.ItemsSource = review.Choices;
+        languageBox.SelectedItem = review.Current;
         languagePackSourceBox.ItemsSource = this.languagePackSources;
         languagePackSourceBox.SelectedItem = this.languagePackSources.FirstOrDefault();
         ConfigureControl(
@@ -136,6 +159,10 @@ internal sealed class DesktopLanguageWindow : Window
             coverageText,
             "desktop-language-coverage",
             localization.Text(DesktopTextKey.DesktopCoverage));
+        ConfigureControl(
+            reviewText,
+            "desktop-language-review",
+            localization.Text(DesktopTextKey.LanguagePreference));
         ConfigureControl(
             statusText,
             "desktop-language-status",
@@ -168,24 +195,33 @@ internal sealed class DesktopLanguageWindow : Window
             applyButton,
             "desktop-language-apply",
             localization.Text(DesktopTextKey.Apply));
-        AutomationProperties.SetLiveSetting(statusText, AutomationLiveSetting.Polite);
+        AutomationProperties.SetLiveSetting(reviewText, AutomationLiveSetting.Polite);
         cancelButton.Content = localization.Text(DesktopTextKey.Cancel);
-        applyButton.Content = localization.Text(DesktopTextKey.Apply);
+        var shortcut = DesktopLanguageReview.ApplyModifier == KeyModifiers.Meta ? "Cmd+Enter" : "Ctrl+Enter";
+        applyButton.Content = $"{localization.Text(DesktopTextKey.Apply)}  ({shortcut})";
+        AutomationProperties.SetHelpText(applyButton, shortcut);
         installLanguagePackButton.Content = localization.Text(
             DesktopTextKey.InstallLanguagePack);
         removeLanguagePackButton.Content = localization.Text(
             DesktopTextKey.RemoveLanguagePack);
         downloadLanguagePackButton.Content = localization.Text(
             DesktopTextKey.DownloadLanguagePack);
-        languageBox.SelectionChanged += (_, _) => UpdateCoverage();
-        languagePackSourceBox.SelectionChanged += (_, _) => UpdateActionAvailability();
-        cancelButton.Click += (_, _) => Close();
+        languageBox.SelectionChanged += (_, _) =>
+        {
+            ClearStatus();
+            UpdateCoverage();
+        };
+        languagePackSourceBox.SelectionChanged += (_, _) =>
+        {
+            ClearStatus();
+            UpdateActionAvailability();
+        };
+        cancelButton.Click += (_, _) => close();
         applyButton.Click += (_, _) => ApplySelection();
         installLanguagePackButton.Click += async (_, _) => await InstallLanguagePackAsync();
         downloadLanguagePackButton.Click += async (_, _) =>
             await DownloadSelectedLanguagePackAsync();
         removeLanguagePackButton.Click += (_, _) => RemoveSelectedLanguagePack();
-        Closed += (_, _) => lifetime.Cancel();
 
         var header = new StackPanel
         {
@@ -199,6 +235,7 @@ internal sealed class DesktopLanguageWindow : Window
                     FontSize = 12,
                     FontWeight = FontWeight.Bold,
                     LetterSpacing = 1.8,
+                    TextWrapping = TextWrapping.Wrap,
                 },
                 new TextBlock
                 {
@@ -232,6 +269,7 @@ internal sealed class DesktopLanguageWindow : Window
                     new TextBlock
                     {
                         Text = localization.Text(DesktopTextKey.LanguagePreference),
+                        TextWrapping = TextWrapping.Wrap,
                         Foreground = LeserpentTheme.Primary,
                         FontWeight = FontWeight.SemiBold,
                     },
@@ -239,6 +277,7 @@ internal sealed class DesktopLanguageWindow : Window
                     new TextBlock
                     {
                         Text = localization.Text(DesktopTextKey.DesktopCoverage),
+                        TextWrapping = TextWrapping.Wrap,
                         Foreground = LeserpentTheme.Muted,
                         FontSize = 12,
                         FontWeight = FontWeight.SemiBold,
@@ -261,6 +300,7 @@ internal sealed class DesktopLanguageWindow : Window
                     new TextBlock
                     {
                         Text = localization.Text(DesktopTextKey.LanguagePacks),
+                        TextWrapping = TextWrapping.Wrap,
                         Foreground = LeserpentTheme.Primary,
                         FontWeight = FontWeight.SemiBold,
                     },
@@ -268,6 +308,7 @@ internal sealed class DesktopLanguageWindow : Window
                     new TextBlock
                     {
                         Text = localization.Text(DesktopTextKey.LanguagePackSource),
+                        TextWrapping = TextWrapping.Wrap,
                         Foreground = LeserpentTheme.Muted,
                         FontSize = 12,
                         FontWeight = FontWeight.SemiBold,
@@ -290,186 +331,104 @@ internal sealed class DesktopLanguageWindow : Window
                             removeLanguagePackButton,
                         },
                     },
-                    statusText,
                 },
             },
         };
-        var buttons = new StackPanel
+        var buttons = new WrapPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 10,
+            ItemSpacing = 10,
+            LineSpacing = 8,
             HorizontalAlignment = HorizontalAlignment.Right,
             Children = { cancelButton, applyButton },
         };
-        Content = new StackPanel
+        ConfigureReadingArea(body, DesktopTextKey.LanguageSettingsHeading,
+            new StackPanel { Spacing = 14, Children = { header, picker } });
+        ConfigureReadingArea(feedback, DesktopTextKey.LanguagePreference,
+            new StackPanel { Spacing = 8, Children = { statusText, reviewText } });
+        var footer = new StackPanel
         {
-            Spacing = 18,
-            Margin = new Thickness(30, 26),
-            Children = { header, picker, buttons },
-        };
-        KeyDown += (_, eventArgs) =>
-        {
-            if (eventArgs.Key == Key.Escape)
+            Spacing = 10,
+            Children =
             {
-                eventArgs.Handled = true;
-                Close();
-            }
+                new Border { Height = 1, Background = LeserpentTheme.PanelBorder },
+                feedback, buttons,
+            },
+        };
+        SetRow(footer, 1);
+        Margin = new Thickness(22, 18);
+        RowDefinitions = RowDefinitions.Parse("*,Auto");
+        RowSpacing = 12;
+        Children.Add(body);
+        Children.Add(footer);
+        AddHandler(KeyDownEvent, OnLanguageKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        GotFocus += (_, args) =>
+        {
+            if (packFocus is { } pair && args.Source != pair.Waiting) packFocus = null;
         };
         UpdateCoverage();
     }
 
-    public void VerifyAccessibility()
+    internal void FocusChoice() => languageBox.Focus(NavigationMethod.Tab);
+    internal void Retire() => lifetime.Cancel();
+
+    private void ConfigureReadingArea(ScrollViewer area, DesktopTextKey name, StackPanel content)
     {
-        var ids = new HashSet<string>(StringComparer.Ordinal);
-        if (choices.Count != 31
-            || auditedControls.Count != 10
-            || auditedControls.Any(control =>
-                string.IsNullOrWhiteSpace(AutomationProperties.GetAutomationId(control))
-                || string.IsNullOrWhiteSpace(AutomationProperties.GetName(control))
-                || !ids.Add(AutomationProperties.GetAutomationId(control)!))
-            || LeserpentTheme.MinimumTextContrastRatio < 4.5)
+        area.HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
+        area.FocusAdorner = DesktopReadingVisuals.FocusRing;
+        // Count the space for the outline and scrollbar in the scroll extent.
+        // Presenter padding alone can clip a one-line message in the Fluent theme.
+        content.Margin = new Thickness(8, 4);
+        area.Content = content;
+        area.IsTabStop = true;
+        area.Focusable = false;
+        AutomationProperties.SetName(area, localization.Text(name));
+        DesktopReadingNavigation.ObserveViewport(area, reading =>
         {
-            throw new InvalidDataException("desktop language controls drifted");
-        }
+            if (lifetime.IsCancellationRequested) return;
+            var overflow = area.ScrollBarMaximum.Y > 0;
+            if (!overflow && area.IsFocused && !languageBox.Focus(NavigationMethod.Tab))
+                cancelButton.Focus(NavigationMethod.Tab);
+            area.Focusable = overflow;
+
+            if (area == body && overflow)
+            {
+                if (area.IsFocused && reading) packFocus = null;
+                if (OpenMenu == null) DesktopReadingNavigation.KeepFocusVisible(body, reading);
+            }
+        });
     }
 
-    public void VerifyLayoutEnvelope()
-    {
-        if (Content is not Control root)
-        {
-            throw new InvalidDataException("desktop language window has no control root");
-        }
-        root.Measure(new Size(Width, 900));
-        var desired = root.DesiredSize;
-        if (!double.IsFinite(desired.Width)
-            || !double.IsFinite(desired.Height)
-            || desired.Width <= 0
-            || desired.Height <= 0
-            || desired.Width > Width
-            || desired.Height > 900)
-        {
-            throw new InvalidDataException("desktop language controls exceeded their layout envelope");
-        }
-    }
+    private ComboBox? OpenMenu => languageBox.IsDropDownOpen ? languageBox
+        : languagePackSourceBox.IsDropDownOpen ? languagePackSourceBox : null;
 
-    public void ProbeSelectionContract()
+    private void OnLanguageKeyDown(object? sender, KeyEventArgs args)
     {
-        languageBox.SelectedItem = choices.Single(choice => choice.Preference == "zh-CN");
-        if (languageBox.SelectedItem is not DesktopLanguageChoice { Preference: "zh-CN" }
-            || !coverageText.Text!.Contains("简体中文", StringComparison.Ordinal))
+        if (args.Handled || lifetime.IsCancellationRequested) return;
+        var menu = OpenMenu;
+        if (menu == null && args.KeyModifiers == KeyModifiers.None)
         {
-            throw new InvalidDataException("desktop language selector did not expose its choice");
+            // A page turn can move the picker completely out of view. Give focus to
+            // the visible reading area before scrolling; arrows on a picker still select.
+            if (args.Key is Key.PageUp or Key.PageDown && body.IsKeyboardFocusWithin
+                && !body.IsFocused && body.Focusable)
+                body.Focus(NavigationMethod.Tab);
+            if ((args.Source == feedback && DesktopReadingNavigation.Move(feedback, args.Key, reviewText.FontSize))
+                || (body.IsFocused && DesktopReadingNavigation.Move(body, args.Key, coverageText.FontSize)))
+            {
+                // A reading key is intentional even at the first or last line.
+                packFocus = null;
+                args.Handled = true;
+                return;
+            }
         }
-        applyButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        if (localization.Preference != "zh-CN"
-            || localization.Text(DesktopTextKey.ControlTopology) != "控制拓扑")
-        {
-            throw new InvalidDataException("desktop language selector did not apply immediately");
-        }
-    }
-
-    public void ProbeLocalizedFailurePresentation()
-    {
-        var selected = languageBox.SelectedItem;
-        var saveFailure = localization.Format(
-            DesktopTextKey.LanguagePreferenceSaveFailed,
-            "fixture");
-        languageBox.SelectedItem = null;
-        ApplySelection();
-        if (statusText.Text != localization.Text(DesktopTextKey.LanguageSelectionRequired)
-            || !statusText.IsVisible
-            || AutomationProperties.GetName(statusText)
-                != localization.Text(DesktopTextKey.LanguagePreference)
-            || !saveFailure.Contains("fixture", StringComparison.Ordinal)
-            || saveFailure.Any(char.IsControl))
-        {
-            throw new InvalidDataException(
-                "desktop language failure presentation was not localized");
-        }
-        languageBox.SelectedItem = selected;
-        statusText.IsVisible = false;
-    }
-
-    public void ProbeLanguagePackContract(ReadOnlySpan<byte> payload)
-    {
-        var installed = InstallLanguagePack(payload);
-        if (languageBox.SelectedItem is not DesktopLanguageChoice choice
-            || choice.Locale.Locale != installed.Manifest.Locale
-            || !localization.IsLanguagePackInstalled(installed.Manifest.Locale)
-            || languagePackText.Text
-                != localization.Format(
-                    DesktopTextKey.LanguagePackInstalled,
-                    installed.Manifest.Version)
-            || !removeLanguagePackButton.IsEnabled)
-        {
-            throw new InvalidDataException(
-                "desktop language-pack controls did not expose the installed pack");
-        }
-        removeLanguagePackButton.RaiseEvent(
-            new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        if (localization.IsLanguagePackInstalled(installed.Manifest.Locale)
-            || removeLanguagePackButton.IsEnabled)
-        {
-            throw new InvalidDataException(
-                "desktop language-pack controls did not remove the selected pack");
-        }
-    }
-
-    public async Task ProbeLanguagePackDownloadContractAsync()
-    {
-        if (languagePackSources.Count != 1 || downloadLanguagePack is null)
-        {
-            throw new InvalidDataException(
-                "desktop language-pack download probe has no source");
-        }
-        SelectLocale("pt-BR");
-        await DownloadSelectedLanguagePackAsync();
-        var source = languagePackSources[0];
-        if (!localization.IsLanguagePackInstalled("pt-BR")
-            || !Equals(languagePackSourceBox.SelectedItem, source)
-            || statusText.Text is null
-            || !statusText.Text.Contains(source.DisplayName, StringComparison.Ordinal)
-            || downloadLanguagePackButton.IsEnabled == false)
-        {
-            throw new InvalidDataException(
-                "desktop language-pack catalog download did not reach native controls");
-        }
-    }
-
-    public async Task ProbeLanguagePackCancellationContractAsync(string locale)
-    {
-        if (languagePackSources.Count != 1 || downloadLanguagePack is null)
-        {
-            throw new InvalidDataException(
-                "desktop language-pack cancellation probe has no source");
-        }
-        SelectLocale(locale);
-        var pending = DownloadSelectedLanguagePackAsync();
-        lifetime.Cancel();
-        await pending;
-        if (localization.IsLanguagePackInstalled(locale)
-            || languagePackOperationInProgress)
-        {
-            throw new InvalidDataException(
-                "desktop language-pack cancellation committed an installation");
-        }
-    }
-
-    private static IReadOnlyList<DesktopLanguageChoice> BuildChoices(
-        DesktopLocalization localization)
-    {
-        var result = new List<DesktopLanguageChoice>
-        {
-            new(
-                DesktopLocalization.SystemPreference,
-                localization.Active,
-                $"{localization.Text(DesktopTextKey.FollowSystem)} · {localization.Active.NativeName}"),
-        };
-        result.AddRange(DesktopLocalization.OfficialLocales.Select(locale => new DesktopLanguageChoice(
-            locale.Locale,
-            locale,
-            $"{locale.NativeName} · {locale.Name}")));
-        return result;
+        var shortcut = DesktopLanguageReview.ResolveShortcut(
+            args.Key, args.KeyModifiers, menu != null, CanApply(languageBox.SelectedItem as DesktopLanguageChoice));
+        if (shortcut == Shortcut.None) return;
+        args.Handled = true;
+        if (shortcut == Shortcut.CloseMenu && menu != null) menu.IsDropDownOpen = false;
+        else if (shortcut == Shortcut.Cancel) close();
+        else if (shortcut == Shortcut.Apply) ApplySelection();
     }
 
     private void UpdateCoverage()
@@ -498,9 +457,12 @@ internal sealed class DesktopLanguageWindow : Window
         {
             return;
         }
+        var pickingFile = true;
         try
         {
-            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            var storage = TopLevel.GetTopLevel(this)?.StorageProvider
+                ?? throw new InvalidOperationException("Language settings are not attached to a desktop");
+            var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
             {
                 Title = localization.Text(DesktopTextKey.InstallLanguagePack),
                 AllowMultiple = false,
@@ -515,6 +477,7 @@ internal sealed class DesktopLanguageWindow : Window
                     },
                 ],
             });
+            pickingFile = false;
             if (files.Count != 1)
             {
                 return;
@@ -523,20 +486,14 @@ internal sealed class DesktopLanguageWindow : Window
             await using var stream = await files[0].OpenReadAsync();
             _ = await InstallLanguagePackAsync(stream);
         }
-        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
+        catch (OperationCanceledException) when (pickingFile)
         {
+            // Dismissing a native picker may cancel the task instead of returning no files.
         }
-        catch (Exception error) when (lifetime.IsCancellationRequested
-            && StartupFailure.IsExpected(error))
+        catch (Exception error) when (StartupFailure.IsExpected(error)
+            || error is OperationCanceledException or TimeoutException)
         {
-        }
-        catch (Exception error) when (StartupFailure.IsExpected(error))
-        {
-            SetStatus(
-                localization.Format(
-                    DesktopTextKey.LanguagePackOperationFailed,
-                    StartupFailure.Describe(error)),
-                failed: true);
+            ReportPackFailure(error);
         }
         finally
         {
@@ -556,6 +513,7 @@ internal sealed class DesktopLanguageWindow : Window
         }
         try
         {
+            SetStatus(localization.Text(DesktopTextKey.LanguagePackDownloading), failed: false);
             var downloaded = await downloadLanguagePack(
                 source,
                 choice.Locale.Locale,
@@ -580,29 +538,27 @@ internal sealed class DesktopLanguageWindow : Window
                     installed.Manifest.NativeName,
                     source.DisplayName),
                 failed: false);
-            applied();
-        }
-        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
-        {
-        }
-        catch (Exception error) when (lifetime.IsCancellationRequested
-            && (StartupFailure.IsExpected(error)
-                || error is HttpRequestException or TaskCanceledException))
-        {
+            applied?.Invoke();
         }
         catch (Exception error) when (StartupFailure.IsExpected(error)
-            || error is HttpRequestException or TaskCanceledException)
+            || error is HttpRequestException or OperationCanceledException or TimeoutException)
         {
-            SetStatus(
-                localization.Format(
-                    DesktopTextKey.LanguagePackOperationFailed,
-                    StartupFailure.Describe(error)),
-                failed: true);
+            ReportPackFailure(error);
         }
         finally
         {
             EndLanguagePackOperation();
         }
+    }
+
+    private void ReportPackFailure(Exception error)
+    {
+        if (lifetime.IsCancellationRequested) return;
+        SetStatus(
+            localization.Format(
+                DesktopTextKey.LanguagePackOperationFailed,
+                StartupFailure.Describe(error)),
+            failed: true);
     }
 
     private async Task<DesktopInstalledLanguagePack> InstallLanguagePackAsync(Stream stream)
@@ -617,7 +573,7 @@ internal sealed class DesktopLanguageWindow : Window
                 DesktopTextKey.LanguagePackInstallSucceeded,
                 installed.Manifest.NativeName),
             failed: false);
-        applied();
+        applied?.Invoke();
         return installed;
     }
 
@@ -630,13 +586,13 @@ internal sealed class DesktopLanguageWindow : Window
                 DesktopTextKey.LanguagePackInstallSucceeded,
                 installed.Manifest.NativeName),
             failed: false);
-        applied();
+        applied?.Invoke();
         return installed;
     }
 
     private void RemoveSelectedLanguagePack()
     {
-        if (languagePackOperationInProgress
+        if (lifetime.IsCancellationRequested || languagePackOperationInProgress
             || languageBox.SelectedItem is not DesktopLanguageChoice choice
             || choice.Locale.BuiltIn
             || !localization.IsLanguagePackInstalled(choice.Locale.Locale))
@@ -651,22 +607,19 @@ internal sealed class DesktopLanguageWindow : Window
                     DesktopTextKey.LanguagePackRemoveSucceeded,
                     choice.Locale.NativeName),
                 failed: false);
+            if (removeLanguagePackButton.IsFocused) FocusChoice();
             UpdateLanguagePackState(choice.Locale);
-            applied();
+            applied?.Invoke();
         }
         catch (Exception error) when (StartupFailure.IsExpected(error))
         {
-            SetStatus(
-                localization.Format(
-                    DesktopTextKey.LanguagePackOperationFailed,
-                    StartupFailure.Describe(error)),
-                failed: true);
+            ReportPackFailure(error);
         }
     }
 
     private void SelectLocale(string locale)
     {
-        languageBox.SelectedItem = choices.Single(choice =>
+        languageBox.SelectedItem = review.Choices.Single(choice =>
             choice.Preference.Equals(locale, StringComparison.OrdinalIgnoreCase));
         UpdateCoverage();
     }
@@ -688,12 +641,18 @@ internal sealed class DesktopLanguageWindow : Window
 
     private bool BeginLanguagePackOperation()
     {
-        if (languagePackOperationInProgress
+        if (lifetime.IsCancellationRequested || languagePackOperationInProgress
             || !localization.SupportsLanguagePackInstallation)
         {
             return false;
         }
         languagePackOperationInProgress = true;
+        if (body.IsKeyboardFocusWithin && !body.IsFocused
+            && TopLevel.GetTopLevel(body)?.FocusManager?.GetFocusedElement() is Control origin)
+        {
+            Control waiting = body.Focusable ? body : cancelButton;
+            if (waiting.Focus(NavigationMethod.Tab)) packFocus = (origin, waiting);
+        }
         UpdateActionAvailability();
         return true;
     }
@@ -701,15 +660,19 @@ internal sealed class DesktopLanguageWindow : Window
     private void EndLanguagePackOperation()
     {
         languagePackOperationInProgress = false;
-        if (!lifetime.IsCancellationRequested)
-        {
-            UpdateCoverage();
-        }
+        var restore = packFocus;
+        packFocus = null;
+        if (lifetime.IsCancellationRequested) return;
+        UpdateCoverage();
+        // Restore only when the user has not navigated or scrolled while waiting.
+        if (restore is { } pair && pair.Waiting.IsFocused && !pair.Origin.Focus(NavigationMethod.Tab))
+            FocusChoice();
     }
 
     private void UpdateActionAvailability()
     {
-        var selectedLocale = (languageBox.SelectedItem as DesktopLanguageChoice)?.Locale;
+        var selected = languageBox.SelectedItem as DesktopLanguageChoice;
+        var selectedLocale = selected?.Locale;
         var installed = selectedLocale is not null
             && !selectedLocale.BuiltIn
             && localization.IsLanguagePackInstalled(selectedLocale.Locale);
@@ -724,36 +687,63 @@ internal sealed class DesktopLanguageWindow : Window
             && languagePackSourceBox.SelectedItem is DesktopLanguagePackSource
             && selectedLocale is { BuiltIn: false };
         removeLanguagePackButton.IsEnabled = !languagePackOperationInProgress && installed;
-        applyButton.IsEnabled = !languagePackOperationInProgress;
+        reviewText.Text = review.Describe(selected);
+        AutomationProperties.SetName(reviewText, reviewText.Text);
+        applyButton.IsEnabled = CanApply(selected);
+    }
+
+    private bool CanApply(DesktopLanguageChoice? choice) =>
+        !lifetime.IsCancellationRequested && !languagePackOperationInProgress && review.IsPending(choice);
+
+    private void ClearStatus()
+    {
+        feedback.Offset = default;
+        // Clearing a live TextBlock can dispatch an empty announcement to AppKit
+        // even after it is hidden. Only non-empty messages are live regions.
+        AutomationProperties.SetLiveSetting(statusText, AutomationLiveSetting.Off);
+        statusText.IsVisible = false;
+        statusText.Text = "";
+        ToolTip.SetTip(statusText, null);
+        AutomationProperties.SetName(statusText, localization.Text(DesktopTextKey.LanguagePreference));
     }
 
     private void SetStatus(string value, bool failed)
     {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            ClearStatus();
+            return;
+        }
+        feedback.Offset = default;
+        AutomationProperties.SetLiveSetting(statusText, AutomationLiveSetting.Polite);
         statusText.Text = value;
-        statusText.Foreground = failed ? LeserpentTheme.Destructive : LeserpentTheme.Body;
+        ToolTip.SetTip(statusText, value);
+        AutomationProperties.SetName(statusText, value);
+        statusText.Foreground = failed ? LeserpentTheme.ErrorText : LeserpentTheme.Body;
         statusText.IsVisible = true;
     }
 
     private void ApplySelection()
     {
+        if (lifetime.IsCancellationRequested || languagePackOperationInProgress
+            || OpenMenu != null) return;
         if (languageBox.SelectedItem is not DesktopLanguageChoice choice)
         {
-            statusText.Text = localization.Text(DesktopTextKey.LanguageSelectionRequired);
-            statusText.IsVisible = true;
+            SetStatus(localization.Text(DesktopTextKey.LanguageSelectionRequired), failed: true);
             return;
         }
+        if (!CanApply(choice)) return;
         try
         {
             localization.SetPreference(choice.Preference);
-            Close();
-            applied();
+            close();
+            applied?.Invoke();
         }
         catch (Exception error) when (StartupFailure.IsExpected(error))
         {
-            statusText.Text = localization.Format(
+            SetStatus(localization.Format(
                 DesktopTextKey.LanguagePreferenceSaveFailed,
-                StartupFailure.Describe(error));
-            statusText.IsVisible = true;
+                StartupFailure.Describe(error)), failed: true);
         }
     }
 
@@ -761,6 +751,23 @@ internal sealed class DesktopLanguageWindow : Window
     {
         AutomationProperties.SetAutomationId(control, automationId);
         AutomationProperties.SetName(control, name);
+        if (control is Button or ComboBox) control.FocusAdorner = DesktopReadingVisuals.FocusRing;
+        if (control is Button button) button.ContentTemplate = DesktopReadingVisuals.WrappingText;
+        if (control is ComboBox picker)
+        {
+            picker.ItemTemplate = DesktopReadingVisuals.WrappingText;
+            // Popup dismissal returns focus as Unspecified, even on Enter/Escape.
+            // Draw the missing outline without moving focus or selecting an item.
+            picker.GotFocus += (_, args) =>
+            {
+                if (args.Source == picker && args.NavigationMethod == NavigationMethod.Unspecified)
+                    AdornerLayer.SetAdorner(picker, DesktopReadingVisuals.FocusRing.Build());
+            };
+            picker.LostFocus += (_, args) =>
+            {
+                if (args.Source == picker) AdornerLayer.SetAdorner(picker, null);
+            };
+        }
         auditedControls.Add(control);
     }
 }

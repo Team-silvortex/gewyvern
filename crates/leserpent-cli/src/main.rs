@@ -148,7 +148,7 @@ fn print_comparison(
     json: bool,
     live: bool,
 ) -> Result<i32, CliError> {
-    use leserpent_protocol::saved_evidence::{Assessment, LeseCheck};
+    use leserpent_protocol::saved_evidence::{Assessment, LeseCheck, harness::Status};
     if json {
         serde_json::to_writer(io::stdout().lock(), &result)
             .map_err(|_| CliError::Protocol("cannot write evidence comparison".into()))?;
@@ -164,6 +164,14 @@ fn print_comparison(
             result.assessment
         );
         evidence::print_timeline(&result.timeline);
+        if let Some(review) = &result.lese_harness {
+            let outcome = match review.status {
+                Status::Verified { .. } => "verified (one read; not a health check)",
+                Status::Unverified => "unverified (receipt mismatch)",
+                Status::Unavailable => "unavailable (no receipt)",
+            };
+            println!("Lese Harness: timeline readback {outcome}");
+        }
         if let Some(check) = &result.lese_check {
             println!("Lese rule: {check:?}");
         }
@@ -224,6 +232,12 @@ fn print_comparison(
                 }
             }
         }
+    }
+    if result
+        .lese_harness
+        .is_some_and(|v| !matches!(v.status, Status::Verified { .. }))
+    {
+        return Ok(2);
     }
     Ok(match result.lese_check {
         Some(LeseCheck::Rejected { .. }) => 3,

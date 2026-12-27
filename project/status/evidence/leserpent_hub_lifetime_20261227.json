@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-27",
+  "cell": "leserpent-2/ui-renderers/desktop-localization",
+  "baseline": "leserpent_hub_windows_20261227.json",
+  "scope": "macOS windows with synthetic Hub snapshots, controlled tasks, disabled account and temporary language stores. No live authority, user profile, network download or account operation.",
+  "build": {
+    "base_version": "2.9.5",
+    "base_commit": "bda4a06dee3cf58569c1cb4563c478e2030868a5",
+    "working_tree": true,
+    "host": "macOS 27.0.1 arm64",
+    "dotnet_sdk": "10.0.201",
+    "avalonia": "12.1.0",
+    "linux_runtime_tested": false,
+    "osx_arm64_release_dll_sha256": "258dd682b8171cba7718d33a8259b85b7e6675b97c313cdcfc69ef27235c19eb",
+    "linux_x64_release_dll_sha256": "7782ce51b337f92371819af4be5e7f47b53595b5707c0dd09f4200c0884163ca",
+    "osx_arm64_nativeaot_sha256": "8de9dbbbf9490893c7b94b995ce652f3cd1eae9e5f22d0a68fd1e7bea666cddf",
+    "nativeaot": "Locked 10.0.14 toolchain, Release NativeAot profile, flat Mach-O arm64; not an installed or signed release bundle."
+  },
+  "native_window": true,
+  "physical_keyboard": false,
+  "screen_reader_speech": false,
+  "entries": [
+    "--verify-hub-topology",
+    "--verify-desktop-tutorial",
+    "--verify-desktop-language-controls"
+  ],
+  "before": {
+    "managed_hub_exits": [0, 2, 0, 0, 0, 0],
+    "space_exit_codes": [2, 2, 2],
+    "space_releases": [
+      "replacement row opened",
+      "different step selected",
+      "draft applied after moving from Cancel"
+    ],
+    "retired_dispatches": 4,
+    "starts_after_close": 1,
+    "unexpected_failure_count": 0,
+    "unexpected_phase": "Loading",
+    "reported": "One Down lost focus. Separately, a routed Down for a background lesson changed the active language draft. A retained automation peer invoked a replaced row at its old revision. Closed Hub peers still invoked four synthetic actions and a posted edit restarted the filter timer.",
+    "reason": "A separate historic action-count mismatch had no per-button detail; it has not been attributed to the focus race."
+  },
+  "managed": {
+    "exit_codes": [0, 0, 0],
+    "hub_consecutive_exits": [0, 0, 0, 0, 0, 0],
+    "hub_text_samples": 32,
+    "tutorial_samples": 720,
+    "language_samples": 240,
+    "scrolled_feedback": 125,
+    "min_tutorial_dip": 211,
+    "min_form_dip": 105
+  },
+  "nativeaot": {
+    "exit_codes": [0, 0, 0],
+    "hub_consecutive_exits": [0, 0, 0, 0, 0, 0],
+    "hub_text_samples": 32,
+    "tutorial_samples": 720,
+    "language_samples": 240,
+    "scrolled_feedback": 125,
+    "min_tutorial_dip": 211,
+    "min_form_dip": 105
+  },
+  "after": {
+    "retired_dispatches": 0,
+    "starts_after_close": 0,
+    "late_commits": 0,
+    "unexpected_failure_count": 1,
+    "unexpected_phase": "Retained",
+    "first_fault_phase": "Unavailable",
+    "retry_phase": "Live",
+    "retry_failure_count": 0,
+    "observation": [
+      "Load cancelled before dispatch did not start. With a loader already started, late success and IOException both drained to cancellation. The retired state, caption and status stayed unchanged. Neither timer restarted.",
+      "A provider cancellation with the Hub still open retained the snapshot. A FormatException still faulted the task, surfaced retry feedback and no longer left the card loading. An explicit retry recovered.",
+      "Removed peers were inert at equal and newer revisions. Exactly one live replacement dispatched. A closed tutorial ignored the old step selector.",
+      "A background lesson could not type into a foreground picker or close its menu. The live owner could still navigate the dropdown. Unpaired Space releases did not activate replacements; paired Space and Enter still worked."
+    ]
+  },
+  "detached": {
+    "both_builds": "Localization, lifecycle, readability with 0 and 22 local packs, pack artifacts, remote-filter, remote-topology and remote-layout all exited 0. These are offline contract checks.",
+    "locales": 30,
+    "per_readability_run": {
+      "tutorial_samples": 720,
+      "language_samples": 240,
+      "scrolled_feedback": 125
+    }
+  },
+  "supplemental": {
+    "method": "Temporary managed macOS test host, same views and synthetic callbacks. The formal window probes above use Avalonia routed keys and automation peer invokes, not physical hardware.",
+    "system_input": "Shift+F1 did not open a lesson. Cmd+F focused search. Shift+Escape retained three spaces; Escape cleared them. A nonmatch showed 0/1 then cleared. F1 opened lesson 1; Tab moved focus without changing the step. Space chose step 2. Escape returned to search. Down drafted Chinese; Tab, Tab, Shift+Tab and Space cancelled. Reopening showed English with Apply disabled. Empty Escape then closed the Hub.",
+    "exit": 0,
+    "dispatches": {
+      "tutorial": 1,
+      "language": 2,
+      "local": 0,
+      "runtime": 0
+    },
+    "search": "No duplicate projection after clear, whitespace or in-place localization. The next new query still ran.",
+    "repeat_open": "Six cycles of six tutorial and six language invocations kept one window each, the selected step and draft."
+  },
+  "limits": [
+    "Linux x64 managed cross-build only; no Linux GUI",
+    "No installed bundle, VoiceOver speech or physical keyboard",
+    "Held-key focus changes were tested with paired routed key events, not a physical keyboard",
+    "No real accounts, daemons, workspace launches or network requests"
+  ]
+}

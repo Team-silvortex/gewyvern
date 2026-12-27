@@ -1,7 +1,7 @@
 # gewyvern Roadmap
 
 This roadmap treats `v2.9.x` as the active stable line.
-The current shared community release is `v2.9.5`.
+The current shared community release is `v2.9.6`.
 
 `gewyvern` is no longer on the road to `1.0.0` or `2.0.0`; both seals are now
 release history. The current question is how to preserve the released Gewyvern
@@ -71,7 +71,17 @@ the guests share one physical Ubuntu machine.
 The [cross-instance timeline](LESERPENT.md#read-the-timeline) separates
 recorded spans, estimated clock offsets and observation gaps. The
 [clock trial](docs/leserpent-2-roadmap.md#clock-trial) used guest clocks
-and synthetic publications, not the earlier production collector setup.
+and synthetic publications. In a separate [live timeline trial](docs/leserpent-2-roadmap.md#live-collector-timeline)
+two guest collectors supplied 33 paired CLI and Hub reads. The clients
+agreed on recorded and conditional relations, including when not to align.
+Since 2.9.6, the [read-only Harness](LESERPENT.md#verify-a-timeline-readback)
+lets the Hub and CLI verify one local observation without reading either
+daemon again. In the [repeat trial](docs/leserpent-2-roadmap.md#harness-readback-trial),
+a verified read of a gap still reported a gap.
+The optional [Hub planner](LESERPENT.md#propose-one-timeline-read) now
+previews a bounded Lese proposal before a separate approval to read one
+row. Its [one live API trial](docs/leserpent-2-roadmap.md#timeline-proposal-trial)
+used saved examples, not live collectors. Automated tests stay offline.
 
 ### Development Compatibility Boundary
 

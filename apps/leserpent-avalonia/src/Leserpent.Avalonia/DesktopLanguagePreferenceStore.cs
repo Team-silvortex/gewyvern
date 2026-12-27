@@ -93,15 +93,8 @@ internal sealed class DesktopLanguagePreferenceStore(string path)
         }
     }
 
-    public static string DefaultPath()
-    {
-        var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (string.IsNullOrWhiteSpace(root))
-        {
-            throw new InvalidOperationException("local application data directory is unavailable");
-        }
-        return Path.Combine(root, "leserpent", "desktop-language-v1.json");
-    }
+    public static string DefaultPath() =>
+        Path.Combine(LeserpentDataPaths.LocalDirectory(), "desktop-language-v1.json");
 
     public static void VerifyContract()
     {

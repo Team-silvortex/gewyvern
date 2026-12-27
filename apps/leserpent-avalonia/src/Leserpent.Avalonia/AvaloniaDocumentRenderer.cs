@@ -20,6 +20,7 @@ internal static class LeserpentTheme
     private static readonly Color BodyColor = Color.Parse("#E9E1D0");
     private static readonly Color MutedColor = Color.Parse("#B9AA8A");
     private static readonly Color DestructiveColor = Color.Parse("#C44D2D");
+    private static readonly Color ErrorTextColor = Color.Parse("#FF937A");
 
     public static readonly IBrush Canvas = new SolidColorBrush(CanvasColor);
     public static readonly IBrush Panel = new SolidColorBrush(PanelColor);
@@ -29,6 +30,7 @@ internal static class LeserpentTheme
     public static readonly IBrush Body = new SolidColorBrush(BodyColor);
     public static readonly IBrush Muted = new SolidColorBrush(MutedColor);
     public static readonly IBrush Destructive = new SolidColorBrush(DestructiveColor);
+    public static readonly IBrush ErrorText = new SolidColorBrush(ErrorTextColor);
 
     public static double MinimumTextContrastRatio => new[]
     {
@@ -37,9 +39,14 @@ internal static class LeserpentTheme
         ContrastRatio(PrimaryColor, CanvasColor),
         ContrastRatio(Colors.Black, AccentColor),
         ContrastRatio(Colors.White, DestructiveColor),
+        ContrastRatio(ErrorTextColor, CanvasColor),
+        ContrastRatio(ErrorTextColor, PanelColor),
+        ContrastRatio(BodyColor, PanelColor),
+        ContrastRatio(PrimaryColor, PanelColor),
+        ContrastRatio(AccentColor, PanelColor),
     }.Min();
 
-    private static double ContrastRatio(Color foreground, Color background)
+    internal static double ContrastRatio(Color foreground, Color background)
     {
         var light = Math.Max(Luminance(foreground), Luminance(background));
         var dark = Math.Min(Luminance(foreground), Luminance(background));

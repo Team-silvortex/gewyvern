@@ -17,4 +17,4 @@ incremental = false
 [dependencies]
 leselang-vm = { git = "https://github.com/Team-silvortex/leselang", rev = "7e864cd7b05cdbe26a2fa516f19ab72f2d561539", version = "=0.5.1", default-features = false }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1.0.157"
+serde_json = { version = "1.0.157", features = ["raw_value"] }

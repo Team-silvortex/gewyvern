@@ -7,7 +7,7 @@ defines the invariant destination; this page defines ordered delivery gates.
 The delivery sequence was capability-gated, not date-gated. Its completed gates
 remain the maintenance baseline for the released system.
 
-Current implementation checkpoint: shared release `v2.9.5`. The
+Current implementation checkpoint: shared release `v2.9.6`. The
 [project status tensor](project-status-system.md) remains authoritative for
 per-feature maturity, evidence, dependencies, and next gates.
 
@@ -43,7 +43,15 @@ An explicit [Lese rule](../apps/leserpent-lese/README.md) can narrow this
 result. A false rule exits 3 even when spans overlap. A true rule never
 changes a gap into exit 0. Failure to read, compile or execute a requested
 rule exits 2 with the original comparison and a separate `lese_check`.
-Omitting the rule preserves the original v1 JSON and requires no evaluator.
+The separate [timeline Harness](../LESERPENT.md#verify-a-timeline-readback)
+verifies a named read, not a Boolean predicate. Omitting both options
+preserves the original v1 JSON and requires no evaluator.
+
+The [Hub proposal flow](../LESERPENT.md#propose-one-timeline-read)
+offers only currently available timeline row names to a planner. Local
+preflight, explicit approval and verified single-row readback are distinct.
+The [offline check](development.md) substitutes only the provider; the
+guest trials below concern manual visits, not model-generated reads.
 
 | Input | Required result |
 | --- | --- |
@@ -216,6 +224,116 @@ guests, the CLI could identify B as behind in four reads while the Hub's
 intervals included zero. For example, one 387 ms CLI read yielded
 −811 to −160 ms; a 618 ms Hub read yielded −1060 to +89 ms. Do not turn
 either midpoint into a clock correction or force identical precision.
+
+#### Live Collector Timeline
+
+**December 27, 2026.** We built commit `bda4a06d` (2.9.5) from source.
+In each trial two concurrent KVM guests on **one** Ubuntu host ran
+separate production UDP collectors and daemons. Each observed only its
+own local DNS exchanges. The macOS CLI and a single open Avalonia Hub
+window read the two authorized `dns@1` sessions. Neither client was given
+an export. We checked stable publication generations and counters before
+and after each pair of reads. [Reproduction steps](development.md#leserpent-session-comparison).
+
+CLI and Hub agreed on all **33** paired observations, gap reasons and
+conditional relations. Offset ranges are measured independently, not
+expected to be identical. All 24 ranges from the 12 eligible pairs
+contained the independent wall and collector clock references taken
+around each pair. The other 21 pairs withheld alignment. These were live,
+unconfirmed or incomplete reads (`gaps`, CLI exit 3), not final accounts.
+
+| Guest RTC setting | Starting collector B minus A (ms) | Concurrent bursts: recorded to estimated | Staggered bursts: recorded to estimated |
+| --- | --- | --- | --- |
+| B behind by 8 s | -8109 to -8069 | B first by 5329 ms to overlap | 1867 ms overlap to A first |
+| B ahead by 8 s | 7984 to 8042 | A first by 5249 ms to overlap | 1864 ms overlap to B first |
+| Both UTC | 75 to 131 | 2554 ms overlap to overlap | A first by 2686 ms to A first |
+
+Short bursts remained `ambiguous` in all three trials. The closed window
+could be empty even with retained facts: 40 new observations appeared in
+the **next** window in the controlled rollover cases. This does not explain
+an earlier abandoned attempt whose next window was not recorded. Stopping
+B instead gave `no_capture`. With a four-fact limit, B dropped 16 of 20
+observations. Even when all four subsequent facts fit, the run remained
+`incomplete`. Only a fresh run cleared that gap. The 12 terminal checks
+accounted for 1,008 matches, 960 retained and 48 intentional limit drops.
+
+The [normalized record](../project/status/evidence/leserpent_collector_timeline_20261227.json)
+separates a further 11 successful comparisons with a **local test-only**
+Hub check of rendered labels, accessibility names and tracks. The
+[offline replay](../crates/leserpent-protocol/src/saved_evidence/tests/collector_replay.rs)
+uses the recorded ranges, not fabricated health readings. None of these
+checks establishes event causality, synchronized clocks, delivery between
+guests, installed-package behavior or operation on two physical hosts.
+
+#### Timeline Proposal Trial
+
+On 2026-12-27 a macOS arm64 source build opened the saved DNS examples
+in the real comparison window. **One** explicit OpenAI Responses action
+requested `gpt-5.4-mini` using a dedicated Keychain entry, without the
+environment override. The reviewed card offered only `timeline.recorded`;
+the interval itself was not included. The Hub stopped at this preview:
+
+```lese
+fn main() = bind(timeline: gui.find(name: "timeline.recorded"), body: gui.observe(target: timeline, field: "value"))
+```
+
+Only after separate approval did the Hub confirm a matching read.
+The CLI independently reported 19 ms overlap, unknown clock offset
+and no established causality. The [redacted trial](../project/status/evidence/leserpent_timeline_planner_20261227.json)
+identifies the base commit and actual binaries, not an installed release.
+The [offline replay](../apps/leserpent-lese/tests/hub/harness/planner.rs)
+uses fresh IDs and varies the answer under the same source. The paired
+clock and gap cases use simulated model replies, not further paid calls.
+This is not a reliability estimate, billing audit, cold-start Keychain
+test or general GUI grant.
+
+Separately, a locally signed macOS arm64 NativeAOT bundle passed the
+[offline window probe](development.md#leserpent-session-comparison) using
+its bundled comparison helper and Lese runtime. The HTTP handler and
+planner vault were simulated. See `native_bundle_probe` in the same
+record for the signed binary hashes. The paid trial above used the
+development build, not this bundle.
+
+#### Harness Readback Trial
+
+**December 27, 2026, working tree only.** We repeated the three trials
+with the [read-only card](../LESERPENT.md#verify-a-timeline-readback).
+The two guests ran unmodified 2.9.5 collector and daemon sources. The
+macOS CLI, Hub, helper and Lese executable were local builds. See
+`harness_probe` in the [record](../project/status/evidence/leserpent_collector_timeline_20261227.json)
+for their digests and per-case public receipts, separate from both
+earlier trials.
+
+Both clients verified their own anonymous timeline in **33 of 33** pairs:
+one find and one observation per visit. Each of the three plain repeats
+in the same Hub window, on unchanged publications, had **no** receipt.
+Each pair still reported `gaps` (CLI exit 3) and `not_established` for
+causality. Readback proves what the client saw, not what happened
+between hosts.
+
+| Guest RTC setting | Starting collector B minus A (ms) | Concurrent bursts: recorded to estimated | Staggered bursts: recorded to estimated |
+| --- | --- | --- | --- |
+| B behind by 8 s | -7999 to -7973 | B first by 5321 ms to overlap | 1844 ms overlap to A first |
+| B ahead by 8 s | 7086 to 7134 | A first by 4426 ms to overlap | 1785 ms overlap to B first |
+| Both UTC | 30 to 69 | 2610 ms overlap to overlap | A first by 2717 ms to A first |
+
+All 24 ranges from eligible pairs contained both sets of independent
+references. Short bursts stayed ambiguous. In the other 21 pairs the
+clients read the gap without inventing an offset. A fresh run cleared
+the limit gap; the 12 separate stop checks accounted for 1,008 matches,
+960 retained and 48 intentional drops. This is still **one** physical
+Linux host, not an installed-build or independent-host qualification.
+
+**Separate desktop follow-up.** In an Ubuntu Xvfb session with synthetic
+loopback publishers, the saved window and Hub rule passed. With a fresh
+Linux home the live probes stopped during local data path resolution.
+Providing an existing data root let the clock and restart tests pass but
+the disconnect fixture wrote to a closed pipe. The subsequent changes
+resolve paths without creating them on a read, and abandon the held
+reply when the peer exits. The Linux build compiles; a new Linux desktop
+run of the [fresh-profile test](development.md#leserpent-session-comparison)
+is still required. The above guest trial used **macOS clients** before
+these follow-up changes, not this Linux desktop build.
 
 ### Two-Guest Recovery Check
 
@@ -2707,8 +2825,10 @@ execution, Hub dynamic cards, the existing-runtime registration editor, and
 Learning Center, now establish the
 specialist-dialog pattern.
 Their exact 33-key, 46-key, 43-key, 45-key, 37-key, 9-key, 37-key, 56-key,
-57-key, 78-key, 72-key, 33-key, 49-key, 72-key, and 61-key catalogs bring every
-non-English built-in to 754 semantic keys without touching the frozen core set. They share one strict
+57-key, 78-key, 72-key, 33-key, 49-key, 161-key, and 61-key catalogs bring every
+non-English built-in to 843 semantic keys including the 26 common keys in
+the current working tree. The [localization check](../apps/leserpent-avalonia/src/Leserpent.Avalonia/DesktopLocalization.cs)
+reports the sum of the actual catalog counts. They share one strict
 key/value/placeholder validator. Eight-locale native layout probes cover each
 dialog and the account card at the minimum Hub envelope. The remote proof also
 covers compact and wide shells plus 32 refresh/deployment/cleanup/cancellation

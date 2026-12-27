@@ -41,11 +41,22 @@ impl PairWindow {
             .expect("live pair window closed or timed out")
     }
 
-    pub(super) fn read(&mut self) -> Value {
-        self.child.stdin.as_mut().unwrap().write_all(b"r").unwrap();
+    fn trigger(&mut self, action: u8) -> Value {
+        self.child
+            .stdin
+            .as_mut()
+            .unwrap()
+            .write_all(&[action])
+            .unwrap();
         let line = self.receive();
         for private in [
             "read_id",
+            "visit_id",
+            "readback",
+            "request_id",
+            "fn main(",
+            "offline-only-test-credential",
+            "api.openai.com",
             "export_sha256",
             "/sys/fs",
             "127.0.0.1",
@@ -67,6 +78,29 @@ impl PairWindow {
             }
         }
         report
+    }
+
+    pub(super) fn read(&mut self) -> Value {
+        self.trigger(b'r')
+    }
+
+    pub(super) fn read_reviewed(&mut self) -> Value {
+        self.trigger(b'v')
+    }
+
+    pub(super) fn read_proposed(&mut self, target: &str) -> Value {
+        let mut result = self.trigger(b'p');
+        let visit = result
+            .as_object_mut()
+            .unwrap()
+            .remove("planner_probe")
+            .unwrap();
+        assert_eq!(visit.as_object().unwrap().len(), 7);
+        assert_eq!(visit["target"], target);
+        assert_eq!(visit["status"], "verified");
+        assert_eq!(visit["observations"], 1);
+        assert_eq!(visit["effects"], 2);
+        result
     }
 
     pub(super) fn close(mut self) {

@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 
 mod bindings;
 mod clock_replay;
+mod collector_replay;
 mod sessions;
 mod timeline;
 

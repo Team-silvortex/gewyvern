@@ -15,6 +15,7 @@ internal sealed class SilvortexAccountControl : Border, IDisposable
         FontSize = 10,
         FontWeight = FontWeight.Bold,
         LetterSpacing = 1.3,
+        TextWrapping = TextWrapping.Wrap,
         VerticalAlignment = VerticalAlignment.Center,
     };
     private readonly TextBlock identityText = new()
@@ -22,6 +23,8 @@ internal sealed class SilvortexAccountControl : Border, IDisposable
         Foreground = LeserpentTheme.Body,
         FontSize = 13,
         FontWeight = FontWeight.SemiBold,
+        TextWrapping = TextWrapping.Wrap,
+        MaxLines = 3,
         TextTrimming = TextTrimming.CharacterEllipsis,
     };
     private readonly TextBlock statusText = new()
@@ -71,8 +74,9 @@ internal sealed class SilvortexAccountControl : Border, IDisposable
         {
             Background = Brush.Parse("#34230E"),
             CornerRadius = new CornerRadius(12),
-            Width = 24,
-            Height = 24,
+            MinWidth = 24,
+            MinHeight = 24,
+            VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
                 Text = "S",
@@ -83,31 +87,22 @@ internal sealed class SilvortexAccountControl : Border, IDisposable
                 VerticalAlignment = VerticalAlignment.Center,
             },
         };
-        var labelRow = new StackPanel
+        var labelRow = new Grid
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
+            ColumnDefinitions = ColumnDefinitions.Parse("Auto,*"),
+            ColumnSpacing = 8,
             Children = { marker, labelText },
         };
-        var body = new Grid
+        Grid.SetColumn(labelText, 1);
+        var body = new StackPanel
         {
-            ColumnDefinitions = ColumnDefinitions.Parse("*,Auto"),
-            ColumnSpacing = 10,
-            Children =
-            {
-                new StackPanel
-                {
-                    Spacing = 3,
-                    Children = { identityText, statusText },
-                },
-                actionButton,
-            },
+            Spacing = 3,
+            Children = { identityText, statusText },
         };
-        Grid.SetColumn(actionButton, 1);
         Child = new StackPanel
         {
             Spacing = 9,
-            Children = { labelRow, body, accessText },
+            Children = { labelRow, body, actionButton, accessText },
         };
 
         actionButton.Click += OnAction;
@@ -159,7 +154,7 @@ internal sealed class SilvortexAccountControl : Border, IDisposable
             || statusText.Text != expectedStatus
             || accessText.Text != Text("access.core")
             || AutomationProperties.GetName(accessText) != accessText.Text
-            || AutomationProperties.GetName(actionButton) != Text("a11y.sign_in")
+            || AutomationProperties.GetName(actionButton) != expectedAction
             || FlowDirection != localization.FlowDirection)
         {
             throw new InvalidDataException(
@@ -256,7 +251,7 @@ internal sealed class SilvortexAccountControl : Border, IDisposable
             : Brushes.Black;
         AutomationProperties.SetName(
             actionButton,
-            cancellable ? actionButton.Content?.ToString() : value.IsSignedIn
+            cancellable || !actionButton.IsEnabled ? actionButton.Content?.ToString() : value.IsSignedIn
                 ? Text("a11y.sign_out")
                 : Text("a11y.sign_in"));
         AutomationProperties.SetName(

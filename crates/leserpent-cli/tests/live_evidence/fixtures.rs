@@ -149,10 +149,10 @@ impl Target {
                 }
             }
             assert_eq!(target_auth, authenticated);
-            let n = calls.fetch_add(1, Ordering::SeqCst);
-            // Let the adapter's three-second budget expire without closing the
-            // transport. Never write a late response to an abandoned request.
+            // Latch the outcome before count() can wake the disconnecting test.
+            // A release after a timeout or peer exit must not revive this response.
             let silent = case == Case::Unresponsive && pause.load(Ordering::Acquire);
+            let n = calls.fetch_add(1, Ordering::SeqCst);
             let deadline = std::time::Instant::now() + Duration::from_secs(4);
             while pause.load(Ordering::Acquire) && std::time::Instant::now() < deadline {
                 thread::sleep(Duration::from_millis(5));

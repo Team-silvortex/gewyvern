@@ -8,9 +8,12 @@ internal sealed record DesktopHubText(
 
     public string Resolve(DesktopLocalization localization)
     {
-        var values = Values.Select(value => value is DesktopHubText nested
-            ? nested.Resolve(localization)
-            : value).ToArray();
+        var values = Values.Select(value => value switch
+        {
+            DesktopHubText nested => nested.Resolve(localization),
+            DesktopTextKey shell => localization.Text(shell),
+            _ => value,
+        }).ToArray();
         return DesktopHubCatalogs.Format(localization, Key, values);
     }
 }
@@ -197,6 +200,10 @@ internal static class DesktopHubPresentation
             new RemoteEffectQueueHealth(2, 1, 0, 0, 3, 0, 16, false)));
         if (Phase(RemoteTopologyPhase.Live).Resolve(localization) != "LIVE"
             || Phase(RemoteTopologyPhase.Cached).Resolve(simplified) != "缓存"
+            || Text("status.daemon_open", DesktopTextKey.LocalOrchestra).Resolve(simplified)
+                != "本地 Orchestra 会话已打开。"
+            || Text("status.daemon_open", "Local Orchestra").Resolve(simplified)
+                != "Local Orchestra 会话已打开。"
             || RuntimeStatus(runtime).Resolve(simplified) != "就绪"
             || RefreshSummary(summary).Resolve(localization)
                 != "Topology refresh complete with attention: 1 live, 1 stale, 1 unavailable."

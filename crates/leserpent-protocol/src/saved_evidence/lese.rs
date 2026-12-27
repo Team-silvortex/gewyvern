@@ -58,24 +58,23 @@ pub(super) fn check(report: &Comparison, path: &str) -> LeseCheck {
     if source.contains('\0') {
         return LeseCheck::Unreadable;
     }
-    let Ok(exe) = env::current_exe() else {
-        return LeseCheck::Unavailable;
-    };
+    invoke("check-v1", request(report, &source), 1024)
+        .map_or(LeseCheck::Unavailable, |output| decode(&output))
+}
+
+pub(super) fn invoke(operation: &'static str, request: Value, limit: usize) -> Option<Vec<u8>> {
+    let exe = env::current_exe().ok()?;
     let helper = exe.with_file_name(format!("leserpent-lese{}", env::consts::EXE_SUFFIX));
-    let payload = request(report, &source).to_string();
-    let Ok(output) = run_command_output(
-        Command::new(helper).arg("check-v1").env_clear(),
+    let payload = request.to_string();
+    let output = run_command_output(
+        Command::new(helper).arg(operation).env_clear(),
         Some(payload.as_bytes()),
         Duration::from_secs(3),
-        OutputLimits::new(1024, 1024),
-        "local Lese rule",
-    ) else {
-        return LeseCheck::Unavailable;
-    };
-    if !output.status.success() || !output.stderr.is_empty() {
-        return LeseCheck::Unavailable;
-    }
-    decode(&output.stdout)
+        OutputLimits::new(limit, 1024),
+        "local Lese evaluator",
+    )
+    .ok()?;
+    (output.status.success() && output.stderr.is_empty()).then_some(output.stdout)
 }
 
 fn decode(bytes: &[u8]) -> LeseCheck {

@@ -73,6 +73,7 @@ pub(super) fn compare(options: &CliOptions, live: &LiveOptions) -> Result<Compar
         rule: live.rule.clone(),
     }
     .compare()
+    .map(|report| report.with_harness(live.harness))
     .map_err(|e| CliError::Usage(e.into()))
 }
 

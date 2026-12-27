@@ -58,8 +58,52 @@ the Hub.
 ## Step 2: Read The Topology Before Acting
 
 Open `Quick tour`, press F1, or choose `Learning Center...` from the macOS
-application menu. All three routes open the same offline tutorial. The first
-model to retain is:
+application menu. All three routes open the same offline tutorial.
+
+Try **2** to jump to the second lesson. The underline marks the current
+step. **Tab** and **Shift+Tab** move the light outline without changing
+lessons. **Enter** opens the outlined step, even if a different number
+is underlined.
+Use **Up** and **Down** to scroll a little, or **Page Up** and **Page Down**
+to read a screen at a time. Adjacent pages overlap so a line cut off at
+the bottom is readable on the next page. The step label and progress stay visible.
+After step one, the keyboard guide follows the lesson. **Home** returns
+to the first step; **Esc** closes the tour. Left and Right follow the
+order on screen, including in right-to-left layouts.
+
+To change the reading language, open **Language...** in the Hub. The
+review at the bottom shows your current setting and any pending change.
+**Follow System** shows which language it would use. Choose **Apply**
+(Cmd+Enter on macOS, Ctrl+Enter on Linux) to update the open tutorial,
+or **Cancel** to keep the current language. Pinning the language already
+on screen keeps your place. A different tutorial translation or reading
+direction starts the same step at the top. The Hub keeps your search text and
+the open or closed state of **Advanced lifecycle actions**.
+
+At the smallest Hub size, scroll past the starter actions to reach the cards.
+Use **Cmd+F** on macOS or **Ctrl+F** on Linux to bring the search box back.
+**Esc** clears a search before it closes the Hub. When the status at the
+bottom needs more space, Tab to it and use **Page Down** or **Page Up** to
+read it without moving the cards.
+
+In a small window, use **Page Down** or **Page Up** with the menu closed
+to move focus from the language picker to the scrolling form. The outline
+shows which area will move. **Home** and **End** read from the top or bottom;
+**Tab** returns to the picker. An open menu takes **Esc** first. Press **Esc**
+again to discard the draft and close the window.
+
+If saving fails, your choice stays pending. Tab to a long message and use
+**Up**, **Down**, **Page Up** or **Page Down** to read it. In this area,
+**Home** and **End** go to the start and end of the feedback, not to
+another lesson. Retry with **Apply** when ready.
+
+During a language pack download, you can scroll the form or Tab to **Cancel**.
+If you stay put, the download button regains focus when it becomes available.
+If you move on, the window leaves you where you are. After you remove a pack
+using the keyboard, focus returns to the language picker. Cancel discards the
+draft language choice but does not undo completed pack changes.
+
+The first model to retain is:
 
 ```text
 Leserpent client -> leserpentd authority -> Gewyvern runtime

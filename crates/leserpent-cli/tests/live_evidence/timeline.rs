@@ -54,7 +54,7 @@ fn clock_delta_can_reverse_the_raw_reading_without_changing_accounting_or_adding
 }
 
 #[test]
-#[ignore = "requires built leserpentd and a desktop session"]
+#[ignore = "requires built leserpentd, sibling leserpent-lese and a desktop session"]
 fn hub_and_cli_measure_fresh_intervals_and_clear_them_on_disconnect() {
     let daemon = std::env::var_os("LESERPENTD_PATH").expect("set LESERPENTD_PATH");
     let a = Target::authenticated(&running(LEFT, 0), Case::ClockDelta(0));
@@ -67,8 +67,13 @@ fn hub_and_cli_measure_fresh_intervals_and_clear_them_on_disconnect() {
     let second = process::free_address();
     let peer = process::start(&daemon, &west, peer_token, &[("dns", &b)], second);
     let (mut cmd, mut window) = pair_clients(&daemon, peer_token, (&east, first), (&west, second));
+    cmd.args(["--lese-harness", "timeline"]);
     let mut cli = invoke(&mut cmd, 3);
-    let mut hub = window.read();
+    assert_eq!((a.count(), b.count()), (5, 5));
+    let mut hub = window.read_reviewed();
+    assert_eq!(cli["lese_harness"]["status"], "verified");
+    assert_eq!(cli["lese_harness"], hub["lese_harness"]);
+    assert_eq!((a.count(), b.count()), (10, 10));
     for result in [&mut cli, &mut hub] {
         let t = &mut result["timeline"];
         assert_band(t, -24000);
@@ -78,11 +83,21 @@ fn hub_and_cli_measure_fresh_intervals_and_clear_them_on_disconnect() {
         t["clock_b_minus_a_ms"].take();
     }
     assert_eq!(cli, hub);
+    let planned = window.read_proposed("timeline.clock");
+    assert_band(&planned["timeline"], -24000);
+    assert_eq!(planned["timeline"]["aligned"], "overlap");
+    assert_eq!(planned["assessment"], "gaps");
+    assert_eq!((a.count(), b.count()), (15, 15));
     drop(peer);
-    let gap = invoke(&mut cmd, 3);
+    let mut gap = invoke(&mut cmd, 3);
     assert_eq!(gap["timeline"]["right_gap"], "no_capture");
     assert!(gap["timeline"]["clock_b_minus_a_ms"].is_null());
     assert_eq!(gap["timeline"]["aligned"], "unavailable");
-    assert_eq!(window.read(), gap);
+    assert_eq!(gap["lese_harness"]["status"], "verified");
+    assert_eq!(window.read_reviewed(), gap);
+    assert_eq!((a.count(), b.count()), (25, 15));
+    gap.as_object_mut().unwrap().remove("lese_harness");
+    assert_eq!(window.read_proposed("timeline.gap_b"), gap);
+    assert_eq!((a.count(), b.count()), (30, 15));
     window.close();
 }

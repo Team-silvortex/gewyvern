@@ -86,6 +86,9 @@ internal enum DesktopTextKey
     WorkspaceLeselang,
     LogsLoadWithSnapshot,
     RequiredSuffix,
+    LanguageCurrent,
+    LanguagePending,
+    LanguagePackDownloading,
 }
 
 internal enum DesktopLocaleCoverage
@@ -145,7 +148,9 @@ internal sealed class DesktopLocalization
             [DesktopTextKey.LanguageSettingsTitle] = "Leserpent / Language",
             [DesktopTextKey.LanguageSettingsKicker] = "INTERFACE LANGUAGE",
             [DesktopTextKey.LanguageSettingsHeading] = "Choose how Leserpent speaks",
-            [DesktopTextKey.LanguageSettingsBody] = "The preference applies to the native shell, Learning Center, accessible names, and localized UI-IR text. Missing keys fall back to English without changing action identities.",
+            [DesktopTextKey.LanguageSettingsBody] = "Missing translations use English. Cancel discards the language choice, not pack installations or removals.",
+            [DesktopTextKey.LanguageCurrent] = "Current: {0}",
+            [DesktopTextKey.LanguagePending] = "Pending: {0}",
             [DesktopTextKey.LanguagePreference] = "Language preference",
             [DesktopTextKey.LanguageSelectionRequired] = "Select an official language first.",
             [DesktopTextKey.LanguagePreferenceSaveFailed] = "Language preference was not saved: {0}",
@@ -153,11 +158,12 @@ internal sealed class DesktopLocalization
             [DesktopTextKey.CoverageComplete] = "Complete desktop shell and Learning Center",
             [DesktopTextKey.CoverageCore] = "Core desktop shell; extended views use English fallback",
             [DesktopTextKey.CoverageFallback] = "Official locale available; desktop-specific text currently uses English fallback",
-            [DesktopTextKey.AppliesImmediately] = "Applies immediately and is stored only on this device.",
+            [DesktopTextKey.AppliesImmediately] = "Apply saves the language on this device and updates open windows.",
             [DesktopTextKey.LanguagePacks] = "Language packs",
             [DesktopTextKey.LanguagePackSource] = "Daemon catalog source",
             [DesktopTextKey.DownloadLanguagePack] = "Download selected",
             [DesktopTextKey.LanguagePackSourceHint] = "Downloads use the selected daemon's saved TLS trust and never send its admin credential. Install JSON remains available offline.",
+            [DesktopTextKey.LanguagePackDownloading] = "Downloading language pack...",
             [DesktopTextKey.LanguagePackDownloadSucceeded] = "Downloaded and installed {0} from {1}.",
             [DesktopTextKey.InstallLanguagePack] = "Install JSON...",
             [DesktopTextKey.RemoveLanguagePack] = "Remove pack",
@@ -169,7 +175,7 @@ internal sealed class DesktopLocalization
             [DesktopTextKey.LanguagePackOperationFailed] = "Language-pack operation failed: {0}",
             [DesktopTextKey.TutorialKicker] = "LESERPENT LEARNING CENTER",
             [DesktopTextKey.TutorialHeading] = "A six-step operator tour",
-            [DesktopTextKey.TutorialBody] = "Offline, read-only, and safe to revisit. No connection, deployment, or command starts from this window.",
+            [DesktopTextKey.TutorialBody] = "Offline and read-only. 1–6: jump to a step. ↑ / ↓: scroll. Page Up / Down: turn a page. Esc: close.",
             [DesktopTextKey.Previous] = "Previous",
             [DesktopTextKey.Next] = "Next",
             [DesktopTextKey.Finish] = "Finish",
@@ -232,7 +238,9 @@ internal sealed class DesktopLocalization
             [DesktopTextKey.LanguageSettingsTitle] = "Leserpent / 语言",
             [DesktopTextKey.LanguageSettingsKicker] = "界面语言",
             [DesktopTextKey.LanguageSettingsHeading] = "选择 Leserpent 的界面语言",
-            [DesktopTextKey.LanguageSettingsBody] = "该偏好会应用到原生外壳、学习中心、无障碍名称和已本地化的 UI-IR 文本。缺失词条会确定性回退英文，动作标识不会改变。",
+            [DesktopTextKey.LanguageSettingsBody] = "缺失的译文会显示为英文。取消只会放弃语言选择，不会撤销语言包的安装或移除。",
+            [DesktopTextKey.LanguageCurrent] = "当前：{0}",
+            [DesktopTextKey.LanguagePending] = "待应用：{0}",
             [DesktopTextKey.LanguagePreference] = "语言偏好",
             [DesktopTextKey.LanguageSelectionRequired] = "请先选择一种官方语言。",
             [DesktopTextKey.LanguagePreferenceSaveFailed] = "语言偏好未能保存：{0}",
@@ -240,11 +248,12 @@ internal sealed class DesktopLocalization
             [DesktopTextKey.CoverageComplete] = "完整桌面外壳与学习中心",
             [DesktopTextKey.CoverageCore] = "核心桌面外壳；扩展视图回退英文",
             [DesktopTextKey.CoverageFallback] = "官方语言已可选；桌面专用文案目前回退英文",
-            [DesktopTextKey.AppliesImmediately] = "立即生效，且仅保存在此设备上。",
+            [DesktopTextKey.AppliesImmediately] = "点击“应用”后，语言偏好保存在本机，已打开的窗口随即更新。",
             [DesktopTextKey.LanguagePacks] = "语言包",
             [DesktopTextKey.LanguagePackSource] = "Daemon 目录来源",
             [DesktopTextKey.DownloadLanguagePack] = "下载所选语言",
             [DesktopTextKey.LanguagePackSourceHint] = "下载仅使用所选 daemon 已保存的 TLS 信任，绝不会发送管理凭证；离线时仍可安装 JSON。",
+            [DesktopTextKey.LanguagePackDownloading] = "正在下载语言包…",
             [DesktopTextKey.LanguagePackDownloadSucceeded] = "已从 {1} 下载并安装 {0}。",
             [DesktopTextKey.InstallLanguagePack] = "安装 JSON...",
             [DesktopTextKey.RemoveLanguagePack] = "移除语言包",
@@ -256,7 +265,7 @@ internal sealed class DesktopLocalization
             [DesktopTextKey.LanguagePackOperationFailed] = "语言包操作失败：{0}",
             [DesktopTextKey.TutorialKicker] = "LESERPENT 学习中心",
             [DesktopTextKey.TutorialHeading] = "六步操作员入门",
-            [DesktopTextKey.TutorialBody] = "离线、只读，随时可以重新查看。此窗口不会发起连接、部署或命令。",
+            [DesktopTextKey.TutorialBody] = "离线只读。按 1–6 跳至相应步骤，↑ / ↓ 滚动，Page Up / Down 翻页，Esc 关闭。",
             [DesktopTextKey.Previous] = "上一步",
             [DesktopTextKey.Next] = "下一步",
             [DesktopTextKey.Finish] = "完成",
@@ -545,6 +554,7 @@ internal sealed class DesktopLocalization
     public event EventHandler? Changed;
     public string Preference { get; private set; }
     public DesktopLocaleDefinition Active { get; private set; }
+    public DesktopLocaleDefinition SystemLanguage => ResolveActive(SystemPreference, systemLocale);
     public FlowDirection FlowDirection => Active.IsRightToLeft
         ? FlowDirection.RightToLeft
         : FlowDirection.LeftToRight;
@@ -598,13 +608,15 @@ internal sealed class DesktopLocalization
 
     public static DesktopLocalization ForVerification(
         string preference = "en",
-        string systemLocale = "en-US") =>
+        string systemLocale = "en-US",
+        DesktopLanguagePreferenceStore? preferenceStore = null,
+        DesktopLanguagePackSnapshot? verifiedPacks = null) =>
         new(
-            null,
+            preferenceStore,
             preference,
             systemLocale,
             null,
-            new Dictionary<string, DesktopInstalledLanguagePack>(
+            verifiedPacks?.Packs ?? new Dictionary<string, DesktopInstalledLanguagePack>(
                 StringComparer.OrdinalIgnoreCase));
 
     internal static DesktopLocalization ForLanguagePackVerification(
@@ -784,6 +796,24 @@ internal sealed class DesktopLocalization
         Dispatcher.UIThread.Post(() => Changed?.Invoke(this, EventArgs.Empty));
     }
 
+    public const int NativeShellKeyCount = 85;
+    public const int BuiltInSemanticKeyCount = DesktopBuiltInSemanticCatalogs.KeyCount
+        + DesktopConnectionCatalogs.KeyCount
+        + DesktopBootstrapDeploymentCatalogs.KeyCount
+        + DesktopProvisioningCatalogs.KeyCount
+        + DesktopRetirementCatalogs.KeyCount
+        + DesktopDaemonRetirementCatalogs.KeyCount
+        + DesktopStartupRecoveryCatalogs.KeyCount
+        + DesktopAccountCatalogs.KeyCount
+        + DesktopRemoteShellCatalogs.KeyCount
+        + DesktopRemoteOperationCatalogs.KeyCount
+        + DesktopRuntimeWorkspaceCatalogs.KeyCount
+        + DesktopOrchestraCatalogs.KeyCount
+        + DesktopDebuggerCatalogs.KeyCount
+        + DesktopRegistrationCatalogs.KeyCount
+        + DesktopHubCatalogs.KeyCount
+        + DesktopTutorialCatalogs.KeyCount;
+
     public static void VerifyContract()
     {
         DesktopBuiltInShellCatalogs.VerifyContract();
@@ -808,24 +838,8 @@ internal sealed class DesktopLocalization
         DesktopTutorialCatalogs.VerifyContract();
         var ids = LocaleDefinitions.Select(locale => locale.Locale).ToArray();
         var desktopTextKeyCount = Enum.GetValues<DesktopTextKey>().Length;
-        var builtInSemanticKeyCount = DesktopBuiltInSemanticCatalogs.KeyCount
-            + DesktopConnectionCatalogs.KeyCount
-            + DesktopBootstrapDeploymentCatalogs.KeyCount
-            + DesktopProvisioningCatalogs.KeyCount
-            + DesktopRetirementCatalogs.KeyCount
-            + DesktopDaemonRetirementCatalogs.KeyCount
-            + DesktopStartupRecoveryCatalogs.KeyCount
-            + DesktopAccountCatalogs.KeyCount
-            + DesktopRemoteShellCatalogs.KeyCount
-            + DesktopRemoteOperationCatalogs.KeyCount
-            + DesktopRuntimeWorkspaceCatalogs.KeyCount
-            + DesktopOrchestraCatalogs.KeyCount
-            + DesktopDebuggerCatalogs.KeyCount
-            + DesktopRegistrationCatalogs.KeyCount
-            + DesktopHubCatalogs.KeyCount
-            + DesktopTutorialCatalogs.KeyCount;
         if (Schema != "leserpent.desktop-localization/v1"
-            || desktopTextKeyCount != 82
+            || desktopTextKeyCount != NativeShellKeyCount
             || LocaleDefinitions.Length != 30
             || LocaleDefinitions.Count(locale => locale.BuiltIn) != 8
             || LocaleDefinitions.Count(locale => locale.BuiltIn
@@ -842,7 +856,7 @@ internal sealed class DesktopLocalization
                 != DesktopBuiltInSemanticCatalogs.KeyCount
             || LocaleDefinitions.Count(locale => locale.BuiltIn
                 && locale.Locale != "en"
-                && locale.SemanticText.Count == builtInSemanticKeyCount) != 7
+                && locale.SemanticText.Count == BuiltInSemanticKeyCount) != 7
             || LocaleDefinitions.Any(locale => !ValidLocale(locale)))
         {
             throw new InvalidDataException("desktop localization catalog contract drifted");

@@ -5,6 +5,11 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args is ["--compare-saved", ..] && args.Length != 3)
+        {
+            Console.Error.WriteLine("Usage: --compare-saved <a.json|-> <b.json|->");
+            return 2;
+        }
         if (args is ["--verify-saved-evidence", var a, var b, var first, var second, ..] && args.Length <= 6)
         {
             SavedEvidenceClient.VerifyRecordsAsync(a, b, first, second, args.ElementAtOrDefault(5))
@@ -167,23 +172,46 @@ internal static class Program
                 "desktop CA store valid: single_pem=true, certificate_authority=true, content_addressed=true, atomic=true, private=true, idempotent=true, profile_migration=true, bootstrap_handle=true, endpoint_bound=true, digest_bound=true, bounded_prune=true, validation_before_prune=true, retained_content_revalidation=true, stale_temp_cleanup=true, unknown_fields=false, trailing_material=false, managed_replacement=false, symlink=false");
             return 0;
         }
+        if (args is ["--verify-desktop-readability", ..])
+        {
+            if (args.Length > 2)
+            {
+                Console.Error.WriteLine("Usage: --verify-desktop-readability [local-language-pack-directory]");
+                return 2;
+            }
+            try
+            {
+                var packs = args.Length == 2 ? DesktopLanguagePackCatalogClient.VerifyPublishedArtifacts(
+                    Path.Combine(args[1], "catalog.json"), args[1]) : null;
+                Console.WriteLine(DesktopReadabilityProbe.Verify(packs));
+                return 0;
+            }
+            catch (Exception error) when (StartupFailure.IsExpected(error))
+            {
+                Console.Error.WriteLine($"Desktop readability failed: {StartupFailure.Describe(error)}");
+                return StartupFailure.ExitCode;
+            }
+        }
         if (args is ["--verify-desktop-lifecycle"])
         {
             DesktopApplicationLifecycle.VerifyContract();
+            DesktopTutorialView.VerifyDetachedControls();
             Console.WriteLine(
-                "desktop lifecycle valid: app_menu=true, connection_settings=true, language_settings=true, about=true, learning_center=true, offline_tutorial=true, dock_reopen=true, auxiliary_windows_not_main_window=true, explicit_quit=true");
+                "desktop lifecycle valid: app_menu=true, connection_settings=true, language_settings=true, about=true, learning_center=true, offline_tutorial=true, detached_tutorial_steps=48, reading_keys=true, rtl_navigation=true, dock_reopen=true, auxiliary_windows_not_main_window=true, explicit_quit=true");
             return 0;
         }
         if (args is ["--verify-desktop-localization"])
         {
             DesktopLocalization.VerifyContract();
+            DesktopLanguageReview.VerifyContract();
+            DesktopLanguageForm.VerifyDetachedControls();
             DesktopLanguagePreferenceStore.VerifyContract();
             DesktopLanguagePackStore.VerifyContract();
             DesktopLanguagePackCatalogClient.VerifyContractAsync()
                 .GetAwaiter()
                 .GetResult();
             Console.WriteLine(
-                $"desktop localization valid: schema=v1, official_locales=30, builtin_locales=8, complete_builtin_locales=8, builtin_shell_catalogs=8, native_shell_keys=82, builtin_semantic_catalogs=7, semantic_keys=26, builtin_connection_catalogs=7, connection_semantic_keys=33, builtin_bootstrap_catalogs=7, bootstrap_semantic_keys=46, builtin_provisioning_catalogs=7, provisioning_semantic_keys=43, builtin_retirement_catalogs=7, retirement_semantic_keys=45, builtin_daemon_retirement_catalogs=7, daemon_retirement_semantic_keys=37, builtin_startup_recovery_catalogs=7, startup_recovery_semantic_keys=9, builtin_account_catalogs=7, account_semantic_keys=37, builtin_remote_shell_catalogs=7, remote_shell_semantic_keys=56, builtin_remote_operation_catalogs=7, remote_operation_semantic_keys=57, builtin_runtime_workspace_catalogs=7, runtime_workspace_semantic_keys=78, builtin_orchestra_catalogs=7, orchestra_semantic_keys=72, builtin_debugger_catalogs=7, debugger_semantic_keys=33, builtin_registration_catalogs=7, registration_semantic_keys=49, builtin_hub_catalogs=7, hub_semantic_keys={DesktopHubCatalogs.KeyCount}, builtin_tutorial_catalogs=7, tutorial_semantic_keys=61, builtin_semantic_keys=754, downloadable_locales=22, language_pack_schema=v1, language_pack_catalog_schema=v1, language_pack_core_ui_keys=18, language_pack_official_version=1.2.0, language_pack_official_keys=42, language_pack_sha256=true, language_pack_catalog_locale_binding=true, language_pack_catalog_version_binding=true, language_pack_same_origin=true, language_pack_bearer_sent=false, language_pack_cancellation_fenced=true, language_pack_atomic_install=true, language_pack_official_precommit=true, language_pack_failed_update_preserves_previous=true, language_pack_private_store=true, language_pack_bad_sibling_isolation=true, language_pack_builtin_replacement=false, language_pack_projection=true, system_resolution=true, bcp47_aliases=true, persistent_preference=true, atomic=true, private=true, unknown_fields=false, localized_ui_ir=true, localized_connection_dialog=true, localized_reverse_deployment=true, localized_gewyvern_provisioning=true, localized_gewyvern_retirement=true, localized_daemon_retirement=true, localized_startup_recovery=true, localized_account=true, localized_remote_shell=true, localized_remote_operations=true, localized_runtime_workspace=true, localized_orchestra=true, localized_registration=true, localized_hub=true, localized_tutorial=true, typed_runtime_workspace_status=true, typed_hub_cards=true, english_fallback=true, zh_cn_core=true, zh_cn_tutorial_complete=true, builtin_tutorial_complete=true, rtl_locales=3");
+                $"desktop localization valid: schema=v1, official_locales=30, builtin_locales=8, complete_builtin_locales=8, builtin_shell_catalogs=8, native_shell_keys={DesktopLocalization.NativeShellKeyCount}, language_review=true, detached_language_forms=8, cancelled_preference_retained=true, retired_apply_rejected=true, preference_save_recovery=true, builtin_semantic_catalogs=7, semantic_keys=26, builtin_connection_catalogs=7, connection_semantic_keys=33, builtin_bootstrap_catalogs=7, bootstrap_semantic_keys=46, builtin_provisioning_catalogs=7, provisioning_semantic_keys=43, builtin_retirement_catalogs=7, retirement_semantic_keys=45, builtin_daemon_retirement_catalogs=7, daemon_retirement_semantic_keys=37, builtin_startup_recovery_catalogs=7, startup_recovery_semantic_keys=9, builtin_account_catalogs=7, account_semantic_keys=37, builtin_remote_shell_catalogs=7, remote_shell_semantic_keys=56, builtin_remote_operation_catalogs=7, remote_operation_semantic_keys=57, builtin_runtime_workspace_catalogs=7, runtime_workspace_semantic_keys=78, builtin_orchestra_catalogs=7, orchestra_semantic_keys=72, builtin_debugger_catalogs=7, debugger_semantic_keys=33, builtin_registration_catalogs=7, registration_semantic_keys=49, builtin_hub_catalogs=7, hub_semantic_keys={DesktopHubCatalogs.KeyCount}, builtin_tutorial_catalogs=7, tutorial_semantic_keys=61, builtin_semantic_keys={DesktopLocalization.BuiltInSemanticKeyCount}, downloadable_locales=22, language_pack_schema=v1, language_pack_catalog_schema=v1, language_pack_core_ui_keys=18, language_pack_official_version=1.2.0, language_pack_official_keys=42, language_pack_sha256=true, language_pack_catalog_locale_binding=true, language_pack_catalog_version_binding=true, language_pack_same_origin=true, language_pack_bearer_sent=false, language_pack_cancellation_fenced=true, language_pack_atomic_install=true, language_pack_official_precommit=true, language_pack_failed_update_preserves_previous=true, language_pack_private_store=true, language_pack_bad_sibling_isolation=true, language_pack_builtin_replacement=false, language_pack_projection=true, system_resolution=true, bcp47_aliases=true, persistent_preference=true, atomic=true, private=true, unknown_fields=false, localized_ui_ir=true, localized_connection_dialog=true, localized_reverse_deployment=true, localized_gewyvern_provisioning=true, localized_gewyvern_retirement=true, localized_daemon_retirement=true, localized_startup_recovery=true, localized_account=true, localized_remote_shell=true, localized_remote_operations=true, localized_runtime_workspace=true, localized_orchestra=true, localized_registration=true, localized_hub=true, localized_tutorial=true, typed_runtime_workspace_status=true, typed_hub_cards=true, english_fallback=true, zh_cn_core=true, zh_cn_tutorial_complete=true, builtin_tutorial_complete=true, rtl_locales=3");
             return 0;
         }
         if (args is [

@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-27",
+  "cell": "leserpent-2/ui-renderers/desktop-localization",
+  "baseline": "leserpent_desktop_native_20261227.json",
+  "build": {
+    "base_version": "2.9.5",
+    "base_commit": "bda4a06dee3cf58569c1cb4563c478e2030868a5",
+    "working_tree": true,
+    "host": "macOS 27.0.1 arm64",
+    "dotnet_sdk": "10.0.201",
+    "type": "Managed Release apphost, locked local cache restore, Avalonia 12.1.0 Fluent dark",
+    "osx_arm64_release_dll_sha256": "dec407260be1e759d5afe110a9fa982afd3ee36311f20e472cc1a4066dc2d384",
+    "linux_x64_release_dll_sha256": "ab4f3d3ac62b9013072afb617d9d7074d49a43271f292fbb78ceb1bc2d625c1c",
+    "linux_runtime_tested": false
+  },
+  "native_window": true,
+  "physical_keyboard": false,
+  "screen_reader_speech": false,
+  "scope": "Local synthetic snapshots, disabled account, in-memory language choices and temporary pack stores. No live connections, installs into a user profile or real service calls.",
+  "observed_before_fix": [
+    "At 680 x 520 DIP the card viewport measured zero even with the advanced section collapsed. The footer started below the window.",
+    "Simulating the old replace-Hub callback discarded the filter and open lesson and repeated five loads. Simply omitting replacement left stale labels, including the English name of the local Orchestra inside a translated sentence.",
+    "After scrolling, a hidden field or button retained input. Repeated Find did not reveal the search box, a refresh discarded row focus and a long Hub status had no keyboard stop.",
+    "With German text at 200%, remote identity text had zero width and the account description had only 11 DIP. The disabled account action was named as a sign-in action.",
+    "While the language form was still open, a provider OperationCanceledException escaped the download handler. The native verifier exited 2 instead of presenting retryable feedback."
+  ],
+  "native": {
+    "entries": ["--verify-hub-topology", "--verify-desktop-tutorial", "--verify-desktop-language-controls"],
+    "exit_codes": [0, 0, 0],
+    "hub_exit_codes_consecutive": [0, 0, 0, 0, 0],
+    "hub_minimum_dip": [680, 520],
+    "hub_builtins": 8,
+    "synthetic_percent": [100, 125, 150, 200],
+    "hub_text_samples": 32,
+    "hub_cases": [
+      "End card and repeated Find with advanced actions collapsed and expanded. Offscreen controls give up input. Tab and page keys read a 512-character message, a replacement starts at the top and a short message drops its tab stop.",
+      "Three authorities share runtime IDs. A refresh changes the revision and reverses the rows. Focus follows one runtime only within its authority. Filtering it out returns to search. A later completion does not take focus back.",
+      "Language changes during refresh preserve busy feedback. Owned windows opened by the Hub buttons cancel, reopen and apply a choice. Switching to Chinese then RTL keeps lesson 3, the filter, disclosure, snapshots and generation. The local name is translated, not a literal operator label."
+    ],
+    "language_pack": {
+      "provider_cancel_retry": true,
+      "late_completion_after_reopen": ["success", "failure"],
+      "stale_commits": 0,
+      "verified": "New draft and focus, callback count, in-memory and freshly reloaded temporary stores"
+    },
+    "tutorial_samples": 720,
+    "language_samples": 240,
+    "scrolled_lessons": 720,
+    "scrolled_feedback": 125
+  },
+  "detached": {
+    "local_pack_counts": [0, 22],
+    "exit_codes": [0, 0],
+    "per_run": { "tutorial_samples": 720, "language_samples": 240, "scrolled_lessons": 720, "scrolled_feedback": 125 }
+  },
+  "supplemental": {
+    "method": "Temporary same-source native test host, not a shipped extra command. Font scales are synthetic. OS input checks are separate from routed-key samples.",
+    "hub_sizes_dip": [[680, 520], [900, 680]],
+    "preferences": 30,
+    "verified_local_packs": 22,
+    "hub_text_samples": 240,
+    "layout_failures": 0,
+    "five_card_switch": {
+      "viewport_height_dip": [428, 427],
+      "load_count_before_after": [5, 5],
+      "retained": ["window", "tutorial", "filter", "advanced_actions"]
+    },
+    "os_input": "In the compact German test window, scrolling to the bottom transferred focus to the reading area. Command+F twice returned to the selected filter. Escape from F1 lesson 3 returned to the filter. Command+Enter changed German to French in memory; the filter survived and F1 opened the French tour.",
+    "interruption": {
+      "cases": ["close Hub", "quit Hub", "quit tutorial", "quit language settings"],
+      "before_exit_codes": [0, 0, 0, 0],
+      "after_exit_codes": [2, 2, 2, 2]
+    },
+    "timing": "An intermediate probe occasionally lost focus or reported an unexpected action count. Two traces showed delayed native activation and deactivation after rapid child-window closure. The revised probe separates refresh from opening dialogs and awaits owned-window events. The earlier count failure was not independently attributed."
+  },
+  "not_verified": ["NativeAOT or installed bundle", "Linux GUI", "Physical keyboard", "VoiceOver speech", "Minimized owned tutorial restoration (no minimize button exposed)", "Real account, daemon, file picker or network download"]
+}

@@ -5,7 +5,7 @@ internal static class LocalReader
 {
     public static async Task<ReadOnlyMemory<byte>> RunAsync(
         string executable, string operation, byte[] request, int responseLimit,
-        int seconds, CancellationToken lifetime)
+        int seconds, CancellationToken lifetime, bool requireSilent = false)
     {
         lifetime.ThrowIfCancellationRequested();
         var info = new ProcessStartInfo(executable)
@@ -13,6 +13,7 @@ internal static class LocalReader
             UseShellExecute = false,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
+            RedirectStandardError = requireSilent,
             CreateNoWindow = true,
             ArgumentList = { operation },
         };
@@ -35,6 +36,9 @@ internal static class LocalReader
             token.ThrowIfCancellationRequested();
             if (child.ExitCode != 0)
                 throw new InvalidDataException("Local reader rejected the request");
+            if (requireSilent &&
+                await child.StandardError.BaseStream.ReadAsync(new byte[1], token).ConfigureAwait(false) != 0)
+                throw new InvalidDataException("Unexpected diagnostics with a local receipt");
             return response.AsMemory(0, size);
         }
         finally

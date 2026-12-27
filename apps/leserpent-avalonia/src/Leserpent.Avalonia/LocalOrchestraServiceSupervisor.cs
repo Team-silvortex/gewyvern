@@ -552,15 +552,8 @@ internal sealed class LocalOrchestraServiceSupervisor : IDisposable
         return path;
     }
 
-    private static string DefaultRootDirectory()
-    {
-        var localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        if (string.IsNullOrWhiteSpace(localData))
-        {
-            throw new InvalidDataException("local app data directory is unavailable");
-        }
-        return Path.Combine(localData, "leserpent", "desktop-orchestra-self-host");
-    }
+    private static string DefaultRootDirectory() =>
+        Path.Combine(LeserpentDataPaths.LocalDirectory(), "desktop-orchestra-self-host");
 
     public static void VerifyContract(string daemonPath)
     {

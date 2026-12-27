@@ -171,7 +171,7 @@ internal sealed class DesktopLanguagePackCatalogClient : IDisposable
             "desktop language-pack download accepted a mismatched digest");
     }
 
-    public static void VerifyPublishedArtifacts(
+    public static DesktopLanguagePackSnapshot VerifyPublishedArtifacts(
         string catalogPath,
         string languagePackRoot)
     {
@@ -217,6 +217,7 @@ internal sealed class DesktopLanguagePackCatalogClient : IDisposable
                 throw new InvalidDataException(
                     "published language-pack set did not round-trip through desktop storage");
             }
+            return snapshot;
         }
         finally
         {

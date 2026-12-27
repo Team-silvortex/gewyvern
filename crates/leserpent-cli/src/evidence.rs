@@ -1,9 +1,9 @@
 //! Session selects registered runtime IDs, never arbitrary export URLs.
 use super::{CliError, RemoteOptions, RemoteTrust, Revision, RuntimeId};
-use leserpent_protocol::saved_evidence::parse_cutoff;
+use leserpent_protocol::saved_evidence::{harness::Card, parse_cutoff};
 use std::path::PathBuf;
 
-pub const USAGE: &str = "leserpent [TRANSPORT] [--json] evidence compare-live RUNTIME[@REV] RUNTIME[@REV] [--peer-socket PATH | --peer-remote HTTPS_URL --peer-remote-ca PATH] [--since-ms UNIX_MS] [--lese-check RULE.lese]\n  The peer defaults to the same daemon. A separate peer requires LESERPENT_PEER_IPC_TOKEN or LESERPENT_PEER_REMOTE_TOKEN.\n  Timeline: reported event spans and estimated B - A range when both running collectors supply clock samples. Time alone cannot establish causality.";
+pub const USAGE: &str = "leserpent [TRANSPORT] [--json] evidence compare-live RUNTIME[@REV] RUNTIME[@REV] [--peer-socket PATH | --peer-remote HTTPS_URL --peer-remote-ca PATH] [--since-ms UNIX_MS] [--lese-check RULE.lese] [--lese-harness timeline]\n  The peer defaults to the same daemon. A separate peer requires LESERPENT_PEER_IPC_TOKEN or LESERPENT_PEER_REMOTE_TOKEN.\n  Timeline: reported event spans and estimated B - A range when both running collectors supply clock samples. Time alone cannot establish causality. The read-only Harness does not repeat session reads.";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Selection {
@@ -24,6 +24,7 @@ pub struct LiveOptions {
     pub peer: Option<Peer>,
     pub since_ms: Option<u64>,
     pub rule: Option<String>,
+    pub harness: Option<Card>,
 }
 
 fn usage() -> CliError {
@@ -59,6 +60,7 @@ pub(super) fn parse(mut args: impl Iterator<Item = String>) -> Result<LiveOption
     let left = selection(&args.next().ok_or_else(usage)?)?;
     let right = selection(&args.next().ok_or_else(usage)?)?;
     let (mut socket, mut remote, mut ca, mut since_ms, mut rule) = (None, None, None, None, None);
+    let mut harness = None;
     while let Some(flag) = args.next() {
         let value = args
             .next()
@@ -72,6 +74,9 @@ pub(super) fn parse(mut args: impl Iterator<Item = String>) -> Result<LiveOption
                 since_ms = Some(parse_cutoff(&value).ok_or_else(usage)?)
             }
             "--lese-check" if rule.is_none() => rule = Some(value),
+            "--lese-harness" if harness.is_none() => {
+                harness = Some(Card::parse(&value).ok_or_else(usage)?);
+            }
             _ => return Err(usage()),
         }
     }
@@ -90,6 +95,7 @@ pub(super) fn parse(mut args: impl Iterator<Item = String>) -> Result<LiveOption
         peer,
         since_ms,
         rule,
+        harness,
     })
 }
 
@@ -105,7 +111,16 @@ mod tests {
         assert_eq!(options.right.revision, None);
         assert_eq!(options.since_ms, Some(42));
         assert_eq!(options.peer, Some(Peer::Socket("other".into())));
+        assert_eq!(options.harness, None);
+        assert_eq!(
+            read("compare-live a b --lese-harness timeline")
+                .unwrap()
+                .harness,
+            Some(Card::Timeline)
+        );
         for input in [
+            "compare-live a b --lese-harness refresh",
+            "compare-live a b --lese-harness timeline --lese-harness timeline",
             "compare-live east/dns west/dns",
             "compare-live a@0 b",
             "compare-live a@07 b",

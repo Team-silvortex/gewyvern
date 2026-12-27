@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-27",
+  "cell": "leserpent-2/ui-renderers/desktop-localization",
+  "baseline": "leserpent_desktop_readability_20261227.json",
+  "build": {
+    "base_version": "2.9.5",
+    "base_commit": "bda4a06dee3cf58569c1cb4563c478e2030868a5",
+    "working_tree": true,
+    "host": "macOS 27.0.1 arm64",
+    "dotnet_sdk": "10.0.201",
+    "restore": "locked, local package cache only",
+    "osx_arm64_release_dll_sha256": "34862766684b3386ed1589cf9b223c41664cf4b6ad3d68ad0a3fa7b38ba361ae",
+    "linux_x64_release_dll_sha256": "3dff5794c6cc3a35d2f7caacaf5ec032d9e96efc41b53d30984d364db54adda3",
+    "linux_runtime_tested": false
+  },
+  "native_window": false,
+  "physical_keyboard": false,
+  "method": "Detached, vertically scrollable Avalonia ScrollContentPresenter in a test template. The shared IScrollable calculation sets real presenter offsets. Content position, line rectangles, page boundaries and resize are checked separately from routed key ownership.",
+  "observed_before_fix": [
+    "Reselecting the same step and switching from explicit English to Follow System resolving to English each rebuilt paragraph controls. The locale handler also reset the viewer offset. Native focus was not observed.",
+    "An initial body-size-only paging increment split an English step 5 heading at 200%: the 176.0..252.5 DIP line crossed both page boundaries at 202.0..247.0. The readability entry exited 2."
+  ],
+  "entries": [
+    "--verify-desktop-readability",
+    "--verify-desktop-readability apps/leserpent/src/Leserpent/wwwroot/language-packs"
+  ],
+  "per_run": {
+    "preferences": 30,
+    "builtin_tutorials": 8,
+    "remaining_tutorials": "English fallback, including shell packs",
+    "synthetic_percent": [100, 125, 150, 200],
+    "tutorial_samples": 720,
+    "scrolled_lessons": 720,
+    "language_samples": 240,
+    "scrolled_feedback": 95,
+    "short_feedback": 145,
+    "option_labels": 3720,
+    "minimum_compact_body_height_dip": { "tutorial": 214, "language": 110 },
+    "both_paging_directions_passed": true,
+    "checks": "Small moves, full Page Down and Page Up traversals, line continuity within 1 DIP, first/last bounds, no movement for short text, original reading area on resize back to normal"
+  },
+  "supplementary_local_sweep": {
+    "scope": "Temporary independent harness using the same detached layout and paging assertions, no packs. Not part of the default gate.",
+    "languages": ["en", "zh-CN", "zh-TW", "de", "es", "fr", "ja", "ko", "ar", "he", "fa", "it"],
+    "synthetic_percent": [110, 133, 160, 175, 190, 199, 200],
+    "width_added_to_minimum_dip": [1, 27, 83, 130, 300],
+    "height": "minimum, 460 DIP for tutorial and 430 DIP for form",
+    "tutorial_samples": 2520,
+    "language_samples": 840,
+    "scrolled": 2918,
+    "failed": 0,
+    "minimum_body_height_dip": { "tutorial": 214, "language": 96 }
+  },
+  "routed_controls": [
+    "--verify-desktop-lifecycle: identical lesson content retains paragraph objects across step reselection, English preference changes and equivalent fallback. Up/Down do not change the selected step.",
+    "--verify-desktop-localization: feedback actions stay off Cancel, preserve pending choice and error text, and do not save. A subsequent explicit retry in a temporary store succeeds."
+  ],
+  "offline_regression": {
+    "process_locale_replays": {
+      "environment": ["ar_SA.UTF-8", "de_DE.UTF-8", "zh_CN.UTF-8", "ja_JP.UTF-8"],
+      "entries": ["--verify-desktop-readability with local packs", "--verify-desktop-localization", "--verify-desktop-lifecycle"],
+      "result": "All 12 passed with identical output per entry. Synthetic process environment only."
+    },
+    "local_pack_artifact_roundtrip": "passed with 22 local packs in a temporary store",
+    "rust": "1.98.0, lean, locked, offline",
+    "targets": ["documentation_system_tdd", "leserpent_avalonia_lifecycle_tdd", "leserpent_frontend_ux_adaptation_tdd", "project_status_inventory_tdd", "project_status_tdd"],
+    "passed": 472,
+    "failed": 0,
+    "ignored": 0,
+    "additional_checks": ["cargo fmt --all -- --check", "clippy on the five listed targets with -D warnings", "gewyvern_status validate"]
+  },
+  "not_verified": [
+    "Native viewer-to-presenter binding, visible focus, real Tab order and scroll input. Extended --verify-desktop-tutorial and --verify-desktop-language-controls compiled but were not run.",
+    "Screen readers, OS zoom and native-speaker review of shortcut copy",
+    "Linux runtime, NativeAOT publish, installed app, release and remote CI"
+  ]
+}

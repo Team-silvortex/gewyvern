@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-27",
+  "cell": "leserpent-2/ui-renderers/desktop-localization",
+  "baseline": "leserpent_desktop_paging_20261227.json",
+  "build": {
+    "base_version": "2.9.5",
+    "base_commit": "bda4a06dee3cf58569c1cb4563c478e2030868a5",
+    "working_tree": true,
+    "host": "macOS 27.0.1 arm64",
+    "dotnet_sdk": "10.0.201",
+    "type": "Managed Release apphost, locked local cache restore, Avalonia 12.1.0 Fluent dark",
+    "osx_arm64_release_dll_sha256": "738a44c7111721436a128576fc53f129b37d84e124423843b4138f81a2cc4e1f",
+    "linux_x64_release_dll_sha256": "0f383a42b8e87f92e312ac43ffca6d6b9984046e90caf122fbdd686c23ee8416",
+    "linux_runtime_tested": false
+  },
+  "native_window": true,
+  "physical_keyboard": false,
+  "screen_reader_speech": false,
+  "preferences": 30,
+  "synthetic_percent": [100, 125, 150, 200],
+  "scope": "One live minimum-size window per sample sweep. Eight built-in tours and English fallback for the others, no downloaded catalogs in the native sweep. Separate controller checks use temporary stores and in-memory callbacks. No remote service or user preferences.",
+  "native": {
+    "entries": ["--verify-desktop-tutorial", "--verify-desktop-language-controls"],
+    "exit_codes": [0, 0],
+    "method": "Routed keys originate at the current Avalonia focus. Check both tab directions, the focus adorner and clip, actual presenter binding and shaped lines across consecutive pages. The sample sweep measures mounted controls, not 960 separate OS input sessions.",
+    "tutorial_window_dip": [520, 460],
+    "language_window_dip": [480, 430],
+    "tutorial_samples": 720,
+    "language_samples": 240,
+    "scrolled_lessons": 720,
+    "scrolled_feedback": 125,
+    "minimum_body_height_dip": { "tutorial": 211, "language": 105 },
+    "language_pack_focus": {
+      "passed": true,
+      "source": "Temporary pack store and in-memory callbacks only",
+      "cases": [
+        "Tab reached source, download, install and removal. An open source popup suppressed Apply. Removing the sample pack returned focus to the selector.",
+        "An asynchronous local success restored focus to Download. A timeout after Tab kept Cancel focused. Home during retry kept the form focused at offset zero after the second timeout.",
+        "On retry the localized waiting message replaced the previous error in the visible and accessible status. Enter on Cancel closed the pending window without applying a preference or installing a pack."
+      ]
+    },
+    "interruption": {
+      "method": "A temporary test harness closed the actual verifier window after the first sample was mounted. Both reported Reading check interrupted, without the success marker. Both complete reruns passed.",
+      "exit_codes": [2, 2]
+    }
+  },
+  "detached": {
+    "entry": "--verify-desktop-readability",
+    "local_packs_per_run": [0, 22],
+    "exit_codes": [0, 0],
+    "tutorial_samples": 720,
+    "language_samples": 240,
+    "scrolled_lessons": 720,
+    "scrolled_feedback": 125,
+    "minimum_body_height_dip": { "tutorial": 214, "language": 110 },
+    "option_labels_per_run": 3720,
+    "additional_checks": {
+      "lifecycle": "pass",
+      "localization": "pass",
+      "native_shell_keys": 85,
+      "local_pack_artifacts": 22
+    },
+    "comparison": "Both runs matched native scroll counts. Native chrome left 3 and 5 DIP less room respectively. Geometry is observed, not a fixed cross-platform threshold. The previous detached count of 95 preceded the new content margins."
+  },
+  "macos_window_automation": {
+    "method": "A temporary local host loaded the built desktop window classes and in-memory preferences. App-scoped keyboard and wheel actions were checked against macOS accessibility state, screenshots and in-process focus/offset readings throughout this iteration, separately from the CLI sweeps. The build hashes identify the final CLI reruns and the last delayed retry check, not every intermediate reproduction.",
+    "cases": [
+      "Tab outlined 02 while 01 stayed selected and underlined. Enter opened 02. Page Down and reselecting 02 kept offset 237; 03 reset it to zero. Returning from Previous to 01 did not strand focus on a disabled button.",
+      "With the Arabic preference and English fallback, Left advanced and Right returned; Tab reached Finish and Enter closed the window.",
+      "Scrolling the form from 6.5 to 398.5 DIP moved focus from the hidden picker to the form. Down kept the draft unchanged. Tab restored the visible picker and Down changed the draft without saving it.",
+      "Wheel and keyboard moved the feedback and form independently. At the end of the long sample the feedback offset was 182.5 DIP. Clearing the message removed its tab stop.",
+      "With a pending choice, Command+Enter in the popup did not apply. Escape dismissed only the popup. Return selected the highlighted choice without committing. Both restored the outline. Command+Enter after dismissal applied once in memory.",
+      "Chinese settings at normal and compact sizes, German enlarged text and Chinese enlarged text retained keyboard access. The German 200% heading fit the next page at offset 40 instead of 54 DIP.",
+      "With the Chinese tutorial at offset 201.5, Tab skipped disabled Previous. Enter on Next reset offset to zero. Shift+Tab twice and Enter on Previous returned focus to 01.",
+      "A 5.8-second local timeout restored the visible Download button to focus at 297 DIP when left alone in the active window. Return replaced the stale error immediately with Downloading language pack...; scrolling back to zero kept focus there after the next timeout. Tab and Down cleared the error without saving. No real downloads."
+    ]
+  },
+  "observed_before_fix": [
+    "Both older native smoke commands returned 0 despite invisible outlines. The 73 x 35.5 DIP first button clipped an adorner at (-3, -3, 79, 41.5). The keyboard outline was also lost after popup dismissal.",
+    "Scrolling could leave a hidden picker active. Synthetic reflow at 125% yielded a zero-size focus clip; at 200% the line at 43..114 DIP was cut on both pages of a 108 DIP form viewport.",
+    "After the accessibility tree exposed a long message, changing the draft with Down exited the test host twice with NSInvalidArgumentException in raiseLiveRegionChanged, including a single-key reproduction. Turning off only the empty region before clearing preserved the next non-empty polite announcement state and prevented both exits.",
+    "Disabling Remove or Download left no enabled control focused. A first restoration attempt also moved focus away from a reader after Home. Retry still showed the old error until the callback completed."
+  ],
+  "not_verified": [
+    "Physical keyboard or trackpad, VoiceOver speech, system zoom and native-speaker review",
+    "Foreground focus restoration across other apps, native file picker and live downloads",
+    "Installed application, NativeAOT publication, Linux runtime, release and remote CI"
+  ]
+}

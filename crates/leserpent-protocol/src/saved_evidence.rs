@@ -8,6 +8,7 @@ use silvortex_bounded_io::read_bounded_utf8_regular_file;
 use std::{fmt, path::Path};
 
 mod binding;
+pub mod harness;
 mod lese;
 pub mod session;
 mod timeline;
@@ -17,7 +18,7 @@ pub use binding::{BindingCheck, BindingReport, CaptureBinding, ReadPoint, ReadRe
 pub use lese::LeseCheck;
 pub use timeline::{ClockBounds, ClockDirection, Gap, Relation, Timeline};
 
-pub const USAGE: &str = "leserpent [--json] evidence compare AUTHORITY/RUNTIME FILE|- AUTHORITY/RUNTIME FILE|- [--since-ms UNIX_MS] [--lese-check RULE.lese]\n  With --bindings LEFT_RECORD|- RIGHT_RECORD|- use AUTHORITY/RUNTIME@REVISION for both sources.\n  The timeline compares recorded spans only; saved files cannot establish clock offset or causality.";
+pub const USAGE: &str = "leserpent [--json] evidence compare AUTHORITY/RUNTIME FILE|- AUTHORITY/RUNTIME FILE|- [--since-ms UNIX_MS] [--lese-check RULE.lese] [--lese-harness timeline]\n  With --bindings LEFT_RECORD|- RIGHT_RECORD|- use AUTHORITY/RUNTIME@REVISION for both sources.\n  The timeline compares recorded spans only; saved files cannot establish clock offset or causality. The read-only Harness verifies the displayed comparison, not capture health.";
 const FILE_LIMIT: u64 = 16 * 1024 * 1024;
 
 #[derive(Serialize, Debug)]
@@ -30,6 +31,8 @@ pub struct Comparison {
     pub right: Source,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lese_check: Option<LeseCheck>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lese_harness: Option<harness::Report>,
 }
 
 #[derive(Serialize, Debug, PartialEq, Eq, Clone, Copy)]
@@ -263,6 +266,7 @@ pub fn compare(args: &[String]) -> Result<Comparison, &'static str> {
     };
     let mut since_ms = None;
     let mut rule = None;
+    let mut card = None;
     let mut bindings = None;
     let mut flags = tail.iter();
     while let Some(flag) = flags.next() {
@@ -274,6 +278,9 @@ pub fn compare(args: &[String]) -> Result<Comparison, &'static str> {
             "--lese-check" if rule.is_none() && !value.is_empty() => {
                 rule = Some(value);
             }
+            "--lese-harness" if card.is_none() => {
+                card = Some(harness::Card::parse(value).ok_or(USAGE)?);
+            }
             "--bindings" if bindings.is_none() => {
                 bindings = Some((value.as_str(), flags.next().ok_or(USAGE)?.as_str()));
             }
@@ -284,13 +291,7 @@ pub fn compare(args: &[String]) -> Result<Comparison, &'static str> {
     let right = Selector::parse(right_id, bindings.map(|p| p.1)).ok_or(USAGE)?;
     let left = read_side(left, left_path, since_ms);
     let right = read_side(right, right_path, since_ms);
-    Ok(compare_sources(
-        left,
-        right,
-        since_ms,
-        rule.map(String::as_str),
-        None,
-    ))
+    Ok(compare_sources(left, right, since_ms, rule.map(String::as_str), None).with_harness(card))
 }
 
 fn compare_sources(
@@ -309,6 +310,7 @@ fn compare_sources(
         left,
         right,
         lese_check: None,
+        lese_harness: None,
     };
     report.lese_check = rule.map(|path| lese::check(&report, path));
     report

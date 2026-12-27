@@ -158,7 +158,37 @@ fn saved_comparison_and_optional_rules_do_not_certify_live_sources() {
         rules.depends_on,
         ["leselang/release-assurance/pinned-native-foundation"]
     );
-    assert!(owns(rules, "apps/leserpent-lese/Cargo.lock"));
+    for operation in [
+        "harness-v1",
+        "harness-card-v1",
+        "harness-preflight-v1",
+        "harness-execute-v1",
+        "explicit-single-row-approval",
+    ] {
+        assert!(rules.contract.surfaces.iter().any(|s| s == operation));
+    }
+    for path in [
+        "apps/leserpent-lese/Cargo.lock",
+        "apps/leserpent-lese/src/harness.rs",
+        "apps/leserpent-lese/src/harness/timeline.lese",
+        "apps/leserpent-lese/src/harness/timeline.rs",
+        "apps/leserpent-lese/src/harness/planner.rs",
+        "apps/leserpent-lese/tests/hub/harness/planner.rs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelinePlanner.cs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/OpenAiTimelinePlanner.cs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelineKeyWindow.cs",
+        "project/status/evidence/leserpent_timeline_planner_20261227.json",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Planner.cs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelinePlannerProbe.cs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.PlannerProbe.cs",
+        "apps/leserpent-lese/tests/hub/harness.rs",
+        "project/status/evidence/leserpent_collector_timeline_20261227.json",
+        "crates/leserpent-protocol/src/saved_evidence/harness.rs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelineHarness.cs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Harness.cs",
+    ] {
+        assert!(owns(rules, path), "{path}");
+    }
     let summary = tensor.summary(tensor.cells.len());
     for current in [compare, rules] {
         assert_eq!(current.lifecycle, Lifecycle::Current);
@@ -183,6 +213,7 @@ fn saved_comparison_and_optional_rules_do_not_certify_live_sources() {
         "crates/leserpent-protocol/src/saved_evidence/timeline.rs",
         "crates/leserpent-protocol/src/saved_evidence/tests/timeline.rs",
         "crates/leserpent-protocol/src/saved_evidence/tests/clock_replay.rs",
+        "crates/leserpent-protocol/src/saved_evidence/tests/collector_replay.rs",
         "crates/leserpent-protocol/src/saved_evidence/tests/sessions.rs",
         "crates/leserpentd/src/capture.rs",
         "crates/leserpent-cli/src/evidence.rs",
@@ -196,6 +227,7 @@ fn saved_comparison_and_optional_rules_do_not_certify_live_sources() {
         "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Timeline.cs",
         "project/status/evidence/leserpent_capture_pair_20261227.json",
         "project/status/evidence/leserpent_timeline_pair_20261227.json",
+        "project/status/evidence/leserpent_collector_timeline_20261227.json",
         "apps/leserpent-avalonia/src/Leserpent.RemoteClient/RemoteCaptureReader.cs",
         "apps/leserpent-avalonia/src/Leserpent.Avalonia/HubEvidenceSessions.cs",
         "docs/examples/dns-binding-a.json",
@@ -249,6 +281,106 @@ fn guest_clock_trials_do_not_certify_guest_collectors_or_causality() {
         assert!(after[0].as_i64().unwrap() <= before[1].as_i64().unwrap());
     }
     assert_eq!(record["method"]["comparisons"], total);
+}
+
+#[test]
+fn live_timeline_trials_keep_closed_windows_distinct_from_run_totals() {
+    let record: Value = serde_json::from_str(include_str!(
+        "../../project/status/evidence/leserpent_collector_timeline_20261227.json"
+    ))
+    .unwrap();
+    assert_eq!(record["scope"]["physical_linux_hosts"], 1);
+    assert_eq!(record["scope"]["guests_per_trial"], 2);
+    assert_eq!(record["scope"]["guest_production_collectors"], true);
+    assert_eq!(record["scope"]["independent_host_gate_passed"], false);
+    assert_eq!(record["method"]["assessment"], "gaps");
+    assert_eq!(record["method"]["cli_exit"], 3);
+    assert_eq!(record["method"]["causality"], "not_established");
+    let trials = record["trials"].as_array().unwrap();
+    let offsets: BTreeSet<_> = trials
+        .iter()
+        .map(|t| t["requested_b_seconds"].as_i64().unwrap())
+        .collect();
+    assert_eq!(offsets, BTreeSet::from([-8, 0, 8]));
+    assert_eq!(trials.len(), 3);
+    assert_eq!(record["method"]["comparisons"], trials.len() * 11);
+    let probes = record["render_probe"]["trials"].as_array().unwrap();
+    assert_eq!(probes.len(), 1);
+    assert_eq!(probes[0]["requested_b_seconds"], 8);
+    let harness = &record["harness_probe"];
+    let visits = harness["trials"].as_array().unwrap();
+    assert_eq!(harness["base_commit"], record["build"]["commit"]);
+    assert_eq!(harness["comparisons"], 33);
+    assert_eq!(visits.len(), trials.len());
+    assert_eq!(
+        visits
+            .iter()
+            .map(|t| t["requested_b_seconds"].as_i64().unwrap())
+            .collect::<BTreeSet<_>>(),
+        offsets
+    );
+    let plain = trials.iter().chain(probes).map(|trial| (trial, false));
+    for (trial, reviewed) in plain.chain(visits.iter().map(|trial| (trial, true))) {
+        let cases = trial["cases"].as_array().unwrap();
+        assert_eq!(cases.len(), 11);
+        for sample in cases {
+            assert_eq!(sample.get("receipt").is_some(), reviewed);
+            if reviewed {
+                let receipt = &sample["receipt"];
+                assert_eq!(receipt.as_object().unwrap().len(), 6);
+                assert_eq!(receipt["card"], "timeline");
+                assert_eq!(receipt["action"], "observe");
+                assert_eq!(receipt["status"], "verified");
+                assert_eq!(receipt["effects"], 2);
+                assert_eq!(receipt["observations"], 1);
+                assert!(receipt["fuel_remaining"].as_u64().unwrap() < 10_000);
+            }
+        }
+        let case = |name: &str| cases.iter().find(|c| c["case"] == name).unwrap();
+        let before = &case("boundary_a")["b"];
+        let after = &case("boundary_b")["b"];
+        assert_eq!(before["window"], 0);
+        assert!(before["retained"].as_u64().unwrap() > 0);
+        assert_eq!(
+            after["retained"].as_u64().unwrap() - before["retained"].as_u64().unwrap(),
+            after["window"].as_u64().unwrap()
+        );
+        assert_eq!(case("b_empty")["a"], case("b_unavailable")["a"]);
+        assert_eq!(case("b_empty")["right_gap"], "empty_window");
+        assert_eq!(case("b_unavailable")["right_gap"], "no_capture");
+        for name in ["limit_drop", "limit_next"] {
+            assert_eq!(case(name)["b"]["userspace_dropped"], 16);
+            assert_eq!(case(name)["right_gap"], "incomplete");
+        }
+        assert_eq!(case("restart")["b"]["userspace_dropped"], 0);
+        assert_eq!(case("restart")["aligned"], "overlap");
+
+        let terminal = trial["terminal"].as_array().unwrap();
+        assert_eq!(terminal.len(), 4);
+        let runs = [
+            ("b_empty", "b"),
+            ("limit_next", "b"),
+            ("restart", "a"),
+            ("restart", "b"),
+        ];
+        for (status, (name, side)) in terminal.iter().zip(runs) {
+            let source = &case(name)[side];
+            assert_eq!(status["side"], side);
+            assert_eq!(status["stopped"], true);
+            assert_eq!(status["final_accounted"], true);
+            assert_eq!(status["matched"], source["matched"].to_string());
+            assert_eq!(status["retained"], source["retained"].to_string());
+            assert_eq!(status["dropped"], source["userspace_dropped"].to_string());
+            assert_eq!(
+                status["exit"],
+                if source["userspace_dropped"] == 0 {
+                    0
+                } else {
+                    3
+                }
+            );
+        }
+    }
 }
 
 #[test]
