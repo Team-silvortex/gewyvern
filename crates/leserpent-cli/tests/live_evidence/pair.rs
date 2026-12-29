@@ -5,8 +5,8 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-/// One visible window, not a new client per sample. Its loopback test credentials
-/// stay in the child environment; the pipe carries only a read byte and reports.
+/// One visible window, not a new client per sample. The pipe carries only
+/// triggers and reports. Saved comparisons use no daemon credentials.
 pub(super) struct PairWindow {
     child: Child,
     reports: Receiver<String>,
@@ -38,7 +38,7 @@ impl PairWindow {
     fn receive(&self) -> String {
         self.reports
             .recv_timeout(Duration::from_secs(40))
-            .expect("live pair window closed or timed out")
+            .expect("pair window closed or timed out")
     }
 
     fn trigger(&mut self, action: u8) -> Value {
@@ -73,8 +73,10 @@ impl PairWindow {
             report.as_object_mut().unwrap().remove("lese_check");
         }
         for side in ["left", "right"] {
-            if report[side]["binding"].is_null() {
-                report[side].as_object_mut().unwrap().remove("binding");
+            for key in ["binding", "session"] {
+                if report[side][key].is_null() {
+                    report[side].as_object_mut().unwrap().remove(key);
+                }
             }
         }
         report
@@ -86,6 +88,10 @@ impl PairWindow {
 
     pub(super) fn read_reviewed(&mut self) -> Value {
         self.trigger(b'v')
+    }
+
+    pub(super) fn read_without_evaluator(&mut self) -> Value {
+        self.trigger(b'u')
     }
 
     pub(super) fn read_proposed(&mut self, target: &str) -> Value {

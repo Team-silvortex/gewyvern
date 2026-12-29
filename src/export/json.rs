@@ -1,4 +1,6 @@
+use std::borrow::Borrow;
 use std::collections::BTreeMap;
+use std::fmt::Write;
 
 use super::ExportError;
 
@@ -14,26 +16,27 @@ pub(crate) enum JsonValue {
 
 impl JsonValue {
     pub(crate) fn render(&self) -> String {
+        let mut out = String::new();
+        self.render_into(&mut out);
+        out
+    }
+
+    fn render_into(&self, out: &mut String) {
         match self {
-            Self::Null => "null".into(),
-            Self::Bool(value) => value.to_string(),
-            Self::Number(value) => value.to_string(),
-            Self::String(value) => format!("\"{}\"", escape_json(value)),
-            Self::Array(items) => {
-                let inner = items
-                    .iter()
-                    .map(JsonValue::render)
-                    .collect::<Vec<_>>()
-                    .join(",");
-                format!("[{inner}]")
+            Self::Null => out.push_str("null"),
+            Self::Bool(value) => out.push_str(if *value { "true" } else { "false" }),
+            Self::Number(value) => {
+                let _ = write!(out, "{value}");
             }
+            Self::String(value) => write_quoted(out, value),
+            Self::Array(items) => write_array(out, items),
             Self::Object(map) => {
-                let inner = map
-                    .iter()
-                    .map(|(key, value)| format!("\"{}\":{}", escape_json(key), value.render()))
-                    .collect::<Vec<_>>()
-                    .join(",");
-                format!("{{{inner}}}")
+                out.push('{');
+                for (index, (key, value)) in map.iter().enumerate() {
+                    write_key(out, key, index == 0);
+                    value.render_into(out);
+                }
+                out.push('}');
             }
         }
     }
@@ -81,6 +84,60 @@ impl JsonValue {
     }
 }
 
+/// Append a bundle in key order without building a second, batch-sized JSON tree.
+pub(super) struct ObjectWriter(String);
+
+impl ObjectWriter {
+    pub(super) fn new() -> Self {
+        Self(String::from("{"))
+    }
+
+    fn key(&mut self, key: &str) {
+        let first = self.0.len() == 1;
+        write_key(&mut self.0, key, first);
+    }
+
+    pub(super) fn field(&mut self, key: &str, value: JsonValue) {
+        self.key(key);
+        value.render_into(&mut self.0);
+    }
+
+    pub(super) fn array(&mut self, key: &str, items: impl Iterator<Item = JsonValue>) {
+        self.key(key);
+        write_array(&mut self.0, items);
+    }
+
+    pub(super) fn finish(mut self) -> String {
+        self.0.push('}');
+        self.0
+    }
+}
+
+fn write_array(out: &mut String, items: impl IntoIterator<Item = impl Borrow<JsonValue>>) {
+    out.push('[');
+    for (index, value) in items.into_iter().enumerate() {
+        if index > 0 {
+            out.push(',');
+        }
+        value.borrow().render_into(out);
+    }
+    out.push(']');
+}
+
+fn write_key(out: &mut String, key: &str, first: bool) {
+    if !first {
+        out.push(',');
+    }
+    write_quoted(out, key);
+    out.push(':');
+}
+
+fn write_quoted(out: &mut String, value: &str) {
+    out.push('"');
+    escape_into(out, value);
+    out.push('"');
+}
+
 pub(crate) struct JsonParser<'a> {
     input: &'a str,
 }
@@ -121,10 +178,20 @@ pub(super) fn convert_json_value(value: serde_json::Value) -> Result<JsonValue, 
 }
 
 pub(crate) fn escape_json(input: &str) -> String {
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-
     let mut escaped = String::with_capacity(input.len());
-    for character in input.chars() {
+    escape_into(&mut escaped, input);
+    escaped
+}
+
+fn escape_into(escaped: &mut String, input: &str) {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut start = 0;
+    for (offset, character) in input.char_indices() {
+        if !matches!(character, '\\' | '"') && !character.is_control() {
+            continue;
+        }
+        escaped.push_str(&input[start..offset]);
+        start = offset + character.len_utf8();
         match character {
             '\\' => escaped.push_str("\\\\"),
             '"' => escaped.push_str("\\\""),
@@ -133,7 +200,7 @@ pub(crate) fn escape_json(input: &str) -> String {
             '\t' => escaped.push_str("\\t"),
             '\u{08}' => escaped.push_str("\\b"),
             '\u{0c}' => escaped.push_str("\\f"),
-            character if character.is_control() => {
+            _ => {
                 let code = character as usize;
                 escaped.push_str("\\u");
                 escaped.push(char::from(HEX[(code >> 12) & 0x0f]));
@@ -141,10 +208,9 @@ pub(crate) fn escape_json(input: &str) -> String {
                 escaped.push(char::from(HEX[(code >> 4) & 0x0f]));
                 escaped.push(char::from(HEX[code & 0x0f]));
             }
-            _ => escaped.push(character),
         }
     }
-    escaped
+    escaped.push_str(&input[start..]);
 }
 
 #[cfg(test)]

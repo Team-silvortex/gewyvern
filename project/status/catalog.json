@@ -1,10 +1,10 @@
 {
   "schema_version": 4,
   "project": "gewyvern",
-  "checkpoint": "v2.9.6-community-release",
+  "checkpoint": "v2.9.7-community-release",
   "calibration": {
     "model": "priority-weighted-strength-v1",
-    "as_of": "2026-12-27"
+    "as_of": "2026-12-29"
   },
   "dimensions": {
     "architectures": [
@@ -31,7 +31,7 @@
       {
         "id": "leserpent-2",
         "label": "Leserpent 2.0",
-        "summary": "Released Rust authority with equivalent Leselang, CLI, GUI, and Web frontends."
+        "summary": "Rust management authority with LeseLang, CLI, GUI and Web surfaces. Parity applies to the named operations and versions tested, not every new capability."
       },
       {
         "id": "etragon",
@@ -226,6 +226,11 @@
         "id": "product-udp-observers",
         "label": "Product UDP Observers",
         "summary": "Protocol families with retained Linux peer evidence through the shared --capture-udp-port entry."
+      },
+      {
+        "id": "bounded-udp-publication",
+        "label": "Bounded Continuous UDP Publication",
+        "summary": "Keep reading within a fixed budget while one window is analyzed and published. Report ring loss, fact-limit loss and terminal outcome independently."
       },
       {
         "id": "udp-publication-recovery",
@@ -537,6 +542,14 @@
       "summary": "Map each product_udp family to a retained report; attachment, validation peers and synthetic examples alone do not qualify.",
       "source": "docs/protocol-capability-map.md",
       "cells": ["gewyvern-core/linux-ebpf/product-udp-observers"]
+    },
+    {
+      "id": "proof-gewyvern-bounded-udp-publication",
+      "architecture": "gewyvern-core",
+      "kind": "proof-shelf",
+      "summary": "Verify bounded handoff, blocked-writer shutdown, sustained pressure and independent installed replay. Neither protocol coverage nor archive recovery certifies this path.",
+      "source": "docs/performance-baselines.md",
+      "cells": ["gewyvern-core/linux-ebpf/bounded-udp-publication"]
     },
     {
       "id": "proof-gewyvern-udp-publication-recovery",
@@ -2029,6 +2042,52 @@
         { "kind": "documentation", "path": "docs/book/reference-dhcpv6-surface.md", "state": "present" }
       ],
       "next_gate": "Repeat the mapped --capture-udp-port cases on an independent Linux host with a different kernel, retaining CLI, peer and loss evidence. A shared entry point does not qualify every family on every address family, package or kernel."
+    },
+    {
+      "id": "gewyvern-core/linux-ebpf/bounded-udp-publication",
+      "architecture": "gewyvern-core",
+      "module": "linux-ebpf",
+      "feature": "bounded-udp-publication",
+      "lifecycle": "target",
+      "priority": "active",
+      "maturity": "developing",
+      "completion": 75,
+      "confidence": "medium",
+      "independence": "internal",
+      "contract": {
+        "id": "linux-bounded-udp-publication",
+        "version": "0.1.0",
+        "stability": "evolving",
+        "surfaces": [
+          "one-outstanding-window-until-publication-ack",
+          "detach-drain-join-before-terminal-status",
+          "loss-by-stage-and-recovery-under-sustained-load",
+          "installed-collector-to-independent-reader"
+        ]
+      },
+      "depends_on": [
+        "gewyvern-core/linux-ebpf/linux-attach",
+        "shared-foundation/capture-contract/udp-snapshot-accounting"
+      ],
+      "blockers": [],
+      "consumers": ["gewyvern-runtime", "operators", "leserpent"],
+      "evidence": [
+        { "kind": "source", "path": "src/main/capture_runtime.rs", "state": "present" },
+        { "kind": "source", "path": "src/main/capture_runtime/pipeline.rs", "state": "present" },
+        { "kind": "test", "path": "tests/production_capture_linux_tdd/service_pipeline.rs", "state": "present" },
+        { "kind": "test", "path": "tests/production_capture_linux_tdd/service_pressure.rs", "state": "present" },
+        { "kind": "test", "path": "tests/production_capture_linux_tdd/service_catalog.rs", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/gewyvern_publication_20261229.json", "state": "present" },
+        { "kind": "test", "path": "crates/leserpent-cli/tests/saved_evidence/publication.rs", "state": "present" },
+        { "kind": "test", "path": "crates/leserpent-cli/tests/live_evidence/publication.rs", "state": "present" },
+        { "kind": "test", "path": "tests/native_validation_harness_tdd/capture_pressure.rs", "state": "present" },
+        { "kind": "test", "path": "tests/native_validation_harness_tdd/capture_pressure_pipeline.rs", "state": "present" },
+        { "kind": "test", "path": "docs/fixtures/gewyvern_capture_pressure_linux_arm64_20261228.json", "state": "present" },
+        { "kind": "test", "path": "docs/fixtures/gewyvern_capture_pipeline_linux_arm64_20261229.json", "state": "present" },
+        { "kind": "documentation", "path": "docs/live-udp-capture.md", "state": "present" },
+        { "kind": "documentation", "path": "docs/performance-baselines.md", "state": "present" }
+      ],
+      "next_gate": "Repeat sustained load, blocked stop, failed publication and same-path restart with an identified installed build on an independent host. Compare each run_id, loss stage and outcome at the receiving product. Local trials do not certify that path."
     },
     {
       "id": "gewyvern-core/linux-ebpf/udp-publication-recovery",
@@ -5835,6 +5894,10 @@
         { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.cs", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-protocol/src/saved_evidence/tests.rs", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-cli/tests/saved_evidence.rs", "state": "present" },
+        { "kind": "test", "path": "crates/leserpent-cli/tests/saved_evidence/publication.rs", "state": "present" },
+        { "kind": "test", "path": "crates/leserpent-cli/tests/live_evidence/publication.rs", "state": "present" },
+        { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.PairProbe.cs", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/gewyvern_publication_20261229.json", "state": "present" },
         { "kind": "documentation", "path": "docs/leserpent-2-roadmap.md", "state": "present" },
         { "kind": "source", "path": "crates/leserpent-cli/src/main.rs", "state": "present" },
         { "kind": "source", "path": "crates/leserpentd/src/main.rs", "state": "present" },
@@ -5843,7 +5906,7 @@
         { "kind": "test", "path": "tests/project_status_inventory/saved_evidence.rs", "state": "present" },
         { "kind": "documentation", "path": "LESERPENT.md", "state": "present" }
       ],
-      "next_gate": "Retain installed Hub and CLI parity for identical saved inputs with loss, a changed run_id and a missing peer. Compare without loading the optional rule host. Aliases never certify live authority."
+      "next_gate": "Repeat the same-path saved replay in an identified installed Hub and CLI, with loss, failure, a changed run_id and a missing peer. Verify plain comparison without the optional evaluator installed. Source-built window evidence is not an installed result; aliases never certify live authority."
     },
     {
       "id": "leserpent-2/effect-adapters/source-bound-comparison",

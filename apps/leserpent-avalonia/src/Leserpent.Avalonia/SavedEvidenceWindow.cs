@@ -467,7 +467,7 @@ internal sealed partial class SavedEvidenceWindow : Window
         CheckTrackLayout();
         if (rule != null)
         {
-            await ProbeReviewOwnershipAsync(comparison.Timeline);
+            await ProbeReviewOwnershipAsync(comparison);
             if ((await CompareAsync())?.Timeline != comparison.Timeline)
                 throw new InvalidDataException("The repeat did not display the same comparison");
             CheckNoReview();

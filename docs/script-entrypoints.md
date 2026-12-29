@@ -1936,7 +1936,11 @@ old buffer. A subsequent split-prefix capture/replay checks the snapshot path.
 records whether both unpaused phases were complete. Top-level `ok` means the
 accounting/recovery campaign passed, not that the intentional pause was lossless.
 Delivery latency is kernel monotonic timestamp to checked Rust sink acceptance,
-separate from request RTT. Events older than 100 ms stay visible in the histogram
+separate from request RTT. With runtime analysis, acceptance includes ingestion
+but is stamped **before** a full batch triggers analysis, replay or release.
+The 2.9.6 reader stamped the last record after its flush, so use analysis
+completion rather than sink acceptance to compare old and new runtime costs.
+The final finite bucket includes its upper bound. Events older than 100 ms stay visible in the histogram
 overflow count and exact maximum; a null p99 is not zero. The sink only checks
 owned echo bytes/sequence and records bounded metrics/samples. This is not yet
 full `RuntimeSession` ledger ingest, persistent storage, general TCP reassembly
@@ -1960,6 +1964,33 @@ ingested/analyzed facts with consumer receipts and include the batch high-water
 mark, analyzed batch count and kernel-to-analysis-completion latency. This last
 metric includes waiting to fill a batch and analysis but excludes sampled replay.
 
+For **one vote per batch**, use `delivery.runtime.batch_latency` instead of
+the per-fact `analysis_completion_latency`. `oldest_capture_to_completion`
+uses the earliest measured kernel timestamp in each batch (100 us buckets,
+5 s overflow). `analysis_wall` measures the export analysis call itself (2 us
+buckets, 100 ms overflow), not time waiting for a full batch. Neither includes
+sampled replay. Each counts the final partial batch once and excludes warmup.
+For uninterrupted and paused stream phases, `measured_batches` must equal
+the ceiling of measured deliveries divided by 256.
+
+Read `warmup_complete` and `measurement_complete` separately. The existing
+`observation_complete` is conservative: it includes warmup losses.
+In stream, runtime and soak summaries, `normal_window_totals` sums actual
+events and ring output failures separately for warmup and measurement.
+Percentages use the corresponding pooled counts, not mean per-window rates.
+Neither the deliberately stalled phase nor no-capture baselines participate.
+A successful diagnostic run can still report missing events. In the
+paused phase, both `delivery.delivery_latency` and
+`delivery.runtime.analysis_completion_latency` add a `recovery` breakdown.
+The resume request and BPF timestamps share the monotonic clock:
+`before_resume` is delivered backlog, `at_or_after_resume` is fresh work.
+One batch can contain both. Check the time from resume to the last queued
+completion and the first fresh completion, not just a pooled P99. Backlog
+uses 1 ms buckets up to 10 s; ordinary and fresh latency use 1 us buckets up
+to 100 ms. A null percentile is empty or overflow, never zero. The split
+cannot assign timestamps to ring drops. It is omitted for uninterrupted
+windows and must reconcile at both stages when analysis is enabled.
+
 One caller-owned `RuntimeExportContext` per capture phase fixes protocol metadata
 for its independent batches and sampled reanalysis, rather than rescanning the
 protocol directory on every export. `stage_profile` records bounded aggregates
@@ -1968,8 +1999,11 @@ validation, sampled replay and release. These include consumer-thread wall time
 and paired `CLOCK_THREAD_CPUTIME_ID` samples: every batch stage and every 257th
 conversion/ingestion call. Setup/warmup and timer overhead remain included;
 wall-minus-CPU is not a quota-only wait counter, and sampled totals are not
-extrapolated. No per-event timing history is retained. Existing export callers are unchanged;
-they must opt into an explicit context to reuse a catalog snapshot.
+extrapolated. No per-event timing history is retained. Ordinary export calls
+still rediscover the registry unless given an explicit context. The production
+Linux `--serve` collector uses one per run; see the
+[catalog restart check](live-udp-capture.md#continuous-catalog-restart) and
+[CLI pressure checks](live-udp-capture.md#continuous-cli-pressure).
 
 For repeatable hotspot diagnosis without BPF or live traffic, run on Linux:
 
@@ -2000,6 +2034,11 @@ For bounded same-process memory retention diagnosis on glibc Linux, use:
 ```bash
 sudo target/debug/gewyvern_validate --json linux-tcp-capture --capture-soak --out-dir target/validation/capture-soak-new
 ```
+
+Build this validator with `--features capture-allocation-audit` as in the
+hour example below to also populate `rust_allocations`. Keep both sides of
+an A/B comparison on the same feature set and build profile. The extra
+allocator accounting is not the default service or throughput build.
 
 Three 300-second runtime capture windows use the same limits and independent
 batches, each followed by full teardown and 30 seconds idle. Every window writes

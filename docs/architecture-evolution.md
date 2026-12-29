@@ -101,6 +101,52 @@ Independent tracks may mature without becoming prerequisites:
 Each track must consume the open protocols and preserve local self-hosted
 authority.
 
+## Delivery Through Another Product
+
+**Design direction, December 29.** A person asking "did the two windows
+overlap?" need not know the names of the collector, language or reader.
+The application answering that question must be able to say which windows
+it compared, what was missing and which assumption changes the answer.
+Make those details available for inspection without making their vocabulary
+a prerequisite for using the result.
+
+For example, the [saved comparison](../LESERPENT.md#verify-a-timeline-readback)
+can start with two exports. Replace just the second one with a stopped
+collector's status. Even if every counter reconciles, status supplies no
+event times. If that run also lost observations, report the loss. The first
+export remains readable. A verified read of this gap is not a positive
+answer to the original question.
+
+The [desktop reselection check](development.md#leserpent-session-comparison)
+tests the difference between an answer and permission to present it.
+A valid answer to the original comparison arrives late, after someone
+cleared B or selected the very same file again. Neither change lets that
+answer confirm the current view. The person can request another review
+without choosing A or the rule again. This is an observed local control
+transition, not evidence of a resumed background task.
+
+Keep three claims separate:
+
+- **Produced:** the collector accounts for the run and reports what it
+  retained, what it dropped and whether publication failed.
+- **Consumed:** the named reader recognizes those distinctions on the
+  actual input. A successful helper process or a valid receipt alone does
+  not establish an overlap. A file label cannot establish live identity.
+- **Useful:** someone can tell what is known, change the relevant choice
+  and recover the reasoning from the same evidence. A source-build test
+  of the reader does not establish installed usability or first-use clarity.
+
+**Candidate handoff, not a new command.** When a person changes one
+selection, keep earlier evidence available as history, withdraw the old
+comparison and its approval from the current view, and let the host hand
+back only the unresolved question. Recheck the inputs and permission
+before continuing. An unchanged side is reusable only if still applicable;
+do not pair a cached side with a fresh live read. If a required input or
+authorization is missing, explain that specific gap rather than restarting
+the entire workflow or treating silence as permission. The current
+[read-only Harness](../apps/leserpent-lese/README.md#timeline-harness)
+does not provide unattended continuation, durable delegation or write access.
+
 ## Pace By Contract Layer
 
 ### Fast Moving

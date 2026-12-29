@@ -30,7 +30,7 @@ mod runtime_cluster_overview;
 mod service;
 mod training_manifest;
 
-pub(crate) use self::capture::PublishedCapture;
+pub(crate) use self::capture::{CaptureCatalog, PublishedCapture};
 use self::deployment::ApiDeploymentStore;
 pub(crate) use self::persistence::persist_latest_snapshot;
 use self::routing::handle_api_client;
@@ -123,7 +123,7 @@ pub struct ApiSnapshot {
     pub external_context_status: Option<String>,
     pub external_sidecar_trust_level: Option<String>,
     pub external_sidecar_consumption_mode: Option<String>,
-    pub export_json: Option<String>,
+    pub export_json: Option<Arc<String>>,
     pub report_json: Option<String>,
     pub report_html: Option<String>,
     pub target_snapshots: HashMap<String, ApiTargetSnapshot>,
@@ -150,7 +150,7 @@ pub struct ApiTargetSnapshot {
     pub external_context_status: Option<String>,
     pub external_sidecar_trust_level: Option<String>,
     pub external_sidecar_consumption_mode: Option<String>,
-    pub export_json: String,
+    pub export_json: Arc<String>,
     pub report_json: String,
     pub report_html: String,
 }
@@ -208,7 +208,7 @@ impl ApiRenderedTarget {
             external_context_status: self.external_context_status,
             external_sidecar_trust_level: self.external_sidecar_trust_level,
             external_sidecar_consumption_mode: self.external_sidecar_consumption_mode,
-            export_json: self.export_json,
+            export_json: Arc::new(self.export_json),
             report_json: self.report_json,
             report_html: self.report_html,
         }
@@ -265,49 +265,42 @@ pub(crate) fn update_api_snapshot_for_single_with_protocol_surface(
     protocol_surface: Option<ProtocolSurfaceSummary>,
     capture: Option<PublishedCapture>,
 ) -> Arc<ApiSnapshot> {
-    let target_name = rendered.name.clone();
-    let has_external_sidecar_context = rendered.has_external_sidecar_context;
-    let has_external_evidence_chain_enrichment = rendered.has_external_evidence_chain_enrichment;
-    let has_external_diagnostic_opinion = rendered.has_external_diagnostic_opinion;
-    let has_external_capability_profile = rendered.has_external_capability_profile;
-    let external_capability_status = rendered.external_capability_status.clone();
-    let external_hint_status = rendered.external_hint_status.clone();
-    let external_context_status = rendered.external_context_status.clone();
-    let external_sidecar_trust_level = rendered.external_sidecar_trust_level.clone();
-    let external_sidecar_consumption_mode = rendered.external_sidecar_consumption_mode.clone();
-    let target_snapshot = rendered
-        .clone()
-        .into_snapshot_with_protocol_surface(protocol_surface);
-    let mut target_snapshots = HashMap::new();
-    target_snapshots.insert(target_name.clone(), target_snapshot);
-    publish_snapshot(state, |updated_unix_ms| ApiSnapshot {
-        updated_unix_ms,
+    let name = rendered.name.clone();
+    let target = rendered.into_snapshot_with_protocol_surface(protocol_surface);
+    // Build both views outside the API lock. The export is usually the largest
+    // field: latest and target must point at the same immutable generation.
+    let snapshot = ApiSnapshot {
+        updated_unix_ms: 0,
         kind: "single".into(),
         capture,
-        name: Some(target_name.clone()),
+        name: Some(name.clone()),
         target_count: Some(1),
-        target_names: vec![target_name],
-        primary_module_family: Some(rendered.primary_module_family),
-        evidence_posture: Some(rendered.evidence_posture),
-        automation_outcome: Some(rendered.automation_outcome),
-        summary_text: Some(rendered.summary_text),
-        summary_json: Some(rendered.summary_json),
-        findings_json: Some(rendered.findings_json),
-        analysis_json: Some(rendered.analysis_json),
-        training_example_json: Some(rendered.training_example_json),
-        has_external_sidecar_context,
-        has_external_evidence_chain_enrichment,
-        has_external_diagnostic_opinion,
-        has_external_capability_profile,
-        external_capability_status,
-        external_hint_status,
-        external_context_status,
-        external_sidecar_trust_level,
-        external_sidecar_consumption_mode,
-        export_json: Some(rendered.export_json),
-        report_json: Some(rendered.report_json),
-        report_html: Some(rendered.report_html),
-        target_snapshots,
+        target_names: vec![name.clone()],
+        primary_module_family: target.primary_module_family.clone(),
+        evidence_posture: target.evidence_posture.clone(),
+        automation_outcome: target.automation_outcome.clone(),
+        summary_text: Some(target.summary_text.clone()),
+        summary_json: Some(target.summary_json.clone()),
+        findings_json: Some(target.findings_json.clone()),
+        analysis_json: Some(target.analysis_json.clone()),
+        training_example_json: Some(target.training_example_json.clone()),
+        has_external_sidecar_context: target.has_external_sidecar_context,
+        has_external_evidence_chain_enrichment: target.has_external_evidence_chain_enrichment,
+        has_external_diagnostic_opinion: target.has_external_diagnostic_opinion,
+        has_external_capability_profile: target.has_external_capability_profile,
+        external_capability_status: target.external_capability_status.clone(),
+        external_hint_status: target.external_hint_status.clone(),
+        external_context_status: target.external_context_status.clone(),
+        external_sidecar_trust_level: target.external_sidecar_trust_level.clone(),
+        external_sidecar_consumption_mode: target.external_sidecar_consumption_mode.clone(),
+        export_json: Some(Arc::clone(&target.export_json)),
+        report_json: Some(target.report_json.clone()),
+        report_html: Some(target.report_html.clone()),
+        target_snapshots: HashMap::from([(name, target)]),
+    };
+    publish_snapshot(state, |updated_unix_ms| ApiSnapshot {
+        updated_unix_ms,
+        ..snapshot
     })
 }
 

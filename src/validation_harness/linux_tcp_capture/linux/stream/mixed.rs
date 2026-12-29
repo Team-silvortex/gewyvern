@@ -32,7 +32,7 @@ fn phase(out: &Path, epoch: usize, mode: traffic::Mode) -> Result<Value, Validat
     let mut runtime = RuntimeSink::new()?;
     let mut ring = Ring::new(capture.stream_map()?, |record| {
         let netns = ledger.observe(record)?;
-        runtime.accept(record, netns, true)
+        runtime.accept(record, netns, true).map(|_| ())
     })?;
     pairs.push((neighbor_client, neighbor_peer));
     let cpu_start = metrics::Cpu::read(scope.path())?;

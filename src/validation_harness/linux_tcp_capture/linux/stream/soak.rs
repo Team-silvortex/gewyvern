@@ -237,6 +237,7 @@ fn run_with_duration(
         write_snapshot(&out, &format!("observer-control-{index}"))?;
     }
     let before = snapshot(&out, "before")?;
+    let mut normal = super::NormalWindows::default();
     for index in 0..CYCLES {
         {
             eprintln!(
@@ -249,12 +250,16 @@ fn run_with_duration(
                 true,
                 seconds,
                 true,
+                &mut normal,
             )?;
             let compact = json!({"elapsed_seconds":result["elapsed_seconds"],"measured_events":result["measured_events"],
                 "measured_delivered_events":result["measured_delivered_events"],"measured_output_failures":result["measured_output_failures"],
+                "warmup_complete":result["warmup_complete"],"measurement_complete":result["measurement_complete"],
+                "warmup_counts":result["warmup_counts"],
                 "observation_complete":result["observation_complete"],"delivered_events_per_second":result["delivered_events_per_second"],
                 "rss_kib":result["rss_kib"],"cpu":result["cpu"],"observation_journal":result["observation_journal"],
-                "analysis_latency":result["delivery"]["runtime"]["analysis_completion_latency"]});
+                "analysis_latency":result["delivery"]["runtime"]["analysis_completion_latency"],
+                "batch_latency":result["delivery"]["runtime"]["batch_latency"]});
             drop(result);
             let released = snapshot(&out, &format!("released-{index}"))?;
             eprintln!(
@@ -318,6 +323,7 @@ fn run_with_duration(
         "before_trim":read_report(out.join("before-trim.json"))?,"after_trim":read_report(out.join("after-trim.json"))?,
         "trim_returned_memory":trim_returned_memory,"forced_trim_during_load":false,"checks":checks,
         "normal_windows_complete":cycles.iter().all(|cycle|cycle["load"]["observation_complete"]==true),
+        "normal_window_totals":normal.report(),
         "interpretation":"Clean checkpoints exclude cycle report/sample trees. Rust counts are requested live bytes across threads, not C allocations/RSS; live-load pairs are not atomic snapshots. Compare quiescent checkpoints after warmup.",
         "not_proven":["unbounded-duration leak freedom","exact C allocation attribution","production continuous cross-batch sessions","multiple hosts or kernels"]});
     fs::write(

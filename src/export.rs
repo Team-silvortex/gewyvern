@@ -1,16 +1,15 @@
 use crate::flow::{FlowSnapshot, ModuleFinding, ProgramFinding, ProgramFlow};
 use crate::fragment::{AttachPlan, AttachReport, BindingDiagnostics, EvidenceTier};
-use crate::ledger::{FactEnvelope, FactKindTag, group_key, invalid_groups};
+use crate::ledger::{FactEnvelope, FactKindTag, invalid_groups};
 use crate::reason::{ReasonChain, ReasonProfile};
-use crate::runtime::{
-    RejectedFact, RuntimeError, RuntimeSession, SessionConfig, summarize_rejected_facts,
-};
+use crate::runtime::{RejectedFact, RuntimeError, RuntimeSession, SessionConfig};
 use crate::template::{
     FragmentParamValue, Template, WindowProfile, default_program_model_for_reason_profile,
 };
 use std::collections::BTreeMap;
 
 mod attach_codec;
+mod bundle_input;
 mod capture_codec;
 #[cfg(not(target_family = "wasm"))]
 pub(crate) mod capture_window;
@@ -133,27 +132,8 @@ impl ExportBundle {
             evidence_overrides: self.evidence_overrides.clone(),
         })
         .map_err(ExportError::Runtime)?;
-        let mut session = RuntimeSession::start(config).map_err(ExportError::Runtime)?;
-        for fact in &self.facts {
-            session.ingest(fact.clone());
-        }
-        session.seed_rejected_facts(self.rejected_facts.clone());
-        let mut replay = session.into_export_bundle();
-        if self
-            .facts
-            .iter()
-            .filter(|fact| group_key(fact).is_some())
-            .count()
-            != replay
-                .facts
-                .iter()
-                .filter(|fact| group_key(fact).is_some())
-                .count()
-        {
-            return Err(ExportError::InvalidValue(
-                "UDP offload group rejected during replay".into(),
-            ));
-        }
+        let session = RuntimeSession::start(config).map_err(ExportError::Runtime)?;
+        let mut replay = session.replay_accepted(self)?;
         replay.ingest_trust_mode = self.ingest_trust_mode.clone();
         replay.capture = self.capture.clone();
         if self.capture.is_some() {
@@ -161,164 +141,135 @@ impl ExportBundle {
             replay.attach_report = self.attach_report.clone();
         }
         replay.binding_diagnostics = self.binding_diagnostics.clone();
-        replay.attach_failure_summary = self.attach_failure_summary.clone();
-        replay.debug_summary = self.debug_summary.clone();
-        replay.rejected_fact_summary = summarize_rejected_facts(&replay.rejected_facts);
-        replay.program_flows = self.program_flows.clone();
-        replay.protocol_ir = self.protocol_ir.clone();
-        replay.program_timing = self.program_timing.clone();
-        replay.program_findings = self.program_findings.clone();
-        replay.module_findings = self.module_findings.clone();
+        // Counts for the materialized vectors were rebuilt with the replay.
+        // A prior non-capture replay has a fresh attach report, so its original
+        // failed attachment counts may survive only in the recorded summaries.
+        let summary = &mut replay.debug_summary;
+        if self.capture.is_none()
+            && self.attach_report.hookpoints_failed.is_empty()
+            && !self.attach_failure_summary.is_empty()
+        {
+            summary.fragments_loaded = self.debug_summary.fragments_loaded;
+            summary.hookpoints_failed = self.debug_summary.hookpoints_failed;
+        } else {
+            summary.fragments_loaded = self.attach_report.fragments_loaded.len() as u64;
+            summary.hookpoints_failed = self.attach_report.hookpoints_failed.len() as u64;
+        }
+        summary.degraded |= self.debug_summary.degraded
+            || summary.hookpoints_failed > 0
+            || !self.attach_failure_summary.is_empty()
+            || self
+                .capture
+                .as_ref()
+                .is_some_and(|capture| capture.incomplete);
         Ok(replay)
     }
 
     pub fn to_json(&self) -> String {
-        let mut root = JsonValue::Object(BTreeMap::from([
-            (
-                "template_id".into(),
-                JsonValue::String(self.template_id.clone()),
-            ),
-            (
-                "ingest_trust_mode".into(),
-                JsonValue::String(self.ingest_trust_mode.clone()),
-            ),
-            (
-                "fragment_inventory".into(),
-                JsonValue::Array(
-                    self.fragment_inventory
-                        .iter()
-                        .map(|item| {
-                            JsonValue::Object(BTreeMap::from([
-                                ("id".into(), JsonValue::String(item.id.clone())),
-                                ("version".into(), JsonValue::Number(item.version as i64)),
-                            ]))
-                        })
-                        .collect(),
-                ),
-            ),
-            ("attach_plan".into(), attach_plan_json(&self.attach_plan)),
-            (
-                "attach_report".into(),
-                attach_report_json(&self.attach_report),
-            ),
-            (
-                "binding_diagnostics".into(),
-                binding_diagnostics_json(&self.binding_diagnostics),
-            ),
-            (
-                "attach_failure_summary".into(),
-                JsonValue::Array(
-                    self.attach_failure_summary
-                        .iter()
-                        .map(attach_failure_summary_json)
-                        .collect(),
-                ),
-            ),
-            (
-                "debug_summary".into(),
-                debug_summary_json(&self.debug_summary),
-            ),
-            (
-                "window_profile".into(),
-                JsonValue::Object(BTreeMap::from([
-                    (
-                        "id".into(),
-                        JsonValue::String(self.window_profile.id.clone()),
-                    ),
-                    (
-                        "duration_ms".into(),
-                        JsonValue::Number(self.window_profile.duration_ms as i64),
-                    ),
-                    (
-                        "lateness_ms".into(),
-                        JsonValue::Number(self.window_profile.lateness_ms as i64),
-                    ),
-                ])),
-            ),
-            (
-                "reason_profile_id".into(),
-                JsonValue::String(self.reason_profile_id.clone()),
-            ),
-            (
-                "reason_profile".into(),
-                reason_profile_json(&self.reason_profile),
-            ),
-            (
-                "fragment_params".into(),
-                fragment_params_json(&self.fragment_params),
-            ),
-            (
-                "evidence_overrides".into(),
-                evidence_overrides_json(&self.evidence_overrides),
-            ),
-            (
-                "facts".into(),
-                JsonValue::Array(self.facts.iter().map(fact_json).collect()),
-            ),
-            (
-                "rejected_facts".into(),
-                JsonValue::Array(self.rejected_facts.iter().map(rejected_fact_json).collect()),
-            ),
-            (
-                "rejected_fact_summary".into(),
-                JsonValue::Array(
-                    self.rejected_fact_summary
-                        .iter()
-                        .map(rejected_fact_summary_json)
-                        .collect(),
-                ),
-            ),
-            (
-                "flows".into(),
-                JsonValue::Array(self.flows.iter().map(flow_json).collect()),
-            ),
-            (
-                "program_flows".into(),
-                JsonValue::Array(self.program_flows.iter().map(program_flow_json).collect()),
-            ),
-            (
-                "protocol_ir".into(),
-                JsonValue::Array(self.protocol_ir.iter().map(protocol_ir_json).collect()),
-            ),
-            (
-                "program_findings".into(),
-                JsonValue::Array(
-                    self.program_findings
-                        .iter()
-                        .map(program_finding_json)
-                        .collect(),
-                ),
-            ),
-            (
-                "module_findings".into(),
-                JsonValue::Array(
-                    self.module_findings
-                        .iter()
-                        .map(module_finding_json)
-                        .collect(),
-                ),
-            ),
-            (
-                "reasons".into(),
-                JsonValue::Array(self.reasons.iter().map(reason_json).collect()),
-            ),
-        ]));
-        if let (Some(capture), JsonValue::Object(fields)) = (&self.capture, &mut root) {
-            fields.insert("capture".into(), capture_codec::encode(capture));
+        // Preserve the previous BTreeMap key order on the wire. Encode each
+        // array item directly into the output and release it before the next.
+        let mut root = json::ObjectWriter::new();
+        root.array(
+            "attach_failure_summary",
+            self.attach_failure_summary
+                .iter()
+                .map(attach_failure_summary_json),
+        );
+        root.field("attach_plan", attach_plan_json(&self.attach_plan));
+        root.field("attach_report", attach_report_json(&self.attach_report));
+        root.field(
+            "binding_diagnostics",
+            binding_diagnostics_json(&self.binding_diagnostics),
+        );
+        if let Some(capture) = &self.capture {
+            root.field("capture", capture_codec::encode(capture));
         }
-        if let (Some(timing), JsonValue::Object(fields)) = (&self.program_timing, &mut root) {
+        root.field("debug_summary", debug_summary_json(&self.debug_summary));
+        root.field(
+            "evidence_overrides",
+            evidence_overrides_json(&self.evidence_overrides),
+        );
+        root.array("facts", self.facts.iter().map(fact_json));
+        root.array("flows", self.flows.iter().map(flow_json));
+        root.array(
+            "fragment_inventory",
+            self.fragment_inventory.iter().map(|item| {
+                JsonValue::Object(BTreeMap::from([
+                    ("id".into(), JsonValue::String(item.id.clone())),
+                    ("version".into(), JsonValue::Number(item.version as i64)),
+                ]))
+            }),
+        );
+        root.field(
+            "fragment_params",
+            fragment_params_json(&self.fragment_params),
+        );
+        root.field(
+            "ingest_trust_mode",
+            JsonValue::String(self.ingest_trust_mode.clone()),
+        );
+        root.array(
+            "module_findings",
+            self.module_findings.iter().map(module_finding_json),
+        );
+        root.array(
+            "program_findings",
+            self.program_findings.iter().map(program_finding_json),
+        );
+        root.array(
+            "program_flows",
+            self.program_flows.iter().map(program_flow_json),
+        );
+        if let Some(timing) = &self.program_timing {
             let value = serde_json::to_value(timing)
                 .ok()
                 .and_then(|value| json::convert_json_value(value).ok())
                 .unwrap_or(JsonValue::Null);
-            fields.insert("program_timing".into(), value);
+            root.field("program_timing", value);
         }
-        root.render()
+        root.array("protocol_ir", self.protocol_ir.iter().map(protocol_ir_json));
+        root.field("reason_profile", reason_profile_json(&self.reason_profile));
+        root.field(
+            "reason_profile_id",
+            JsonValue::String(self.reason_profile_id.clone()),
+        );
+        root.array("reasons", self.reasons.iter().map(reason_json));
+        root.array(
+            "rejected_fact_summary",
+            self.rejected_fact_summary
+                .iter()
+                .map(rejected_fact_summary_json),
+        );
+        root.array(
+            "rejected_facts",
+            self.rejected_facts.iter().map(rejected_fact_json),
+        );
+        root.field("template_id", JsonValue::String(self.template_id.clone()));
+        root.field(
+            "window_profile",
+            JsonValue::Object(BTreeMap::from([
+                (
+                    "duration_ms".into(),
+                    JsonValue::Number(self.window_profile.duration_ms as i64),
+                ),
+                (
+                    "id".into(),
+                    JsonValue::String(self.window_profile.id.clone()),
+                ),
+                (
+                    "lateness_ms".into(),
+                    JsonValue::Number(self.window_profile.lateness_ms as i64),
+                ),
+            ])),
+        );
+        root.finish()
     }
 
     pub fn from_json(input: &str) -> Result<Self, ExportError> {
-        let value = JsonParser::new(input).parse()?;
-        let root = value.into_object()?;
+        let bundle_input::BundleInput {
+            fields: root,
+            facts,
+        } = bundle_input::decode(input)?;
 
         let bundle = Self {
             capture: root.get("capture").map(capture_codec::decode).transpose()?,
@@ -391,13 +342,7 @@ impl ExportBundle {
                 root.get("evidence_overrides")
                     .unwrap_or(&JsonValue::Object(BTreeMap::new())),
             )?,
-            facts: root
-                .get("facts")
-                .ok_or_else(|| ExportError::InvalidShape("missing facts".into()))?
-                .as_array()?
-                .iter()
-                .map(parse_fact)
-                .collect::<Result<Vec<_>, _>>()?,
+            facts: facts?,
             rejected_facts: root
                 .get("rejected_facts")
                 .ok_or_else(|| ExportError::InvalidShape("missing rejected_facts".into()))?

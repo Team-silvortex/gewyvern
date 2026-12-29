@@ -141,54 +141,26 @@ fn build_flow_snapshot(id: u64, mut acc: FlowAccumulator) -> Option<FlowSnapshot
     })
 }
 
-fn confidence_for_flow(acc: &impl FlowAccumulatorView) -> f32 {
-    let mut score = 0.0f32;
-    if !acc.tcp_state_facts().is_empty() {
-        score += 0.4;
+fn confidence_for_flow(evidence: &EvidenceIndex) -> f32 {
+    // The wire unit is one thousandth. Adding f32 weights before encoding
+    // otherwise makes some replayed scores differ by one ULP.
+    let mut points = 0u16;
+    if !evidence.tcp_state_facts.is_empty() {
+        points += 400;
     }
-    if !acc.packet_facts().is_empty() {
-        score += 0.3;
+    if !evidence.packet_facts.is_empty() {
+        points += 300;
     }
-    if !acc.quic_facts().is_empty() {
-        score += 0.1;
+    if !evidence.quic_facts.is_empty() {
+        points += 100;
     }
-    if !acc.route_facts().is_empty() {
-        score += 0.3;
+    if !evidence.route_facts.is_empty() {
+        points += 300;
     }
-    if !acc.lineage_facts().is_empty() {
-        score += 0.2;
+    if !evidence.lineage_facts.is_empty() {
+        points += 200;
     }
-    score.min(1.0)
-}
-
-trait FlowAccumulatorView {
-    fn tcp_state_facts(&self) -> &[crate::ledger::FactId];
-    fn packet_facts(&self) -> &[crate::ledger::FactId];
-    fn quic_facts(&self) -> &[crate::ledger::FactId];
-    fn route_facts(&self) -> &[crate::ledger::FactId];
-    fn lineage_facts(&self) -> &[crate::ledger::FactId];
-}
-
-impl FlowAccumulatorView for EvidenceIndex {
-    fn tcp_state_facts(&self) -> &[crate::ledger::FactId] {
-        &self.tcp_state_facts
-    }
-
-    fn packet_facts(&self) -> &[crate::ledger::FactId] {
-        &self.packet_facts
-    }
-
-    fn quic_facts(&self) -> &[crate::ledger::FactId] {
-        &self.quic_facts
-    }
-
-    fn route_facts(&self) -> &[crate::ledger::FactId] {
-        &self.route_facts
-    }
-
-    fn lineage_facts(&self) -> &[crate::ledger::FactId] {
-        &self.lineage_facts
-    }
+    f32::from(points.min(1000)) / 1000.0
 }
 
 fn decode_comm_or_redacted(comm: &[u8; 16]) -> String {

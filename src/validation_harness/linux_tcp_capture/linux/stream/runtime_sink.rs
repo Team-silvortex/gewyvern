@@ -10,15 +10,17 @@ use crate::ledger::{
 };
 use crate::runtime::{RuntimeExportContext, RuntimeSession, SessionConfig};
 
-use super::super::load::metrics::Latency;
 use super::ValidationError;
 use super::consumer::monotonic_ns;
+use super::latency::StreamLatency;
+use super::metrics::Histogram;
 use super::ring::Record;
 
 mod payload_pool;
 mod timing;
 
 const BATCH_LIMIT: usize = 256;
+const PACKET_FRAGMENT: &str = "tcp_packet_meta_fragment";
 const RULES: &str = r#"
 template :linux_stream_runtime_batch
 |> fragment :tcp_packet_meta_fragment
@@ -34,7 +36,10 @@ pub(super) struct RuntimeSink {
     session: RuntimeSession,
     clock: (u64, SystemTime),
     pending: Vec<(u64, bool)>,
-    latency: Latency,
+    latency: StreamLatency,
+    // The oldest event includes batch fill and potentially a two-second stop.
+    batch_age: Histogram<100, 50_000>,
+    analysis_wall: Histogram<2, 50_000>,
     ingested: u64,
     analyzed: u64,
     batches: u64,
@@ -53,7 +58,7 @@ impl RuntimeSink {
             .map_err(|e| ValidationError::new(e.to_string()))?;
         let mut descriptor = config
             .registry
-            .descriptor("tcp_packet_meta_fragment")
+            .descriptor(PACKET_FRAGMENT)
             .ok_or_else(|| ValidationError::new("missing packet descriptor"))?
             .clone();
         // This standalone ingress probe does not capture or synthesize TCP transitions.
@@ -92,7 +97,9 @@ impl RuntimeSink {
             empty,
             clock: (monotonic_ns()?, SystemTime::now()),
             pending: Vec::with_capacity(BATCH_LIMIT),
-            latency: Latency::new(),
+            latency: StreamLatency::new(),
+            batch_age: Histogram::new(),
+            analysis_wall: Histogram::new(),
             ingested: 0,
             analyzed: 0,
             batches: 0,
@@ -104,12 +111,18 @@ impl RuntimeSink {
         })
     }
 
+    pub(super) fn resume_at(&mut self, resume_ns: u64) {
+        self.latency.resume_at(resume_ns);
+    }
+
+    /// Return the monotonic acceptance time, not the end of any batch work
+    /// triggered by the last fact.
     pub(super) fn accept(
         &mut self,
         record: &Record,
         netns: u32,
         measured: bool,
-    ) -> Result<(), ValidationError> {
+    ) -> Result<u64, ValidationError> {
         let id = self
             .ingested
             .checked_add(1)
@@ -130,10 +143,11 @@ impl RuntimeSink {
         self.pending.push((record.monotonic_ns, measured));
         self.ingested = id;
         self.max_pending = self.max_pending.max(self.pending.len());
+        let accepted_ns = monotonic_ns()?;
         if self.pending.len() == BATCH_LIMIT {
             self.flush(false)?;
         }
-        Ok(())
+        Ok(accepted_ns)
     }
 
     pub(super) fn flush(&mut self, replay: bool) -> Result<(), ValidationError> {
@@ -145,7 +159,7 @@ impl RuntimeSink {
         self.profile.rotation.record(started)?;
         let started = self.profile.analysis.start(1)?;
         let mut export = session.into_export_bundle_with_context(&self.export_context);
-        self.profile.analysis.record(started)?;
+        let analysis_wall = self.profile.analysis.record(started)?;
         let started = self.profile.validation.start(1)?;
         export.ingest_trust_mode = "unverified-local".into();
         let count = self.pending.len();
@@ -169,14 +183,16 @@ impl RuntimeSink {
             ));
         }
         let now = monotonic_ns()?;
+        let mut oldest = None;
         for (timestamp, measured) in &self.pending {
             if *measured {
-                self.latency.record(Duration::from_nanos(
-                    now.checked_sub(*timestamp).ok_or_else(|| {
-                        ValidationError::new("runtime completion precedes capture")
-                    })?,
-                ));
+                let age = self.latency.record(*timestamp, now)?;
+                oldest = Some(oldest.map_or(age, |previous: Duration| previous.max(age)));
             }
+        }
+        if let Some(age) = oldest {
+            self.batch_age.record(age);
+            self.analysis_wall.record(analysis_wall);
         }
         self.profile.validation.record(started)?;
         // Roundtrip representative batches, not an unbounded on-disk export archive.
@@ -189,8 +205,10 @@ impl RuntimeSink {
         let started = self.profile.release.start(1)?;
         for fact in &mut export.facts {
             if let FactKind::PacketMeta(packet) = &mut fact.kind {
-                self.payload_pool
-                    .recycle(std::mem::take(&mut packet.payload_bytes));
+                self.payload_pool.recycle(
+                    std::mem::take(&mut fact.fragment_id),
+                    std::mem::take(&mut packet.payload_bytes),
+                );
             }
         }
         drop(export);
@@ -199,6 +217,16 @@ impl RuntimeSink {
         self.batches += 1;
         self.pending.clear();
         Ok(())
+    }
+
+    pub(super) fn matches_delivery(&self, received: u64, delivery: &StreamLatency) -> bool {
+        self.analyzed == received
+            && self.latency.count() == delivery.count()
+            && self.latency.resume_counts() == delivery.resume_counts()
+            // The stream driver flushes warmup separately. Only its final
+            // measured batch can be partial.
+            && self.batch_age.count() == delivery.count().div_ceil(BATCH_LIMIT as u64)
+            && self.batch_age.count() == self.analysis_wall.count()
     }
 
     pub(super) fn report(&self) -> Result<Value, ValidationError> {
@@ -211,7 +239,9 @@ impl RuntimeSink {
             json!({"ingested_facts":self.ingested,"analyzed_facts":self.analyzed,
             "analyzed_batches":self.batches,"replayed_sample_batches":self.replayed,
             "batch_limit":BATCH_LIMIT,"max_pending_facts":self.max_pending,
-            "measured_analyzed_facts":self.latency.count(),"analysis_completion_latency":self.latency.report(),
+            "measured_analyzed_facts":self.latency.count(),"analysis_completion_latency":self.latency.report()?,
+            "batch_latency":{"measured_batches":self.batch_age.count(),
+                "oldest_capture_to_completion":self.batch_age.report(),"analysis_wall":self.analysis_wall.report()},
             "stage_profile":self.profile.report(),
             "payload_buffer_pool":self.payload_pool.report(),
             "scope":"independent-packet-only-batches-no-cross-batch-session-context",
@@ -281,7 +311,7 @@ fn packet_fact(
             .map_err(|_| ValidationError::new("capture CPU exceeds fact ABI"))?,
     );
     // Only take a reusable buffer after every fallible record check has passed.
-    let payload_bytes = payload_pool.take(bytes);
+    let (fragment_id, payload_bytes) = payload_pool.take(bytes);
     let at = |n| bytes.get(n).copied();
     Ok(FactEnvelope {
         id: FactId(id),
@@ -289,7 +319,7 @@ fn packet_fact(
         cpu,
         ifindex: Some(record.ifindex),
         session: SessionId(session),
-        fragment_id: "tcp_packet_meta_fragment".into(),
+        fragment_id,
         kind: FactKind::PacketMeta(PacketMetaFact {
             udp_offload: None,
             dhcpv6_endpoint: None,
@@ -373,6 +403,59 @@ mod tests {
         assert_eq!(report["stage_profile"]["replay"]["calls"], 2);
         sink.flush(true).unwrap();
         assert_eq!(sink.report().unwrap(), report);
+    }
+
+    #[test]
+    fn full_batch_acceptance_precedes_analysis_even_for_its_last_record() {
+        let mut sink = RuntimeSink::new().unwrap();
+        let stamp = monotonic_ns().unwrap();
+        let mut accepted = stamp;
+        for _ in 0..BATCH_LIMIT {
+            accepted = sink.accept(&record(stamp), 42, true).unwrap();
+        }
+        let report = sink.report().unwrap();
+        let completed_us = report["analysis_completion_latency"]["max_us"]
+            .as_f64()
+            .unwrap();
+        // Each record had the same timestamp and completed in the same flush.
+        assert!((accepted - stamp) as f64 / 1000.0 <= completed_us);
+        assert_eq!(report["analyzed_batches"], 1);
+    }
+
+    #[test]
+    fn batch_latency_excludes_warmup_and_counts_a_partial_batch_once() {
+        let mut sink = RuntimeSink::new().unwrap();
+        for _ in 0..9 {
+            sink.accept(&record(monotonic_ns().unwrap()), 42, false)
+                .unwrap();
+        }
+        sink.flush(true).unwrap();
+        assert_eq!(
+            sink.report().unwrap()["batch_latency"]["measured_batches"],
+            0
+        );
+        let mut delivery = StreamLatency::new();
+        for _ in 0..(BATCH_LIMIT + 3) {
+            let stamp = monotonic_ns().unwrap();
+            let accepted = sink.accept(&record(stamp), 42, true).unwrap();
+            delivery.record(stamp, accepted).unwrap();
+        }
+        sink.flush(true).unwrap();
+        assert!(sink.matches_delivery(9 + BATCH_LIMIT as u64 + 3, &delivery));
+        let report = sink.report().unwrap();
+        let batch = &report["batch_latency"];
+        assert_eq!(report["analyzed_batches"], 3);
+        assert_eq!(batch["measured_batches"], 2);
+        assert_eq!(batch["oldest_capture_to_completion"]["requests"], 2);
+        assert_eq!(batch["analysis_wall"]["requests"], 2);
+        assert_eq!(
+            report["analysis_completion_latency"]["requests"],
+            BATCH_LIMIT + 3
+        );
+        assert_eq!(
+            batch["oldest_capture_to_completion"]["max_us"],
+            report["analysis_completion_latency"]["max_us"]
+        );
     }
 
     #[test]
@@ -460,6 +543,7 @@ mod tests {
         let FactKind::PacketMeta(packet) = &export.facts[0].kind else {
             panic!("expected packet")
         };
+        assert_eq!(export.facts[0].fragment_id, PACKET_FRAGMENT);
         assert_eq!(packet.netns, 43);
         assert_eq!(packet.payload_byte0, Some(99));
         assert!(packet.payload_bytes.values().all(|b| *b == 99));

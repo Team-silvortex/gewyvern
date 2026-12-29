@@ -6,19 +6,25 @@ use serde_json::{Value, json};
 
 use super::ValidationError;
 
-const OVERFLOW_US: usize = 100_000;
+pub(in super::super) type Latency = Histogram<1, 100_000>;
+// A deliberately paused consumer can queue seconds of work, not microseconds.
+pub(in super::super) type StallLatency = Histogram<1_000, 10_000>;
 
-pub(in super::super) struct Latency {
+pub(in super::super) struct Histogram<const STEP_US: usize, const LAST_BUCKET: usize> {
     bins: Vec<u64>,
     count: u64,
     sum_ns: u128,
     max_ns: u128,
 }
 
-impl Latency {
+impl<const STEP_US: usize, const LAST_BUCKET: usize> Histogram<STEP_US, LAST_BUCKET> {
+    // Ceiling-rounded durations up to and including the advertised limit
+    // belong in the last finite bucket, not in the overflow count.
+    const OVERFLOW: usize = LAST_BUCKET + 1;
+
     pub(in super::super) fn new() -> Self {
         Self {
-            bins: vec![0; OVERFLOW_US + 1],
+            bins: vec![0; Self::OVERFLOW + 1],
             count: 0,
             sum_ns: 0,
             max_ns: 0,
@@ -27,7 +33,9 @@ impl Latency {
 
     pub(in super::super) fn record(&mut self, elapsed: Duration) {
         let ns = elapsed.as_nanos();
-        let bucket = ns.div_ceil(1_000).min(OVERFLOW_US as u128) as usize;
+        let bucket = ns
+            .div_ceil(STEP_US as u128 * 1_000)
+            .min(Self::OVERFLOW as u128) as usize;
         self.bins[bucket] += 1;
         self.count += 1;
         self.sum_ns += ns;
@@ -52,7 +60,7 @@ impl Latency {
         for (bucket, count) in self.bins.iter().enumerate() {
             seen += count;
             if seen >= rank {
-                return (bucket < OVERFLOW_US).then_some(bucket);
+                return (bucket <= LAST_BUCKET).then_some(bucket * STEP_US);
             }
         }
         None
@@ -66,8 +74,8 @@ impl Latency {
         json!({"requests":self.count,"mean_us":if self.count == 0 { 0.0 } else { self.sum_ns as f64 / self.count as f64 / 1000.0 },
             "p50_us_upper_bound":self.percentile(50),"p95_us_upper_bound":self.percentile(95),
             "p99_us_upper_bound":self.percentile(99),"max_us":self.max_ns as f64 / 1000.0,
-            "histogram_resolution_us":1,"histogram_overflow_threshold_us":OVERFLOW_US,
-            "histogram_overflow_count":self.bins[OVERFLOW_US],"null_percentile_means":"empty-or-overflow-not-zero"})
+            "histogram_resolution_us":STEP_US,"histogram_overflow_threshold_us":LAST_BUCKET * STEP_US,
+            "histogram_overflow_count":self.bins[Self::OVERFLOW],"null_percentile_means":"empty-or-overflow-not-zero"})
     }
 }
 
@@ -140,6 +148,24 @@ pub(in super::super) fn memory(scope: &Path, seconds: f64) -> Result<Value, Vali
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn ceiling_preserves_the_entire_last_finite_bucket() {
+        let mut histogram = Histogram::<100, 50_000>::new();
+        for ns in [4_999_900_001, 4_999_999_999, 5_000_000_000] {
+            histogram.record(Duration::from_nanos(ns));
+        }
+        let finite = histogram.report();
+        assert_eq!(finite["histogram_overflow_threshold_us"], 5_000_000);
+        assert_eq!(finite["p99_us_upper_bound"], 5_000_000);
+        assert_eq!(finite["histogram_overflow_count"], 0);
+        let mut tail = Histogram::new();
+        tail.record(Duration::from_nanos(5_000_000_001));
+        histogram.merge(tail);
+        assert_eq!(histogram.percentile(75), Some(5_000_000));
+        assert_eq!(histogram.percentile(99), None);
+        assert_eq!(histogram.report()["histogram_overflow_count"], 1);
+    }
+
     #[test]
     fn latency_merge_and_nearest_rank_keep_overflow_visible() {
         let mut a = Latency::new();

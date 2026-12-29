@@ -60,42 +60,21 @@ pub(super) fn with_listener<T>(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::os::unix::fs::DirBuilderExt;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::time::{SystemTime, UNIX_EPOCH};
+#[path = "../../tests/support/socket_directory.rs"]
+mod socket_directory;
 
-    struct Directory(std::path::PathBuf);
-    impl Drop for Directory {
-        fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
-        }
-    }
-    fn directory() -> Directory {
-        static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let id = NEXT.fetch_add(1, Ordering::Relaxed);
-        let nonce = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_micros();
-        let directory = Directory(
-            std::env::temp_dir().join(format!("gw-u-{}-{nonce}-{id}", std::process::id())),
-        );
-        fs::DirBuilder::new()
-            .mode(0o700)
-            .create(&directory.0)
-            .unwrap();
-        directory
-    }
+#[cfg(test)]
+mod tests {
+    use super::socket_directory::SocketDirectory;
+    use super::*;
 
     #[test]
     fn queued_record_survives_a_client_close_before_accept() {
         use std::io::Write;
         use std::os::unix::net::UnixStream;
 
-        let directory = directory();
-        let path = directory.0.join("facts.sock");
+        let directory = SocketDirectory::new();
+        let path = directory.socket();
         let facts = with_listener(path.to_str().unwrap(), |listener| {
             let mut client = UnixStream::connect(&path).unwrap();
             let line = super::super::tests::valid_fact_line();
@@ -111,8 +90,8 @@ mod tests {
 
     #[test]
     fn successful_and_failed_sessions_remove_their_socket_and_can_rebind() {
-        let directory = directory();
-        let path = directory.0.join("facts.sock");
+        let directory = SocketDirectory::new();
+        let path = directory.socket();
         for fail in [true, false, true, false] {
             let result = with_listener(path.to_str().unwrap(), |_| {
                 if fail {
@@ -128,9 +107,13 @@ mod tests {
 
     #[test]
     fn cleanup_preserves_replacement_files_and_sockets() {
-        let directory = directory();
+        let directory = SocketDirectory::new();
         for socket in [false, true] {
-            let path = directory.0.join(if socket { "socket" } else { "file" });
+            let path = if socket {
+                directory.socket()
+            } else {
+                directory.path().join("f")
+            };
             let mut replacement = None;
             let result = with_listener(path.to_str().unwrap(), |_| {
                 fs::remove_file(&path).unwrap();
@@ -151,8 +134,8 @@ mod tests {
 
     #[test]
     fn cleanup_runs_on_unwind() {
-        let directory = directory();
-        let path = directory.0.join("facts.sock");
+        let directory = SocketDirectory::new();
+        let path = directory.socket();
         assert!(
             std::panic::catch_unwind(|| {
                 let _: Result<(), _> =

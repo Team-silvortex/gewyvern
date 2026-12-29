@@ -185,6 +185,14 @@ flows, and reasons.
 Facts emitted by fragments that failed to attach are rejected at ingest time and
 tracked as audit records.
 
+`RuntimeSession::from_batch` freezes a finite input at its greatest timestamp,
+including timestamps from rejected records (Unix epoch for empty input).
+Incremental callers still choose the cutoff explicitly. Admission appends facts;
+freeze, inspection and export see stable fact-ID order, with equal IDs in arrival
+order. Only out-of-order input needs sorting. Immediate rejections retain arrival
+order; window exclusions are appended in fact-ID order. Inspecting an incomplete
+UDP offload group does not remove it from a still-open session.
+
 ### Transport Flows
 
 Transport flows are reconstructed from fact streams. They are the evidence
@@ -286,9 +294,11 @@ The export bundle contains enough state to recompute L1 offline:
 - materialized program flows
 - materialized reasons
 
-Generic replay parses export JSON, rebuilds a runtime session, replays facts,
-and recomputes transport flows and reasons; serialized program flows, protocol
-IR and findings are retained. Exact adapter/rule reanalysis is a separate check.
+Generic replay parses export JSON, rebuilds a runtime session, rechecks accepted
+facts and recomputes transport flows and reasons. It fails if a recorded accepted
+fact would now be rejected. Program flows, protocol IR, timing and findings come
+from the recording, not a rerun of a default program. Exact adapter/rule
+reanalysis is a separate check. See the [replay contract](export-format.md#replay-contract).
 
 Repeated batch analysis can create a caller-owned `RuntimeExportContext` once
 and use `export_bundle_with_context` or `into_export_bundle_with_context`.
@@ -300,10 +310,42 @@ rediscovery behavior. A snapshot can also be supplied through
 `RuntimeExportContext::from_protocol_catalog` to share an already discovered
 `ProtocolCatalogSnapshot` within an operation.
 
+For Linux `--serve` capture, the operation is one run, not one window.
+Before attaching, the host binds the registry and export context together.
+When a display name is needed it also resolves the target and its protocol
+surface once. Running API snapshots share that same immutable catalog;
+unknown entries do not fall back to a newer registry. The terminal archive
+uses the same summaries. A restart discovers a new catalog. This is separate
+from the capture binding and does not pool facts or ledgers between windows.
+
+For continuous Linux UDP capture, the caller alone owns the libbpf reader,
+links, offload reservations and active fact buffer. It transfers an owned
+window and its cumulative counter snapshot to one scoped publisher. A slot
+stays occupied until analysis, output, checkpoint and any API publication
+return successfully; receiving the message does **not** free another slot.
+There is no queue of additional sealed windows. A slow publisher stretches
+the active window without increasing its capacity. The reader checks for
+publication errors between consumes, including before the next cut is due.
+
+The initial API view is synchronous. On shutdown the reader detaches and
+drains before waiting for the outstanding publication. Only after joining
+the publisher may the caller write a stopped or failed terminal view. A
+failed write is not a network drop. One-shot capture has no publisher thread.
+See [window limits and backpressure](live-udp-capture.md#window-limits).
+
+Live capture hands one bounded window to `RuntimeSession::ingest_batch`.
+It uses the same per-fact admission and rejection order as `ingest`, can
+reuse the input vector on a fresh ledger, and does not implicitly freeze
+the clock. `from_batch` additionally freezes at the latest input timestamp,
+including rejected inputs. A full capture window still validates ordinary
+datagrams before counting budget drops; offload groups keep their separate
+reservation, expiry and whole-group admission rules.
+
 The opt-in Linux continuous-capture validation adapter also reuses payload-index
-buffers after a batch has been checked and its representative replay completed.
-This private pool retains at most 256 maps of at most 64 payload-byte entries; every value
-is overwritten before reuse, and length/offset mismatches rebuild the index.
+buffers and their fixed fragment labels after checking the batch and any
+sampled replay. This private pool retains at most 256 maps of at most 64
+payload-byte entries and 256 fixed-size labels. Every value is overwritten
+before reuse, and length/offset mismatches rebuild the index.
 Invalid record framing, clocks or CPU identifiers are rejected before taking a
 buffer. The pool is dropped with its sink. Public `PacketMetaFact`/export formats
 and ordinary runtime callers are unchanged; this is not a global allocator,

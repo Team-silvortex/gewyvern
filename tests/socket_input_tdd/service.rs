@@ -1,16 +1,15 @@
+use super::socket_directory::SocketDirectory;
 use serde_json::Value;
 use std::fs;
 use std::io::Write;
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 struct Service {
-    root: PathBuf,
+    root: SocketDirectory,
     child: Option<Child>,
 }
 
@@ -20,7 +19,6 @@ impl Drop for Service {
             let _ = child.kill();
             let _ = child.wait();
         }
-        let _ = fs::remove_dir_all(&self.root);
     }
 }
 
@@ -34,18 +32,12 @@ const BATCH: &[&str] = &["--scan-all"];
 
 // Each entry sends that many facts from the fixture; zero sends a rejected line.
 fn run(flags: &[&str], destination: Destination, sessions: &[usize]) -> Vec<Value> {
-    // Keep the path short enough for sockaddr_un on macOS as well as Linux.
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    static NEXT: AtomicUsize = AtomicUsize::new(0);
-    let id = NEXT.fetch_add(1, Ordering::Relaxed);
-    let root = PathBuf::from(format!("/tmp/gw-serve-{}-{nonce}-{id}", std::process::id()));
-    fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
-    let mut service = Service { root, child: None };
-    let root = &service.root;
-    let socket = root.join("facts.sock");
+    let mut service = Service {
+        root: SocketDirectory::new(),
+        child: None,
+    };
+    let root = service.root.path();
+    let socket = service.root.socket();
     let out = root.join("events.jsonl");
     let stdout = root.join("stdout.jsonl");
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_gewyvern"));

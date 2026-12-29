@@ -38,7 +38,7 @@ fn worker(root: &Path, label: &str) {
         kind: "single".into(),
         name: Some(label.into()),
         summary_text: Some(label.into()),
-        export_json: Some(serde_json::json!({"writer":label}).to_string()),
+        export_json: Some(Arc::new(serde_json::json!({"writer":label}).to_string())),
         ..Default::default()
     })));
     let receipt = persist_api_snapshot(&state)

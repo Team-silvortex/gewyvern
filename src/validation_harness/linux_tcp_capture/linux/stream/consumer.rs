@@ -1,14 +1,14 @@
 use std::cell::RefCell;
 use std::os::fd::OwnedFd;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, mpsc};
+use std::sync::{Arc, OnceLock, mpsc};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::super::load::metrics::Latency;
 use super::ValidationError;
+use super::latency::StreamLatency;
 use super::ring::{Record, Ring};
 use super::runtime_sink::RuntimeSink;
 
@@ -37,6 +37,7 @@ struct Control {
     pause: AtomicBool,
     paused: AtomicBool,
     measured_since: AtomicU64,
+    resume_ns: OnceLock<u64>,
     received: AtomicU64,
 }
 
@@ -44,7 +45,7 @@ pub(super) struct Stats {
     pub received: u64,
     pub sequence_gaps: u64,
     last: [Option<u64>; 2],
-    latency: Latency,
+    latency: StreamLatency,
     first: Vec<Record>,
     runtime: Option<RuntimeSink>,
 }
@@ -55,7 +56,7 @@ impl Stats {
             received: 0,
             sequence_gaps: 0,
             last: [None; 2],
-            latency: Latency::new(),
+            latency: StreamLatency::new(),
             first: Vec::with_capacity(8),
             runtime: runtime.then(RuntimeSink::new).transpose()?,
         })
@@ -100,20 +101,19 @@ impl Stats {
             .ok_or_else(|| ValidationError::new("echo gap counter overflow"))?;
         self.last[index] = Some(sequence);
         let measured = record.monotonic_ns >= control.measured_since.load(Ordering::Acquire);
-        if let Some(runtime) = &mut self.runtime {
-            runtime.accept(record, expected[index].3, measured)?;
-        }
-        let age = monotonic_ns()?
-            .checked_sub(record.monotonic_ns)
-            .ok_or_else(|| ValidationError::new("stream event is in the future"))?;
+        let now = match &mut self.runtime {
+            Some(runtime) => runtime.accept(record, expected[index].3, measured)?,
+            None => monotonic_ns()?,
+        };
         self.received += 1;
         if measured {
-            self.latency.record(Duration::from_nanos(age));
+            self.latency.record(record.monotonic_ns, now)?;
+        } else if now < record.monotonic_ns {
+            return Err(ValidationError::new("stream event is in the future"));
         }
         if self.first.len() < 8 {
             self.first.push(*record);
         }
-        control.received.store(self.received, Ordering::Release);
         Ok(())
     }
 
@@ -124,7 +124,23 @@ impl Stats {
         Ok(())
     }
 
-    pub(super) fn report(&self) -> Result<Value, ValidationError> {
+    pub(super) fn report(
+        &self,
+        measured_received: u64,
+        paused: bool,
+    ) -> Result<Value, ValidationError> {
+        if measured_received != self.latency.count()
+            || paused != self.latency.resume_counts().is_some()
+        {
+            return Err(ValidationError::new(
+                "delivery latency window does not match measured events",
+            ));
+        }
+        if let Some(runtime) = &self.runtime
+            && !runtime.matches_delivery(self.received, &self.latency)
+        {
+            return Err(ValidationError::new("runtime and consumer counts diverged"));
+        }
         let first: Vec<Value> = self
             .first
             .iter()
@@ -134,16 +150,10 @@ impl Stats {
             })
             .collect();
         let runtime = self.runtime.as_ref().map(RuntimeSink::report).transpose()?;
-        if let Some(report) = &runtime
-            && (report["analyzed_facts"] != self.received
-                || report["measured_analyzed_facts"] != self.latency.count())
-        {
-            return Err(ValidationError::new("runtime and consumer counts diverged"));
-        }
         Ok(
             json!({"received_events":self.received,"measured_received_events":self.latency.count(),
             "observed_echo_sequence_gaps":self.sequence_gaps,"last_echo_sequences":self.last,
-            "delivery_latency":self.latency.report(),"first_records":first,
+            "delivery_latency":self.latency.report()?,"first_records":first,
             "runtime":runtime,
             "sink":if self.runtime.is_some() { "bounded-independent-runtime-batches" } else { "bounded-echo-integrity-and-latency-observer-not-runtime-ledger" }}),
         )
@@ -166,6 +176,7 @@ impl Consumer {
             pause: AtomicBool::new(false),
             paused: AtomicBool::new(false),
             measured_since: AtomicU64::new(u64::MAX),
+            resume_ns: OnceLock::new(),
             received: AtomicU64::new(0),
         });
         let state = Arc::clone(&control);
@@ -194,12 +205,21 @@ impl Consumer {
                 while !state.stop.load(Ordering::Acquire) {
                     let count = ring.consume()?;
                     if count == 0 && state.pause.load(Ordering::Acquire) {
-                        stats.borrow_mut().flush_runtime()?;
+                        let mut stats = stats.borrow_mut();
+                        stats.flush_runtime()?;
+                        // Only the drained warmup checkpoint needs a shared count.
+                        state.received.store(stats.received, Ordering::Release);
                         state.paused.store(true, Ordering::Release);
                         while state.pause.load(Ordering::Acquire)
                             && !state.stop.load(Ordering::Acquire)
                         {
                             thread::sleep(Duration::from_millis(1));
+                        }
+                        if let Some(&resume_ns) = state.resume_ns.get() {
+                            stats.latency.resume_at(resume_ns);
+                            if let Some(runtime) = &mut stats.runtime {
+                                runtime.resume_at(resume_ns);
+                            }
                         }
                         state.paused.store(false, Ordering::Release);
                     } else if count == 0 {
@@ -250,6 +270,14 @@ impl Consumer {
     }
     pub(super) fn resume(&self) {
         self.control.pause.store(false, Ordering::Release);
+    }
+    pub(super) fn resume_after_stall(&self) -> Result<(), ValidationError> {
+        self.control
+            .resume_ns
+            .set(monotonic_ns()?)
+            .map_err(|_| ValidationError::new("duplicate consumer resume marker"))?;
+        self.resume();
+        Ok(())
     }
     pub(super) fn failed(&self) -> bool {
         self.thread.as_ref().is_some_and(JoinHandle::is_finished)

@@ -237,7 +237,9 @@ macro_rules! operations {
             }
         }
 
-        const OPERATION_SCHEMAS: &[ReferenceSchema] = &[
+        // Catalog admission compares row identity. A const slice may be
+        // promoted separately at each use in an optimized build.
+        static OPERATION_SCHEMAS: &[ReferenceSchema] = &[
             $(OperationSchema {
                 key: $name,
                 parameters: $parameters,

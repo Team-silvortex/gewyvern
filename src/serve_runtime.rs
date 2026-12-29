@@ -8,7 +8,8 @@ use gewyvern::ledger::FactEnvelope;
 use gewyvern::machine_error::{ErrorCategory, MachineError};
 use gewyvern::protocol_profiles::protocol_target_name_for_template_id;
 use gewyvern::runtime::RuntimeExportContext;
-use silvortex_bounded_io::{append_bounded_private_file, atomic_write_bounded_private_file};
+use silvortex_bounded_io::{append_bounded_private_file, atomic_write_bounded_private_parts};
+use std::borrow::Cow;
 use std::net::TcpListener;
 use std::path::Path;
 use std::time::Duration;
@@ -412,7 +413,7 @@ pub(crate) fn emit_rendered(
 ) -> Result<(), MachineError> {
     emit_rendered_with_checkpoint(
         cli,
-        name,
+        || name,
         export,
         append,
         api_state,
@@ -425,11 +426,16 @@ pub(crate) fn emit_rendered(
 pub(crate) struct CaptureCommit<'a> {
     pub checkpoint: Option<&'a dyn Fn() -> Result<(), MachineError>>,
     pub clock: Option<gewyvern::live_capture::CaptureClock>,
+    pub catalog: Option<&'a std::sync::Arc<crate::data_api::CaptureCatalog>>,
 }
 
-pub(crate) fn emit_rendered_with_checkpoint(
+pub(crate) fn raw_bundle_only(cli: &Cli, publishes_api: bool) -> bool {
+    !publishes_api && cli.json && !cli.summary_only && !cli.findings && cli.report_format.is_none()
+}
+
+pub(crate) fn emit_rendered_with_checkpoint<N: AsRef<str>>(
     cli: &Cli,
-    name: &str,
+    resolve_name: impl FnOnce() -> N,
     export: &ExportBundle,
     append: bool,
     api_state: Option<&ApiState>,
@@ -438,10 +444,27 @@ pub(crate) fn emit_rendered_with_checkpoint(
 ) -> Result<(), MachineError> {
     // Analysis can call the configured sidecar. Only rendering is optional.
     let analysis = analysis_snapshot(export);
-    let protocol_surface = if api_state.is_some() || cli.report_format.is_some() {
-        protocol_surface_for_target(name)
+    // Raw bundles carry their own template ID. Do not scan the protocol
+    // registry just to produce a display label that nobody will read.
+    if raw_bundle_only(cli, api_state.is_some()) {
+        write_rendered_output(cli, export.to_json(), append)?;
+        return capture_commit.checkpoint.map_or(Ok(()), |commit| commit());
+    }
+    let dynamic_name;
+    let (name, protocol_surface) = if let Some(run) = capture_commit.catalog {
+        (
+            run.target.as_deref().unwrap_or(SOCKET_SESSION_TARGET_NAME),
+            run.surface.clone(),
+        )
     } else {
-        None
+        dynamic_name = resolve_name();
+        let name = dynamic_name.as_ref();
+        let surface = if api_state.is_some() || cli.report_format.is_some() {
+            protocol_surface_for_target(name)
+        } else {
+            None
+        };
+        (name, surface)
     };
     let view = TargetView {
         name,
@@ -454,7 +477,12 @@ pub(crate) fn emit_rendered_with_checkpoint(
         .as_ref()
         .zip(export.capture.as_ref())
         .map(|((_, target), status)| {
-            PublishedCapture::prepare(status, &target.export_json, capture_commit.clock)
+            PublishedCapture::prepare(
+                status,
+                &target.export_json,
+                capture_commit.clock,
+                capture_commit.catalog,
+            )
         })
         .transpose()
         .map_err(|message| {
@@ -469,7 +497,7 @@ pub(crate) fn emit_rendered_with_checkpoint(
     let rendered = view.output(cli, prepared.as_ref().map(|(_, target)| target));
     let pending = if let Some(commit) = capture_commit.checkpoint {
         // Do not announce or archive a successful capture before both writes succeed.
-        write_rendered_output(cli, &rendered, append)?;
+        write_rendered_output(cli, rendered, append)?;
         commit()?;
         None
     } else {
@@ -504,7 +532,7 @@ pub(crate) fn emit_rendered_with_checkpoint(
         }
     }
     if let Some(rendered) = pending {
-        write_rendered_output(cli, &rendered, append)?;
+        write_rendered_output(cli, rendered, append)?;
     }
     Ok(())
 }
@@ -544,7 +572,7 @@ fn emit_scan_outputs(
         None => scan_report_text_with_analyses_and_surfaces(outputs, &analyses, &protocol_surfaces),
     };
     let Some(state) = api_state else {
-        return write_rendered_output(cli, &render(format), append);
+        return write_rendered_output(cli, render(format), append);
     };
 
     let targets = outputs
@@ -589,14 +617,26 @@ fn emit_scan_outputs(
             "failed to persist latest api snapshot",
         );
     }
-    write_rendered_output(cli, &rendered, append)
+    write_rendered_output(cli, rendered, append)
 }
 
-fn write_rendered_output(cli: &Cli, rendered: &str, append: bool) -> Result<(), MachineError> {
+fn write_rendered_output<'a>(
+    cli: &Cli,
+    rendered: impl Into<Cow<'a, str>>,
+    append: bool,
+) -> Result<(), MachineError> {
+    let rendered = rendered.into();
     let locale = UiLocale::detect();
     if let Some(path) = cli.out_path.as_deref() {
-        let output = format!("{rendered}\n");
         if append {
+            let output = match rendered {
+                Cow::Owned(mut text) => {
+                    text.reserve_exact(1);
+                    text.push('\n');
+                    text
+                }
+                Cow::Borrowed(text) => format!("{text}\n"),
+            };
             append_bounded_private_file(
                 Path::new(path),
                 output.as_bytes(),
@@ -619,9 +659,9 @@ fn write_rendered_output(cli: &Cli, rendered: &str, append: bool) -> Result<(), 
                 )
             })?;
         } else {
-            atomic_write_bounded_private_file(
+            atomic_write_bounded_private_parts(
                 Path::new(path),
-                output.as_bytes(),
+                &[rendered.as_bytes(), b"\n"],
                 MAX_RENDERED_OUTPUT_BYTES,
             )
             .map_err(|error| {

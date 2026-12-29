@@ -105,7 +105,7 @@ fn failed_capture_checkpoint_leaves_export_readable_without_publishing_api_succe
     };
     let err = crate::serve_runtime::emit_rendered_with_checkpoint(
         &cli,
-        "scan:http:request",
+        || "scan:http:request",
         &export,
         false,
         Some(&state),
@@ -140,7 +140,7 @@ fn api_archive_failure_is_reported_independently_of_rendered_output_failure() {
     let mut diagnostic = None;
     let err = crate::serve_runtime::emit_rendered_with_checkpoint(
         &cli,
-        "scan:http:request",
+        || "scan:http:request",
         &export,
         false,
         Some(&state),

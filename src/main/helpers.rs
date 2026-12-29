@@ -13,7 +13,6 @@ use silvortex_bounded_io::{atomic_write_bounded_private_file, read_bounded_utf8_
 use std::collections::HashSet;
 use std::net::ToSocketAddrs;
 use std::path::Path;
-use std::time::SystemTime;
 
 use crate::runtime_events::EVENT_WRITE_FAILED;
 use crate::runtime_logging::log_error_event;
@@ -249,19 +248,9 @@ pub(crate) fn run_session(
     facts: Vec<FactEnvelope>,
 ) -> Result<ExportBundle, MachineError> {
     let config = SessionConfig::for_template(template).map_err(MachineError::from)?;
-    let mut session = RuntimeSession::start(config).map_err(MachineError::from)?;
-    let window_end = facts
-        .iter()
-        .map(|fact| fact.ts)
-        .max()
-        .unwrap_or(SystemTime::UNIX_EPOCH);
-
-    for fact in facts {
-        session.ingest(fact);
-    }
-    session.freeze(window_end);
-
-    Ok(session.into_export_bundle())
+    RuntimeSession::from_batch(config, facts)
+        .map(RuntimeSession::into_export_bundle)
+        .map_err(MachineError::from)
 }
 
 pub(crate) fn run_binding_session(
@@ -270,17 +259,8 @@ pub(crate) fn run_binding_session(
     context: &RuntimeExportContext,
 ) -> Result<ExportBundle, MachineError> {
     let config = SessionConfig::for_binding(binding).map_err(MachineError::from)?;
-    let mut session = RuntimeSession::start(config).map_err(MachineError::from)?;
-    let window_end = facts
-        .iter()
-        .map(|fact| fact.ts)
-        .max()
-        .unwrap_or(SystemTime::UNIX_EPOCH);
-
-    for fact in facts {
-        session.ingest(fact.clone());
-    }
-    session.freeze(window_end);
+    let session =
+        RuntimeSession::from_batch(config, facts.iter().cloned()).map_err(MachineError::from)?;
     Ok(session.into_export_bundle_with_context(context))
 }
 

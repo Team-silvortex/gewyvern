@@ -263,9 +263,26 @@ impl CaptureClock {
     }
 }
 
+fn udp_load_error(error: std::io::Error, log: &[u8]) -> CaptureError {
+    // An EINVAL alone does not identify the missing capability. Match the
+    // verifier's rejection, never a source annotation or a successful call.
+    let diagnostic = log.split(|&b| b == 0).next().unwrap_or_default();
+    if diagnostic.split(|&b| b == b'\n').any(|line| {
+        line == b"program of this type cannot use helper bpf_get_netns_cookie#122"
+            || line == b"unknown func bpf_get_netns_cookie#122"
+    }) {
+        return CaptureError::new(
+            "capture_netns_cookie_unsupported",
+            "UDP capture requires bpf_get_netns_cookie for cgroup_skb; use a kernel that supports it",
+        );
+    }
+    CaptureError::new("capture_object_load_failed", error.to_string())
+}
+
 pub struct Collector {
     api: Api,
     object: Option<NonNull<c_void>>,
+    verifier_log: Vec<u8>,
     ring: Option<NonNull<c_void>>,
     links: Vec<OwnedFd>,
     scope: File,
@@ -291,6 +308,7 @@ impl Collector {
         let mut collector = Self {
             api,
             object: None,
+            verifier_log: vec![0; 128 * 1024],
             ring: None,
             links: Vec::new(),
             scope,
@@ -327,11 +345,36 @@ impl Collector {
             "capture_object_open_failed",
         )?;
         collector.object = Some(object);
+        let program = |name: &std::ffi::CStr| {
+            collector.api.pointer(
+                unsafe { (collector.api.find_program)(object.as_ptr(), name.as_ptr()) },
+                "capture_program_missing",
+            )
+        };
+        let programs = [(program(c"udp_ingress")?, 0), (program(c"udp_egress")?, 1)];
+        // libbpf loads programs serially. Use a private failure buffer rather
+        // than changing the process-wide logger or exposing verifier output.
+        let log = &mut collector.verifier_log;
+        for (prog, _) in programs {
+            // SAFETY: the collector closes the object before dropping the buffer.
+            let rc = unsafe {
+                (collector.api.set_log_buf)(prog.as_ptr(), log.as_mut_ptr().cast(), log.len())
+            };
+            if rc != 0 {
+                return Err(CaptureError::new(
+                    "capture_object_load_failed",
+                    format!("cannot configure private verifier diagnostic ({rc})"),
+                ));
+            }
+        }
         if unsafe { (collector.api.load)(object.as_ptr()) } != 0 {
-            return Err(CaptureError::new(
-                "capture_object_load_failed",
-                std::io::Error::last_os_error().to_string(),
-            ));
+            return Err(udp_load_error(std::io::Error::last_os_error(), log));
+        }
+        // Keep the allocation alive if the library refuses to detach either pointer.
+        if programs.iter().all(|(prog, _)| unsafe {
+            (collector.api.set_log_buf)(prog.as_ptr(), std::ptr::null_mut(), 0) == 0
+        }) {
+            *log = Vec::new();
         }
         let events = unsafe { (collector.api.map_fd)(object.as_ptr(), c"events".as_ptr()) };
         collector.counters_fd =
@@ -353,11 +396,7 @@ impl Collector {
             },
             "capture_ring_open_failed",
         )?);
-        for (name, direction) in [(c"udp_ingress", 0), (c"udp_egress", 1)] {
-            let program = collector.api.pointer(
-                unsafe { (collector.api.find_program)(object.as_ptr(), name.as_ptr()) },
-                "capture_program_missing",
-            )?;
+        for (program, direction) in programs {
             let fd = unsafe { (collector.api.program_fd)(program.as_ptr()) };
             if fd < 0 {
                 return Err(CaptureError::new(
@@ -406,10 +445,11 @@ impl Collector {
         for record in records.drain(..) {
             self.snapshot.received += 1;
             match self.decode(record) {
-                Ok(fact) => {
+                Ok(Some(fact)) => {
                     let delta = self.facts.push(fact, now);
                     self.account_facts(delta);
                 }
+                Ok(None) => self.snapshot.userspace_dropped += 1,
                 Err(_) => self.snapshot.decode_rejected += 1,
             }
         }
@@ -423,7 +463,7 @@ impl Collector {
         self.snapshot.decode_rejected += delta.decode_rejected;
     }
 
-    fn decode(&mut self, record: Record) -> Result<FactEnvelope, CaptureError> {
+    fn decode(&mut self, record: Record) -> Result<Option<FactEnvelope>, CaptureError> {
         if record.version != 2
             || record.outbound > 1
             || ![4, 6].contains(&record.ip_version)
@@ -477,12 +517,14 @@ impl Collector {
                 PacketDir::Ingress
             },
         };
-        let mut fact = match offload {
-            Some(metadata) => datagram.into_offload_segment_fact(observation, metadata),
-            None => datagram.into_fact(observation),
-        }
-        .map_err(|e| CaptureError::new(e.code(), e.to_string()))?;
-        if let crate::ledger::FactKind::PacketMeta(p) = &mut fact.kind
+        let mut fact = self
+            .facts
+            .prepare_datagram(datagram, observation, offload)
+            .map_err(|e| CaptureError::new(e.code(), e.to_string()))?;
+        if let Some(FactEnvelope {
+            kind: crate::ledger::FactKind::PacketMeta(p),
+            ..
+        }) = &mut fact
             && (p.l3_proto, p.local_port, p.remote_port) == (0x86dd, Some(546), Some(547))
         {
             let local = if record.outbound == 1 {
@@ -500,6 +542,7 @@ impl Collector {
                 )));
             }
         }
+        // Preserve ID gaps for successfully decoded but over-budget events.
         self.next_id = self
             .next_id
             .checked_add(1)
@@ -576,6 +619,26 @@ impl Drop for Collector {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn unsupported_namespace_helper_requires_an_explicit_verifier_rejection() {
+        let classify =
+            |log: &[u8]| udp_load_error(std::io::Error::from_raw_os_error(libc::EINVAL), log);
+        let error = classify(b"other lines\nprogram of this type cannot use helper bpf_get_netns_cookie#122\nprivate details\0");
+        assert_eq!(error.code, "capture_netns_cookie_unsupported");
+        assert_eq!(
+            classify(b"unknown func bpf_get_netns_cookie#122\n").code,
+            error.code
+        );
+        assert!(!error.detail.contains("private"));
+        for unrelated in [
+            b"".as_slice(),
+            b"220: (85) call bpf_get_netns_cookie#122",
+            b"program of this type cannot use helper bpf_get_socket_cookie#46",
+            b"truncated\0unknown func bpf_get_netns_cookie#122",
+        ] {
+            assert_eq!(classify(unrelated).code, "capture_object_load_failed");
+        }
+    }
     #[test]
     fn product_record_layout_and_scope_admission() {
         assert_eq!(size_of::<Record>(), 232);

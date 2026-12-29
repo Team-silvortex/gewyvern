@@ -10,6 +10,7 @@ pub(super) struct Api {
     pub load: unsafe extern "C" fn(*mut c_void) -> c_int,
     pub close: unsafe extern "C" fn(*mut c_void),
     pub find_program: unsafe extern "C" fn(*const c_void, *const c_char) -> *mut c_void,
+    pub set_log_buf: unsafe extern "C" fn(*mut c_void, *mut c_char, usize) -> c_int,
     pub program_fd: unsafe extern "C" fn(*const c_void) -> c_int,
     pub map_fd: unsafe extern "C" fn(*const c_void, *const c_char) -> c_int,
     pub obj_info: unsafe extern "C" fn(c_int, *mut c_void, *mut u32) -> c_int,
@@ -55,6 +56,10 @@ impl Api {
                 find_program: symbol!(
                     "bpf_object__find_program_by_name",
                     unsafe extern "C" fn(*const c_void, *const c_char) -> *mut c_void
+                ),
+                set_log_buf: symbol!(
+                    "bpf_program__set_log_buf",
+                    unsafe extern "C" fn(*mut c_void, *mut c_char, usize) -> c_int
                 ),
                 program_fd: symbol!(
                     "bpf_program__fd",

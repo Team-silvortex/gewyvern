@@ -1,6 +1,7 @@
 use super::*;
 use crate::external_analysis::{set_external_analysis_config, test_guard};
 use crate::report_runtime::{findings_json, scan_report_json, summary_json, summary_line};
+use silvortex_bounded_io::atomic_write_bounded_private_file;
 use std::borrow::Cow;
 use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -55,6 +56,65 @@ fn selected_output_matches_the_api_and_does_not_rebuild_cached_views() {
             !cli.findings || cli.json
         );
     }
+}
+
+#[test]
+fn raw_bundle_skips_display_lookup_but_still_checkpoints_after_output() {
+    let _guard = test_guard();
+    set_external_analysis_config(None);
+    let root = std::env::temp_dir().join(format!(
+        "gewyvern-raw-checkpoint-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&root).unwrap();
+    let path = root.join("export.json");
+    let cli = Cli::from_args(
+        ["--demo", "tcp", "--json", "--out", path.to_str().unwrap()].map(str::to_owned),
+    )
+    .unwrap();
+    let binding =
+        gewyvern::dsl::compile_file(&crate::tests::dsl_fixture_path("http_request_path.gewy"))
+            .unwrap();
+    let export = crate::run_binding_demo(binding);
+    let calls = std::cell::Cell::new(0);
+    let checkpoint = || {
+        calls.set(calls.get() + 1);
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            format!("{}\n", export.to_json())
+        );
+        Err(MachineError::new(
+            "capture_status_write_failed",
+            ErrorCategory::Io,
+            "failed",
+            true,
+            1,
+        ))
+    };
+    let emit = || {
+        emit_rendered_with_checkpoint(
+            &cli,
+            || -> &'static str { panic!("unexpected display name lookup") },
+            &export,
+            false,
+            None,
+            CaptureCommit {
+                checkpoint: Some(&checkpoint),
+                ..Default::default()
+            },
+            |_| panic!("no API persistence"),
+        )
+    };
+    assert_eq!(emit().unwrap_err().code, "capture_status_write_failed");
+    fs::remove_file(&path).unwrap();
+    fs::create_dir(&path).unwrap();
+    assert_eq!(emit().unwrap_err().code, "output_write_failed");
+    assert_eq!(calls.get(), 1, "failed writes cannot advance status");
+    fs::remove_dir_all(root).unwrap();
 }
 
 #[test]

@@ -1,6 +1,9 @@
 #[cfg(unix)]
 #[path = "socket_input_tdd/service.rs"]
 mod service;
+#[cfg(unix)]
+#[path = "support/socket_directory.rs"]
+mod socket_directory;
 
 #[cfg(target_family = "unix")]
 mod unix_socket_tests {
@@ -11,20 +14,14 @@ mod unix_socket_tests {
     use std::io::Write;
     use std::os::unix::net::UnixStream;
     use std::thread;
-    use std::time::{Duration, SystemTime};
+    use std::time::Duration;
 
     #[test]
     #[ignore = "requires local unix socket bind permissions"]
     fn unix_socket_session_ingests_fact_json_lines_and_exports_udp_session() {
-        let socket_path = format!(
-            "/tmp/gw-{}-{}.sock",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .unwrap()
-                .as_millis()
-        );
-        let listener = bind_unix_socket_listener(&socket_path).unwrap();
+        let directory = super::socket_directory::SocketDirectory::new();
+        let socket_path = directory.socket();
+        let listener = bind_unix_socket_listener(socket_path.to_str().unwrap()).unwrap();
         assert!(fs::metadata(&socket_path).is_ok());
 
         let handle = thread::spawn(move || {

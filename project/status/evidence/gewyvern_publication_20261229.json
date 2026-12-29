@@ -1,0 +1,408 @@
+{
+  "schema_version": 1,
+  "observed_on": "2026-12-29",
+  "source": {
+    "base": "589b56ba1ba4cd493b6fd4241f59319456208cf8",
+    "working_tree": true,
+    "release_artifact": false,
+    "collector_sha256": "4a27839b059653486b0d825b5dfe1d0bebf2fbe72d0453336982311483a0dd39",
+    "tests": [
+      "production_capture_cli_lifecycle_and_loss",
+      "service_catalog::continuous_cli_pins_catalog_until_restart",
+      "service_pressure::continuous_cli_recovers_after_ring_backpressure",
+      "service_pipeline::continuous_cli_bounds_in_flight_publication_and_drains_on_stop"
+    ],
+    "control_runner_sha256": "23702afbd277ac552b03d59349d822c867df1f65cee755878aedacbd2c138e33",
+    "gate_runner_sha256": "0085cff179649f85528c2627c3ada31db6b4736aa0ae3346afed723d5b9e9de5",
+    "gate_engine_sha256": "3284cff2969bf4d61d82e00c22e0c0f205ea4b0112e8caa4d2383854d138753f"
+  },
+  "scope": {
+    "kernel": "7.3.8+deb13-cloud-arm64",
+    "synthetic_loopback": true,
+    "real_kernel_bpf": true,
+    "physical_hosts": 1,
+    "guest_nic": false,
+    "storage": "guest RAM",
+    "live_binding": false
+  },
+  "projection": "Terminal status only. Replaced run IDs, cgroups and UDP ports. Example selectors are not host identities. Counters and state are unmodified; no retained facts or event timestamps included.",
+  "reader_replay": {
+    "host": "macOS 27.0.1 (26A434), arm64",
+    "desktop": "Avalonia .NET 10.0.201 Release build for osx-arm64; native window, not NativeAOT",
+    "rust": "Rust 1.98.0 lean, LeseLang 0.5.1",
+    "installed": false,
+    "provider_used": false,
+    "daemon_started": false,
+    "live_identity": false,
+    "first_use_tested": false,
+    "sha256": {
+      "leserpent": "37442ae26c88b40477a4138bd3b6dd4a0ac95189b110217e01229e3fa0f992eb",
+      "leserpentd": "a8cd027c1da06cc3fb0289dac7163e0b8d50e6b20505f39b1c6a606e957a8d50",
+      "leserpent-lese": "60b59bf86c6c7afe4b8ea3f21fd668c7c8a62dd9d8ef4011077a2bd99196f03d",
+      "Leserpent.Avalonia": "a09ba303c91734291545ed31bd312c1f38aaadff952ee18c49416d9ae73b0912",
+      "Leserpent.Avalonia.dll": "8f082390b7a96d6e4c66dd60a6b7009f7a17303257cdf2999572f47e3c3b7b15",
+      "crates/leserpent-cli/tests/live_evidence/publication.rs": "4e7919e29f484c477f2c3c50f5ab7b91d4cbf4a3183cd004b64795de2d1504a5",
+      "crates/leserpent-cli/tests/saved_evidence/publication.rs": "f087b4edb67e7fd97a6da8c2700c050676a20e91bc79f2acb9ddd97a321712f5",
+      "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.PairProbe.cs": "4f86354566b3aa613fb828b74753ec8ae75296e440127827ac0841d6a9986c79",
+      "docs/examples/dns-saved-a.json": "2e62415801f87fdebc16e62eff0be88d7760c3f8510d73800972be6dee23ca24",
+      "docs/examples/dns-saved-b.json": "c36e6a539c5e7a2f6d97ae7f9424afc97db1f6771fc885ca8c1bd496572d0cbb",
+      "crates/leserpent-cli/tests/live_evidence/pair.rs": "0c40c7da7ff5048b28dd2627111d0a07157b937aff942824d8b58c175c9ebfe0"
+    },
+    "cli": {
+      "suite": "leserpent-cli/saved_evidence",
+      "include_ignored": true,
+      "passed": 13,
+      "failed": 0
+    },
+    "window": {
+      "test": "publication::saved_publications_replacing_one_file_match_the_cli_in_one_window",
+      "first_trial_comparisons": 10,
+      "final_trial_comparisons": 15,
+      "reviewed": 6,
+      "plain": 9,
+      "report_mismatches": 0,
+      "initial_overlap_ms": 19,
+      "restored_overlap_ms": 19,
+      "status_cli_exit": 3,
+      "missing_cli_exit": 3,
+      "restored_cli_exit": 0,
+      "inputs": "Final trial: two saved examples, six replaced terminal snapshots (plain then verified), missing B and restored B. Same paths and window per trial; compare typed reports after normalizing omitted optional fields. No automatic file watching.",
+      "scope": "Typed reports agree after optional-field normalization. Separately checked the rendered summary, status, run, counter labels and values, timeline and review feedback. No user comprehension, installation or full visual-coverage claim.",
+      "first_trial_driver_sha256": "b314e75f31bdb07f2c221fd43ab55abf882ed18b8d1eafa8e63ca976f3d3b31f",
+      "clean_status": "unknown_span/status_only",
+      "missing_file": "gaps/missing/no_capture"
+    },
+    "without_evaluator": {
+      "method": "Separate local probe; unbundled desktop, CLI and helper with no adjacent leserpent-lese. Same file sequence with plain window reads only. Explicit missing-evaluator checks used the CLI.",
+      "manual_probe_sha256": "573a6f8f952ebf3cbedc743ec0bfc5ad5caec8dd66b6f70e292839a10fad4d6a",
+      "plain_pairs": 9,
+      "report_mismatches": 0,
+      "explicit_unavailable": 9,
+      "explicit_exit": 2,
+      "comparison_preserved": true,
+      "earlier_build_differences": {
+        "Leserpent.Avalonia.dll": "078e42c21a91de969a9f4ec50c99418d43fe1c4b3138607d7628bb69e481c5ec",
+        "crates/leserpent-cli/tests/live_evidence/publication.rs": "3d7a7a06521d836a06ffc50cf9b0786bcab60cc2ee0eac830dd76378397ad842",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.PairProbe.cs": "baecd8cbff7427af3603938ae221ae4926fecf97be4f86da52da461205772387",
+        "crates/leserpent-cli/tests/live_evidence/pair.rs": "8b57f737ea25b6f2d811135ff020cb60df4aac72d782c2b7248a8a8a8b27833f"
+      }
+    },
+    "reselection": {
+      "entry": "--verify-saved-evidence-window",
+      "sessions": 3,
+      "valid_late_receipts": 6,
+      "release_while_b_missing": 3,
+      "release_after_same_b_restored": 3,
+      "stale_commits": 0,
+      "fresh_reviews": 6,
+      "unchanged": "Left selection and both aliases, rule path; comparison rereads the inputs. The old receipt was verified independently before changing B.",
+      "mechanism": "Real Avalonia clear-B event; restore via the file-selection handler. The local Lese helper finished before each change. Delivery of its reply was held while the new selection was compared. No second review before the old visit drained.",
+      "not_tested": "No OS file picker, physical input, unattended resumption, durable task transfer, installed package or live account.",
+      "receipt": "Saved reselection: held_valid_read=true missing_b=true restored_b=true late_discarded=true fresh_review=true",
+      "sha256": {
+        "Leserpent.Avalonia.dll": "a6ed79bd62631dc27f8609637eca4fe09760b2ee40041172c0682238001e34e8",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.PairProbe.cs": "4b9a57f72f2243e3a188ee0a647677d82628188f8e15e7e4e4d233946c7bd5a4",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.cs": "c1730dfa0f135709c0d194362ba38bc3bda9f9c4bfeb2c013ae89af9f883822e",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/LeserpentApp.cs": "8436a3748b9bb69c8606efe7e7bec733f598af303735fdbc9201de06adfde52f",
+        "docs/examples/dns-overlap.lese": "0ff79780aaddfefbd195be3f99336a51b955ec46e8e3ac328eb1dd09014b8d00"
+      },
+      "repeat_window_checks": [
+        "saved_publications_replacing_one_file_match_the_cli_in_one_window",
+        "absent_evaluator_preserves_results_and_restoring_it_recovers_in_place"
+      ]
+    },
+    "evaluator_recovery": {
+      "test": "publication::absent_evaluator_preserves_results_and_restoring_it_recovers_in_place",
+      "method": "Unbundled macOS window; private copies of the CLI and helper. Exercised the real review control with the optional evaluator absent, restored and removed again. No modification to an installed product.",
+      "windows": 1,
+      "comparisons": 5,
+      "plain": 2,
+      "review_verified": 1,
+      "review_unavailable": 2,
+      "unavailable_cli_exit": 2,
+      "verified_cli_exit": 0,
+      "report_preserved": true,
+      "stale_success": false
+    }
+  },
+  "nonempty_handoff": {
+    "collector_sha256": "4a27839b059653486b0d825b5dfe1d0bebf2fbe72d0453336982311483a0dd39",
+    "engine_sha256": "3284cff2969bf4d61d82e00c22e0c0f205ea4b0112e8caa4d2383854d138753f",
+    "runner_sha256": "3fa142961d065fa9fd0a50963111c392d4a8a13a65e5c57c0e748b88fcfe099c",
+    "pipeline_test_sha256": "2ff307c3f3a0be9b365a2817f7d6379428aa827a95a845e30ba012c0aab49276",
+    "window_ms": 3000,
+    "max_facts": 4096,
+    "ring_kib": 256,
+    "scope": "Fresh guests. Gate the first 64 observations during analysis, add 8000 in the open window. Each terminal status was stopped, incomplete and reconciled with the export in the same run. Not part of the six reader samples.",
+    "interpretation": "Only read_first sampled both exports. stop_pending requested stop before releasing analysis and checked the terminal IDs, not the transient first file. Inclusive ranges require each ID exactly once within that export. Not evidence of a durable log.",
+    "excluded_probe": {
+      "attempts": 2,
+      "runner_sha256": "2f30593be3d719393691339af67271152cc1b65d973db7f8efc780e925c11f9b",
+      "engine_sha256": "45334ad5b2087fe2592dc88d165ca770d1ce6b048b2de89681a211cedb6691af",
+      "test_exit": 101,
+      "reason": "A previous test expected the helper to copy the first export on a second analysis call. No copy was found. The diagnostic rerun logged one analyze-json call for that case. Helper counts are not publication counts. Neither attempt verified the handoff."
+    },
+    "trials": [
+      {
+        "label": "windows1",
+        "vcpu": 4,
+        "read_first": {
+          "blocked_load_ms": 1018,
+          "first_ids_inclusive": [1,64],
+          "terminal_ids_inclusive": [65,4160],
+          "terminal_facts": 4096,
+          "matched": 8064,
+          "retained": 4160,
+          "ring_dropped": 0,
+          "userspace_dropped": 3904,
+          "exit": 3
+        },
+        "stop_pending": {
+          "blocked_load_ms": 1019,
+          "first_ids_inclusive": null,
+          "terminal_ids_inclusive": [65,4160],
+          "terminal_facts": 4096,
+          "matched": 8064,
+          "retained": 4160,
+          "ring_dropped": 0,
+          "userspace_dropped": 3904,
+          "exit": 3,
+          "contender_after_detach": "capture_scope_busy"
+        }
+      },
+      {
+        "label": "windows2",
+        "vcpu": 4,
+        "read_first": {
+          "blocked_load_ms": 1011,
+          "first_ids_inclusive": [1,64],
+          "terminal_ids_inclusive": [65,4160],
+          "terminal_facts": 4096,
+          "matched": 8064,
+          "retained": 4160,
+          "ring_dropped": 0,
+          "userspace_dropped": 3904,
+          "exit": 3
+        },
+        "stop_pending": {
+          "blocked_load_ms": 1028,
+          "first_ids_inclusive": null,
+          "terminal_ids_inclusive": [65,4160],
+          "terminal_facts": 4096,
+          "matched": 8064,
+          "retained": 4160,
+          "ring_dropped": 0,
+          "userspace_dropped": 3904,
+          "exit": 3,
+          "contender_after_detach": "capture_scope_busy"
+        }
+      },
+      {
+        "label": "windows3",
+        "vcpu": 2,
+        "read_first": {
+          "blocked_load_ms": 1091,
+          "first_ids_inclusive": [1,64],
+          "terminal_ids_inclusive": [65,4160],
+          "terminal_facts": 4096,
+          "matched": 8064,
+          "retained": 4160,
+          "ring_dropped": 0,
+          "userspace_dropped": 3904,
+          "exit": 3
+        },
+        "stop_pending": {
+          "blocked_load_ms": 1022,
+          "first_ids_inclusive": null,
+          "terminal_ids_inclusive": [65,4160],
+          "terminal_facts": 4096,
+          "matched": 8064,
+          "retained": 4160,
+          "ring_dropped": 0,
+          "userspace_dropped": 3904,
+          "exit": 3,
+          "contender_after_detach": "capture_scope_busy"
+        }
+      }
+    ]
+  },
+  "catalog_restart": {
+    "changed_between_windows": true,
+    "detached": true,
+    "mode": "capture-catalog-restart",
+    "new_run_id": true,
+    "observations_per_run": 128,
+    "ok": true,
+    "running_and_archive_agree": true,
+    "same_registry": true
+  },
+  "cases": [
+    {
+      "case": "service_api_sigterm_and_exclusion",
+      "nonempty_windows": 16,
+      "running_history_snapshots": 0,
+      "snapshot": {
+        "cgroup": "/sys/fs/cgroup/example-control",
+        "decode_rejected": "0",
+        "final_accounted": true,
+        "incomplete": false,
+        "kernel": {
+          "malformed": "0",
+          "matched": "800",
+          "no_cookie": "0",
+          "ring_dropped": "0",
+          "unsupported": "0"
+        },
+        "received": "800",
+        "retained": "800",
+        "run_id": "1-100000",
+        "schema_version": 1,
+        "state": "stopped",
+        "udp_port": 50053,
+        "userspace_dropped": "0"
+      },
+      "terminal_history_snapshots": 1,
+      "exit_code": 0
+    },
+    {
+      "case": "forced_ring",
+      "exit_code": 3,
+      "snapshot": {
+        "cgroup": "/sys/fs/cgroup/example-ring",
+        "decode_rejected": "0",
+        "final_accounted": true,
+        "incomplete": true,
+        "kernel": {
+          "malformed": "0",
+          "matched": "176384",
+          "no_cookie": "0",
+          "ring_dropped": "15292",
+          "unsupported": "0"
+        },
+        "received": "161092",
+        "retained": "161092",
+        "run_id": "2-100000",
+        "schema_version": 1,
+        "state": "stopped",
+        "udp_port": 50053,
+        "userspace_dropped": "0"
+      }
+    },
+    {
+      "blocked_load_ms": 1254,
+      "case": "resume",
+      "exit_code": 3,
+      "snapshot": {
+        "cgroup": "/sys/fs/cgroup/example-gate",
+        "decode_rejected": "0",
+        "final_accounted": true,
+        "incomplete": true,
+        "kernel": {
+          "malformed": "0",
+          "matched": "12000",
+          "no_cookie": "0",
+          "ring_dropped": "0",
+          "unsupported": "0"
+        },
+        "received": "12000",
+        "retained": "8096",
+        "run_id": "3-100000",
+        "schema_version": 1,
+        "state": "stopped",
+        "udp_port": 50053,
+        "userspace_dropped": "3904"
+      }
+    },
+    {
+      "blocked_load_ms": 1125,
+      "case": "stop",
+      "exit_code": 3,
+      "snapshot": {
+        "cgroup": "/sys/fs/cgroup/example-gate",
+        "decode_rejected": "0",
+        "final_accounted": true,
+        "incomplete": true,
+        "kernel": {
+          "malformed": "0",
+          "matched": "8000",
+          "no_cookie": "0",
+          "ring_dropped": "0",
+          "unsupported": "0"
+        },
+        "received": "8000",
+        "retained": "4096",
+        "run_id": "4-100000",
+        "schema_version": 1,
+        "state": "stopped",
+        "udp_port": 50053,
+        "userspace_dropped": "3904"
+      },
+      "contender_after_detach": "capture_scope_busy"
+    },
+    {
+      "blocked_load_ms": 1216,
+      "case": "write_failure",
+      "exit_code": 1,
+      "snapshot": {
+        "cgroup": "/sys/fs/cgroup/example-gate",
+        "decode_rejected": "0",
+        "final_accounted": true,
+        "incomplete": true,
+        "kernel": {
+          "malformed": "0",
+          "matched": "8000",
+          "no_cookie": "0",
+          "ring_dropped": "0",
+          "unsupported": "0"
+        },
+        "received": "8000",
+        "retained": "4096",
+        "run_id": "5-100000",
+        "schema_version": 1,
+        "state": "failed",
+        "udp_port": 50053,
+        "userspace_dropped": "3904"
+      },
+      "contender_after_detach": "capture_scope_busy"
+    },
+    {
+      "case": "same_path_restart",
+      "exit_code": 0,
+      "after": "write_failure",
+      "snapshot": {
+        "cgroup": "/sys/fs/cgroup/example-gate",
+        "decode_rejected": "0",
+        "final_accounted": true,
+        "incomplete": false,
+        "kernel": {
+          "malformed": "0",
+          "matched": "64",
+          "no_cookie": "0",
+          "ring_dropped": "0",
+          "unsupported": "0"
+        },
+        "received": "64",
+        "retained": "64",
+        "run_id": "6-100000",
+        "schema_version": 1,
+        "state": "stopped",
+        "udp_port": 50053,
+        "userspace_dropped": "0"
+      }
+    }
+  ],
+  "gate_repeat": {
+    "prior_runner_sha256": "8efc786a9e04ece1becaff432515ba1d43a46253b4c9168885e6c739f0528ca2",
+    "prior_blocked_load_ms": [
+      1018,
+      1033,
+      1023
+    ],
+    "case_order": [
+      "resume",
+      "stop",
+      "write_failure"
+    ],
+    "matching_counts_and_state": true
+  }
+}

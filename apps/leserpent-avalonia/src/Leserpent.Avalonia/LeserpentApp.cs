@@ -67,6 +67,7 @@ internal sealed class LeserpentApp : Application
                 return;
             }
             if (desktop.Args is ["--verify-hub-topology"] or ["--verify-hub-lese"]
+                or ["--verify-saved-evidence-pair", _, _]
                 || desktop.Args is ["--verify-saved-evidence-window", _, _, ..] && desktop.Args.Length <= 6)
             {
                 ConfigureHubTopologyVerification(desktop);
@@ -728,13 +729,22 @@ internal sealed class LeserpentApp : Application
                         await window.ProbeHubRuleAsync();
                         Console.WriteLine("Hub Lese: registered=true scoped=true filtered=true retained=true stale_discarded=true edit_reset=true write_denied=true");
                     }
+                    if (desktop.Args is ["--verify-saved-evidence-pair", var first, var second])
+                    {
+                        var comparison = await window.ProbeSavedEvidenceEntry();
+                        await comparison.ProbeSavedPairAsync(first, second);
+                        comparison.Close();
+                    }
                     if (desktop.Args is ["--verify-saved-evidence-window", var a, var b, ..] probe)
                     {
                         var comparison = await window.ProbeSavedEvidenceEntry();
                         var rule = probe.ElementAtOrDefault(probe.Length >= 5 ? 5 : 3);
                         await comparison.ProbeAsync(a, b, rule);
                         if (rule != null)
+                        {
+                            Console.WriteLine("Saved reselection: held_valid_read=true missing_b=true restored_b=true late_discarded=true fresh_review=true");
                             Console.WriteLine("Timeline planner: transport=memory staged=true visible_only=true paste=true approval=true cancellation=true receipt=true");
+                        }
                         if (probe.Length >= 5)
                         {
                             await comparison.ProbeRecordsAsync(b, probe[3], probe[4], rule);

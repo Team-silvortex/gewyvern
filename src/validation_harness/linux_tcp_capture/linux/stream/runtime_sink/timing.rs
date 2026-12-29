@@ -64,7 +64,7 @@ impl Timing {
         })
     }
 
-    pub(super) fn record(&mut self, start: Stamp) -> Result<(), ValidationError> {
+    pub(super) fn record(&mut self, start: Stamp) -> Result<Duration, ValidationError> {
         #[cfg(test)]
         let allocations = allocations::snapshot().since(start.allocations);
         let cpu = start
@@ -79,7 +79,7 @@ impl Timing {
         self.record_sample(elapsed, cpu);
         #[cfg(test)]
         self.allocations.add(allocations);
-        Ok(())
+        Ok(elapsed)
     }
 
     fn record_sample(&mut self, elapsed: Duration, cpu: Option<u64>) {

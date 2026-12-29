@@ -28,22 +28,34 @@ pub struct FactEnvelope {
 
 pub(crate) struct FactIndex<'a> {
     facts: &'a [FactEnvelope],
-    positions_by_id: Option<Vec<usize>>,
+    order: FactOrder,
+}
+
+enum FactOrder {
+    Consecutive(FactId),
+    Sorted,
+    Indirect(Vec<usize>),
 }
 
 impl<'a> FactIndex<'a> {
     pub(crate) fn new(facts: &'a [FactEnvelope]) -> Self {
-        let positions_by_id = if facts.windows(2).all(|pair| pair[0].id <= pair[1].id) {
-            None
-        } else {
+        // Checking just the endpoints would mistake a duplicate plus a gap
+        // for a dense range. Prove adjacency during the existing order check.
+        let mut consecutive = true;
+        let sorted = facts.windows(2).all(|pair| {
+            consecutive &= pair[0].id.0.checked_add(1) == Some(pair[1].id.0);
+            pair[0].id <= pair[1].id
+        });
+        let order = if !sorted {
             let mut positions = (0..facts.len()).collect::<Vec<_>>();
             positions.sort_unstable_by_key(|position| (facts[*position].id, *position));
-            Some(positions)
+            FactOrder::Indirect(positions)
+        } else if consecutive && let Some(first) = facts.first() {
+            FactOrder::Consecutive(first.id)
+        } else {
+            FactOrder::Sorted
         };
-        Self {
-            facts,
-            positions_by_id,
-        }
+        Self { facts, order }
     }
 
     pub(crate) fn facts_for_ids(
@@ -54,18 +66,32 @@ impl<'a> FactIndex<'a> {
         ids.sort_unstable();
         ids.dedup();
 
-        let mut positions = Vec::with_capacity(ids.len());
-        match &self.positions_by_id {
-            None => {
-                let mut cursor = 0;
+        match &self.order {
+            FactOrder::Consecutive(first) => ids
+                .into_iter()
+                .filter_map(|id| {
+                    let offset = usize::try_from(id.0.checked_sub(first.0)?).ok()?;
+                    self.facts.get(offset)
+                })
+                .collect(),
+            FactOrder::Sorted => {
+                let mut selected = Vec::with_capacity(ids.len());
+                let mut rest = self.facts;
                 for id in ids {
-                    let start = cursor + self.facts[cursor..].partition_point(|fact| fact.id < id);
-                    let end = start + self.facts[start..].partition_point(|fact| fact.id <= id);
-                    positions.extend(start..end);
-                    cursor = end;
+                    if rest.first().is_some_and(|fact| fact.id < id) {
+                        rest = &rest[rest.partition_point(|fact| fact.id < id)..];
+                    }
+                    while let Some((fact, tail)) = rest.split_first()
+                        && fact.id == id
+                    {
+                        selected.push(fact);
+                        rest = tail;
+                    }
                 }
+                selected
             }
-            Some(positions_by_id) => {
+            FactOrder::Indirect(positions_by_id) => {
+                let mut positions = Vec::with_capacity(ids.len());
                 let mut cursor = 0;
                 for id in ids {
                     let start = cursor
@@ -78,13 +104,12 @@ impl<'a> FactIndex<'a> {
                     cursor = end;
                 }
                 positions.sort_unstable();
+                positions
+                    .into_iter()
+                    .map(|position| &self.facts[position])
+                    .collect()
             }
         }
-
-        positions
-            .into_iter()
-            .map(|position| &self.facts[position])
-            .collect()
     }
 }
 
@@ -335,6 +360,41 @@ pub fn millis_to_system_time(ms: u64) -> SystemTime {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn indexed_lookup_matches_a_stable_scan_across_gaps_duplicates_and_id_boundaries() {
+        let ids = [0, 1, 2, u64::MAX - 1, u64::MAX];
+        // All sequences of up to four such IDs, including nonzero dense bases,
+        // out-of-order duplicates and ranges with a gap hidden by a duplicate.
+        for len in 0..=4 {
+            for mut code in 0..ids.len().pow(len) {
+                let facts = (0..len)
+                    .map(|pos| {
+                        let id = ids[code % ids.len()];
+                        code /= ids.len();
+                        indexed_fact(id, u64::from(pos))
+                    })
+                    .collect::<Vec<_>>();
+                let index = FactIndex::new(&facts);
+                for mask in 0..(1 << ids.len()) {
+                    let requested = ids
+                        .iter()
+                        .enumerate()
+                        .filter(|(i, _)| mask & (1 << i) != 0)
+                        .map(|(_, &id)| FactId(id))
+                        .rev()
+                        .collect::<Vec<_>>();
+                    let expected = facts
+                        .iter()
+                        .filter(|f| requested.contains(&f.id))
+                        .collect::<Vec<_>>();
+                    let actual = index
+                        .facts_for_ids(requested.iter().copied().chain(requested.iter().copied()));
+                    assert_eq!(actual, expected);
+                }
+            }
+        }
+    }
 
     #[test]
     fn fact_index_selects_duplicate_ids_in_original_input_order() {

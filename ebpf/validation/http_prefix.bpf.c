@@ -120,15 +120,16 @@ int capture_http_prefix(struct __sk_buff *ctx) {
     value.ip_header_len = ihl;
     value.tcp_header_len = thl;
     value.payload_len = payload;
-    __u32 length = payload > PREFIX_BYTES ? PREFIX_BYTES : payload;
-    /* Keep a local nonzero bound visible to the verifier after LLVM folding. */
-    __asm__ volatile("" : "+r"(length));
-    value.prefix_len = length;
     if (payload) {
+        /* Check the actual helper argument before narrowing it for the event.
+         * A prior u16 store can make LLVM check a different register copy. */
+        __u64 length = payload > PREFIX_BYTES ? PREFIX_BYTES : payload;
+        barrier_var(length);
         if (length == 0 || length > PREFIX_BYTES)
             goto malformed;
         if (bpf_skb_load_bytes(ctx, ihl + thl, value.prefix, length))
             goto malformed;
+        value.prefix_len = length;
     }
     __u64 slot = __sync_fetch_and_add(&stats->total, 1);
     value.sequence = slot + 1;

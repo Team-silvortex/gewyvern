@@ -222,6 +222,14 @@ impl ProtocolCatalogSnapshot {
             })
             .collect()
     }
+
+    /// Resolve while binding the scope: template candidates may read DSL files.
+    pub fn target_name_for_template_id(&self, template_id: &str) -> Option<String> {
+        if template_id.trim().is_empty() {
+            return None;
+        }
+        protocol_target_name_from_scan_set(self.default_protocol_scan_set(), template_id)
+    }
 }
 
 pub fn protocol_dsl_path(protocol: &str, entry: Option<&str>) -> Option<String> {
@@ -417,7 +425,7 @@ pub fn protocol_target_name_for_template_id(template_id: &str) -> Option<String>
     if template_id.trim().is_empty() {
         return None;
     }
-    protocol_target_name_from_scan_set(default_protocol_scan_set(), template_id)
+    ProtocolCatalogSnapshot::discover().target_name_for_template_id(template_id)
 }
 
 fn protocol_target_name_from_scan_set(

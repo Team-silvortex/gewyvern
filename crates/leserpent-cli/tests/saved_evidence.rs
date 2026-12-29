@@ -4,6 +4,8 @@ use std::process::{Command, Output};
 
 #[path = "saved_evidence/bindings.rs"]
 mod bindings;
+#[path = "saved_evidence/publication.rs"]
+mod publication;
 
 fn run(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_leserpent"))

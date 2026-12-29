@@ -80,6 +80,18 @@ impl CaptureProduct {
         args: &[&str],
     ) -> Process {
         fs::create_dir(directory).unwrap();
+        self.spawn_entry(scope, port, directory, protocol, entry, args)
+    }
+
+    pub(super) fn spawn_entry(
+        &self,
+        scope: &Scope,
+        port: u16,
+        directory: &Path,
+        protocol: &str,
+        entry: &str,
+        args: &[&str],
+    ) -> Process {
         Process(
             Command::new(&self.cli)
                 .env_clear()

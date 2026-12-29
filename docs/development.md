@@ -145,7 +145,7 @@ Before cutting a release, use `cargo dev version check` to verify that Cargo,
 product version. Preview a deliberate version change before applying it:
 
 ```bash
-cargo dev version set 2.9.6 --dry-run
+cargo dev version set 2.9.7 --dry-run
 ```
 
 Removing `--dry-run` applies the update transactionally. CI also compares a
@@ -406,6 +406,43 @@ See [adding a reader](architecture-blueprint-modules.md#saved-evidence)
 for the module boundaries and [the host contract](gewylang-contract.md#saved-evidence-host)
 for the meaning of a compiled rule.
 
+### Replay Publication Changes In One Hub Window
+
+The [saved-file test](../crates/leserpent-cli/tests/live_evidence/publication.rs)
+only needs a Unix desktop, the CLI, the desktop app, and the two local
+helpers. No running daemon, credentials or network are needed. Build the
+executables as in [session comparison](#leserpent-session-comparison)
+and set `LESERPENT_AVALONIA_PATH` to the desktop executable. To run this
+test alone:
+
+```sh
+LESERPENTD_PATH="$PWD/target/lean/leserpentd" cargo test --locked --profile lean -p leserpent-cli --test live_evidence -- --ignored --exact publication::saved_publications_replacing_one_file_match_the_cli_in_one_window
+```
+
+The driver opens `--verify-saved-evidence-pair A B` once. It replaces B
+with [redacted terminal statuses](../project/status/evidence/gewyvern_publication_20261229.json),
+removes B and finally restores the original example. After each change
+the same selectors and window must show the current comparison. The driver
+compares the window's structured report with CLI JSON, normalizing only
+omitted optional fields. Separately the probe checks key controls including
+the summary, source status, run, displayed counters, timeline and review
+feedback. It does not establish that every control was legible or that a
+person understood the result. A verified read can still have CLI exit 3.
+This is a fresh read on demand, not a file watcher, a session identity
+check or automatic resumption.
+
+For the optional evaluator check, use an **unbundled** desktop build with
+no adjacent `leserpent-lese`, and a directory containing `leserpentd` and
+`leserpent-lese` for the test inputs. Use the same command with the filter
+`publication::absent_evaluator_preserves_results_and_restoring_it_recovers_in_place`.
+The test works only on temporary copies of the helpers. It checks an
+ordinary comparison, review without the evaluator, successful review
+after restoring it, absence again and a final ordinary comparison. The
+original comparison must survive each failed review without a stale
+success. The saved-file pipe accepts only `r` (compare), `v` (compare and
+verify), `u` (compare and require the unavailable message) and `q` (close).
+It cannot supply new paths, scripts or planning requests.
+
 ### Leserpent Session Comparison
 
 On Unix, run the [authenticated read tests](../crates/leserpent-cli/tests/live_evidence.rs)
@@ -461,10 +498,20 @@ desktop check, pass the rule argument so the evaluator is present:
 cargo test --locked --profile lean --manifest-path apps/leserpent-lese/Cargo.toml --target-dir target --test hub harness::
 ```
 
-The first command also needs `LESERPENTD_PATH` as above. It exercises
-real controls, cancellation, a successful reply held through equal-value
-replacement, altered text, a stale receipt and simulated evaluator absence.
-An ordinary repeat also has to clear the result and its accessible name.
+The first command also needs the helper path as above. It exercises
+real controls, cancellation, altered text, a stale receipt and simulated
+evaluator absence. An ordinary repeat must clear the result and its
+accessible name.
+
+Look for `Saved reselection: held_valid_read=true`. A real local read
+finishes and its receipt is verified before the probe activates **Clear B**.
+The probe releases that reply either while B is missing or after it
+reselects the same file through the selection handler. Both cases must
+keep A and the rule, reject a second review while the first is pending,
+discard the old reply, and allow a new review of the current comparison.
+The missing side must still be a gap even after a verified read. This
+does not exercise the OS picker, physical input or unattended resumption.
+
 With a rule the same command exercises the [single-row planner](../apps/leserpent-lese/README.md#single-row-proposals).
 Expect `Timeline planner: transport=memory`: the HTTP handler is in memory,
 but card discovery, source checks, approval, Lese execution and readback

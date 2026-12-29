@@ -1,7 +1,7 @@
 # gewyvern Roadmap
 
 This roadmap treats `v2.9.x` as the active stable line.
-The current shared community release is `v2.9.6`.
+The current shared community release is `v2.9.7`.
 
 `gewyvern` is no longer on the road to `1.0.0` or `2.0.0`; both seals are now
 release history. The current question is how to preserve the released Gewyvern
@@ -110,6 +110,18 @@ a target number of protocol packages or an assumption of full packet capture.
 These are acceptance targets, not claims about the current release. Keep shared
 reads distinct from shared write authority. The [status tensor](docs/project-status-system.md)
 remains authoritative for verified progress.
+
+**Delivery through a host.** Judge the result at the point where another
+product uses it. The [bounded publication work](docs/project-status-system.md#december-29-calibration)
+separates collecting, publishing and accounting under pressure. Its
+[terminal examples](project/status/evidence/gewyvern_publication_20261229.json)
+also let an offline reader distinguish missing event times, loss and
+failed publication. A green readback cannot erase those distinctions.
+For the [handoff candidate](docs/architecture-evolution.md#delivery-through-another-product),
+change one input during review and return the remaining question to the
+host. Require a fresh conclusion for the new selection without losing
+the earlier evidence. This is a proposed usability check, not a new
+permission, an installed-client result or a replacement for the two-host gate.
 
 ### Optional External Analysis
 

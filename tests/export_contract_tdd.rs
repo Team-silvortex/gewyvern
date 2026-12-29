@@ -1,6 +1,6 @@
 mod support;
 
-use gewyvern::export::{ExportBundle, fact_from_json, fact_to_json};
+use gewyvern::export::{ExportBundle, ExportError, fact_from_json, fact_to_json};
 use gewyvern::ledger::FactKind;
 use support::{packet_fact, route_fact, run_handshake_session, tcp_state_fact};
 
@@ -85,6 +85,116 @@ fn export_bundle_keeps_replay_critical_top_level_fields() {
     assert!(json.contains("\"flows\""));
     assert!(json.contains("\"program_flows\""));
     assert!(json.contains("\"reasons\""));
+}
+
+#[test]
+fn bundle_decoder_checks_the_entire_document_and_preserves_row_errors() {
+    let export = run_handshake_session(vec![
+        tcp_state_fact(1, 20, 1, 2),
+        packet_fact(2, 20, 0x02),
+        route_fact(3, 20, 7),
+    ]);
+    let text = export.to_json();
+    for invalid in [
+        format!("{text} null"),
+        text[..text.len() - 1].to_owned(),
+        r#"{"facts":[null,null,"#.to_owned(),
+        format!(
+            r#"{{"facts":[null,{}0{}]}}"#,
+            "[".repeat(256),
+            "]".repeat(256)
+        ),
+        format!(r#"{{"facts":[{}0{}]}}"#, "[".repeat(256), "]".repeat(256)),
+    ] {
+        assert!(matches!(
+            ExportBundle::from_json(&invalid),
+            Err(ExportError::InvalidJson(_))
+        ));
+    }
+    assert_eq!(
+        ExportBundle::from_json("[]").unwrap_err(),
+        ExportError::InvalidShape("expected object".into())
+    );
+    let mut value: serde_json::Value = serde_json::from_str(&text).unwrap();
+    for invalid in [
+        serde_json::json!({}),
+        serde_json::json!(null),
+        serde_json::json!("rows"),
+    ] {
+        value["facts"] = invalid;
+        assert_eq!(
+            ExportBundle::from_json(&value.to_string()).unwrap_err(),
+            ExportError::InvalidShape("expected array".into())
+        );
+    }
+    value.as_object_mut().unwrap().remove("facts");
+    assert_eq!(
+        ExportBundle::from_json(&value.to_string()).unwrap_err(),
+        ExportError::InvalidShape("missing facts".into())
+    );
+    let mut value: serde_json::Value = serde_json::from_str(&text).unwrap();
+    for bad in [
+        serde_json::json!(true),
+        serde_json::json!(1.5),
+        serde_json::json!(u64::MAX),
+    ] {
+        value["facts"][2]["id"] = bad;
+        let row = fact_from_json(&value["facts"][2].to_string()).unwrap_err();
+        assert_eq!(
+            ExportBundle::from_json(&value.to_string()).unwrap_err(),
+            row
+        );
+    }
+    value["facts"][0]["id"] = serde_json::json!(false);
+    let first_error = fact_from_json(&value["facts"][0].to_string()).unwrap_err();
+    value["facts"]
+        .as_array_mut()
+        .unwrap()
+        .extend(std::iter::repeat_n(serde_json::Value::Null, 8192));
+    assert_eq!(
+        ExportBundle::from_json(&value.to_string()).unwrap_err(),
+        first_error
+    );
+}
+
+#[test]
+fn canonical_bundle_preserves_escaped_text_and_incomplete_capture_evidence() {
+    use gewyvern::live_capture::{CaptureSnapshot, CaptureState, KernelCounters};
+
+    let mut export = run_handshake_session(Vec::new());
+    assert!(!export.debug_summary.degraded);
+    export.capture = Some(CaptureSnapshot {
+        schema_version: 1,
+        run_id: "offline".into(),
+        cgroup: "/test/\"key\"\\dir\n\t\u{0}\u{1f}\u{7f}\u{85}\u{9f}\u{96ea}".into(),
+        udp_port: 53,
+        state: CaptureState::Stopped,
+        kernel: KernelCounters {
+            matched: 1,
+            ring_dropped: 1,
+            ..Default::default()
+        },
+        received: 0,
+        retained: 0,
+        userspace_dropped: 0,
+        decode_rejected: 0,
+        final_accounted: true,
+        incomplete: true,
+    });
+    let encoded = export.to_json();
+    assert!(encoded.contains(r#"/test/\"key\"\\dir\n\t\u0000\u001f\u007f\u0085\u009f"#));
+    let decoded = ExportBundle::from_json(&encoded).unwrap();
+    assert_eq!(decoded.to_json(), encoded);
+    let replay = decoded.replay().unwrap();
+    assert_eq!(replay.capture, export.capture);
+    assert!(replay.debug_summary.degraded);
+
+    // Compare the streaming writer to sorted compact JSON for ordinary text.
+    export.capture.as_mut().unwrap().cgroup = "/test".into();
+    let encoded = export.to_json();
+    let sorted: std::collections::BTreeMap<String, serde_json::Value> =
+        serde_json::from_str(&encoded).unwrap();
+    assert_eq!(serde_json::to_string(&sorted).unwrap(), encoded);
 }
 
 #[test]

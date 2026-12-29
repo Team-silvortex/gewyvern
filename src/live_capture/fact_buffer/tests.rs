@@ -51,6 +51,87 @@ fn ordinary() -> FactEnvelope {
 }
 
 #[test]
+fn full_window_elides_only_valid_ordinary_facts_and_preserves_offload_history() {
+    let mut buffer = CaptureFactBuffer::new(2).unwrap();
+    let now = Instant::now();
+    let observation = PacketObservation {
+        id: FactId(2),
+        session: SessionId(1),
+        ts: SystemTime::UNIX_EPOCH,
+        cpu: 0,
+        ifindex: 2,
+        netns: 1,
+        socket_cookie: 42,
+        direction: PacketDir::Egress,
+    };
+    let packet = CapturedUdpDatagram {
+        source: "192.0.2.1:4000".parse().unwrap(),
+        destination: "192.0.2.2:53".parse().unwrap(),
+        ip_header_len: 20,
+        total_len: 36,
+        payload_len: 8,
+        payload_prefix: &[1; 8],
+    };
+    for _ in 0..2 {
+        assert_eq!(buffer.push(ordinary(), now).retained, 1);
+    }
+    assert_eq!(buffer.prepare_datagram(packet, observation, None), Ok(None));
+    let malformed = CapturedUdpDatagram {
+        total_len: 35,
+        ..packet
+    };
+    assert_eq!(
+        buffer.prepare_datagram(malformed, observation, None),
+        Err(CaptureDecodeError::DatagramLength)
+    );
+    let invalid_cpu = PacketObservation {
+        cpu: 65536,
+        ..observation
+    };
+    assert_eq!(
+        buffer.prepare_datagram(packet, invalid_cpu, None),
+        Err(CaptureDecodeError::CpuOverflow)
+    );
+    let segment = UdpOffloadSegment {
+        aggregate_id: 4,
+        aggregate_payload_len: 9,
+        segment_size: 8,
+        segment_index: 0,
+        segment_count: 2,
+        ip_header_len: 20,
+    };
+    let first = buffer
+        .prepare_datagram(packet, observation, Some(segment))
+        .unwrap()
+        .unwrap();
+    assert_eq!(buffer.push(first, now).userspace_dropped, 1);
+    // The two-segment group would now fit, but the old refusal must survive.
+    assert_eq!(buffer.take_facts().len(), 2);
+    assert_eq!(
+        buffer.push(fact_with_count(4, 1, 2), now).userspace_dropped,
+        1
+    );
+    assert_eq!(
+        buffer.prepare_datagram(packet, observation, None).unwrap(),
+        Some(packet.into_fact(observation).unwrap())
+    );
+}
+
+#[test]
+fn last_window_transfers_its_buffer_without_reserving_another() {
+    let mut buffer = CaptureFactBuffer::new(65536).unwrap();
+    let original = buffer.facts.as_ptr();
+    assert_eq!(buffer.push(ordinary(), Instant::now()).retained, 1);
+    buffer.finish();
+    let final_facts = buffer.take_facts();
+    assert_eq!(final_facts.as_ptr(), original);
+    assert_eq!(final_facts.len(), 1);
+    assert_eq!(buffer.facts.capacity(), 0);
+    assert_eq!(buffer.push(ordinary(), Instant::now()).decode_rejected, 1);
+    assert_eq!(buffer.take_facts().capacity(), 0);
+}
+
+#[test]
 fn empty_windows_keep_the_ready_allocation_without_exporting_capacity() {
     for limit in [1, 24, 65536] {
         let mut buffer = CaptureFactBuffer::new(limit).unwrap();
@@ -63,6 +144,9 @@ fn empty_windows_keep_the_ready_allocation_without_exporting_capacity() {
             assert_eq!(buffer.facts.as_ptr(), pointer);
             assert_eq!(buffer.facts.capacity(), capacity);
         }
+        buffer.finish();
+        assert_eq!(buffer.take_facts().capacity(), 0);
+        assert_eq!(buffer.facts.capacity(), 0);
     }
 }
 

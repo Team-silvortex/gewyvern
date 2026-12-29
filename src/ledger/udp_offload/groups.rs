@@ -55,12 +55,23 @@ pub(crate) fn invalid_groups(facts: &[FactEnvelope]) -> BTreeMap<GroupKey, Group
         issue: Option<GroupIssue>,
     }
     let mut groups: BTreeMap<GroupKey, Group<'_>> = BTreeMap::new();
-    let mut owners = BTreeMap::new();
+    // Runtime windows are sorted, so all aliases are adjacent. An imported
+    // bundle may be unordered; only that case needs an owner per fact ID.
+    let mut owners = (!facts.is_sorted_by_key(|fact| fact.id)).then(BTreeMap::new);
+    let mut previous: Option<&FactEnvelope> = None;
     let mut duplicate_groups = BTreeSet::new();
     for fact in facts {
         let key = group_key(fact);
-        if let Some(previous) = owners.insert(fact.id, key) {
-            duplicate_groups.extend(previous);
+        let prior_owner = if let Some(owners) = &mut owners {
+            owners.insert(fact.id, key)
+        } else {
+            previous
+                .replace(fact)
+                .filter(|prev| prev.id == fact.id)
+                .map(group_key)
+        };
+        if let Some(owner) = prior_owner {
+            duplicate_groups.extend(owner);
             duplicate_groups.extend(key);
         }
         let Some(key) = key else { continue };

@@ -6,7 +6,7 @@ use std::io::ErrorKind;
 use std::io::{BufRead, BufReader, Read};
 use std::net::TcpListener;
 use std::thread;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
 #[cfg(target_family = "unix")]
 mod unix_socket;
@@ -206,18 +206,9 @@ fn run_facts_session(
     facts: Vec<FactEnvelope>,
     config: SessionConfig,
 ) -> Result<ExportBundle, SocketInputError> {
-    let mut session = RuntimeSession::start(config).map_err(SocketInputError::Runtime)?;
-    let window_end = facts
-        .iter()
-        .map(|fact| fact.ts)
-        .max()
-        .unwrap_or(SystemTime::UNIX_EPOCH);
-
-    for fact in facts {
-        session.ingest(fact);
-    }
-    session.freeze(window_end);
-    Ok(session.into_export_bundle())
+    RuntimeSession::from_batch(config, facts)
+        .map(RuntimeSession::into_export_bundle)
+        .map_err(SocketInputError::Runtime)
 }
 
 fn collect_stream_facts<R: Read>(

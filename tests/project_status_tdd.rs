@@ -9366,12 +9366,12 @@ fn project_status_catalog_is_protocolized_and_valid() {
     let catalog = StatusCatalog::load(default_catalog_path()).expect("catalog must decode");
     catalog.validate(&root).expect("catalog must validate");
     assert_eq!(catalog.calibration.model, STATUS_CALIBRATION_MODEL);
-    assert_eq!(catalog.calibration.as_of, "2026-12-27");
+    assert_eq!(catalog.calibration.as_of, "2026-12-29");
     assert!(catalog.dimensions.architectures.len() >= 8);
     assert!(catalog.dimensions.modules.len() >= 29);
-    assert!(catalog.dimensions.features.len() >= 50);
-    assert!(catalog.coverage_requirements.len() >= 48);
-    assert!(catalog.cells.len() >= 50);
+    assert!(catalog.dimensions.features.len() >= 51);
+    assert!(catalog.coverage_requirements.len() >= 49);
+    assert!(catalog.cells.len() >= 51);
 
     for cell in &catalog.cells {
         assert!(!cell.contract.id.is_empty());
@@ -21485,11 +21485,11 @@ fn native_status_cli_exposes_human_and_machine_views() {
     assert_eq!(payload["deferred_cell_count"], 2);
     assert!(payload["overall_score"].is_u64());
     assert!(payload["portfolio_score"].is_u64());
-    assert_eq!(payload["coverage"]["requirement_count"], 48);
+    assert_eq!(payload["coverage"]["requirement_count"], 49);
     assert_eq!(payload["coverage"]["architecture_count"], 8);
     assert_eq!(payload["coverage"]["ownership_boundary_count"], 33);
     assert_eq!(payload["coverage"]["roadmap_gate_count"], 7);
-    assert_eq!(payload["coverage"]["proof_shelf_count"], 8);
+    assert_eq!(payload["coverage"]["proof_shelf_count"], 9);
     assert_eq!(payload["weakest"].as_array().unwrap().len(), 3);
     assert!(payload["lifecycles"].as_array().unwrap().len() >= 3);
     assert!(payload["architectures"].as_array().unwrap().len() >= 6);

@@ -26,20 +26,13 @@ impl RuntimeSession {
         if invalid.is_empty() {
             return;
         }
-        let facts = std::mem::take(&mut self.facts);
-        self.facts = Vec::with_capacity(facts.len());
-        for fact in facts {
-            if let Some(issue) = group_key(&fact).and_then(|key| invalid.get(&key)) {
-                let reason = match issue {
-                    GroupIssue::Invalid => RejectedFactReason::InvalidUdpOffload,
-                    GroupIssue::Incomplete => RejectedFactReason::IncompleteUdpOffload,
-                    GroupIssue::Conflict => RejectedFactReason::ConflictingUdpOffload,
-                    GroupIssue::Duplicate => RejectedFactReason::DuplicateUdpOffload,
-                };
-                self.reject_fact(fact, reason);
-            } else {
-                self.facts.push(fact);
-            }
-        }
+        self.reject_matching(|fact| {
+            Some(match invalid.get(&group_key(fact)?)? {
+                GroupIssue::Invalid => RejectedFactReason::InvalidUdpOffload,
+                GroupIssue::Incomplete => RejectedFactReason::IncompleteUdpOffload,
+                GroupIssue::Conflict => RejectedFactReason::ConflictingUdpOffload,
+                GroupIssue::Duplicate => RejectedFactReason::DuplicateUdpOffload,
+            })
+        });
     }
 }

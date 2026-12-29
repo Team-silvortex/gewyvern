@@ -1,6 +1,8 @@
 //! Bounded, whole-group admission before service-window publication.
 use super::CaptureError;
 use crate::ledger::{FactEnvelope, FactKind, same_group};
+#[cfg(any(test, target_os = "linux"))]
+use crate::packet_capture::{CaptureDecodeError, CapturedUdpDatagram, PacketObservation};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
@@ -72,7 +74,32 @@ impl CaptureFactBuffer {
         if self.facts.is_empty() {
             return Vec::new();
         }
+        // Once sealed, there is no next window to reserve space for.
+        if self.finished {
+            return std::mem::take(&mut self.facts);
+        }
         std::mem::replace(&mut self.facts, Vec::with_capacity(self.max_facts))
+    }
+
+    /// None means a valid ordinary datagram that cannot fit. Only committed
+    /// slots count here: reservations can expire or complete during admission.
+    #[cfg(any(test, target_os = "linux"))]
+    pub(super) fn prepare_datagram(
+        &self,
+        datagram: CapturedUdpDatagram<'_>,
+        observation: PacketObservation,
+        offload: Option<crate::ledger::UdpOffloadSegment>,
+    ) -> Result<Option<FactEnvelope>, CaptureDecodeError> {
+        if let Some(metadata) = offload {
+            return datagram
+                .into_offload_segment_fact(observation, metadata)
+                .map(Some);
+        }
+        if !self.finished && self.facts.len() == self.max_facts {
+            datagram.validate(&observation)?;
+            return Ok(None);
+        }
+        datagram.into_fact(observation).map(Some)
     }
 
     pub fn push(&mut self, fact: FactEnvelope, now: Instant) -> FactBufferAccounting {
@@ -197,6 +224,9 @@ impl CaptureFactBuffer {
 
     pub fn finish(&mut self) -> FactBufferAccounting {
         self.finished = true;
+        if self.facts.is_empty() {
+            self.facts = Vec::new();
+        }
         let mut delta = FactBufferAccounting::default();
         while let Some((id, entry)) = self.entries.pop_first() {
             self.discard(entry, id, &mut delta);

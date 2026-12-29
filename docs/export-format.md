@@ -202,11 +202,14 @@ Current exported fields:
 - `rejected_facts`
 - `flows`
 - `program_flows`
+- `program_findings`
+- `module_findings`
 - `reasons`
 - `degraded`
 
-`degraded` is `true` when the session saw loader failures or runtime fact
-rejections, and `false` otherwise.
+`degraded` reports loader failures, runtime fact rejections or incomplete
+capture. Replay never clears a recorded degradation. Result counts describe
+the materialized vectors, not an independent source of evidence.
 
 ### `window_profile`
 
@@ -243,6 +246,10 @@ Stable export of the active reason profile.
 
 Per-fragment parameter bindings compiled from the `.gewy` file or attached
 directly to a `TemplateBinding`.
+
+The runtime compares packet length against the full unsigned `min_len`
+fragment parameter. A minimum greater than the largest representable packet
+length excludes all packets; it does not wrap to a smaller minimum.
 
 ### `evidence_overrides`
 
@@ -354,6 +361,10 @@ Each flow currently exports:
 - `evidence`
 - `confidence`
 - `fragment_sources`
+
+`confidence` is encoded in integer thousandths, capped at 1000. Reconstruction
+adds the evidence weights in those same units before converting to the in-memory
+score, so repeated replay does not introduce floating-point drift.
 
 `fragment_sources` is important for auditability. It records which fragments
 contributed evidence to the flow.
@@ -628,18 +639,31 @@ Replay is valid only if:
 
 In the current code, replay works by:
 
-1. rebuilding a template from export metadata
-2. starting a fresh `RuntimeSession`
-3. re-ingesting every exported fact
-4. restoring rejected-fact audit state
-5. re-exporting the reconstructed state
+1. validating complete UDP offload groups
+2. rebuilding a template from export metadata and starting a fresh `RuntimeSession`
+3. rechecking every accepted fact
+4. restoring the rejected-fact audit only if no accepted fact was lost
+5. rebuilding transport flows and reasons, retaining recorded program results
+
+If a previously accepted fact is rejected (for example, its fragment is no
+longer in the recorded inventory or the recorded `min_len` excludes it), replay
+returns `ExportError::InvalidValue`, not a partial export with the old summary.
+The original program is not embedded in the bundle. Replay retains the recorded
+program flows, protocol IR, timing and findings rather than evaluating a
+substitute program. It recomputes result counts and the rejected-fact summary.
+
+Encoding keeps compact, key-sorted JSON and writes large arrays one row at a
+time. Decoding materializes typed `facts` without retaining their full JSON
+tree. The input string, typed records and other bundle fields still occupy
+memory. This is not a streaming transport: malformed rows, invalid nesting or
+trailing data fail the entire import.
 
 The replay implementation must preserve:
 
 - `flows`
 - `program_flows`
 - `reasons`
-- `debug_summary`
+- `debug_summary` for consistent inputs, including historical attachment failures
 - rejected-fact audit semantics
 
 ## Stability Notes

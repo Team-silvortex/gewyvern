@@ -324,7 +324,7 @@ pub fn append_bounded_private_file(
     max_bytes: u64,
     lock_timeout: Duration,
 ) -> io::Result<()> {
-    validate_write_size(contents, max_bytes)?;
+    validate_write_size(&[contents], max_bytes)?;
     let deadline = lock_deadline(lock_timeout)?;
     validate_real_parent(path)?;
 
@@ -408,7 +408,7 @@ pub fn refresh_bounded_private_file(
 ) -> io::Result<()> {
     #[cfg(unix)]
     {
-        validate_write_size(contents, max_bytes)?;
+        validate_write_size(&[contents], max_bytes)?;
         validate_real_parent(path)?;
         if let Ok(Some(file)) = matching_private_file(path, contents) {
             // Retry both durability barriers even after an earlier interrupted rename.
@@ -452,7 +452,17 @@ pub fn atomic_write_bounded_private_file(
     contents: &[u8],
     max_bytes: u64,
 ) -> io::Result<()> {
-    validate_write_size(contents, max_bytes)?;
+    atomic_write_bounded_private_parts(path, &[contents], max_bytes)
+}
+
+/// Replace a private file from borrowed parts. Check the entire size before
+/// creating the temporary file; never materialize a concatenated copy.
+pub fn atomic_write_bounded_private_parts(
+    path: &Path,
+    parts: &[&[u8]],
+    max_bytes: u64,
+) -> io::Result<()> {
+    validate_write_size(parts, max_bytes)?;
     let parent = validate_real_parent(path)?;
 
     let (temporary, temporary_path) = create_private_temporary_file(path, parent)?;
@@ -460,7 +470,9 @@ pub fn atomic_write_bounded_private_file(
         // Close the temporary handle before replacement, including on early errors.
         {
             let mut file = temporary;
-            file.write_all(contents)?;
+            for part in parts {
+                file.write_all(part)?;
+            }
             file.sync_all()?;
         }
         replace_file(&temporary_path, path)?;
@@ -472,18 +484,24 @@ pub fn atomic_write_bounded_private_file(
     result
 }
 
-fn validate_write_size(contents: &[u8], max_bytes: u64) -> io::Result<()> {
+fn validate_write_size(parts: &[&[u8]], max_bytes: u64) -> io::Result<()> {
     if max_bytes == 0 {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "file size limit must be non-zero",
         ));
     }
-    if u64::try_from(contents.len()).unwrap_or(u64::MAX) > max_bytes {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "file contents exceed the size limit",
-        ));
+    let mut remaining = max_bytes;
+    for part in parts {
+        remaining = u64::try_from(part.len())
+            .ok()
+            .and_then(|len| remaining.checked_sub(len))
+            .ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "file contents exceed the size limit",
+                )
+            })?;
     }
     Ok(())
 }
@@ -1087,6 +1105,24 @@ mod tests {
                 .to_string_lossy()
                 .ends_with(".tmp")
         }));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn atomic_parts_check_the_combined_size_before_replacing() {
+        let root = temp_root("atomic-parts");
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join("output");
+        let parts: &[&[u8]] = &[b"abc", b"", b"\n"];
+        atomic_write_bounded_private_parts(&path, parts, 4).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"abc\n");
+        let too_large: &[&[u8]] = &[b"abcd", b"\n"];
+        for (parts, max) in [(too_large, 4), (&[][..], 0)] {
+            let error = atomic_write_bounded_private_parts(&path, parts, max).unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+            assert_eq!(fs::read(&path).unwrap(), b"abc\n");
+            assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
+        }
         fs::remove_dir_all(root).unwrap();
     }
 

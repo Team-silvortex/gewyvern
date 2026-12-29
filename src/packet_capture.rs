@@ -92,10 +92,10 @@ impl CapturedUdpDatagram<'_> {
         Ok(fact)
     }
 
-    pub fn into_fact(
-        self,
-        observation: PacketObservation,
-    ) -> Result<FactEnvelope, CaptureDecodeError> {
+    pub(crate) fn validate(
+        &self,
+        observation: &PacketObservation,
+    ) -> Result<(bool, CpuId), CaptureDecodeError> {
         let ipv6 = match (self.source, self.destination) {
             (SocketAddr::V4(_), SocketAddr::V4(_)) => false,
             (SocketAddr::V6(_), SocketAddr::V6(_)) => true,
@@ -122,13 +122,22 @@ impl CapturedUdpDatagram<'_> {
             return Err(CaptureDecodeError::SocketIdentity);
         }
         let cpu = u16::try_from(observation.cpu).map_err(|_| CaptureDecodeError::CpuOverflow)?;
+        Ok((ipv6, CpuId(cpu)))
+    }
+
+    pub fn into_fact(
+        self,
+        observation: PacketObservation,
+    ) -> Result<FactEnvelope, CaptureDecodeError> {
+        let (ipv6, cpu) = self.validate(&observation)?;
+        let bytes = self.payload_prefix;
         let outbound = observation.direction == PacketDir::Egress;
         let at = |offset| bytes.get(offset).copied();
         Ok(FactEnvelope {
             id: observation.id,
             session: observation.session,
             ts: observation.ts,
-            cpu: CpuId(cpu),
+            cpu,
             ifindex: Some(observation.ifindex),
             fragment_id: "udp_packet_meta_fragment".into(),
             kind: FactKind::PacketMeta(PacketMetaFact {

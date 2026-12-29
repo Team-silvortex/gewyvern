@@ -471,7 +471,7 @@ mod tests {
                 external_context_status: None,
                 external_sidecar_trust_level: None,
                 external_sidecar_consumption_mode: None,
-                export_json: String::new(),
+                export_json: Default::default(),
                 report_json: String::new(),
                 report_html: String::new(),
             },

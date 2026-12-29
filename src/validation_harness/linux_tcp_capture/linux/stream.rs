@@ -11,6 +11,7 @@ use super::packet_capture::Capture;
 use super::{ValidationError, ValidationReport, prepare_output, tool};
 
 mod consumer;
+mod latency;
 pub(super) mod mixed;
 mod ring;
 mod runtime_sink;
@@ -21,6 +22,45 @@ struct Counts {
     total: u64,
     dropped: u64,
     malformed: u64,
+}
+
+#[derive(Default)]
+struct NormalWindows {
+    warmup: u64,
+    warmup_dropped: u64,
+    measured: u64,
+    measured_dropped: u64,
+}
+
+impl NormalWindows {
+    fn include(
+        &mut self,
+        warmup: Counts,
+        measured: u64,
+        dropped: u64,
+    ) -> Result<(), ValidationError> {
+        let add = |a: u64, b| {
+            a.checked_add(b)
+                .ok_or_else(|| ValidationError::new("stream window totals overflow"))
+        };
+        *self = Self {
+            warmup: add(self.warmup, warmup.total)?,
+            warmup_dropped: add(self.warmup_dropped, warmup.dropped)?,
+            measured: add(self.measured, measured)?,
+            measured_dropped: add(self.measured_dropped, dropped)?,
+        };
+        Ok(())
+    }
+
+    fn report(&self) -> Value {
+        let rate = |lost: u64, total: u64| (total > 0).then(|| 100.0 * lost as f64 / total as f64);
+        json!({
+            "warmup_events":self.warmup,"warmup_output_failures":self.warmup_dropped,
+            "warmup_loss_percent":rate(self.warmup_dropped, self.warmup),
+            "measured_events":self.measured,"measured_output_failures":self.measured_dropped,
+            "measured_loss_percent":rate(self.measured_dropped, self.measured)
+        })
+    }
 }
 
 fn reconcile(counts: Counts, received: u64, gaps: u64) -> Result<bool, ValidationError> {
@@ -36,16 +76,13 @@ fn reconcile(counts: Counts, received: u64, gaps: u64) -> Result<bool, Validatio
     Ok(counts.dropped == 0)
 }
 
-fn phase(out: &Path, pause: bool, runtime: bool) -> Result<Value, ValidationError> {
-    phase_with_duration(out, pause, runtime, if pause { 10 } else { 60 }, false)
-}
-
 fn phase_with_duration(
     out: &Path,
     pause: bool,
     runtime: bool,
     seconds: u64,
     heap_diagnostics: bool,
+    normal: &mut NormalWindows,
 ) -> Result<Value, ValidationError> {
     let out = prepare_output(Some(out.to_owned()), "capture-stream")?;
     let Fixture {
@@ -94,7 +131,7 @@ fn phase_with_duration(
         );
         if pause && resumed_after.is_none() && started.elapsed() >= Duration::from_secs(2) {
             resumed_after = Some(started.elapsed().as_secs_f64());
-            consumer.resume();
+            consumer.resume_after_stall()?;
         }
         let sample = metrics::memory(scope.path(), started.elapsed().as_secs_f64())?;
         sample_count += 1;
@@ -162,11 +199,9 @@ fn phase_with_duration(
             "paused consumer did not demonstrate overflow and resumed delivery",
         ));
     }
-    let delivery = stats.report()?;
-    if delivery["measured_received_events"] != measured_received {
-        return Err(ValidationError::new(
-            "delivery latency window does not match measured events",
-        ));
+    let delivery = stats.report(measured_received, pause)?;
+    if !pause {
+        normal.include(before, measured_total, measured_dropped)?;
     }
     let events = fs::read_to_string(scope.path().join("memory.events"))?;
     if events
@@ -189,6 +224,7 @@ fn phase_with_duration(
         memory_summary(&samples, "cgroup_memory_bytes")?
     };
     let report = json!({"schema_version":1,"ok":true,"observation_complete":complete,"elapsed_seconds":elapsed,
+        "warmup_complete":before.dropped == 0, "measurement_complete":measured_dropped == 0,
         "ring_bytes":1048576,"record_bytes":128,"consumer_batch_limit":512,"loss_policy":"nonblocking-drop-newest-no-overwrite",
         "warmup_counts":before,"final_counts":after,"requests":rtt.count(),"requests_per_second":rtt.count() as f64/elapsed,
         "measured_events":measured_total,"measured_delivered_events":measured_received,"measured_output_failures":measured_dropped,
@@ -223,6 +259,7 @@ pub(super) fn run(
         },
     )?;
     let mut phases = Vec::new();
+    let mut normal = NormalWindows::default();
     for name in [
         "baseline-before",
         "stream-1",
@@ -234,7 +271,15 @@ pub(super) fn run(
         let result = if name.starts_with("baseline") {
             load::phase(&out.join(name), false)?
         } else {
-            phase(&out.join(name), name == "paused-consumer", runtime)?
+            let paused = name == "paused-consumer";
+            phase_with_duration(
+                &out.join(name),
+                paused,
+                runtime,
+                if paused { 10 } else { 60 },
+                false,
+                &mut normal,
+            )?
         };
         phases.push(json!({"name":name,"result":result}));
     }
@@ -259,6 +304,7 @@ pub(super) fn run(
         "checked_kernel_payloads",
         "emitted_received_dropped_reconcile",
         "paused_consumer_overflow_and_resume",
+        "pre_resume_backlog_and_fresh_delivery_reconcile",
         "no_incomplete_runtime_exports",
         "cpu_memory_and_delivery_latency",
         "owned_resource_cleanup",
@@ -288,13 +334,16 @@ pub(super) fn run(
         "limits":{"cpu_cores":2,"memory_bytes":536870912,"pids":32},"ring_bytes":1048576,"record_bytes":128,
         "normal_phase_seconds":60,"paused_phase_seconds":10,"warmup_seconds":2,"concurrency":2,
         "normal_windows_complete":phases[1]["result"]["observation_complete"]==true && phases[3]["result"]["observation_complete"]==true,
+        "normal_window_totals":normal.report(),
         "comparison":{"baseline_mean_requests_per_second":baseline,"normal_mean_delivered_events_per_second":delivered,
             "delivered_rate_change_from_baseline_percent":(delivered/baseline-1.0)*100.0},
         "phases":phases,"checks":checks,"ingest_trust_mode":"unverified-local",
         "runtime_batches_enabled":runtime,
         "metric_scope":{"cpu":"whole-cgroup-including-clients-servers-consumer-and-monitor-not-isolated-BPF",
-            "delivery_latency":"kernel-BPF-monotonic-timestamp-to-Rust-sink-acceptance-including-ingest-when-enabled",
+            "delivery_latency":"kernel-BPF-monotonic-timestamp-to-Rust-sink-acceptance-including-ingest-before-any-triggered-batch-analysis",
             "runtime_analysis_latency":"kernel-timestamp-to-independent-batch-analysis-completion-before-sampled-replay",
+            "batch_latency":"one-sample-per-measured-batch-oldest-kernel-timestamp-to-completion-and-analysis-call-wall-time",
+            "recovery":"delivered-events-only-split-by-kernel-timestamp-at-resume-request-no-per-drop-timestamps",
             "request_latency":"closed-loop-echo-RTT","loss":"ring-output-failures-not-network-packet-loss",
             "memory":"shared-process-allocator-and-cgroup-charges-not-isolated-collector"},
         "not_proven":not_proven});
@@ -317,6 +366,52 @@ pub(super) fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn normal_loss_rates_use_totals_not_an_average_of_percentages() {
+        let mut windows = NormalWindows::default();
+        assert!(windows.report()["measured_loss_percent"].is_null());
+        windows
+            .include(
+                Counts {
+                    total: 100,
+                    dropped: 1,
+                    malformed: 0,
+                },
+                20,
+                1,
+            )
+            .unwrap();
+        windows
+            .include(
+                Counts {
+                    total: 100,
+                    dropped: 3,
+                    malformed: 0,
+                },
+                980,
+                0,
+            )
+            .unwrap();
+        let report = windows.report();
+        assert_eq!(report["warmup_loss_percent"], 2.0);
+        assert_eq!(report["measured_loss_percent"], 0.1);
+        assert_eq!(report["measured_events"], 1000);
+        assert!(
+            windows
+                .include(
+                    Counts {
+                        total: 1,
+                        dropped: 0,
+                        malformed: 0
+                    },
+                    u64::MAX,
+                    0
+                )
+                .is_err()
+        );
+        assert_eq!(windows.report(), report);
+    }
+
     #[test]
     fn reconciliation_never_promotes_loss_or_missing_delivery() {
         assert!(

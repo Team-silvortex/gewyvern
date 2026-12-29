@@ -21,6 +21,8 @@ use support::{
     sock_lineage_fact, tcp_state_fact, udp_packet_fact,
 };
 
+#[path = "runtime_tdd/batches.rs"]
+mod batches;
 #[path = "runtime_tdd/part_001.rs"]
 mod part_001;
 #[path = "runtime_tdd/part_002.rs"]

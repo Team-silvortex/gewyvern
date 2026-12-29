@@ -769,6 +769,30 @@ fn batched_demos_and_supplied_facts_match_independent_exports() {
 }
 
 #[test]
+fn all_registered_demo_exports_round_trip_and_replay_without_flow_drift() {
+    let cli = Cli::from_args(["--scan-all", "--json"].map(str::to_owned)).unwrap();
+    let targets = scan_targets_for_cli(&cli).unwrap();
+    let outputs =
+        collect_cli_outputs(&cli, UNIX_EPOCH, &targets, crate::UiLocale::detect()).unwrap();
+    assert!(!targets.is_empty());
+    assert_eq!(outputs.len(), targets.len());
+    for (name, original) in outputs {
+        let wire = original.to_json();
+        let saved = gewyvern::export::ExportBundle::from_json(&wire)
+            .unwrap_or_else(|err| panic!("{name} import: {err:?}"));
+        assert_eq!(saved.flows, original.flows, "{name} import");
+        assert!(saved.to_json() == wire, "{name} wire encoding changed");
+        let replay = saved
+            .replay()
+            .unwrap_or_else(|err| panic!("{name} replay: {err:?}"));
+        assert_eq!(replay.flows, saved.flows, "{name} replay");
+        assert_eq!(replay.reasons, saved.reasons, "{name} reasons");
+        assert_eq!(replay.debug_summary, saved.debug_summary, "{name} counters");
+        assert!(replay.to_json() == wire, "{name} replay changed the export");
+    }
+}
+
+#[test]
 fn default_scan_targets_include_protocol_defaults() {
     let cli = Cli::from_args(["--scan-all".to_string()]).unwrap();
     let targets = scan_targets_for_cli(&cli).unwrap();

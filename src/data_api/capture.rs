@@ -1,7 +1,43 @@
 use gewyvern::live_capture::CaptureClock;
+use gewyvern::protocol_profiles::{ProtocolCatalogSnapshot, ProtocolSurfaceSummary};
+use gewyvern::runtime::RuntimeExportContext;
 use gewyvern_capture_contract::{CaptureBinding, CaptureSnapshot, CaptureState};
 use ring::digest::{SHA256, digest};
 use ring::rand::{SecureRandom, SystemRandom};
+use std::sync::Arc;
+
+/// One immutable registry per continuous capture, never a global cache.
+/// Individual publications keep it alive without copying the whole catalog.
+#[derive(Debug)]
+pub(crate) struct CaptureCatalog {
+    pub(super) registry: ProtocolCatalogSnapshot,
+    pub(crate) context: RuntimeExportContext,
+    pub(crate) target: Option<String>,
+    pub(crate) surface: Option<ProtocolSurfaceSummary>,
+}
+
+impl CaptureCatalog {
+    #[cfg(any(target_os = "linux", test))]
+    pub(crate) fn bind(registry: ProtocolCatalogSnapshot, display_id: Option<&str>) -> Arc<Self> {
+        let target = display_id.and_then(|id| registry.target_name_for_template_id(id));
+        let surface = target.as_deref().and_then(|name| {
+            let (family, entry) = super::protocol_catalog::api_protocol_target_parts(name)?;
+            registry.protocol_surface(family, entry)
+        });
+        Arc::new(Self {
+            context: RuntimeExportContext::from_protocol_catalog(&registry),
+            registry,
+            target,
+            surface,
+        })
+    }
+}
+
+impl super::ApiSnapshot {
+    pub(super) fn capture_catalog(&self) -> Option<&CaptureCatalog> {
+        self.capture.as_ref()?.catalog.as_deref()
+    }
+}
 
 /// Prepared before the checkpoint. Both API views reuse the same generation.
 #[derive(Clone, Debug)]
@@ -9,6 +45,7 @@ pub(crate) struct PublishedCapture {
     status_json: String,
     binding_json: String,
     clock: Option<CaptureClock>,
+    pub(super) catalog: Option<Arc<CaptureCatalog>>,
 }
 
 impl PublishedCapture {
@@ -16,6 +53,7 @@ impl PublishedCapture {
         status: &CaptureSnapshot,
         export: &str,
         clock: Option<CaptureClock>,
+        catalog: Option<&Arc<CaptureCatalog>>,
     ) -> Result<Self, &'static str> {
         let mut generation = [0; 16];
         SystemRandom::new()
@@ -32,6 +70,7 @@ impl PublishedCapture {
                 .collect(),
         };
         Ok(Self {
+            catalog: catalog.cloned(),
             clock: clock.filter(|_| status.state == CaptureState::Running),
             status_json: serde_json::to_string(status).map_err(|_| "invalid capture status")?,
             binding_json: serde_json::to_string(&binding).map_err(|_| "invalid capture binding")?,
@@ -67,7 +106,7 @@ mod tests {
             serde_json::from_value(sample["capture"].clone()).unwrap();
         let clock = CaptureClock::at_attachment().unwrap();
         let publish =
-            |s: &CaptureSnapshot| PublishedCapture::prepare(s, "{}", Some(clock)).unwrap();
+            |s: &CaptureSnapshot| PublishedCapture::prepare(s, "{}", Some(clock), None).unwrap();
         let read = |capture: &PublishedCapture| {
             let mut json = String::from("{\"ok\":true");
             capture.append_health(&mut json);

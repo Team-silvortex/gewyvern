@@ -13,7 +13,9 @@ use super::debugger_console::api_debugger_console_json;
 use super::deployment::{accept_deployment, deployment_list_json};
 use super::json::{api_target_list_json, decode_api_target_path_segment, json_string};
 use super::protocol_catalog::{
-    api_protocol_catalog_json, api_protocol_cluster_json, api_protocol_clusters_json,
+    self, api_protocol_catalog_json, api_protocol_catalog_json_from_summaries,
+    api_protocol_cluster_json, api_protocol_cluster_json_from_summaries,
+    api_protocol_clusters_json, api_protocol_clusters_json_from_summaries,
     api_protocol_reading_for_target_json, api_protocol_summary_json,
     api_protocol_surface_by_name_json,
 };
@@ -45,11 +47,12 @@ fn api_response_for_request_uncapped<'a>(
     path: &str,
     snapshot: &'a ApiSnapshot,
 ) -> (u16, &'static str, Cow<'a, str>) {
+    let catalog = snapshot.capture_catalog();
     if let Some(rest) = path.strip_prefix("/v1/protocols/") {
-        return protocol_catalog_response(rest);
+        return protocol_catalog_response(rest, catalog);
     }
     if let Some(rest) = path.strip_prefix("/v1/protocol-clusters/") {
-        return protocol_cluster_response(rest);
+        return protocol_cluster_response(rest, catalog);
     }
     if let Some(rest) = path.strip_prefix("/v1/latest/targets/") {
         if rest.is_empty() {
@@ -139,7 +142,13 @@ fn api_response_for_request_uncapped<'a>(
                         ),
                     },
                     "protocol-reading.json" => {
-                        match api_protocol_reading_for_target_json(&target_name) {
+                        let reading = match catalog {
+                            Some(_) => target.protocol_surface.as_ref().map(|surface| {
+                                protocol_catalog::api_protocol_reading_json(&target_name, surface)
+                            }),
+                            None => api_protocol_reading_for_target_json(&target_name),
+                        };
+                        match reading {
                             Some(body) => {
                                 (200, "application/json; charset=utf-8", Cow::Owned(body))
                             }
@@ -235,12 +244,16 @@ fn api_response_for_request_uncapped<'a>(
         "/v1/protocols" => (
             200,
             "application/json; charset=utf-8",
-            Cow::Owned(api_protocol_catalog_json()),
+            Cow::Owned(catalog.map_or_else(api_protocol_catalog_json, |run| {
+                api_protocol_catalog_json_from_summaries(run.context.protocol_summaries())
+            })),
         ),
         "/v1/protocol-clusters" => (
             200,
             "application/json; charset=utf-8",
-            Cow::Owned(api_protocol_clusters_json()),
+            Cow::Owned(catalog.map_or_else(api_protocol_clusters_json, |run| {
+                api_protocol_clusters_json_from_summaries(run.context.protocol_summaries())
+            })),
         ),
         "/v1/latest/meta" => (
             200,
@@ -442,7 +455,10 @@ fn cap_api_response<'a>(
     (status, content_type, body)
 }
 
-fn protocol_catalog_response<'a>(rest: &str) -> (u16, &'static str, Cow<'a, str>) {
+fn protocol_catalog_response<'a>(
+    rest: &str,
+    catalog: Option<&super::CaptureCatalog>,
+) -> (u16, &'static str, Cow<'a, str>) {
     if rest.is_empty() {
         return (
             404,
@@ -455,7 +471,15 @@ fn protocol_catalog_response<'a>(rest: &str) -> (u16, &'static str, Cow<'a, str>
             && let Some((entry, tail)) = entry_rest.split_once('/')
         {
             if tail == "surface.json" {
-                return match api_protocol_surface_by_name_json(protocol_name, entry) {
+                let surface = match catalog {
+                    Some(run) => run
+                        .registry
+                        .protocol_surface(protocol_name, entry)
+                        .as_ref()
+                        .map(protocol_catalog::api_protocol_surface_json),
+                    None => api_protocol_surface_by_name_json(protocol_name, entry),
+                };
+                return match surface {
                     Some(body) => (200, "application/json; charset=utf-8", Cow::Owned(body)),
                     None => (
                         404,
@@ -484,7 +508,15 @@ fn protocol_catalog_response<'a>(rest: &str) -> (u16, &'static str, Cow<'a, str>
             ),
         );
     }
-    match api_protocol_summary_json(rest) {
+    let summary = match catalog {
+        Some(run) => run
+            .registry
+            .protocol_summary(rest)
+            .as_ref()
+            .map(protocol_catalog::api_protocol_summary_json_from_summary),
+        None => api_protocol_summary_json(rest),
+    };
+    match summary {
         Some(body) => (200, "application/json; charset=utf-8", Cow::Owned(body)),
         None => (
             404,
@@ -497,7 +529,10 @@ fn protocol_catalog_response<'a>(rest: &str) -> (u16, &'static str, Cow<'a, str>
     }
 }
 
-fn protocol_cluster_response<'a>(rest: &str) -> (u16, &'static str, Cow<'a, str>) {
+fn protocol_cluster_response<'a>(
+    rest: &str,
+    catalog: Option<&super::CaptureCatalog>,
+) -> (u16, &'static str, Cow<'a, str>) {
     if rest.is_empty() {
         return (
             404,
@@ -505,7 +540,13 @@ fn protocol_cluster_response<'a>(rest: &str) -> (u16, &'static str, Cow<'a, str>
             Cow::Borrowed("{\"error\":\"unknown_protocol_cluster\"}"),
         );
     }
-    match api_protocol_cluster_json(rest) {
+    let cluster = match catalog {
+        Some(run) => {
+            api_protocol_cluster_json_from_summaries(run.context.protocol_summaries(), rest)
+        }
+        None => api_protocol_cluster_json(rest),
+    };
+    match cluster {
         Some(body) => (200, "application/json; charset=utf-8", Cow::Owned(body)),
         None => (
             404,

@@ -255,6 +255,178 @@ fn saved_comparison_and_optional_rules_do_not_certify_live_sources() {
     );
 }
 
+fn publication_record() -> Value {
+    serde_json::from_str(include_str!(
+        "../../project/status/evidence/gewyvern_publication_20261229.json"
+    ))
+    .unwrap()
+}
+
+#[test]
+fn a_terminal_export_is_not_a_history_of_both_nonempty_windows() {
+    let data = publication_record();
+    let proof = &data["nonempty_handoff"];
+    let source = &data["source"];
+    assert_eq!(proof["collector_sha256"], source["collector_sha256"]);
+    assert_eq!(proof["engine_sha256"], source["gate_engine_sha256"]);
+    assert_ne!(proof["runner_sha256"], source["gate_runner_sha256"]);
+    assert_eq!(proof["window_ms"], 3_000);
+    assert_eq!(proof["max_facts"], 4_096);
+    assert_eq!(proof["ring_kib"], 256);
+    let previous = &proof["excluded_probe"];
+    assert_eq!(previous["attempts"], 2);
+    assert_eq!(previous["test_exit"], 101);
+    assert_ne!(previous["runner_sha256"], proof["runner_sha256"]);
+    let trials = proof["trials"].as_array().unwrap();
+    assert_eq!(trials.len(), 3);
+    for (trial, cpus) in trials.iter().zip([4, 4, 2]) {
+        assert_eq!(trial["vcpu"], cpus);
+        let first = &trial["read_first"];
+        let pending = &trial["stop_pending"];
+        assert_eq!(first["first_ids_inclusive"], serde_json::json!([1, 64]));
+        assert_eq!(pending.get("first_ids_inclusive"), Some(&Value::Null));
+        assert_eq!(pending["contender_after_detach"], "capture_scope_busy");
+        for observation in [first, pending] {
+            assert!(observation["blocked_load_ms"].as_u64().unwrap() >= 1_000);
+            let ids = &observation["terminal_ids_inclusive"];
+            assert_eq!(ids, &serde_json::json!([65, 4160]));
+            assert_eq!(observation["terminal_facts"], proof["max_facts"]);
+            assert_eq!(observation["retained"], ids[1]);
+            assert_eq!(observation["matched"], 8_064);
+            assert_eq!(observation["userspace_dropped"], 3_904);
+            assert_eq!(observation["ring_dropped"], 0);
+            assert_eq!(observation["exit"], 3);
+        }
+    }
+}
+
+#[test]
+fn terminal_accounting_reaches_the_saved_reader_without_claiming_live_identity() {
+    use gewyvern_capture_contract::{CaptureSnapshot, CaptureState};
+
+    let tensor = StatusCatalog::load(default_catalog_path()).unwrap();
+    let producer = cell(&tensor, "gewyvern-core/linux-ebpf/bounded-udp-publication");
+    let reader = cell(&tensor, "leserpent-2/saved-evidence/capture-comparison");
+    let live = cell(
+        &tensor,
+        "leserpent-2/effect-adapters/source-bound-comparison",
+    );
+    let record = "project/status/evidence/gewyvern_publication_20261229.json";
+    assert!(owns(producer, record) && owns(reader, record) && !owns(live, record));
+    assert_eq!(producer.lifecycle, Lifecycle::Target);
+    assert_eq!(producer.priority, Priority::Active);
+    assert_eq!(producer.maturity, Maturity::Developing);
+    assert_eq!(producer.completion, 75);
+    for path in [
+        "docs/fixtures/gewyvern_capture_pipeline_linux_arm64_20261229.json",
+        "tests/native_validation_harness_tdd/capture_pressure_pipeline.rs",
+    ] {
+        assert!(owns(producer, path) && !owns(reader, path) && !owns(live, path));
+    }
+    assert!(!reader.depends_on.contains(&producer.id));
+    for owner in [reader, producer] {
+        for path in [
+            "crates/leserpent-cli/tests/saved_evidence/publication.rs",
+            "crates/leserpent-cli/tests/live_evidence/publication.rs",
+        ] {
+            assert!(owns(owner, path));
+        }
+        assert!(
+            owner
+                .depends_on
+                .iter()
+                .any(|d| d == "shared-foundation/capture-contract/udp-snapshot-accounting")
+        );
+    }
+    let data = publication_record();
+    assert_eq!(data["source"]["working_tree"], true);
+    assert_eq!(data["source"]["release_artifact"], false);
+    assert_eq!(data["scope"]["live_binding"], false);
+    assert_eq!(data["scope"]["real_kernel_bpf"], true);
+    assert_eq!(data["scope"]["physical_hosts"], 1);
+    assert_eq!(data["catalog_restart"]["running_and_archive_agree"], true);
+    assert_eq!(data["catalog_restart"]["new_run_id"], true);
+    let replay = &data["reader_replay"];
+    assert_eq!(replay["installed"], false);
+    assert_eq!(replay["daemon_started"], false);
+    assert_eq!(replay["live_identity"], false);
+    assert_eq!(replay["first_use_tested"], false);
+    let cases = data["cases"].as_array().unwrap();
+    let window = &replay["window"];
+    assert_eq!(window["reviewed"], cases.len());
+    assert_eq!(window["plain"], cases.len() + 3);
+    assert_eq!(window["final_trial_comparisons"], 2 * cases.len() + 3);
+    assert_eq!(window["report_mismatches"], 0);
+    assert_eq!(window["restored_overlap_ms"], window["initial_overlap_ms"]);
+    assert_eq!(window["clean_status"], "unknown_span/status_only");
+    assert_eq!(window["missing_file"], "gaps/missing/no_capture");
+    let absent = &replay["without_evaluator"];
+    assert_eq!(absent["plain_pairs"], window["plain"]);
+    assert_eq!(absent["explicit_unavailable"], window["plain"]);
+    assert_eq!(absent["explicit_exit"], 2);
+    assert_eq!(absent["comparison_preserved"], true);
+    let recovery = &replay["evaluator_recovery"];
+    assert_eq!(recovery["windows"], 1);
+    assert_eq!(recovery["comparisons"], 5);
+    assert_eq!(recovery["plain"], 2);
+    assert_eq!(recovery["review_verified"], 1);
+    assert_eq!(recovery["review_unavailable"], 2);
+    assert_eq!(recovery["unavailable_cli_exit"], 2);
+    assert_eq!(recovery["verified_cli_exit"], 0);
+    assert_eq!(recovery["report_preserved"], true);
+    assert_eq!(recovery["stale_success"], false);
+    let changed = &replay["reselection"];
+    assert_eq!(changed["entry"], "--verify-saved-evidence-window");
+    assert_eq!(changed["sessions"], 3);
+    for when in ["release_while_b_missing", "release_after_same_b_restored"] {
+        assert_eq!(changed[when], changed["sessions"]);
+    }
+    assert_eq!(changed["valid_late_receipts"], 6);
+    assert_eq!(changed["fresh_reviews"], changed["valid_late_receipts"]);
+    assert_eq!(changed["stale_commits"], 0);
+    assert_ne!(
+        changed["sha256"]["Leserpent.Avalonia.dll"],
+        replay["sha256"]["Leserpent.Avalonia.dll"]
+    );
+    let mut runs = BTreeSet::new();
+    let expected = [
+        ("service_api_sigterm_and_exclusion", 800, 800, 0, 0),
+        ("forced_ring", 176_384, 161_092, 15_292, 3),
+        ("resume", 12_000, 8_096, 0, 3),
+        ("stop", 8_000, 4_096, 0, 3),
+        ("write_failure", 8_000, 4_096, 0, 1),
+        ("same_path_restart", 64, 64, 0, 0),
+    ];
+    assert_eq!(cases.len(), expected.len());
+    for (case, (name, matched, retained, ring, exit)) in cases.iter().zip(expected) {
+        assert_eq!(case["case"], name);
+        assert_eq!(case["exit_code"], exit);
+        let s: CaptureSnapshot = serde_json::from_value(case["snapshot"].clone()).unwrap();
+        assert!(s.final_accounted && s.valid_accounting() && s.reconciles());
+        assert!(runs.insert(s.run_id));
+        assert_eq!(
+            (s.kernel.matched, s.retained, s.kernel.ring_dropped),
+            (matched, retained, ring)
+        );
+        assert_eq!(s.state == CaptureState::Failed, exit == 1);
+        assert_eq!(s.incomplete, exit != 0);
+        assert_eq!(s.decode_rejected, 0);
+        if matches!(name, "resume" | "stop" | "write_failure") {
+            assert!(case["blocked_load_ms"].as_u64().unwrap() >= 1_000);
+            assert_eq!(s.userspace_dropped, 3_904);
+        }
+        if matches!(name, "stop" | "write_failure") {
+            assert_eq!(case["contender_after_detach"], "capture_scope_busy");
+        }
+    }
+    let (failed, fresh) = (&cases[4], &cases[5]);
+    assert_eq!(fresh["after"], failed["case"]);
+    for key in ["cgroup", "udp_port"] {
+        assert_eq!(failed["snapshot"][key], fresh["snapshot"][key]);
+    }
+    assert_eq!(fresh["snapshot"]["userspace_dropped"], "0");
+}
+
 #[test]
 fn guest_clock_trials_do_not_certify_guest_collectors_or_causality() {
     let record: Value = serde_json::from_str(include_str!(

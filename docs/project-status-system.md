@@ -189,6 +189,79 @@ declared-language and host-neutral durable recovery acceptance do not. Mature
 Leserpent VM integration cannot substitute for the [embedding contract](leselang-embedding.md).
 The distant nuis OS / sirius kernel shell remains a deferred direction.
 
+## December 29 Calibration
+
+The working tree adds one active proof shelf,
+`gewyvern-core/linux-ebpf/bounded-udp-publication`, under the existing
+Linux module. Its lifecycle is **target**, not a claim about the installed
+2.9.6 release. No earlier grade, priority, scoring rule or GUI inventory
+changed. Do not count this shelf as another live protocol, a second
+physical host or an additional vote for archive recovery.
+
+The updated local catalog has **8 architectures, 29 modules, 51 cells
+and 49 coverage requirements** (33 ownership, 7 roadmap, 9 proof).
+Weighted delivery strength / completion are 93 / 95%; the equally
+weighted portfolio including two deferred cells is 89 / 92%. The
+[previous checkpoint](#december-27-calibration) and released 2.9.6
+inventory remain historical. The new cell is `developing`, 75%, medium
+confidence. The first three checks have local evidence; the last is open.
+
+Each gate is worth one quarter of this cell:
+
+1. **Single outstanding window.** The [publisher tests](../src/main/capture_runtime/pipeline.rs)
+   distinguish receiving work from acknowledging it. The open window keeps
+   its own limit. A worker failure is not a successful publication.
+2. **Recovery under a blocked publisher.** The [Linux cases](live-udp-capture.md#publisher-backpressure)
+   separate resume, stop while blocked and output failure. The
+   [redacted terminal statuses](../project/status/evidence/gewyvern_publication_20261229.json)
+   retain the actual counts and state, not a live binding. In particular
+   4,096 retained plus 3,904 discarded accounts for 8,000 observations;
+   neither reconciliation nor a successful read means lossless collection.
+   Separate nonempty-window trials (four, four and two vCPUs) add a
+   64-observation first window. They distinguish 4,096 IDs in the final
+   export from 4,160 retained across the run. Only the read-before-stop
+   case checked both files; the pending-stop case sampled the last one.
+3. **Sustained comparison.** The [paired working builds](performance-baselines.md#bounded-udp-publication)
+   used unchanged window and fact limits. Both completed repeated recovery
+   and an hour under load in each of the two- and four-vCPU profiles.
+   Less ring loss did not consistently mean a higher retained fraction.
+   Earlier four-vCPU timeouts and instrumented timings are separate.
+   The [offline checks](../tests/native_validation_harness_tdd/capture_pressure_pipeline.rs)
+   reconcile the record, not a speed target.
+4. **Independent installed replay.** Repeat the pressure and recovery check
+   on another host with an identified installed build. Compare the consumer's
+   result with the producer's status, including a changed run and a failure.
+
+The [saved-reader regression](../crates/leserpent-cli/tests/saved_evidence/publication.rs)
+uses the same path for several runs. Replacing its contents must replace
+the reported run and gap. A terminal status without events cannot supply
+a timeline, even when the optional reader verifies the displayed result.
+In the [recorded replay](../project/status/evidence/gewyvern_publication_20261229.json),
+the [macOS window](development.md#replay-publication-changes-in-one-hub-window)
+and CLI agreed on 15 comparisons: two reads of each of six statuses
+(plain and verified), the initial pair, a missing file and the restored
+pair. The clean restart's status yielded `unknown_span` (`status_only`).
+Removing B instead yielded `gaps` (`missing`, `no_capture`). Both returned
+exit 3 for different reasons. Restoring the original timestamped example
+restored its 19 ms overlap and exit 0. In a separate unbundled trial without
+the evaluator, all nine plain comparisons agreed and all nine explicit CLI
+verification requests returned exit 2 without losing the report. The
+follow-up window test used private helper copies. Two normal reads, two
+failed review attempts and one successful review after restoring the
+evaluator all preserved the comparison. The second absence did not leave
+a visible or accessible success message. The desktop build was .NET
+Release, not NativeAOT. This does not certify a
+live session, the installed GUI, another host or first-use clarity.
+
+In three more launches, the [reselection check](development.md#leserpent-session-comparison)
+held two already valid readbacks per window. The old result was rejected
+both while B was missing and after reselecting the same B. All six new
+reviews succeeded without changing A or the rule. This used an updated
+probe build (see `reader_replay.reselection`), not six additional samples
+in the earlier 15 comparisons. The probe intervened at the controls and
+requested each new review explicitly; it did not test automatic delegation.
+See the [handoff criteria](architecture-evolution.md#delivery-through-another-product).
+
 ## December 27 Calibration
 
 The [2.9.4 evidence record](../project/status/evidence/gewyvern_saved_evidence_20261227.json)

@@ -3,6 +3,7 @@ use crate::render_utils::append_json_string;
 use gewyvern::protocol_profiles::{ProtocolSummary, protocol_summaries};
 use gewyvern::runtime_layout::runtime_layout;
 use silvortex_bounded_io::atomic_write_bounded_private_file;
+use std::borrow::Cow;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -64,8 +65,12 @@ fn persist_locked_snapshot(
     latest_root: &Path,
     snapshot: &ApiSnapshot,
 ) -> Result<(), String> {
+    let summaries = || match snapshot.capture_catalog() {
+        Some(run) => Cow::Borrowed(run.context.protocol_summaries()),
+        None => Cow::Owned(protocol_summaries()),
+    };
     if snapshot.updated_unix_ms == 0 || snapshot.kind.is_empty() {
-        persist_snapshot_tree(latest_root, snapshot, true, &protocol_summaries())?;
+        persist_snapshot_tree(latest_root, snapshot, true, &summaries())?;
         return write_delta_pair(latest_root, "null", &protocol_catalog_delta_markdown(None));
     }
     let indexed = crate::history_view::read_committed_index(history_root)?;
@@ -106,7 +111,7 @@ fn persist_locked_snapshot(
     };
     // Latest and history describe one registry generation even if files change
     // while the two trees are being written. Expired writers never load it.
-    let summaries = protocol_summaries();
+    let summaries = summaries();
     if !backfill {
         persist_snapshot_tree(latest_root, snapshot, true, &summaries)?;
     }
@@ -269,7 +274,10 @@ fn persist_snapshot_tree(
         root.join("training-dataset.json"),
         training_dataset_manifest.as_deref(),
     )?;
-    write_optional_file(root.join("export.json"), snapshot.export_json.as_deref())?;
+    write_optional_file(
+        root.join("export.json"),
+        snapshot.export_json.as_deref().map(String::as_str),
+    )?;
     write_optional_file(root.join("report.json"), snapshot.report_json.as_deref())?;
     write_optional_file(root.join("report.html"), snapshot.report_html.as_deref())?;
     remove_if_exists(&root.join("protocol-delta.json"))?;

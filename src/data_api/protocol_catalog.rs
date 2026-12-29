@@ -126,7 +126,7 @@ pub(super) fn api_protocol_surfaces_for_targets<'a>(
         .collect()
 }
 
-fn api_protocol_target_parts(name: &str) -> Option<(&str, &str)> {
+pub(super) fn api_protocol_target_parts(name: &str) -> Option<(&str, &str)> {
     let mut parts = name.splitn(3, ':');
     if parts.next()? != "scan" {
         return None;
@@ -180,7 +180,10 @@ pub(super) fn api_protocol_surface_json(surface: &ProtocolSurfaceSummary) -> Str
     json
 }
 
-fn api_protocol_reading_json(target_name: &str, surface: &ProtocolSurfaceSummary) -> String {
+pub(super) fn api_protocol_reading_json(
+    target_name: &str,
+    surface: &ProtocolSurfaceSummary,
+) -> String {
     let mut json = String::from("{\"surface\":\"target_protocol_reading\",\"target\":");
     append_json_string(&mut json, target_name);
     json.push_str(",\"protocol\":");

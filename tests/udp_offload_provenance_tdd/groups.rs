@@ -14,6 +14,67 @@ fn complete() -> ExportBundle {
 }
 
 #[test]
+#[ignore = "local sparse offload inspection performance baseline"]
+fn benchmark_sparse_offload_inspection() {
+    use std::hint::black_box;
+    use std::time::Instant;
+
+    let mut ordinary = fact(false, 0);
+    let FactKind::PacketMeta(packet) = &mut ordinary.kind else {
+        panic!()
+    };
+    packet.udp_offload = None;
+    packet.payload_bytes.clear();
+    for segments in [0, 4] {
+        let mut runtime = session();
+        for i in 0..segments {
+            runtime.ingest(fact(false, i));
+        }
+        for id in u64::from(segments) + 1..=8192 {
+            ordinary.id = FactId(id);
+            runtime.ingest(ordinary.clone());
+        }
+        let inspect = || {
+            let started = Instant::now();
+            let flows = black_box(&runtime).flow_snapshots();
+            let elapsed = started.elapsed();
+            assert_eq!(flows.len(), 1);
+            assert_eq!(flows[0].evidence.packet_facts.len(), 8192);
+            elapsed
+        };
+        inspect();
+        let mut samples = std::array::from_fn::<_, 11, _>(|_| inspect());
+        samples.sort_unstable();
+        println!(
+            "inspection facts=8192 offload={segments} median_ms={:.4}",
+            samples[5].as_secs_f64() * 1000.0
+        );
+    }
+}
+
+#[test]
+fn batch_preserves_complete_groups_and_audits_partial_groups_in_id_order() {
+    let ctx = RuntimeExportContext::default();
+    for indices in [&[3, 1, 0, 2][..], &[3, 1], &[2, 0, 2, 1, 3]] {
+        let input = indices.iter().map(|&i| fact(false, i)).collect::<Vec<_>>();
+        let mut incremental = session();
+        for f in &input {
+            incremental.ingest(f.clone());
+        }
+        incremental.freeze(input.iter().map(|f| f.ts).max().unwrap());
+        let batch = RuntimeSession::from_batch(
+            SessionConfig::for_template(udp_debug_template()).unwrap(),
+            input,
+        )
+        .unwrap();
+        assert_eq!(
+            batch.into_export_bundle_with_context(&ctx),
+            incremental.into_export_bundle_with_context(&ctx),
+        );
+    }
+}
+
+#[test]
 fn partial_snapshot_is_degraded_without_destroying_later_completion() {
     let context = RuntimeExportContext::discover();
     let mut runtime = session();

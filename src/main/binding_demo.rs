@@ -82,19 +82,7 @@ pub(crate) fn binding_demo_session(
     };
 
     let config = SessionConfig::for_binding(binding).map_err(MachineError::from)?;
-    let mut session = RuntimeSession::start(config).map_err(MachineError::from)?;
-    let window_end = facts
-        .iter()
-        .map(|fact| fact.ts)
-        .max()
-        .unwrap_or(SystemTime::UNIX_EPOCH);
-
-    for fact in facts {
-        session.ingest(fact);
-    }
-    session.freeze(window_end);
-
-    Ok(session)
+    RuntimeSession::from_batch(config, facts).map_err(MachineError::from)
 }
 
 #[cfg(test)]

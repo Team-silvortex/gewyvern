@@ -242,6 +242,8 @@ fn session_start_can_materialize_attach_failures_into_export() {
         .replay()
         .unwrap();
     assert_eq!(replay.attach_report.hookpoints_failed, Vec::<String>::new());
+    assert_eq!(replay.debug_summary, export.debug_summary);
+    assert_eq!(replay.replay().unwrap().debug_summary, export.debug_summary);
 }
 
 #[test]

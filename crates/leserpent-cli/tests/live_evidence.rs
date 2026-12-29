@@ -6,6 +6,8 @@ mod fixtures;
 mod pair;
 #[path = "live_evidence/process.rs"]
 mod process;
+#[path = "live_evidence/publication.rs"]
+mod publication;
 #[path = "live_evidence/timeline.rs"]
 mod timeline;
 

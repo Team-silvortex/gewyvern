@@ -31,6 +31,12 @@ mod private_peer;
 mod product;
 #[path = "production_capture_linux_tdd/redis_resp.rs"]
 mod redis_resp;
+#[path = "production_capture_linux_tdd/service_catalog.rs"]
+mod service_catalog;
+#[path = "production_capture_linux_tdd/service_pipeline.rs"]
+mod service_pipeline;
+#[path = "production_capture_linux_tdd/service_pressure.rs"]
+mod service_pressure;
 #[path = "production_capture_linux_tdd/smtp.rs"]
 mod smtp;
 #[path = "production_capture_linux_tdd/snmp.rs"]
@@ -153,6 +159,12 @@ fn production_udp_traffic_worker() {
         .unwrap()
         .parse()
         .unwrap();
+    let cadence = Duration::from_nanos(
+        std::env::var("GW_CAPTURE_WORKER_PERIOD_NS")
+            .unwrap()
+            .parse()
+            .unwrap(),
+    );
     let v4 = UdpSocket::bind("127.0.0.1:0").unwrap();
     let v6 = UdpSocket::bind("[::1]:0").unwrap();
     v4.connect((std::net::Ipv4Addr::LOCALHOST, port)).unwrap();
@@ -165,6 +177,7 @@ fn production_udp_traffic_worker() {
     let neighbor = UdpSocket::bind("127.0.0.1:0").unwrap();
     assert_ne!(neighbor.local_addr().unwrap().port(), port);
     neighbor.send_to(b"not selected", ("127.0.0.1", 9)).unwrap();
+    let mut next = Instant::now();
     for id in 0..count {
         let [hi, lo] = id.to_be_bytes();
         let query = [
@@ -179,11 +192,34 @@ fn production_udp_traffic_worker() {
             expected[3] = 0x83;
             assert_eq!(&reply[..length], &expected);
         }
-        thread::sleep(Duration::from_millis(pause));
+        if cadence.is_zero() {
+            thread::sleep(Duration::from_millis(pause));
+        } else {
+            // Keep a fixed cadence, not a fixed delay after a variable RTT.
+            // Discard schedule debt instead of sending a burst after a stall.
+            next += cadence;
+            let now = Instant::now();
+            if next > now {
+                thread::sleep(next - now);
+            } else {
+                next = now;
+            }
+        }
     }
 }
 
 fn worker(scope: &Scope, peers: &Peers, count: u16, pause: u64, directory: &Path) -> Process {
+    paced_worker(scope, peers, count, pause, 0, directory)
+}
+
+fn paced_worker(
+    scope: &Scope,
+    peers: &Peers,
+    count: u16,
+    pause: u64,
+    period_ns: u64,
+    directory: &Path,
+) -> Process {
     Process(
         Command::new(std::env::current_exe().unwrap())
             .args([
@@ -196,6 +232,7 @@ fn worker(scope: &Scope, peers: &Peers, count: u16, pause: u64, directory: &Path
             .env("GW_CAPTURE_WORKER_PORT", peers.port.to_string())
             .env("GW_CAPTURE_WORKER_COUNT", count.to_string())
             .env("GW_CAPTURE_WORKER_PAUSE", pause.to_string())
+            .env("GW_CAPTURE_WORKER_PERIOD_NS", period_ns.to_string())
             .stdout(fs::File::create(directory.join("worker.log")).unwrap())
             .stderr(Stdio::inherit())
             .spawn()
@@ -221,7 +258,7 @@ fn signal(process: &Process, signal: i32) {
 fn snapshot(directory: &Path) -> CaptureSnapshot {
     serde_json::from_slice(&fs::read(directory.join("status.json")).unwrap()).unwrap()
 }
-fn detached(scope: &Scope) {
+fn attachments(scope: &Scope) -> Vec<Value> {
     let output = Command::new("bpftool")
         .args(["-j", "cgroup", "show"])
         .arg(&scope.0)
@@ -234,11 +271,14 @@ fn detached(scope: &Scope) {
     );
     let text = String::from_utf8(output.stdout).unwrap();
     // bpftool prints an empty line rather than [] for an unattached cgroup.
-    let entries: Vec<Value> = if text.trim().is_empty() {
+    if text.trim().is_empty() {
         Vec::new()
     } else {
         serde_json::from_str(&text).unwrap()
-    };
+    }
+}
+fn detached(scope: &Scope) {
+    let entries = attachments(scope);
     assert!(
         entries.is_empty(),
         "owned cgroup still has BPF attachments: {entries:?}"
@@ -262,8 +302,23 @@ fn start_udp_entry(
 }
 
 fn ready(process: &mut Process, directory: &Path) {
+    ready_after(process, directory, None);
+}
+
+fn ready_after(
+    process: &mut Process,
+    directory: &Path,
+    previous_run: Option<&str>,
+) -> CaptureSnapshot {
     let deadline = Instant::now() + Duration::from_secs(40);
-    while !directory.join("status.json").exists() {
+    loop {
+        if directory.join("status.json").exists() {
+            let status = snapshot(directory);
+            if Some(status.run_id.as_str()) != previous_run {
+                assert_eq!(status.state, CaptureState::Running);
+                return status;
+            }
+        }
         assert!(
             process.0.try_wait().unwrap().is_none(),
             "capture start failed: {}",
@@ -272,10 +327,39 @@ fn ready(process: &mut Process, directory: &Path) {
         assert!(Instant::now() < deadline, "capture not ready");
         thread::sleep(Duration::from_millis(10));
     }
-    assert_eq!(snapshot(directory).state, CaptureState::Running);
+}
+
+fn assert_scope_busy(scope: &Scope, peers: &Peers, busy: &Path) {
+    let mut second = start(scope, peers, busy, &["--capture-seconds", "1"]);
+    assert!(!wait(&mut second, 10).success());
+    let error: Value = serde_json::from_slice(&fs::read(busy.join("stderr.log")).unwrap()).unwrap();
+    assert_eq!(error["error"]["code"], "capture_scope_busy");
+    assert!(!busy.join("status.json").exists());
+    assert!(!busy.join("export.json").exists());
 }
 fn export(directory: &Path) -> ExportBundle {
     ExportBundle::from_json(&fs::read_to_string(directory.join("export.json")).unwrap()).unwrap()
+}
+
+fn loopback_api(addr: SocketAddr, path: &str) -> Value {
+    assert!(addr.ip().is_loopback());
+    let mut client = TcpStream::connect_timeout(&addr, Duration::from_secs(2)).unwrap();
+    client
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .unwrap();
+    write!(
+        client,
+        "GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+    )
+    .unwrap();
+    let mut response = String::new();
+    client
+        .take(4 * 1024 * 1024)
+        .read_to_string(&mut response)
+        .unwrap();
+    let (headers, body) = response.split_once("\r\n\r\n").unwrap();
+    assert!(headers.starts_with("HTTP/1.1 200 "), "{path}: {headers}");
+    serde_json::from_str(body).unwrap()
 }
 fn check_export(export: &ExportBundle) {
     assert_eq!(export.ingest_trust_mode, "unverified-local");
@@ -300,6 +384,41 @@ fn check_export(export: &ExportBundle) {
     assert_eq!(replay.attach_plan, export.attach_plan);
     assert_eq!(replay.attach_report, export.attach_report);
     assert_eq!(replay.program_flows, export.program_flows);
+}
+
+#[test]
+#[ignore = "requires isolated root Linux rejecting get_netns_cookie for cgroup_skb and GEWY_UNSUPPORTED_CAPTURE_OUT=new-directory"]
+fn unsupported_kernel_returns_one_capture_error_without_attaching() {
+    assert_eq!(unsafe { libc::geteuid() }, 0);
+    let out =
+        PathBuf::from(std::env::var_os("GEWY_UNSUPPORTED_CAPTURE_OUT").expect("new directory"));
+    fs::create_dir(&out).unwrap();
+    let path =
+        Path::new("/sys/fs/cgroup").join(format!("gewyvern-unsupported-{}", std::process::id()));
+    fs::create_dir(&path).unwrap();
+    let scope = Scope(path);
+    let dir = out.join("service");
+    let mut cli = start_udp_port(&scope, 53530, &dir, &["--capture-seconds", "1"]);
+    assert_eq!(wait(&mut cli, 40).code(), Some(1));
+    detached(&scope);
+    assert!(!dir.join("status.json").exists() && !dir.join("export.json").exists());
+    assert!(fs::read(dir.join("stdout.log")).unwrap().is_empty());
+    let stderr = fs::read(dir.join("stderr.log")).unwrap();
+    let result: Value = serde_json::from_slice(&stderr).expect("stderr must be one JSON document");
+    assert_eq!(result["schema_version"], 1);
+    assert_eq!(result["ok"], false);
+    let error = &result["error"];
+    assert_eq!(error["code"], "capture_netns_cookie_unsupported");
+    assert_eq!(error["category"], "environment");
+    assert_eq!(error["exit_code"], 1);
+    assert_eq!(error["retryable"], false);
+    assert!(
+        !error["message"]
+            .as_str()
+            .unwrap()
+            .contains("BEGIN PROG LOAD LOG")
+    );
+    fs::write(out.join("summary.json"), stderr).unwrap();
 }
 
 #[test]
@@ -382,36 +501,14 @@ fn production_capture_cli_lifecycle_and_loss() {
         }
     }
     assert!(wait(&mut traffic, 10).success());
-    let mut client = TcpStream::connect(api).unwrap();
-    client
-        .set_read_timeout(Some(Duration::from_secs(2)))
-        .unwrap();
-    client
-        .write_all(
-            b"GET /v1/latest/export.json HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
-        )
-        .unwrap();
-    let mut response = String::new();
-    client
-        .take(4 * 1024 * 1024)
-        .read_to_string(&mut response)
-        .unwrap();
-    assert!(response.starts_with("HTTP/1.1 200"));
-    assert!(response.contains("\"capture\""));
+    assert!(loopback_api(api, "/v1/latest/export.json")["capture"].is_object());
     assert!(windows >= 3);
     let history = dir.join("state/history/api/v1");
     assert!(
         !history.exists(),
         "running windows must not archive whole API trees"
     );
-    let busy = out.join("busy");
-    let mut second = start(&scope, &peers, &busy, &["--capture-seconds", "1"]);
-    assert!(!wait(&mut second, 10).success());
-    assert!(
-        fs::read_to_string(busy.join("stderr.log"))
-            .unwrap()
-            .contains("capture_scope_busy")
-    );
+    assert_scope_busy(&scope, &peers, &out.join("busy"));
     signal(&collector, libc::SIGTERM);
     assert!(wait(&mut collector, 10).success());
     let s = snapshot(&dir);

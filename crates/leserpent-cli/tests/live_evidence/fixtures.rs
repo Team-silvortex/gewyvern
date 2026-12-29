@@ -216,17 +216,20 @@ impl Target {
 
 pub struct Temp(pub PathBuf);
 impl Temp {
-    pub fn new() -> Self {
+    pub fn empty() -> Self {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let dir = loop {
+        loop {
             let index = NEXT.fetch_add(1, Ordering::Relaxed);
             let path = std::env::temp_dir().join(format!("lev-{}-{index}", std::process::id()));
             match fs::DirBuilder::new().mode(0o700).create(&path) {
-                Ok(()) => break Self(path),
+                Ok(()) => return Self(path),
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
                 Err(e) => panic!("cannot create fixture directory: {e}"),
             }
-        };
+        }
+    }
+    pub fn new() -> Self {
+        let dir = Self::empty();
         let path = &dir.0;
         let CertifiedKey { cert, signing_key } =
             generate_simple_self_signed(vec!["127.0.0.1".to_string()]).unwrap();

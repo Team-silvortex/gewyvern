@@ -1,4 +1,4 @@
-use crate::export::ExportBundle;
+use crate::export::{ExportBundle, ExportError};
 use crate::flow::FlowSnapshot;
 use crate::fragment::{
     AttachFailure, AttachPlan, AttachReport, BindingDiagnostics, EvidenceTier, FragmentRegistry,
@@ -44,6 +44,12 @@ impl RuntimeExportContext {
             protocol_summaries: catalog.protocol_summaries(),
         }
     }
+
+    /// Metadata used for this scope's protocol IR, including an intentionally
+    /// empty catalog. Consumers must not fall back to a newer registry on miss.
+    pub fn protocol_summaries(&self) -> &[crate::protocol_profiles::ProtocolSummary] {
+        &self.protocol_summaries
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -69,6 +75,7 @@ pub struct RuntimeSession {
     facts: Vec<FactEnvelope>,
     rejected_facts: Vec<RejectedFact>,
     window: Option<EventWindow>,
+    facts_need_sort: bool,
     has_udp_offload: bool,
 }
 
@@ -161,6 +168,16 @@ pub struct RejectedFact {
     pub reason: RejectedFactReason,
 }
 
+impl RejectedFact {
+    fn take(fact: &mut FactEnvelope, reason: RejectedFactReason) -> Self {
+        Self {
+            id: fact.id,
+            fragment_id: std::mem::take(&mut fact.fragment_id),
+            reason,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum RejectedFactReason {
     FragmentNotLoaded,
@@ -200,11 +217,11 @@ impl RejectedFactReason {
 pub fn summarize_rejected_facts(
     rejected_facts: &[RejectedFact],
 ) -> Vec<crate::export::RejectedFactSummaryItem> {
-    let mut counts = BTreeMap::<(String, &'static str), u64>::new();
+    let mut counts = BTreeMap::<(&str, &'static str), u64>::new();
 
     for rejected in rejected_facts {
         *counts
-            .entry((rejected.fragment_id.clone(), rejected.reason.label()))
+            .entry((&rejected.fragment_id, rejected.reason.label()))
             .or_default() += 1;
     }
 
@@ -212,7 +229,7 @@ pub fn summarize_rejected_facts(
         .into_iter()
         .map(
             |((fragment_id, reason), count)| crate::export::RejectedFactSummaryItem {
-                fragment_id,
+                fragment_id: fragment_id.to_owned(),
                 reason: reason.into(),
                 count,
             },
@@ -341,18 +358,73 @@ impl RuntimeSession {
             facts: Vec::new(),
             rejected_facts: Vec::new(),
             window: None,
+            facts_need_sort: false,
             has_udp_offload: false,
         })
     }
 
+    /// Freeze one complete input batch. Even rejected observations advance the
+    /// input clock; online sessions still choose their own cutoff via `freeze`.
+    pub fn from_batch(
+        config: SessionConfig,
+        facts: impl IntoIterator<Item = FactEnvelope>,
+    ) -> Result<Self, RuntimeError> {
+        let mut session = Self::start(config)?;
+        let mut end = None;
+        session.ingest_batch(facts.into_iter().inspect(|fact| {
+            end = Some(end.map_or(fact.ts, |t: SystemTime| t.max(fact.ts)));
+        }));
+        session.freeze(end.unwrap_or(SystemTime::UNIX_EPOCH));
+        Ok(session)
+    }
+
+    /// Admit in arrival order without advancing the window. Collecting an owned
+    /// vector into a fresh ledger lets the iterator reuse its backing storage.
+    pub fn ingest_batch(&mut self, facts: impl IntoIterator<Item = FactEnvelope>) {
+        if self.facts.capacity() != 0 {
+            for fact in facts {
+                self.ingest(fact);
+            }
+            return;
+        }
+        let mut previous = None;
+        self.facts = facts
+            .into_iter()
+            .filter_map(|mut fact| {
+                if !self.admit(&mut fact, previous) {
+                    return None;
+                }
+                previous = Some(fact.id);
+                Some(fact)
+            })
+            .collect();
+    }
+
     pub fn ingest(&mut self, mut fact: FactEnvelope) {
+        if self.admit(&mut fact, self.facts.last().map(|last| last.id)) {
+            self.facts.push(fact);
+        }
+    }
+
+    fn admit(&mut self, fact: &mut FactEnvelope, previous: Option<FactId>) -> bool {
+        if let Err(reason) = self.try_admit(fact, previous) {
+            self.rejected_facts.push(RejectedFact::take(fact, reason));
+            return false;
+        }
+        true
+    }
+
+    fn try_admit(
+        &mut self,
+        fact: &mut FactEnvelope,
+        previous: Option<FactId>,
+    ) -> Result<(), RejectedFactReason> {
         if let FactKind::PacketMeta(packet) = &fact.kind
             && packet
                 .udp_offload
                 .is_some_and(|segment| !segment.matches_packet(packet))
         {
-            self.reject_fact(fact, RejectedFactReason::InvalidUdpOffload);
-            return;
+            return Err(RejectedFactReason::InvalidUdpOffload);
         }
         if !self
             .attach_report
@@ -360,16 +432,10 @@ impl RuntimeSession {
             .iter()
             .any(|fragment_id| fragment_id == &fact.fragment_id)
         {
-            self.rejected_facts.push(RejectedFact {
-                id: fact.id,
-                fragment_id: fact.fragment_id,
-                reason: RejectedFactReason::FragmentNotLoaded,
-            });
-            return;
+            return Err(RejectedFactReason::FragmentNotLoaded);
         }
         if let Some(reason) = self.window.and_then(|window| window.outside(fact.ts)) {
-            self.reject_fact(fact, reason.into());
-            return;
+            return Err(reason.into());
         }
         if fact.fragment_id == "sock_lineage_fragment"
             && !self.capture_comm_enabled(&fact.fragment_id)
@@ -377,64 +443,50 @@ impl RuntimeSession {
         {
             lineage.comm = [0; 16];
         }
-        if self.packet_below_min_len(&fact) {
-            self.rejected_facts.push(RejectedFact {
-                id: fact.id,
-                fragment_id: fact.fragment_id,
-                reason: RejectedFactReason::FilteredByFragmentParam,
-            });
-            return;
+        if self.packet_below_min_len(fact) {
+            return Err(RejectedFactReason::FilteredByFragmentParam);
         }
-        self.has_udp_offload |= crate::ledger::group_key(&fact).is_some();
-        self.insert_fact_in_id_order(fact);
+        self.has_udp_offload |= crate::ledger::group_key(fact).is_some();
+        self.facts_need_sort |= previous.is_some_and(|id| id > fact.id);
+        Ok(())
     }
 
     pub fn freeze(&mut self, end: SystemTime) {
         let window = self.window_profile.at(end);
         self.window = Some(window);
-        let mut retained = Vec::with_capacity(self.facts.len());
-        for fact in std::mem::take(&mut self.facts) {
-            if let Some(reason) = window.outside(fact.ts) {
-                self.reject_fact(fact, reason.into());
-            } else {
-                retained.push(fact);
-            }
-        }
-        self.facts = retained;
+        // Freeze-time rejections are audited in stable ID order, not arrival order.
+        self.order_facts();
+        self.reject_matching(|fact| window.outside(fact.ts).map(Into::into));
     }
 
     pub fn flow_snapshots(&self) -> Vec<FlowSnapshot> {
-        let prepared = self.offload_export_view();
+        let prepared = self.export_view();
         build_flow_snapshots(&prepared.as_ref().unwrap_or(self).facts)
     }
 
     pub fn reasons(&self) -> Vec<ReasonChain> {
-        let prepared = self.offload_export_view();
+        let prepared = self.export_view();
         let session = prepared.as_ref().unwrap_or(self);
         let flows = build_flow_snapshots(&session.facts);
-        let fact_index = FactIndex::new(&session.facts);
-        build_reason_chains_indexed(&self.reason_profile, &flows, &fact_index)
+        session.reasons_for(&flows)
+    }
+
+    fn reasons_for(&self, flows: &[FlowSnapshot]) -> Vec<ReasonChain> {
+        build_reason_chains_indexed(&self.reason_profile, flows, &FactIndex::new(&self.facts))
     }
 
     pub fn export_bundle(&self) -> ExportBundle {
-        let prepared = self.offload_export_view();
-        let session = prepared.as_ref().unwrap_or(self);
-        let analysis = session.export_analysis(None);
-        build_export_bundle(session.cloned_export_state(), analysis)
+        self.borrowed_export(None)
     }
 
     pub fn into_export_bundle(mut self) -> ExportBundle {
-        self.finalize_offload_groups();
-        let analysis = self.export_analysis(None);
-        build_export_bundle(self.into_export_state(), analysis)
+        self.prepare_export();
+        self.finish_export(None)
     }
 
     /// Analyze using a stable caller-owned protocol snapshot instead of rediscovery.
     pub fn export_bundle_with_context(&self, context: &RuntimeExportContext) -> ExportBundle {
-        let prepared = self.offload_export_view();
-        let session = prepared.as_ref().unwrap_or(self);
-        let analysis = session.export_analysis(Some(context));
-        build_export_bundle(session.cloned_export_state(), analysis)
+        self.borrowed_export(Some(context))
     }
 
     /// Consuming counterpart of `export_bundle_with_context`.
@@ -442,9 +494,74 @@ impl RuntimeSession {
         mut self,
         context: &RuntimeExportContext,
     ) -> ExportBundle {
-        self.finalize_offload_groups();
-        let analysis = self.export_analysis(Some(context));
+        self.prepare_export();
+        self.finish_export(Some(context))
+    }
+
+    fn borrowed_export(&self, context: Option<&RuntimeExportContext>) -> ExportBundle {
+        if let Some(view) = self.export_view() {
+            return view.finish_export(context);
+        }
+        let analysis = self.export_analysis(context);
+        build_export_bundle(self.cloned_export_state(), analysis)
+    }
+
+    fn finish_export(self, context: Option<&RuntimeExportContext>) -> ExportBundle {
+        let analysis = self.export_analysis(context);
         build_export_bundle(self.into_export_state(), analysis)
+    }
+
+    pub(crate) fn replay_accepted(
+        mut self,
+        recorded: &ExportBundle,
+    ) -> Result<ExportBundle, ExportError> {
+        // Replay validated the complete offload groups before admission. Reject
+        // any new loss before restoring the recorded rejection ledger.
+        self.facts.reserve_exact(recorded.facts.len());
+        for mut fact in recorded.facts.iter().cloned() {
+            if let Err(reason) = self.try_admit(&mut fact, self.facts.last().map(|last| last.id)) {
+                return Err(ExportError::InvalidValue(
+                    if crate::ledger::group_key(&fact).is_some() {
+                        "UDP offload group rejected during replay".into()
+                    } else {
+                        format!("accepted fact rejected during replay: {}", reason.label())
+                    },
+                ));
+            }
+            self.facts.push(fact);
+        }
+        self.order_facts();
+        self.seed_rejected_facts(recorded.rejected_facts.clone());
+        // The original program model is not in the bundle. Its materialized
+        // results belong to the recording, not to today's default model.
+        let flows = build_flow_snapshots(&self.facts);
+        let reasons = self.reasons_for(&flows);
+        let analysis = ExportAnalysis {
+            attach_failure_summary: recorded.attach_failure_summary.clone(),
+            rejected_fact_summary: summarize_rejected_facts(&self.rejected_facts),
+            flows,
+            reasons,
+            program_flows: recorded.program_flows.clone(),
+            protocol_ir: recorded.protocol_ir.clone(),
+            program_timing: recorded.program_timing.clone(),
+            program_findings: recorded.program_findings.clone(),
+            module_findings: recorded.module_findings.clone(),
+        };
+        Ok(build_export_bundle(self.into_export_state(), analysis))
+    }
+
+    fn prepare_export(&mut self) {
+        self.order_facts();
+        self.finalize_offload_groups();
+    }
+
+    fn export_view(&self) -> Option<Self> {
+        if !self.facts_need_sort {
+            return self.offload_export_view();
+        }
+        let mut view = self.clone();
+        view.prepare_export();
+        Some(view)
     }
 
     fn export_analysis(&self, context: Option<&RuntimeExportContext>) -> ExportAnalysis {
@@ -457,7 +574,7 @@ impl RuntimeSession {
             &mut program_flows,
             &flows,
             &self.facts,
-            context.map(|ctx| ctx.protocol_summaries.as_slice()),
+            context.map(RuntimeExportContext::protocol_summaries),
             self.window.map(|w| w.end),
         );
         let reasons = build_reason_chains_indexed(&self.reason_profile, &flows, &fact_index);
@@ -519,25 +636,25 @@ impl RuntimeSession {
         self.rejected_facts = rejected_facts;
     }
 
-    fn reject_fact(&mut self, fact: FactEnvelope, reason: RejectedFactReason) {
-        self.rejected_facts.push(RejectedFact {
-            id: fact.id,
-            fragment_id: fact.fragment_id,
-            reason,
-        });
+    fn order_facts(&mut self) {
+        if self.facts_need_sort {
+            // A stable sort preserves arrival order for equal IDs.
+            self.facts.sort_by_key(|fact| fact.id);
+            self.facts_need_sort = false;
+        }
     }
 
-    fn insert_fact_in_id_order(&mut self, fact: FactEnvelope) {
-        if self.facts.last().is_none_or(|last| last.id <= fact.id) {
-            self.facts.push(fact);
-            return;
-        }
-
-        // Insert after equal IDs to retain the stable arrival order of the old full sort.
-        let index = self
-            .facts
-            .partition_point(|existing| existing.id <= fact.id);
-        self.facts.insert(index, fact);
+    fn reject_matching(
+        &mut self,
+        reason_for: impl Fn(&FactEnvelope) -> Option<RejectedFactReason>,
+    ) {
+        self.facts.retain_mut(|fact| {
+            let Some(reason) = reason_for(fact) else {
+                return true;
+            };
+            self.rejected_facts.push(RejectedFact::take(fact, reason));
+            false
+        });
     }
 
     fn capture_comm_enabled(&self, fragment_id: &str) -> bool {
@@ -557,13 +674,13 @@ impl RuntimeSession {
             .get(&fact.fragment_id)
             .and_then(|params| params.get("min_len"))
             .and_then(|value| match value {
-                FragmentParamValue::U64(value) => Some(*value as u32),
+                FragmentParamValue::U64(value) => Some(*value),
                 _ => None,
             })
         else {
             return false;
         };
-        packet.tot_len < min_len
+        u64::from(packet.tot_len) < min_len
     }
 }
 
