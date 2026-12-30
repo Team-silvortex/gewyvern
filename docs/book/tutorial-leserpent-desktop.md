@@ -266,13 +266,16 @@ dotnet run --project \
 
 The default Hub check exercises focus in the control tree. A terminal
 process may have logical focus without receiving macOS keyboard input.
-For the additional foreground check, use a matching local test build
-of 2.9.9 or later. Keep the test windows in front while they run:
+For the additional foreground check, use a local
+[macOS bundle](../script-entrypoints.md#i-want-to-package-the-leserpent-macos-app)
+of 2.9.9 or later. Run from the repository root. If you used a custom
+output location, change `APP` below. Keep the test windows in front:
 
 ```bash
+APP="$PWD/artifacts/leserpent-avalonia/Leserpent.app"
 proof=$(mktemp -d)
 open -n -W --stdout "$proof/hub.out" --stderr "$proof/hub.err" \
-  /path/to/Leserpent.app --args --verify-hub-topology --foreground
+  "$APP" --args --verify-hub-topology --foreground
 cat "$proof/hub.out" "$proof/hub.err"
 ```
 
