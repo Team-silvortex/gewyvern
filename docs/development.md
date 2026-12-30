@@ -145,7 +145,7 @@ Before cutting a release, use `cargo dev version check` to verify that Cargo,
 product version. Preview a deliberate version change before applying it:
 
 ```bash
-cargo dev version set 2.9.7 --dry-run
+cargo dev version set 2.9.8 --dry-run
 ```
 
 Removing `--dry-run` applies the update transactionally. CI also compares a
@@ -419,9 +419,13 @@ test alone:
 LESERPENTD_PATH="$PWD/target/lean/leserpentd" cargo test --locked --profile lean -p leserpent-cli --test live_evidence -- --ignored --exact publication::saved_publications_replacing_one_file_match_the_cli_in_one_window
 ```
 
-The driver opens `--verify-saved-evidence-pair A B` once. It replaces B
-with [redacted terminal statuses](../project/status/evidence/gewyvern_publication_20261229.json),
-removes B and finally restores the original example. After each change
+The driver opens `--verify-saved-evidence-pair A B` once **per group**.
+It replaces B with [six original statuses](../project/status/evidence/gewyvern_publication_20261229.json)
+and [eight more per installed package](../project/status/evidence/gewyvern_publication_installed_20261230.json).
+The shipped window accepts 16 commands including close. Each package keeps
+six main cases together, then uses a separate window for the two nonempty
+handoffs. Each group starts with the original pair, reads each status
+plain and reviewed, removes B and restores the original pair. After each change
 the same selectors and window must show the current comparison. The driver
 compares the window's structured report with CLI JSON, normalizing only
 omitted optional fields. Separately the probe checks key controls including
@@ -431,6 +435,34 @@ person understood the result. A verified read can still have CLI exit 3.
 This is a fresh read on demand, not a file watcher, a session identity
 check or automatic resumption.
 
+To compare a new [installed Linux trial](live-udp-capture.md#installed-publisher-replay)
+before redaction, set `LESERPENT_PUBLICATION_REPLAY` to the absolute
+parent of `sustained/`, `forced_ring/` and `pipeline/` for **one** build.
+Use the same variable with the window command above or the CLI-only check:
+
+```sh
+cargo test --locked --profile lean -p leserpent-cli --test saved_evidence -- --exact publication::final_accounting_is_not_success_or_a_timeline
+```
+
+The variable is for these test drivers only. It adds eight terminal snapshots
+to the normal fixtures. The driver checks the three product receipts agree
+and reads the original summaries, including the failed publication followed
+immediately by the new run on the same scope and port. No verdict file,
+trace payload or running Linux service is needed. Do not substitute the
+producer's exit code for the reader's: even a clean restart has no span
+in a status-only comparison. Unset the variable for normal regressions.
+
+For an installed pair, set `LESERPENT_AVALONIA_PATH` to the executable
+through the [installed launcher](script-entrypoints.md#i-want-to-package-the-leserpent-macos-app)
+and `LESERPENT_PUBLICATION_CLI` to the absolute installed `leserpent`
+executable. Run only the exact window test above. It removes the two daemon
+overrides; the app must have its own `leserpentd` and both products must
+have their own `leserpent-lese`. To exercise a **separate** installation
+built without either evaluator, also set
+`LESERPENT_PUBLICATION_NO_EVALUATOR=1`. The driver checks actual absence
+before expecting an unavailable review and CLI exit 2. A normal comparison
+must still work. Do not remove helpers from a signed app or a user's install.
+
 For the optional evaluator check, use an **unbundled** desktop build with
 no adjacent `leserpent-lese`, and a directory containing `leserpentd` and
 `leserpent-lese` for the test inputs. Use the same command with the filter
@@ -439,8 +471,13 @@ The test works only on temporary copies of the helpers. It checks an
 ordinary comparison, review without the evaluator, successful review
 after restoring it, absence again and a final ordinary comparison. The
 original comparison must survive each failed review without a stale
-success. The saved-file pipe accepts only `r` (compare), `v` (compare and
-verify), `u` (compare and require the unavailable message) and `q` (close).
+success. Then restart with the same private review, edit the cutoff
+before rereading and attempt to continue without the evaluator. The
+interval stays supported and the new gap stays pending. Restore the
+helper and restart again: only that gap should be checked. This test
+is separate from the packaged checks, which include the evaluator.
+The saved-file pipe supports `u` (compare and require the unavailable
+message) in addition to the [fixed comparison and progress triggers](#leserpent-session-comparison).
 It cannot supply new paths, scripts or planning requests.
 
 ### Leserpent Session Comparison
@@ -452,6 +489,14 @@ synthetic publishers and in-process daemon transports:
 ```sh
 cargo test --locked --profile lean -p leserpent-cli --test live_evidence
 ```
+
+The [private test directory](../crates/leserpent-cli/tests/support/private_dir.rs)
+uses a fixed-width name under the OS temporary directory first, so later
+allocations have the same path budget. If the complete socket pathname
+would exceed the daemon's 100-byte limit, the IPC fixtures try Cargo's
+test temporary directory instead. If both are too long, choose a shorter
+`TMPDIR` or `CARGO_TARGET_DIR` for the run. This changes no product limits
+and does not relocate ordinary saved-file tests.
 
 To include the actual processes, build the Avalonia app for the current host
 and set `LESERPENT_AVALONIA_PATH` to its absolute executable path (not a DLL
@@ -484,24 +529,53 @@ path to make a fresh-profile failure disappear.
 The clocked case also requests the [timeline Harness](../apps/leserpent-lese/README.md#timeline-harness)
 on the same view before and after disconnect. The desktop test pipe
 accepts fixed triggers only: `r` reads the selected pair, `v` reads the
-pair once and then activates its card without a second fetch, `p` runs the
+pair once via **Compare and verify** without a second fetch, `p` runs the
 in-memory proposal probe on a fresh comparison and `q` closes the window.
-The clocked fixture offers two rows, then only the missing B row after
-disconnect. No provider, source code or model input is accepted on this
-pipe. A window accepts at most 16 triggers.
+`w` reads the current checklist; `c` runs **Continue checks** only on
+an already displayed comparison. Neither fetches another pair. The
+clocked fixture retains the checked interval and offers just the new
+clock estimate. A separate explicit full card offers both. Disconnecting
+B leaves just its gap checkable. No provider, source code or model input
+is accepted on this pipe. A window accepts at most 16 triggers.
 The test compares the CLI and Hub receipts separately from the time
 estimates and checks both publishers' request counts. For the offline
 desktop check, pass the rule argument so the evaluator is present:
 
 ```sh
 "$LESERPENT_AVALONIA_PATH" --verify-saved-evidence-window docs/examples/dns-saved-a.json docs/examples/dns-saved-b.json docs/examples/dns-overlap.lese
+LESERPENTD_PATH="$PWD/target/lean/leserpentd" cargo test --locked --profile lean -p leserpent-cli --test live_evidence -- --ignored --exact publication::handoff_rechecks_the_new_selection_without_reusing_approval
+LESERPENTD_PATH="$PWD/target/lean/leserpentd" cargo test --locked --profile lean -p leserpent-cli --test live_evidence -- --ignored --exact publication::continuation_uses_current_evidence_not_same_path_run_or_duration
 cargo test --locked --profile lean --manifest-path apps/leserpent-lese/Cargo.toml --target-dir target --test hub harness::
 ```
 
-The first command also needs the helper path as above. It exercises
+The first command also needs the helper path as above. The second drives
+the same window with both source records and checks its output. It requires
+a desktop build from 2.9.8 or later. The probe exercises
 real controls, cancellation, altered text, a stale receipt and simulated
 evaluator absence. An ordinary repeat must clear the result and its
 accessible name.
+
+The [restart tests](../crates/leserpent-cli/tests/live_evidence/restart.rs)
+open separate desktop processes on an isolated temporary profile. To
+run just this group with the same build and environment as above:
+
+```sh
+LESERPENTD_PATH="$PWD/target/lean/leserpentd" cargo test --locked --profile lean -p leserpent-cli --test live_evidence -- --ignored restart --test-threads=1
+```
+
+Only the redirected pair probes accept `LESERPENT_VERIFY_REVIEW_DIR`.
+The driver supplies its own temporary directory, never the normal profile.
+Additional fixed triggers inspect, remember, restore or forget the record
+(`i`, `s`, `l`, `f`), continue directly from restored choices (`n`),
+hold an uncommitted reply before the process is killed (`h`), make fixture
+edits (`d`, `e`, `x`) or try to close on a write conflict (`j`).
+No trigger takes a path, program, record or credential over the pipe.
+The [session case](../crates/leserpent-cli/tests/live_evidence/restart_live.rs)
+counts publisher requests separately at restore, reread and local check.
+Neither a matching label nor a process restart establishes identity.
+The five-file window probe also checks bound selectors, a changed
+rule outcome and an unapproved proposal across three windows. The three-file smoke
+command omits the two records.
 
 Look for `Saved reselection: held_valid_read=true`. A real local read
 finishes and its receipt is verified before the probe activates **Clear B**.
@@ -512,14 +586,52 @@ discard the old reply, and allow a new review of the current comparison.
 The missing side must still be a gap even after a verified read. This
 does not exercise the OS picker, physical input or unattended resumption.
 
+**Window handoff.** Look for `Saved handoff:` and
+`Saved handoff layout: samples=32 width=420`. The window cancels the
+combined action, retires a completed comparison before its delivery,
+and rejects a simulated late failure after a cutoff edit. It also replaces
+the display while a verified reply to **Compare and verify** is withheld.
+The next verification cannot start until that reply drains. The previous
+summary must have exactly one timeline, no proposed program or approval,
+and no second set of counters when B is missing. A new read folds an
+expanded summary (`collapsed=true`). Clearing history must not change
+the current view. With `simulated_picker=true`, cancelling the chooser
+keeps the display, and neither a delayed choice nor a delayed error
+supersedes a newer edit. This tests the window handler, not a native
+file dialog. The layout pass uses eight built-in locales and
+four text scales (100, 125, 150 and 200%) on the handoff controls and
+summary, not a claim about the entire desktop or assistive technologies.
+
+With both records and the rule, expect `Saved continuation:` and
+`Saved continuation ownership:`. The [window probe](../apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.ContinuationProbe.cs)
+changes the cutoff, checks the reduced proposal, then cancels during
+the second gap. A stale receipt must leave that gap pending. A replacement
+with equal values cannot accept an older visit. Clearing history retires
+a scoped offer but must not interrupt a check independent of history.
+The third command changes only the scope at the same path, then removes
+B twice. Neither an identical duration nor a repeated missing-source
+label permits carrying over a check.
+
+The window-only checklist v1 contains `unchanged_sources` (A/B),
+`still_supported`, `checked_now`, `pending` and `no_longer_checkable`
+(row identifiers). The middle three partition the current checkable
+rows; the last names previous targets that cannot be checked now.
+This describes work, not a reusable request, grant or receipt.
+The [same-name probe](../crates/leserpent-cli/tests/live_evidence/same_name.rs)
+also changes B's publication generation between Hub reads. Only the CLI
+observes the intermediate mismatch. The window has to notice the new
+binding even though the interval and run ID are unchanged, including when
+the original generation returns. The local row check must not fetch
+either publication again.
+
 With a rule the same command exercises the [single-row planner](../apps/leserpent-lese/README.md#single-row-proposals).
 Expect `Timeline planner: transport=memory`: the HTTP handler is in memory,
 but card discovery, source checks, approval, Lese execution and readback
 use the desktop controls and local executable. No API key is loaded and
 no billable call is made. Check both the recorded row and a missing B,
 a declined or mismatched proposal, cancellation during generation and a
-late execution receipt. The second command replays the recorded anonymous
-timelines and checks each available row separately. Neither is a live
+late execution receipt. The last command replays the recorded anonymous
+timelines and checks each available row separately. None is a live
 provider, installed-package or independent-host check.
 
 For a macOS bundle, set `APP` to the path of the local `Leserpent.app`.
@@ -552,6 +664,20 @@ Within a single read, mixed generations must instead fail closed. Check
 both a transport outage and a process restart: these have different
 identity expectations. A clean terminal checkpoint is checked at the
 collector, not inferred from an unreachable endpoint.
+
+The [Ubuntu and Cloud check](leserpent-2-roadmap.md#ubuntu-and-codex-cloud)
+uses the bare ID `dns` in the Hub probe and `dns@1 dns@1` in the CLI.
+For each stable pair compare the raw timeline exactly. Replay the estimated
+relationship against **each reader's own** clock bounds. When swapping
+the two sources, a physical control interval `[lo, hi]` becomes
+`[-hi, -lo]`. Do not transfer the first client's estimate to the next
+read. The clock control is independent evidence, not an input to the Hub.
+
+To reproduce the same-name collision without the two machines, run
+`cargo test --locked --profile lean -p leserpent-cli --test live_evidence same_name`.
+This synthetic IPC test deliberately gives both publishers identical
+run IDs and initial generation labels, then changes one during the read.
+The opt-in desktop suite above also checks HTTPS in both directions.
 
 For the [timeline check](leserpent-2-roadmap.md#clock-trial), use two
 isolated guests with UTC, then start one guest's RTC behind and repeat

@@ -1,0 +1,835 @@
+{
+  "schema_version": 1,
+  "observed_on": "2026-12-30",
+  "source": {
+    "repository": "Team-silvortex/gewyvern",
+    "commit": "611f74b1cc87388b48ff0e800de758defac54fea",
+    "ci_run": 52561734555,
+    "artifact_id": 18165160740,
+    "archive_sha256": "c1e8be7acd22664a0cc92db320c6463fc772200bfbe0293f2b10d5db1d17329c",
+    "version": "2.9.7-1",
+    "collector_rebuilt": false,
+    "runner_working_tree": true,
+    "runner_sha256": "a648b1527ad06a830077eb1db28c467235a557413f6b487940dadc418c0c8964",
+    "gate_engine_sha256": "fba62dabe57429c9c7d3262d38467071bd482c596d7f91a0eb29699f0d052ff3",
+    "runner_sources_sha256": {
+      "tests/production_capture_linux_tdd.rs": "89c0f7a3d9c3ec3fc64805c912f22f763a7dd578cd8dcd7c62b9ce6cb0b91252",
+      "tests/production_capture_linux_tdd/product.rs": "c053a6df8bb09f8cb9608f81a7003322b0e9664c4f75170e12b0bd85cc5067dd",
+      "tests/production_capture_linux_tdd/service_pipeline.rs": "3a56fec89c3b49360eb85119b20bd8ff0b1db56d0d825e3c0a75035cefd3af04",
+      "tests/production_capture_linux_tdd/service_pressure.rs": "2ae3195f583bc6155d00b841924469a6fb11d9735c229c988932d111f4d4fa97"
+    }
+  },
+  "scope": {
+    "independent_of_first_host": true,
+    "physical_linux_hosts": 1,
+    "guest_kernel": "7.0.0-56-generic",
+    "guest_arch": "x86_64",
+    "vcpu": 4,
+    "memory_mib": 2304,
+    "virtualization": "KVM",
+    "storage": "tmpfs",
+    "real_kernel_bpf": true,
+    "guest_nic": false,
+    "synthetic_loopback": true,
+    "systemd": false,
+    "live_binding": false,
+    "concurrent_guests": false,
+    "notes": "Both root filesystems booted the same Ubuntu kernel. The harness supplied clang 21.1.8 and bpftool 7.7.0. Fedora emitted a libtinfo version warning from the provided clang dependency; compilation and capture succeeded. No host installation, native Fedora kernel, hardware NIC, minimum memory or cross-package speed claim."
+  },
+  "method": {
+    "positive": "In each fresh guest the native package manager installed one package. Verify ownership, CLI digest against the extracted artifact, version, installed DNS UDP files and resolved entry. Run pipeline, API overload, then forced ring loss serially. CLI output template checked against dns_udp_process on successful service exports. Each test passed and removed its scope.",
+    "negative": "Separate guests rejected blank digest, wrong CLI digest and modified DNS source before creating the output directory.",
+    "excluded": "Guest preparation trials (memory, tool dependencies and package space accounting), preliminary runs with the earlier test driver, and negative control guests do not contribute any terminal samples.",
+    "projection": "Per package the three product receipts matched. Replaced run IDs, cgroup paths and ports with aliases preserving equality within each package. Kept terminal counters, exit codes and handoff checks. Kept drained controls and worker health samples, omitted timing series, idle and control worker metadata. Snapshots contain no event span. No live identity.",
+    "paths": [
+      "pipeline",
+      "sustained",
+      "forced_ring"
+    ]
+  },
+  "reader_replay": {
+    "entry": "publication::saved_publications_replacing_one_file_match_the_cli_in_one_window",
+    "host": "macOS 27.0.1 arm64",
+    "unbundled": {
+      "build": ".NET Release and lean Rust executables",
+      "installed": false,
+      "sha256": {
+        "leserpent": "029a5e1dfd9fbdc4c0bcaae4a24efbe536ce0adfb531aa6dd667b44d1793140e",
+        "leserpentd": "284e2346a076fa8aefcb5d71828113f70ff2d6519e4823d1844fb8638c637842",
+        "leserpent-lese": "60b59bf86c6c7afe4b8ea3f21fd668c7c8a62dd9d8ef4011077a2bd99196f03d",
+        "Leserpent.Avalonia": "a09ba303c91734291545ed31bd312c1f38aaadff952ee18c49416d9ae73b0912",
+        "Leserpent.Avalonia.dll": "bd2b3886c58fa4660e4d948d6e68f992e884e79505acabbd63aa36a6badb1cdd"
+      },
+      "inputs": "Each invocation used the six prior examples plus the eight original, unredacted terminal snapshots from one package.",
+      "per_package": {
+        "windows": 3,
+        "terminal_snapshots": 14,
+        "plain": 23,
+        "reviewed": 14,
+        "comparisons": 37,
+        "report_mismatches": 0
+      }
+    },
+    "installed": {
+      "build": "Clean source archive at source.commit, macOS arm64 NativeAOT and Rust release, installed into private prefixes. Normal package via cargo dev package desktop. The no-evaluator control was bundled separately from the same native publish output before signing. No user's install was altered.",
+      "driver": "Working-tree Rust integration test. Installed CLI path explicit; cleared both daemon path overrides. CLI and app looked up their own siblings. No model, credentials or live daemon.",
+      "driver_inputs_sha256": {
+        "crates/leserpent-cli/tests/support/publication.rs": "7d8f30871f83534efc327c50f1aad2c24297faa96426d1b7787604af1f99ee11",
+        "crates/leserpent-cli/tests/live_evidence/publication.rs": "e5490f1ad7f0b8d5b5a3571a38aadd9f66e9a2107bd94f94b7ac00ffb620b527",
+        "crates/leserpent-cli/tests/saved_evidence/publication.rs": "b893778e2dc0a4ecea5e8f9d753e97a06908972bc79638000a0538f51d5a382a",
+        "crates/leserpent-cli/tests/live_evidence/pair.rs": "0c40c7da7ff5048b28dd2627111d0a07157b937aff942824d8b58c175c9ebfe0",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.PairProbe.cs": "4b9a57f72f2243e3a188ee0a647677d82628188f8e15e7e4e4d233946c7bd5a4",
+        "docs/examples/dns-saved-a.json": "2e62415801f87fdebc16e62eff0be88d7760c3f8510d73800972be6dee23ca24",
+        "docs/examples/dns-saved-b.json": "c36e6a539c5e7a2f6d97ae7f9424afc97db1f6771fc885ca8c1bd496572d0cbb"
+      },
+      "complete": {
+        "version": "2.9.7",
+        "installation_id": "2.9.7-c91cff268cdd",
+        "signature": "adhoc",
+        "strict_verify": true,
+        "evaluator": true,
+        "sha256": {
+          "Applications/Leserpent.app/Contents/MacOS/Leserpent.Avalonia": "7f8ec0e66df275163ae5c09038df01650faff6b0468b6cc61a20730ea18004e2",
+          "Applications/Leserpent.app/Contents/MacOS/leserpentd": "3ad5982ca91f76c53b9a90a3616bc0145906ddc5f79749bb701ba987928be647",
+          "cli/bin/leserpent": "ab8a35f262ba2eff26a0520803be641094cd6f5d937ee74c4f96eac3e2eb73be",
+          "Applications/Leserpent.app/Contents/MacOS/leserpent-lese": "7fa07118928059819467311028cb9c50a23defa5f56f3e0b7cc4ecee6c845b92",
+          "cli/bin/leserpent-lese": "b3846fde17329fc0087ca5218c605b4b6d294e8080afb440ae40a79fcfbefe58"
+        }
+      },
+      "without_evaluator": {
+        "version": "2.9.7",
+        "installation_id": "2.9.7-ae5623759657",
+        "signature": "adhoc",
+        "strict_verify": true,
+        "evaluator": false,
+        "sha256": {
+          "Applications/Leserpent.app/Contents/MacOS/Leserpent.Avalonia": "5d1ac5b65b228681bef1ffea687e7d7ed5e9adc8d35788f7f0282cf0538968c1",
+          "Applications/Leserpent.app/Contents/MacOS/leserpentd": "3ad5982ca91f76c53b9a90a3616bc0145906ddc5f79749bb701ba987928be647",
+          "cli/bin/leserpent": "ab8a35f262ba2eff26a0520803be641094cd6f5d937ee74c4f96eac3e2eb73be"
+        }
+      },
+      "entrypoints": [
+        "versioned_installer_launcher",
+        "resolved_release_executable"
+      ],
+      "raw_suites": [
+        "deb",
+        "rpm"
+      ],
+      "per_invocation": {
+        "windows": 7,
+        "terminal_snapshots": 30,
+        "redacted_original": 6,
+        "redacted_installed": 16,
+        "original_from_one_package": 8,
+        "plain": 51,
+        "review_attempts": 30,
+        "initial_and_restored_overlap_ms": 19,
+        "missing_sides": 7,
+        "comparisons": 81,
+        "report_mismatches": 0,
+        "complete_review_status": "verified",
+        "complete_review_exit": 3,
+        "without_evaluator_review_status": "unavailable",
+        "without_evaluator_review_exit": 2,
+        "failed_publication": "gaps/failed",
+        "clean_restart": "unknown_span/status_only",
+        "missing_peer": "gaps/missing/no_capture"
+      },
+      "results": [
+        {
+          "layout": "complete",
+          "entrypoint": "versioned_installer_launcher",
+          "raw_suite": "deb",
+          "passed": true,
+          "file_extension_warnings": 7
+        },
+        {
+          "layout": "complete",
+          "entrypoint": "versioned_installer_launcher",
+          "raw_suite": "rpm",
+          "passed": true,
+          "file_extension_warnings": 7
+        },
+        {
+          "layout": "without_evaluator",
+          "entrypoint": "versioned_installer_launcher",
+          "raw_suite": "deb",
+          "passed": true,
+          "file_extension_warnings": 7
+        },
+        {
+          "layout": "without_evaluator",
+          "entrypoint": "versioned_installer_launcher",
+          "raw_suite": "rpm",
+          "passed": true,
+          "file_extension_warnings": 7
+        },
+        {
+          "layout": "complete",
+          "entrypoint": "resolved_release_executable",
+          "raw_suite": "deb",
+          "passed": true,
+          "file_extension_warnings": 0
+        },
+        {
+          "layout": "complete",
+          "entrypoint": "resolved_release_executable",
+          "raw_suite": "rpm",
+          "passed": true,
+          "file_extension_warnings": 0
+        },
+        {
+          "layout": "without_evaluator",
+          "entrypoint": "resolved_release_executable",
+          "raw_suite": "deb",
+          "passed": true,
+          "file_extension_warnings": 0
+        },
+        {
+          "layout": "without_evaluator",
+          "entrypoint": "resolved_release_executable",
+          "raw_suite": "rpm",
+          "passed": true,
+          "file_extension_warnings": 0
+        }
+      ],
+      "limitation": "One macOS sandbox_extension_issue_file_to_process warning per probe window through the private installer link, none through the resolved app in these controls. No mismatched comparison or failed launch observed; cause, Finder/Launchpad behavior, first use, Apple signing and notarization unverified. Repeated controls do not represent additional source runs."
+    },
+    "daemon_started": false,
+    "first_use_tested": false,
+    "live_identity": false
+  },
+  "packages": [
+    {
+      "format": "deb",
+      "package_sha256": "8b08543b4d9ed52b58bcc6aa448c682c8f9d4d33fe70b9f17d6601baf21ea5b1",
+      "rootfs": "Ubuntu 24.04",
+      "rootfs_image": "sha256:8bf6fbc94074daccf0d7e43395600ddd71aa5a9e486cf0d1a19cc36583f8401e",
+      "product": {
+        "cli": "/usr/bin/gewyvern",
+        "cli_sha256": "e74373023d7bd310ff43c68dee266d012766d5c644626769509fed7cb200830c",
+        "entry": "dns/udp",
+        "mode": "installed",
+        "registry": "/usr/share/gewyvern/protocols",
+        "version": "gewyvern 2.9.7"
+      },
+      "sustained": {
+        "api": true,
+        "detached": true,
+        "exit_code": 3,
+        "max_facts": 4096,
+        "mode": "continuous-cli-pressure",
+        "ring_kib": 256,
+        "schema_version": 1,
+        "template_id": "dns_udp_process",
+        "terminal": {
+          "cgroup": "/sys/fs/cgroup/example-deb-1",
+          "decode_rejected": "0",
+          "final_accounted": true,
+          "incomplete": true,
+          "kernel": {"malformed": "0", "matched": "4816000", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+          "received": "4816000",
+          "retained": "2164606",
+          "run_id": "11-100000",
+          "schema_version": 1,
+          "state": "stopped",
+          "udp_port": 50064,
+          "userspace_dropped": "2651394"
+        },
+        "window_ms": 200,
+        "cycles": [
+          {
+            "warm": {
+              "cgroup": "/sys/fs/cgroup/example-deb-1",
+              "decode_rejected": "0",
+              "final_accounted": false,
+              "incomplete": false,
+              "kernel": {"malformed": "0", "matched": "8000", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+              "received": "8000",
+              "retained": "8000",
+              "run_id": "11-100000",
+              "schema_version": 1,
+              "state": "running",
+              "udp_port": 50064,
+              "userspace_dropped": "0"
+            },
+            "drained": {
+              "cgroup": "/sys/fs/cgroup/example-deb-1",
+              "decode_rejected": "0",
+              "final_accounted": false,
+              "incomplete": true,
+              "kernel": {"malformed": "0", "matched": "4808000", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+              "received": "4808000",
+              "retained": "2156606",
+              "run_id": "11-100000",
+              "schema_version": 1,
+              "state": "running",
+              "udp_port": 50064,
+              "userspace_dropped": "2651394"
+            },
+            "recovered": {
+              "cgroup": "/sys/fs/cgroup/example-deb-1",
+              "decode_rejected": "0",
+              "final_accounted": false,
+              "incomplete": true,
+              "kernel": {"malformed": "0", "matched": "4816000", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+              "received": "4816000",
+              "retained": "2164606",
+              "run_id": "11-100000",
+              "schema_version": 1,
+              "state": "running",
+              "udp_port": 50064,
+              "userspace_dropped": "2651394"
+            },
+            "running_load": {
+              "rounds": 24,
+              "expected_observations": 4800000,
+              "elapsed_ms": 107923,
+              "collector_cpu_ticks": 3712,
+              "ticks_per_second": 100,
+              "health_matched": [201962, 406311, 601171, 800108, 1004886, 1203088, 1401802, 1593853, 1801574, 1999726, 2202215, 2399834, 2601046, 2796873, 2995876, 3203515, 3394431, 3602743, 3806302, 4003982, 4206060, 4402742, 4597125, 4797430],
+              "observed": {
+                "rss_sample_max_kib": 30848,
+                "status_intervals": 537,
+                "status_us_nearest_rank_p50_p95_p99": [201000, 218000, 236000]
+              }
+            }
+          }
+        ]
+      },
+      "forced_ring": {
+        "api": false,
+        "detached": true,
+        "exit_code": 3,
+        "max_facts": 4096,
+        "mode": "continuous-cli-pressure",
+        "ring_kib": 256,
+        "schema_version": 1,
+        "template_id": "dns_udp_process",
+        "terminal": {
+          "cgroup": "/sys/fs/cgroup/example-deb-2",
+          "decode_rejected": "0",
+          "final_accounted": true,
+          "incomplete": true,
+          "kernel": {"malformed": "0", "matched": "176384", "no_cookie": "0", "ring_dropped": "15292", "unsupported": "0"},
+          "received": "161092",
+          "retained": "161092",
+          "run_id": "12-100000",
+          "schema_version": 1,
+          "state": "stopped",
+          "udp_port": 50065,
+          "userspace_dropped": "0"
+        },
+        "window_ms": 200,
+        "cycles": [
+          {
+            "warm": {
+              "cgroup": "/sys/fs/cgroup/example-deb-2",
+              "decode_rejected": "0",
+              "final_accounted": false,
+              "incomplete": false,
+              "kernel": {"malformed": "0", "matched": "80000", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+              "received": "80000",
+              "retained": "80000",
+              "run_id": "12-100000",
+              "schema_version": 1,
+              "state": "running",
+              "udp_port": 50065,
+              "userspace_dropped": "0"
+            },
+            "drained": {
+              "cgroup": "/sys/fs/cgroup/example-deb-2",
+              "decode_rejected": "0",
+              "final_accounted": false,
+              "incomplete": true,
+              "kernel": {"malformed": "0", "matched": "96384", "no_cookie": "0", "ring_dropped": "15292", "unsupported": "0"},
+              "received": "81092",
+              "retained": "81092",
+              "run_id": "12-100000",
+              "schema_version": 1,
+              "state": "running",
+              "udp_port": 50065,
+              "userspace_dropped": "0"
+            },
+            "recovered": {
+              "cgroup": "/sys/fs/cgroup/example-deb-2",
+              "decode_rejected": "0",
+              "final_accounted": false,
+              "incomplete": true,
+              "kernel": {"malformed": "0", "matched": "176384", "no_cookie": "0", "ring_dropped": "15292", "unsupported": "0"},
+              "received": "161092",
+              "retained": "161092",
+              "run_id": "12-100000",
+              "schema_version": 1,
+              "state": "running",
+              "udp_port": 50065,
+              "userspace_dropped": "0"
+            },
+            "running_load": null
+          }
+        ]
+      },
+      "pipeline": [
+        {
+          "blocked_load_ms": 1251,
+          "case": "resume",
+          "exit_code": 3,
+          "snapshot": {
+            "cgroup": "/sys/fs/cgroup/example-deb-3",
+            "decode_rejected": "0",
+            "final_accounted": true,
+            "incomplete": true,
+            "kernel": {"malformed": "0", "matched": "12000", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+            "received": "12000",
+            "retained": "8096",
+            "run_id": "13-100000",
+            "schema_version": 1,
+            "state": "stopped",
+            "udp_port": 50066,
+            "userspace_dropped": "3904"
+          }
+        },
+        {
+          "blocked_load_ms": 1189,
+          "case": "stop",
+          "contender_after_detach": "capture_scope_busy",
+          "detach_observed_ms": 13,
+          "exit_code": 3,
+          "snapshot": {
+            "cgroup": "/sys/fs/cgroup/example-deb-3",
+            "decode_rejected": "0",
+            "final_accounted": true,
+            "incomplete": true,
+            "kernel": {"malformed": "0", "matched": "8000", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+            "received": "8000",
+            "retained": "4096",
+            "run_id": "14-100000",
+            "schema_version": 1,
+            "state": "stopped",
+            "udp_port": 50066,
+            "userspace_dropped": "3904"
+          }
+        },
+        {
+          "blocked_load_ms": 1205,
+          "case": "write_failure",
+          "contender_after_detach": "capture_scope_busy",
+          "detach_observed_ms": 12,
+          "exit_code": 1,
+          "same_path_restart": {
+            "cgroup": "/sys/fs/cgroup/example-deb-3",
+            "decode_rejected": "0",
+            "final_accounted": true,
+            "incomplete": false,
+            "kernel": {"malformed": "0", "matched": "64", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+            "received": "64",
+            "retained": "64",
+            "run_id": "16-100000",
+            "schema_version": 1,
+            "state": "stopped",
+            "udp_port": 50066,
+            "userspace_dropped": "0"
+          },
+          "same_path_restart_exit_code": 0,
+          "snapshot": {
+            "cgroup": "/sys/fs/cgroup/example-deb-3",
+            "decode_rejected": "0",
+            "final_accounted": true,
+            "incomplete": true,
+            "kernel": {"malformed": "0", "matched": "8000", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+            "received": "8000",
+            "retained": "4096",
+            "run_id": "15-100000",
+            "schema_version": 1,
+            "state": "failed",
+            "udp_port": 50066,
+            "userspace_dropped": "3904"
+          }
+        },
+        {
+          "blocked_load_ms": 1259,
+          "case": "read_first",
+          "exit_code": 3,
+          "handoff": {
+            "running_cut_observed": {
+              "cgroup": "/sys/fs/cgroup/example-deb-3",
+              "decode_rejected": "0",
+              "final_accounted": false,
+              "incomplete": false,
+              "kernel": {"malformed": "0", "matched": "64", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+              "received": "64",
+              "retained": "64",
+              "run_id": "17-100000",
+              "schema_version": 1,
+              "state": "running",
+              "udp_port": 50066,
+              "userspace_dropped": "0"
+            },
+            "stopped_before_release": false,
+            "terminal_facts": 4096,
+            "terminal_ids_inclusive": [65, 4160]
+          },
+          "snapshot": {
+            "cgroup": "/sys/fs/cgroup/example-deb-3",
+            "decode_rejected": "0",
+            "final_accounted": true,
+            "incomplete": true,
+            "kernel": {"malformed": "0", "matched": "8064", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+            "received": "8064",
+            "retained": "4160",
+            "run_id": "17-100000",
+            "schema_version": 1,
+            "state": "stopped",
+            "udp_port": 50066,
+            "userspace_dropped": "3904"
+          }
+        },
+        {
+          "blocked_load_ms": 1183,
+          "case": "stop_pending",
+          "contender_after_detach": "capture_scope_busy",
+          "detach_observed_ms": 13,
+          "exit_code": 3,
+          "handoff": {
+            "running_cut_observed": null,
+            "stopped_before_release": true,
+            "terminal_facts": 4096,
+            "terminal_ids_inclusive": [65, 4160]
+          },
+          "snapshot": {
+            "cgroup": "/sys/fs/cgroup/example-deb-3",
+            "decode_rejected": "0",
+            "final_accounted": true,
+            "incomplete": true,
+            "kernel": {"malformed": "0", "matched": "8064", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+            "received": "8064",
+            "retained": "4160",
+            "run_id": "18-100000",
+            "schema_version": 1,
+            "state": "stopped",
+            "udp_port": 50066,
+            "userspace_dropped": "3904"
+          }
+        }
+      ],
+      "console_sha256": "08bba3285170a589f2f780e6fa72a106fad91f5fec1a7581f3bd1b6382a22f77",
+      "negative_console_sha256": "cf1adb9056dbc515fcaa75756c664a49d79419742b625b5c22fc5adeb6324b00"
+    },
+    {
+      "format": "rpm",
+      "package_sha256": "65e9bbe00d7ca2d16c414360295313a103fb1ccb1e0b360b7211dc0152de3400",
+      "rootfs": "Fedora 41",
+      "rootfs_image": "sha256:60f7514ed71e29f666342b10a07e34a87df64cd272e217449ea567fa1d5b9e3a",
+      "product": {
+        "cli": "/usr/bin/gewyvern",
+        "cli_sha256": "6763798cbcbdb3bee35c2f4e2453633de58d87634ac5aebb11242bd88241ab3a",
+        "entry": "dns/udp",
+        "mode": "installed",
+        "registry": "/usr/share/gewyvern/protocols",
+        "version": "gewyvern 2.9.7"
+      },
+      "sustained": {
+        "api": true,
+        "detached": true,
+        "exit_code": 3,
+        "max_facts": 4096,
+        "mode": "continuous-cli-pressure",
+        "ring_kib": 256,
+        "schema_version": 1,
+        "template_id": "dns_udp_process",
+        "terminal": {
+          "cgroup": "/sys/fs/cgroup/example-rpm-1",
+          "decode_rejected": "0",
+          "final_accounted": true,
+          "incomplete": true,
+          "kernel": {"malformed": "0", "matched": "4816000", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+          "received": "4816000",
+          "retained": "1497246",
+          "run_id": "21-100000",
+          "schema_version": 1,
+          "state": "stopped",
+          "udp_port": 50074,
+          "userspace_dropped": "3318754"
+        },
+        "window_ms": 200,
+        "cycles": [
+          {
+            "warm": {
+              "cgroup": "/sys/fs/cgroup/example-rpm-1",
+              "decode_rejected": "0",
+              "final_accounted": false,
+              "incomplete": false,
+              "kernel": {"malformed": "0", "matched": "8000", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+              "received": "8000",
+              "retained": "8000",
+              "run_id": "21-100000",
+              "schema_version": 1,
+              "state": "running",
+              "udp_port": 50074,
+              "userspace_dropped": "0"
+            },
+            "drained": {
+              "cgroup": "/sys/fs/cgroup/example-rpm-1",
+              "decode_rejected": "0",
+              "final_accounted": false,
+              "incomplete": true,
+              "kernel": {"malformed": "0", "matched": "4808000", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+              "received": "4808000",
+              "retained": "1489246",
+              "run_id": "21-100000",
+              "schema_version": 1,
+              "state": "running",
+              "udp_port": 50074,
+              "userspace_dropped": "3318754"
+            },
+            "recovered": {
+              "cgroup": "/sys/fs/cgroup/example-rpm-1",
+              "decode_rejected": "0",
+              "final_accounted": false,
+              "incomplete": true,
+              "kernel": {"malformed": "0", "matched": "4816000", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+              "received": "4816000",
+              "retained": "1497246",
+              "run_id": "21-100000",
+              "schema_version": 1,
+              "state": "running",
+              "udp_port": 50074,
+              "userspace_dropped": "3318754"
+            },
+            "running_load": {
+              "rounds": 24,
+              "expected_observations": 4800000,
+              "elapsed_ms": 73424,
+              "collector_cpu_ticks": 2357,
+              "ticks_per_second": 100,
+              "health_matched": [202528, 402991, 589893, 795645, 998815, 1203640, 1400434, 1605691, 1797195, 2000175, 2206374, 2390173, 2604389, 2806008, 2998959, 3188367, 3396822, 3606319, 3793345, 4000764, 4200419, 4400124, 4596401, 4798976],
+              "observed": {
+                "rss_sample_max_kib": 31208,
+                "status_intervals": 365,
+                "status_us_nearest_rank_p50_p95_p99": [200000, 215000, 227000]
+              }
+            }
+          }
+        ]
+      },
+      "forced_ring": {
+        "api": false,
+        "detached": true,
+        "exit_code": 3,
+        "max_facts": 4096,
+        "mode": "continuous-cli-pressure",
+        "ring_kib": 256,
+        "schema_version": 1,
+        "template_id": "dns_udp_process",
+        "terminal": {
+          "cgroup": "/sys/fs/cgroup/example-rpm-2",
+          "decode_rejected": "0",
+          "final_accounted": true,
+          "incomplete": true,
+          "kernel": {"malformed": "0", "matched": "176384", "no_cookie": "0", "ring_dropped": "15292", "unsupported": "0"},
+          "received": "161092",
+          "retained": "161092",
+          "run_id": "22-100000",
+          "schema_version": 1,
+          "state": "stopped",
+          "udp_port": 50075,
+          "userspace_dropped": "0"
+        },
+        "window_ms": 200,
+        "cycles": [
+          {
+            "warm": {
+              "cgroup": "/sys/fs/cgroup/example-rpm-2",
+              "decode_rejected": "0",
+              "final_accounted": false,
+              "incomplete": false,
+              "kernel": {"malformed": "0", "matched": "80000", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+              "received": "80000",
+              "retained": "80000",
+              "run_id": "22-100000",
+              "schema_version": 1,
+              "state": "running",
+              "udp_port": 50075,
+              "userspace_dropped": "0"
+            },
+            "drained": {
+              "cgroup": "/sys/fs/cgroup/example-rpm-2",
+              "decode_rejected": "0",
+              "final_accounted": false,
+              "incomplete": true,
+              "kernel": {"malformed": "0", "matched": "96384", "no_cookie": "0", "ring_dropped": "15292", "unsupported": "0"},
+              "received": "81092",
+              "retained": "81092",
+              "run_id": "22-100000",
+              "schema_version": 1,
+              "state": "running",
+              "udp_port": 50075,
+              "userspace_dropped": "0"
+            },
+            "recovered": {
+              "cgroup": "/sys/fs/cgroup/example-rpm-2",
+              "decode_rejected": "0",
+              "final_accounted": false,
+              "incomplete": true,
+              "kernel": {"malformed": "0", "matched": "176384", "no_cookie": "0", "ring_dropped": "15292", "unsupported": "0"},
+              "received": "161092",
+              "retained": "161092",
+              "run_id": "22-100000",
+              "schema_version": 1,
+              "state": "running",
+              "udp_port": 50075,
+              "userspace_dropped": "0"
+            },
+            "running_load": null
+          }
+        ]
+      },
+      "pipeline": [
+        {
+          "blocked_load_ms": 1073,
+          "case": "resume",
+          "exit_code": 3,
+          "snapshot": {
+            "cgroup": "/sys/fs/cgroup/example-rpm-3",
+            "decode_rejected": "0",
+            "final_accounted": true,
+            "incomplete": true,
+            "kernel": {"malformed": "0", "matched": "12000", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+            "received": "12000",
+            "retained": "8096",
+            "run_id": "23-100000",
+            "schema_version": 1,
+            "state": "stopped",
+            "udp_port": 50076,
+            "userspace_dropped": "3904"
+          }
+        },
+        {
+          "blocked_load_ms": 1190,
+          "case": "stop",
+          "contender_after_detach": "capture_scope_busy",
+          "detach_observed_ms": 12,
+          "exit_code": 3,
+          "snapshot": {
+            "cgroup": "/sys/fs/cgroup/example-rpm-3",
+            "decode_rejected": "0",
+            "final_accounted": true,
+            "incomplete": true,
+            "kernel": {"malformed": "0", "matched": "8000", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+            "received": "8000",
+            "retained": "4096",
+            "run_id": "24-100000",
+            "schema_version": 1,
+            "state": "stopped",
+            "udp_port": 50076,
+            "userspace_dropped": "3904"
+          }
+        },
+        {
+          "blocked_load_ms": 1081,
+          "case": "write_failure",
+          "contender_after_detach": "capture_scope_busy",
+          "detach_observed_ms": 11,
+          "exit_code": 1,
+          "same_path_restart": {
+            "cgroup": "/sys/fs/cgroup/example-rpm-3",
+            "decode_rejected": "0",
+            "final_accounted": true,
+            "incomplete": false,
+            "kernel": {"malformed": "0", "matched": "64", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+            "received": "64",
+            "retained": "64",
+            "run_id": "26-100000",
+            "schema_version": 1,
+            "state": "stopped",
+            "udp_port": 50076,
+            "userspace_dropped": "0"
+          },
+          "same_path_restart_exit_code": 0,
+          "snapshot": {
+            "cgroup": "/sys/fs/cgroup/example-rpm-3",
+            "decode_rejected": "0",
+            "final_accounted": true,
+            "incomplete": true,
+            "kernel": {"malformed": "0", "matched": "8000", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+            "received": "8000",
+            "retained": "4096",
+            "run_id": "25-100000",
+            "schema_version": 1,
+            "state": "failed",
+            "udp_port": 50076,
+            "userspace_dropped": "3904"
+          }
+        },
+        {
+          "blocked_load_ms": 1018,
+          "case": "read_first",
+          "exit_code": 3,
+          "handoff": {
+            "running_cut_observed": {
+              "cgroup": "/sys/fs/cgroup/example-rpm-3",
+              "decode_rejected": "0",
+              "final_accounted": false,
+              "incomplete": false,
+              "kernel": {"malformed": "0", "matched": "64", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+              "received": "64",
+              "retained": "64",
+              "run_id": "27-100000",
+              "schema_version": 1,
+              "state": "running",
+              "udp_port": 50076,
+              "userspace_dropped": "0"
+            },
+            "stopped_before_release": false,
+            "terminal_facts": 4096,
+            "terminal_ids_inclusive": [65, 4160]
+          },
+          "snapshot": {
+            "cgroup": "/sys/fs/cgroup/example-rpm-3",
+            "decode_rejected": "0",
+            "final_accounted": true,
+            "incomplete": true,
+            "kernel": {"malformed": "0", "matched": "8064", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+            "received": "8064",
+            "retained": "4160",
+            "run_id": "27-100000",
+            "schema_version": 1,
+            "state": "stopped",
+            "udp_port": 50076,
+            "userspace_dropped": "3904"
+          }
+        },
+        {
+          "blocked_load_ms": 1062,
+          "case": "stop_pending",
+          "contender_after_detach": "capture_scope_busy",
+          "detach_observed_ms": 17,
+          "exit_code": 3,
+          "handoff": {
+            "running_cut_observed": null,
+            "stopped_before_release": true,
+            "terminal_facts": 4096,
+            "terminal_ids_inclusive": [65, 4160]
+          },
+          "snapshot": {
+            "cgroup": "/sys/fs/cgroup/example-rpm-3",
+            "decode_rejected": "0",
+            "final_accounted": true,
+            "incomplete": true,
+            "kernel": {"malformed": "0", "matched": "8064", "no_cookie": "0", "ring_dropped": "0", "unsupported": "0"},
+            "received": "8064",
+            "retained": "4160",
+            "run_id": "28-100000",
+            "schema_version": 1,
+            "state": "stopped",
+            "udp_port": 50076,
+            "userspace_dropped": "3904"
+          }
+        }
+      ],
+      "console_sha256": "a8b3717d7dd392222c216838e71b4ca3c80d50f7fbfa547cb9b0e13d5a39e849",
+      "negative_console_sha256": "5f592227521900c00b5ae9a2d241d74cc3a53ef5abd484dade6bb0db1a21bfac"
+    }
+  ]
+}

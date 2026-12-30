@@ -189,6 +189,91 @@ declared-language and host-neutral durable recovery acceptance do not. Mature
 Leserpent VM integration cannot substitute for the [embedding contract](leselang-embedding.md).
 The distant nuis OS / sirius kernel shell remains a deferred direction.
 
+## December 30 Calibration
+
+The 2.9.8 catalog carries forward the December 30 calibration: 51 cells and 49
+coverage requirements. Delivery strength / completion are **93 / 95%**;
+portfolio strength / completion are **90 / 93%**. No scoring or priority
+changes. Two active cells now have evidence for the last quarter of their
+defined scope. Both are **current, stabilizing, 100%, high confidence**.
+The installed artifacts below were built from 2.9.7. The calibration
+does not establish lossless capture or certify a new package.
+
+- `gewyvern-core/linux-ebpf/bounded-udp-publication`: on a different
+  physical host from the arm64 trials, the unmodified 2.9.7 CI DEB and RPM
+  ran under the native package managers in separate x86-64 KVM guests.
+  Both used the same Ubuntu kernel and memory-backed storage. The
+  [installed checks](performance-baselines.md#installed-udp-replay) distinguish
+  ring and user-space loss. Stop while blocked detached the hooks, but the
+  competing process still got `capture_scope_busy`. Failed publication
+  exited 1. Repairing the path started a new run with 64 retained and no
+  loss. This adds no protocol families or persistent-storage guarantee.
+- `leserpent-2/saved-evidence/capture-comparison`: a separate Mac read
+  those statuses through an installed CLI and NativeAOT app. Both came
+  from the exact 2.9.7 source revision; the new drivers are local. The
+  [receipts](../project/status/evidence/gewyvern_publication_installed_20261230.json)
+  identify the two private installs, one deliberately without the optional
+  evaluator. Each layout used both the managed link and the resolved app,
+  once per raw package input. All eight invocations agreed. The temporary
+  link produced a macOS sandbox extension warning per window; the resolved
+  executable did not. No Finder, first-use or Apple distribution claim.
+
+The [window check](development.md#replay-publication-changes-in-one-hub-window)
+used 30 terminal inputs per installed invocation: six prior examples,
+16 new aliases and eight original statuses from one of those packages.
+The last eight are **repeat reads**, not additional producer runs.
+Seven windows kept related cases together within the shipped command
+limit. Each window also read an initial pair, a missing side and the
+restored pair: 51 plain comparisons and 30 review attempts per invocation.
+In the negative layout explicit review returned `unavailable` (CLI exit 2)
+without changing the plain comparison. Even with a verified review, a
+clean status alone did not establish a time span (CLI exit 3).
+
+**Separate working-tree check, not a new release.** The [Hub handoff record](../project/status/evidence/leserpent_hub_handoff_20261230.json)
+compares two private macOS arm64 NativeAOT builds with the same version
+and Rust helpers. On a single installer link, LaunchServices opened the
+baseline, changed build, baseline and changed build in order. Each pair's
+output matched byte for byte. The new comparison and history markers
+appeared only on the changed build. Direct execution through a path alias
+still produced a warning; both resolved paths and the LaunchServices
+controls were quiet. This narrows the observation, not the cause.
+
+The new [combined button](development.md#leserpent-session-comparison)
+was also exercised with and without the optional evaluator. Each layout
+replayed **22** existing inputs across five windows without a raw package
+override: 37 ordinary comparisons and 22 combined attempts. These are
+not additional producer runs or the earlier 30-input installation test.
+The change adds no tensor cell or grade. Finder clicks, OS file selection
+and first-time comprehension are still unverified.
+
+**Continuing after an edit, same day, different build.** The
+[continuation record](../project/status/evidence/leserpent_timeline_continuation_20261230.json)
+compares three CLI cutoffs with an in-window review. Moving the cutoff
+by 1 ms kept the 19 ms interval, changed the assessment and rule, and
+required checking only A's gap. After interruption on the second of two
+gaps, continuing checked only B. Clearing history originally hid the
+unfinished checklist. The regression now also checks that an independent
+visit can finish while an obsolete offer cannot survive.
+
+The private arm64 NativeAOT app returned identical output through its
+installer link and resolved path. Five targeted checks ran with this
+build. Separate local daemons changed only B's publication generation,
+then changed it back. Both changes required checking the interval again,
+without another source request for that check. These are working-tree
+observations, not a new release, a live provider trial or durable recovery.
+
+**Reopening, separate working-tree build.** The [restart record](../project/status/evidence/leserpent_timeline_restart_20261230.json)
+covers opt-in local progress. The process was killed after confirming A
+while B's reply was held. On a fresh read the interval and A still
+applied, so only B needed a check. Separate local daemon fixtures
+changed the instance order, substituted a same-name peer and changed
+a publication generation. The clock remained a new observation on every
+read. None of this promotes a live-host, identity or release gate.
+
+The [source-bound comparison gate](#working-tree-source-records) remains
+**target, developing, 75%**. Passing saved files between machines cannot
+establish simultaneous live identity, clock alignment or causality.
+
 ## December 29 Calibration
 
 The working tree adds one active proof shelf,
@@ -328,7 +413,8 @@ exercise real IPC, HTTPS and Avalonia on macOS using synthetic target data.
 [Two separately booted KVM guests](leserpent-2-roadmap.md#two-guest-recovery-check)
 also exercised real collectors, same-named registrations and recovery.
 The [redacted run record](../project/status/evidence/leserpent_capture_pair_20261227.json)
-counts one physical Linux host. Codex Cloud could not run a collector.
+counts one physical Linux host. That December 27 preflight did not run a
+collector on Codex Cloud.
 The separate [timeline trial](leserpent-2-roadmap.md#clock-trial)
 used real guest clocks with synthetic local publications. It exercises
 clock uncertainty and missing observations, not production capture in
@@ -339,8 +425,20 @@ separates 33 comparisons from unmodified 2.9.5 source, 11 with a local
 Hub rendering check and [33 with the working-tree Harness](leserpent-2-roadmap.md#harness-readback-trial).
 Three ordinary repeat reads after a visit kept no old receipt. They are
 not included in the paired count. All used the same physical host.
-The independent-host gate remains open; repeat on separate machines with
-their own collectors. The frozen GUI inventory and product version are unchanged.
+
+**December 30, 2.9.7.** [Ubuntu and Codex Cloud](leserpent-2-roadmap.md#ubuntu-and-codex-cloud)
+verified live reads across two separate daemon environments. The [record](../project/status/evidence/leserpent_independent_pair_20261230.json)
+separates 35 comparable pairs from 18 publication transitions. All 35
+agreed on the source projections and raw relations. The two readers used
+different clock bounds; [replay](../crates/leserpent-protocol/src/saved_evidence/tests/collector_replay.rs)
+preserves one justified difference in their estimates. The separate
+[same-name regression](../crates/leserpent-cli/tests/live_evidence/same_name.rs)
+uses synthetic collisions, not additional field observations.
+
+The independent-host gate remains open **at its physical-host boundary**.
+The collectors ran in KVM and TCG guests; the Cloud physical host was not
+attested. This strengthens the first three gates without changing the
+75% score, frozen GUI inventory or product version.
 
 ## December 13 Evidence Update
 

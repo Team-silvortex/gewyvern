@@ -148,6 +148,35 @@ fn saved_comparison_and_optional_rules_do_not_certify_live_sources() {
     );
     assert!(contract.depends_on.is_empty());
     assert!(compare.depends_on.contains(&contract.id));
+    for surface in [
+        "window-only-previous-summary",
+        "fresh-comparison-and-local-readback",
+        "window-scoped-dependency-checks",
+        "local-timeline-work-v1",
+        "opt-in-restart-checkpoint-v1",
+        "revalidate-before-continuing",
+    ] {
+        assert!(compare.contract.surfaces.iter().any(|s| s == surface));
+    }
+    for path in [
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Handoff.cs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.HandoffProbe.cs",
+        "project/status/evidence/leserpent_hub_handoff_20261230.json",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelineChecks.cs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Continuation.cs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.ContinuationProbe.cs",
+        "project/status/evidence/leserpent_timeline_continuation_20261230.json",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelineReview.cs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelineReviewStore.cs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Restart.cs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.RestartProbe.cs",
+        "crates/leserpent-cli/tests/live_evidence/restart.rs",
+        "project/status/evidence/leserpent_timeline_restart_20261230.json",
+        "tests/project_status_inventory/timeline_restart.rs",
+        "crates/leserpent-cli/tests/live_evidence/publication.rs",
+    ] {
+        assert!(owns(compare, path), "{path}");
+    }
     assert!(
         compare
             .depends_on
@@ -164,6 +193,8 @@ fn saved_comparison_and_optional_rules_do_not_certify_live_sources() {
         "harness-preflight-v1",
         "harness-execute-v1",
         "explicit-single-row-approval",
+        "pending-only-timeline-card",
+        "fixed-local-row-continuation",
     ] {
         assert!(rules.contract.surfaces.iter().any(|s| s == operation));
     }
@@ -179,6 +210,10 @@ fn saved_comparison_and_optional_rules_do_not_certify_live_sources() {
         "apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelineKeyWindow.cs",
         "project/status/evidence/leserpent_timeline_planner_20261227.json",
         "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Planner.cs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Continuation.cs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.ContinuationProbe.cs",
+        "project/status/evidence/leserpent_timeline_continuation_20261230.json",
+        "project/status/evidence/leserpent_timeline_restart_20261230.json",
         "apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelinePlannerProbe.cs",
         "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.PlannerProbe.cs",
         "apps/leserpent-lese/tests/hub/harness.rs",
@@ -220,7 +255,11 @@ fn saved_comparison_and_optional_rules_do_not_certify_live_sources() {
         "crates/leserpent-cli/src/main/evidence.rs",
         "crates/leserpent-cli/tests/live_evidence.rs",
         "crates/leserpent-cli/tests/live_evidence/fixtures.rs",
+        "crates/leserpent-cli/tests/support/private_dir.rs",
         "crates/leserpent-cli/tests/live_evidence/pair.rs",
+        "crates/leserpent-cli/tests/live_evidence/same_name.rs",
+        "crates/leserpent-cli/tests/live_evidence/restart_live.rs",
+        "project/status/evidence/leserpent_timeline_restart_20261230.json",
         "crates/leserpent-cli/tests/live_evidence/timeline.rs",
         "crates/leserpent-cli/tests/live_evidence/process.rs",
         "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.PairProbe.cs",
@@ -228,6 +267,8 @@ fn saved_comparison_and_optional_rules_do_not_certify_live_sources() {
         "project/status/evidence/leserpent_capture_pair_20261227.json",
         "project/status/evidence/leserpent_timeline_pair_20261227.json",
         "project/status/evidence/leserpent_collector_timeline_20261227.json",
+        "project/status/evidence/leserpent_independent_pair_20261230.json",
+        "tests/project_status_inventory/independent_pair.rs",
         "apps/leserpent-avalonia/src/Leserpent.RemoteClient/RemoteCaptureReader.cs",
         "apps/leserpent-avalonia/src/Leserpent.Avalonia/HubEvidenceSessions.cs",
         "docs/examples/dns-binding-a.json",
@@ -242,6 +283,8 @@ fn saved_comparison_and_optional_rules_do_not_certify_live_sources() {
     );
     assert!(live.next_gate.contains("authorized session"));
     assert!(live.next_gate.contains("independent-host"));
+    assert!(live.next_gate.contains("Codex Cloud"));
+    assert!(live.next_gate.contains("physical hosts"));
     assert!(!summary.independently_usable.iter().any(|c| c.id == live.id));
     assert!(summary.weakest.iter().any(|c| c.id == live.id));
     assert_eq!(
@@ -252,6 +295,130 @@ fn saved_comparison_and_optional_rules_do_not_certify_live_sources() {
             .map(|r| r.id.as_str())
             .collect::<Vec<_>>(),
         ["proof-post-two-zero-source-bound-comparison"]
+    );
+}
+
+#[test]
+fn local_handoff_record_separates_same_version_builds_and_tracks_the_active_launcher() {
+    let proof: Value = serde_json::from_str(include_str!(
+        "../../project/status/evidence/leserpent_hub_handoff_20261230.json"
+    ))
+    .unwrap();
+    assert_eq!(
+        proof["cell"],
+        "leserpent-2/saved-evidence/capture-comparison"
+    );
+    assert_eq!(proof["status"], "local_working_tree");
+    for field in ["install_id", "desktop_sha256", "stdout_sha256"] {
+        for name in ["baseline", "working_tree"] {
+            assert!(!proof[name][field].as_str().unwrap().is_empty());
+        }
+        assert_ne!(proof["baseline"][field], proof["working_tree"][field]);
+    }
+    let version = |build: &str| {
+        proof[build]["install_id"]
+            .as_str()
+            .unwrap()
+            .rsplit_once('-')
+            .unwrap()
+            .0
+    };
+    assert_eq!(version("baseline"), version("working_tree"));
+    let cycle = proof["cycle"].as_array().unwrap();
+    assert_eq!(cycle.len(), 4);
+    let mut previous = Value::Null;
+    for (i, step) in cycle.iter().enumerate() {
+        assert_eq!(step["action"], if i < 2 { "install" } else { "rollback" });
+        assert_eq!(step["previous"], previous);
+        let name = step["current"].as_str().unwrap();
+        assert_eq!(
+            name,
+            if i % 2 == 0 {
+                "baseline"
+            } else {
+                "working_tree"
+            }
+        );
+        assert_eq!(step["resolved_install_id"], proof[name]["install_id"]);
+        assert_eq!(step["stdout_sha256"], proof[name]["stdout_sha256"]);
+        assert_eq!(proof[name]["handoff_marker"], i % 2 == 1);
+        assert_eq!(step["stderr_bytes"], 0);
+        previous = step["current"].clone();
+    }
+    let replay = &proof["packaged_replay"];
+    let inputs = replay["inputs_per_layout"].as_u64().unwrap();
+    assert_eq!(replay["combined_attempts_per_layout"], inputs);
+    assert_eq!(
+        replay["ordinary_comparisons_per_layout"],
+        inputs + 3 * replay["windows_per_layout"].as_u64().unwrap()
+    );
+}
+
+#[test]
+fn continuation_record_preserves_the_span_not_the_old_assessment_or_receipt() {
+    let proof: Value = serde_json::from_str(include_str!(
+        "../../project/status/evidence/leserpent_timeline_continuation_20261230.json"
+    ))
+    .unwrap();
+    assert_eq!(proof["status"], "local_working_tree");
+    let launch = &proof["launch"];
+    assert_eq!(launch["launcher_stdout_sha256"].as_str().unwrap().len(), 64);
+    assert_eq!(
+        launch["launcher_stdout_sha256"],
+        launch["resolved_stdout_sha256"]
+    );
+    assert_eq!(launch["launcher_stderr_bytes"], 0);
+    assert_eq!(launch["resolved_stderr_bytes"], 0);
+
+    let endpoints = |sample: &str| {
+        let source: Value = serde_json::from_str(sample).unwrap();
+        let facts = source["facts"].as_array().unwrap();
+        let time = |i: usize| facts[i]["ts_ms"].as_u64().unwrap();
+        (time(0), time(facts.len() - 1))
+    };
+    let (a0, a1) = endpoints(include_str!("../../docs/examples/dns-saved-a.json"));
+    let (b0, b1) = endpoints(include_str!("../../docs/examples/dns-saved-b.json"));
+    let overlap = a1.min(b1) - a0.max(b0);
+    let results = proof["cli"]["results"].as_array().unwrap();
+    assert_eq!(results.len(), 3);
+    for (index, cutoff) in [a1, a1 + 1, b1 + 1].into_iter().enumerate() {
+        let result = &results[index];
+        assert_eq!(result["since_ms"], cutoff);
+        assert_eq!(result["exit"], if cutoff > a1 { 3 } else { 0 });
+        let timeline = &result["timeline"];
+        assert_eq!(timeline["overlap_ms"], overlap);
+        assert_eq!(timeline["causality"], "not_established");
+        for (key, last) in [("left_gap", a1), ("right_gap", b1)] {
+            assert_eq!(
+                timeline[key].as_str(),
+                (cutoff > last).then_some("before_cutoff")
+            );
+        }
+    }
+    let change = &proof["hub"]["cutoff_change"];
+    assert_eq!(change["from_ms"], a1);
+    assert_eq!(change["to_ms"], a1 + 1);
+    assert_eq!(change["overlap_ms"], overlap);
+    assert_ne!(results[0]["assessment"], results[1]["assessment"]);
+    assert_ne!(results[0]["rule_status"], results[1]["rule_status"]);
+    assert_eq!(change["assessment"], results[1]["assessment"]);
+    assert_eq!(change["rule_status"], results[1]["rule_status"]);
+    assert_eq!(
+        change["still_supported"],
+        serde_json::json!(["timeline.recorded"])
+    );
+    assert_eq!(change["pending"], serde_json::json!(["timeline.gap_a"]));
+    assert_eq!(change["checked_now_after_continue"], change["pending"]);
+    assert_eq!(change["whole_receipt"], false);
+    let partial = &proof["hub"]["two_gaps"];
+    assert_eq!(partial["checked_before_cancel"], change["pending"]);
+    assert_eq!(
+        partial["remaining_after_cancel"],
+        serde_json::json!(["timeline.gap_b"])
+    );
+    assert_eq!(
+        partial["successful_retry"],
+        partial["remaining_after_cancel"]
     );
 }
 
@@ -313,11 +480,23 @@ fn terminal_accounting_reaches_the_saved_reader_without_claiming_live_identity()
     );
     let record = "project/status/evidence/gewyvern_publication_20261229.json";
     assert!(owns(producer, record) && owns(reader, record) && !owns(live, record));
-    assert_eq!(producer.lifecycle, Lifecycle::Target);
+    assert_eq!(producer.lifecycle, Lifecycle::Current);
     assert_eq!(producer.priority, Priority::Active);
-    assert_eq!(producer.maturity, Maturity::Developing);
-    assert_eq!(producer.completion, 75);
+    assert_eq!(producer.maturity, Maturity::Stabilizing);
+    assert_eq!(producer.completion, 100);
+    assert_eq!(reader.maturity, Maturity::Stabilizing);
+    assert_eq!(reader.completion, 100);
+    assert_eq!(live.lifecycle, Lifecycle::Target);
+    assert_eq!(live.completion, 75);
     for path in [
+        "project/status/evidence/gewyvern_publication_installed_20261230.json",
+        "crates/leserpent-cli/tests/support/publication.rs",
+        "tests/project_status_inventory/installed_publication.rs",
+    ] {
+        assert!(owns(producer, path) && owns(reader, path) && !owns(live, path));
+    }
+    for path in [
+        "tests/production_capture_linux_tdd/product.rs",
         "docs/fixtures/gewyvern_capture_pipeline_linux_arm64_20261229.json",
         "tests/native_validation_harness_tdd/capture_pressure_pipeline.rs",
     ] {

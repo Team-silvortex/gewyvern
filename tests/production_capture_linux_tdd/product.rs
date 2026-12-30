@@ -1,6 +1,20 @@
 //! One pinned CLI for both UDP entry points and scoped TCP observers.
 use super::http_status::until;
 use super::*;
+use gewyvern::protocol_profiles::ProtocolCatalogSnapshot;
+use std::ffi::OsStr;
+
+// Pin the checkout used to build the harness, even on a separate Linux host.
+const DNS_UDP_FILES: [(&str, &[u8]); 2] = [
+    (
+        "gewy.pkg",
+        include_bytes!("../../protocols/dns/udp/gewy.pkg"),
+    ),
+    (
+        "main.gewy",
+        include_bytes!("../../protocols/dns/udp/main.gewy"),
+    ),
+];
 
 pub(super) fn command_version(command: &Path, arg: &str) -> String {
     let result = Command::new(command).env_clear().arg(arg).output().unwrap();
@@ -12,6 +26,7 @@ pub(super) fn command_version(command: &Path, arg: &str) -> String {
 pub(super) struct CaptureProduct {
     pub(super) cli: PathBuf,
     pub(super) registry: PathBuf,
+    installed_sha256: Option<String>,
 }
 
 impl CaptureProduct {
@@ -19,7 +34,70 @@ impl CaptureProduct {
         Self {
             cli: env!("CARGO_BIN_EXE_gewyvern").into(),
             registry: Path::new(env!("CARGO_MANIFEST_DIR")).join("protocols"),
+            installed_sha256: None,
         }
+    }
+
+    fn select_service(pin: Option<&OsStr>) -> Result<Self, &'static str> {
+        let Some(pin) = pin else {
+            return Ok(Self::workspace());
+        };
+        let pin = pin
+            .to_str()
+            .filter(|s| s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
+            .ok_or("GEWY_SERVICE_INSTALLED_SHA256 must be 64 lowercase hex digits")?;
+        Ok(Self {
+            cli: "/usr/bin/gewyvern".into(),
+            registry: "/usr/share/gewyvern/protocols".into(),
+            installed_sha256: Some(pin.to_owned()),
+        })
+    }
+
+    pub(super) fn verify_installed(&self) {
+        let Some(pin) = &self.installed_sha256 else {
+            return;
+        };
+        let read = |path: &Path| {
+            assert!(path.is_file(), "expected installed file: {path:?}");
+            assert_eq!(path.canonicalize().unwrap(), path, "redirected file");
+            fs::read(path).unwrap()
+        };
+        let digest = boundaries::hash(&read(&self.cli));
+        assert_eq!(digest, *pin, "installed CLI drift");
+        let entry = self.registry.join("dns/udp");
+        for (name, expected) in DNS_UDP_FILES {
+            let path = entry.join(name);
+            assert!(read(&path) == expected, "installed DSL drift: {path:?}");
+        }
+        // Discovery can otherwise skip a broken registry or select a different package.
+        let catalog = ProtocolCatalogSnapshot::discover_in(&self.registry)
+            .expect("invalid installed registry");
+        let profile = catalog
+            .resolve_protocol_profile("dns", Some("udp"))
+            .unwrap();
+        assert_eq!(Path::new(&profile.dsl_path), entry);
+    }
+
+    pub(super) fn prepare_service(out: &Path) -> Self {
+        let pin = std::env::var_os("GEWY_SERVICE_INSTALLED_SHA256");
+        let product = Self::select_service(pin.as_deref()).unwrap();
+        product.verify_installed();
+        let (mode, digest) = match &product.installed_sha256 {
+            Some(pin) => ("installed", pin.clone()),
+            None => (
+                "workspace",
+                boundaries::hash(&fs::read(&product.cli).unwrap()),
+            ),
+        };
+        let evidence = json!({
+            "mode": mode, "version": product.checked_version(),
+            "cli": product.cli, "cli_sha256": digest,
+            "registry": product.registry, "entry": "dns/udp"
+        });
+        fs::create_dir(out).unwrap();
+        let data = serde_json::to_vec_pretty(&evidence).unwrap();
+        fs::write(out.join("product.json"), data).unwrap();
+        product
     }
 
     // Scoped TCP observers use the CLI's embedded program, not the DSL registry.
@@ -38,6 +116,7 @@ impl CaptureProduct {
         Self {
             cli,
             registry: out.join("protocols"),
+            installed_sha256: None,
         }
     }
 
@@ -92,6 +171,8 @@ impl CaptureProduct {
         entry: &str,
         args: &[&str],
     ) -> Process {
+        // Recheck before every case, same-scope contender and same-path restart.
+        self.verify_installed();
         Process(
             Command::new(&self.cli)
                 .env_clear()
@@ -166,4 +247,31 @@ impl CaptureProduct {
         });
         capture
     }
+}
+
+#[test]
+fn service_selection_only_defaults_when_absent() {
+    use std::os::unix::ffi::OsStrExt;
+
+    let workspace = CaptureProduct::select_service(None).unwrap();
+    assert_eq!(workspace.cli, CaptureProduct::workspace().cli);
+    assert!(workspace.installed_sha256.is_none());
+    let pin = "0a".repeat(32);
+    let installed = CaptureProduct::select_service(Some(OsStr::new(&pin))).unwrap();
+    assert_eq!(installed.cli, Path::new("/usr/bin/gewyvern"));
+    assert_eq!(
+        installed.registry,
+        Path::new("/usr/share/gewyvern/protocols")
+    );
+    assert_eq!(installed.installed_sha256.as_deref(), Some(pin.as_str()));
+    for bad in [
+        "",
+        &pin[..63],
+        &pin.to_uppercase(),
+        &"g".repeat(64),
+        &format!("{pin} "),
+    ] {
+        assert!(CaptureProduct::select_service(Some(OsStr::new(bad))).is_err());
+    }
+    assert!(CaptureProduct::select_service(Some(OsStr::from_bytes(&[0xff; 64]))).is_err());
 }

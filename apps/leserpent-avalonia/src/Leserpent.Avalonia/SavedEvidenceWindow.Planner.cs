@@ -8,10 +8,11 @@ using Avalonia.Threading;
 
 internal sealed partial class SavedEvidenceWindow
 {
-    private enum PlannerStep { Prepare, Generate, Paste, Approve }
+    private enum PlannerStep { Prepare, Fresh, Generate, Paste, Approve }
 
     private readonly Expander planner = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly Button prepare = new();
+    private readonly Button fresh = new();
     private readonly Button setKey = new();
     private readonly Button generate = new();
     private readonly Button checkDraft = new();
@@ -19,6 +20,7 @@ internal sealed partial class SavedEvidenceWindow
     private readonly TextBox prompt = PlannerText(readOnly: true);
     private readonly TextBox draft = PlannerText(readOnly: false);
     private readonly TextBox preview = PlannerText(readOnly: true);
+    private readonly TextBox localWork = PlannerText(readOnly: true);
     private readonly TextBlock planResult = Label("", LeserpentTheme.Body);
     private TimelineCard? offered;
     private TimelinePlan? prepared;
@@ -39,7 +41,7 @@ internal sealed partial class SavedEvidenceWindow
         {
             var label = Text("planner_" + key);
             Identify(button, "planner-" + key, label);
-            button.Content = label;
+            button.Content = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap };
             button.Click += async (_, _) =>
             {
                 if (button.IsVisible && button.IsEnabled && pendingReview == null)
@@ -67,6 +69,7 @@ internal sealed partial class SavedEvidenceWindow
                 PlanStatus(Text("planner_key_saved"));
         };
         ActionButton(prepare, "prepare", PlannerStep.Prepare);
+        ActionButton(fresh, "fresh", PlannerStep.Fresh);
         ActionButton(generate, "generate", PlannerStep.Generate);
         ActionButton(checkDraft, "check", PlannerStep.Paste);
         ActionButton(approve, "approve", PlannerStep.Approve);
@@ -75,14 +78,21 @@ internal sealed partial class SavedEvidenceWindow
         draft.PlaceholderText = Text("planner_input");
         Identify(preview, "planner-preview", "Lese");
         Identify(planResult, "planner-status", "");
+        var workTitle = Text("review_work");
+        Identify(localWork, "planner-work", workTitle);
         planner.Content = new StackPanel
         {
             Spacing = 8,
             Children =
             {
                 Label($"{OpenAiTimelinePlanner.Model} · {Text("planner_notice")}", LeserpentTheme.Muted),
-                new WrapPanel { Children = { prepare, setKey } },
+                new WrapPanel { Children = { prepare, fresh, setKey } },
                 prompt, generate, draft, checkDraft, planResult, preview, approve,
+                new Expander
+                {
+                    Header = Label(workTitle, LeserpentTheme.Primary), Content = localWork,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                },
             },
         };
         ClearPlanner();
@@ -111,10 +121,15 @@ internal sealed partial class SavedEvidenceWindow
 
     private void RefreshPlanner()
     {
-        var free = displayed != null && pendingReview == null;
-        prepare.IsVisible = offered == null && prepared == null;
-        prepare.IsEnabled = free;
-        setKey.IsVisible = prepare.IsVisible;
+        RefreshComparisonActions();
+        var free = displayed != null && pendingReview == null && !busy;
+        var complete = checks is { Pending.Length: 0 };
+        var ready = offered == null && prepared == null;
+        prepare.IsVisible = ready && !complete;
+        fresh.IsVisible = ready && complete;
+        prepare.IsEnabled = free && !complete;
+        fresh.IsEnabled = free && complete;
+        setKey.IsVisible = ready;
         setKey.IsEnabled = free;
         prompt.IsVisible = generate.IsVisible = draft.IsVisible = checkDraft.IsVisible = offered != null;
         generate.IsEnabled = checkDraft.IsEnabled = free && offered != null;
@@ -132,9 +147,14 @@ internal sealed partial class SavedEvidenceWindow
             return null;
         var card = offered;
         var plan = prepared;
+        var pending = checks?.Pending ?? TimelinePlanner.Controls(view).ToArray();
+        var complete = pending.Length == 0;
+        // An empty remainder cannot create a new card. Starting over is an explicit action.
+        var scope = complete ? TimelinePlanner.Controls(view).ToArray() : pending;
         if (step switch
             {
-                PlannerStep.Prepare => card != null || plan != null,
+                PlannerStep.Prepare or PlannerStep.Fresh =>
+                    card != null || plan != null || (step == PlannerStep.Fresh) != complete,
                 PlannerStep.Generate or PlannerStep.Paste => card == null,
                 PlannerStep.Approve => plan == null,
                 _ => true,
@@ -159,24 +179,24 @@ internal sealed partial class SavedEvidenceWindow
             CheckTimeline(view);
             TimelineExecution? visit = null;
             ReadOnlyMemory<byte> receipt = default;
-            if (step == PlannerStep.Prepare)
-                card = await TimelinePlanner.DescribeAsync(view, attempt.Token);
+            if (step is PlannerStep.Prepare or PlannerStep.Fresh)
+                card = await TimelinePlanner.DescribeAsync(view, scope, attempt.Token);
             else if (step == PlannerStep.Approve)
             {
                 if (visibleSource != plan!.Source || visibleTarget != plan.Target)
                     throw new InvalidDataException("Changed preview");
-                visit = TimelinePlanner.Approve(plan!, view);
+                visit = TimelinePlanner.Approve(plan!, view, scope);
                 receipt = await (execute ?? TimelinePlanner.ExecuteAsync)(visit, attempt.Token);
             }
             else
             {
-                TimelinePlanner.CheckCard(view, card!);
+                TimelinePlanner.CheckCard(view, card!, scope);
                 if (visibleOffer != DisplayPrompt(card!))
                     throw new InvalidDataException("Changed offer");
                 var proposal = step == PlannerStep.Paste ? pasted ?? "" : await propose(card!, attempt.Token);
                 if (!Current()) return null;
                 CheckTimeline(view);
-                plan = await TimelinePlanner.CheckAsync(view, card!, proposal, attempt.Token);
+                plan = await TimelinePlanner.CheckAsync(view, card!, scope, proposal, attempt.Token);
             }
 
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
@@ -185,10 +205,12 @@ internal sealed partial class SavedEvidenceWindow
             if (visit != null)
             {
                 var report = TimelinePlanner.Verify(plan!, visit, receipt.Span, view);
+                checks?.Confirm(plan!.Target);
+                SaveConfirmedProgress();
                 PlanStatus($"{plan!.Target} · {Text("harness_verified")}");
                 return report;
             }
-            if (step == PlannerStep.Prepare)
+            if (step is PlannerStep.Prepare or PlannerStep.Fresh)
             {
                 offered = card;
                 prompt.Text = DisplayPrompt(card!);

@@ -146,6 +146,13 @@ For a gap, check the affected side before comparing times:
 - `incomplete`: the recorded spans may still be visible, but alignment is
   withheld. A later window without new loss does not reset the run's totals.
 
+**CLI and Hub disagree?** Check the left/right order, authority, runtime,
+revision, run and generation first. If a window changed, take a fresh
+pair. If the originals match, compare each reader's clock range. In the
+[Ubuntu and Cloud trial](docs/leserpent-2-roadmap.md#ubuntu-and-codex-cloud)
+the CLI could establish overlap while the Hub's wider range still allowed
+separation. Keep both estimates; do not turn the narrower one into a fact.
+
 See the [two-collector examples](docs/leserpent-2-roadmap.md#live-collector-timeline).
 This is not request matching, one-way latency, proof of delivery or
 causality (`causality: "not_established"`). A plausible overlap cannot
@@ -161,6 +168,32 @@ and choose **Verify readback**. The card reads the displayed intervals,
 clock estimate and gaps once, locally. It does not refresh either daemon.
 Changing a selection, comparing again, cancelling or closing the window
 discards the old visit, even if the next view has the same numbers.
+
+**Since 2.9.8**, if you need to replace B, keep A and
+the optional rule selected. Choose the action for the question you have:
+
+| Question | Hub action |
+| --- | --- |
+| What do the two inputs say now? | **Compare captures** reads both inputs and evaluates the selected rule, if any. |
+| Did the local reviewer read the timeline already on screen? | **Verify readback** does not fetch the inputs again. |
+| What changed, and can the reviewer confirm the new timeline? | **Compare and verify** makes one fresh comparison, then checks that display locally. No model or previous approval is used. |
+| I changed one condition. What still needs checking? | **Continue checks** rereads both inputs after an edit, then checks only outstanding rows locally. If the new comparison is already displayed, it uses that display. |
+| I need to close the app. Can I pick this up later? | [Remember progress](#continue-after-reopening) after a comparison. On return, restore the selections and choose **Continue checks**. |
+
+Changing an input retires the current answer immediately. You can cancel
+an in-progress comparison without losing your selections. Wait for the
+buttons to become available before starting another; nothing is queued.
+If you clear a selection while a file chooser is open, its late reply
+cannot restore the cleared file.
+
+Expand **Previous comparison** to see the last completed summary, not a
+saved session. It cannot fill a missing side or confirm a new result.
+Starting a comparison folds that summary so the new result stays in view.
+**Clear history** removes the summary and puts any checks that depended
+on it back on the list. It does not change the current comparison or
+discard checks made on this display. Closing the window or switching
+between saved files and connected daemons clears the in-memory review.
+It does not delete a progress record you chose to save.
 
 Use the same card from the CLI after building the
 [local evaluator](apps/leserpent-lese/README.md#timeline-harness):
@@ -180,6 +213,70 @@ An unavailable evaluator or unverified receipt gives exit 2 with the
 comparison intact. Omit the flag to skip the visit entirely.
 See the [two-guest readback results](docs/leserpent-2-roadmap.md#harness-readback-trial)
 for examples where the clocks disagree or a source is missing.
+
+### Continue After An Edit
+
+**Since 2.9.8, Hub only.** Open the [saved examples](#compare-saved-captures).
+Set **Earliest event** to `1797163200135` and choose **Compare and verify**.
+Then increase it by one millisecond to `1797163200136`.
+
+- Choose **Compare captures** to inspect what changed. Both observations
+  still support the recorded **19 ms** overlap. A now ends before the
+  cutoff, so the new answer has a gap. Only **Gap on A** needs checking.
+- Choose **Continue checks** to check that row. You can also choose it
+  immediately after the edit to combine both steps. No model call is made.
+  The result still has a gap. A rule, if selected, runs on the new comparison.
+- Cancel during a later row and the earlier confirmed rows stay checked.
+  A failed or unconfirmed row stays on the list. Choose **Continue checks**
+  again when ready. There is no automatic retry.
+
+Reselecting B, even the same file, requires checking conclusions that
+depend on B. A gap specific to A may still apply. A clock estimate always
+belongs to the current pair read. **No longer checkable** can mean the
+interval is now unavailable, even when its label is still on screen.
+It does not mean the problem is fixed. Clearing the previous observation
+reopens checks that depended on it, not checks finished on the current view.
+
+The [proposal panel](#propose-one-timeline-read) offers only pending rows.
+Its **Local checklist** is selectable JSON for an on-device assistant,
+not a prompt or a permission. When no rows remain, **New full card**
+starts a separate review. Use **Verify readback** if you need a fresh
+receipt for the whole timeline. The CLI is stateless between invocations.
+
+### Continue After Reopening
+
+**Since 2.9.8, desktop only.** By default nothing from this review is
+saved. To try it with the example above:
+
+1. After **Compare and verify**, expand **Continue after reopening** and
+   choose **Remember progress**. Wait for the local save confirmation.
+2. Change **Earliest event** from `1797163200135` to `1797163200136`.
+   Close the window without comparing. Reopen **Hub → Compare captures**.
+3. Choose **Restore selections**. Check the inputs or change your mind.
+   There is no restored answer. For connected sources, open this window
+   from the Hub **after** connecting both original instances at their
+   saved revisions. A same-name replacement will not do.
+4. Choose **Continue checks**. The Hub rereads both sources and the
+   selected rule. With the unchanged examples the 19 ms interval still
+   holds, only A's gap needs a new check, and the result still has a gap.
+   To inspect what changed before continuing, use **Compare captures** first.
+
+One review fits in the local OS profile. It includes selected file paths
+(including a rule path), labels, revisions, cutoff and checks to reassess.
+It does not store the captures, credentials, rule text, proposals, approvals
+or receipts. Opening the saved review never contacts a model or starts a
+background job. A new model proposal still needs your approval.
+
+While saving is active, successful comparisons and confirmed rows update
+the record. Normal close also saves valid edits. Switching between files
+and connected sources stops saving and drops any unsaved edits from the
+review. The last saved copy remains, just as it does after an incomplete
+edit or a forced quit.
+
+If another window saved first, your inputs stay open without overwriting
+that copy. **Forget saved progress** removes the local record and stops
+saving. **Clear history** is not a substitute. If the record is unreadable
+you can still compare without it.
 
 ### Propose One Timeline Read
 

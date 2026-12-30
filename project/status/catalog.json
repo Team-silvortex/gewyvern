@@ -1,10 +1,10 @@
 {
   "schema_version": 4,
   "project": "gewyvern",
-  "checkpoint": "v2.9.7-community-release",
+  "checkpoint": "v2.9.8-community-release",
   "calibration": {
     "model": "priority-weighted-strength-v1",
-    "as_of": "2026-12-29"
+    "as_of": "2026-12-30"
   },
   "dimensions": {
     "architectures": [
@@ -2048,11 +2048,11 @@
       "architecture": "gewyvern-core",
       "module": "linux-ebpf",
       "feature": "bounded-udp-publication",
-      "lifecycle": "target",
+      "lifecycle": "current",
       "priority": "active",
-      "maturity": "developing",
-      "completion": 75,
-      "confidence": "medium",
+      "maturity": "stabilizing",
+      "completion": 100,
+      "confidence": "high",
       "independence": "internal",
       "contract": {
         "id": "linux-bounded-udp-publication",
@@ -2074,10 +2074,14 @@
       "evidence": [
         { "kind": "source", "path": "src/main/capture_runtime.rs", "state": "present" },
         { "kind": "source", "path": "src/main/capture_runtime/pipeline.rs", "state": "present" },
+        { "kind": "test", "path": "tests/production_capture_linux_tdd/product.rs", "state": "present" },
         { "kind": "test", "path": "tests/production_capture_linux_tdd/service_pipeline.rs", "state": "present" },
         { "kind": "test", "path": "tests/production_capture_linux_tdd/service_pressure.rs", "state": "present" },
         { "kind": "test", "path": "tests/production_capture_linux_tdd/service_catalog.rs", "state": "present" },
         { "kind": "test", "path": "project/status/evidence/gewyvern_publication_20261229.json", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/gewyvern_publication_installed_20261230.json", "state": "present" },
+        { "kind": "test", "path": "crates/leserpent-cli/tests/support/publication.rs", "state": "present" },
+        { "kind": "test", "path": "tests/project_status_inventory/installed_publication.rs", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-cli/tests/saved_evidence/publication.rs", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-cli/tests/live_evidence/publication.rs", "state": "present" },
         { "kind": "test", "path": "tests/native_validation_harness_tdd/capture_pressure.rs", "state": "present" },
@@ -2087,7 +2091,7 @@
         { "kind": "documentation", "path": "docs/live-udp-capture.md", "state": "present" },
         { "kind": "documentation", "path": "docs/performance-baselines.md", "state": "present" }
       ],
-      "next_gate": "Repeat sustained load, blocked stop, failed publication and same-path restart with an identified installed build on an independent host. Compare each run_id, loss stage and outcome at the receiving product. Local trials do not certify that path."
+      "next_gate": "Preserve separate ring and fact-limit loss, publication outcome and same-path run identity through package upgrades. The installed replay uses memory-backed guests on one additional host; repeat on persistent storage before claiming disk-backed shutdown behavior."
     },
     {
       "id": "gewyvern-core/linux-ebpf/udp-publication-recovery",
@@ -4443,6 +4447,8 @@
           "harness-preflight-v1",
           "harness-execute-v1",
           "explicit-single-row-approval",
+          "pending-only-timeline-card",
+          "fixed-local-row-continuation",
           "gui.read",
           "evidence.read",
           "bounded-scalar-observation",
@@ -4466,6 +4472,10 @@
         { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelineKeyWindow.cs", "state": "present" },
         { "kind": "test", "path": "project/status/evidence/leserpent_timeline_planner_20261227.json", "state": "present" },
         { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Planner.cs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Continuation.cs", "state": "present" },
+        { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.ContinuationProbe.cs", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_timeline_continuation_20261230.json", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_timeline_restart_20261230.json", "state": "present" },
         { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelinePlannerProbe.cs", "state": "present" },
         { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.PlannerProbe.cs", "state": "present" },
         { "kind": "test", "path": "apps/leserpent-lese/tests/hub/harness.rs", "state": "present" },
@@ -5869,7 +5879,7 @@
       "lifecycle": "current",
       "priority": "active",
       "maturity": "stabilizing",
-      "completion": 75,
+      "completion": 100,
       "confidence": "high",
       "independence": "standalone-tool",
       "contract": {
@@ -5880,6 +5890,12 @@
           "leserpent evidence compare",
           "compare-saved-v1",
           "hub-saved-evidence-window",
+          "window-only-previous-summary",
+          "fresh-comparison-and-local-readback",
+          "window-scoped-dependency-checks",
+          "local-timeline-work-v1",
+          "opt-in-restart-checkpoint-v1",
+          "revalidate-before-continuing",
           "independent-side-outcomes",
           "operator-labels-not-identities",
           "recorded-fact-spans-only"
@@ -5892,12 +5908,29 @@
         { "kind": "source", "path": "crates/leserpent-protocol/src/saved_evidence.rs", "state": "present" },
         { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceClient.cs", "state": "present" },
         { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.cs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Handoff.cs", "state": "present" },
+        { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.HandoffProbe.cs", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_hub_handoff_20261230.json", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelineChecks.cs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Continuation.cs", "state": "present" },
+        { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.ContinuationProbe.cs", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_timeline_continuation_20261230.json", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelineReview.cs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelineReviewStore.cs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Restart.cs", "state": "present" },
+        { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.RestartProbe.cs", "state": "present" },
+        { "kind": "test", "path": "crates/leserpent-cli/tests/live_evidence/restart.rs", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_timeline_restart_20261230.json", "state": "present" },
+        { "kind": "test", "path": "tests/project_status_inventory/timeline_restart.rs", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-protocol/src/saved_evidence/tests.rs", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-cli/tests/saved_evidence.rs", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-cli/tests/saved_evidence/publication.rs", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-cli/tests/live_evidence/publication.rs", "state": "present" },
         { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.PairProbe.cs", "state": "present" },
         { "kind": "test", "path": "project/status/evidence/gewyvern_publication_20261229.json", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/gewyvern_publication_installed_20261230.json", "state": "present" },
+        { "kind": "test", "path": "crates/leserpent-cli/tests/support/publication.rs", "state": "present" },
+        { "kind": "test", "path": "tests/project_status_inventory/installed_publication.rs", "state": "present" },
         { "kind": "documentation", "path": "docs/leserpent-2-roadmap.md", "state": "present" },
         { "kind": "source", "path": "crates/leserpent-cli/src/main.rs", "state": "present" },
         { "kind": "source", "path": "crates/leserpentd/src/main.rs", "state": "present" },
@@ -5906,7 +5939,7 @@
         { "kind": "test", "path": "tests/project_status_inventory/saved_evidence.rs", "state": "present" },
         { "kind": "documentation", "path": "LESERPENT.md", "state": "present" }
       ],
-      "next_gate": "Repeat the same-path saved replay in an identified installed Hub and CLI, with loss, failure, a changed run_id and a missing peer. Verify plain comparison without the optional evaluator installed. Source-built window evidence is not an installed result; aliases never certify live authority."
+      "next_gate": "Check first-use interpretation and actual Finder activation after an upgrade. Private NativeAOT builds switched and rolled back via one LaunchServices link. Direct execution through path aliases still emitted a macOS file-extension warning. No Finder, notarization or live identity claim."
     },
     {
       "id": "leserpent-2/effect-adapters/source-bound-comparison",
@@ -5955,13 +5988,19 @@
         { "kind": "test", "path": "crates/leserpent-cli/tests/saved_evidence/bindings.rs", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-cli/tests/live_evidence.rs", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-cli/tests/live_evidence/fixtures.rs", "state": "present" },
+        { "kind": "test", "path": "crates/leserpent-cli/tests/support/private_dir.rs", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-cli/tests/live_evidence/pair.rs", "state": "present" },
+        { "kind": "test", "path": "crates/leserpent-cli/tests/live_evidence/same_name.rs", "state": "present" },
+        { "kind": "test", "path": "crates/leserpent-cli/tests/live_evidence/restart_live.rs", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_timeline_restart_20261230.json", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-cli/tests/live_evidence/timeline.rs", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-cli/tests/live_evidence/process.rs", "state": "present" },
         { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.PairProbe.cs", "state": "present" },
         { "kind": "test", "path": "project/status/evidence/leserpent_capture_pair_20261227.json", "state": "present" },
         { "kind": "test", "path": "project/status/evidence/leserpent_timeline_pair_20261227.json", "state": "present" },
         { "kind": "test", "path": "project/status/evidence/leserpent_collector_timeline_20261227.json", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_independent_pair_20261230.json", "state": "present" },
+        { "kind": "test", "path": "tests/project_status_inventory/independent_pair.rs", "state": "present" },
         { "kind": "test", "path": "docs/examples/dns-binding-a.json", "state": "present" },
         { "kind": "test", "path": "docs/examples/dns-binding-b.json", "state": "present" },
         { "kind": "documentation", "path": "LESERPENT.md", "state": "present" },
@@ -5969,7 +6008,7 @@
         { "kind": "documentation", "path": "ROADMAP.md", "state": "present" },
         { "kind": "documentation", "path": "docs/leserpent-2-roadmap.md", "state": "present" }
       ],
-      "next_gate": "Repeat the authorized session read, changed-generation rejection, disconnect, recovery and timeline checks across separate physical hosts. Real collectors in two KVM guests verified clock skew and observation gaps but share one Ubuntu failure domain. The independent-host gate remains open."
+      "next_gate": "Ubuntu and Codex Cloud verified authorized session reads, changed-generation rejection, disconnect, recovery and timeline bounds across separate daemon environments with real KVM and TCG guest collectors. Repeat on independently confirmed physical hosts to close the independent-host gate. Cloud hardware was not attested; neither collector ran on a host kernel."
     },
     {
       "id": "leserpent-2/daemon-host/daemon-lifecycle",

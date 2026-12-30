@@ -159,7 +159,8 @@ internal sealed partial class HubWindow : Window
         Action openLanguage,
         DesktopLocalization localization,
         SilvortexAccountSession accountSession,
-        HubCaptureReader? captureReader = null)
+        HubCaptureReader? captureReader = null,
+        TimelineReviewStore? reviews = null)
     {
         this.localization = localization;
         ProductAccessPolicy.RequireCompleteOpenSourceCore(HubOpenSourceCoreCapabilities);
@@ -309,7 +310,7 @@ internal sealed partial class HubWindow : Window
             topologyRefreshTimer.Stop();
             try
             {
-                await new SavedEvidenceWindow(localization, CaptureChoices(captureReader)).ShowDialog(this);
+                await new SavedEvidenceWindow(localization, CaptureChoices(captureReader), reviews).ShowDialog(this);
             }
             finally
             {

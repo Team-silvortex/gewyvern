@@ -1,0 +1,208 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-30",
+  "status": "local_working_tree",
+  "base_commit": "611f74b1cc87388b48ff0e800de758defac54fea",
+  "cell": "leserpent-2/saved-evidence/capture-comparison",
+  "related_cells": [
+    "leserpent-2/language-vm/read-only-rules",
+    "leserpent-2/effect-adapters/source-bound-comparison"
+  ],
+  "platform": "macOS 27.0.1 arm64",
+  "scope": "Isolated opt-in local desktop profile, synthetic files and authenticated loopback daemons. No external provider, physical collectors, system installation or release.",
+  "build": {
+    "install_id": "2.9.7-67cb7a20f020",
+    "package": "Private NativeAOT bundle; ad hoc signed, codesign --deep --strict passed. The CLI is a separate lean build.",
+    "warnings": "Two missing Clang module-cache entries while generating debug information.",
+    "sha256": {
+      "Leserpent.Avalonia": "8051f21040ce7883056e2717b1587d6e8ec4db00104996ef9376b43bed7d2abf",
+      "leserpentd": "6d95f78671cec54f3dd8ec4caeff52c94047a6bfa5a2cc2c74259dd989602edc",
+      "leserpent-lese": "cd29a858e45cafbb7a5684a919ac886957da05080c0c0df323770ac5825a550f",
+      "leserpent": "c8bc267beac0fa915cb4016d0af384482b2b85755d1a50863b7edb9d1a6d34ce"
+    }
+  },
+  "launch": {
+    "entry": "--verify-saved-evidence-window",
+    "method": "macOS LaunchServices on the private installer link and resolved bundle with the five DNS examples and no helper overrides.",
+    "launcher_stdout_sha256": "677929f5d0455ee1029b8f29a5753ce42f53111680e95999b1abf153023a2452",
+    "resolved_stdout_sha256": "677929f5d0455ee1029b8f29a5753ce42f53111680e95999b1abf153023a2452",
+    "stdout_bytes_each": 2710,
+    "launcher_stderr_bytes": 0,
+    "resolved_stderr_bytes": 0,
+    "markers": [
+      "Saved restart layout: empty=32 available=32 incomplete=32 width=420 messages=7",
+      "Saved bound restart: windows=3 records=true rule_reread=true revision_changed=true forgotten=true proposal_discarded=true"
+    ]
+  },
+  "proofs": {
+    "managed_cli_with_desktop": 94,
+    "protocol_saved_evidence": 25,
+    "hub_lese": 15,
+    "native_repeats": [
+      "publication::continuation_uses_current_evidence_not_same_path_run_or_duration",
+      "publication::handoff_rechecks_the_new_selection_without_reusing_approval",
+      "restart::close_conflict_keeps_the_edited_window_open_without_overwriting_the_other_window",
+      "restart::closing_after_an_edit_keeps_valid_choices_but_not_replaced_selections_or_invalid_input",
+      "restart::killed_while_second_reply_is_held_only_keeps_the_confirmed_prefix",
+      "restart::leftover_writes_missing_keys_and_large_or_linked_files_do_not_become_answers",
+      "restart::reopen_revalidates_the_restored_inputs_before_retaining_any_checks",
+      "restart::stale_writers_cannot_replace_or_resurrect_progress_and_invalid_state_is_optional",
+      "restart_live::live_review_restart_rebinds_reordered_sources_and_rejects_a_same_name_replacement",
+      "timeline::restart_reuses_only_the_recorded_interval_and_measures_clock_again"
+    ],
+    "note": "Native cases repeat a subset of the CLI suite, not new independent cases."
+  },
+  "rules": {
+    "automatic_save_default": false,
+    "slots": 1,
+    "max_bytes": 65536,
+    "progress_is_an_answer": false,
+    "authority_restored": false,
+    "unapproved_proposal_restored": false,
+    "model_requests": 0,
+    "checks_after_restore_before_reread": 0
+  },
+  "offline": {
+    "fixtures": [
+      "docs/examples/dns-saved-a.json",
+      "docs/examples/dns-saved-b.json"
+    ],
+    "overlap_ms": 19,
+    "edited_before_normal_close": {
+      "cutoff_ms": 1797163200136,
+      "kept": [
+        "timeline.recorded"
+      ],
+      "checked_now": [
+        "timeline.gap_a"
+      ]
+    },
+    "edited_after_restore_without_evaluator": {
+      "scope": "Unbundled desktop, temporary helper copies, same private review across three processes.",
+      "cutoff_ms": 1797163200136,
+      "kept": ["timeline.recorded"],
+      "pending_after_continue": ["timeline.gap_a"],
+      "checked_after_helper_returned_and_app_reopened": ["timeline.gap_a"]
+    },
+    "reselected_same_file_b": {
+      "unchanged_sources": [
+        "A"
+      ],
+      "kept": [
+        "timeline.gap_a"
+      ],
+      "checked_now": [
+        "timeline.recorded"
+      ]
+    },
+    "killed_with_reply_held": {
+      "cutoff_ms": 1797163200152,
+      "kept": [
+        "timeline.recorded",
+        "timeline.gap_a"
+      ],
+      "pending": [
+        "timeline.gap_b"
+      ],
+      "checked_now_on_continue": [
+        "timeline.gap_b"
+      ],
+      "pending_on_next_restart": []
+    },
+    "changed_same_run_and_span": {
+      "unchanged_sources": [
+        "A"
+      ],
+      "pending": [
+        "timeline.recorded"
+      ]
+    },
+    "missing_b": {
+      "pending": [
+        "timeline.gap_b"
+      ],
+      "no_longer_checkable": [
+        "timeline.recorded"
+      ]
+    }
+  },
+  "local_sessions": {
+    "callbacks": "Cumulative synthetic publisher requests, not network timing. A and B were reordered. C shares B's label, revision and sample, not its authority.",
+    "before_restore": [
+      5,
+      5
+    ],
+    "after_restore": [
+      5,
+      5
+    ],
+    "after_reread": [
+      10,
+      10
+    ],
+    "after_rejected_replacement": [
+      10,
+      10,
+      0
+    ],
+    "after_changed_generation_read": [
+      25,
+      15,
+      10
+    ],
+    "after_local_continue": [
+      25,
+      15,
+      10
+    ],
+    "unchanged_after_generation_change": [
+      "B"
+    ],
+    "rechecked": [
+      "timeline.recorded"
+    ],
+    "clock_trial": {
+      "synthetic_offset_ms": -24000,
+      "kept": [
+        "timeline.recorded"
+      ],
+      "checked_now": [
+        "timeline.clock"
+      ],
+      "first": [
+        5,
+        5
+      ],
+      "second": [
+        10,
+        10
+      ],
+      "third": [
+        15,
+        15
+      ]
+    }
+  },
+  "recovery": {
+    "conflict_before": "Reproduced: the stale closing window protected the newer save but closed over the conflict, losing its edited selection.",
+    "conflict_after": "The stale window stays open; its edited cutoff can be compared. Closing again leaves the newer slot byte-identical.",
+    "forced_termination": "Process killed with the first gap durably confirmed and the second reply held; not a simulated power cut during the filesystem rename.",
+    "other_controls": [
+      "no automatic key or progress creation",
+      "invalid cutoff preserves prior bytes",
+      "staging file ignored then reclaimed",
+      "absent key, oversized or altered bytes rejected",
+      "linked progress path refused",
+      "explicit forget removes progress and key",
+      "old writer cannot resurrect a deletion"
+    ]
+  },
+  "not_verified": [
+    "Unattended or cross-device delegation",
+    "System shutdown or power loss during disk replacement",
+    "Independent physical hosts or live Linux collectors in this trial",
+    "Windows and Linux desktop restart",
+    "Interactive Finder launch, native file picker and first-time comprehension",
+    "External model or Team account recovery"
+  ]
+}

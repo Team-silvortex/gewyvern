@@ -329,16 +329,31 @@ fn ready_after(
     }
 }
 
-fn assert_scope_busy(scope: &Scope, peers: &Peers, busy: &Path) {
-    let mut second = start(scope, peers, busy, &["--capture-seconds", "1"]);
-    assert!(!wait(&mut second, 10).success());
+fn assert_scope_busy(product: &CaptureProduct, scope: &Scope, peers: &Peers, busy: &Path) {
+    let mut second = product.start_entry(
+        scope,
+        peers.port,
+        busy,
+        "dns",
+        "udp",
+        &["--capture-seconds", "1"],
+    );
+    assert_eq!(wait(&mut second, 10).code(), Some(1));
     let error: Value = serde_json::from_slice(&fs::read(busy.join("stderr.log")).unwrap()).unwrap();
     assert_eq!(error["error"]["code"], "capture_scope_busy");
+    assert_eq!(error["error"]["exit_code"], 1);
     assert!(!busy.join("status.json").exists());
     assert!(!busy.join("export.json").exists());
 }
 fn export(directory: &Path) -> ExportBundle {
     ExportBundle::from_json(&fs::read_to_string(directory.join("export.json")).unwrap()).unwrap()
+}
+
+fn dns_service_export(directory: &Path, expected: &CaptureSnapshot) -> ExportBundle {
+    let bundle = export(directory);
+    assert_eq!(bundle.template_id, "dns_udp_process");
+    assert_eq!(bundle.capture.as_ref(), Some(expected));
+    bundle
 }
 
 fn loopback_api(addr: SocketAddr, path: &str) -> Value {
@@ -508,7 +523,12 @@ fn production_capture_cli_lifecycle_and_loss() {
         !history.exists(),
         "running windows must not archive whole API trees"
     );
-    assert_scope_busy(&scope, &peers, &out.join("busy"));
+    assert_scope_busy(
+        &CaptureProduct::workspace(),
+        &scope,
+        &peers,
+        &out.join("busy"),
+    );
     signal(&collector, libc::SIGTERM);
     assert!(wait(&mut collector, 10).success());
     let s = snapshot(&dir);

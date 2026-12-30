@@ -104,6 +104,11 @@ one loopback connection (IDs 1 and 3, HTTP 200 and 201). This verifies the
 peers, not BPF attachment or collection on this kernel. Use this environment
 for unprivileged regressions and retain the independent-host capture gate.
 
+**Separate December 30 trial:** [Ubuntu and Codex Cloud](leserpent-2-roadmap.md#ubuntu-and-codex-cloud)
+ran independent daemons and real DNS collectors in **guest** kernels.
+This did not attach a collector to the managed Cloud kernel or repeat the
+TCP campaign. Keep that distinction when reporting host coverage.
+
 Use the following layers to repeat or extend a campaign. A harness check is
 not evidence for the formal CLI unless that check actually runs the product.
 

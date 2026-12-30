@@ -207,7 +207,7 @@ is [project/product/open-source-core.json](project/product/open-source-core.json
 
 ## Current Release Line
 
-- current release line: `v2.9.x`, with `v2.9.7` as the shared workspace version.
+- current release line: `v2.9.x`, with `v2.9.8` as the shared workspace version.
 - [Current maintenance notes](docs/history/v2.9.x.md) · [Release history](docs/history/index.md)
 - [Build the CLIs from source](#run-it-locally) or
   [package them for Debian or RPM-based systems](docs/packaging.md).
@@ -219,6 +219,7 @@ Start with the [documentation index](docs/index.md) or choose a task:
 - [Write your first package](docs/book/tutorial-gewylang-package.md) · [Language reference](docs/modules/gewylang.md)
 - [Run the CLI](docs/cli-recipes.md) · [First Leserpent Desktop session](docs/book/tutorial-leserpent-desktop.md)
 - [Compare captures across instances](LESERPENT.md#compare-connected-captures) · [Interpret the timeline](LESERPENT.md#read-the-timeline)
+- [Continue after changing an input](LESERPENT.md#continue-after-an-edit) · [Resume a review after reopening](LESERPENT.md#continue-after-reopening)
 - [Build and test](docs/development.md) · [Script entrypoints](docs/script-entrypoints.md) · [Performance baselines](docs/performance-baselines.md)
 - [Architecture](docs/architecture-blueprint.md) · [Repository map](docs/monorepo-stack.md) · [Roadmap](ROADMAP.md)
 - [Field results](docs/field-findings.md) · [Validation handoff](docs/field-validation.md#post-split-handoff) · [Security checklist](docs/book/how-to-security-checklist.md)

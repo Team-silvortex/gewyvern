@@ -16,7 +16,7 @@ internal sealed partial class SavedEvidenceWindow
 
     private async Task<TimelineCard> ProbeCardAsync(params string[] controls)
     {
-        if (await ClickPlan(prepare) != null || offered is not { } card
+        if (await ClickPlan(prepare.IsVisible ? prepare : fresh) != null || offered is not { } card
             || !card.Controls.SequenceEqual(controls) || prepared != null
             || !prompt.IsReadOnly || prompt.Text != DisplayPrompt(card)
             || approve.IsVisible || !cancelReview.IsVisible || !generate.IsVisible)
@@ -152,12 +152,13 @@ internal sealed partial class SavedEvidenceWindow
         cancelReview.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         try
         {
-            if (!observed.IsCancellationRequested || pending.IsCompleted || review.IsEnabled || prepare.IsEnabled
+            if (!observed.IsCancellationRequested || pending.IsCompleted || review.IsEnabled
+                || prepare.IsEnabled || fresh.IsEnabled
                 || await RunPlannerAsync(PlannerStep.Prepare) != null || offered != null)
                 throw new InvalidDataException("Cancellation released a busy provider");
         }
         finally { hold.SetResult(valid); }
-        if (await pending != null || !review.IsEnabled || !prepare.IsEnabled)
+        if (await pending != null || !review.IsEnabled || !(prepare.IsVisible ? prepare : fresh).IsEnabled)
             throw new InvalidDataException("Cancelled proposal accepted");
         CheckNoReview();
 
@@ -185,7 +186,7 @@ internal sealed partial class SavedEvidenceWindow
         {
             await (read ?? throw new InvalidDataException("Missing approved visit"));
             BindHarness(view with { });
-            if (pending.IsCompleted || review.IsEnabled || prepare.IsEnabled || planResult.IsVisible)
+            if (pending.IsCompleted || review.IsEnabled || prepare.IsEnabled || fresh.IsEnabled || planResult.IsVisible)
                 throw new InvalidDataException("Same-value replacement kept a pending approval");
         }
         finally { release.SetResult(); }

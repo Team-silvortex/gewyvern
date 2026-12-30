@@ -7,7 +7,7 @@ defines the invariant destination; this page defines ordered delivery gates.
 The delivery sequence was capability-gated, not date-gated. Its completed gates
 remain the maintenance baseline for the released system.
 
-Current implementation checkpoint: shared release `v2.9.7`. The
+Current implementation checkpoint: shared release `v2.9.8`. The
 [project status tensor](project-status-system.md) remains authoritative for
 per-feature maturity, evidence, dependencies, and next gates.
 
@@ -58,6 +58,8 @@ guest trials below concern manual visits, not model-generated reads.
 | Two observations, even with identical local IDs | Keep daemon, runtime and collector `run_id` separate. Show scope, observation window and loss per source. Missing fields stay unknown. |
 | A is current; B is absent, stale or unavailable | Keep A visible, label the gap on B, and withhold a combined healthy verdict. A cached B is not a live observation. |
 | B restarts or has a reconciled but incomplete run | Do not carry counters across runs. Show loss even with `final_accounted=true`; never add successive cumulative snapshots. |
+| Replace B during a read or review (since 2.9.8) | Retire the answer and approval immediately. Keep A and the rule selected. [Compare and verify](../LESERPENT.md#verify-a-timeline-readback) reads both inputs again. One earlier summary is available for comparison only, not as a source or an approval. |
+| Reopen a saved review (since 2.9.8) | [Restore the choices](../LESERPENT.md#continue-after-reopening). Require current sessions for connected sources and a new comparison before crediting any checks. |
 
 Use the [collector accounting rules](live-udp-capture.md#loss-and-recovery).
 The [historical Linux DNS fixture](fixtures/gewyvern_product_dns_linux_x86_64_20261113.json)
@@ -150,8 +152,9 @@ connection after refresh, or a changed registration is not an authority.
 [Loopback regressions](../crates/leserpent-cli/tests/live_evidence.rs)
 cover CLI IPC/HTTPS, same-named instances and disconnects. The opt-in
 Avalonia run starts two built daemons with temporary TLS and synthetic
-publications. [Independent hosts](project-status-system.md#working-tree-source-records)
-remain unverified.
+publications. [Ubuntu and Codex Cloud](#ubuntu-and-codex-cloud) exercised
+independent daemon environments with real guest collectors. The stricter
+[physical-host gate](project-status-system.md#working-tree-source-records) remains open.
 
 ### Cross-Instance Timeline
 
@@ -189,6 +192,57 @@ records are not an independent pair. Estimates concern the current
 collector clocks, not a guarantee about historical drift, suspension,
 delivery, continuous sampling, or causal order. In particular, a running
 comparison can estimate overlap while remaining unconfirmed (exit 3).
+
+#### Ubuntu and Codex Cloud
+
+**December 30, 2026, 2.9.7 field check.** Two separate environments ran
+the same source-built Linux `leserpentd`, each registering its own `dns@1`.
+The macOS CLI and an unbundled native Hub window read both over separately
+authenticated HTTPS sessions. Neither consumed fixture files. The Hub ran
+through its window probe, not a manual or installed-app test.
+
+| Daemon environment | Production collector |
+| --- | --- |
+| Ubuntu 26.04 | KVM guest, Linux 7.0.0-56-generic |
+| Managed Codex Cloud | TCG guest, Linux 7.0.0-48-generic |
+
+Both guests ran the unchanged executable and registry extracted from the
+[CI DEB](https://github.com/Team-silvortex/gewyvern/actions/runs/52561734555).
+Each exchanged DNS messages only on its own loopback. Cloud lacked native
+BPF privileges. This separates the two daemons from the single Ubuntu host
+in the [earlier trial](#two-guest-recovery-check); it does **not** establish
+the Cloud physical machine, host-kernel capture or an installed-package matrix.
+
+The [redacted record](../project/status/evidence/leserpent_independent_pair_20261230.json)
+contains **53 paired reads**. Each of 178 observed sides matched a direct
+collector read before or after the pair. For 35 pairs every observed side
+matched **both** brackets. Those 35 agreed on source fields, failures,
+gaps and the original timeline. Another 18 crossed a publication boundary
+and are excluded: ten changed at a bracket, six showed different valid
+generations and two had a mixed-generation refusal in the Hub.
+
+| Check | Observation |
+| --- | --- |
+| Drop either client link, then restore | Only the affected side became `unavailable`. The other remained readable. A paused Cloud collector instead gave `timed_out`. |
+| Restart the Cloud daemon on its original database | Early opens respected the owner lease. The new authority kept the same collector run. Four facts published while the daemon was down matched the independently read generation after recovery. Ubuntu kept its 16 facts. |
+| Publish every 10 ms on Cloud | Both clients rejected mixed generations in five reads. Four qualified for whole-pair comparison; Ubuntu also rolled over in the fifth. No stale binding or capture accompanied a rejection. |
+| Limit Cloud to four facts per window | Of 20 matched, 16 were dropped. A later four-fact window raised retained to eight without erasing loss. Stop returned 3 with final accounting. A fresh run under the same authority retained all 20. |
+| Shift only the Cloud guest RTC | Both clients preserved the reported 2,332 ms separation and estimated overlap. The independently sampled Cloud offset was about 8.8 s behind Ubuntu. |
+
+**Why one estimate differed.** Of the 35 comparable pairs, 23 withheld
+alignment and 12 had clock ranges. On read 101 the same two publications
+as read 99 were selected in reverse. With Cloud on the left, overlap
+required a right-minus-left offset in [6,042, 17,270] ms. The CLI range
+[6,971, 9,885] lay entirely inside it. The Hub range [5,856, 10,244]
+crossed the lower boundary. `overlap` and `ambiguous` respectively were
+consistent with the measurements. Both contained the independent control.
+The [offline replay](../crates/leserpent-protocol/src/saved_evidence/tests/collector_replay.rs)
+checks each range, not a forced common label.
+
+All reads returned `gaps` (CLI exit 3), never a causal claim. The 25
+read-only Harness pairs verified what was displayed, not completeness.
+Separately, 12 collector stops reconciled 408 observations from 102 DNS
+exchanges: 392 retained, 16 intentionally dropped, zero kernel ring loss.
 
 #### Clock Trial
 
@@ -293,6 +347,41 @@ its bundled comparison helper and Lese runtime. The HTTP handler and
 planner vault were simulated. See `native_bundle_probe` in the same
 record for the signed binary hashes. The paid trial above used the
 development build, not this bundle.
+
+#### Continue After An Edit
+
+**December 30, 2026, working tree.** [Continue checks](../LESERPENT.md#continue-after-an-edit)
+keeps checks that still apply, not the old decision or its authority.
+With the saved DNS examples, moving the cutoff by one millisecond
+changed the answer from overlapping facts to gaps. The recorded overlap
+was still 19 ms. Only A's gap needed a local check. With two gaps, the
+window retained the first verified row through a cancellation and rejected
+a delayed receipt for the second. [The local record](../project/status/evidence/leserpent_timeline_continuation_20261230.json)
+separates the CLI observations, Hub checks and private macOS build.
+
+The operator can inspect the remainder before continuing. Continuing
+does not ask a provider or approve its programs. A new model proposal
+requires an explicit request and its own review. The next usability
+question is whether someone can tell, without knowing Lese, why an
+interval remains valid while the answer has changed. This has not been
+tested with first-time users. That trial used one window.
+
+#### Continue After Reopening
+
+**December 30, 2026, separate working-tree trial.** The [Hub](../LESERPENT.md#continue-after-reopening)
+can now remember one review locally when asked. It keeps the selections
+and the basis for reassessing finished work. After a restart, one explicit
+continuation rereads both sources, recalculates the answer and checks
+only the rows still needed. The current Hub must supply both authorized
+instances. A new session never inherits a program, approval or receipt.
+
+The [restart record](../project/status/evidence/leserpent_timeline_restart_20261230.json)
+distinguishes a normal close after editing from termination during a
+pending reply. It also records a conflict between two writers. Matching
+labels and equal durations did not excuse changed source identity.
+Still open: first-use comprehension, forced system shutdown during a
+write, and restarts against independently hosted collectors. This is
+not cross-device delegation.
 
 #### Harness Readback Trial
 

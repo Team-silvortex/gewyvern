@@ -54,7 +54,14 @@ pub(super) fn start(
     while !socket.exists()
         || TcpStream::connect_timeout(&address, Duration::from_millis(100)).is_err()
     {
-        assert!(server.0.try_wait().unwrap().is_none() && Instant::now() < deadline);
+        if let Some(status) = server.0.try_wait().unwrap() {
+            panic!("fixture daemon exited before readiness: {status}");
+        }
+        assert!(
+            Instant::now() < deadline,
+            "fixture daemon readiness timeout; IPC present: {}",
+            socket.exists()
+        );
         std::thread::sleep(Duration::from_millis(20));
     }
     server

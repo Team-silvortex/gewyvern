@@ -147,8 +147,7 @@ fn idle_sample(pid: u32, dir: &Path, settled: &CaptureSnapshot, api: Option<Sock
     thread::sleep(Duration::from_secs(30));
     assert_ne!(modified(), before, "no idle publication");
     assert_eq!(snapshot(dir), *settled);
-    let empty = export(dir);
-    assert_eq!(empty.capture.as_ref(), Some(settled));
+    let empty = dns_service_export(dir, settled);
     assert!(empty.facts.is_empty());
     let mut sample = process_sample(pid);
     sample["seconds"] = json!(30);
@@ -266,31 +265,31 @@ fn measure(
 #[test]
 #[ignore = "requires root, isolated Linux/cgroup v2 and GEWY_SERVICE_PRESSURE_OUT=new-directory"]
 fn continuous_cli_recovers_after_ring_backpressure() {
-    exercise(Pressure::Stopped, 1, None);
+    exercise(Pressure::Stopped, 1, false);
 }
 
 #[test]
 #[ignore = "requires root, isolated Linux/cgroup v2 and GEWY_SERVICE_PRESSURE_OUT=new-directory"]
 fn continuous_cli_recovers_after_sustained_overload() {
-    exercise(Pressure::Running, 1, None);
+    exercise(Pressure::Running, 1, false);
 }
 
 #[test]
 #[ignore = "requires root, isolated Linux/cgroup v2 and GEWY_SERVICE_PRESSURE_OUT=new-directory"]
 fn continuous_cli_api_tracks_overload_and_recovery() {
-    exercise(Pressure::Running, 1, Some(api_address()));
+    exercise(Pressure::Running, 1, true);
 }
 
 #[test]
 #[ignore = "requires root, isolated Linux/cgroup v2 and GEWY_SERVICE_PRESSURE_OUT=new-directory"]
 fn continuous_cli_api_repeated_overload_and_idle() {
-    exercise(Pressure::Running, 12, Some(api_address()));
+    exercise(Pressure::Running, 12, true);
 }
 
 #[test]
 #[ignore = "one hour; requires root, isolated Linux/cgroup v2 and GEWY_SERVICE_PRESSURE_OUT=new-directory"]
 fn continuous_cli_api_hour_without_idle() {
-    exercise(Pressure::Hour, 1, Some(api_address()));
+    exercise(Pressure::Hour, 1, true);
 }
 
 fn api_address() -> SocketAddr {
@@ -303,26 +302,26 @@ fn api_address() -> SocketAddr {
 #[test]
 #[ignore = "requires root, isolated Linux/cgroup v2 and GEWY_SERVICE_PRESSURE_OUT=new-directory"]
 fn continuous_cli_repeated_overload_and_idle() {
-    exercise(Pressure::Running, 12, None);
+    exercise(Pressure::Running, 12, false);
 }
 
 #[test]
 #[ignore = "requires root, isolated Linux/cgroup v2 and GEWY_SERVICE_PRESSURE_OUT=new-directory"]
 fn continuous_cli_pressure_steps() {
-    exercise(Pressure::Steps, STEPS.len(), None);
+    exercise(Pressure::Steps, STEPS.len(), false);
 }
 
 #[test]
 #[ignore = "requires root, isolated Linux/cgroup v2 and GEWY_SERVICE_PRESSURE_OUT=new-directory"]
 fn continuous_cli_api_pressure_steps() {
-    exercise(Pressure::Steps, STEPS.len(), Some(api_address()));
+    exercise(Pressure::Steps, STEPS.len(), true);
 }
 
 #[test]
 #[ignore = "requires root, isolated Linux/cgroup v2 and GEWY_SERVICE_PRESSURE_OUT=new-directory"]
 fn continuous_cli_api_tight_ring_pressure_steps() {
     // Hold the window budget constant; only reduce headroom during publication.
-    exercise_with_ring(Pressure::Steps, STEPS.len(), Some(api_address()), 128);
+    exercise_with_ring(Pressure::Steps, STEPS.len(), true, 128);
 }
 
 fn measure_hour(
@@ -382,14 +381,15 @@ enum Pressure {
     Steps,
 }
 
-fn exercise(mode: Pressure, cycles: usize, api: Option<SocketAddr>) {
-    exercise_with_ring(mode, cycles, api, 256);
+fn exercise(mode: Pressure, cycles: usize, with_api: bool) {
+    exercise_with_ring(mode, cycles, with_api, 256);
 }
 
-fn exercise_with_ring(mode: Pressure, cycles: usize, api: Option<SocketAddr>, ring_kib: u32) {
+fn exercise_with_ring(mode: Pressure, cycles: usize, with_api: bool, ring_kib: u32) {
     assert_eq!(unsafe { libc::geteuid() }, 0);
     let out = PathBuf::from(std::env::var_os("GEWY_SERVICE_PRESSURE_OUT").expect("new directory"));
-    fs::create_dir(&out).unwrap();
+    let product = CaptureProduct::prepare_service(&out);
+    let api = with_api.then(api_address);
     let path = Path::new("/sys/fs/cgroup").join(format!(
         "gewyvern-production-test-pressure-{}",
         std::process::id()
@@ -412,7 +412,7 @@ fn exercise_with_ring(mode: Pressure, cycles: usize, api: Option<SocketAddr>, ri
     if let Some(address) = &address {
         args.extend(["--api-socket", address]);
     }
-    let mut collector = start(&scope, &peers, &dir, &args);
+    let mut collector = product.start_entry(&scope, peers.port, &dir, "dns", "udp", &args);
     ready(&mut collector, &dir);
     let initial = snapshot(&dir);
     let paced = match mode {
@@ -527,21 +527,18 @@ fn exercise_with_ring(mode: Pressure, cycles: usize, api: Option<SocketAddr>, ri
     assert_eq!(terminal.retained, last.retained);
     assert_eq!(terminal.userspace_dropped, last.userspace_dropped);
     assert_eq!(terminal.decode_rejected, 0);
-    assert_eq!(export(&dir).capture.as_ref(), Some(&terminal));
+    let template = dns_service_export(&dir, &terminal).template_id;
     if api.is_some() {
-        assert_eq!(
-            export(&dir.join("state/latest/api/v1/latest"))
-                .capture
-                .as_ref(),
-            Some(&terminal)
-        );
+        dns_service_export(&dir.join("state/latest/api/v1/latest"), &terminal);
     }
     detached(&scope);
+    product.verify_installed();
     fs::write(
         out.join("summary.json"),
         serde_json::to_vec_pretty(&json!({
             "schema_version":1,"mode":"continuous-cli-pressure","window_ms":200,"ring_kib":ring_kib,"max_facts":4096,
-            "cycles":results,"terminal":terminal,"exit_code":exit,"detached":true,"api":api.is_some()
+            "cycles":results,"terminal":terminal,"exit_code":exit,"detached":true,"api":api.is_some(),
+            "template_id":template
         }))
         .unwrap(),
     )

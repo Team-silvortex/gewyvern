@@ -68,6 +68,35 @@ impl PairWindow {
             );
         }
         let mut report: Value = serde_json::from_str(&line).unwrap();
+        if matches!(action, b'w' | b'c' | b'n') {
+            assert_eq!(report.as_object().unwrap().len(), 6);
+            assert_eq!(report["schema_version"], 1);
+            for field in [
+                "unchanged_sources",
+                "still_supported",
+                "checked_now",
+                "pending",
+                "no_longer_checkable",
+            ] {
+                let values = report[field].as_array().unwrap();
+                let allowed: &[&str] = if field == "unchanged_sources" {
+                    &["A", "B"]
+                } else {
+                    &[
+                        "timeline.recorded",
+                        "timeline.clock",
+                        "timeline.gap_a",
+                        "timeline.gap_b",
+                    ]
+                };
+                assert!(
+                    values
+                        .iter()
+                        .all(|v| allowed.contains(&v.as_str().unwrap()))
+                );
+            }
+            return report;
+        }
         // Rust omits these optional members; the desktop serializer emits null.
         if report["lese_check"].is_null() {
             report.as_object_mut().unwrap().remove("lese_check");
@@ -88,6 +117,28 @@ impl PairWindow {
 
     pub(super) fn read_reviewed(&mut self) -> Value {
         self.trigger(b'v')
+    }
+
+    pub(super) fn work(&mut self) -> Value {
+        self.trigger(b'w')
+    }
+
+    pub(super) fn continue_checks(&mut self) -> Value {
+        self.trigger(b'c')
+    }
+
+    pub(super) fn checkpoint(&mut self, action: u8, expected: &str) {
+        self.child
+            .stdin
+            .as_mut()
+            .unwrap()
+            .write_all(&[action])
+            .unwrap();
+        assert_eq!(self.receive(), expected);
+    }
+
+    pub(super) fn continue_restored(&mut self) -> Value {
+        self.trigger(b'n')
     }
 
     pub(super) fn read_without_evaluator(&mut self) -> Value {

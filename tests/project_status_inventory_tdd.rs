@@ -6,10 +6,16 @@ use gewyvern::project_status::{
 };
 use serde_json::{Value, json};
 
+#[path = "project_status_inventory/independent_pair.rs"]
+mod independent_pair;
+#[path = "project_status_inventory/installed_publication.rs"]
+mod installed_publication;
 #[path = "project_status_inventory/protocol_capability_map.rs"]
 mod protocol_capability_map;
 #[path = "project_status_inventory/saved_evidence.rs"]
 mod saved_evidence;
+#[path = "project_status_inventory/timeline_restart.rs"]
+mod timeline_restart;
 
 struct Scratch(PathBuf);
 

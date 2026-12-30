@@ -73,7 +73,6 @@ internal sealed partial class SavedEvidenceWindow
         Line("estimate", $"{Text("time_estimate")}    {TimeRelation(t.Aligned)}", LeserpentTheme.Body);
         Line("boundary", Text("time_boundary"), LeserpentTheme.Muted);
         timeline.IsVisible = true;
-        BindHarness(t);
     }
 
     // A visit is for the named, rendered controls, not just the last DTO.

@@ -215,13 +215,29 @@ through these same authenticated transports. Select a daemon and an instance
 on each side. Cached and retained cards are not offered. The modal comparison
 pauses periodic card refresh while open; each request still checks the actual
 registration revision. Closing the dialog resumes refresh. Switching to
-saved files clears the live result. See the [loopback desktop test](../../docs/development.md#leserpent-session-comparison).
+saved files clears the live result and its history. See the [loopback desktop test](../../docs/development.md#leserpent-session-comparison).
 
 The [timeline](../../LESERPENT.md#read-the-timeline) shows two pairs of
 endpoint ticks on one unadjusted axis, plus each span's duration and event
 count. The estimated B-minus-A offset and conditional order are separate
-from the recorded spans. Changing the selection clears the previous
-result; an empty window or unavailable peer never reuses old ticks.
+from the recorded spans. An input change immediately retires the current
+result, card and approval. An empty window or unavailable peer never
+reuses old ticks. **Previous comparison** is a collapsed, window-only
+summary, not another selectable input. It omits file names, source labels,
+session identifiers, rule results and receipts. **Compare and verify**
+rereads both sides before checking the new display once. If the evaluator
+is missing, the comparison remains available.
+
+[Continue checks](../../LESERPENT.md#continue-after-an-edit) rereads after
+an edit or continues the displayed comparison. It uses fixed local Lese
+reads for outstanding rows only. The optional planner sees a narrowed
+card, not the local checklist. An old receipt cannot verify a new view.
+[Remember progress](../../LESERPENT.md#continue-after-reopening) is an
+opt-in, single-review desktop feature. The next session restores selectors
+only. It must reread the inputs before it can offer a shorter checklist.
+The standalone file window cannot resolve connected instances; reopen
+the comparison from the Hub after both connections are ready.
+
 Under the timeline, [Verify readback](../../LESERPENT.md#verify-a-timeline-readback)
 is local. The separate [proposal panel](../../LESERPENT.md#propose-one-timeline-read)
 prepares a value-free card before any optional OpenAI call. Pasted JSON
@@ -352,8 +368,8 @@ workspace, debugger live execution, the existing-runtime registration editor,
 Hub dynamic cards, and Learning Center,
 are complete specialist domains.
 Their exact 33-key, 46-key, 43-key, 45-key, 37-key, 9-key, 37-key, 56-key,
-57-key, 78-key, 72-key, 33-key, 49-key, 178-key, and 61-key catalogs bring the
-non-English built-in semantic set to 860 keys. One shared strict validator
+57-key, 78-key, 72-key, 33-key, 49-key, 216-key, and 61-key catalogs bring the
+non-English built-in semantic set to 898 keys. One shared strict validator
 rejects missing/extra keys, malformed placeholders, controls, or oversized
 values. Native controls have eight-locale layout probes, and live language
 changes reproject labels, controlled phases, status, accessibility, and flow

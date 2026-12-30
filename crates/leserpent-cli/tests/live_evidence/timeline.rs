@@ -55,6 +55,61 @@ fn clock_delta_can_reverse_the_raw_reading_without_changing_accounting_or_adding
 
 #[test]
 #[ignore = "requires built leserpentd, sibling leserpent-lese and a desktop session"]
+fn restart_reuses_only_the_recorded_interval_and_measures_clock_again() {
+    let daemon = std::env::var_os("LESERPENTD_PATH").unwrap();
+    let a = Target::authenticated(&running(LEFT, 0), Case::ClockDelta(0));
+    let b = Target::authenticated(&running(RIGHT, -24000), Case::ClockDelta(-24000));
+    let east = fixtures::Temp::new();
+    let west = fixtures::Temp::new();
+    let profile = fixtures::Temp::empty();
+    let peer = "test-issuer-peer-222222222222222222222222";
+    let first = process::free_address();
+    let _east = process::start(&daemon, &east, TLS, &[("dns", &a)], first);
+    let second = process::free_address();
+    let _west = process::start(&daemon, &west, peer, &[("dns", &b)], second);
+    let open = || {
+        super::remote_pair_with_review(
+            &daemon,
+            (&east, first, TLS),
+            (&west, second, peer),
+            "dns@1",
+            &profile.0,
+        )
+        .1
+    };
+    let mut initial = open();
+    assert_band(&initial.read_reviewed()["timeline"], -24000);
+    assert_eq!(
+        initial.work()["checked_now"],
+        json!(["timeline.recorded", "timeline.clock"])
+    );
+    initial.checkpoint(b's', "saved");
+    initial.close();
+
+    let mut expected = json!({
+        "schema_version":1, "unchanged_sources":["A","B"], "still_supported":["timeline.recorded"],
+        "checked_now":[], "pending":["timeline.clock"], "no_longer_checkable":[]
+    });
+    let mut second = open();
+    second.checkpoint(b'l', "loaded");
+    assert_eq!((a.count(), b.count()), (5, 5));
+    assert_band(&second.read()["timeline"], -24000);
+    assert_eq!(second.work(), expected);
+    expected["checked_now"] = json!(["timeline.clock"]);
+    expected["pending"] = json!([]);
+    assert_eq!(second.continue_checks(), expected);
+    second.close();
+    assert_eq!((a.count(), b.count()), (10, 10));
+
+    let mut third = open();
+    third.checkpoint(b'l', "loaded");
+    assert_eq!(third.continue_restored(), expected);
+    assert_eq!((a.count(), b.count()), (15, 15));
+    third.close();
+}
+
+#[test]
+#[ignore = "requires built leserpentd, sibling leserpent-lese and a desktop session"]
 fn hub_and_cli_measure_fresh_intervals_and_clear_them_on_disconnect() {
     let daemon = std::env::var_os("LESERPENTD_PATH").expect("set LESERPENTD_PATH");
     let a = Target::authenticated(&running(LEFT, 0), Case::ClockDelta(0));
@@ -87,6 +142,13 @@ fn hub_and_cli_measure_fresh_intervals_and_clear_them_on_disconnect() {
     assert_band(&planned["timeline"], -24000);
     assert_eq!(planned["timeline"]["aligned"], "overlap");
     assert_eq!(planned["assessment"], "gaps");
+    assert_eq!(
+        window.work(),
+        json!({
+            "schema_version":1, "unchanged_sources":["A","B"], "still_supported":["timeline.recorded"],
+            "checked_now":["timeline.clock"], "pending":[], "no_longer_checkable":[]
+        })
+    );
     assert_eq!((a.count(), b.count()), (15, 15));
     drop(peer);
     let mut gap = invoke(&mut cmd, 3);
@@ -95,9 +157,19 @@ fn hub_and_cli_measure_fresh_intervals_and_clear_them_on_disconnect() {
     assert_eq!(gap["timeline"]["aligned"], "unavailable");
     assert_eq!(gap["lese_harness"]["status"], "verified");
     assert_eq!(window.read_reviewed(), gap);
+    assert_eq!(
+        window.work(),
+        json!({
+            "schema_version":1, "unchanged_sources":["A"], "still_supported":[],
+            "checked_now":["timeline.gap_b"], "pending":[],
+            "no_longer_checkable":["timeline.recorded","timeline.clock"]
+        })
+    );
     assert_eq!((a.count(), b.count()), (25, 15));
     gap.as_object_mut().unwrap().remove("lese_harness");
     assert_eq!(window.read_proposed("timeline.gap_b"), gap);
+    assert_eq!(window.work()["checked_now"], json!(["timeline.gap_b"]));
+    assert_eq!(window.work()["still_supported"], json!([]));
     assert_eq!((a.count(), b.count()), (30, 15));
     window.close();
 }

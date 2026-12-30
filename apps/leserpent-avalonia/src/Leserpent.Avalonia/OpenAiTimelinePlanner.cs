@@ -15,7 +15,8 @@ internal static class OpenAiTimelinePlanner
     internal const int ReplyLimit = 32 * 1024;
 
     internal const string Instructions = """
-        Propose ONE read of a currently visible timeline row. Prefer a gap if present,
+        Propose ONE read from the controls on this card. Other rows are out of scope.
+        Prefer a gap if present,
         otherwise a clock range, otherwise a recorded interval. You cannot read its answer here.
         Return only a JSON object with the exact supplied request_id and a string source.
         If no suitable read is available return an empty source. No other keys or Markdown.

@@ -136,14 +136,76 @@ Keep three claims separate:
   and recover the reasoning from the same evidence. A source-build test
   of the reader does not establish installed usability or first-use clarity.
 
-**Candidate handoff, not a new command.** When a person changes one
-selection, keep earlier evidence available as history, withdraw the old
-comparison and its approval from the current view, and let the host hand
-back only the unresolved question. Recheck the inputs and permission
-before continuing. An unchanged side is reusable only if still applicable;
-do not pair a cached side with a fresh live read. If a required input or
-authorization is missing, explain that specific gap rather than restarting
-the entire workflow or treating silence as permission. The current
+**Observed boundary, December 30.** The [installed replay](project-status-system.md#december-30-calibration)
+now connects the first two claims for saved UDP statuses. A failed run and
+a clean restart shared the same file path, but the receiver had to replace
+the old result, preserve the unchanged side and still decline to infer a
+time span. The same distinction survived the absence of an optional local
+reviewer. Those observations say nothing about whether a first-time user
+would know what to do next or whether two live sessions share an identity.
+
+**Window handoff, 2.9.8.** Preserve the person's choices, not the
+authority of a previous answer. In the [Hub](../LESERPENT.md#verify-a-timeline-readback)
+an edit retires the outstanding comparison and any proposal or readback.
+Only a completed observation can become the one previous summary.
+Its display text is not a saved session, a runnable task or an input.
+The operator can ask for both inputs to be read again and the new timeline
+to be verified in one action. Even the unchanged side is read afresh.
+An unavailable side stays a gap. A cancelled read cannot publish a result
+or an error, and the next read must wait until its predecessor exits.
+In a [private upgrade and rollback](../project/status/evidence/leserpent_hub_handoff_20261230.json)
+the version string never changed. The actual launch path and the window's
+own response distinguished the two builds. Both checks matter: the first
+establishes which build was selected, the second what a caller received.
+
+**Continue the question, not the approval (2.9.8).** The window
+keeps one [dependency record](../apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelineChecks.cs)
+alongside the summary. It remembers which rows were checked and compares
+their basis against the next successful read. Each side has a private
+selection identity and a digest of the projected source, including any
+binding. Only the derived cutoff flag is excluded. This is equality of
+observations, not proof of equal file bytes or source authority.
+
+| Row | When a previous check still applies |
+| --- | --- |
+| Recorded interval | Both selections, observations and the interval agree. The cutoff does not change recorded event times. |
+| Gap on one side | That selection, observation and gap agree. A cutoff gap also needs the same threshold. Missing observations cannot carry a check. |
+| Clock estimate | Never across reads. A new read measures a different sampling interval. |
+
+The [current work list](../LESERPENT.md#continue-after-an-edit) contains
+only labels for sides and rows. An unavailable interval can still have
+a visible label, but it is no longer a checkable value. A completed
+check of the whole display covers its checkable rows; the reverse is
+not true. The owner recomputes
+the assessment, alignment and selected rule on every comparison. It
+does not infer authority, a rule verdict, a new receipt or causality
+from a matching row. An edit revokes any unfinished work immediately.
+Confirmed rows may still apply after a reread. The old request must
+finish before a new reviewer takes the slot.
+
+**Closing the app, 2.9.8.** [Opt-in progress](../LESERPENT.md#continue-after-reopening)
+preserves the question across sessions without resuming an old program.
+The [record](../apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelineReview.cs)
+stores file selectors or scoped instance fingerprints, a cutoff, a rule
+path if selected, and dependencies of checked rows. A replacement of B
+before closing invalidates B's contribution even if the same file is picked.
+Restore resolves both live selectors against the current Hub before
+changing either. It does not fetch evidence, restore the old display or
+credit any work. An explicit comparison or continuation must reread both
+sides. Only then can the same row rules above retain a check.
+
+The [local store](../apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelineReviewStore.cs)
+has one versioned, authenticated encrypted slot under
+`leserpent/timeline-review-v1` in the OS profile. The key is a separate
+owner-only file on Unix, **not** protection from a process with that user's
+access. Do not export the directory. A writer compares the last seen
+revision under a file lock, flushes a private staging file, then replaces
+the slot. A competing edit cannot silently overwrite a newer save or
+resurrect a deletion. A forced quit can lose uncommitted edits. This is
+not a power-loss guarantee or a cross-device interchange format.
+
+**Still a candidate.** Passing review authority to another host or
+acting without a fresh decision is outside this feature. The
 [read-only Harness](../apps/leserpent-lese/README.md#timeline-harness)
 does not provide unattended continuation, durable delegation or write access.
 

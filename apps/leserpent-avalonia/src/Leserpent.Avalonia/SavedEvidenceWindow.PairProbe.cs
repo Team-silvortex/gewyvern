@@ -40,19 +40,39 @@ internal sealed partial class SavedEvidenceWindow
     private async Task ProbePairReadsAsync(string? runtime)
     {
         using var input = Console.OpenStandardInput();
+        await restartTask;
         Console.WriteLine("pair:ready");
         for (int i = 0; i < 16; ++i)
         {
             int trigger = await Task.Run(input.ReadByte).WaitAsync(TimeSpan.FromSeconds(60), lifetime.Token);
             if (trigger == -1 || trigger == 'q') return;
+            if (reviewStore != null && trigger is 'i' or 's' or 'l' or 'f' or 'h' or 'n' or 'd' or 'e' or 'x' or 'j')
+            {
+                Console.WriteLine("pair:" + await ProbeCheckpointAsync(trigger));
+                continue;
+            }
+            if (trigger is 'w' or 'c')
+            {
+                if (displayed is not { } current || checks == null)
+                    throw new InvalidDataException("Expected an existing comparison");
+                if (trigger == 'c') await StartContinuation();
+                CheckTimeline(current);
+                if (!ReferenceEquals(current, displayed) || !localWork.IsReadOnly
+                    || localWork.Text != JsonSerializer.Serialize(checks.Work, TimelinePlanJson.Default.TimelineWork))
+                    throw new InvalidDataException("Local checklist does not match the display");
+                Console.WriteLine("pair:" + localWork.Text);
+                continue;
+            }
             if (trigger is not ('r' or 'v') && trigger != (runtime is null ? 'u' : 'p'))
                 throw new InvalidDataException("Invalid pair probe trigger");
-            var result = await CompareAsync();
+            var last = currentSummary;
+            var result = await (trigger is 'v' or 'u' ? StartCombined() : CompareAsync());
             if (result is null || summary.Text != Text(result.Assessment))
                 throw new InvalidDataException("Comparison summary did not render");
             await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(
                 () => { }, Avalonia.Threading.DispatcherPriority.Background);
-            CheckNoReview();
+            if (last != null) CheckPrevious(last);
+            if (trigger is 'r' or 'p') CheckNoReview();
             CheckTimeline(result.Timeline);
             if (result.Timeline.Reported != "unavailable") CheckTrackLayout();
             Check(left, result.Left);
@@ -60,18 +80,17 @@ internal sealed partial class SavedEvidenceWindow
             var report = JsonSerializer.SerializeToNode(result, SavedEvidenceJson.Default.SavedComparison)!.AsObject();
             if (trigger == 'v')
             {
-                var visit = await ProbeHarnessAsync();
+                var visit = CheckVerified(await CompletedReview());
                 report["lese_harness"] = JsonSerializer.SerializeToNode(visit, HarnessJson.Default.HarnessReport);
             }
             else if (trigger == 'u')
             {
                 // Real button, no evaluator installed beside either local helper.
                 // A failed review must not hide or replace the comparison.
-                var rule = ruleResult.Text;
-                if (await StartReview() != null || reviewResult.Text != Text("rule_unavailable")
+                if (await CompletedReview() != null || reviewResult.Text != Text("rule_unavailable")
                     || !reviewResult.IsVisible || cancelReview.IsVisible || !review.IsEnabled
                     || Avalonia.Automation.AutomationProperties.GetName(reviewResult) != reviewResult.Text
-                    || ruleResult.Text != rule || summary.Text != Text(result.Assessment) || !timeline.IsVisible)
+                    || ruleResult.IsVisible || summary.Text != Text(result.Assessment) || !timeline.IsVisible)
                     throw new InvalidDataException("Unavailable evaluator changed the comparison");
                 CheckTimeline(result.Timeline);
                 Check(left, result.Left);
@@ -80,9 +99,18 @@ internal sealed partial class SavedEvidenceWindow
             else if (trigger == 'p')
             {
                 // Fixed loopback fixtures only. The pipe cannot submit code, choose a provider or request billing.
-                var visit = result.Timeline.ClockBMinusAMs != null
-                    ? await ProbePlannerAsync("timeline.recorded", "timeline.clock")
-                    : await ProbePlannerAsync("timeline.gap_b");
+                var visit = result.Timeline.ClockBMinusAMs == null
+                    ? await ProbePlannerAsync("timeline.gap_b")
+                    : checks is { Kept: ["timeline.recorded"] }
+                        ? await ProbePlannerAsync("timeline.clock")
+                        : await ProbePlannerAsync("timeline.recorded", "timeline.clock");
+                if (result.Timeline.ClockBMinusAMs != null && fresh.IsVisible)
+                {
+                    // A deliberate independent review still starts with the entire current surface.
+                    planner.IsExpanded = true;
+                    await ProbeCardAsync("timeline.recorded", "timeline.clock");
+                    planner.IsExpanded = false;
+                }
                 report["planner_probe"] = JsonSerializer.SerializeToNode(visit.Report, HarnessJson.Default.HarnessReport);
                 report["planner_probe"]!["target"] = visit.Target;
             }
@@ -161,9 +189,17 @@ internal sealed partial class SavedEvidenceWindow
         var before = summary.Text;
         var rule = ruleResult.Text;
         var result = await StartReview();
+        if (summary.Text != before || ruleResult.Text != rule)
+            throw new InvalidDataException("Readback changed the rule or comparison");
+        return CheckVerified(result);
+    }
+
+    private HarnessReport CheckVerified(HarnessReport? result)
+    {
         if (result is not { Status: "verified", Observations: 1, Effects: 2 }
             || reviewResult.Text != Text("harness_verified") || !reviewResult.IsVisible
-            || cancelReview.IsVisible || !review.IsEnabled || summary.Text != before || ruleResult.Text != rule)
+            || AutomationProperties.GetName(reviewResult) != reviewResult.Text
+            || cancelReview.IsVisible || !review.IsEnabled)
             throw new InvalidDataException("Readback did not confirm just the current timeline");
         return result;
     }
@@ -235,7 +271,9 @@ internal sealed partial class SavedEvidenceWindow
             CheckTimeline(gap.Timeline);
             expected = restoreBeforeRelease ? await RestoreAsync() : gap;
             // Cancellation revokes commit, not ownership of the still-busy slot.
+            compareVerify.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             if (pending.IsCompleted || review.IsEnabled || reviewResult.IsVisible
+                || compareVerify.IsEnabled || combinedTask != null || busy
                 || await ReviewTimelineAsync((_, _) => throw new InvalidOperationException()) != null)
                 throw new InvalidDataException("An undrained visit yielded the control too soon");
         }
@@ -243,7 +281,8 @@ internal sealed partial class SavedEvidenceWindow
         {
             release.SetResult();
         }
-        if (await pending != null || !review.IsEnabled || !ReferenceEquals(displayed, expected.Timeline)
+        if (await pending != null || !review.IsEnabled || !compareVerify.IsEnabled
+            || !ReferenceEquals(displayed, expected.Timeline)
             || keep != (left.Path, left.Alias.Text, right.Alias.Text, rulePath)
             || summary.Text != Text(expected.Assessment))
             throw new InvalidDataException("The old visit confirmed a replacement");

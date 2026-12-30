@@ -12,6 +12,8 @@ internal sealed partial class SavedEvidenceWindow
     private SavedTimeline? displayed;
     private CancellationTokenSource? pendingReview;
     private Task<HarnessReport?>? reviewTask;
+    private Func<HarnessRequest, CancellationToken, Task<ReadOnlyMemory<byte>>> visitTimeline =
+        TimelineHarness.RunAsync;
 
     private Border HarnessPanel()
     {
@@ -26,7 +28,7 @@ internal sealed partial class SavedEvidenceWindow
         cancelReview.Content = locale.Text(DesktopTextKey.Cancel);
         review.Click += async (_, _) =>
         {
-            if (pendingReview == null) await (reviewTask = ReviewTimelineAsync(TimelineHarness.RunAsync));
+            if (pendingReview == null) await (reviewTask = ReviewTimelineAsync(visitTimeline));
         };
         cancelReview.Click += (_, _) => CancelReview();
         harness.Background = LeserpentTheme.Panel;
@@ -56,9 +58,10 @@ internal sealed partial class SavedEvidenceWindow
         AutomationProperties.SetName(reviewResult, message);
     }
 
-    private void BindHarness(SavedTimeline? view)
+    private void BindHarness(SavedTimeline? view, TimelineChecks? progress = null)
     {
         displayed = view;
+        checks = progress;
         harness.IsVisible = view != null;
         CancelReview();
     }
@@ -97,6 +100,8 @@ internal sealed partial class SavedEvidenceWindow
             if (!Current()) return null;
             CheckTimeline(view);
             var report = TimelineHarness.Verify(request, response.Span, view);
+            checks?.ConfirmTimeline();
+            SaveConfirmedProgress();
             SetReviewResult(Text("harness_verified"));
             return report;
         }

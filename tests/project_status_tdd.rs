@@ -9366,7 +9366,7 @@ fn project_status_catalog_is_protocolized_and_valid() {
     let catalog = StatusCatalog::load(default_catalog_path()).expect("catalog must decode");
     catalog.validate(&root).expect("catalog must validate");
     assert_eq!(catalog.calibration.model, STATUS_CALIBRATION_MODEL);
-    assert_eq!(catalog.calibration.as_of, "2026-12-29");
+    assert_eq!(catalog.calibration.as_of, "2026-12-30");
     assert!(catalog.dimensions.architectures.len() >= 8);
     assert!(catalog.dimensions.modules.len() >= 29);
     assert!(catalog.dimensions.features.len() >= 51);

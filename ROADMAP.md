@@ -1,7 +1,9 @@
 # gewyvern Roadmap
 
 This roadmap treats `v2.9.x` as the active stable line.
-The current shared community release is `v2.9.7`.
+The current shared community release is `v2.9.8`.
+This identifies the source workspace, not the availability or validation
+of prebuilt packages.
 
 `gewyvern` is no longer on the road to `1.0.0` or `2.0.0`; both seals are now
 release history. The current question is how to preserve the released Gewyvern
@@ -66,8 +68,11 @@ Since 2.9.5 the CLI and Hub can [read directly from an authorized daemon](LESERP
 or [check saved source records](LESERPENT.md#check-saved-source-records).
 [Two Linux guests](docs/leserpent-2-roadmap.md#two-guest-recovery-check)
 ran separate collectors. CLI and Hub agreed through a publication change,
-timeout, disconnect and restart. The independent-host gate is still open:
-the guests share one physical Ubuntu machine.
+timeout, disconnect and restart. Those guests shared one physical Ubuntu
+machine. The [Ubuntu and Codex Cloud trial](docs/leserpent-2-roadmap.md#ubuntu-and-codex-cloud)
+then verified live source identity across separate daemon environments.
+The independent-host gate still needs physical-host confirmation: Cloud's
+collector ran on a guest kernel, not the managed host kernel.
 The [cross-instance timeline](LESERPENT.md#read-the-timeline) separates
 recorded spans, estimated clock offsets and observation gaps. The
 [clock trial](docs/leserpent-2-roadmap.md#clock-trial) used guest clocks
@@ -82,6 +87,10 @@ The optional [Hub planner](LESERPENT.md#propose-one-timeline-read) now
 previews a bounded Lese proposal before a separate approval to read one
 row. Its [one live API trial](docs/leserpent-2-roadmap.md#timeline-proposal-trial)
 used saved examples, not live collectors. Automated tests stay offline.
+Since 2.9.8 the desktop can [continue a review after reopening](LESERPENT.md#continue-after-reopening).
+It restores choices, reassesses confirmed rows on fresh inputs and checks
+the remainder locally. This does not transfer approval across sessions or
+claim unattended execution.
 
 ### Development Compatibility Boundary
 
@@ -104,7 +113,7 @@ a target number of protocol packages or an assumption of full packet capture.
 | Gate | Demonstration required |
 | --- | --- |
 | Trust the local evidence | The [equal-timestamp regression](docs/field-findings.md#two-writers-one-history-timestamp), [backfill recovery after two crashes](docs/field-findings.md#a-second-crash-during-late-terminal-recovery) and [expired-only terminals](docs/field-findings.md#only-expired-terminals-arrive-after-recovery) cover distinct cases. [Two interruptions during expired-writer cleanup](docs/field-findings.md#expired-writer-interrupted-during-cleanup) now pass at the publisher boundary. Repeat with a production collector. |
-| Compare two independent sources | Keep private state/output per collector. From one Leserpent session, inspect both run identities, scopes, time windows and loss counters; taking one source offline must show a gap, not a healthy merged result. Qualify this on independent hosts. |
+| Compare two independent sources | Keep private state/output per collector. Inspect both run identities, scopes, time windows and loss counters. Ubuntu and Cloud preserved the other side during an outage. Repeat on independently confirmed physical hosts. |
 | Reproduce a conclusion | The [read-only CLI](docs/cli-recipes.md#read-saved-reports) has [14 readers with synthetic examples](docs/project-status-system.md#december-27-calibration). Reader availability is not live capture coverage. Memcached request attribution and MQTT handshake correlation require ordered traces, not one-sided captures. Next compare the same incident with the GUI and independent workload logs. Recover the same diagnosis or explicit uncertainty without a live model or privileged remote action. |
 
 These are acceptance targets, not claims about the current release. Keep shared
@@ -117,11 +126,13 @@ separates collecting, publishing and accounting under pressure. Its
 [terminal examples](project/status/evidence/gewyvern_publication_20261229.json)
 also let an offline reader distinguish missing event times, loss and
 failed publication. A green readback cannot erase those distinctions.
-For the [handoff candidate](docs/architecture-evolution.md#delivery-through-another-product),
-change one input during review and return the remaining question to the
-host. Require a fresh conclusion for the new selection without losing
-the earlier evidence. This is a proposed usability check, not a new
-permission, an installed-client result or a replacement for the two-host gate.
+The [desktop handoff](docs/architecture-evolution.md#delivery-through-another-product)
+now lets an operator change one selection, consult the previous summary,
+and either verify the full display or [continue just the pending checks](LESERPENT.md#continue-after-an-edit).
+The planner receives a new scoped card, not the previous approval. Next
+check whether a first-time user can distinguish a verified read from a
+successful capture in the installed client. This is not a new permission,
+unattended resumption or a replacement for the two-host gate.
 
 ### Optional External Analysis
 

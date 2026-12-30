@@ -1,5 +1,7 @@
 #![cfg(unix)]
 
+#[path = "support/private_dir.rs"]
+mod private_dir;
 mod support;
 
 use std::fs;
@@ -8,7 +10,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use leserpent_adapters::{
     DAEMON_RETIREMENT_EFFECT_KIND, EffectAdapter, GEWYVERN_PROVISIONING_EFFECT_KIND,
@@ -114,8 +116,9 @@ impl EffectAdapter for FailedDaemonRetirementAdapter {
 
 #[test]
 fn native_cli_uses_authenticated_wire_v1_for_health_and_runtime_list() {
-    let database = temp_path("sqlite");
-    let socket = temp_path("sock");
+    let dir = private_dir::Temp::create(Some("sock"));
+    let database = dir.0.join("sqlite");
+    let socket = dir.0.join("sock");
     let stop = Arc::new(AtomicBool::new(false));
     let (ready_tx, ready_rx) = mpsc::channel();
     let server_stop = Arc::clone(&stop);
@@ -685,8 +688,9 @@ fn native_cli_uses_authenticated_wire_v1_for_health_and_runtime_list() {
 
 #[test]
 fn native_cli_wait_returns_a_distinct_terminal_provisioning_failure() {
-    let database = temp_path("fail.sqlite");
-    let socket = temp_path("fail.sock");
+    let dir = private_dir::Temp::create(Some("sock"));
+    let database = dir.0.join("fail.sqlite");
+    let socket = dir.0.join("sock");
     let stop = Arc::new(AtomicBool::new(false));
     let (ready_tx, ready_rx) = mpsc::channel();
     let server_stop = Arc::clone(&stop);
@@ -845,8 +849,9 @@ fn native_cli_wait_returns_a_distinct_terminal_provisioning_failure() {
 
 #[test]
 fn native_cli_forwards_the_active_writer_ticket_to_specialized_routes() {
-    let database = temp_path("wf.db");
-    let socket = temp_path("wf.sock");
+    let dir = private_dir::Temp::create(Some("sock"));
+    let database = dir.0.join("wf.db");
+    let socket = dir.0.join("sock");
     let stop = Arc::new(AtomicBool::new(false));
     let (ready_tx, ready_rx) = mpsc::channel();
     let server_stop = Arc::clone(&stop);
@@ -923,15 +928,42 @@ fn native_cli_forwards_the_active_writer_ticket_to_specialized_routes() {
     fs::remove_file(database).unwrap();
 }
 
-fn temp_path(extension: &str) -> PathBuf {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    std::env::temp_dir().join(format!(
-        "leserpent-cli-{}-{unique}.{extension}",
-        std::process::id()
-    ))
+#[test]
+fn ipc_fixture_budgets_bytes_including_the_socket_leaf() {
+    use leserpentd::MAX_IPC_SOCKET_PATH_BYTES;
+    use private_dir::choose;
+    let limit = MAX_IPC_SOCKET_PATH_BYTES - "/d/sock".len();
+    let exact = PathBuf::from("a".repeat(limit));
+    let long = PathBuf::from(format!("{}\u{e9}", "a".repeat(limit - 1)));
+    let short = PathBuf::from("cargo");
+    assert_eq!(
+        choose(&exact, &short, "d", Some("sock")),
+        Some(exact.join("d"))
+    );
+    assert_eq!(
+        choose(&long, &short, "d", Some("sock")),
+        Some(short.join("d"))
+    );
+    assert_eq!(choose(&long, &long, "d", Some("sock")), None);
+    assert_eq!(choose(&long, &short, "d", None), Some(long.join("d")));
+}
+
+#[test]
+fn ipc_fixture_still_fits_after_the_sixteenth_allocation() {
+    use private_dir::{choose, fixture_name};
+    // The original five-digit PID and one-digit sequence just fit this root.
+    let cargo = PathBuf::from("a".repeat(83));
+    let scratch = PathBuf::from("b".repeat(100));
+    let mut seen = std::collections::HashSet::new();
+    for seq in [0, 15, 16, 255, 256, u32::MAX] {
+        let name = fixture_name(0x12345, seq);
+        assert_eq!(
+            choose(&scratch, &cargo, &name, Some("sock")),
+            Some(cargo.join(&name)),
+            "allocation {seq}",
+        );
+        assert!(seen.insert(name));
+    }
 }
 
 fn trim_ascii_whitespace(mut value: &[u8]) -> &[u8] {

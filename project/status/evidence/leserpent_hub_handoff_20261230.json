@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-30",
+  "cell": "leserpent-2/saved-evidence/capture-comparison",
+  "status": "local_working_tree",
+  "platform": "macOS 27.0.1 arm64",
+  "base_commit": "611f74b1cc87388b48ff0e800de758defac54fea",
+  "build": "The recorded cycle used locked NativeAOT builds of the committed desktop and final working tree, the same Rust lean helpers, and locally ad-hoc signed private bundles. No distributed binary.",
+  "entry": "--verify-saved-evidence-window",
+  "inputs": [
+    "docs/examples/dns-saved-a.json",
+    "docs/examples/dns-saved-b.json",
+    "docs/examples/dns-binding-a.json",
+    "docs/examples/dns-binding-b.json",
+    "docs/examples/dns-overlap.lese"
+  ],
+  "helpers_sha256": {
+    "leserpentd": "4e1f6fad814c331e51eb4d297e6fa91d7e164aed2f12d2ce219a4b15b220ec3f",
+    "leserpent-lese": "cd29a858e45cafbb7a5684a919ac886957da05080c0c0df323770ac5825a550f"
+  },
+  "baseline": {
+    "install_id": "2.9.7-cf68299424db",
+    "desktop_sha256": "751502f3f4db0d616c59641144de5770ba5bc96e40e511d9dd22b71ee13eed8a",
+    "stdout_sha256": "9c0e7fc050236ca91f49ddf02943d55e4e882dc8a2a78a241449eee4f093efeb",
+    "hub_keys": 178,
+    "handoff_marker": false
+  },
+  "working_tree": {
+    "install_id": "2.9.7-893df951f2e7",
+    "desktop_sha256": "f653c629dd210f19812cb80c1e743f7f66c6e189eb29e47c6a0bca68220611c8",
+    "stdout_sha256": "5eb6464bee7b19cb87ffca90774a10323f19db2cbec3d2308a9eece66c46ff0b",
+    "hub_keys": 185,
+    "handoff_marker": true
+  },
+  "launch": "One private versioned installer root and stable app link. After each change: installer status, resolved target, strict local signature check, open -n -g -W with the same five examples and no helper overrides. Compared output, not just open's exit status.",
+  "cycle": [
+    {
+      "action": "install",
+      "current": "baseline",
+      "previous": null,
+      "stderr_bytes": 0,
+      "resolved_install_id": "2.9.7-cf68299424db",
+      "stdout_sha256": "9c0e7fc050236ca91f49ddf02943d55e4e882dc8a2a78a241449eee4f093efeb"
+    },
+    {
+      "action": "install",
+      "current": "working_tree",
+      "previous": "baseline",
+      "stderr_bytes": 0,
+      "resolved_install_id": "2.9.7-893df951f2e7",
+      "stdout_sha256": "5eb6464bee7b19cb87ffca90774a10323f19db2cbec3d2308a9eece66c46ff0b"
+    },
+    {
+      "action": "rollback",
+      "current": "baseline",
+      "previous": "working_tree",
+      "stderr_bytes": 0,
+      "resolved_install_id": "2.9.7-cf68299424db",
+      "stdout_sha256": "9c0e7fc050236ca91f49ddf02943d55e4e882dc8a2a78a241449eee4f093efeb"
+    },
+    {
+      "action": "rollback",
+      "current": "working_tree",
+      "previous": "baseline",
+      "stderr_bytes": 0,
+      "resolved_install_id": "2.9.7-893df951f2e7",
+      "stdout_sha256": "5eb6464bee7b19cb87ffca90774a10323f19db2cbec3d2308a9eece66c46ff0b"
+    }
+  ],
+  "working_tree_markers": [
+    "Saved handoff layout: samples=32 width=420",
+    "Saved handoff: previous=1 collapsed=true reselect_handler=true simulated_picker=true cancelled=true stale_read_discarded=true combined=true superseded_review=true gap_preserved=true cleared=true closed=true model_requests=0"
+  ],
+  "observations": [
+    "A real local comparison completed before delivery. Clearing B retired it; the same path was restored through the selection handler after drain. A separate delayed failure after a cutoff edit was simulated.",
+    "A verified old reply held at delivery could not confirm a replacement with equal values. No second combined action was admitted until the old review drained; a fresh click then succeeded. Verified readback, a missing B and rule rejection could coexist.",
+    "The first layout run failed on the Korean action note at 125%. Using the Hub font and checking the shown handoff controls passed at 420 DIP across eight built-in locales and four text scales.",
+    "An expanded history still preceded the fresh result before the fix. Starting a read now collapses it, even if no current comparison was available to retire.",
+    "A delayed chooser result used to restore B after Clear B. A simulated chooser now checks cancellation, discarded late success and discarded late failure through the actual selection handler. No native file dialog was driven."
+  ],
+  "other_entrypoints": "Opening the final working-tree bundle itself via LaunchServices returned the same stdout and empty stderr as its stable installer link.",
+  "limits": [
+    "No changes to the user's installed app",
+    "No Finder click, physical keyboard, OS file picker or first-use study",
+    "No Apple distribution signing or notarization",
+    "No live host claim, paid model request or unattended continuation"
+  ],
+  "packaged_replay": {
+    "test": "publication::saved_publications_replacing_one_file_match_the_cli_in_one_window",
+    "inputs_per_layout": 22,
+    "windows_per_layout": 5,
+    "ordinary_comparisons_per_layout": 37,
+    "combined_attempts_per_layout": 22,
+    "with_evaluator": "verified; underlying comparison remains inconclusive (CLI exit 3)",
+    "without_evaluator": "unavailable; ordinary comparison unchanged (CLI exit 2)",
+    "scope": "Same saved inputs in both layouts: six previous examples and eight per package record. No raw replay override; no new producer runs."
+  },
+  "preliminary_working_tree": {
+    "install_id": "2.9.7-da09befb1d2a",
+    "desktop_sha256": "5b54e4bcdfa8a6683dbcdc823865585471bbb7e3a19cba46009d17fddacd2e48",
+    "stdout_sha256": "7983e4032971fc0bc73643279797ea25dc21f68ddd7940979d615aa048c02eac",
+    "hub_keys": 185,
+    "handoff_marker": true,
+    "scope": "Earlier private cycle before the expanded-summary and pending-chooser fixes; not the build under test in cycle.",
+    "other_entrypoints": "The same working-tree markers were present on direct execution. A sandbox_extension_issue_file_to_process warning appeared on both runs through the /var alias and on the private app link, not through either corresponding resolved path. LaunchServices returned identical output and empty stderr from both private paths. The cause is not established."
+  }
+}

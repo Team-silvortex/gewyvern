@@ -15,8 +15,14 @@ fn unclocked(case: &Value) -> Value {
     pair["same_session"] = json!(false);
     for (side, key) in [("left", "a"), ("right", "b")] {
         let record = &case[key];
-        if record.is_null() {
-            pair[side] = json!({"runtime_id":"dns", "failure":"unavailable"});
+        let session = record["session"].as_str().unwrap_or("observed");
+        if record.is_null() || session != "observed" {
+            let failure = if record.is_null() {
+                "unavailable"
+            } else {
+                session
+            };
+            pair[side] = json!({"runtime_id":"dns", "failure":failure});
             continue;
         }
         let authority = format!("daemon-{}", key.repeat(32));
@@ -53,45 +59,109 @@ fn real_windows_preserve_gaps_and_both_readers_conditional_relations() {
     let visits = evidence["harness_probe"]["trials"].as_array().unwrap();
     for trial in trials.iter().chain(probes).chain(visits) {
         for case in trial["cases"].as_array().unwrap() {
-            let result = unclocked(case);
-            assert_eq!(result["assessment"], "gaps");
-            let t = &result["timeline"];
-            assert_eq!(t["causality"], "not_established");
-            for field in [
-                "reported",
-                "overlap_ms",
-                "separation_ms",
-                "left_gap",
-                "right_gap",
-            ] {
-                assert_eq!(t[field], case[field], "{} {field}", case["case"]);
+            let references = case["references"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .flat_map(|r| ["collector", "wall"].map(|field| interval(&r[field])));
+            check_case(case, references);
+        }
+    }
+}
+
+fn interval(v: &Value) -> [i64; 2] {
+    serde_json::from_value(v.clone()).unwrap()
+}
+
+#[test]
+fn ubuntu_and_cloud_live_reads_preserve_source_failures_and_clock_direction() {
+    let evidence: Value = serde_json::from_str(include_str!(
+        "../../../../../project/status/evidence/leserpent_independent_pair_20261230.json"
+    ))
+    .unwrap();
+    let controls = evidence["clock_controls"].as_object().unwrap();
+    for control in controls.values() {
+        let [u0, u1] = interval(&control["u"]);
+        let [c0, c1] = interval(&control["c"]);
+        assert!(u0 <= u1 && c0 <= c1);
+        assert_eq!(
+            interval(&control["cloud_minus_ubuntu_ms"]),
+            [c0 - u1, c1 - u0]
+        );
+    }
+    for case in evidence["cases"].as_array().unwrap() {
+        // The independent control always measured Cloud minus Ubuntu.
+        // The product displays right minus left, even after exchanging the peers.
+        let references = case["controls"].as_array().unwrap().iter().map(|id| {
+            let [lo, hi] = interval(&controls[id.as_str().unwrap()]["cloud_minus_ubuntu_ms"]);
+            match case["a"]["source"].as_str().unwrap() {
+                "U" => [lo, hi],
+                "C" => [-hi, -lo],
+                _ => panic!("unknown source"),
             }
-            assert!(t["clock_b_minus_a_ms"].is_null());
-            if !t["left_gap"].is_null() || !t["right_gap"].is_null() {
-                assert_eq!(t["aligned"], "unavailable");
-                assert_eq!(t["aligned"], case["aligned"]);
-                assert!(case["cli"].is_null() && case["hub"].is_null());
-                continue;
+        });
+        check_case(case, references);
+    }
+}
+
+fn check_case(case: &Value, references: impl Iterator<Item = [i64; 2]>) {
+    let result = unclocked(case);
+    assert_eq!(result["assessment"], "gaps");
+    for (side, key) in [("left", "a"), ("right", "b")] {
+        if let Some(session) = case[key].get("session") {
+            assert_eq!(result[side]["session"], *session, "{}", case["case"]);
+            assert_eq!(
+                result[side]["status"], case[key]["status"],
+                "{}",
+                case["case"]
+            );
+            if session != "observed" {
+                assert!(result[side]["capture"].is_null() && result[side]["binding"].is_null());
+                assert_eq!(result[side]["authority"], "");
             }
-            assert_eq!(t["aligned"], "unknown_clock");
-            for read in [&case["cli"], &case["hub"]] {
-                let band = ClockBounds::new(
-                    read["band"][0].as_i64().unwrap(),
-                    read["band"][1].as_i64().unwrap(),
-                    read["elapsed_ms"].as_u64().unwrap(),
-                );
-                assert!(band.read_elapsed_ms <= 8000);
-                assert_eq!(json!(band.direction), read["direction"]);
-                let aligned = band.relation(span(&case["a"]).unwrap(), span(&case["b"]).unwrap());
-                assert_eq!(json!(aligned), case["aligned"], "{}", case["case"]);
-                for reference in case["references"].as_array().unwrap() {
-                    for clock in ["collector", "wall"] {
-                        let low = reference[clock][0].as_i64().unwrap();
-                        let high = reference[clock][1].as_i64().unwrap();
-                        assert!(band.min <= low && low <= high && high <= band.max);
-                    }
-                }
-            }
+        }
+    }
+    let t = &result["timeline"];
+    assert_eq!(t["causality"], "not_established");
+    for field in [
+        "reported",
+        "overlap_ms",
+        "separation_ms",
+        "left_gap",
+        "right_gap",
+    ] {
+        assert_eq!(t[field], case[field], "{} {field}", case["case"]);
+    }
+    assert!(t["clock_b_minus_a_ms"].is_null());
+    if !t["left_gap"].is_null() || !t["right_gap"].is_null() {
+        assert_eq!(t["aligned"], "unavailable");
+        assert_eq!(t["aligned"], case["aligned"]);
+        assert!(case["cli"].is_null() && case["hub"].is_null());
+        // A separate lab clock measurement cannot fill a missing client read.
+        return;
+    }
+    assert_eq!(t["aligned"], "unknown_clock");
+    let references: Vec<_> = references.collect();
+    assert!(!references.is_empty());
+    for read in [&case["cli"], &case["hub"]] {
+        let band = ClockBounds::new(
+            read["band"][0].as_i64().unwrap(),
+            read["band"][1].as_i64().unwrap(),
+            read["elapsed_ms"].as_u64().unwrap(),
+        );
+        assert!(band.read_elapsed_ms <= 8000);
+        assert_eq!(json!(band.direction), read["direction"]);
+        let aligned = band.relation(span(&case["a"]).unwrap(), span(&case["b"]).unwrap());
+        // A wider read can be ambiguous even when the same two generations
+        // were conclusive for the other reader. Earlier trials stored one label.
+        let expected = read.get("aligned").unwrap_or(&case["aligned"]);
+        assert_eq!(json!(aligned), *expected, "{}", case["case"]);
+        for &[low, high] in &references {
+            assert!(
+                band.min <= low && low <= high && high <= band.max,
+                "{}",
+                case["case"]
+            );
         }
     }
 }

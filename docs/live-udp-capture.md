@@ -476,6 +476,41 @@ The separate `nonempty_handoff` trials are not extra reader samples.
 These checks do not promise that an indefinitely blocked filesystem will
 return in bounded time.
 
+### Installed Publisher Replay
+
+The pressure and publisher-backpressure tests above default to the build
+tree. To check the **installed** product, use a clean, isolated Linux guest
+with only loopback, the matching kernel tools and the matching release's
+protocol files. Install one package normally and check package ownership of
+`/usr/bin/gewyvern`. Use a test runner built against the same product version.
+
+Add `GEWY_SERVICE_INSTALLED_SHA256=...` to each test's environment. Supply
+the 64 lowercase hex digits for **the CLI bytes from the independently
+verified package**, not the archive digest or a digest computed solely from
+the installed executable. An empty value is an error, not a request for the
+workspace build. The [runner](../tests/production_capture_linux_tdd/product.rs)
+checks the CLI and the installed `dns/udp` manifest and source, resolves the
+entry under `/usr/share/gewyvern/protocols`, and rechecks before each child
+and before writing the summary. The product receipt is not proof of a
+successful run. Require a successful test **and** its final summary.
+
+Use one fresh private parent directory per package. Set
+`GEWY_SERVICE_PRESSURE_OUT` to the corresponding absolute child path below
+for each test. The runner creates each child. Run the tests separately,
+using the compiled [local gate](#publisher-backpressure) only for the last one.
+
+| Child | Exact ignored test |
+| --- | --- |
+| `sustained` | `service_pressure::continuous_cli_api_tracks_overload_and_recovery` |
+| `forced_ring` | `service_pressure::continuous_cli_recovers_after_ring_backpressure` |
+| `pipeline` | `service_pipeline::continuous_cli_bounds_in_flight_publication_and_drains_on_stop` |
+
+Keep just `product.json` and `summary.json` in each of those three
+subdirectories for [private reader replay](development.md#replay-publication-changes-in-one-hub-window).
+These contain real run IDs, scope paths and ports. Do not publish them as
+examples. Matching receipts are a consistency check, not authentication of
+the live producer. A workspace trial must not stand in for an installed one.
+
 ### Continuous Catalog Restart
 
 Use the same isolated release test executable as [above](#continuous-cli-pressure)

@@ -1,0 +1,439 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-30",
+  "cell": "leserpent-2/effect-adapters/source-bound-comparison",
+  "build": {
+    "product_version": "2.9.7",
+    "commit": "611f74b1cc87388b48ff0e800de758defac54fea",
+    "ci_run": 52561734555,
+    "artifact_id": 18165160740,
+    "deb_sha256": "8b08543b4d9ed52b58bcc6aa448c682c8f9d4d33fe70b9f17d6601baf21ea5b1",
+    "collector_sha256": "e74373023d7bd310ff43c68dee266d012766d5c644626769509fed7cb200830c",
+    "linux_leserpentd_sha256": "4c948af8550ab37e9e1caff0c6a94bf35c00d339538007ec47edee0eb3f3b692",
+    "macos_leserpent_sha256": "76e214c67b85126f50ab01b6447df7369e8cb32af837b73ac4d16bf9a6a51906",
+    "macos_comparison_helper_sha256": "08bdac9b7041ae8e7240fd45c1ae372655fdfaaa9a9c63f9c92e589e777081ab",
+    "macos_avalonia_dll_sha256": "b2b9f3b57e92ae33eb8b7b7478226d0bd910e198947710e7d0d4224ae5ae76bb",
+    "source": "Unmodified collector and registry extracted from the CI DEB. Source-built Linux daemons and macOS clients; Rust 1.98.0 lean, Release Avalonia on macOS arm64. No installed desktop, host package or release qualification."
+  },
+  "scope": {
+    "independent_daemon_environments": true,
+    "independent_host_gate_passed": false,
+    "cloud_physical_host_attested": false,
+    "host_kernel_bpf": false,
+    "guest_production_collectors": true,
+    "sources": {
+      "U": {
+        "daemon": "Ubuntu 26.04 x86_64",
+        "host_kernel": "7.0.0-56-generic",
+        "guest_kernel": "7.0.0-56-generic",
+        "guest_image_sha256": "63bd303c089e039b6719fc9f675a633cd3e1cace2a1a405907291f626046012d",
+        "accelerator": "KVM"
+      },
+      "C": {
+        "daemon": "Codex Cloud managed Debian 13 environment",
+        "host_kernel": "6.18.64",
+        "guest_kernel": "7.0.0-48-generic",
+        "guest_image_sha256": "f913bd9c704ac8a5fc7f06603d8edc5f93714e9ebadade2a846c4cb0beb410a3",
+        "accelerator": "TCG"
+      }
+    },
+    "isolation": "One daemon on each host, each paired with its own restricted guest and loopback-only DNS exchanges. Cloud lacks native BPF privileges. Two execution domains, not proof of two physical hosts or an independent protocol matrix."
+  },
+  "method": {
+    "selection": "Separate authenticated HTTPS sessions over private forwards. CLI pins dns@1 on both sides; the native Hub probe selects dns on each and pins revision 1. No saved input. Independent single-authority control reads checked daemon identities.",
+    "projection": "For each pair, read each collector directly before and after both clients. Check health, metadata, export digest, capture and generation, then compare the projected capture with each observed side. Never substitute the reference for a client read.",
+    "admission": "All observed sources must match the same direct publication at both brackets. An unavailable, timed-out or rejected side must have no authority, binding or capture. Do not count a rollover as parity even if both clients happened to agree. Outside: edge = bracket changed, projected side identical; advanced = different observed generations; rejected = CLI observed then Hub refused a mixed generation. For each excluded read, bracket lists the changed source before/after, seen lists CLI/Hub generations (null when rejected), peer gives the other session for both.",
+    "controls": "Ten direct health samples per guest for each control, bracketed on one monotonic observer. Intersect [stamp-end-1,stamp-start+1] per guest. Subtract the Ubuntu interval from the Cloud interval, reversing sign and endpoints when C is left. Assumes stable rates, not symmetric delays or synchronized clocks.",
+    "aliases": "U = Ubuntu, C = Cloud. a and b are screen left and right. read is the private log row; hub_window marks a single open window. A source window counts current facts. Distinct authority, run and generation aliases preserve equality. Event times share one removed epoch. Each clock control has a separate shared origin.",
+    "result": "Every paired command returned gaps (CLI exit 3); causality not_established. Plain views had no receipt. Verified receipts confirm readback only. Terminal counters are from separate collector stops, not the live clients.",
+    "terminal": "Four observations per exchange, both UDP endpoints inside each guest scope. Every terminal had received = matched, zero kernel drops, malformed, no-cookie, unsupported and decode rejections. Only C5 limited retained facts to 4 per window (otherwise 128).",
+    "limitations": [
+      "One idle verifier window expired at its control deadline and was reopened. A probe invocation with dns@1 instead of the bare Hub runtime ID did not select the instance. Neither is a completed paired read.",
+      "No real external DNS servers, raw traffic correlation, authentication migration, installed Hub, native Cloud BPF, physical fleet or clock synchronization claim."
+    ]
+  },
+  "summary": {
+    "paired_reads": 53,
+    "comparable": 35,
+    "reference_changed": 18,
+    "side_results": {
+      "observed": 178,
+      "unavailable": 18,
+      "generation_mismatch": 12,
+      "timed_out": 4
+    },
+    "matched_observations": 178,
+    "distinct_observed_generations": 56,
+    "harness_reads": 25,
+    "receipt": {
+      "action": "observe",
+      "card": "timeline",
+      "effects": 2,
+      "observations": 1,
+      "status": "verified"
+    },
+    "raw_timeline_agreements": 35,
+    "aligned_label_agreements": 34
+  },
+  "disruptions": {
+    "fast_cloud_window_ms": 10,
+    "fast_cloud_reads": [
+      29,
+      30,
+      31,
+      32,
+      33
+    ],
+    "cloud_lease_retry_after_ms": [
+      [
+        26604
+      ],
+      [
+        20803,
+        3710
+      ]
+    ],
+    "cloud_reference_while_daemon_down": {
+      "read": 106,
+      "source": "C",
+      "run": "C7",
+      "generation": 54,
+      "matched": 28,
+      "retained": 28,
+      "userspace_dropped": 0,
+      "window": 4,
+      "span_ms": [
+        791680,
+        791682
+      ]
+    },
+    "guest_clock_change": "C4 onward booted with the Cloud guest RTC requested eight seconds early; offsets below were measured independently."
+  },
+  "clock_controls": {
+    "baseline": {"u": [0,16], "c": [280,536], "cloud_minus_ubuntu_ms": [264,536]},
+    "livebefore": {"u": [0,12], "c": [284,524], "cloud_minus_ubuntu_ms": [272,524]},
+    "separation": {"u": [0,10], "c": [284,537], "cloud_minus_ubuntu_ms": [274,537]},
+    "skew": {"u": [0,15], "c": [-8894,-8661], "cloud_minus_ubuntu_ms": [-8909,-8661]},
+    "skewafter": {"u": [0,31], "c": [-8896,-8661], "cloud_minus_ubuntu_ms": [-8927,-8661]},
+    "post_reset": {"u": [0,32], "c": [-8890,-8649], "cloud_minus_ubuntu_ms": [-8922,-8649]},
+    "flip": {"u": [0,27], "c": [-8891,-8641], "cloud_minus_ubuntu_ms": [-8918,-8641]},
+    "flipafter": {"u": [0,24], "c": [-8893,-8647], "cloud_minus_ubuntu_ms": [-8917,-8647]},
+    "lease": {"u": [0,14], "c": [-8896,-8652], "cloud_minus_ubuntu_ms": [-8910,-8652]}
+  },
+  "runs": [
+    {"run": "C1", "exchanges": 5, "matched": 20, "retained": 20, "userspace_dropped": 0, "final_accounted": true, "incomplete": false, "exit": 0},
+    {"run": "C2", "exchanges": 0, "matched": 0, "retained": 0, "userspace_dropped": 0, "final_accounted": true, "incomplete": false, "exit": 0},
+    {"run": "U1", "exchanges": 3, "matched": 12, "retained": 12, "userspace_dropped": 0, "final_accounted": true, "incomplete": false, "exit": 0},
+    {"run": "C3", "exchanges": 20, "matched": 80, "retained": 80, "userspace_dropped": 0, "final_accounted": true, "incomplete": false, "exit": 0},
+    {"run": "U2", "exchanges": 18, "matched": 72, "retained": 72, "userspace_dropped": 0, "final_accounted": true, "incomplete": false, "exit": 0},
+    {"run": "C4", "exchanges": 10, "matched": 40, "retained": 40, "userspace_dropped": 0, "final_accounted": true, "incomplete": false, "exit": 0},
+    {"run": "U3", "exchanges": 6, "matched": 24, "retained": 24, "userspace_dropped": 0, "final_accounted": true, "incomplete": false, "exit": 0},
+    {"run": "C5", "exchanges": 6, "matched": 24, "retained": 8, "userspace_dropped": 16, "final_accounted": true, "incomplete": true, "exit": 3},
+    {"run": "U4", "exchanges": 11, "matched": 44, "retained": 44, "userspace_dropped": 0, "final_accounted": true, "incomplete": false, "exit": 0},
+    {"run": "C6", "exchanges": 5, "matched": 20, "retained": 20, "userspace_dropped": 0, "final_accounted": true, "incomplete": false, "exit": 0},
+    {"run": "U5", "exchanges": 11, "matched": 44, "retained": 44, "userspace_dropped": 0, "final_accounted": true, "incomplete": false, "exit": 0},
+    {"run": "C7", "exchanges": 7, "matched": 28, "retained": 28, "userspace_dropped": 0, "final_accounted": true, "incomplete": false, "exit": 0}
+  ],
+  "cases": [
+    {
+      "case": "empty-after-burst", "read": 3, "action": "review", "fuel_remaining": 9980, "hub_window": 1,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U1", "generation": 3, "matched": 12, "retained": 12, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "b": {"source": "C", "session": "observed", "status": "unconfirmed", "authority": "daemon-C1", "run": "C1", "generation": 2, "matched": 20, "retained": 20, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "reported": "unavailable", "overlap_ms": null, "separation_ms": null, "left_gap": "empty_window", "right_gap": "empty_window", "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "cloud-link-down", "read": 5, "action": "review", "fuel_remaining": 9980, "hub_window": 1,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U1", "generation": 5, "matched": 12, "retained": 12, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "b": {"source": "C", "session": "unavailable", "status": "missing"},
+      "reported": "unavailable", "overlap_ms": null, "separation_ms": null, "left_gap": "empty_window", "right_gap": "no_capture", "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "cloud-link-restored", "read": 6, "action": "plain", "hub_window": 1,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U1", "generation": 5, "matched": 12, "retained": 12, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "b": {"source": "C", "session": "observed", "status": "unconfirmed", "authority": "daemon-C1", "run": "C1", "generation": 6, "matched": 20, "retained": 20, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "reported": "unavailable", "overlap_ms": null, "separation_ms": null, "left_gap": "empty_window", "right_gap": "empty_window", "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "ubuntu-link-restored", "read": 10, "action": "plain", "hub_window": 1,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U1", "generation": 9, "matched": 12, "retained": 12, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "b": {"source": "C", "session": "observed", "status": "unconfirmed", "authority": "daemon-C1", "run": "C1", "generation": 8, "matched": 20, "retained": 20, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "reported": "unavailable", "overlap_ms": null, "separation_ms": null, "left_gap": "empty_window", "right_gap": "empty_window", "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "cloud-daemon-down", "read": 13, "action": "review", "fuel_remaining": 9980, "hub_window": 2,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U1", "generation": 12, "matched": 12, "retained": 12, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "b": {"source": "C", "session": "unavailable", "status": "missing"},
+      "reported": "unavailable", "overlap_ms": null, "separation_ms": null, "left_gap": "empty_window", "right_gap": "no_capture", "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "lease-held", "read": 14, "action": "plain", "hub_window": 2,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U1", "generation": 12, "matched": 12, "retained": 12, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "b": {"source": "C", "session": "unavailable", "status": "missing"},
+      "reported": "unavailable", "overlap_ms": null, "separation_ms": null, "left_gap": "empty_window", "right_gap": "no_capture", "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "still-unavailable", "read": 15, "action": "plain", "hub_window": 2,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U1", "generation": 12, "matched": 12, "retained": 12, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "b": {"source": "C", "session": "unavailable", "status": "missing"},
+      "reported": "unavailable", "overlap_ms": null, "separation_ms": null, "left_gap": "empty_window", "right_gap": "no_capture", "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "resumed", "read": 25, "action": "plain", "hub_window": 4,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U1", "generation": 23, "matched": 12, "retained": 12, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "b": {"source": "C", "session": "observed", "status": "unconfirmed", "authority": "daemon-C2", "run": "C1", "generation": 24, "matched": 20, "retained": 20, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "reported": "unavailable", "overlap_ms": null, "separation_ms": null, "left_gap": "empty_window", "right_gap": "empty_window", "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "cloud-collector-stopped", "read": 28, "action": "plain", "hub_window": 5,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U1", "generation": 26, "matched": 12, "retained": 12, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "b": {"source": "C", "session": "unavailable", "status": "missing"},
+      "reported": "unavailable", "overlap_ms": null, "separation_ms": null, "left_gap": "empty_window", "right_gap": "no_capture", "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "fast-switch", "read": 29, "action": "review", "fuel_remaining": 9980, "hub_window": 5,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U1", "generation": 27, "matched": 12, "retained": 12, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "b": {"source": "C", "session": "generation_mismatch", "status": "invalid"},
+      "reported": "unavailable", "overlap_ms": null, "separation_ms": null, "left_gap": "empty_window", "right_gap": "no_capture", "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "fast-switch-repeat", "read": 30, "action": "plain", "hub_window": 5,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U1", "generation": 28, "matched": 12, "retained": 12, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "b": {"source": "C", "session": "generation_mismatch", "status": "invalid"},
+      "reported": "unavailable", "overlap_ms": null, "separation_ms": null, "left_gap": "empty_window", "right_gap": "no_capture", "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "fast-switch-again", "read": 31, "action": "plain", "hub_window": 5,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U1", "generation": 28, "matched": 12, "retained": 12, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "b": {"source": "C", "session": "generation_mismatch", "status": "invalid"},
+      "reported": "unavailable", "overlap_ms": null, "separation_ms": null, "left_gap": "empty_window", "right_gap": "no_capture", "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "fast-switch-last", "read": 33, "action": "plain", "hub_window": 5,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U1", "generation": 29, "matched": 12, "retained": 12, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "b": {"source": "C", "session": "generation_mismatch", "status": "invalid"},
+      "reported": "unavailable", "overlap_ms": null, "separation_ms": null, "left_gap": "empty_window", "right_gap": "no_capture", "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "overlap", "read": 41, "action": "review", "fuel_remaining": 9979, "hub_window": 6,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U2", "generation": 30, "matched": 24, "retained": 24, "userspace_dropped": 0, "window": 24, "span_ms": [2914,9263]},
+      "b": {"source": "C", "session": "observed", "status": "unconfirmed", "authority": "daemon-C2", "run": "C3", "generation": 31, "matched": 40, "retained": 40, "userspace_dropped": 0, "window": 40, "span_ms": [0,6331]},
+      "reported": "overlap", "overlap_ms": 3417, "separation_ms": null, "left_gap": null, "right_gap": null, "controls": ["livebefore"],
+      "cli": {"band": [-845,2618], "elapsed_ms": 1885, "direction": "includes_zero", "aligned": "overlap"},
+      "hub": {"band": [-1208,3058], "elapsed_ms": 2286, "direction": "includes_zero", "aligned": "overlap"}
+    },
+    {
+      "case": "overlap-plain", "read": 42, "action": "plain", "hub_window": 6,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U2", "generation": 30, "matched": 24, "retained": 24, "userspace_dropped": 0, "window": 24, "span_ms": [2914,9263]},
+      "b": {"source": "C", "session": "observed", "status": "unconfirmed", "authority": "daemon-C2", "run": "C3", "generation": 31, "matched": 40, "retained": 40, "userspace_dropped": 0, "window": 40, "span_ms": [0,6331]},
+      "reported": "overlap", "overlap_ms": 3417, "separation_ms": null, "left_gap": null, "right_gap": null, "controls": ["livebefore"],
+      "cli": {"band": [-569,2528], "elapsed_ms": 1702, "direction": "includes_zero", "aligned": "overlap"},
+      "hub": {"band": [-1162,3147], "elapsed_ms": 2302, "direction": "includes_zero", "aligned": "overlap"}
+    },
+    {
+      "case": "reverse-empty-cloud", "read": 44, "action": "review", "fuel_remaining": 9980, "hub_window": 7,
+      "a": {"source": "C", "session": "observed", "status": "unconfirmed", "authority": "daemon-C2", "run": "C3", "generation": 32, "matched": 40, "retained": 40, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "b": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U2", "generation": 30, "matched": 24, "retained": 24, "userspace_dropped": 0, "window": 24, "span_ms": [2914,9263]},
+      "reported": "unavailable", "overlap_ms": null, "separation_ms": null, "left_gap": "empty_window", "right_gap": null, "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "reverse-separated", "read": 51, "action": "review", "fuel_remaining": 9979, "hub_window": 8,
+      "a": {"source": "C", "session": "observed", "status": "unconfirmed", "authority": "daemon-C2", "run": "C3", "generation": 33, "matched": 60, "retained": 60, "userspace_dropped": 0, "window": 20, "span_ms": [108103,108105]},
+      "b": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U2", "generation": 34, "matched": 52, "retained": 52, "userspace_dropped": 0, "window": 28, "span_ms": [100915,104085]},
+      "reported": "b_before_a", "overlap_ms": null, "separation_ms": 4018, "left_gap": null, "right_gap": null, "controls": ["separation"],
+      "cli": {"band": [-2313,712], "elapsed_ms": 1665, "direction": "includes_zero", "aligned": "b_before_a"},
+      "hub": {"band": [-3193,1129], "elapsed_ms": 2311, "direction": "includes_zero", "aligned": "b_before_a"}
+    },
+    {
+      "case": "reverse-separated-plain", "read": 52, "action": "plain", "hub_window": 8,
+      "a": {"source": "C", "session": "observed", "status": "unconfirmed", "authority": "daemon-C2", "run": "C3", "generation": 33, "matched": 60, "retained": 60, "userspace_dropped": 0, "window": 20, "span_ms": [108103,108105]},
+      "b": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U2", "generation": 34, "matched": 52, "retained": 52, "userspace_dropped": 0, "window": 28, "span_ms": [100915,104085]},
+      "reported": "b_before_a", "overlap_ms": null, "separation_ms": 4018, "left_gap": null, "right_gap": null, "controls": ["separation"],
+      "cli": {"band": [-2734,689], "elapsed_ms": 1863, "direction": "includes_zero", "aligned": "b_before_a"},
+      "hub": {"band": [-3441,1073], "elapsed_ms": 2415, "direction": "includes_zero", "aligned": "b_before_a"}
+    },
+    {
+      "case": "cloud-collector-paused", "read": 55, "action": "review", "fuel_remaining": 9980, "hub_window": 9,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U2", "generation": 35, "matched": 68, "retained": 68, "userspace_dropped": 0, "window": 16, "span_ms": [169721,169721]},
+      "b": {"source": "C", "session": "timed_out", "status": "invalid"},
+      "reported": "unavailable", "overlap_ms": null, "separation_ms": null, "left_gap": null, "right_gap": "no_capture", "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "ubuntu-link-down", "read": 57, "action": "review", "fuel_remaining": 9980, "hub_window": 9,
+      "a": {"source": "U", "session": "unavailable", "status": "missing"},
+      "b": {"source": "C", "session": "observed", "status": "unconfirmed", "authority": "daemon-C2", "run": "C3", "generation": 36, "matched": 80, "retained": 80, "userspace_dropped": 0, "window": 20, "span_ms": [173492,173509]},
+      "reported": "unavailable", "overlap_ms": null, "separation_ms": null, "left_gap": "no_capture", "right_gap": null, "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "ubuntu-link-back", "read": 58, "action": "review", "fuel_remaining": 9979, "hub_window": 9,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U2", "generation": 37, "matched": 72, "retained": 72, "userspace_dropped": 0, "window": 4, "span_ms": [186515,186515]},
+      "b": {"source": "C", "session": "observed", "status": "unconfirmed", "authority": "daemon-C2", "run": "C3", "generation": 36, "matched": 80, "retained": 80, "userspace_dropped": 0, "window": 20, "span_ms": [173492,173509]},
+      "reported": "b_before_a", "overlap_ms": null, "separation_ms": 13006, "left_gap": null, "right_gap": null, "controls": ["separation"],
+      "cli": {"band": [-746,2402], "elapsed_ms": 1726, "direction": "includes_zero", "aligned": "b_before_a"},
+      "hub": {"band": [-1129,3355], "elapsed_ms": 2394, "direction": "includes_zero", "aligned": "b_before_a"}
+    },
+    {
+      "case": "clock-changes-relation", "read": 67, "action": "review", "fuel_remaining": 9979, "hub_window": 10,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U3", "generation": 38, "matched": 24, "retained": 24, "userspace_dropped": 0, "window": 24, "span_ms": [339795,349737]},
+      "b": {"source": "C", "session": "observed", "status": "unconfirmed", "authority": "daemon-C2", "run": "C4", "generation": 39, "matched": 40, "retained": 40, "userspace_dropped": 0, "window": 40, "span_ms": [327895,337463]},
+      "reported": "b_before_a", "overlap_ms": null, "separation_ms": 2332, "left_gap": null, "right_gap": null, "controls": ["skew", "skewafter"],
+      "cli": {"band": [-9658,-6677], "elapsed_ms": 1729, "direction": "b_behind", "aligned": "overlap"},
+      "hub": {"band": [-10264,-5876], "elapsed_ms": 2374, "direction": "b_behind", "aligned": "overlap"}
+    },
+    {
+      "case": "clock-changes-relation-plain", "read": 68, "action": "plain", "hub_window": 10,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U3", "generation": 38, "matched": 24, "retained": 24, "userspace_dropped": 0, "window": 24, "span_ms": [339795,349737]},
+      "b": {"source": "C", "session": "observed", "status": "unconfirmed", "authority": "daemon-C2", "run": "C4", "generation": 39, "matched": 40, "retained": 40, "userspace_dropped": 0, "window": 40, "span_ms": [327895,337463]},
+      "reported": "b_before_a", "overlap_ms": null, "separation_ms": 2332, "left_gap": null, "right_gap": null, "controls": ["skew", "skewafter"],
+      "cli": {"band": [-9922,-6844], "elapsed_ms": 1692, "direction": "b_behind", "aligned": "overlap"},
+      "hub": {"band": [-10212,-6022], "elapsed_ms": 2253, "direction": "b_behind", "aligned": "overlap"}
+    },
+    {
+      "case": "limit-hit", "read": 74, "action": "review", "fuel_remaining": 9980, "hub_window": 11,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U4", "generation": 40, "matched": 12, "retained": 12, "userspace_dropped": 0, "window": 12, "span_ms": [455832,455832]},
+      "b": {"source": "C", "session": "observed", "status": "incomplete", "authority": "daemon-C2", "run": "C5", "generation": 41, "matched": 20, "retained": 4, "userspace_dropped": 16, "window": 4, "span_ms": [443963,443970]},
+      "reported": "b_before_a", "overlap_ms": null, "separation_ms": 11862, "left_gap": null, "right_gap": "incomplete", "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "limit-next-nonempty", "read": 82, "action": "review", "fuel_remaining": 9980, "hub_window": 11,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U4", "generation": 42, "matched": 28, "retained": 28, "userspace_dropped": 0, "window": 16, "span_ms": [496374,496374]},
+      "b": {"source": "C", "session": "observed", "status": "incomplete", "authority": "daemon-C2", "run": "C5", "generation": 43, "matched": 24, "retained": 8, "userspace_dropped": 16, "window": 4, "span_ms": [484605,484606]},
+      "reported": "b_before_a", "overlap_ms": null, "separation_ms": 11768, "left_gap": null, "right_gap": "incomplete", "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "limit-plain", "read": 83, "action": "plain", "hub_window": 11,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U4", "generation": 42, "matched": 28, "retained": 28, "userspace_dropped": 0, "window": 16, "span_ms": [496374,496374]},
+      "b": {"source": "C", "session": "observed", "status": "incomplete", "authority": "daemon-C2", "run": "C5", "generation": 43, "matched": 24, "retained": 8, "userspace_dropped": 16, "window": 4, "span_ms": [484605,484606]},
+      "reported": "b_before_a", "overlap_ms": null, "separation_ms": 11768, "left_gap": null, "right_gap": "incomplete", "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "fresh-run", "read": 90, "action": "review", "fuel_remaining": 9979, "hub_window": 12,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U4", "generation": 47, "matched": 44, "retained": 44, "userspace_dropped": 0, "window": 4, "span_ms": [598258,598258]},
+      "b": {"source": "C", "session": "observed", "status": "unconfirmed", "authority": "daemon-C2", "run": "C6", "generation": 48, "matched": 20, "retained": 20, "userspace_dropped": 0, "window": 20, "span_ms": [569197,572090]},
+      "reported": "b_before_a", "overlap_ms": null, "separation_ms": 26168, "left_gap": null, "right_gap": null, "controls": ["post_reset"],
+      "cli": {"band": [-9824,-6740], "elapsed_ms": 1690, "direction": "b_behind", "aligned": "b_before_a"},
+      "hub": {"band": [-10255,-5920], "elapsed_ms": 2329, "direction": "b_behind", "aligned": "b_before_a"}
+    },
+    {
+      "case": "fresh-run-plain", "read": 91, "action": "plain", "hub_window": 12,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U4", "generation": 47, "matched": 44, "retained": 44, "userspace_dropped": 0, "window": 4, "span_ms": [598258,598258]},
+      "b": {"source": "C", "session": "observed", "status": "unconfirmed", "authority": "daemon-C2", "run": "C6", "generation": 48, "matched": 20, "retained": 20, "userspace_dropped": 0, "window": 20, "span_ms": [569197,572090]},
+      "reported": "b_before_a", "overlap_ms": null, "separation_ms": 26168, "left_gap": null, "right_gap": null, "controls": ["post_reset"],
+      "cli": {"band": [-9918,-6775], "elapsed_ms": 1729, "direction": "b_behind", "aligned": "b_before_a"},
+      "hub": {"band": [-10184,-5857], "elapsed_ms": 2327, "direction": "b_behind", "aligned": "b_before_a"}
+    },
+    {
+      "case": "same-generations-forward", "read": 99, "action": "review", "fuel_remaining": 9979, "hub_window": 13,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U5", "generation": 49, "matched": 28, "retained": 28, "userspace_dropped": 0, "window": 28, "span_ms": [683963,689807]},
+      "b": {"source": "C", "session": "observed", "status": "unconfirmed", "authority": "daemon-C2", "run": "C7", "generation": 50, "matched": 24, "retained": 24, "userspace_dropped": 0, "window": 24, "span_ms": [672537,677921]},
+      "reported": "b_before_a", "overlap_ms": null, "separation_ms": 6042, "left_gap": null, "right_gap": null, "controls": ["flip", "flipafter"],
+      "cli": {"band": [-10688,-6029], "elapsed_ms": 2483, "direction": "b_behind", "aligned": "ambiguous"},
+      "hub": {"band": [-10204,-5885], "elapsed_ms": 2312, "direction": "b_behind", "aligned": "ambiguous"}
+    },
+    {
+      "case": "same-generations-reverse", "read": 101, "action": "review", "fuel_remaining": 9979, "hub_window": 14,
+      "a": {"source": "C", "session": "observed", "status": "unconfirmed", "authority": "daemon-C2", "run": "C7", "generation": 50, "matched": 24, "retained": 24, "userspace_dropped": 0, "window": 24, "span_ms": [672537,677921]},
+      "b": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U5", "generation": 49, "matched": 28, "retained": 28, "userspace_dropped": 0, "window": 28, "span_ms": [683963,689807]},
+      "reported": "a_before_b", "overlap_ms": null, "separation_ms": 6042, "left_gap": null, "right_gap": null, "controls": ["flip", "flipafter"],
+      "cli": {"band": [6971,9885], "elapsed_ms": 1611, "direction": "b_ahead", "aligned": "overlap"},
+      "hub": {"band": [5856,10244], "elapsed_ms": 2348, "direction": "b_ahead", "aligned": "ambiguous"}
+    },
+    {
+      "case": "before-lease", "read": 104, "action": "review", "fuel_remaining": 9980, "hub_window": 15,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U5", "generation": 51, "matched": 28, "retained": 28, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "b": {"source": "C", "session": "observed", "status": "unconfirmed", "authority": "daemon-C2", "run": "C7", "generation": 52, "matched": 24, "retained": 24, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "reported": "unavailable", "overlap_ms": null, "separation_ms": null, "left_gap": "empty_window", "right_gap": "empty_window", "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "during-lease", "read": 106, "action": "plain", "hub_window": 15,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U5", "generation": 53, "matched": 44, "retained": 44, "userspace_dropped": 0, "window": 16, "span_ms": [803537,803537]},
+      "b": {"source": "C", "session": "unavailable", "status": "missing"},
+      "reported": "unavailable", "overlap_ms": null, "separation_ms": null, "left_gap": null, "right_gap": "no_capture", "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "after-lease", "read": 107, "action": "review", "fuel_remaining": 9979, "hub_window": 15,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U5", "generation": 53, "matched": 44, "retained": 44, "userspace_dropped": 0, "window": 16, "span_ms": [803537,803537]},
+      "b": {"source": "C", "session": "observed", "status": "unconfirmed", "authority": "daemon-C3", "run": "C7", "generation": 54, "matched": 28, "retained": 28, "userspace_dropped": 0, "window": 4, "span_ms": [791680,791682]},
+      "reported": "b_before_a", "overlap_ms": null, "separation_ms": 11855, "left_gap": null, "right_gap": null, "controls": ["lease"],
+      "cli": {"band": [-9768,-6633], "elapsed_ms": 1721, "direction": "b_behind", "aligned": "b_before_a"},
+      "hub": {"band": [-10205,-5912], "elapsed_ms": 2297, "direction": "b_behind", "aligned": "b_before_a"}
+    },
+    {
+      "case": "cloud-next-empty", "read": 108, "action": "plain", "hub_window": 15,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U5", "generation": 53, "matched": 44, "retained": 44, "userspace_dropped": 0, "window": 16, "span_ms": [803537,803537]},
+      "b": {"source": "C", "session": "observed", "status": "unconfirmed", "authority": "daemon-C3", "run": "C7", "generation": 55, "matched": 28, "retained": 28, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "reported": "unavailable", "overlap_ms": null, "separation_ms": null, "left_gap": null, "right_gap": "empty_window", "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    },
+    {
+      "case": "both-next-empty", "read": 109, "action": "review", "fuel_remaining": 9980, "hub_window": 15,
+      "a": {"source": "U", "session": "observed", "status": "unconfirmed", "authority": "daemon-U1", "run": "U5", "generation": 56, "matched": 44, "retained": 44, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "b": {"source": "C", "session": "observed", "status": "unconfirmed", "authority": "daemon-C3", "run": "C7", "generation": 55, "matched": 28, "retained": 28, "userspace_dropped": 0, "window": 0, "span_ms": null},
+      "reported": "unavailable", "overlap_ms": null, "separation_ms": null, "left_gap": "empty_window", "right_gap": "empty_window", "controls": [], "aligned": "unavailable",
+      "cli": null,
+      "hub": null
+    }
+  ],
+  "outside": [
+    {"read": 2, "action": "plain", "changed": "C", "reason": "edge", "cli": "observed", "hub": "observed", "hub_window": 1, "peer": "observed", "bracket": [57,2], "seen": [2,2], "peer_generation": 1},
+    {"read": 4, "action": "plain", "changed": "C", "reason": "edge", "cli": "observed", "hub": "observed", "hub_window": 1, "peer": "observed", "bracket": [2,4], "seen": [4,4], "peer_generation": 3},
+    {"read": 7, "action": "plain", "changed": "U", "reason": "advanced", "cli": "observed", "hub": "observed", "hub_window": 1, "peer": "observed", "bracket": [5,7], "seen": [5,7], "peer_generation": 6},
+    {"read": 8, "action": "plain", "changed": "C", "reason": "edge", "cli": "observed", "hub": "observed", "hub_window": 1, "peer": "unavailable", "bracket": [6,8], "seen": [6,6], "peer_generation": null},
+    {"read": 9, "action": "review", "fuel_remaining": 9980, "changed": "U", "reason": "rejected", "cli": "observed", "hub": "generation_mismatch", "hub_window": 1, "peer": "observed", "bracket": [7,9], "seen": [7,null], "peer_generation": 8},
+    {"read": 12, "action": "plain", "changed": "C", "reason": "edge", "cli": "observed", "hub": "observed", "hub_window": 2, "peer": "observed", "bracket": [11,58], "seen": [11,11], "peer_generation": 10},
+    {"read": 16, "action": "plain", "changed": "C", "reason": "advanced", "cli": "observed", "hub": "observed", "hub_window": 2, "peer": "observed", "bracket": [14,15], "seen": [14,15], "peer_generation": 13},
+    {"read": 17, "action": "review", "fuel_remaining": 9980, "changed": "U", "reason": "edge", "cli": "observed", "hub": "observed", "hub_window": 2, "peer": "observed", "bracket": [13,16], "seen": [13,13], "peer_generation": 15},
+    {"read": 19, "action": "plain", "changed": "C", "reason": "advanced", "cli": "observed", "hub": "observed", "hub_window": 2, "peer": "observed", "bracket": [15,17], "seen": [15,17], "peer_generation": 16},
+    {"read": 21, "action": "plain", "changed": "C", "reason": "advanced", "cli": "observed", "hub": "observed", "hub_window": 3, "peer": "observed", "bracket": [17,19], "seen": [17,19], "peer_generation": 18},
+    {"read": 22, "action": "plain", "changed": "U", "reason": "edge", "cli": "observed", "hub": "observed", "hub_window": 3, "peer": "observed", "bracket": [18,59], "seen": [18,18], "peer_generation": 19},
+    {"read": 23, "action": "plain", "changed": "U", "reason": "advanced", "cli": "observed", "hub": "observed", "hub_window": 4, "peer": "observed", "bracket": [20,22], "seen": [20,22], "peer_generation": 21},
+    {"read": 24, "action": "review", "fuel_remaining": 9980, "changed": "U", "reason": "edge", "cli": "observed", "hub": "observed", "hub_window": 4, "peer": "timed_out", "bracket": [22,23], "seen": [22,22], "peer_generation": null},
+    {"read": 26, "action": "review", "fuel_remaining": 9980, "changed": "C", "reason": "edge", "cli": "observed", "hub": "observed", "hub_window": 4, "peer": "observed", "bracket": [24,60], "seen": [24,24], "peer_generation": 25},
+    {"read": 32, "action": "plain", "changed": "U", "reason": "edge", "cli": "observed", "hub": "observed", "hub_window": 5, "peer": "generation_mismatch", "bracket": [28,29], "seen": [28,28], "peer_generation": null},
+    {"read": 56, "action": "plain", "changed": "U", "reason": "rejected", "cli": "observed", "hub": "generation_mismatch", "hub_window": 9, "peer": "observed", "bracket": [35,37], "seen": [35,null], "peer_generation": 36},
+    {"read": 85, "action": "review", "fuel_remaining": 9980, "changed": "U", "reason": "advanced", "cli": "observed", "hub": "observed", "hub_window": 12, "peer": "observed", "bracket": [44,46], "seen": [44,46], "peer_generation": 45},
+    {"read": 105, "action": "review", "fuel_remaining": 9980, "changed": "U", "reason": "edge", "cli": "observed", "hub": "observed", "hub_window": 15, "peer": "unavailable", "bracket": [51,53], "seen": [51,51], "peer_generation": null}
+  ]
+}

@@ -1,10 +1,10 @@
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::net::{SocketAddr, TcpListener};
-use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::sync::{
-    Arc,
+    Arc, Mutex,
     atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 use std::thread::{self, JoinHandle};
@@ -23,6 +23,14 @@ pub const RIGHT: &str = include_str!("../../../../docs/examples/dns-saved-b.json
 pub const IPC: &str = "test-issuer-ipc-000000000000000000000000";
 pub const ADMIN: &str = "synthetic-target-only-3333333333333333333";
 pub const TLS: &str = "test-issuer-tls-111111111111111111111111";
+
+pub fn sha256(text: &str) -> String {
+    digest(&SHA256, text.as_bytes())
+        .as_ref()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
 
 struct Service {
     stop: Arc<AtomicBool>,
@@ -77,10 +85,16 @@ pub struct Target {
     pub address: SocketAddr,
     count: Arc<AtomicUsize>,
     held: Arc<AtomicBool>,
+    next_generation: Arc<Mutex<Option<String>>>,
     _service: Service,
 }
 
 impl Target {
+    pub fn change_on_next_read(&self, generation: String) {
+        let mut next = self.next_generation.lock().unwrap();
+        assert!(next.replace(generation).is_none(), "change already armed");
+    }
+
     pub fn release(&self) {
         self.held.store(false, Ordering::Release);
     }
@@ -107,16 +121,14 @@ impl Target {
             document["padding"] = json!("x".repeat(68 * 1024));
         }
         let mut export = serde_json::to_string(&document).unwrap();
-        let hash: String = digest(&SHA256, export.as_bytes())
-            .as_ref()
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect();
+        let hash = sha256(&export);
         if case == Case::Edited {
             export.push(' ');
         }
         let mut binding = json!({"schema_version":1, "generation":"a".repeat(32),
             "run_id": document["capture"]["run_id"], "export_sha256": hash});
+        let next_generation = Arc::new(Mutex::new((case == Case::Change).then(|| "b".repeat(32))));
+        let pending = next_generation.clone();
         let count = Arc::new(AtomicUsize::new(0));
         let calls = count.clone();
         let held = Arc::new(AtomicBool::new(matches!(
@@ -160,9 +172,6 @@ impl Target {
             if silent {
                 return;
             }
-            if case == Case::Change && n >= 3 {
-                binding["generation"] = json!("b".repeat(32));
-            }
             if case == Case::Restart && n >= 3 {
                 binding["run_id"] = json!("next-run");
                 document["capture"]["run_id"] = json!("next-run");
@@ -173,7 +182,13 @@ impl Target {
                 document["capture"]["retained"] = json!("3");
             }
             let body = match line.as_str() {
-                "GET /v1/latest/export.json HTTP/1.1" => export.clone(),
+                "GET /v1/latest/export.json HTTP/1.1" => {
+                    // Switch once between the two health/meta pairs, never on a poll.
+                    if let Some(generation) = pending.lock().unwrap().take() {
+                        binding["generation"] = Value::String(generation);
+                    }
+                    export.clone()
+                }
                 "GET /health HTTP/1.1" | "GET /v1/latest/meta HTTP/1.1" => {
                     let mut reply = json!({"kind":"single", "updated_unix_ms":1});
                     if case != Case::Legacy {
@@ -209,27 +224,22 @@ impl Target {
             address,
             count,
             held,
+            next_generation,
             _service: service,
         }
     }
 }
 
-pub struct Temp(pub PathBuf);
+#[path = "../support/private_dir.rs"]
+mod private_dir;
+pub use private_dir::Temp;
+
 impl Temp {
     pub fn empty() -> Self {
-        static NEXT: AtomicUsize = AtomicUsize::new(0);
-        loop {
-            let index = NEXT.fetch_add(1, Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!("lev-{}-{index}", std::process::id()));
-            match fs::DirBuilder::new().mode(0o700).create(&path) {
-                Ok(()) => return Self(path),
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                Err(e) => panic!("cannot create fixture directory: {e}"),
-            }
-        }
+        Self::create(None)
     }
     pub fn new() -> Self {
-        let dir = Self::empty();
+        let dir = Self::create(Some("sock"));
         let path = &dir.0;
         let CertifiedKey { cert, signing_key } =
             generate_simple_self_signed(vec!["127.0.0.1".to_string()]).unwrap();
@@ -237,11 +247,6 @@ impl Temp {
         fs::write(path.join("key"), signing_key.serialize_pem()).unwrap();
         fs::set_permissions(path.join("key"), fs::Permissions::from_mode(0o600)).unwrap();
         dir
-    }
-}
-impl Drop for Temp {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

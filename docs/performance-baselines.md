@@ -451,6 +451,41 @@ result or evidence of a specific cause. The record keeps them separately
 under `excluded_attempts`. Fresh attempts completed both comparisons
 without changing the deadline. No interrupted pair contributes to the tables.
 
+### Installed UDP Replay
+
+On December 30 an independent x86-64 Ubuntu host ran
+[two unmodified CI packages](../project/status/evidence/gewyvern_publication_installed_20261230.json)
+from [2.9.7](https://github.com/Team-silvortex/gewyvern/actions/runs/52561734555).
+These are **recovery checks, not a DEB vs RPM speed comparison**. A fresh
+four-vCPU KVM guest per package used the same Ubuntu 7.0.0-56 kernel, 2,304
+MiB RAM, tmpfs and loopback only. The Ubuntu 24.04 and Fedora 41 user spaces
+installed via dpkg and rpm respectively. The harness supplied the kernel
+tools; this does not qualify a stock Fedora kernel or dependency installation.
+
+Each API run used 24 unpaced worker rounds (4.8 million observations),
+200 ms windows, 4,096 facts and a 256 KiB ring. The rows use the load
+timer and settled counter **differences**. They exclude both paced controls.
+
+| Package | Load, s | Offered/s | Retained | Ring drops | User drops | Status P50/P95/P99, ms | Max sampled RSS, KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| DEB | 107.923 | 44,476 | 2,148,606 | 0 | 2,651,394 | 201 / 218 / 236 | 30,848 |
+| RPM | 73.424 | 65,374 | 1,481,246 | 0 | 3,318,754 | 200 / 215 / 227 | 31,208 |
+
+Both inputs exceeded the configured budget of 20,480 facts/s. The two
+observed rates differed; neither row predicts production throughput. The
+status intervals (537 and 365 samples, nearest rank) cover observed file
+updates, not per-event latency. Sampled RSS is not a high-water mark or a
+leak check. These are not repeats of the hour-long arm64 measurements.
+
+Each terminal count includes 16,000 more retained observations than the
+table: 8,000 before and 8,000 after overload. The API and saved terminal
+export agreed with the collector at their respective settled boundaries.
+In the separate forced pause, each CLI instead reported **15,292 ring
+drops and zero user drops** across 176,384 observations. Both tests ended
+incomplete (exit 3); recovery did not erase prior loss. See the
+[installed replay procedure](live-udp-capture.md#installed-publisher-replay)
+and [reader checks](development.md#replay-publication-changes-in-one-hub-window).
+
 ## Offline Debug Session
 
 The `2026-12-26` comparison used Rust 1.98.0 and 363 built-in synthetic

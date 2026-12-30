@@ -34,7 +34,7 @@ internal sealed class LeserpentApp : Application
         {
             if (desktop.Args is ["--compare-saved", var first, var second])
             {
-                var comparison = new SavedEvidenceWindow(DesktopLanguage(), []);
+                var comparison = new SavedEvidenceWindow(DesktopLanguage(), [], new TimelineReviewStore());
                 comparison.Opened += async (_, _) => await comparison.OpenSavedAsync(first, second);
                 desktop.MainWindow = comparison;
                 base.OnFrameworkInitializationCompleted();
@@ -504,7 +504,7 @@ internal sealed class LeserpentApp : Application
                 connection == primary ? plan : peerPlan, () => registered, cancellation),
             () => { }, () => { }, () => { }, () => { }, () => { }, _ => { }, () => { }, () => { },
             DesktopLocalization.ForVerification(), SilvortexAccountSession.DisabledForVerification(),
-            sessions.ReadAsync);
+            sessions.ReadAsync, pair ? SavedEvidenceWindow.ProbeReviewStore() : null);
         RegisterMainWindowLifecycle(desktop, window);
         window.Opened += async (_, _) =>
         {
@@ -523,7 +523,7 @@ internal sealed class LeserpentApp : Application
                     await comparison.ProbeLiveAsync(selection, primary.DaemonId, () => registered = false);
                     Console.WriteLine("Live comparison: tls=true cached_excluded=true pinned=true gap=true reset=true compact=true rule=true peer=true disconnect=true");
                 }
-                comparison.Close();
+                await comparison.CloseProbePairAsync();
                 window.Close();
             }
             catch (Exception error)
@@ -628,7 +628,9 @@ internal sealed class LeserpentApp : Application
                         (_, _, _) => throw new InvalidOperationException("Unexpected download"));
             },
             localization,
-            accountSession);
+            accountSession,
+            reviews: desktop.Args is ["--verify-saved-evidence-pair", _, _]
+                ? SavedEvidenceWindow.ProbeReviewStore() : null);
         var finish = BeginWindowVerification(desktop);
         if (verifyPresentation)
         {
@@ -733,7 +735,7 @@ internal sealed class LeserpentApp : Application
                     {
                         var comparison = await window.ProbeSavedEvidenceEntry();
                         await comparison.ProbeSavedPairAsync(first, second);
-                        comparison.Close();
+                        await comparison.CloseProbePairAsync();
                     }
                     if (desktop.Args is ["--verify-saved-evidence-window", var a, var b, ..] probe)
                     {
@@ -750,7 +752,12 @@ internal sealed class LeserpentApp : Application
                             await comparison.ProbeRecordsAsync(b, probe[3], probe[4], rule);
                             Console.WriteLine("Saved bindings: records=true revision=true clear=true compact=true");
                         }
-                        comparison.Close();
+                        if (rule == null) comparison.Close();
+                        else
+                        {
+                            await comparison.ProbeCloseDuringReadAsync();
+                            Console.WriteLine("Saved handoff: previous=1 collapsed=true reselect_handler=true simulated_picker=true cancelled=true stale_read_discarded=true combined=true superseded_review=true gap_preserved=true cleared=true closed=true model_requests=0");
+                        }
                         Console.WriteLine("Saved comparison: hub=true offline=true clear=true compact=true");
                     }
                     if (runtimeOpenCount != 1
@@ -2279,7 +2286,8 @@ internal sealed class LeserpentApp : Application
             () => ShowDesktopLanguageSettings(desktop),
             localization,
             SilvortexAccount(),
-            sessions.ReadAsync);
+            sessions.ReadAsync,
+            new TimelineReviewStore());
         hub.Closed += (_, _) => sessions.Dispose();
         RegisterMainWindowLifecycle(desktop, hub);
         desktop.MainWindow = hub;

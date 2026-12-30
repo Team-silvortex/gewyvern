@@ -8,6 +8,12 @@ mod pair;
 mod process;
 #[path = "live_evidence/publication.rs"]
 mod publication;
+#[path = "live_evidence/restart.rs"]
+mod restart;
+#[path = "live_evidence/restart_live.rs"]
+mod restart_live;
+#[path = "live_evidence/same_name.rs"]
+mod same_name;
 #[path = "live_evidence/timeline.rs"]
 mod timeline;
 
@@ -165,6 +171,8 @@ fn mismatched_or_missing_publications_are_gaps_not_an_offline_fallback() {
         assert!(result["right"]["capture"].is_null() && result["right"]["binding"].is_null());
     }
     assert_eq!((edited.count(), legacy.count(), denied.count()), (5, 2, 1));
+    let stable = invoke(&mut local(&d, "good", "change"), 0);
+    assert_eq!(stable["right"]["binding"]["generation"], "b".repeat(32));
 }
 
 #[test]
@@ -428,6 +436,36 @@ fn pair_clients(
     (east, first): (&fixtures::Temp, std::net::SocketAddr),
     (west, second): (&fixtures::Temp, std::net::SocketAddr),
 ) -> (Command, pair::PairWindow) {
+    remote_pair(
+        daemon,
+        (east, first, TLS),
+        (west, second, peer_token),
+        "dns",
+    )
+}
+
+fn remote_pair(
+    daemon: &std::ffi::OsStr,
+    (east, first, token): (&fixtures::Temp, std::net::SocketAddr, &str),
+    (west, second, peer_token): (&fixtures::Temp, std::net::SocketAddr, &str),
+    selector: &str,
+) -> (Command, pair::PairWindow) {
+    remote_pair_with_review(
+        daemon,
+        (east, first, token),
+        (west, second, peer_token),
+        selector,
+        std::path::Path::new(""),
+    )
+}
+
+fn remote_pair_with_review(
+    daemon: &std::ffi::OsStr,
+    (east, first, token): (&fixtures::Temp, std::net::SocketAddr, &str),
+    (west, second, peer_token): (&fixtures::Temp, std::net::SocketAddr, &str),
+    selector: &str,
+    review: &std::path::Path,
+) -> (Command, pair::PairWindow) {
     let app = std::env::var_os("LESERPENT_AVALONIA_PATH").expect("set LESERPENT_AVALONIA_PATH");
     let url = format!("https://{first}");
     let other = format!("https://{second}");
@@ -435,9 +473,10 @@ fn pair_clients(
     let peer_ca = west.0.join("ca");
     let window = pair::PairWindow::open(
         Command::new(app)
+            .env("LESERPENT_VERIFY_REVIEW_DIR", review)
             .env_remove("LESERPENT_DAEMON_PATH")
             .env("LESERPENTD_PATH", daemon)
-            .env("LESERPENT_VERIFY_CAPTURE_TOKEN", TLS)
+            .env("LESERPENT_VERIFY_CAPTURE_TOKEN", token)
             .env("LESERPENT_VERIFY_PEER_TOKEN", peer_token)
             .args(["--verify-live-evidence-pair", &url])
             .arg(&ca)
@@ -446,14 +485,15 @@ fn pair_clients(
             .arg("dns"),
     );
     let mut cli = command();
-    cli.env("LESERPENT_PEER_REMOTE_TOKEN", peer_token)
+    cli.env("LESERPENT_REMOTE_TOKEN", token)
+        .env("LESERPENT_PEER_REMOTE_TOKEN", peer_token)
         .args(["--remote", &url, "--remote-ca"])
         .arg(&ca)
         .args([
             "evidence",
             "compare-live",
-            "dns",
-            "dns",
+            selector,
+            selector,
             "--peer-remote",
             &other,
             "--peer-remote-ca",

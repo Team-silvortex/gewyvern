@@ -8,7 +8,7 @@ fn continuous_cli_bounds_in_flight_publication_and_drains_on_stop() {
     let engine = std::env::var("GEWY_SERVICE_PRESSURE_ENGINE").expect("compiled recovery fixture");
     assert!(Path::new(&engine).is_absolute());
     let out = PathBuf::from(std::env::var_os("GEWY_SERVICE_PRESSURE_OUT").expect("new directory"));
-    fs::create_dir(&out).unwrap();
+    let product = CaptureProduct::prepare_service(&out);
     let path = Path::new("/sys/fs/cgroup").join(format!(
         "gewyvern-production-test-pipeline-{}",
         std::process::id()
@@ -31,10 +31,12 @@ fn continuous_cli_bounds_in_flight_publication_and_drains_on_stop() {
             0
         };
         let stop_pending = !matches!(case, "resume" | "read_first");
-        let mut collector = start(
+        let mut collector = product.start_entry(
             &scope,
-            &peers,
+            peers.port,
             &dir,
+            "dns",
+            "udp",
             &[
                 "--serve",
                 "--capture-window-ms",
@@ -72,15 +74,22 @@ fn continuous_cli_bounds_in_flight_publication_and_drains_on_stop() {
         assert!(blocked_ms >= 1000);
         assert_eq!(snapshot(&dir), initial);
         assert!(!dir.join("export.json").exists());
+        let mut detach_ms = None;
         if stop_pending {
+            let stopping = Instant::now();
             signal(&collector, libc::SIGTERM);
-            let deadline = Instant::now() + Duration::from_secs(1);
-            while !attachments(&scope).is_empty() {
-                assert!(Instant::now() < deadline, "detach waited for the publisher");
+            loop {
+                let detached = attachments(&scope).is_empty();
+                let elapsed = stopping.elapsed();
+                assert!(elapsed < Duration::from_secs(1), "late detach: {elapsed:?}");
+                if detached {
+                    detach_ms = Some(elapsed.as_millis());
+                    break;
+                }
                 thread::sleep(Duration::from_millis(10));
             }
             // Detachment is not a hand-off: the blocked writer still owns its run.
-            assert_scope_busy(&scope, &peers, &dir.join("contender"));
+            assert_scope_busy(&product, &scope, &peers, &dir.join("contender"));
             assert!(collector.0.try_wait().unwrap().is_none());
             assert_eq!(snapshot(&dir), initial, "premature terminal status");
         }
@@ -92,8 +101,7 @@ fn continuous_cli_bounds_in_flight_publication_and_drains_on_stop() {
         // publications, never infer their number from helper invocations.
         let first = if case == "read_first" {
             let cut = service_pressure::settled(&dir, prefix);
-            let before = export(&dir);
-            assert_eq!(before.capture.as_ref(), Some(&cut));
+            let before = dns_service_export(&dir, &cut);
             assert_eq!(cut.run_id, initial.run_id);
             assert!(!cut.incomplete && !cut.final_accounted);
             assert_eq!(cut.retained, prefix);
@@ -129,11 +137,11 @@ fn continuous_cli_bounds_in_flight_publication_and_drains_on_stop() {
             let error: Value =
                 serde_json::from_slice(&fs::read(dir.join("stderr.log")).unwrap()).unwrap();
             assert_eq!(error["error"]["code"], "output_write_failed");
+            assert_eq!(error["error"]["exit_code"], exit);
         } else {
             assert_eq!(exit, 3);
             assert_eq!(s.state, CaptureState::Stopped);
-            let final_window = export(&dir);
-            assert_eq!(final_window.capture.as_ref(), Some(&s));
+            let final_window = dns_service_export(&dir, &s);
             if case == "stop" || prefix > 0 {
                 verify_ids(&final_window, prefix + 1, 4096);
             }
@@ -142,7 +150,8 @@ fn continuous_cli_bounds_in_flight_publication_and_drains_on_stop() {
         let mut evidence = json!({
             "case":case,"blocked_load_ms":blocked_ms,"snapshot":s,"exit_code":exit
         });
-        if stop_pending {
+        if let Some(elapsed) = detach_ms {
+            evidence["detach_observed_ms"] = json!(elapsed);
             evidence["contender_after_detach"] = json!("capture_scope_busy");
         }
         if prefix > 0 {
@@ -156,7 +165,7 @@ fn continuous_cli_bounds_in_flight_publication_and_drains_on_stop() {
         if case == "write_failure" {
             fs::remove_dir(dir.join("export.json")).unwrap();
             fs::rename(dir.join("stderr.log"), dir.join("failed.stderr.log")).unwrap();
-            let mut next = CaptureProduct::workspace().spawn_entry(
+            let mut next = product.spawn_entry(
                 &scope,
                 peers.port,
                 &dir,
@@ -172,18 +181,21 @@ fn continuous_cli_bounds_in_flight_publication_and_drains_on_stop() {
             let running = service_pressure::settled(&dir, 64);
             assert_eq!(running.run_id, fresh.run_id);
             signal(&next, libc::SIGTERM);
-            assert!(wait(&mut next, 10).success());
+            let restart_exit = wait(&mut next, 10).code().unwrap();
+            assert_eq!(restart_exit, 0);
             let recovered = snapshot(&dir);
             assert_eq!(recovered.run_id, fresh.run_id);
             assert_eq!(recovered.state, CaptureState::Stopped);
             assert_eq!(recovered.retained, 64);
             assert!(recovered.final_accounted && recovered.reconciles() && !recovered.incomplete);
-            assert_eq!(export(&dir).capture.as_ref(), Some(&recovered));
+            dns_service_export(&dir, &recovered);
             detached(&scope);
+            evidence["same_path_restart_exit_code"] = json!(restart_exit);
             evidence["same_path_restart"] = json!(recovered);
         }
         cases.push(evidence);
     }
+    product.verify_installed();
     fs::write(
         out.join("summary.json"),
         serde_json::to_vec_pretty(&cases).unwrap(),

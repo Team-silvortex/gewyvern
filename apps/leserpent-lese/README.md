@@ -96,6 +96,25 @@ the serialized clock bounds, and for `timeline.gap_a` or `timeline.gap_b`
 the corresponding gap code. An unknown clock is not a readable estimate.
 Only a matching local receipt confirms a read; a model reply never does.
 
+**Continuing a review in the Hub (since 2.9.8).** The evaluator remains
+stateless. The desktop checks the entire discovery response before offering
+only the pending rows, in discovery order. The offer, preflight target,
+preview and approved read must agree on that narrower scope. An empty
+remainder cannot start a proposal. A separate **New full card** action
+is available then. A model proposal always stops for its own approval.
+
+[Continue checks](../../LESERPENT.md#continue-after-an-edit) instead
+authorizes a bounded series of fixed local reads, one per outstanding
+row on the selected display. Each uses fresh discovery, preflight,
+request and visit IDs, and a checked single-row receipt. No pasted or
+generated program enters this path. Failure stops the series. No row
+receipt substitutes for `harness-v1`.
+
+[Reopening a review](../../LESERPENT.md#continue-after-reopening) is a
+desktop concern. There is no serialized Lese program, suspended evaluator,
+restored approval or replay of a previous visit. The first new comparison
+determines the work remaining before this host is asked to read a row.
+
 ## Hub card rules
 
 Follow the [Hub walkthrough](../../LESERPENT.md#check-a-hub-card-with-lese).

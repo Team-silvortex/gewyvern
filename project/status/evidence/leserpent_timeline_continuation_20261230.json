@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-30",
+  "cell": "leserpent-2/saved-evidence/capture-comparison",
+  "related_cell": "leserpent-2/language-vm/read-only-rules",
+  "status": "local_working_tree",
+  "base_commit": "611f74b1cc87388b48ff0e800de758defac54fea",
+  "platform": "macOS 27.0.1 arm64",
+  "entry": "--verify-saved-evidence-window",
+  "inputs": [
+    "docs/examples/dns-saved-a.json",
+    "docs/examples/dns-saved-b.json",
+    "docs/examples/dns-binding-a.json",
+    "docs/examples/dns-binding-b.json",
+    "docs/examples/dns-overlap.lese"
+  ],
+  "build": {
+    "install_id": "2.9.7-aa2a290dac71",
+    "package": "Private macOS arm64 NativeAOT, ad hoc signed, strict verification passed. No change to the system application.",
+    "sha256": {
+      "Leserpent.Avalonia": "92f49032efb9f0274ac941f48e11b7174b30a514b3386d37c3838a29aa104642",
+      "leserpentd": "140bf7e1ad1de612b9736be388dc288a725e54c2abdb1687e438db7b6febca78",
+      "leserpent-lese": "cd29a858e45cafbb7a5684a919ac886957da05080c0c0df323770ac5825a550f",
+      "leserpent": "029a5e1dfd9fbdc4c0bcaae4a24efbe536ce0adfb531aa6dd667b44d1793140e"
+    },
+    "helpers": "First three executables in the installed app. The comparison CLI is a separate lean build from the same working tree."
+  },
+  "launch": {
+    "method": "macOS LaunchServices, once through the private installer link and once via its resolved app. Five checked-in examples; no helper overrides.",
+    "launcher_stdout_sha256": "52cf3a970a31ccd95773bf0c01a9f989d82299c4d27ae07b3a74bbf545291e0f",
+    "resolved_stdout_sha256": "52cf3a970a31ccd95773bf0c01a9f989d82299c4d27ae07b3a74bbf545291e0f",
+    "launcher_stderr_bytes": 0,
+    "resolved_stderr_bytes": 0,
+    "markers": [
+      "Saved continuation layout: edit=32 pending=32 checked=32 width=420",
+      "Saved continuation ownership: cleared_offer=true replaced_visit_retired=true independent_visit_preserved=true",
+      "Saved continuation: cutoff_kept=recorded pending=gap_a scoped=true retired=true reselect=true partial=true rejected_receipt=true remaining_only=true rule_independent=true whole_separate=true provider=memory"
+    ]
+  },
+  "cli": {
+    "entry": "leserpent --json evidence compare east/dns@7 <A> west/dns@11 <B> --since-ms <cutoff> --bindings <record A> <record B> --lese-check <rule>",
+    "results": [
+      {
+        "since_ms": 1797163200135,
+        "exit": 0,
+        "assessment": "overlapping_facts",
+        "timeline": {
+          "reported": "overlap",
+          "overlap_ms": 19,
+          "separation_ms": null,
+          "left_gap": null,
+          "right_gap": null,
+          "clock_b_minus_a_ms": null,
+          "aligned": "unknown_clock",
+          "causality": "not_established"
+        },
+        "rule_status": "passed",
+        "rule_reads": 3
+      },
+      {
+        "since_ms": 1797163200136,
+        "exit": 3,
+        "assessment": "gaps",
+        "timeline": {
+          "reported": "overlap",
+          "overlap_ms": 19,
+          "separation_ms": null,
+          "left_gap": "before_cutoff",
+          "right_gap": null,
+          "clock_b_minus_a_ms": null,
+          "aligned": "unavailable",
+          "causality": "not_established"
+        },
+        "rule_status": "rejected",
+        "rule_reads": 1
+      },
+      {
+        "since_ms": 1797163200152,
+        "exit": 3,
+        "assessment": "gaps",
+        "timeline": {
+          "reported": "overlap",
+          "overlap_ms": 19,
+          "separation_ms": null,
+          "left_gap": "before_cutoff",
+          "right_gap": "before_cutoff",
+          "clock_b_minus_a_ms": null,
+          "aligned": "unavailable",
+          "causality": "not_established"
+        },
+        "rule_status": "rejected",
+        "rule_reads": 1
+      }
+    ]
+  },
+  "hub": {
+    "method": "Normalized assertions from the real window with saved files, both bindings and the rule. Includes a numeric cutoff at A's last event followed by last + 1. Independent comparisons, not a shared receipt with the CLI.",
+    "cutoff_change": {
+      "from_ms": 1797163200135,
+      "to_ms": 1797163200136,
+      "overlap_ms": 19,
+      "still_supported": [
+        "timeline.recorded"
+      ],
+      "pending": [
+        "timeline.gap_a"
+      ],
+      "checked_now_after_continue": [
+        "timeline.gap_a"
+      ],
+      "assessment": "gaps",
+      "rule_status": "rejected",
+      "whole_receipt": false
+    },
+    "two_gaps": {
+      "since_ms": 1797163200152,
+      "checked_before_cancel": [
+        "timeline.gap_a"
+      ],
+      "remaining_after_cancel": [
+        "timeline.gap_b"
+      ],
+      "stale_reply_accepted": false,
+      "successful_retry": [
+        "timeline.gap_b"
+      ],
+      "automatic_retry": false
+    },
+    "controls": [
+      "An out-of-scope recorded row was rejected on a gap-only card. An empty remainder did not silently offer a full card.",
+      "Replacing B kept the A-only gap, not the two-source interval. Removing the rule did not rerun checked rows.",
+      "A held reply to an equal-valued replacement was discarded. Clearing history invalidated a narrower offer without interrupting an unrelated row.",
+      "Without a capture, the recorded interval label can remain visible but cannot be offered for review."
+    ],
+    "layout": {
+      "width_dip": 420,
+      "locales": 8,
+      "scales_percent": [
+        100,
+        125,
+        150,
+        200
+      ],
+      "stages": [
+        "edit",
+        "pending",
+        "checked"
+      ],
+      "samples": 96
+    },
+    "planner": "One in-memory generated gap proposal in the continuation scenario. Local fixed reads, not model-written code, for Continue checks. No paid call."
+  },
+  "installed_tests": [
+    "timeline::hub_and_cli_measure_fresh_intervals_and_clear_them_on_disconnect",
+    "publication::continuation_uses_current_evidence_not_same_path_run_or_duration",
+    "publication::handoff_rechecks_the_new_selection_without_reusing_approval",
+    "same_name::continuation_rechecks_an_identical_interval_after_a_publication_change_between_reads",
+    "publication::saved_publications_replacing_one_file_match_the_cli_in_one_window"
+  ],
+  "controls": {
+    "files": "Same run, duration and path, different scope: the interval was pending. Repeated no_capture remained pending on each read.",
+    "loopback": "Two local daemons with synthetic publishers. Only the CLI saw a generation transition; the Hub saw B change from a to b and back to a. The interval required a check after each change, then carried on the next equal read. Continuing the displayed comparison did not fetch either side.",
+    "clock": "After an equal reread, the earlier recorded row still applied, but the clock needed a fresh read. On disconnect both were no longer checkable, leaving only B's gap.",
+    "evaluator": "Separate unbundled desktop test: restoring the missing helper allowed completion on the displayed comparison."
+  },
+  "regression": "Clearing history hid outstanding checks before any new row had finished. The focused desktop probe failed with blank progress, then passed with a current checklist independent of the previous summary.",
+  "limits": [
+    "One window only. Closing the window does not persist work or authorize another visit.",
+    "Programmatic desktop controls, not physical input, Finder, first-time comprehension, notarization or a distributed release.",
+    "Local saved files and loopback only. No new collector run, independent-host verification, live provider, or inference of event causality."
+  ]
+}
