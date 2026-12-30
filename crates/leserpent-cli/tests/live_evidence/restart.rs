@@ -6,15 +6,15 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::Command;
 
-struct Review {
+pub(super) struct Review {
     profile: fixtures::Temp,
-    left: PathBuf,
-    right: PathBuf,
+    pub(super) left: PathBuf,
+    pub(super) right: PathBuf,
     slot: PathBuf,
 }
 
 impl Review {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let profile = fixtures::Temp::empty();
         let left = profile.0.join("private-first-input.json");
         let right = profile.0.join("private-other-input.json");
@@ -29,7 +29,7 @@ impl Review {
         }
     }
 
-    fn open(&self, reversed: bool) -> PairWindow {
+    pub(super) fn open(&self, reversed: bool) -> PairWindow {
         let mut app = Command::new(std::env::var_os("LESERPENT_AVALONIA_PATH").unwrap());
         app.env_remove("OPENAI_API_KEY")
             .env_remove("LESERPENT_REMOTE_TOKEN")
@@ -87,7 +87,7 @@ impl Review {
         (window, initial)
     }
 
-    fn restore(&self) -> PairWindow {
+    pub(super) fn restore(&self) -> PairWindow {
         // Reversed defaults force the restore action to really bind the saved choices.
         let mut window = self.open(true);
         window.checkpoint(b'i', "available");

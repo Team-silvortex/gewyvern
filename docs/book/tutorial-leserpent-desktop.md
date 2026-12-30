@@ -222,6 +222,18 @@ Mutation controls remain disabled until shared policy proves current authority,
 capability, revision, and confirmation. A disabled button is evidence to read,
 not a frontend obstacle to bypass.
 
+To try the [disposable two-card Hub](../../apps/leserpent-lese/README.md#desktop-actions),
+open the green card's rule editor. The example checks that card and reports
+`passed`. Change it to `fn main() = true` and run again: the action still ran
+(`applied`), but the result is `no_reads` because it never looked at the card.
+Reset the example to try again.
+
+For a [saved comparison](../../apps/leserpent-lese/README.md#saved-review),
+try changing just the earliest event after a successful check. Move it
+forward by 1 ms in the example and hand back. **Why these checks?** explains
+why the span still holds but A now needs attention. The previous comparison
+is for reference, not a decision about the edited inputs.
+
 For a complete local walkthrough, continue with
 [First Leselang GUI automation](tutorial-leselang-gui-automation.md).
 
@@ -252,8 +264,27 @@ dotnet run --project \
   -- --verify-remote-shell-controls
 ```
 
+The default Hub check exercises focus in the control tree. A terminal
+process may have logical focus without receiving macOS keyboard input.
+For the additional foreground check, use a matching local test build
+of 2.9.9 or later. Keep the test windows in front while they run:
+
+```bash
+proof=$(mktemp -d)
+open -n -W --stdout "$proof/hub.out" --stderr "$proof/hub.err" \
+  /path/to/Leserpent.app --args --verify-hub-topology --foreground
+cat "$proof/hub.out" "$proof/hub.err"
+```
+
+Look for `native_activation_required=true`, **Hub refresh focus valid**,
+**Hub lifetime valid** and **Hub presentation valid**. The launcher's exit
+code is not the application's verdict. Losing activation is not a pass;
+the failure identifies the focus check and window state. Neither mode
+certifies physical keyboard input.
+
 ## Where To Go Next
 
+- [Try the disposable Hub with Lese](../../apps/leserpent-lese/README.md#desktop-actions)
 - [First Leselang GUI automation](tutorial-leselang-gui-automation.md)
 - [Remote deployment lab](tutorial-remote-deployment-lab.md)
 - [Leserpent GUI function chains](../leserpent-gui-function-chains.md)

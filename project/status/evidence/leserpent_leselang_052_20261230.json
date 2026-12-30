@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-30",
+  "status": "local_working_tree",
+  "base_commit": "1ded9f1882ef56868c3b18354713d0ca97faf00b",
+  "cell": "leselang/release-assurance/pinned-native-foundation",
+  "related_cells": [
+    "leserpent-2/saved-evidence/capture-comparison",
+    "leserpent-2/language-vm/read-only-rules",
+    "leserpent-2/effect-adapters/source-bound-comparison"
+  ],
+  "platform": "macOS 27.0.1 arm64",
+  "scope": "Gewyvern working tree after 2.9.8. Offline language checks, synthetic inputs and local desktop/loopback trials. The earlier takeover trial used the 0.5.1 pin, not the original unmodified product.",
+  "source": {
+    "version": "0.5.2",
+    "status": "upstream_candidate",
+    "revision": "18e6d83c0eacebb96969839f1cd5e781ce6d22a5",
+    "lockfiles": [
+      "Cargo.lock",
+      "apps/leserpent-lese/Cargo.lock",
+      "tests/fixtures/leselang-product-hir-boundary/Cargo.lock"
+    ],
+    "unrelated_lock_changes": 0,
+    "serde_json": "1.0.157",
+    "reviewed_language_files": 185,
+    "reviewed_consumer_files": 171
+  },
+  "diagnostic": {
+    "entry": "leserpent-lese check-v1",
+    "case": "Invalid escape after CRLF and two Unicode scalars (one supplementary) inside a string.",
+    "previous": {
+      "version": "0.5.1",
+      "revision": "7e864cd7b05cdbe26a2fa516f19ab72f2d561539",
+      "built_from": "2.9.8 helper sources and lockfile",
+      "sha256": "60b59bf86c6c7afe4b8ea3f21fd668c7c8a62dd9d8ef4011077a2bd99196f03d",
+      "reply": {
+        "column": 13,
+        "line": 1,
+        "status": "compile_error"
+      }
+    },
+    "candidate": {
+      "lean_helper_sha256": "52544e342ee214c0c66e8a7bb99c1587afd32706462a68e5b84e6cfd582dcda1",
+      "reply": {
+        "column": 3,
+        "line": 2,
+        "status": "compile_error"
+      },
+      "bundled_reply": {
+        "column": 3,
+        "line": 2,
+        "status": "compile_error"
+      }
+    },
+    "cli": "The saved-evidence case reports line 2 / column 3 without returning rule text or changing the timeline.",
+    "cli_with_bundled_reader": {
+      "method": "Three separate CLI invocations beside a byte-identical copy of the bundled reader; LF variant of the diagnostic case.",
+      "exit_codes": [0, 2, 0],
+      "statuses": ["passed", "compile_error", "passed"],
+      "overlap_ms": [19, 19, 19],
+      "same_evidence_without_rule_result": true
+    }
+  },
+  "tests": {
+    "pinned_hir_oracle": 31,
+    "pinned_consumer": 1106,
+    "product_hir_boundary": 5,
+    "standalone_reader": 20,
+    "managed_live_evidence": 31,
+    "managed_saved_evidence": 16,
+    "other_cli": 53,
+    "protocol_unit": 69,
+    "local_compatibility": {
+      "note": "Pass counts per configuration, not unique cases. Default VM tests use SQLite. No suites below reported failed or ignored tests.",
+      "leserpent_hir": 98,
+      "leselang_hir_no_default_features": 1314,
+      "leselang_vm_no_default_features": 224,
+      "leserpent_vm_no_default_features": 169,
+      "both_vm_default_lib_and_tests": 1419,
+      "leselang_command_lib_and_tests": 537
+    },
+    "native_repeated_subset": 16,
+    "native_subset_names_from": "project/status/evidence/leserpent_timeline_takeover_20261230.json#/proofs/native_repeats"
+  },
+  "desktop": {
+    "build": "Private macOS arm64 NativeAOT app, ad hoc signature verified. The lean CLI was built separately.",
+    "warning": "Two missing Clang module cache entries in NativeAOT debug information.",
+    "sha256": {
+      "Leserpent.Avalonia": "711cf83e3fd11bcb2324b2e21cad4cb36c4b2d0a175ef65b06d17c98e2c0c4d3",
+      "leserpentd": "bdc3d0605d8770045ddde85162e1a7ce45a5a8a6a63b54c334229ad4f19846a5",
+      "leserpent-lese": "90ef23f57709ea542f6d9e8c19b4fedec08af96cc7279ee18a08e77fd69b2ced",
+      "leserpent": "040f32018f485ede2f0d11e849ab155d15ecdfe3691788e44359661064a11a66"
+    },
+    "launch": "LaunchServices --verify-saved-evidence-window, bundled helpers, saved DNS pair, binding records and overlap rule.",
+    "stdout_sha256": "50f4df5ff701d4a8e1a96093f450839fc7bb38b558cb6a55089a8682d148385a",
+    "stdout_bytes": 3165,
+    "stderr_bytes": 0,
+    "same_stdout_as_managed_and_native_direct": true,
+    "same_stdout_as_takeover_trial": "project/status/evidence/leserpent_timeline_takeover_20261230.json"
+  },
+  "checkpoint_handoff": {
+    "method": "Three isolated profiles, three desktop processes each. The original 2.9.8 managed build and its own helpers saved a confirmed interval. The candidate NativeAOT app opened with reversed defaults, explicitly restored, reread, took over during a held reply and handed back. A fresh process restored and reread once more.",
+    "original_sha256": {
+      "Leserpent.Avalonia.dll": "b2e0ee1b453eddb7b6618bb92fed1fed9a66a785bcf8c1df66aef453655b4e0b",
+      "leserpentd": "6cbf04aa5476ba6d6f129f1eebec404991d3cb0ed5b47cdf3b1ff52c8e17f368",
+      "leserpent-lese": "60b59bf86c6c7afe4b8ea3f21fd668c7c8a62dd9d8ef4011077a2bd99196f03d"
+    },
+    "inputs": ["docs/examples/dns-saved-a.json", "docs/examples/dns-saved-b.json"],
+    "edited_since_ms": 1797163200136,
+    "replacement": "Only B's capture.cgroup changed in the fixture copy. The path, run ID and 19 ms interval were unchanged.",
+    "cases": [
+      {
+        "case": "edit_after_upgrade",
+        "supported_on_reread": ["timeline.recorded"],
+        "pending_on_reread": [],
+        "checked_on_hand_back": ["timeline.gap_a"]
+      },
+      {
+        "case": "edit_before_upgrade",
+        "supported_on_reread": ["timeline.recorded"],
+        "pending_on_reread": ["timeline.gap_a"],
+        "checked_on_hand_back": ["timeline.gap_a"]
+      },
+      {
+        "case": "edit_before_upgrade_then_replace_b",
+        "supported_on_reread": [],
+        "pending_on_reread": ["timeline.recorded", "timeline.gap_a"],
+        "checked_on_hand_back": ["timeline.recorded", "timeline.gap_a"]
+      }
+    ],
+    "all_reopened": {
+      "still_supported": ["timeline.recorded", "timeline.gap_a"],
+      "checked_now": [],
+      "pending": [],
+      "forget_confirmed": true
+    }
+  },
+  "not_verified": [
+    "Installed application upgrade, distribution signature or notarization",
+    "Remote CI, registry publication, live provider or independent hosts",
+    "First-use comprehension and physical keyboard or pointer input"
+  ]
+}

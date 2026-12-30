@@ -5,7 +5,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 
-pub const NATIVE_VERSION: &str = "0.5.1";
+pub const NATIVE_VERSION: &str = "0.5.2";
 
 pub const NATIVE_CRATES: &[&str] = &[
     "leselang-syntax",

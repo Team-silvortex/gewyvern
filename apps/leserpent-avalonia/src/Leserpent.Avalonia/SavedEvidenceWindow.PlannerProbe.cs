@@ -170,6 +170,10 @@ internal sealed partial class SavedEvidenceWindow
         await ProbeCardAsync(target);
         if (await ClickPlan(generate) != null || planResult.Text != Text("planner_failed"))
             throw new InvalidDataException("Provider error must not be displayed verbatim");
+        ClickTakeOver();
+        if (controlStatus.Text != Text("in_control") + "\n" + Text("takeover_model"))
+            throw new InvalidDataException("Taking over after a failed request lost the billing warning");
+        endTakeover.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
         var card = await ProbeCardAsync(target);
         draft.Text = Proposal(card, Source(target));

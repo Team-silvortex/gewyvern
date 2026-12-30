@@ -62,7 +62,7 @@ internal sealed partial class SavedEvidenceWindow
         Identify(setKey, "planner-set-key", Text("planner_set_key"));
         setKey.Click += async (_, _) =>
         {
-            if (pendingReview != null || offered != null || prepared != null || !planner.IsExpanded) return;
+            if (!CanReview || offered != null || prepared != null || !planner.IsExpanded) return;
             PlanStatus("");
             var setup = new TimelineKeyWindow(locale);
             if (await setup.ShowDialog<bool>(this) && !lifetime.IsCancellationRequested)
@@ -122,7 +122,8 @@ internal sealed partial class SavedEvidenceWindow
     private void RefreshPlanner()
     {
         RefreshComparisonActions();
-        var free = displayed != null && pendingReview == null && !busy;
+        var free = displayed != null && CanReview;
+        review.IsEnabled = free;
         var complete = checks is { Pending.Length: 0 };
         var ready = offered == null && prepared == null;
         prepare.IsVisible = ready && !complete;
@@ -142,8 +143,7 @@ internal sealed partial class SavedEvidenceWindow
     private async Task<HarnessReport?> RunPlannerAsync(PlannerStep step,
         Func<TimelineExecution, CancellationToken, Task<ReadOnlyMemory<byte>>>? execute = null)
     {
-        if (busy || !planner.IsExpanded || pendingReview != null || lifetime.IsCancellationRequested
-            || displayed is not { } view)
+        if (!CanReview || !planner.IsExpanded || displayed is not { } view)
             return null;
         var card = offered;
         var plan = prepared;
@@ -168,7 +168,6 @@ internal sealed partial class SavedEvidenceWindow
         using var attempt = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         pendingReview = attempt;
         reviewTask = null;
-        review.IsEnabled = false;
         cancelReview.IsVisible = true;
         SetReviewResult("");
         ClearPlanner();
@@ -193,6 +192,7 @@ internal sealed partial class SavedEvidenceWindow
                 TimelinePlanner.CheckCard(view, card!, scope);
                 if (visibleOffer != DisplayPrompt(card!))
                     throw new InvalidDataException("Changed offer");
+                generating = step == PlannerStep.Generate;
                 var proposal = step == PlannerStep.Paste ? pasted ?? "" : await propose(card!, attempt.Token);
                 if (!Current()) return null;
                 CheckTimeline(view);
@@ -237,12 +237,15 @@ internal sealed partial class SavedEvidenceWindow
         catch (Exception error) when (StartupFailure.IsExpected(error)
             || error is HttpRequestException or OperationCanceledException or System.ComponentModel.Win32Exception)
         {
+            // The timeout can reach the UI just before the user takes over.
+            // Clearing the planner must not erase the uncertain delivery notice.
+            modelMayHaveRun |= generating;
             if (Current()) PlanStatus(Text(step == PlannerStep.Generate ? "planner_failed" : "rule_unavailable"));
         }
         finally
         {
+            generating = false;
             pendingReview = null;
-            review.IsEnabled = displayed != null;
             RefreshPlanner();
         }
         return null;

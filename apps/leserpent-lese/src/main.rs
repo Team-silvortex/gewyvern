@@ -1,6 +1,7 @@
-//! One bounded, read-only rule against one projection. No product VM or daemon.
+//! Bounded read-only rules and local proposals. No product VM or daemon.
 #![forbid(unsafe_code)]
 
+mod desktop;
 mod evaluation;
 mod evidence;
 mod harness;
@@ -24,9 +25,13 @@ fn run() -> Option<serde_json::Value> {
     if command == "--harness-catalog" {
         return Some(harness::catalog());
     }
+    if command == "--desktop-catalog" {
+        return Some(desktop::catalog());
+    }
     let command = command.to_str()?;
     // A 16 KiB rule may expand sixfold when escaped in JSON.
     let limit = match command {
+        "desktop-plan-v1" => desktop::REQUEST_BYTES,
         "harness-v1" | "harness-card-v1" => 4096,
         "harness-preflight-v1" | "harness-execute-v1" => 8192,
         "check-v1" | "hub-check-v1" => 104 * 1024,
@@ -43,6 +48,9 @@ fn run() -> Option<serde_json::Value> {
         return None;
     }
     match command {
+        "desktop-plan-v1" => serde_json::from_slice::<desktop::Request>(&input)
+            .ok()?
+            .plan(),
         "harness-card-v1" => serde_json::from_slice::<harness::planner::Card>(&input)
             .ok()?
             .describe(),

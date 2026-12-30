@@ -105,6 +105,8 @@ public sealed class RemoteWorkspaceLaunchCoordinator
 
     public int PendingCount => pending.Count;
 
+    public bool IsPending(string runtimeId) => pending.ContainsKey(runtimeId);
+
     public RemoteWorkspaceLaunchDecision Request(
         string runtimeId,
         ulong minimumRevision,

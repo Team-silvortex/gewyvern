@@ -622,12 +622,13 @@ internal sealed class DesktopLocalization
     internal static DesktopLocalization ForLanguagePackVerification(
         string root,
         string preference = "en",
-        string systemLocale = "en-US")
+        string systemLocale = "en-US",
+        DesktopLanguagePreferenceStore? preferenceStore = null)
     {
         var packStore = new DesktopLanguagePackStore(root);
         var snapshot = packStore.LoadAll();
         return new DesktopLocalization(
-            null,
+            preferenceStore,
             preference,
             systemLocale,
             packStore,

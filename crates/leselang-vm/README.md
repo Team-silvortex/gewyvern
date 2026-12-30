@@ -4,7 +4,9 @@ This crate re-exports native HIR sessions and the optional `leserpent-vm` produc
 implementation; it does not own another compiler or evaluator. It remains in the
 product workspace while its released-API acceptance obligations stay open.
 
-This is the legacy product-workspace package, not independent Leselang 0.5.1.
+This is the legacy product-workspace package, not the native VM from the
+[LeseLang 0.5.2 revision](../../docs/leselang-repository-handoff.md#current-version)
+pinned by Gewyvern 2.9.9.
 Product code and root tests use `leserpent-vm` directly. New native integrations
 use [Team-silvortex/leselang](https://github.com/Team-silvortex/leselang); the
 separate product-HIR fixture consumes its real HIR and VM facades with normal

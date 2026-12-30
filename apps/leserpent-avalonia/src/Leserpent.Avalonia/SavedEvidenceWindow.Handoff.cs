@@ -26,19 +26,14 @@ internal sealed partial class SavedEvidenceWindow
 
     private void AddComparisonActions()
     {
-        compare.Content = Text("open");
-        compare.Margin = new Thickness(0, 0, 8, 4);
-        Identify(compare, "submit", Text("open"));
-        compare.Click += async (_, _) => await CompareAsync();
-        compareVerify.Content = Text("compare_verify");
-        compareVerify.Margin = new Thickness(0, 0, 8, 4);
-        Identify(compareVerify, "compare-verify", Text("compare_verify"));
+        Caption(compare, "submit", Text("open"));
+        compare.Click += async (_, e) => await OnClick(e, CompareFromFormAsync(false));
+        Caption(compareVerify, "compare-verify", Text("compare_verify"));
         AutomationProperties.SetHelpText(compareVerify, Text("compare_verify_note"));
-        compareVerify.Click += async (_, _) =>
+        compareVerify.Click += async (_, e) =>
         {
-            if (busy || pendingReview != null || combinedTask is { IsCompleted: false }
-                || lifetime.IsCancellationRequested) return;
-            var task = combinedTask = CompareAndVerifyAsync();
+            if (!CanReview || combinedTask is { IsCompleted: false }) return;
+            var task = combinedTask = OnClick(e, CompareFromFormAsync(true));
             try { await task; }
             finally { if (ReferenceEquals(combinedTask, task)) combinedTask = null; }
         };
@@ -47,10 +42,11 @@ internal sealed partial class SavedEvidenceWindow
         cancelComparison.Click += (_, _) =>
         {
             if (pendingComparison is not { IsCancellationRequested: false }) return;
+            RetireLeseRead();
             InvalidateComparison(inputChanged: false);
-            summary.Text = Text("cancelled");
+            SetSummary(Text("cancelled"));
         };
-        form.Children.Add(new WrapPanel { Children = { compare, compareVerify, cancelComparison } });
+        form.Children.Add(Actions(compare, compareVerify, cancelComparison));
         form.Children.Add(Label(Text("compare_verify_note"), LeserpentTheme.Muted));
         changed.Text = Text("changed");
         changed.IsVisible = false;
@@ -73,32 +69,34 @@ internal sealed partial class SavedEvidenceWindow
 
     private void RefreshComparisonActions()
     {
-        // Leave selection edits and history available, but don't overlap reads or file pickers.
-        var idle = !busy && !lifetime.IsCancellationRequested;
-        foreach (var picker in pickers) picker.IsEnabled = idle;
-        compare.IsEnabled = idle;
-        compareVerify.IsEnabled = idle && pendingReview == null;
+        foreach (var picker in pickers) picker.IsEnabled = CanPick;
+        compare.IsEnabled = CanCompare && reviewOwner != ReviewOwner.Returning;
+        compareVerify.IsEnabled = CanReview;
         cancelComparison.IsVisible = pendingComparison is { IsCancellationRequested: false };
-        RefreshContinuation(idle);
+        RefreshContinuation();
+        RefreshTakeover();
         RefreshRestart();
     }
 
-    private async Task<SavedComparison?> CompareAndVerifyAsync()
+    private async Task<SavedComparison?> CompareAndVerifyAsync(object reveal)
     {
-        var result = await CompareAsync();
-        if (result == null || !ReferenceEquals(displayed, result.Timeline)) return null;
-        await (reviewTask = ReviewTimelineAsync(visitTimeline));
-        return ReferenceEquals(displayed, result.Timeline) ? result : null;
+        var epoch = reviewEpoch;
+        var result = await CompareAsync(reveal: reveal);
+        if (epoch != reviewEpoch || result == null || !ReferenceEquals(displayed, result.Timeline)) return null;
+        var report = await (reviewTask = ReviewTimelineAsync(visitTimeline));
+        return report != null && epoch == reviewEpoch && ReferenceEquals(displayed, result.Timeline) ? result : null;
     }
 
     private void RetireComparison(bool inputChanged)
     {
+        if (inputChanged) revealRequest = null;
         changed.IsVisible = inputChanged && (changed.IsVisible || pendingComparison != null
             || currentSummary != null || summary.Text is { Length: > 0 });
         // Only the reader's finally releases the slot, even after a same-value edit.
         pendingComparison?.Cancel();
         if (currentSummary == null) return;
         priorChecks = checks?.Anchor();
+        previousAnswer = currentAnswer is { } answer ? new(answer.Assessment, answer.Timeline) : null;
         previousText.Text = currentSummary;
         AutomationProperties.SetName(previousText, $"{Text("previous")}: {currentSummary}");
         previous.IsExpanded = false;
@@ -108,6 +106,7 @@ internal sealed partial class SavedEvidenceWindow
 
     private void ClearPrevious()
     {
+        previousAnswer = null;
         ForgetPriorChecks();
         previous.IsExpanded = previous.IsVisible = false;
         previousText.Text = "";

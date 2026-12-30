@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -105,7 +106,9 @@ internal sealed partial class SavedEvidenceWindow
 
             SelectFile(right, null);
             previous.IsExpanded = true;
+            await AwaitReviewActivationAsync();
             var missing = await StartCombined();
+            CheckInBody(reviewResult, "Combined check");
             if (previous.IsExpanded)
                 throw new InvalidDataException("An expanded history still precedes the fresh result");
             if (missing is not { Assessment: "gaps", Right.Status: "missing" }
@@ -256,6 +259,11 @@ internal sealed partial class SavedEvidenceWindow
                 || combined != combinedTask || combined.IsCompleted || review.IsEnabled
                 || compareVerify.IsEnabled || reviewResult.IsVisible)
                 throw new InvalidDataException("A retired combined visit yielded its slot early");
+            UpdateLayout();
+            reviewBody.ScrollToEnd();
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            if (!DesktopReadingNavigation.OutsideViewport(reviewBody, summary))
+                throw new InvalidDataException("Expected the reader to be below the summary");
         }
         finally
         {
@@ -265,11 +273,35 @@ internal sealed partial class SavedEvidenceWindow
         if (await combined != null || visits != 1 || !compareVerify.IsEnabled || !review.IsEnabled
             || !ReferenceEquals(displayed, current.Timeline) || ruleResult.Text != Text("rule_passed"))
             throw new InvalidDataException("An earlier readback changed the new comparison");
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        if (!DesktopReadingNavigation.OutsideViewport(reviewBody, summary))
+            throw new InvalidDataException("A superseded visit scrolled the new comparison");
         CheckNoReview();
         CheckTimeline(current.Timeline);
-        if (await StartCombined() != original)
-            throw new InvalidDataException("Could not continue after the previous visit drained");
+        // A current reply can still be valid after the user has moved to
+        // another part of the form. Verify the result without following it.
+        visitTimeline = async (request, token) =>
+        {
+            var response = await execute(request, token);
+            UpdateLayout();
+            compare.Focus(NavigationMethod.Tab);
+            DesktopReadingWindowProbe.Press(this, Key.F6);
+            DesktopReadingWindowProbe.VerifyFocus(takeOver);
+            reviewBody.ScrollToHome();
+            UpdateLayout();
+            return response;
+        };
+        try
+        {
+            if (await StartCombined() != original)
+                throw new InvalidDataException("Could not continue after the previous visit drained");
+        }
+        finally { visitTimeline = execute; }
+        await Dispatcher.Yield(DispatcherPriority.Background);
         CheckVerified(await CompletedReview());
+        if (reviewBody.Offset.Y != 0 || !takeOver.IsFocused || !reviewResult.IsVisible)
+            throw new InvalidDataException("A valid readback interrupted the operator's reading");
+        Console.WriteLine("Saved review reading: superseded_silent=true verified_offscreen=true pane_retained=true");
     }
 
     private async Task ProbeComparisonLayoutsAsync(SavedComparison example)
@@ -287,6 +319,7 @@ internal sealed partial class SavedEvidenceWindow
             {
                 sample.Show(this);
                 await sample.restartTask;
+                await sample.ProbeInputsAsync(language.Locale);
                 sample.restart.IsExpanded = true;
                 sample.ShowTimeline(example);
                 var baseline = new TimelineChecks(example, sample.left.Selection, sample.right.Selection, null);
@@ -294,7 +327,7 @@ internal sealed partial class SavedEvidenceWindow
                 sample.BindHarness(example.Timeline, baseline);
                 sample.currentSummary = sample.ComparisonSummary(example);
                 sample.InvalidateComparison();
-                sample.summary.Text = sample.Text("cancelled");
+                sample.SetSummary(sample.Text("cancelled"));
                 sample.cancelComparison.IsVisible = true;
                 sample.previous.IsExpanded = true;
                 await Dispatcher.Yield(DispatcherPriority.Background);
@@ -312,14 +345,21 @@ internal sealed partial class SavedEvidenceWindow
                 scale(100);
                 sample.previous.IsExpanded = false;
                 sample.changed.IsVisible = false;
-                sample.summary.Text = sample.Text("gaps");
+                sample.SetSummary(sample.Text("gaps"));
+                var capture = example.Left.Capture ?? throw new InvalidDataException("Missing layout capture");
                 var view = example with
                 {
+                    SinceMs = capture.Facts!.LastMs + 1,
+                    Left = example.Left with { Capture = capture with { BeforeCutoff = true } },
                     Timeline = example.Timeline with { LeftGap = "before_cutoff", Aligned = "unavailable" },
                 };
                 sample.ShowTimeline(view);
                 var active = new TimelineChecks(view, sample.left.Selection, sample.right.Selection, baseline.Anchor());
                 sample.BindHarness(view.Timeline, active);
+                if (sample.why.IsExpanded || !sample.why.IsVisible || !sample.cutoffExplanation.IsVisible
+                    || sample.cutoffExplanation.Text != DesktopHubCatalogs.Format(sample.locale, "evidence.why_cutoff", "A", 1))
+                    throw new InvalidDataException("Incorrect default explanation");
+                sample.why.IsExpanded = true;
                 sample.savedVersion = "layout-only";
                 sample.RestartMessage("restart_available");
                 sample.planner.IsExpanded = true;
@@ -332,10 +372,15 @@ internal sealed partial class SavedEvidenceWindow
                     sample.CheckComparisonLayout($"{language.Locale} pending {percent}%", sample.progress,
                         "resume", "resume_visible", "review_work", "planner_prepare",
                         "restart_available", "restart_load", "restart_forget");
+                    sample.CheckComparisonLayout($"{language.Locale} reasons {percent}%", sample.whyText, "why_title");
+                    sample.CheckComparisonLayout($"{language.Locale} cutoff {percent}%", sample.cutoffExplanation);
                 }
+                var originalReasons = sample.whyText.Text;
                 active.Confirm("timeline.gap_a");
                 sample.RestartMessage("restart_incomplete");
                 sample.RefreshPlanner();
+                if (!sample.why.IsExpanded || sample.whyText.Text != originalReasons)
+                    throw new InvalidDataException("A receipt replaced the explanation under the reader");
                 await Dispatcher.Yield(DispatcherPriority.Background);
                 foreach (var percent in DesktopReadabilityProbe.TextScales)
                 {
@@ -352,6 +397,7 @@ internal sealed partial class SavedEvidenceWindow
                         sample.CheckComparisonLayout($"{language.Locale} {key} {percent}%", sample.restartNote, key);
                     }
                 }
+                await sample.ProbeTakeoverLayoutAsync(language.Locale);
             }
             finally
             {
@@ -359,8 +405,12 @@ internal sealed partial class SavedEvidenceWindow
             }
         }
         Console.WriteLine($"Saved handoff layout: samples={samples} width={MinWidth}");
+        Console.WriteLine($"Saved review inputs: samples={samples} width={MinWidth} labels=true errors=true");
+        Console.WriteLine($"Saved review reasons: samples={samples} width={MinWidth} cutoff=true expanded=true retained=true");
         Console.WriteLine($"Saved restart layout: empty={samples} available={samples} incomplete={samples} width={MinWidth} messages=7");
         Console.WriteLine($"Saved continuation layout: edit={samples} pending={samples} checked={samples} width={MinWidth}");
+        Console.WriteLine($"Saved takeover layout: ready={samples} manual={samples} width={MinWidth}");
+        Console.WriteLine($"Saved automation pause: samples={samples} width={MinWidth} ownership_labels=true");
     }
 
     private void CheckComparisonLayout(string sample, TextBlock detail, params string[] keys)
@@ -369,7 +419,9 @@ internal sealed partial class SavedEvidenceWindow
             .Where(label => label.IsEffectivelyVisible && !string.IsNullOrEmpty(label.Text)).ToArray();
         foreach (var key in keys)
         {
-            var label = labels.LastOrDefault(row => row.Text == Text(key))
+            var expected = key == "restart_loaded"
+                ? DesktopHubCatalogs.Format(locale, "evidence.restart_loaded", Text("resume")) : Text(key);
+            var label = labels.LastOrDefault(row => row.Text == expected)
                 ?? throw new InvalidDataException($"{sample}: missing {key}");
             Check(label);
         }

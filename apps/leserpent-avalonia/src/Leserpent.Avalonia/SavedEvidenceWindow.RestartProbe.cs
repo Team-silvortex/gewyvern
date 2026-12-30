@@ -36,11 +36,13 @@ internal sealed partial class SavedEvidenceWindow
         if (checks == null || rulePath == null)
             throw new InvalidDataException("Expected bound review fixtures");
         var selection = SnapshotReview(checks.Anchor().Basis);
+        long? editedCutoff = null;
         var profile = Directory.CreateTempSubdirectory("leserpent-review-");
         var store = new TimelineReviewStore(profile.FullName);
-        async Task Open(Func<SavedEvidenceWindow, Task> run)
+        async Task Open(Func<SavedEvidenceWindow, Task> run, TimelineReviewStore? overrideStore = null)
         {
-            var sample = new SavedEvidenceWindow(locale, [], store) { ShowInTaskbar = false, ShowActivated = false };
+            var sample = new SavedEvidenceWindow(locale, [], overrideStore ?? store)
+                { ShowInTaskbar = false, ShowActivated = false };
             try
             {
                 sample.Show(this);
@@ -58,13 +60,18 @@ internal sealed partial class SavedEvidenceWindow
                         Left.Capture.Facts.LastMs: { } last })
                     throw new InvalidDataException("Initial bound check failed");
                 sample.CheckVerified(await sample.CompletedReview());
-                if (await sample.ProbeCheckpointAsync('s') != "saved")
+                if (await sample.ProbeCheckpointAsync('s') != "saved"
+                    || sample.LeseReadback().DisabledReason != "remembered")
                     throw new InvalidDataException("Bound check was not saved");
-                sample.since.Text = (last + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                editedCutoff = last + 1;
+                sample.since.Text = Utc(editedCutoff.Value);
             });
             await Open(async sample =>
             {
+                sample.UpdateLayout();
+                sample.CheckInBody(sample.restore);
                 if (await sample.ProbeCheckpointAsync('l') != "loaded"
+                    || sample.ReadCutoff() != editedCutoff
                     || sample.verifyRecords.IsChecked != true || sample.left.Revision.Text != "7"
                     || sample.right.Revision.Text != "11" || sample.left.RecordPath != selection.A.Record
                     || sample.right.RecordPath != selection.B.Record || sample.rulePath != selection.Rule
@@ -83,6 +90,24 @@ internal sealed partial class SavedEvidenceWindow
                 if (await sample.ClickPlan(sample.checkDraft) != null || sample.prepared?.Target != "timeline.gap_b"
                     || !sample.approve.IsVisible)
                     throw new InvalidDataException("Expected an unapproved proposal before close");
+
+                // Stage a pending close snapshot without depending on a slow disk.
+                // Another writer replaces the real slot before the close handler runs.
+                await sample.restartTask;
+                var version = sample.savedVersion!;
+                var snapshot = store.Load(version);
+                var newer = store.Save(version, snapshot);
+                sample.editedInputs = snapshot;
+                sample.Close();
+                await sample.restartTask;
+                await Dispatcher.Yield(DispatcherPriority.Background);
+                if (!sample.IsVisible || !sample.inControl || !sample.form.IsEnabled || sample.approve.IsEnabled
+                    || sample.right.Revision.Text != "12" || sample.restartStatus != "restart_changed"
+                    || sample.LeseReadback().DisabledReason != "conflict"
+                    || !sample.handBack.IsEnabled || store.Inspect() != newer)
+                    throw new InvalidDataException("Failed close restored a preview or lost the operator's inputs");
+                sample.CheckNoReview();
+                Console.WriteLine("Saved takeover close: pending_preview_discarded=true conflict_retained=true");
             });
             await Open(async sample =>
             {
@@ -94,9 +119,53 @@ internal sealed partial class SavedEvidenceWindow
                     || await sample.ProbeCheckpointAsync('f') != "forgotten" || store.Inspect() != null)
                     throw new InvalidDataException("Revised binding was not checked and cleared");
             });
+            Console.WriteLine("Saved bound restart: windows=3 records=true rule_reread=true revision_changed=true forgotten=true proposal_discarded=true");
+
+            await Open(async sample =>
+            {
+                if (!sample.RestoreSelections(selection) || editedCutoff == null)
+                    throw new InvalidDataException("Missing initial input fixture");
+                sample.ClearPrevious();
+                var first = sample.CompareAsync();
+                sample.ClickTakeOver();
+                sample.since.Text = Utc(editedCutoff.Value);
+                if (await first != null || await sample.CompareFromFormAsync(false) == null)
+                    throw new InvalidDataException("Cannot inspect after interrupting the first read");
+                sample.ExpectChecks([], [], ["timeline.recorded", "timeline.gap_a"], [], []);
+                sample.endTakeover.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (!sample.resume.IsEffectivelyVisible || !sample.resume.IsEffectivelyEnabled || sample.inControl)
+                    throw new InvalidDataException("Ending the first manual inspection hid the outstanding checks");
+                sample.ExpectChecks([], [], ["timeline.recorded", "timeline.gap_a"], [], []);
+                if (await sample.ProbeCheckpointAsync('s') != "saved")
+                    throw new InvalidDataException("Could not save the first manual inspection");
+                sample.since.Text = "";
+                sample.previous.IsExpanded = true;
+                sample.clearPrevious.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (sample.editedInputs?.Progress.Rows.Length != 0)
+                    throw new InvalidDataException("Cleared checklist remained in the draft");
+            });
+            await Open(async sample =>
+            {
+                if (await sample.ProbeCheckpointAsync('l') != "loaded")
+                    throw new InvalidDataException("Cannot reopen the selections without history");
+                await sample.ProbeCheckpointAsync('n');
+                sample.ExpectChecks([], ["timeline.recorded"], [], [], []);
+                if (sample.checks?.Decisions.Length != 0)
+                    throw new InvalidDataException("Missing history was presented as a new row");
+            });
+            Console.WriteLine("Saved manual inspection: first_read=true resume_visible=true cleared_history_not_new=true");
+            var file = Path.Combine(profile.FullName, "not-a-directory");
+            File.Create(file).Dispose();
+            await Open(sample =>
+            {
+                if (sample.restartStatus != "restart_unavailable"
+                    || sample.LeseReadback().DisabledReason != "unavailable")
+                    throw new InvalidDataException("Unavailable storage looked like remembered work");
+                return Task.CompletedTask;
+            }, new TimelineReviewStore(file));
+            Console.WriteLine("Saved Lese storage: remembered=true conflict=true unavailable=true");
         }
         finally { profile.Delete(recursive: true); }
-        Console.WriteLine("Saved bound restart: windows=3 records=true rule_reread=true revision_changed=true forgotten=true proposal_discarded=true");
     }
 
     private async Task<string> ProbeCheckpointAsync(int trigger)
@@ -188,8 +257,8 @@ internal sealed partial class SavedEvidenceWindow
             CheckPreviousCleared();
             if (!attached || displayed != null || checks != null || priorChecks == null
                 || !string.IsNullOrEmpty(summary.Text) || !string.IsNullOrEmpty(localWork.Text)
-                || timeline.IsVisible || progress.IsVisible || !resume.IsEnabled
-                || restartNote.Text != Text("restart_loaded"))
+                || timeline.IsVisible || progress.IsVisible || !resume.IsEnabled || inControl || handBack.IsVisible
+                || restartNote.Text != DesktopHubCatalogs.Format(locale, "evidence.restart_loaded", Text("resume")))
                 throw new InvalidDataException("Restore supplied an unverified result");
             return "loaded";
         }

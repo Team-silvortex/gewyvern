@@ -1,0 +1,317 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-12-30",
+  "desktop": [
+    {
+      "area": "hub",
+      "source": "HubWindow.cs",
+      "actions": [
+        {"id": "hub-add-daemon", "entry": "BindClick(addButton, addConnection);"},
+        {"id": "hub-deploy-daemon", "entry": "BindClick(deployButton, deployDaemon);"},
+        {"id": "hub-retire-daemon", "entry": "BindClick(retireDaemonButton, retireDaemon);"},
+        {"id": "hub-provision-runtime", "entry": "BindClick(provisionButton, provisionRuntime);"},
+        {"id": "hub-retire-runtime", "entry": "BindClick(retireButton, retireRuntime);"},
+        {"id": "hub-open-tutorial", "group": "hub-navigation", "entry": "BindClick(tutorialButton, openTutorial);"},
+        {"id": "hub-open-language", "group": "hub-navigation", "entry": "BindClick(languageButton, openLanguage);"},
+        {"id": "hub-open-review", "group": "hub-navigation", "entry": "compare.Click += async"},
+        {"id": "hub-advanced", "group": "hub-navigation", "entry": "\"hub-advanced-lifecycle\");"},
+        {"id": "hub-open-daemon", "group": "hub-card-navigation", "entry": "BindClick(openButton, () => OpenDaemon("},
+        {"id": "hub-refresh", "entry": "BindClick(refreshButton, () => ObserveTopologyOperation("},
+        {"id": "hub-manage", "group": "hub-card-navigation", "entry": "BindClick(manageButton, manage);"},
+        {"id": "hub-open-rule", "group": "hub-card-navigation", "entry": "ruleButton.Click += async"},
+        {"id": "hub-open-runtime", "group": "hub-card-navigation", "entry": "row.Click +="},
+        {"id": "hub-filter-focus", "group": "hub-filter", "entry": "topologyFilterBox.SelectAll();"},
+        {"id": "hub-filter-set", "group": "hub-filter", "entry": "topologyFilterBox.TextChanged +="},
+        {"id": "hub-filter-clear", "group": "hub-filter", "entry": "BindClick(clearTopologyFilterButton, ClearTopologyFilter);"},
+        {"id": "hub-refresh-all", "entry": "refreshAllTopologyButton.Click +="},
+        {"id": "hub-close", "entry": "else if (eventArgs.Key == Key.Escape)"}
+      ]
+    },
+    {
+      "area": "account",
+      "source": "SilvortexAccountControl.cs",
+      "actions": [
+        {"id": "account-sign-in", "entry": "session.SignInAsync();"},
+        {"id": "account-cancel-sign-in", "entry": "session.CancelSignIn();"},
+        {"id": "account-sign-out", "entry": "session.SignOutAsync()"}
+      ]
+    },
+    {
+      "area": "rule",
+      "source": "HubRuleWindow.cs",
+      "actions": [
+        {"id": "rule-edit", "group": "rule", "entry": "Identify(editor, \"source\","},
+        {"id": "rule-run", "group": "rule", "entry": "run.Click += async"},
+        {"id": "rule-reset", "group": "rule", "entry": "reset.Click +="},
+        {"id": "rule-close", "group": "rule", "entry": "close.Click +="}
+      ]
+    },
+    {
+      "area": "language",
+      "source": "DesktopLanguageWindow.cs",
+      "actions": [
+        {"id": "language-select", "group": "language", "entry": "languageBox.SelectionChanged +="},
+        {"id": "language-pack-source", "group": "language", "entry": "languagePackSourceBox.SelectionChanged +="},
+        {"id": "language-pack-download", "group": "language", "entry": "downloadLanguagePackButton.Click +="},
+        {"id": "language-pack-install", "group": "language", "entry": "installLanguagePackButton.Click +="},
+        {"id": "language-pack-remove", "group": "language", "entry": "removeLanguagePackButton.Click +="},
+        {"id": "language-apply", "group": "language", "entry": "applyButton.Click +="},
+        {"id": "language-cancel", "group": "language", "entry": "cancelButton.Click +="}
+      ]
+    },
+    {
+      "area": "tutorial",
+      "source": "DesktopTutorialWindow.cs",
+      "actions": [
+        {"id": "tutorial-select", "group": "tutorial", "entry": "button.Click += (_, _) => ShowStep(capturedIndex);"},
+        {"id": "tutorial-previous", "group": "tutorial", "entry": "previousButton.Click +="},
+        {"id": "tutorial-next", "group": "tutorial", "entry": "nextButton.Click +="},
+        {"id": "tutorial-close", "group": "tutorial", "entry": "closeButton.Click +="}
+      ]
+    },
+    {
+      "area": "review",
+      "source": "SavedEvidenceWindow.cs",
+      "actions": [
+        {"id": "review-live", "entry": "live.IsCheckedChanged +="},
+        {"id": "review-verify-records", "group": "review-conditions", "entry": "verifyRecords.IsCheckedChanged +="},
+        {"id": "review-alias", "group": "review-conditions", "entry": "WatchInput(side.Alias, side);"},
+        {"id": "review-pick-file", "group": "review-conditions", "entry": "pick.Click +="},
+        {"id": "review-clear-file", "group": "review-conditions", "entry": "clear.Click +="},
+        {"id": "review-revision", "group": "review-conditions", "entry": "WatchInput(side.Revision, side);"},
+        {"id": "review-pick-record", "group": "review-conditions", "entry": "record.Click +="},
+        {"id": "review-clear-record", "group": "review-conditions", "entry": "remove.Click +="},
+        {"id": "review-select-daemon", "entry": "side.Daemons.SelectionChanged +="},
+        {"id": "review-select-instance", "entry": "side.Choices.SelectionChanged +="}
+      ]
+    },
+    {
+      "area": "review",
+      "source": "SavedEvidenceWindow.Layout.cs",
+      "actions": [
+        {"id": "review-since", "group": "review-conditions", "entry": "WatchInput(since);"},
+        {"id": "review-pick-rule", "group": "review-conditions", "entry": "rule.Click +="},
+        {"id": "review-clear-rule", "group": "review-conditions", "entry": "clearRule.Click +="}
+      ]
+    },
+    {
+      "area": "review",
+      "source": "SavedEvidenceWindow.Handoff.cs",
+      "actions": [
+        {"id": "review-compare", "group": "review-comparison", "entry": "compare.Click +="},
+        {"id": "review-compare-verify", "group": "review-comparison", "entry": "compareVerify.Click +="},
+        {"id": "review-cancel", "entry": "cancelComparison.Click +="},
+        {"id": "review-previous", "group": "review-comparison", "entry": "Identify(previous, \"previous\","},
+        {"id": "review-clear-previous", "entry": "clearPrevious.Click +="}
+      ]
+    },
+    {
+      "area": "review",
+      "source": "SavedEvidenceWindow.Continuation.cs",
+      "actions": [
+        {"id": "review-continue", "group": "review-comparison", "entry": "resume.Click +="},
+        {"id": "review-why", "group": "review-comparison", "entry": "Identify(why, \"why\","}
+      ]
+    },
+    {
+      "area": "review",
+      "source": "SavedEvidenceWindow.Restart.cs",
+      "actions": [
+        {"id": "review-restart", "entry": "Identify(restart, \"restart\","},
+        {"id": "review-save", "entry": "Action(remember, \"save\","},
+        {"id": "review-restore", "entry": "Action(restore, \"load\","},
+        {"id": "review-forget", "entry": "Action(forget, \"forget\","}
+      ]
+    },
+    {
+      "area": "review",
+      "source": "SavedEvidenceWindow.Takeover.cs",
+      "actions": [
+        {"id": "review-take-over", "group": "review-handoff", "entry": "takeOver.Click +="},
+        {"id": "review-hand-back", "group": "review-handoff", "entry": "handBack.Click +="},
+        {"id": "review-end-takeover", "group": "review-handoff", "entry": "endTakeover.Click +="}
+      ]
+    },
+    {
+      "area": "review",
+      "source": "SavedEvidenceWindow.Harness.cs",
+      "actions": [
+        {"id": "review-run", "group": "review-comparison", "entry": "review.Click +="},
+        {"id": "review-cancel-run", "entry": "cancelReview.Click +="}
+      ]
+    },
+    {
+      "area": "review",
+      "source": "SavedEvidenceWindow.Planner.cs",
+      "actions": [
+        {"id": "review-planner", "entry": "Identify(planner, \"planner\","},
+        {"id": "review-set-key", "entry": "setKey.Click +="},
+        {"id": "review-prepare", "entry": "ActionButton(prepare, \"prepare\","},
+        {"id": "review-fresh", "entry": "ActionButton(fresh, \"fresh\","},
+        {"id": "review-generate", "entry": "ActionButton(generate, \"generate\","},
+        {"id": "review-draft", "entry": "Identify(draft, \"planner-input\","},
+        {"id": "review-check", "entry": "ActionButton(checkDraft, \"check\","},
+        {"id": "review-approve", "entry": "ActionButton(approve, \"approve\","},
+        {"id": "review-local-work", "entry": "Content = localWork,"}
+      ]
+    }
+  ],
+  "bindings": [
+    {
+      "id": "runtime-list",
+      "call": "runtime.list",
+      "implementation": {"path": "crates/leselang-command/src/lib.rs", "contains": "Effect::RuntimeList { filter } => plan_runtime_list("},
+      "proof": {"path": "crates/leserpent-cli/tests/leselang_parity.rs", "contains": "fn runtime_list_cli_and_leselang_lower_to_the_same_normalized_query()"}
+    },
+    {
+      "id": "runtime-inspect",
+      "call": "runtime.inspect",
+      "implementation": {"path": "crates/leselang-command/src/lib.rs", "contains": "Effect::RuntimeInspect { runtime_id } => plan_runtime_inspect("},
+      "proof": {"path": "crates/leserpent-cli/tests/leselang_parity.rs", "contains": "fn runtime_inspect_cli_and_leselang_lower_to_the_same_query()"}
+    },
+    {
+      "id": "runtime-history",
+      "call": "runtime.history",
+      "implementation": {"path": "crates/leselang-command/src/lib.rs", "contains": "Effect::RuntimeHistory { runtime_id } => plan_runtime_history("},
+      "proof": {"path": "crates/leserpent-cli/tests/leselang_parity.rs", "contains": "fn runtime_history_cli_and_leselang_lower_to_the_same_query()"}
+    },
+    {
+      "id": "runtime-logs",
+      "call": "runtime.logs",
+      "implementation": {"path": "crates/leselang-command/src/lib.rs", "contains": "Effect::RuntimeLogs { runtime_id } => plan_runtime_logs("},
+      "proof": {"path": "crates/leserpent-cli/tests/leselang_parity.rs", "contains": "fn runtime_logs_cli_and_leselang_lower_to_the_same_bounded_query()"}
+    },
+    {
+      "id": "runtime-refresh",
+      "call": "runtime.refresh",
+      "implementation": {"path": "crates/leselang-command/src/lib.rs", "contains": "Effect::RuntimeRefresh { runtime_id } => plan_runtime_refresh("},
+      "proof": {"path": "crates/leserpent-cli/tests/leselang_parity.rs", "contains": "fn exported_refresh_lowers_to_the_same_domain_command()"}
+    },
+    {
+      "id": "runtime-capabilities-refresh",
+      "call": "runtime.refresh_capabilities",
+      "implementation": {"path": "crates/leselang-command/src/lib.rs", "contains": "Effect::RuntimeCapabilitiesRefresh { runtime_id } => {"},
+      "proof": {"path": "crates/leserpent-cli/tests/leselang_parity.rs", "contains": "fn exported_capability_refresh_lowers_to_the_same_domain_command()"}
+    },
+    {
+      "id": "runtime-deploy",
+      "call": "runtime.deploy",
+      "implementation": {"path": "crates/leselang-command/src/lib.rs", "contains": "} => plan_runtime_deploy(runtime_id, pipeline_kind, target.as_deref(), context)?,"},
+      "proof": {"path": "crates/leserpent-cli/tests/leselang_parity.rs", "contains": "fn exported_deployment_lowers_to_the_same_confirmed_domain_command()"}
+    },
+    {
+      "id": "debugger-cancel",
+      "call": "debugger.cancel",
+      "implementation": {"path": "crates/leselang-command/src/lib.rs", "contains": "Effect::DebuggerCancel { session_id } => plan_debugger_cancel("},
+      "proof": {"path": "crates/leselang-ui/src/lib.rs", "contains": "fn debugger_waiting_effect_reenters_through_incremental_document()"}
+    },
+    {
+      "id": "ui-presentation",
+      "call": "ui.activate",
+      "implementation": {"path": "crates/leselang-ui/src/lib.rs", "contains": "Effect::UiActivate { node_id } => UiPresentationOperation::Activate {"},
+      "proof": {"path": "crates/leselang-ui/src/lib.rs", "contains": "fn activate_presentation_round_trips_as_a_local_interaction()"}
+    }
+  ],
+  "desktop_bindings": {
+    "proof": {"path": "apps/leserpent-lese/tests/desktop.rs", "contains": "fn desktop_catalog_and_all_vm_proposals_agree()"},
+    "actions": [
+      {"id": "hub-open-tutorial", "call": "hub.open_tutorial"},
+      {"id": "hub-open-language", "call": "hub.open_language"},
+      {"id": "hub-open-review", "call": "hub.open_review"},
+      {"id": "hub-advanced", "call": "hub.advanced"},
+      {"id": "hub-filter-focus", "call": "hub.filter_focus"},
+      {"id": "hub-filter-set", "call": "hub.filter_set", "parameter": {"name": "text", "type": "string"}},
+      {"id": "hub-filter-clear", "call": "hub.filter_clear"},
+      {"id": "hub-open-rule", "call": "hub.open_rule", "parameter": {"name": "card", "type": "string"}},
+      {"id": "hub-open-daemon", "call": "hub.open_daemon", "parameter": {"name": "card", "type": "string"}},
+      {"id": "hub-manage", "call": "hub.manage", "parameter": {"name": "card", "type": "string"}},
+      {"id": "hub-open-runtime", "call": "hub.open_runtime", "parameter": {"name": "row", "type": "string"}},
+      {"id": "rule-edit", "call": "rule.edit", "parameter": {"name": "source", "type": "string"}},
+      {"id": "rule-run", "call": "rule.run"},
+      {"id": "rule-reset", "call": "rule.reset"},
+      {"id": "rule-close", "call": "rule.close"},
+      {"id": "tutorial-select", "call": "tutorial.select", "parameter": {"name": "step", "type": "integer"}},
+      {"id": "tutorial-previous", "call": "tutorial.previous"},
+      {"id": "tutorial-next", "call": "tutorial.next"},
+      {"id": "tutorial-close", "call": "tutorial.close"},
+      {"id": "language-select", "call": "language.select", "parameter": {"name": "preference", "type": "string"}},
+      {"id": "language-pack-source", "call": "language.pack_source", "parameter": {"name": "source", "type": "string"}},
+      {"id": "language-pack-download", "call": "language.pack_download"},
+      {"id": "language-pack-install", "call": "language.pack_install"},
+      {"id": "language-pack-remove", "call": "language.pack_remove"},
+      {"id": "language-apply", "call": "language.apply"},
+      {"id": "language-cancel", "call": "language.cancel"},
+      {"id": "review-pick-file", "call": "review.pick_file", "parameter": {"name": "side", "type": "string"}},
+      {"id": "review-clear-file", "call": "review.clear_file", "parameter": {"name": "side", "type": "string"}},
+      {"id": "review-since", "call": "review.since", "parameter": {"name": "value", "type": "string"}},
+      {"id": "review-pick-rule", "call": "review.pick_rule"},
+      {"id": "review-clear-rule", "call": "review.clear_rule"},
+      {"id": "review-verify-records", "call": "review.verify_records", "parameter": {"name": "mode", "type": "string"}},
+      {"id": "review-pick-record", "call": "review.pick_record", "parameter": {"name": "side", "type": "string"}},
+      {"id": "review-clear-record", "call": "review.clear_record", "parameter": {"name": "side", "type": "string"}},
+      {"id": "review-alias", "call": "review.alias", "parameters": [{"name": "side", "type": "string"}, {"name": "value", "type": "string"}]},
+      {"id": "review-revision", "call": "review.revision", "parameters": [{"name": "side", "type": "string"}, {"name": "value", "type": "string"}]},
+      {"id": "review-compare", "call": "review.compare"},
+      {"id": "review-compare-verify", "call": "review.compare_verify"},
+      {"id": "review-run", "call": "review.run"},
+      {"id": "review-continue", "call": "review.continue"},
+      {"id": "review-why", "call": "review.why"},
+      {"id": "review-previous", "call": "review.previous"},
+      {"id": "review-take-over", "call": "review.take_over"},
+      {"id": "review-hand-back", "call": "review.hand_back"},
+      {"id": "review-end-takeover", "call": "review.end_takeover"}
+    ]
+  },
+  "observations": [
+    {
+      "control": "topology_phase",
+      "field": "value",
+      "source": {"path": "apps/leserpent-lese/src/hub.rs", "contains": "\"topology_phase\" => Some(view.phase.clone())"}
+    },
+    {
+      "control": "snapshot_revision",
+      "field": "value",
+      "source": {"path": "apps/leserpent-lese/src/hub.rs", "contains": "\"snapshot_revision\" => view.snapshot_revision.map("}
+    },
+    {
+      "control": "runtime_count",
+      "field": "value",
+      "source": {"path": "apps/leserpent-lese/src/hub.rs", "contains": "\"runtime_count\" => view.runtime_count.map("}
+    },
+    {
+      "control": "visible_runtime_count",
+      "field": "value",
+      "source": {"path": "apps/leserpent-lese/src/hub.rs", "contains": "\"visible_runtime_count\" => Some(view.visible_runtime_count.to_string())"}
+    },
+    {
+      "control": "refresh",
+      "field": "enabled",
+      "source": {"path": "apps/leserpent-lese/src/hub.rs", "contains": "\"refresh\" => Some(view.refresh_enabled.to_string())"}
+    },
+    {
+      "control": "timeline",
+      "field": "value",
+      "source": {"path": "apps/leserpent-lese/src/harness.rs", "contains": "const TIMELINE: &str = \"timeline\";"}
+    },
+    {
+      "control": "timeline.recorded",
+      "field": "value",
+      "source": {"path": "apps/leserpent-lese/src/harness/timeline.rs", "contains": "\"timeline.recorded\" if self.reported != \"unavailable\""}
+    },
+    {
+      "control": "timeline.clock",
+      "field": "value",
+      "source": {"path": "apps/leserpent-lese/src/harness/timeline.rs", "contains": "\"timeline.clock\" =>"}
+    },
+    {
+      "control": "timeline.gap_a",
+      "field": "value",
+      "source": {"path": "apps/leserpent-lese/src/harness/timeline.rs", "contains": "\"timeline.gap_a\" =>"}
+    },
+    {
+      "control": "timeline.gap_b",
+      "field": "value",
+      "source": {"path": "apps/leserpent-lese/src/harness/timeline.rs", "contains": "\"timeline.gap_b\" =>"}
+    }
+  ]
+}

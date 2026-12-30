@@ -67,6 +67,20 @@ internal sealed partial class SavedEvidenceWindow
                 || a >= b || before.LeseCheck?.Status != "passed")
                 throw new InvalidDataException("Expected ordered bound example spans");
 
+            since.Text = "1797163200136000";
+            await AwaitReviewActivationAsync();
+            if (!resume.Focus(Avalonia.Input.NavigationMethod.Tab) || !resume.IsFocused)
+                throw new InvalidDataException("Continue was not reachable after a cutoff edit");
+            // Invalid fields are rejected synchronously. No pending task is expected.
+            resume.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            if (summary.Text != Text("cutoff_invalid") || since.Text != "1797163200136000"
+                || !since.IsFocused || !resume.IsEnabled || resumeTask != null || visits.Count != 0
+                || calls != 0 || displayed != null)
+                throw new InvalidDataException("Continue did not return to the invalid cutoff with progress intact");
+            CheckInBody(since);
+            CheckInBody(cutoffHint);
+
             since.Text = (a + 1).ToString(CultureInfo.InvariantCulture);
             if (displayed != null || progress.IsVisible || !resume.IsEnabled || reviewResult.IsVisible
                 || !string.IsNullOrEmpty(localWork.Text))
@@ -77,6 +91,9 @@ internal sealed partial class SavedEvidenceWindow
                 || next.Timeline.OverlapMs != before.Timeline.OverlapMs || reviewResult.IsVisible)
                 throw new InvalidDataException("Changing the cutoff did not recompute eligibility");
             ExpectChecks([spans], [], [gapA], ["A", "B"], []);
+            if (await ProbeReasonsAsync() != "why:recorded=span,gap_a=new;cutoff=A:1")
+                throw new InvalidDataException("New cutoff hid the unchanged interval");
+            await ProbeExplanationKeysAsync();
 
             // Still visible does not mean still offered. Even valid syntax must not widen the card.
             planner.IsExpanded = true;
@@ -103,29 +120,44 @@ internal sealed partial class SavedEvidenceWindow
             since.Text = a.ToString(CultureInfo.InvariantCulture);
             await StartContinuation();
             ExpectChecks([spans], [], [], ["A", "B"], [gapA]);
+            if (await ProbeReasonsAsync() != "why:recorded=span,gap_a=removed")
+                throw new InvalidDataException("A last event at the cutoff must not be described as earlier");
             if (ruleResult.Text != Text("rule_passed") || reviewResult.IsVisible || visits.Count != 0)
                 throw new InvalidDataException("Rule did not run independently");
             since.Text = (a + 1).ToString(CultureInfo.InvariantCulture);
+            await AwaitReviewActivationAsync();
             await StartContinuation();
             ExpectChecks([spans], [gapA], [], ["A", "B"], []);
             if (!visits.SequenceEqual([gapA]) || ruleResult.Text != Text("rule_rejected"))
                 throw new InvalidDataException("Continue did not isolate the new gap");
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            CheckInBody(progress);
+            if (progress.Bounds.Bottom - cutoffExplanation.Bounds.Top <= reviewBody.Viewport.Height)
+                CheckInBody(cutoffExplanation);
 
             SelectFile(right, export);
             await StartContinuation();
             ExpectChecks([gapA], [spans], [], ["A"], []);
+            if (await ProbeReasonsAsync() != "why:recorded=selection:B,gap_a=gap;cutoff=A:1")
+                throw new InvalidDataException("Reselecting B was confused with a change to A");
             if (!visits.SequenceEqual([gapA, spans]))
                 throw new InvalidDataException("Re-selecting B retained a two-source conclusion");
 
             since.Text = (b + 1).ToString(CultureInfo.InvariantCulture);
-            await ProbePartialContinuationAsync(Visit);
+            await ProbePartialContinuationAsync(Visit, b + 1 - a);
             if (!visits.SequenceEqual([gapA, spans, gapA, gapB, gapB]) || calls != 1)
                 throw new InvalidDataException("Resume retried the completed row or asked a model");
             ExpectChecks([spans], [gapA, gapB], [], ["A", "B"], []);
+            if (await ProbeReasonsAsync() != FormattableString.Invariant(
+                $"why:recorded=span,gap_a=condition,gap_b=new;cutoff=A:{b + 1 - a},B:1"))
+                throw new InvalidDataException("Completing the second gap lost the original cutoff reasons");
             if (reviewResult.IsVisible || summary.Text != Text("gaps") || ruleResult.Text != Text("rule_rejected"))
                 throw new InvalidDataException("Row checks promoted the comparison or created a full receipt");
             clearPrevious.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             ExpectChecks([], [gapA, gapB], [spans], [], []);
+            if (why.IsVisible || why.IsExpanded || !string.IsNullOrEmpty(whyText.Text)
+                || !cutoffExplanation.IsVisible)
+                throw new InvalidDataException("Clearing history must remove only historical reasons");
             await StartContinuation();
             ExpectChecks([], [spans, gapA, gapB], [], [], []);
             if (visits.Count != 6 || visits[^1] != spans || calls != 1)
@@ -133,6 +165,8 @@ internal sealed partial class SavedEvidenceWindow
             CheckVerified(await StartReview());
             await ProbeContinuationOwnershipAsync(export, a, Visit);
             if (calls != 1) throw new InvalidDataException("A replacement requested a model");
+            Console.WriteLine("Saved continuation feedback: invalid_focused=true progress_visible=true " +
+                "unverified_visible=true reading_preserved=true");
             Console.WriteLine("Saved continuation: cutoff_kept=recorded pending=gap_a scoped=true retired=true " +
                 "reselect=true partial=true rejected_receipt=true remaining_only=true rule_independent=true " +
                 "whole_separate=true provider=memory");
@@ -147,7 +181,7 @@ internal sealed partial class SavedEvidenceWindow
     }
 
     private async Task ProbePartialContinuationAsync(
-        Func<TimelineExecution, CancellationToken, Task<ReadOnlyMemory<byte>>> execute)
+        Func<TimelineExecution, CancellationToken, Task<ReadOnlyMemory<byte>>> execute, long beforeA)
     {
         var second = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -169,6 +203,11 @@ internal sealed partial class SavedEvidenceWindow
             if (await Task.WhenAny(pending, second.Task) != second.Task)
                 throw new InvalidDataException("Second row not dispatched");
             ExpectChecks(["timeline.recorded"], ["timeline.gap_a"], ["timeline.gap_b"], ["A", "B"], []);
+            if (whyText.Text != $"{Text("time_recorded")}: {Text("why_span")}\n\n" +
+                    $"{Text("review_gap_a")}: {Text("why_condition")}\n\n" +
+                    $"{Text("review_gap_b")}: {Text("why_new")}"
+                || cutoffExplanation.Text != DesktopHubCatalogs.Format(locale, "evidence.why_both", beforeA, 1))
+                throw new InvalidDataException("A moved cutoff and a new second gap must have different explanations");
             cancelReview.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             resume.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             if (pendingReview is not { IsCancellationRequested: true } || pending.IsCompleted
@@ -184,12 +223,30 @@ internal sealed partial class SavedEvidenceWindow
         if (reviewResult.IsVisible || !resume.IsEnabled)
             throw new InvalidDataException("Late reply affected a new attempt");
         visitRow = (_, _) => Task.FromResult(stale);
+        await AwaitReviewActivationAsync();
         await StartContinuation();
         if (reviewResult.Text != Text("resume_unverified") || !resume.IsEnabled)
             throw new InvalidDataException("Old receipt accepted for the same row");
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        CheckInBody(reviewResult);
         ExpectChecks(["timeline.recorded"], ["timeline.gap_a"], ["timeline.gap_b"], ["A", "B"], []);
-        visitRow = execute;
+        await AwaitReviewActivationAsync();
+        visitRow = async (request, token) =>
+        {
+            var reply = await execute(request, token);
+            left.Alias.Focus();
+            left.Alias.SelectAll();
+            reviewBody.ScrollToHome();
+            UpdateLayout();
+            CheckInBody(left.Alias);
+            return reply;
+        };
         await StartContinuation();
+        visitRow = execute;
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        CheckInBody(left.Alias);
+        if (!left.Alias.IsFocused || left.Alias.SelectedText != left.Alias.Text)
+            throw new InvalidDataException("Continue interrupted a reader after the last row");
     }
 
     private async Task ProbeContinuationOwnershipAsync(string export, long lastA,
@@ -225,9 +282,15 @@ internal sealed partial class SavedEvidenceWindow
         if (!resume.IsEnabled || reviewResult.IsVisible)
             throw new InvalidDataException("A replaced visit changed the new result");
 
-        // Without inherited checks, clearing history has no effect on the active grant.
         since.Text = lastA.ToString(CultureInfo.InvariantCulture);
+        SelectFile(left, left.Path);
+        SelectFile(right, export);
         await CompareAsync();
+        ExpectChecks([], [], [spans], [], [gap]);
+        if (await ProbeReasonsAsync() != "why:recorded=selection:A+selection:B,gap_a=removed")
+            throw new InvalidDataException("Only one of two reselections was explained");
+
+        // Without inherited checks, clearing history has no effect on the active grant.
         await CompareAsync();
         ExpectChecks([], [], [spans], ["A", "B"], []);
         await HoldReceipt(() =>

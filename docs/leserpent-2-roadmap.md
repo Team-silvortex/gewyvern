@@ -7,7 +7,7 @@ defines the invariant destination; this page defines ordered delivery gates.
 The delivery sequence was capability-gated, not date-gated. Its completed gates
 remain the maintenance baseline for the released system.
 
-Current implementation checkpoint: shared release `v2.9.8`. The
+Current implementation checkpoint: shared release `v2.9.9`. The
 [project status tensor](project-status-system.md) remains authoritative for
 per-feature maturity, evidence, dependencies, and next gates.
 
@@ -60,6 +60,7 @@ guest trials below concern manual visits, not model-generated reads.
 | B restarts or has a reconciled but incomplete run | Do not carry counters across runs. Show loss even with `final_accounted=true`; never add successive cumulative snapshots. |
 | Replace B during a read or review (since 2.9.8) | Retire the answer and approval immediately. Keep A and the rule selected. [Compare and verify](../LESERPENT.md#verify-a-timeline-readback) reads both inputs again. One earlier summary is available for comparison only, not as a source or an approval. |
 | Reopen a saved review (since 2.9.8) | [Restore the choices](../LESERPENT.md#continue-after-reopening). Require current sessions for connected sources and a new comparison before crediting any checks. |
+| Take control during a [desktop Lese review](../apps/leserpent-lese/README.md#saved-review) (since 2.9.9) | A key, click or edit during a script pause reserves release to the person. After return, compare the new conditions, keep supported rows and check only what remains. A new offer cannot release a human takeover or replay an interrupted click. |
 
 Use the [collector accounting rules](live-udp-capture.md#loss-and-recovery).
 The [historical Linux DNS fixture](fixtures/gewyvern_product_dns_linux_x86_64_20261113.json)
@@ -350,7 +351,7 @@ development build, not this bundle.
 
 #### Continue After An Edit
 
-**December 30, 2026, working tree.** [Continue checks](../LESERPENT.md#continue-after-an-edit)
+**December 30, 2026, local trial.** [Continue checks](../LESERPENT.md#continue-after-an-edit)
 keeps checks that still apply, not the old decision or its authority.
 With the saved DNS examples, moving the cutoff by one millisecond
 changed the answer from overlapping facts to gaps. The recorded overlap
@@ -361,10 +362,15 @@ separates the CLI observations, Hub checks and private macOS build.
 
 The operator can inspect the remainder before continuing. Continuing
 does not ask a provider or approve its programs. A new model proposal
-requires an explicit request and its own review. The next usability
-question is whether someone can tell, without knowing Lese, why an
-interval remains valid while the answer has changed. This has not been
-tested with first-time users. That trial used one window.
+requires an explicit request and its own review. That trial used one window.
+
+**Follow-up in 2.9.9.** The [local window checks](../project/status/evidence/leserpent_review_reasons_20261230.json)
+cover the visible distance from the cutoff and **Why these checks?**.
+The first explains why a gap need not change the interval. The second
+explains which checks carried over, including after a reselection. The
+open question is whether first-time users can tell what changed and
+decide what to do next without learning Lese. We tested the controls,
+not that understanding.
 
 #### Continue After Reopening
 
@@ -382,6 +388,26 @@ labels and equal durations did not excuse changed source identity.
 Still open: first-use comprehension, forced system shutdown during a
 write, and restarts against independently hosted collectors. This is
 not cross-device delegation.
+
+#### Take Over A Review
+
+**Since 2.9.9.** In the [desktop Hub](../LESERPENT.md#take-over-a-review)
+a person can interrupt a comparison, a row check or a proposal. Editing
+starts immediately. The previous request must finish before the next read
+can start. Handing back always rereads both sources. It does not replay
+the model request, even if the person changes nothing.
+
+The [local trial](../project/status/evidence/leserpent_timeline_takeover_20261230.json) held
+valid replies until after takeover. With the same saved sources, a one
+millisecond cutoff change kept a confirmed 19 ms interval but not an
+unconfirmed one. Replacing B under the same name forced a new check even
+though the interval was identical. A second interruption kept the first
+confirmed gap. A missing receipt stopped the rest of the checks.
+
+Two local daemons with synthetic publications supplied a separate clock
+case. The old reply did not count and the next read measured the clock
+again. These are not independent hosts. First-use comprehension, a real
+provider's cancellation or billing, and unattended work remain unverified.
 
 #### Harness Readback Trial
 
@@ -462,7 +488,9 @@ See the [repeat procedure](development.md#leserpent-session-comparison).
 The post-release [Leselang extraction readiness track](leselang-embedding.md#repository-extraction-readiness)
 continues in the 2.3.0-and-later development phase. Repository bootstrap is separate
 from full runtime acceptance: the native foundation has a local MIT `leselang`
-repository, and the product now pins its published 0.5.1 Git revision.
+repository. Gewyvern 2.9.9 pins the
+[LeseLang 0.5.2 source](leselang-repository-handoff.md#current-version),
+up from 0.5.1 in Gewyvern 2.9.8.
 Complete host verticals, durable recovery and reference-adapter parity still gate
 full runtime acceptance, with no replacement version or date. This is not a claim of full VM independence
 or a rewrite of the completed 2.0 delivery record. The development phase does

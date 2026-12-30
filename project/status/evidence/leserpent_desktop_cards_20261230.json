@@ -1,0 +1,287 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-30",
+  "status": "local_working_tree",
+  "base_commit": "1ded9f1882ef56868c3b18354713d0ca97faf00b",
+  "cell": "leserpent-2/ui-renderers/frontend-functional-parity",
+  "scope": "Post-2.9.8 desktop action parity. Four card entry points and four editor actions. The read-only rule interpreter and the product operation inventory have no new grants.",
+  "build": {
+    "host": "macOS 27.0.1 (26A434) arm64",
+    "desktop": "Managed Release, .NET SDK 10.0.201, Avalonia 12.1.0",
+    "leselang_version": "0.5.2",
+    "leselang_revision": "18e6d83c0eacebb96969839f1cd5e781ce6d22a5",
+    "sha256": {
+      "Leserpent.Avalonia.dll": "0b8f32585a51cafabef05c1c9541029d10bd83d5cc5abdc1bb5c0105436195fd",
+      "leserpent-lese": "02a7dc212929dc40b3fc5c325bbef1a1b33a314d3a22beec00449c641e545f1c"
+    }
+  },
+  "inventory": {
+    "command": "gewyvern_status lese --json",
+    "catalog": "leserpent-lese --desktop-catalog",
+    "desktop": "26/75",
+    "hub": "11/19",
+    "product": "9/26 (overlaps desktop, not additive)",
+    "groups": {
+      "hub-navigation": [
+        "hub-open-tutorial",
+        "hub-open-language",
+        "hub-open-review",
+        "hub-advanced"
+      ],
+      "hub-card-navigation": [
+        "hub-open-daemon",
+        "hub-manage",
+        "hub-open-rule",
+        "hub-open-runtime"
+      ],
+      "hub-filter": [
+        "hub-filter-focus",
+        "hub-filter-set",
+        "hub-filter-clear"
+      ],
+      "rule": [
+        "rule-edit",
+        "rule-run",
+        "rule-reset",
+        "rule-close"
+      ],
+      "language": [
+        "language-select",
+        "language-pack-source",
+        "language-pack-download",
+        "language-pack-install",
+        "language-pack-remove",
+        "language-apply",
+        "language-cancel"
+      ],
+      "tutorial": [
+        "tutorial-select",
+        "tutorial-previous",
+        "tutorial-next",
+        "tutorial-close"
+      ]
+    },
+    "compared": "All 26 bound IDs and call signatures match the helper catalog. Each ID has at least one applied receipt in the native regression. Observe is not counted."
+  },
+  "native": {
+    "command": "--verify-desktop-lese",
+    "exit_code": 0,
+    "requests": 105,
+    "counts": {
+      "invalid": 4,
+      "applied": 55,
+      "disabled": 10,
+      "denied": 1,
+      "compile_error": 1,
+      "stale": 13,
+      "invalid_argument": 2,
+      "cancelled": 1,
+      "superseded": 2,
+      "observed": 12,
+      "pending": 4
+    },
+    "distinct_applied": 26,
+    "windows": [
+      "HubWindow:NSWindow",
+      "DesktopTutorialWindow:NSWindow",
+      "DesktopLanguageWindow:NSWindow",
+      "SavedEvidenceWindow:NSWindow",
+      "HubRuleWindow:NSWindow",
+      "DesktopConnectionWindow:NSWindow",
+      "RemoteMainWindow:NSWindow",
+      "RemoteRuntimeWorkspaceWindow:NSWindow"
+    ],
+    "first_applied_step": {
+      "hub-filter-focus": 3,
+      "hub-filter-set": 4,
+      "hub-filter-clear": 6,
+      "hub-advanced": 12,
+      "hub-open-tutorial": 16,
+      "tutorial-select": 18,
+      "tutorial-next": 22,
+      "tutorial-previous": 23,
+      "tutorial-close": 25,
+      "hub-open-language": 29,
+      "language-select": 31,
+      "language-cancel": 33,
+      "language-pack-source": 37,
+      "language-pack-download": 38,
+      "language-pack-remove": 39,
+      "language-pack-install": 41,
+      "language-apply": 44,
+      "hub-open-review": 47,
+      "hub-open-rule": 65,
+      "rule-run": 67,
+      "rule-edit": 68,
+      "rule-reset": 70,
+      "rule-close": 83,
+      "hub-manage": 85,
+      "hub-open-daemon": 87,
+      "hub-open-runtime": 91
+    },
+    "checks": [
+      "56-64: no combined observe and action, no recycled handle, wrong handle kind, local Manage disabled, filtered rows and same-revision snapshot replacement cannot retarget.",
+      "65-84: refresh of the other card preserves the selected offer. Passed, rejected, denied and compile_error remain separate from action status. Empty draft disabled. A-B-A, in-flight edit and owner snapshot replacement invalidate old work.",
+      "85-96: saved settings, two distinct session owners, green workspace, delayed blue workspace pending then open with no second action.",
+      "97-105: close before arrival, manual close and reopen before first observation, removed target, and close between queue and readback do not create false completion."
+    ],
+    "repetitions": 3,
+    "per_run": "Each run reported the same 105 ordered steps. The probe also checks that only the current route can expose cards, filter focus, the selected lesson, language draft or an editor result."
+  },
+  "stdio": {
+    "command": "--verify-desktop-lese --stdio",
+    "exit_code": 0,
+    "requests": 28,
+    "counts": {
+      "applied": 20,
+      "stale": 2,
+      "disabled": 2,
+      "observed": 4
+    },
+    "distinct_applied": 10,
+    "action_ids": [
+      "hub-open-rule",
+      "rule-run",
+      "rule-edit",
+      "rule-reset",
+      "rule-close",
+      "hub-manage",
+      "hub-filter-set",
+      "hub-open-runtime",
+      "hub-open-daemon",
+      "hub-filter-clear"
+    ],
+    "all_eight_added_actions_applied": true,
+    "ids": "Each response matched the request and consumed the previous next_request_id. All 29 offers including ready were distinct.",
+    "step_columns": ["request", "requested_call", "status", "window", "rule_result_or_destination", "filter_focused", "receipt_action_id"],
+    "steps": [
+      [1, "hub.open_rule", "applied", "rule", "rule", false, "hub-open-rule"],
+      [2, "rule.run", "applied", "rule", "passed", false, "rule-run"],
+      [3, "rule.edit", "applied", "rule", "rule", false, "rule-edit"],
+      [4, "rule.run", "applied", "rule", "rejected", false, "rule-run"],
+      [5, "rule.close", "stale", "rule", "empty", false, ""],
+      [6, "rule.run", "disabled", "rule", "empty", false, "rule-run"],
+      [7, "rule.reset", "applied", "rule", "rule", false, "rule-reset"],
+      [8, "rule.run", "applied", "rule", "passed", false, "rule-run"],
+      [9, "rule.close", "applied", "hub", "", false, "rule-close"],
+      [10, "hub.manage", "applied", "blocked", "connection", false, "hub-manage"],
+      [11, "observe", "observed", "hub", "", false, ""],
+      [12, "hub.filter_set", "applied", "hub", "", false, "hub-filter-set"],
+      [13, "hub.open_rule", "applied", "rule", "rule", false, "hub-open-rule"],
+      [14, "rule.run", "applied", "rule", "passed", false, "rule-run"],
+      [15, "rule.edit", "applied", "rule", "rule", false, "rule-edit"],
+      [16, "rule.run", "applied", "rule", "no_reads", false, "rule-run"],
+      [17, "rule.reset", "applied", "rule", "rule", false, "rule-reset"],
+      [18, "rule.close", "applied", "hub", "", false, "rule-close"],
+      [19, "hub.open_runtime", "applied", "blocked", "runtime", false, "hub-open-runtime"],
+      [20, "observe", "observed", "hub", "", false, ""],
+      [21, "hub.filter_set", "applied", "hub", "", false, "hub-filter-set"],
+      [22, "hub.open_daemon", "applied", "blocked", "daemon", false, "hub-open-daemon"],
+      [23, "observe", "observed", "hub", "", false, ""],
+      [24, "hub.manage", "disabled", "hub", "", false, "hub-manage"],
+      [25, "hub.filter_clear", "applied", "hub", "", true, "hub-filter-clear"],
+      [26, "hub.open_runtime", "stale", "hub", "", true, "hub-open-runtime"],
+      [27, "hub.open_runtime", "applied", "blocked", "runtime", false, "hub-open-runtime"],
+      [28, "observe", "observed", "hub", "", true, ""]
+    ],
+    "independent_native_checks": [
+      "macOS accessibility tree showed rule not met (one observation). Manually reset, ran example (two observations), then Command+A and Backspace. No empty announcement crash. Run disabled; old close was stale. A new reset, run and close succeeded.",
+      "The management window showed the selected synthetic endpoint. Green workspace returned to green-only remote session, blue workspace to blue-only local session. After closing both sessions the Hub again showed both rows."
+    ],
+    "app_sha256": "0b8f32585a51cafabef05c1c9541029d10bd83d5cc5abdc1bb5c0105436195fd",
+    "build_scope": "Managed Release. Counts exclude ready. The same 28 operations and observations were repeated on NativeAOT."
+  },
+  "nativeaot": {
+    "platform": "osx-arm64",
+    "profile": "NativeAot",
+    "toolchain": "10.0.14",
+    "sha256": {
+      "Leserpent.Avalonia": "d40dad266d4940776d79ba7f7a1ba56a64e923b1f308856c9c9a9f5413ee1e47",
+      "leserpent-lese": "02a7dc212929dc40b3fc5c325bbef1a1b33a314d3a22beec00449c641e545f1c"
+    },
+    "publish_exit_code": 0,
+    "debug_info": "The temporary NativeAOT publish emitted two missing Clang module-cache warnings while preparing debug information. Runtime probes were run against the produced executable, not a debug-symbol package.",
+    "native": {
+      "command": "--verify-desktop-lese",
+      "repetitions": 3,
+      "exit_code": 0,
+      "requests_per_run": 105,
+      "identical_step_lines": true,
+      "compared": "All action, status, view, rule and destination log lines match across the three managed and three NativeAOT runs."
+    },
+    "stdio": {
+      "command": "--verify-desktop-lese --stdio",
+      "exit_code": 0,
+      "requests": 28,
+      "identical_normalized_receipts": true,
+      "compared": "Ready plus all 28 replies. Checked request ID chaining, unique offers, fresh handles and target equality first. Compared all fields with opaque IDs normalized to offer and row position. See stdio.steps for the shared redacted trace."
+    },
+    "foreground": {
+      "command": "--verify-hub-topology --foreground",
+      "validated_runs": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    }
+  },
+  "related_probes": {
+    "commands": [
+      "--verify-desktop-language-controls",
+      "--verify-desktop-tutorial",
+      "--verify-hub-topology",
+      "--verify-hub-lese",
+      "--verify-desktop-readability",
+      "--verify-desktop-localization",
+      "--verify-remote-shell-controls",
+      "--verify-desktop-connect-controls",
+      "--verify-connection-management-controls"
+    ],
+    "completed_each": 9,
+    "scope": "The managed and NativeAOT builds each ran the nine commands on fixtures. All emitted their expected success summaries with exit 0. Detached readability is not native interaction.",
+    "per_build": {
+      "native_language_samples": 240,
+      "native_tutorial_samples": 720,
+      "rule_layout_samples": 32,
+      "detached_readability_locales": 30
+    },
+    "launch_difference": "Direct launches of the seven window checks inside temporary bundles printed sandbox_extension_issue_file_to_process on the app path, despite completion. The two checks without native windows did not. No permissions were changed.",
+    "launch_comparison": "Separate from the three in-process repetitions per build, open -n -W launched those seven window checks and --verify-desktop-lese once per build. All 16 runs matched the direct-run success lines and both 105-step traces matched. The path warning did not recur. These are not installed-package tests."
+  },
+  "earlier_failures": [
+    "Before scoping control readback to its route, request 27 of the first full managed and NativeAOT comparison differed only in filter_focused: false vs true while the workspace was open and the route was blocked. A retained owner focus with two modeless windows then failed at step 51 on the managed build (exit 2). The final probe retains this case. A blocked view no longer advertises another window's focus, page or draft.",
+    "In that earlier comparison, a stale test-side accessibility reference reopened the previous temporary bundle without the sample flag. That view was discarded; the extra instance was closed. Final checks used separate bindings and verified synthetic window titles and owners.",
+    "Before fix, manual Reset after reading the rejection in the macOS accessibility tree terminated the app with NSInvalidArgumentException in raiseLiveRegionChanged. The initial window-only pass had not exercised this. The live setting check then failed before the fix and passed after it.",
+    "Before fix, a workspace manually reopened before the first readback was counted as the pending request's destination. Also reproduced pending with a closed session and no destination. Final negative checks retire both cases.",
+    "The old topology probe lost logical focus while inactive. A strict setup trial from the terminal timed out without native activation. In early foreground trials activation was lost at different points, including after periodic refresh. The process responsible for the focus change was not determined; these failures are not part of the later six-run set."
+  ],
+  "limits": [
+    "Synthetic local and remote identities and independent single-row snapshots. No live daemon, login, network download, production account, deployment or mutation was tested.",
+    "Temporary macOS verification bundles only, not the installed application or a release. Accessibility tree and simulated keyboard input, not physical keyboard input or a VoiceOver listening test.",
+    "Coverage is limited to the audited action inventory. No assertion of controls inside session, connection, review or workspace windows. Observer messages do not add actions."
+  ],
+  "focus": {
+    "isolation": "The final foreground runs of both temporary bundles used an empty process environment with explicitly scoped paths, a disposable home and the managed runtime root where needed. An earlier launch request was blocked before execution and was not counted.",
+    "logical": {
+      "command": "--verify-hub-topology",
+      "native_activation_required": false,
+      "exit_code": 0
+    },
+    "foreground": {
+      "command": "--verify-hub-topology --foreground",
+      "native_activation_required": true,
+      "validated_runs": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "checks": "Each launch of the matching temporary .app via macOS open -n -W had all three completion markers plus the strict scope and no failure message. The launcher exit alone was not used."
+    }
+  }
+}

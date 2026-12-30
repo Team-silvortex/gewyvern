@@ -110,6 +110,45 @@ fn restart_reuses_only_the_recorded_interval_and_measures_clock_again() {
 
 #[test]
 #[ignore = "requires built leserpentd, sibling leserpent-lese and a desktop session"]
+fn takeover_discards_the_late_clock_receipt_and_hand_back_rereads_each_source_once() {
+    let daemon = std::env::var_os("LESERPENTD_PATH").expect("set LESERPENTD_PATH");
+    let a = Target::authenticated(&running(LEFT, 0), Case::ClockDelta(0));
+    let b = Target::authenticated(&running(RIGHT, -24000), Case::ClockDelta(-24000));
+    let east = fixtures::Temp::new();
+    let west = fixtures::Temp::new();
+    let peer_token = "test-issuer-peer-222222222222222222222222";
+    let first = process::free_address();
+    let _primary = process::start(&daemon, &east, TLS, &[("dns", &a)], first);
+    let second = process::free_address();
+    let _peer = process::start(&daemon, &west, peer_token, &[("dns", &b)], second);
+    let (_, mut window) = pair_clients(&daemon, peer_token, (&east, first), (&west, second));
+
+    assert_band(&window.read_reviewed()["timeline"], -24000);
+    assert_band(&window.read()["timeline"], -24000);
+    let mut expected = json!({
+        "schema_version":1, "unchanged_sources":["A","B"], "still_supported":["timeline.recorded"],
+        "checked_now":[], "pending":["timeline.clock"], "no_longer_checkable":[]
+    });
+    assert_eq!(window.work(), expected);
+    assert_eq!((a.count(), b.count()), (10, 10));
+
+    // The held clock receipt returns after takeover and drains before "taken".
+    window.checkpoint(b't', "taken");
+    assert_eq!(window.work(), expected);
+    window.checkpoint(b'y', "why:recorded=span,clock=clock");
+    assert_eq!((a.count(), b.count()), (10, 10));
+
+    expected["checked_now"] = json!(["timeline.clock"]);
+    expected["pending"] = json!([]);
+    assert_eq!(window.hand_back(), expected);
+    window.checkpoint(b'y', "why:recorded=span,clock=clock");
+    assert_eq!((a.count(), b.count()), (15, 15));
+    assert_eq!(window.work(), expected);
+    window.close();
+}
+
+#[test]
+#[ignore = "requires built leserpentd, sibling leserpent-lese and a desktop session"]
 fn hub_and_cli_measure_fresh_intervals_and_clear_them_on_disconnect() {
     let daemon = std::env::var_os("LESERPENTD_PATH").expect("set LESERPENTD_PATH");
     let a = Target::authenticated(&running(LEFT, 0), Case::ClockDelta(0));

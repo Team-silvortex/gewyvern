@@ -14,6 +14,8 @@ mod restart;
 mod restart_live;
 #[path = "live_evidence/same_name.rs"]
 mod same_name;
+#[path = "live_evidence/takeover.rs"]
+mod takeover;
 #[path = "live_evidence/timeline.rs"]
 mod timeline;
 

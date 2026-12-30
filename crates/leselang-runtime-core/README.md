@@ -7,9 +7,11 @@ Native development belongs to the independent MIT repository.
 
 ## Documentation Owner
 
-- [Pinned runtime-core source](https://github.com/Team-silvortex/leselang/tree/7e864cd7b05cdbe26a2fa516f19ab72f2d561539/crates/leselang-runtime-core): authoritative implementation.
-- [Pinned runtime-core guide](https://github.com/Team-silvortex/leselang/blob/7e864cd7b05cdbe26a2fa516f19ab72f2d561539/crates/leselang-runtime-core/README.md): current package responsibilities and native checks.
-- [Pinned historical provenance](https://github.com/Team-silvortex/leselang/blob/7e864cd7b05cdbe26a2fa516f19ab72f2d561539/docs/provenance/runtime-core-baseline.md): the original detailed capture, dispatch and recovery boundaries.
+Gewyvern 2.9.9 pins the LeseLang 0.5.2 source.
+
+- [Pinned runtime-core source](https://github.com/Team-silvortex/leselang/tree/18e6d83c0eacebb96969839f1cd5e781ce6d22a5/crates/leselang-runtime-core): authoritative implementation.
+- [Pinned runtime-core guide](https://github.com/Team-silvortex/leselang/blob/18e6d83c0eacebb96969839f1cd5e781ce6d22a5/crates/leselang-runtime-core/README.md): current package responsibilities and native checks.
+- [Pinned historical provenance](https://github.com/Team-silvortex/leselang/blob/18e6d83c0eacebb96969839f1cd5e781ce6d22a5/docs/provenance/runtime-core-baseline.md): the original detailed capture, dispatch and recovery boundaries.
 - [Product embedding contracts](../../docs/leselang-embedding.md): Leserpent policy, authority, wire and durable-state obligations.
 - [Repository handoff](../../docs/leselang-repository-handoff.md#runtime-documentation-ownership): current source ownership and verification rules.
 

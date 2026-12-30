@@ -14,13 +14,14 @@ internal sealed partial class SavedEvidenceWindow : Window
     private readonly TextBlock ruleFile = Label("", LeserpentTheme.Muted);
     private readonly TextBlock ruleResult = Label("", LeserpentTheme.Body);
     private string? rulePath;
-    private readonly TextBox since = new() { MaxLength = 15 };
+    // Allow overlong numbers to be rejected, not silently truncated to a valid value.
+    private readonly TextBox since = new() { MaxLength = 64 };
     private readonly CheckBox live = new();
     private readonly CheckBox verifyRecords = new();
-    private readonly StackPanel form = new() { Spacing = 12, Margin = new Thickness(20) };
+    private readonly StackPanel form = new() { Spacing = 10, Margin = new Thickness(18, 14, 18, 18) };
     private readonly Side left = new("A");
     private readonly Side right = new("B");
-    private enum PickerState { Idle, Waiting, Superseded }
+    private enum PickerState { Idle, Waiting, Applying, Superseded }
     private PickerState picker;
     private bool busy => picker != PickerState.Idle || pendingComparison != null;
 
@@ -30,7 +31,7 @@ internal sealed partial class SavedEvidenceWindow : Window
         public object Selection { get; private set; } = new();
         public void Replace() => Selection = new();
         public string Name { get; } = name;
-        public StackPanel Offline { get; } = new() { Spacing = 10 };
+        public StackPanel Offline { get; } = new() { Spacing = 8 };
         public StackPanel Online { get; } = new() { Spacing = 8 };
         public ComboBox Daemons { get; } = SelectorBox();
         public ComboBox Choices { get; } = SelectorBox();
@@ -44,7 +45,12 @@ internal sealed partial class SavedEvidenceWindow : Window
         public TextBlock File { get; } = Label("", LeserpentTheme.Muted);
         public string? RecordPath { get; set; }
         public StackPanel RecordFields { get; } = new() { Spacing = 8, IsVisible = false };
-        public TextBox Revision { get; } = new() { MaxLength = 20 };
+        public TextBox Revision { get; } = new() { MaxLength = 64 };
+        public TextBlock RevisionHint { get; } = Label("", LeserpentTheme.ErrorText);
+        public Button PickFile { get; } = new();
+        public Button ClearFile { get; } = new();
+        public Button PickRecord { get; } = new();
+        public Button ClearRecord { get; } = new();
         public TextBlock RecordFile { get; } = Label("", LeserpentTheme.Muted);
         public StackPanel Result { get; } = new() { Spacing = 6 };
 
@@ -71,7 +77,7 @@ internal sealed partial class SavedEvidenceWindow : Window
         form.Children.Add(Label(Title, LeserpentTheme.Primary, 22));
         var intro = Label("", LeserpentTheme.Body);
         live.Content = Label(Text("live"), LeserpentTheme.Body);
-        live.IsEnabled = choices.Count > 0;
+        live.IsEnabled = live.IsVisible = choices.Count > 0;
         live.IsChecked = choices.Count >= 2 || choices.Count == 1
             && choices[0].Runtimes.Count(item => item.Revision > 0) >= 2;
         Identify(live, "live", Text("live"));
@@ -88,8 +94,7 @@ internal sealed partial class SavedEvidenceWindow : Window
             var online = live.IsChecked == true;
             left.Online.IsVisible = right.Online.IsVisible = online;
             left.Offline.IsVisible = right.Offline.IsVisible = verifyRecords.IsVisible = !online;
-            intro.Text = online ? Text("live_note")
-                : choices.Count == 0 ? Text("no_live") : Text("offline_note");
+            intro.Text = online ? Text("live_note") : Text("offline_note");
             note.IsVisible = left.RecordFields.IsVisible = right.RecordFields.IsVisible =
                 !online && verifyRecords.IsChecked == true;
             InvalidateComparison();
@@ -103,13 +108,7 @@ internal sealed partial class SavedEvidenceWindow : Window
         verifyRecords.IsCheckedChanged += (_, _) => UpdateMode();
         form.Children.Add(verifyRecords);
         form.Children.Add(note);
-        var cards = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,*"),
-            RowDefinitions = new RowDefinitions("Auto,Auto"),
-        };
-        var first = Card(left);
-        var second = Card(right);
+        form.Children.Add(Pair(Card(left), Card(right)));
         left.Daemons.ItemsSource = right.Daemons.ItemsSource = choices;
         if (choices.Count > 0)
         {
@@ -118,42 +117,24 @@ internal sealed partial class SavedEvidenceWindow : Window
             if (choices.Count == 1 && right.Choices.ItemCount >= 2)
                 right.Choices.SelectedIndex = 1;
         }
+        AddFilters();
         UpdateMode();
-        cards.Children.Add(first);
-        cards.Children.Add(second);
-        void ArrangeCards(bool stacked)
-        {
-            Grid.SetColumnSpan(first, stacked ? 2 : 1);
-            Grid.SetColumnSpan(second, stacked ? 2 : 1);
-            Grid.SetColumn(second, stacked ? 0 : 1);
-            Grid.SetRow(second, stacked ? 1 : 0);
-        }
-        ArrangeCards(false);
-        cards.SizeChanged += (_, e) => ArrangeCards(e.NewSize.Width < 680);
-        since.PlaceholderText = Text("since");
-        Identify(since, "since", Text("since"));
-        WatchInput(since);
-        var rule = new Button { Content = Text("rule"), Margin = new Thickness(0, 0, 8, 0) };
-        pickers.Add(rule);
-        var clearRule = new Button { Content = locale.Text(DesktopTextKey.Clear) };
-        Identify(rule, "rule", Text("rule"));
-        Identify(clearRule, "rule-clear", $"{Text("rule")}: {clearRule.Content}");
-        rule.Click += async (_, _) => await PickAsync("rule", "lese", SelectRule);
-        clearRule.Click += (_, _) => SelectRule(null);
-        form.Children.Add(new WrapPanel { Children = { rule, clearRule } });
-        form.Children.Add(ruleFile);
-        ruleFile.IsVisible = false;
-        ruleResult.IsVisible = false;
-        form.Children.Add(since);
         AddComparisonActions();
-        if (reviews != null) AddRestart(reviews);
+        summary.IsVisible = false;
+        summary.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBlock.TextProperty) summary.IsVisible = !string.IsNullOrEmpty(summary.Text);
+        };
         form.Children.Add(summary);
         form.Children.Add(ruleResult);
         form.Children.Add(timeline);
         AddContinuation();
+        if (reviews != null) AddRestart(reviews);
         form.Children.Add(HarnessPanel());
-        form.Children.Add(cards);
-        Content = new ScrollViewer { Content = form };
+        results.Child = Pair(ResultCard(left), ResultCard(right));
+        form.Children.Add(results);
+        Content = WithTakeoverBar();
+        ObserveLeseReview();
         Closed += (_, _) =>
         {
             lifetime.Cancel();
@@ -163,6 +144,14 @@ internal sealed partial class SavedEvidenceWindow : Window
     }
 
     private string Text(string key) => DesktopHubCatalogs.Resolve(locale, $"evidence.{key}");
+
+    private void SetSummary(string value)
+    {
+        // AppKit must not receive an empty live announcement, even when the label is hidden.
+        AutomationProperties.SetLiveSetting(summary,
+            string.IsNullOrEmpty(value) ? AutomationLiveSetting.Off : AutomationLiveSetting.Polite);
+        summary.Text = value;
+    }
 
     private static TextBlock Label(string text, IBrush color, int size = 14) => new()
     {
@@ -177,33 +166,42 @@ internal sealed partial class SavedEvidenceWindow : Window
 
     private Border Card(Side side)
     {
-        var name = $"{side.Name}   /   {Text("alias")}";
+        var name = $"{side.Name} / {Text("alias")}";
         Identify(side.Alias, $"alias-{side.Name}", name);
         WatchInput(side.Alias, side);
-        var pick = new Button { Content = Text("file"), Margin = new Thickness(0, 0, 8, 0) };
-        var clear = new Button { Content = locale.Text(DesktopTextKey.Clear) };
-        Identify(pick, $"pick-{side.Name}", $"{side.Name}: {pick.Content}");
-        Identify(clear, $"clear-{side.Name}", $"{side.Name}: {clear.Content}");
-        pick.Click += async (_, _) => await PickAsync("file", "json", path => SelectFile(side, path));
+        var pick = side.PickFile;
+        var clear = side.ClearFile;
+        Caption(pick, $"pick-{side.Name}", Text("file"), side.Name);
+        Caption(clear, $"clear-{side.Name}", locale.Text(DesktopTextKey.Clear), $"{side.Name}: {Text("file")}");
+        pick.Click += async (_, e) =>
+            await PickConditionAsync(e, side.Name, "file", "json", path => SelectFile(side, path));
         clear.Click += (_, _) => SelectFile(side, null);
-        side.File.Text = Text("missing");
-        side.Revision.PlaceholderText = Text("revision");
+        side.File.Text = Text("unselected");
         Identify(side.Revision, $"revision-{side.Name}", $"{side.Name}: {Text("revision")}");
         WatchInput(side.Revision, side);
-        var record = new Button { Content = Text("record"), Margin = new Thickness(0, 0, 8, 0) };
+        var record = side.PickRecord;
         pickers.AddRange([pick, record]);
-        var remove = new Button { Content = locale.Text(DesktopTextKey.Clear) };
-        Identify(record, $"record-{side.Name}", $"{side.Name}: {record.Content}");
-        Identify(remove, $"remove-record-{side.Name}", $"{side.Name}: {record.Content}, {remove.Content}");
-        record.Click += async (_, _) => await PickAsync("record", "json", path => SelectRecord(side, path));
+        var remove = side.ClearRecord;
+        Caption(record, $"record-{side.Name}", Text("record"), side.Name);
+        Caption(remove, $"remove-record-{side.Name}", locale.Text(DesktopTextKey.Clear), $"{side.Name}: {Text("record")}");
+        record.Click += async (_, e) =>
+            await PickConditionAsync(e, $"record-{side.Name}", "record", "json", path => SelectRecord(side, path));
         remove.Click += (_, _) => SelectRecord(side, null);
-        side.RecordFile.Text = Text("missing_record");
+        side.RecordFile.Text = Text("unselected");
+        side.RecordFields.Children.Add(FieldLabel(side.Revision, Text("revision")));
         side.RecordFields.Children.Add(side.Revision);
-        side.RecordFields.Children.Add(new WrapPanel { Children = { record, remove } });
+        side.RecordFields.Children.Add(side.RevisionHint);
+        side.RecordFields.Children.Add(Actions(record, remove));
         side.RecordFields.Children.Add(side.RecordFile);
-        side.Offline.Children.Add(Label(name, LeserpentTheme.Primary, 17));
-        side.Offline.Children.Add(side.Alias);
-        side.Offline.Children.Add(new WrapPanel { Children = { pick, clear } });
+        var label = FieldLabel(side.Alias, name, 16);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(side.Alias, 1);
+        side.Offline.Children.Add(new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 8,
+            Children = { label, side.Alias },
+        });
+        side.Offline.Children.Add(Actions(pick, clear));
         side.Offline.Children.Add(side.File);
         side.Offline.Children.Add(side.RecordFields);
         var liveLabel = $"{side.Name}   /   {Text("instance")}";
@@ -230,20 +228,7 @@ internal sealed partial class SavedEvidenceWindow : Window
         side.Choices.SelectionChanged += (_, _) => UpdateChoice();
         UpdateChoice();
         side.Online.Children.Add(selected);
-        return new Border
-        {
-            Background = LeserpentTheme.Panel, BorderBrush = LeserpentTheme.PanelBorder,
-            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(16), Margin = new Thickness(4),
-            Child = new StackPanel
-            {
-                Spacing = 10,
-                Children =
-                {
-                    side.Online, side.Offline, side.Result,
-                },
-            },
-        };
+        return PanelFor(new StackPanel { Children = { side.Online, side.Offline } });
     }
 
     private void WatchInput(TextBox input, Side? side = null)
@@ -259,17 +244,21 @@ internal sealed partial class SavedEvidenceWindow : Window
 
     private void InvalidateComparison(bool inputChanged = true)
     {
+        if (inputChanged) RetireLeseRead();
         if (inputChanged && picker == PickerState.Waiting) picker = PickerState.Superseded;
         RetireComparison(inputChanged);
         BindHarness(null);
-        summary.Text = "";
+        SetSummary("");
         timeline.Children.Clear();
         timeline.IsVisible = false;
         ruleResult.Text = "";
         ruleResult.IsVisible = false;
         left.Result.Children.Clear();
         right.Result.Children.Clear();
+        results.IsVisible = false;
+        RefreshInputs();
         if (inputChanged) UpdateDraft();
+        LeseChanged();
     }
 
     private void SelectFile(Side side, string? path)
@@ -277,7 +266,7 @@ internal sealed partial class SavedEvidenceWindow : Window
         side.Replace();
         side.Path = path;
         InvalidateComparison();
-        side.File.Text = path is null ? Text("missing") : Path.GetFileName(path);
+        side.File.Text = path is null ? Text("unselected") : Path.GetFileName(path);
     }
 
     private void SelectRule(string? path)
@@ -293,10 +282,10 @@ internal sealed partial class SavedEvidenceWindow : Window
         side.Replace();
         side.RecordPath = path;
         InvalidateComparison();
-        side.RecordFile.Text = path is null ? Text("missing_record") : Path.GetFileName(path);
+        side.RecordFile.Text = path is null ? Text("unselected") : Path.GetFileName(path);
     }
 
-    private Task PickAsync(string title, string extension, Action<string> select) =>
+    private Task<string> PickAsync(string title, string extension, Action<string> select) =>
         PickAsync(async () =>
         {
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
@@ -309,44 +298,64 @@ internal sealed partial class SavedEvidenceWindow : Window
             return files[0].TryGetLocalPath() ?? throw new InvalidDataException("Local files only");
         }, select);
 
-    private async Task PickAsync(Func<Task<string?>> choose, Action<string> select)
+    private async Task<string> PickAsync(Func<Task<string?>> choose, Action<string> select)
     {
-        if (busy || lifetime.IsCancellationRequested) return;
+        if (!CanPick) return "disabled";
         picker = PickerState.Waiting;
-        bool Current() => picker == PickerState.Waiting && !lifetime.IsCancellationRequested;
-        RefreshPlanner();
+        bool Current() => picker != PickerState.Superseded && !lifetime.IsCancellationRequested;
         try
         {
+            RefreshPlanner();
+            LeseChanged();
             var path = await choose();
-            if (path != null && Current()) select(path);
+            if (!Current()) return "superseded";
+            if (string.IsNullOrEmpty(path)) return "cancelled";
+            // Selecting the file invalidates the comparison, not the pick that produced it.
+            picker = PickerState.Applying;
+            select(path);
+            return "applied";
+        }
+        catch (OperationCanceledException) when (picker != PickerState.Applying)
+        {
+            return Current() ? "cancelled" : "superseded";
         }
         catch (Exception)
         {
-            if (!Current()) return;
+            if (!Current()) return "superseded";
             InvalidateComparison(inputChanged: false);
-            summary.Text = Text("error");
+            SetSummary(Text("error"));
+            return "failed";
         }
         finally
         {
             picker = PickerState.Idle;
             RefreshPlanner();
+            LeseChanged();
         }
     }
 
     private async Task<SavedComparison?> CompareAsync(
-        Func<string[], CancellationToken, Task<SavedComparison>>? readSaved = null)
+        Func<string[], CancellationToken, Task<SavedComparison>>? readSaved = null,
+        bool handingBack = false, object? reveal = null)
     {
-        if (busy || lifetime.IsCancellationRequested) return null;
+        if (!CanCompare || (reviewOwner == ReviewOwner.Returning) != handingBack) return null;
         InvalidateComparison(inputChanged: false);
-        var followUp = priorChecks != null;
+        revealRequest = reveal;
+        var followUp = priorChecks != null || handingBack;
         previous.IsExpanded = false;
         using var read = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         pendingComparison = read;
         RefreshPlanner();
-        summary.Text = Text("busy");
+        SetSummary(Text("busy"));
         try
         {
             SavedComparison result;
+            if (InputError() is { } issue)
+            {
+                SetSummary(issue.Message);
+                return null;
+            }
+            var cutoff = ReadCutoff()?.ToString(CultureInfo.InvariantCulture);
             if (live.IsChecked == true)
             {
                 if (left.Choices.SelectedItem is not HubCaptureChoice a
@@ -354,31 +363,28 @@ internal sealed partial class SavedEvidenceWindow : Window
                     || !ReferenceEquals(a.Group, left.Daemons.SelectedItem)
                     || !ReferenceEquals(b.Group, right.Daemons.SelectedItem))
                 {
-                    summary.Text = Text("no_live");
+                    SetSummary(Text("no_live"));
                     return null;
                 }
                 result = await SavedEvidenceClient.CompareLiveAsync(
-                    a, b, since.Text?.Trim(), rulePath, read.Token);
+                    a, b, cutoff, rulePath, read.Token);
             }
             else
             {
                 var bound = verifyRecords.IsChecked == true;
-                if (bound && (!left.HasRevision || !right.HasRevision))
-                {
-                    summary.Text = Text("revision_required");
-                    return null;
-                }
                 string[] args = [left.Selector(bound), left.Path ?? "-",
                     right.Selector(bound), right.Path ?? "-"];
-                if (since.Text?.Trim() is { Length: > 0 } cutoff)
+                if (cutoff != null)
                     args = [.. args, "--since-ms", cutoff];
                 if (bound)
                     args = [.. args, "--bindings", left.RecordPath ?? "-", right.RecordPath ?? "-"];
                 if (rulePath != null) args = [.. args, "--lese-check", rulePath];
                 result = await (readSaved ?? SavedEvidenceClient.CompareAsync)(args, read.Token);
             }
+            // Process a queued takeover or edit before the result can be displayed or saved.
+            await Avalonia.Threading.Dispatcher.Yield(Avalonia.Threading.DispatcherPriority.Background);
             if (read.IsCancellationRequested) return null;
-            summary.Text = Text(result.Assessment);
+            SetSummary(Text(result.Assessment));
             ShowTimeline(result);
             if (result.LeseCheck is { } check)
             {
@@ -397,10 +403,12 @@ internal sealed partial class SavedEvidenceWindow : Window
             }
             ShowSide(left, result.Left);
             ShowSide(right, result.Right);
+            results.IsVisible = true;
             CheckTimeline(result.Timeline);
             var next = new TimelineChecks(result, left.Selection, right.Selection, priorChecks, followUp);
             currentSummary = ComparisonSummary(result);
             BindHarness(result.Timeline, next);
+            currentAnswer = SavedMode ? DesktopLeseAnswer.From(result) : null;
             SaveConfirmedProgress();
             return result;
         }
@@ -408,7 +416,7 @@ internal sealed partial class SavedEvidenceWindow : Window
         {
             if (read.IsCancellationRequested) return null;
             InvalidateComparison(inputChanged: false);
-            summary.Text = Text("error");
+            SetSummary(Text("error"));
             return null;
         }
         finally
@@ -488,7 +496,7 @@ internal sealed partial class SavedEvidenceWindow : Window
         SelectFile(left, first == "-" ? null : first);
         SelectFile(right, second == "-" ? null : second);
         SelectRule(rule);
-        return CompareAsync();
+        return CompareFromFormAsync(false);
     }
 
     internal async Task ProbeAsync(string first, string second, string? rule = null)
@@ -511,6 +519,7 @@ internal sealed partial class SavedEvidenceWindow : Window
         if (rule != null)
         {
             await ProbeHandoffAsync(comparison, second);
+            await ProbeInputFeedbackAsync();
             await ProbeReviewOwnershipAsync(comparison);
             if ((await CompareAsync())?.Timeline != comparison.Timeline)
                 throw new InvalidDataException("The repeat did not display the same comparison");
@@ -566,6 +575,9 @@ internal sealed partial class SavedEvidenceWindow : Window
         {
             await ProbeBoundRestartAsync();
             await ProbeContinuationAsync(export, rule);
+            await ProbePlannerTakeoverAsync();
+            await ProbeReviewNavigationAsync();
+            await ProbeHandBackAsync();
         }
         right.Revision.Text = "12";
         await CompareAsync();

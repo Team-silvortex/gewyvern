@@ -68,7 +68,7 @@ impl PairWindow {
             );
         }
         let mut report: Value = serde_json::from_str(&line).unwrap();
-        if matches!(action, b'w' | b'c' | b'n') {
+        if matches!(action, b'w' | b'c' | b'n' | b'b') {
             assert_eq!(report.as_object().unwrap().len(), 6);
             assert_eq!(report["schema_version"], 1);
             for field in [
@@ -125,6 +125,10 @@ impl PairWindow {
 
     pub(super) fn continue_checks(&mut self) -> Value {
         self.trigger(b'c')
+    }
+
+    pub(super) fn hand_back(&mut self) -> Value {
+        self.trigger(b'b')
     }
 
     pub(super) fn checkpoint(&mut self, action: u8, expected: &str) {

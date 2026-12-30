@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-30",
+  "status": "local_working_tree",
+  "base_commit": "1ded9f1882ef56868c3b18354713d0ca97faf00b",
+  "cell": "leserpent-2/saved-evidence/capture-comparison",
+  "related_cells": [
+    "leserpent-2/ui-renderers/desktop-localization"
+  ],
+  "scope": "Post-2.9.8 desktop Hub review. No change to review authority, saved schema, provider cards or CLI output.",
+  "build": {
+    "version": "2.9.8",
+    "host": "macOS 27.0.1 arm64",
+    "desktop": "Managed Release, .NET SDK 10.0.201, Avalonia 12.1.0",
+    "leselang_version": "0.5.2",
+    "leselang_revision": "18e6d83c0eacebb96969839f1cd5e781ce6d22a5",
+    "sha256": {
+      "Leserpent.Avalonia.dll": "c5db80225b26d762f76a937a2fcfb611b556865a5704e1442339b86c58bd1c83",
+      "leserpentd": "63eb2e3ddc2b7a47db5cbacea092b3e19844f8be5422ead0bcfc673eb656ba01",
+      "leserpent-lese": "52544e342ee214c0c66e8a7bb99c1587afd32706462a68e5b84e6cfd582dcda1"
+    }
+  },
+  "cases": {
+    "source": [
+      "docs/examples/dns-saved-a.json",
+      "docs/examples/dns-saved-b.json",
+      "docs/examples/dns-binding-a.json",
+      "docs/examples/dns-binding-b.json",
+      "docs/examples/dns-overlap.lese"
+    ],
+    "cutoff_ms": [
+      1797163200135,
+      1797163200136,
+      1797163200152
+    ],
+    "recorded_overlap_ms": 19,
+    "at_last_a": "No cutoff message at equality. With an earlier A gap, the removed item is not evidence of recovery.",
+    "one_ms_later": "A precedes the cutoff by 1 ms. The recorded interval remains supported, only the A gap needs checking. A verified row does not erase the gap or rule rejection.",
+    "after_b": "A precedes the cutoff by 17 ms and B by 1 ms. A's check has different conditions and the B gap is new. Both explanations survive row completion.",
+    "selection": "Choosing B again reopens the interval, not A's gap. Reselecting both files names both sides. Clearing history hides prior decisions but not a current cutoff."
+  },
+  "regressions": [
+    {
+      "before": "Ending the first manual inspection hid the outstanding checks",
+      "after": "Ending without running preserves the pending work and makes Continue checks reachable without dispatch."
+    },
+    {
+      "before": "Missing history was presented as a new row",
+      "after": "A draft that only remembers selections has no previous checklist. No change reasons until a basis exists.",
+      "stage": "Regression found while adding the reasons, not an observation of the published build."
+    },
+    {
+      "before": "Continue did not return to the invalid cutoff with progress intact",
+      "after": "The 16-digit entry is preserved, the invalid field and hint are visible and no row or model is called. A later valid run shows the checklist or the unconfirmed receipt, unless the user moved elsewhere."
+    }
+  ],
+  "windows": {
+    "entry": "--verify-saved-evidence-window",
+    "width": 420,
+    "built_in_languages": 8,
+    "text_percent": [
+      100,
+      125,
+      150,
+      200
+    ],
+    "layout_samples": 32,
+    "labels": "Cutoff, expanded reasons, automation names and retained text after receipt.",
+    "keyboard": "Routed synthetic input in a displayed Avalonia window: Shift+Tab from Continue, named focusable control, Space twice, Tab back; no visit, offer or work change.",
+    "focus_scope": "An early serial foreground test failed with the review inactive both at the click and at the visibility check. Waiting only after sample window closure was insufficient. The fixture now waits for native activation before focus-sensitive actions; it still asserts the viewport. A focus change during a check can still interrupt it. No production activation or background auto-scroll was added.",
+    "markers": [
+      "Saved review reasons: samples=32 width=420 cutoff=true expanded=true retained=true",
+      "Saved review reading: superseded_silent=true verified_offscreen=true pane_retained=true",
+      "Saved manual inspection: first_read=true resume_visible=true cleared_history_not_new=true",
+      "Saved explanation keyboard: reverse_tab=true named=true space=true returned=true idle=true",
+      "Saved continuation feedback: invalid_focused=true progress_visible=true unverified_visible=true reading_preserved=true",
+      "Saved review keyboard: f6=true returned=true offscreen_safe=true space_guard=true manual_exit=true",
+      "Saved handoff: previous=1 collapsed=true reselect_handler=true simulated_picker=true cancelled=true stale_read_discarded=true combined=true superseded_review=true gap_preserved=true cleared=true closed=true model_requests=0"
+    ],
+    "locales": {
+      "new_keys": 13,
+      "localized_values": 104,
+      "hub_semantic_keys": 241,
+      "builtin_semantic_keys": 923,
+      "check": "Placeholder sets matched across eight catalogs. No language quality rating."
+    }
+  },
+  "limitations": [
+    "Not an installed app, NativeAOT or a release. Screens are rendered separately from a test-only copy.",
+    "No first-time users, physical input, screen-reader output, OS zoom or native-speaker review.",
+    "No paid model, external service, independent physical hosts, or cross-machine claims."
+  ],
+  "desktop_checks": [
+    "--verify-hub-topology",
+    "--verify-hub-lese",
+    "--verify-desktop-localization",
+    "--verify-desktop-readability"
+  ],
+  "detached": {
+    "report": "desktop readability valid: detached=true, locales=30, local_packs=22, option_labels=3720, tutorial_samples=720, language_samples=240, resize_roundtrip=true, scrolled_lessons=720, scrolled_feedback=125, presenter_page_roundtrip=true, min_lesson_height=214, min_form_height=109, native_window=false"
+  },
+  "cli_before_keyboard_probe": {
+    "desktop_sha256": "7c93728403017b131cd74714545085295b9ace8ffcb71a9ea3564ac27898ae6b",
+    "scope": "Two suites, --include-ignored --test-threads=1, isolated local services and saved files. The keyboard assertion was added afterwards.",
+    "live_evidence_passed": 31,
+    "saved_evidence_passed": 16,
+    "failed": 0,
+    "ignored": 0
+  },
+  "cli": {
+    "scope": "Final build, isolated local services and saved files; --include-ignored --test-threads=1. Includes the saved window with keyboard check. Rerun, not additional coverage.",
+    "live_evidence_passed": 31,
+    "saved_evidence_passed": 16,
+    "failed": 0,
+    "ignored": 0
+  },
+  "gates": {
+    "toolchain": "Rust 1.98.0, offline, locked, lean profile",
+    "passed": {
+      "documentation_system_tdd": 75,
+      "leserpent_avalonia_lifecycle_tdd": 35,
+      "native_validation_harness_tdd": 101,
+      "project_status_inventory_tdd": 63,
+      "project_status_tdd": 307
+    },
+    "failed": 0,
+    "ignored": 0,
+    "format": "cargo fmt --all -- --check",
+    "status": "status catalog valid: schema=4 cells=51 coverage_requirements=49 gui_operations=35 gui_chains=11 gui_target_score=100",
+    "lint": "cargo +1.98.0 clippy --offline --locked --profile lean -j 2 --no-deps -p leserpent-cli --test live_evidence -p gewyvern --test leserpent_avalonia_lifecycle_tdd --test project_status_tdd --test project_status_inventory_tdd -- -D warnings"
+  }
+}

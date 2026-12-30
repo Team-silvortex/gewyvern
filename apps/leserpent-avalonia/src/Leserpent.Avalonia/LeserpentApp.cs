@@ -9,7 +9,7 @@ using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 
-internal sealed class LeserpentApp : Application
+internal sealed partial class LeserpentApp : Application
 {
     private const int MaxPayloadBytes = 2 * 1024 * 1024;
     private static LocalOrchestraServiceSupervisor? localOrchestraService;
@@ -67,6 +67,7 @@ internal sealed class LeserpentApp : Application
                 return;
             }
             if (desktop.Args is ["--verify-hub-topology"] or ["--verify-hub-lese"]
+                or ["--verify-hub-topology", "--foreground"]
                 or ["--verify-saved-evidence-pair", _, _]
                 || desktop.Args is ["--verify-saved-evidence-window", _, _, ..] && desktop.Args.Length <= 6)
             {
@@ -122,10 +123,24 @@ internal sealed class LeserpentApp : Application
                 base.OnFrameworkInitializationCompleted();
                 return;
             }
-            if (desktop.Args is null or [])
+            if (desktop.Args is ["--verify-desktop-lese"] or ["--verify-desktop-lese", "--stdio"])
+            {
+                ConfigureDesktopLeseVerification(desktop);
+                base.OnFrameworkInitializationCompleted();
+                return;
+            }
+            if (desktop.Args is ["--verify-desktop-lese", "--review", var examples])
+            {
+                ConfigureDesktopLeseVerification(desktop, examples);
+                base.OnFrameworkInitializationCompleted();
+                return;
+            }
+            if (desktop.Args is null or [] or ["--desktop-lese"])
             {
                 var localization = DesktopLanguage();
                 ConfigureInteractiveDesktop(desktop);
+                if (desktop.Args is ["--desktop-lese"] && desktop.MainWindow is HubWindow hub)
+                    DesktopLeseSession.Attach(desktop, hub);
                 DesktopApplicationLifecycle.Configure(
                     this,
                     desktop,
@@ -542,7 +557,8 @@ internal sealed class LeserpentApp : Application
         var localOpenCount = 0;
         var tutorialOpenCount = 0;
         var languageOpenCount = 0;
-        var verifyPresentation = desktop.Args is ["--verify-hub-topology"];
+        var foreground = desktop.Args is ["--verify-hub-topology", "--foreground"];
+        var verifyPresentation = foreground || desktop.Args is ["--verify-hub-topology"];
         var topology = new RemoteTopologySnapshot(7,
         [
             new RemoteRuntimeProjection
@@ -630,7 +646,10 @@ internal sealed class LeserpentApp : Application
             localization,
             accountSession,
             reviews: desktop.Args is ["--verify-saved-evidence-pair", _, _]
-                ? SavedEvidenceWindow.ProbeReviewStore() : null);
+                ? SavedEvidenceWindow.ProbeReviewStore() : null)
+        {
+            RequireProbeActivation = foreground,
+        };
         var finish = BeginWindowVerification(desktop);
         if (verifyPresentation)
         {
@@ -651,7 +670,8 @@ internal sealed class LeserpentApp : Application
                     if (verifyPresentation)
                     {
                         await window.AwaitStartupTopologyAsync();
-                        await Dispatcher.Yield(DispatcherPriority.Background);
+                        if (foreground) await window.AwaitProbeActivationAsync("main Hub setup");
+                        else await Dispatcher.Yield(DispatcherPriority.Background);
                         window.ProbeHubViewport();
                         window.ProbeHubStatus();
                     }
@@ -772,6 +792,8 @@ internal sealed class LeserpentApp : Application
                     if (verifyPresentation)
                     {
                         await window.ProbeHubLifetimeAsync(topology);
+                        Console.WriteLine("Hub focus scope: logical_target_checks=true, "
+                            + $"native_activation_required={foreground.ToString().ToLowerInvariant()}");
                         Console.WriteLine("Hub refresh focus valid: busy_fallback=true, action_return=true, "
                             + "reading_retained=true, peer_row_stable=true, pending_filter=true, "
                             + "lesson_return=true, vanished_row_retired=true, busy_return=true, "
@@ -800,13 +822,8 @@ internal sealed class LeserpentApp : Application
         desktop.MainWindow = window;
     }
 
-    private static void ConfigureRemoteShellVerification(
-        IClassicDesktopStyleApplicationLifetime desktop)
+    internal static string CreateRemoteVerificationCertificate(string directory)
     {
-        var directory = Path.Combine(
-            Path.GetTempPath(),
-            $"leserpent-remote-shell-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(directory);
         var certificatePath = Path.Combine(directory, "ca.pem");
         using (var key = RSA.Create(2048))
         {
@@ -828,7 +845,17 @@ internal sealed class LeserpentApp : Application
                 DateTimeOffset.UtcNow.AddDays(1));
             File.WriteAllText(certificatePath, certificate.ExportCertificatePem());
         }
+        return certificatePath;
+    }
 
+    private static void ConfigureRemoteShellVerification(
+        IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        var directory = Path.Combine(
+            Path.GetTempPath(),
+            $"leserpent-remote-shell-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var certificatePath = CreateRemoteVerificationCertificate(directory);
         var options = RemoteClientOptions.Create(
             "https://remote.example:9443",
             certificatePath,

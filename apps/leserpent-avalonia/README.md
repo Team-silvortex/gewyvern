@@ -232,9 +232,35 @@ is missing, the comparison remains available.
 an edit or continues the displayed comparison. It uses fixed local Lese
 reads for outstanding rows only. The optional planner sees a narrowed
 card, not the local checklist. An old receipt cannot verify a new view.
+
+Since 2.9.9, **Hub → Compare captures**
+keeps [Take over](../../LESERPENT.md#take-over-a-review) below the scrolling
+form during comparison, row checks and proposal review. You can edit
+immediately; late replies cannot change the result. Once the old read
+finishes, **Compare captures** leaves you in control. **Hand back and
+continue** always rereads both inputs, reevaluates any selected rule
+and checks only outstanding rows locally, without calling a model or
+reusing an approval. **End without running** starts no work.
+
+**F6** from a button moves focus between the form and the bottom bar.
+Returning to the form never scrolls back to a button that has gone off
+screen. The two source selectors precede the actions; results are separate
+so expanding A's details does not move B's inputs. The desktop accepts
+the [UTC times shown in the source rows](../../LESERPENT.md#compare-saved-captures)
+as well as milliseconds. Both use the same numeric cutoff for reads and
+checkpoints. A missing or invalid required revision points back to its field.
+
+**Why these checks?** explains the last comparison in the open window.
+The [one-millisecond example](../../LESERPENT.md#continue-after-an-edit)
+shows why a gap can appear without shortening the recorded interval.
+**Continue checks** and **Hand back and continue** identify invalid inputs
+and show the resulting checklist or unconfirmed read, unless you have
+already moved on to another part of the window.
+
 [Remember progress](../../LESERPENT.md#continue-after-reopening) is an
-opt-in, single-review desktop feature. The next session restores selectors
-only. It must reread the inputs before it can offer a shorter checklist.
+opt-in, single-review desktop feature. When saved work is available on
+opening, the Hub offers **Restore selections** above the fresh inputs.
+It must reread the inputs before it can offer a shorter checklist.
 The standalone file window cannot resolve connected instances; reopen
 the comparison from the Hub after both connections are ready.
 
@@ -253,6 +279,10 @@ Use the Hub file picker instead of command-line arguments for private paths.
 It reads the projected card, not a new network query. See the
 [read-only host](../leserpent-lese/README.md#hub-card-rules) for fields,
 source-build prerequisites and the `--verify-hub-lese` desktop probe.
+The rule editor keeps the action row in view. Tab to a long explanation
+or diagnostic to read it with the arrow keys, Page Up/Down, Home or End.
+The probe exercises the minimum 390 × 420 window with eight built-in
+languages and four synthetic text sizes, not operating-system zoom.
 
 The Hub search field filters daemon identity and the runtime name, ID, tags, or
 status across every loaded authority. Matching a daemon retains its complete
@@ -277,6 +307,27 @@ coordinator. Verify the strict wire
 projection with
 `--verify-remote-topology`, the shared policy with `--verify-remote-filter`, and
 the real Hub control tree with `--verify-hub-topology`.
+
+Since 2.9.9 the desktop also accepts [`--desktop-lese`](../leserpent-lese/README.md#desktop-actions)
+for an explicitly opened standard-I/O session on the real Hub. For a disposable
+Hub, use `--verify-desktop-lese --stdio` instead. `--verify-desktop-lese` alone
+runs the native window regression with a sample catalog and an already chosen
+stream. Both verifiers need the matching `leserpent-lese` beside the desktop
+executable. They do not launch a daemon or use your settings. The verifier
+uses two independent sample feeds. It checks the card rule editor, the
+selected session and the exact workspace window even if opening is delayed.
+Connection, session and workspace windows are for navigation checks only;
+their service actions are disabled in this fixture.
+
+For the [saved review workflow](../leserpent-lese/README.md#saved-review)
+put the matching `leserpentd` beside the executable as well. It is used as
+an offline reader, not a running daemon. Add
+`--review <absolute-path-to-docs/examples>` to `--verify-desktop-lese`
+to include the review controls, condition changes, explanations, takeover
+and handback. The repeatable test supplies picker selections. The separate
+`--verify-desktop-lese --stdio` session opens real system pickers and never
+accepts paths from Lese. Connected work, retained sessions and planner
+approval do not become scriptable through the saved review.
 
 If a refresh fails, the card marks its previous data as retained, or shows
 unavailable when it has no snapshot. Retry with F5. Closing the Hub stops its
@@ -303,8 +354,9 @@ on the same button. Moving focus or replacing the button before you release
 the key does not activate the new target.
 
 The Hub opens with a visible `Choose where to begin` card instead of treating
-every lifecycle command as an equal first step. Desktop users get `Open Local
-Orchestra` as the recommended no-account path; `Quick tour`, `Add daemon`
+every lifecycle command as an equal first step. In this checkout, start with
+`Open Local Orchestra` or use `Compare captures` to read two saved files
+without an account or a connection. `Quick tour`, `Add daemon`
 (connect an existing service), and `Deploy daemon` (install on another host)
 remain directly reachable. Provisioning and destructive retirement controls are
 grouped under the collapsed `Advanced lifecycle actions` disclosure. Opening the
@@ -368,8 +420,8 @@ workspace, debugger live execution, the existing-runtime registration editor,
 Hub dynamic cards, and Learning Center,
 are complete specialist domains.
 Their exact 33-key, 46-key, 43-key, 45-key, 37-key, 9-key, 37-key, 56-key,
-57-key, 78-key, 72-key, 33-key, 49-key, 216-key, and 61-key catalogs bring the
-non-English built-in semantic set to 898 keys. One shared strict validator
+57-key, 78-key, 72-key, 33-key, 49-key, 242-key, and 61-key catalogs bring the
+non-English built-in semantic set to 924 keys. One shared strict validator
 rejects missing/extra keys, malformed placeholders, controls, or oversized
 values. Native controls have eight-locale layout probes, and live language
 changes reproject labels, controlled phases, status, accessibility, and flow

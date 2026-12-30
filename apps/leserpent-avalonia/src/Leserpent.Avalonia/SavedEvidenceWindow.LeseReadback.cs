@@ -1,0 +1,74 @@
+using System.Text.Json;
+
+// Project only the answer, never a SavedComparison (paths, aliases, source
+// identities and capture details are not desktop action parameters or results).
+internal sealed record DesktopLeseAnswer(string Assessment, SavedTimeline Timeline, string? Rule,
+    string? BindingA, string? BindingB)
+{
+    internal static DesktopLeseAnswer From(SavedComparison result) => new(
+        result.Assessment switch
+        {
+            "overlapping_facts" or "separate_spans" or "gaps" or "same_runtime" or "indistinguishable"
+                or "unknown_span" => result.Assessment,
+            _ => throw new InvalidDataException("Unknown comparison result"),
+        },
+        result.Timeline, // Only after ShowTimeline and CheckTimeline validate the rendered rows.
+        result.LeseCheck?.Status switch
+        {
+            null => null,
+            "passed" or "rejected" or "unavailable" or "unreadable" or "read_failed" or "compile_error"
+                or "execution_error" or "not_boolean" or "no_reads" => result.LeseCheck.Status,
+            _ => "error",
+        }, result.Left.Binding?.Status, result.Right.Binding?.Status); // Validated by SavedEvidenceClient.Matches.
+}
+
+internal sealed record DesktopLeseReason(string Row, string Reason, string? Side);
+// History is only the observation displayed in ComparisonSummary, not an old decision.
+internal sealed record DesktopLeseHistory(string Assessment, SavedTimeline Timeline);
+internal sealed record DesktopLeseReview(
+    string? DisabledReason, string Owner, bool Busy, bool FileA, bool FileB, bool RuleSelected,
+    bool VerifyRecords, bool RecordA, bool RecordB, bool RevisionAValid, bool RevisionBValid,
+    bool ValidSince, long? SinceMs, DesktopLeseAnswer? Current, bool FullReceipt, TimelineWork? Work,
+    long? BeforeCutoffA, long? BeforeCutoffB, bool CanExplain, DesktopLeseReason[]? Explanation,
+    bool HasPrevious, DesktopLeseHistory? Previous, bool CanContinue, bool CanTakeOver, bool CanRelease);
+
+internal sealed partial class SavedEvidenceWindow
+{
+    private DesktopLeseAnswer? currentAnswer;
+    private DesktopLeseHistory? previousAnswer;
+    private bool FullReceipt => reviewTask is { IsCompletedSuccessfully: true, Result: not null }
+        && reviewResult.IsVisible && reviewResult.Text == Text("harness_verified");
+
+    private string? LeseDisabledReason => !SavedMode ? "connected" :
+        restartBlocked ? restartStatus == "restart_changed" ? "conflict" : "unavailable" :
+        attached ? "remembered" :
+        offered != null || prepared != null || generating ? "planner" :
+        !form.IsEnabled ? "unavailable" : null;
+
+    internal DesktopLeseReview LeseReadback()
+    {
+        var owner = reviewOwner switch
+        {
+            ReviewOwner.Ready => "ready",
+            ReviewOwner.Returning => "returning",
+            _ => lesePause ? "paused" : "human",
+        };
+        var saved = SavedMode;
+        var bound = saved && verifyRecords.IsChecked == true;
+        var valid = TryCutoff(out var cutoff);
+        var allowed = MayActViaLese(release: false);
+        var state = saved ? checks : null;
+        var explain = state != null && LeseControl(why);
+        var history = saved && previousAnswer != null && LeseControl(previous);
+        return new(LeseDisabledReason, owner, LeseBusy, saved && left.Path != null, saved && right.Path != null,
+            saved && rulePath != null, bound, bound && left.RecordPath != null, bound && right.RecordPath != null,
+            bound && left.HasRevision, bound && right.HasRevision, saved && valid, saved && valid ? cutoff : null,
+            saved ? currentAnswer : null, saved && FullReceipt, state?.Work,
+            state?.BeforeCutoffMs.A, state?.BeforeCutoffMs.B, allowed && explain,
+            explain && why.IsExpanded ? state!.Decisions.Select(d => new DesktopLeseReason(
+                d.Row, JsonNamingPolicy.SnakeCaseLower.ConvertName(d.Reason.ToString()), d.Side)).ToArray() : null,
+            history, history && previous.IsExpanded ? previousAnswer : null,
+            allowed && LeseControl(resume), allowed && LeseControl(takeOver),
+            MayActViaLese(release: true) && LeseControl(handBack));
+    }
+}

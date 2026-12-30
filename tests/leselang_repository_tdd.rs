@@ -10,7 +10,7 @@ pub mod upstream;
 
 use upstream::NATIVE_VERSION as VERSION;
 
-const REVISION: &str = "7e864cd7b05cdbe26a2fa516f19ab72f2d561539";
+const REVISION: &str = "18e6d83c0eacebb96969839f1cd5e781ce6d22a5";
 const REPOSITORY: &str = "https://github.com/Team-silvortex/leselang";
 const CORES: [&str; 3] = [
     "leselang-syntax",
@@ -444,6 +444,12 @@ fn isolated_hub_and_product_fixture_resolve_the_same_five_native_crates() {
         validate_packages(graph, upstream::NATIVE_CRATES).unwrap();
     }
     assert_eq!(hub["workspace_members"].as_array().unwrap().len(), 1);
+    let planner =
+        include_str!("../apps/leserpent-avalonia/src/Leserpent.Avalonia/OpenAiTimelinePlanner.cs");
+    assert!(
+        planner.contains(&format!("LeseLang {VERSION} program")),
+        "the proposal prompt must name the same language version as the Hub evaluator"
+    );
     for package in hub["packages"].as_array().unwrap() {
         let name = package["name"].as_str().unwrap();
         if upstream::NATIVE_CRATES.contains(&name) {
@@ -684,6 +690,22 @@ fn handoff_and_ci_track_the_verified_dependency_not_full_vm_acceptance() {
         serde_json::from_str(include_str!("../project/leselang-repository.json")).unwrap();
     assert_eq!(state["pinned_revision"], REVISION);
     assert_eq!(state["package_version"], VERSION);
+    // The older migration proofs intentionally refer to the initial pin.
+    let current: Value = serde_json::from_slice(
+        &fs::read(root().join(state["current_pin_verification"].as_str().unwrap())).unwrap(),
+    )
+    .unwrap();
+    let source = &current["source"];
+    assert_eq!(source["revision"], REVISION);
+    assert_eq!(source["version"], VERSION);
+    assert_eq!(
+        source["reviewed_language_files"],
+        upstream::source_inventory().files.len()
+    );
+    assert_eq!(
+        source["reviewed_consumer_files"],
+        upstream::consumer_inventory().files.len()
+    );
     assert_eq!(
         state["initial_pinned_revision"],
         "5f86dfb8dd79a28986fe5eb4cbfe6b044796f935"

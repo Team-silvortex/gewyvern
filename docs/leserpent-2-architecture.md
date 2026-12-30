@@ -5,7 +5,7 @@ This document is the authoritative released architecture for the
 history and continuing maintenance gates live in the
 [Leserpent 2.0 roadmap](leserpent-2-roadmap.md).
 
-The current implementation checkpoint is the shared `v2.9.8` release. The
+The current implementation checkpoint is the shared `v2.9.9` release. The
 frozen in-scope capability set is implemented; explicitly excluded post-release
 tracks remain outside this contract.
 
@@ -300,10 +300,10 @@ operation/Leselang controls, plus the runtime child workspace, Orchestra
 plan/control/history workspace, debugger live execution, existing-runtime
 registration editor, Hub dynamic cards/onboarding, and Learning Center, contribute
 exact 33-key, 46-key, 43-key, 45-key, 37-key, 9-key, 37-key, 56-key, 57-key,
-78-key, 72-key, 33-key, 49-key, 216-key, and 61-key catalogs without
+78-key, 72-key, 33-key, 49-key, 242-key, and 61-key catalogs without
 overlapping the frozen core set. `DesktopDomainCatalogContract` gives these domains one exact-key,
 bounded-value, and format-placeholder validator; the full non-English built-in
-semantic set is therefore 898 keys. All eight built-in
+semantic set is therefore 924 keys. All eight built-in
 locale trees are measured inside their native dialog envelopes, and open
 controls, accessible names, controlled phases, status, and flow direction
 reproject on language change while operation identities, operator values, and
@@ -2238,7 +2238,13 @@ before admission. Submission routing validates semantics but does not authorize
 transport; `RemoteMutationCoordinator` remains the revision-fenced mutation
 authority.
 
-Every GUI action must support:
+The design target is **100% Lese parity for user operations**. The
+[action inventory](leserpent-gui-function-chains.md#lese-action-parity)
+tracks the gap separately from GUI delivery. A user initiating a read-only
+Lese check is not the reverse direction. An equivalent request must preserve
+the user's authority, including any required confirmation or refusal.
+
+Every GUI action must ultimately support:
 
 - inspection as a normalized `CommandPlan`
 - dry-run preview
@@ -2251,7 +2257,28 @@ runtime refresh, capability refresh, parameterized deployment, and debugger
 cancellation. `UiEvent` lowers to the same typed HIR effect as textual Leselang;
 Rust prints its canonical source and can reconstruct an equivalent event from
 that effect and the current document. This closes business-action parity for
-the current `UiAction` enum.
+the current `UiAction` enum, not every desktop workflow.
+
+The 2.9.9 [desktop action profile](../apps/leserpent-lese/README.md#desktop-actions)
+is a separate, opt-in path for the local Hub, card editor, tutorial,
+language settings and saved comparisons.
+Rust compiles one intent without GUI authority. The original window checks
+the offered view, invokes its existing control or form operation, and reads
+the outcome back. Manual changes, even a change back to the same selection,
+can retire an offer. The next step uses a new offer, not a replay of the
+old one. This does not promote the read-only Hub or timeline profiles to
+writers, and it does not give the model access to the new channel.
+
+In the [saved review](../apps/leserpent-lese/README.md#saved-review), the
+desktop owns both the file selection and the right to resume. An untouched
+script pause is resumable. A person taking control, even to restore the
+same value, must explicitly hand back or end the takeover before the
+channel can act again. A new request ID is not a handback. The original
+click's completion is checked against the current comparison; a retired
+read cannot claim a later result. A full timeline receipt, individual row
+checks, source agreement and the rule outcome answer different questions.
+History contains no prior approval. Live connections, durable work and
+model proposals have no new action grants.
 
 Semantic parity alone is not proof that every action is reachable in the
 product, so product closure remains tracked by the source-anchored

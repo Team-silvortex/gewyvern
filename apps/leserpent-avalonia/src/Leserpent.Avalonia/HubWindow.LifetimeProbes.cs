@@ -30,7 +30,10 @@ internal sealed partial class HubWindow
                 _ => { calls++; return load(); }, (_, _) => throw new InvalidOperationException(),
                 () => { }, () => { }, () => { }, () => { }, () => { }, _ => { },
                 () => opens++, () => opens++,
-                DesktopLocalization.ForVerification(), SilvortexAccountSession.DisabledForVerification());
+                DesktopLocalization.ForVerification(), SilvortexAccountSession.DisabledForVerification())
+            {
+                RequireProbeActivation = this.RequireProbeActivation,
+            };
             try
             {
                 var card = hub.topologyCards.Single();

@@ -66,17 +66,20 @@ internal sealed partial class HubWindow : Window
         Content = string.Empty,
         Padding = new Thickness(12, 7),
     };
-    private readonly Button tutorialButton = new()
+    private static Button HomeAction() => new()
     {
-        Content = string.Empty,
-        HorizontalAlignment = HorizontalAlignment.Left,
-        Padding = new Thickness(14, 7),
+        MinHeight = 40,
+        Padding = new Thickness(10, 8),
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        VerticalAlignment = VerticalAlignment.Stretch,
+        HorizontalContentAlignment = HorizontalAlignment.Center,
+        VerticalContentAlignment = VerticalAlignment.Center,
+        ContentTemplate = DesktopReadingVisuals.WrappingText,
+        FocusAdorner = DesktopReadingVisuals.FocusRing,
     };
-    private readonly Button languageButton = new()
-    {
-        HorizontalAlignment = HorizontalAlignment.Left,
-        Padding = new Thickness(14, 7),
-    };
+    private readonly Button tutorialButton = HomeAction();
+    private readonly Button languageButton = HomeAction();
+    private readonly Button compare = HomeAction();
     private readonly TextBlock gettingStartedTitle = new()
     {
         Foreground = LeserpentTheme.Primary,
@@ -179,23 +182,13 @@ internal sealed partial class HubWindow : Window
         FontFamily = new FontFamily("Avenir Next, Segoe UI, sans-serif");
         FlowDirection = localization.FlowDirection;
 
-        var addButton = new Button
-        {
-            Padding = new Thickness(17, 9),
-            Margin = new Thickness(0, 0, 8, 8),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
+        var addButton = HomeAction();
         AutomationProperties.SetAutomationId(addButton, "hub-add-daemon");
         BindAction(addButton, DesktopTextKey.AddDaemon, "a11y.add_daemon");
         auditedControls.Add(addButton);
         BindClick(addButton, addConnection);
 
-        var deployButton = new Button
-        {
-            Padding = new Thickness(17, 9),
-            Margin = new Thickness(0, 0, 8, 8),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
+        var deployButton = HomeAction();
         AutomationProperties.SetAutomationId(deployButton, "hub-deploy-daemon");
         BindAction(deployButton, DesktopTextKey.DeployDaemon, "a11y.deploy_daemon");
         auditedControls.Add(deployButton);
@@ -251,7 +244,6 @@ internal sealed partial class HubWindow : Window
             AutomationProperties.SetName(languageButton, localization.Text(DesktopTextKey.LanguagePreference));
             AutomationProperties.SetHelpText(languageButton, localization.Text(DesktopTextKey.AppliesImmediately));
         });
-        tutorialButton.Margin = new Thickness(0, 0, 8, 8);
         auditedControls.Add(tutorialButton);
         BindClick(tutorialButton, openTutorial);
 
@@ -259,21 +251,15 @@ internal sealed partial class HubWindow : Window
         auditedControls.Add(languageButton);
         BindClick(languageButton, openLanguage);
 
-        var gettingStartedActions = new WrapPanel
+        // Keep the two entry points together even when their captions wrap.
+        var gettingStartedActions = new Grid
         {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Left,
+            ColumnDefinitions = ColumnDefinitions.Parse("*,*"),
+            ColumnSpacing = 8,
         };
         if (localSupported)
         {
-            var startLocalButton = new Button
-            {
-                Background = LeserpentTheme.Accent,
-                Foreground = Brushes.Black,
-                FontWeight = FontWeight.SemiBold,
-                Padding = new Thickness(17, 9),
-                Margin = new Thickness(0, 0, 8, 8),
-            };
+            var startLocalButton = HomeAction();
             localStartButton = startLocalButton;
             AutomationProperties.SetAutomationId(
                 startLocalButton,
@@ -284,16 +270,18 @@ internal sealed partial class HubWindow : Window
         }
         else
         {
-            addButton.Background = LeserpentTheme.Accent;
-            addButton.Foreground = Brushes.Black;
-            addButton.FontWeight = FontWeight.SemiBold;
+            gettingStartedActions.Children.Add(addButton);
         }
-        gettingStartedActions.Children.Add(tutorialButton);
-        var compare = new Button
-        {
-            Margin = new Thickness(0, 0, 8, 8),
-            Padding = new Thickness(14, 7),
-        };
+        var primary = localStartButton ?? addButton;
+        primary.Background = LeserpentTheme.Accent;
+        primary.Foreground = Brushes.Black;
+        primary.FontWeight = FontWeight.SemiBold;
+
+        compare.Background = LeserpentTheme.Panel;
+        compare.Foreground = LeserpentTheme.Primary;
+        compare.BorderBrush = LeserpentTheme.Accent;
+        compare.BorderThickness = new Thickness(1);
+        compare.FontWeight = FontWeight.SemiBold;
         AutomationProperties.SetAutomationId(compare, "hub-compare-saved");
         BindLabels(() =>
         {
@@ -310,16 +298,31 @@ internal sealed partial class HubWindow : Window
             topologyRefreshTimer.Stop();
             try
             {
-                await new SavedEvidenceWindow(localization, CaptureChoices(captureReader), reviews).ShowDialog(this);
+                LeseReview = new SavedEvidenceWindow(localization, CaptureChoices(captureReader), reviews);
+                await LeseReview.ShowDialog(this);
             }
             finally
             {
+                LeseReview = null;
                 if (!lifetime.IsCancellationRequested) topologyRefreshTimer.Start();
             }
         };
+        Grid.SetColumn(compare, 1);
         gettingStartedActions.Children.Add(compare);
-        gettingStartedActions.Children.Add(addButton);
-        gettingStartedActions.Children.Add(deployButton);
+
+        var setupActions = new Grid
+        {
+            ColumnDefinitions = ColumnDefinitions.Parse(localSupported ? "*,*,*" : "*,*"),
+            ColumnSpacing = 8,
+            Children = { tutorialButton },
+        };
+        if (localSupported)
+        {
+            Grid.SetColumn(addButton, 1);
+            setupActions.Children.Add(addButton);
+        }
+        Grid.SetColumn(deployButton, setupActions.Children.Count);
+        setupActions.Children.Add(deployButton);
 
         advancedLifecycleActions.Content = new WrapPanel
         {
@@ -338,15 +341,16 @@ internal sealed partial class HubWindow : Window
             BorderBrush = LeserpentTheme.Accent,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(18, 15),
+            Padding = new Thickness(14, 12),
             Child = new StackPanel
             {
-                Spacing = 9,
+                Spacing = 8,
                 Children =
                 {
                     gettingStartedTitle,
-                    gettingStartedBody,
                     gettingStartedActions,
+                    setupActions,
+                    gettingStartedBody,
                     advancedLifecycleActions,
                 },
             },
@@ -355,17 +359,10 @@ internal sealed partial class HubWindow : Window
         auditedControls.Add(gettingStartedCard);
         BindLabels(ApplyGettingStartedLocalization);
 
-        var heading = new Grid
+        var masthead = new Grid
         {
-            RowDefinitions = RowDefinitions.Parse("Auto,Auto"),
-            RowSpacing = 14,
-        };
-        accountControl = new SilvortexAccountControl(accountSession, localization);
-        auditedControls.AddRange(accountControl.AuditedControls);
-        ConfigureTopologyFilter();
-        var headingIdentity = new StackPanel
-        {
-            Spacing = 5,
+            ColumnDefinitions = ColumnDefinitions.Parse("*,Auto"),
+            ColumnSpacing = 12,
             Children =
             {
                 new TextBlock
@@ -375,7 +372,21 @@ internal sealed partial class HubWindow : Window
                     FontSize = 13,
                     FontWeight = FontWeight.Bold,
                     LetterSpacing = 2.2,
+                    VerticalAlignment = VerticalAlignment.Center,
                 },
+                languageButton,
+            },
+        };
+        Grid.SetColumn(languageButton, 1);
+
+        accountControl = new SilvortexAccountControl(accountSession, localization);
+        auditedControls.AddRange(accountControl.AuditedControls);
+        ConfigureTopologyFilter();
+        var headingIdentity = new StackPanel
+        {
+            Spacing = 5,
+            Children =
+            {
                 BindText(DesktopTextKey.ControlTopology, new TextBlock
                 {
                     Foreground = LeserpentTheme.Primary,
@@ -389,24 +400,15 @@ internal sealed partial class HubWindow : Window
                     FontSize = 13,
                     TextWrapping = TextWrapping.Wrap,
                 }),
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 8,
-                    Children = { languageButton },
-                },
             },
         };
-        var headingTop = new Grid
+        var topologyHeading = new Grid
         {
             ColumnDefinitions = ColumnDefinitions.Parse("*,Auto"),
             ColumnSpacing = 20,
             Children = { headingIdentity, accountControl },
         };
         Grid.SetColumn(accountControl, 1);
-        heading.Children.Add(headingTop);
-        Grid.SetRow(gettingStartedCard, 1);
-        heading.Children.Add(gettingStartedCard);
 
         var client = new Border();
         BindLabels(() => client.Child = CreateClientRoot(connections.Count, localSupported));
@@ -471,7 +473,7 @@ internal sealed partial class HubWindow : Window
         }
         else
         {
-            SetOpaqueStatus(initialError, LeserpentTheme.Destructive);
+            SetOpaqueStatus(initialError, LeserpentTheme.ErrorText);
         }
         auditedControls.Add(statusText);
 
@@ -508,11 +510,12 @@ internal sealed partial class HubWindow : Window
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
             Content = new StackPanel
             {
-                Spacing = 18,
-                Children = { heading, topologyFilter, topologyRoot },
+                Spacing = 12,
+                Children = { masthead, gettingStartedCard, topologyHeading, topologyFilter, topologyRoot },
             },
         };
-        statusArea.Content = new Border { Margin = new Thickness(8, 4), Child = statusText };
+        statusArea.Background = LeserpentTheme.Panel;
+        statusArea.Content = new Border { Margin = new Thickness(12, 8), Child = statusText };
         BindLabels(() =>
         {
             AutomationProperties.SetName(body, localization.Text(DesktopTextKey.ControlTopology));
@@ -537,11 +540,19 @@ internal sealed partial class HubWindow : Window
         {
             RowDefinitions = RowDefinitions.Parse("*,Auto"),
             RowSpacing = 10,
-            Margin = new Thickness(34, 28),
+            Margin = new Thickness(20, 16),
             Children = { body, statusArea },
         };
         ApplyTopologyFilter();
 
+        topologyFilterBox.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == TextBox.TextProperty) LeseRevision++;
+        };
+        advancedLifecycleActions.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == Expander.IsExpandedProperty) LeseRevision++;
+        };
         localization.Changed += OnLanguageChanged;
         TrackTopologyFocus();
         DesktopReadingNavigation.GuardSpaceRelease(this);
@@ -1167,9 +1178,11 @@ internal sealed partial class HubWindow : Window
     internal Task AwaitStartupTopologyAsync() =>
         refreshAllPresentationOperation ?? Task.CompletedTask;
 
+    private Button ProbeEntry(string id) => auditedControls.OfType<Button>()
+        .Single(button => AutomationProperties.GetAutomationId(button) == id);
+
     internal Task<SavedEvidenceWindow> ProbeSavedEvidenceEntry() =>
-        ProbeDialogAsync<SavedEvidenceWindow>(auditedControls.OfType<Button>()
-            .Single(control => AutomationProperties.GetAutomationId(control) == "hub-compare-saved"));
+        ProbeDialogAsync<SavedEvidenceWindow>(ProbeEntry("hub-compare-saved"));
 
     public void ProbeTutorialEntry() =>
         tutorialButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -1412,6 +1425,9 @@ internal sealed partial class HubWindow : Window
             authoritySummary,
             runtimeList,
             refreshButton,
+            openButton,
+            ruleButton,
+            manageButton,
             root);
         BindLabels(() =>
         {
@@ -1512,6 +1528,7 @@ internal sealed partial class HubWindow : Window
                     dialog.Bind(input);
                 }
             }
+            LeseRule = dialog;
             updateRule = Update;
             Update();
             await dialog.ShowDialog(this);
@@ -1519,11 +1536,12 @@ internal sealed partial class HubWindow : Window
         catch (Exception)
         {
             if (!lifetime.IsCancellationRequested)
-                SetStatus(DesktopHubPresentation.Text("evidence.rule_unavailable"), LeserpentTheme.Destructive);
+                SetStatus(DesktopHubPresentation.Text("evidence.rule_unavailable"), LeserpentTheme.ErrorText);
         }
         finally
         {
             updateRule = null;
+            LeseRule = null;
         }
     }
 
@@ -1581,7 +1599,7 @@ internal sealed partial class HubWindow : Window
                 SetStatus(
                     DesktopHubPresentation.RefreshSummary(summary),
                     summary.RequiresAttention
-                        ? LeserpentTheme.Destructive
+                        ? LeserpentTheme.ErrorText
                         : LeserpentTheme.Accent);
             }
             return summary;
@@ -1672,7 +1690,7 @@ internal sealed partial class HubWindow : Window
             }
             SetStatus(
                 DesktopHubPresentation.Text("status.refresh_unexpected"),
-                LeserpentTheme.Destructive);
+                LeserpentTheme.ErrorText);
         }
     }
 
@@ -1883,6 +1901,7 @@ internal sealed partial class HubWindow : Window
             if (!CanInvoke(row) || row.Parent != card.RuntimeList
                 || card.State.State.Snapshot?.Revision != topologyRevision) return;
             var error = card.OpenRuntime(runtime, topologyRevision);
+            reportLeseLaunch?.Invoke(row, error is null);
             if (!lifetime.IsCancellationRequested) card.ReportWorkspaceResult(runtime, error);
         };
         return row;
@@ -1942,6 +1961,7 @@ internal sealed partial class HubWindow : Window
     private void OnLanguageChanged(object? sender, EventArgs args)
     {
         if (lifetime.IsCancellationRequested) return;
+        LeseRevision++;
         FlowDirection = localization.FlowDirection;
         foreach (var project in labelBindings) project();
         ApplyTopologyFilter();
@@ -2014,11 +2034,12 @@ internal sealed partial class HubWindow : Window
                 DesktopHubPresentation.Text("status.opening_daemon", name),
                 LeserpentTheme.Primary);
             var error = open();
+            reportLeseLaunch?.Invoke(button, error is null);
             if (lifetime.IsCancellationRequested) return;
             if (error is null)
                 SetStatus(DesktopHubPresentation.Text("status.daemon_open", name), LeserpentTheme.Accent);
             else
-                SetOpaqueStatus(error, LeserpentTheme.Destructive);
+                SetOpaqueStatus(error, LeserpentTheme.ErrorText);
         }
         finally
         {
@@ -2041,7 +2062,7 @@ internal sealed partial class HubWindow : Window
                 LeserpentTheme.Accent);
             return;
         }
-        SetOpaqueStatus(error, LeserpentTheme.Destructive);
+        SetOpaqueStatus(error, LeserpentTheme.ErrorText);
     }
 
     private static Border NodeGlyph(
@@ -2140,6 +2161,9 @@ internal sealed partial class HubWindow : Window
         TextBlock authoritySummary,
         StackPanel runtimeList,
         Button refreshButton,
+        Button openButton,
+        Button ruleButton,
+        Button? manageButton,
         Border root)
     {
         public string DaemonId { get; } = daemonId;
@@ -2152,6 +2176,9 @@ internal sealed partial class HubWindow : Window
         public TextBlock AuthoritySummary { get; } = authoritySummary;
         public StackPanel RuntimeList { get; } = runtimeList;
         public Button RefreshButton { get; } = refreshButton;
+        public Button OpenButton { get; } = openButton;
+        public Button RuleButton { get; } = ruleButton;
+        public Button? ManageButton { get; } = manageButton;
         public Border Root { get; } = root;
         public RemoteTopologyStateMachine State { get; } = new();
         public int RenderedRuntimeCount { get; set; }

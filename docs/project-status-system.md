@@ -191,7 +191,7 @@ The distant nuis OS / sirius kernel shell remains a deferred direction.
 
 ## December 30 Calibration
 
-The 2.9.8 catalog carries forward the December 30 calibration: 51 cells and 49
+The 2.9.9 catalog carries forward the December 30 calibration: 51 cells and 49
 coverage requirements. Delivery strength / completion are **93 / 95%**;
 portfolio strength / completion are **90 / 93%**. No scoring or priority
 changes. Two active cells now have evidence for the last quarter of their
@@ -269,6 +269,28 @@ applied, so only B needed a check. Separate local daemon fixtures
 changed the instance order, substituted a same-name peer and changed
 a publication generation. The clock remained a new observation on every
 read. None of this promotes a live-host, identity or release gate.
+
+**Interruption, local builds before 2.9.9.** The [takeover record](../project/status/evidence/leserpent_timeline_takeover_20261230.json)
+links the same comparison, read-only rules and source-bound cells. It
+distinguishes the operator taking control from the old read actually
+finishing. Late results did not earn credit. A fresh read on hand-back
+kept supported checks only; the local clock fixture made no new source
+requests during takeover and one new pair read on hand-back. No score,
+physical-host claim or release status changed. The first run used LeseLang
+0.5.1. The [0.5.2 candidate rerun](../project/status/evidence/leserpent_leselang_052_20261230.json)
+records the replacement build separately. Its 16 native cases repeat a
+subset of the managed cases, not 16 additional scenarios.
+
+**Desktop ergonomics, local builds.** The [local window checks](../project/status/evidence/leserpent_desktop_ergonomics_20261230.json)
+cover Hub actions, comparison inputs and the read-only rule editor in
+eight built-in languages at four text sizes. The 30-preference reading
+check ran separately, without native windows. Keyboard events were
+synthetic. This does not certify a packaged app or a screen reader.
+
+**Explaining a review, local builds.** The [local comparison checks](../project/status/evidence/leserpent_review_reasons_20261230.json)
+distinguish the reasons at reread from the remaining work after a receipt.
+They cover the cutoff, reselection, missing history and returning to an
+invalid field. They do not measure first-time comprehension or change a score.
 
 The [source-bound comparison gate](#working-tree-source-records) remains
 **target, developing, 75%**. Passing saved files between machines cannot
@@ -526,8 +548,10 @@ cargo run --bin gewyvern_status -- standalone
 cargo run --bin gewyvern_status -- developing
 cargo run --bin gewyvern_status -- deferred
 cargo run --bin gewyvern_status -- gui
+cargo run --bin gewyvern_status -- lese
 cargo run --bin gewyvern_status -- summary --json
 cargo run --bin gewyvern_status -- gui --json
+cargo run --bin gewyvern_status -- lese --json
 ```
 
 Queries can be narrowed:
@@ -592,6 +616,19 @@ One report can support more than one route. Use the separate
 source anchor, and reports its operation count, chain count, and target score.
 The `gui` view separates target and bridge frontends so renderer conformance or
 a working 1.x Web console cannot silently satisfy 2.0 product closure.
+
+Use [`lese`](leserpent-gui-function-chains.md#lese-action-parity) for the
+100% action-parity target. It lists product mappings, separately audited
+desktop actions, gaps and excluded GUI observations. `validate --json`
+includes `lese_product` and `lese_desktop`: a valid inventory can still
+have unmapped operations. Neither ratio is the GUI chain score, an execution
+permission or an end-to-end test result.
+In `lese --json`, `desktop_groups` measures the selected workflow groups
+within `desktop_areas`. A complete group does not imply a complete area.
+For example, the saved review groups cover offline conditions, comparison
+and handoff, not live selection or proposal approval. A side is an
+argument, not another operation. Alias and revision use ordered
+`parameters` (side, value) instead of the single `parameter` field.
 
 Status validation rejects unknown dimension references, duplicate or non-canonical
 cell IDs, missing contracts, incoherent maturity/completion pairs, invalid

@@ -5,6 +5,92 @@ user-reachable product feature. The authoritative inventory is
 [`project/release/leserpent-gui-function-chain.json`](../project/release/leserpent-gui-function-chain.json).
 Its Rust validator lives in `src/gui_function_chain.rs`.
 
+## Lese Action Parity
+
+The target is **100% of user operations**, not 100% of controls, screenshots or
+test cases. A Lese program should be able to request the same outcome a user
+can request, subject to the same checks, confirmation and result semantics.
+Coverage never grants permission. For example, reading whether Refresh is
+enabled is not requesting a refresh, and a successful click is not a receipt
+for the underlying operation.
+
+Run `cargo run --bin gewyvern_status -- lese --json` for the current
+[action inventory](../project/status/leserpent-lese-operations.json).
+These counts describe the **2.9.9 source**. The macOS runs below used
+local builds on December 30, not an installed 2.9.9 package.
+
+| Scope | Mapped | What the count means |
+| --- | ---: | --- |
+| Product operation families | 9/26 (34.62%) | Eight domain operations and one presentation family in the product profile. All 26 operator rows count, even without a binding; nine internal rows do not. |
+| Audited desktop actions | 45/75 (60%) | The opt-in [desktop session](../apps/leserpent-lese/README.md#desktop-actions) covers nine selected groups, not the entire Hub or review window. |
+| GUI observations | 10, excluded | Five Hub fields, the timeline and four conditional timeline rows. These are read targets, not a grant to act. |
+
+The nine groups in `desktop_groups` are subsets of `desktop_areas`, not
+additional operations. The [first macOS run](../project/status/evidence/leserpent_desktop_lese_20261230.json)
+covered the original 18 actions, including the system file picker and
+cancellation. In the [two-card run](../project/status/evidence/leserpent_desktop_cards_20261230.json),
+both the managed and NativeAOT arm64 builds exercised all 26 mapped
+actions in three 105-request runs each. Each build also ran the same 28
+requests over standard I/O, including all eight new actions and a manual
+editor takeover. When another window blocks the Hub, remembered filter
+focus is not a current focus claim. The windows and Lese VM were real;
+settings, data feeds and download source were disposable fixtures.
+Neither build establishes installed-app parity.
+
+In the [saved review run](../project/status/evidence/leserpent_desktop_review_20261230.json),
+each build repeated the same 181 requests twice, exercising all 45 bindings
+in macOS windows with scripted file choices. A separate NativeAOT session
+used the system picker and keyboard input. Its 40 requests covered all 19
+review actions, including a refused scripted return after a keyboard edit.
+After explicit return from the window, the 19 ms recorded overlap still held,
+but A missed the new cutoff by 1 ms. Only that new gap needed checking.
+The rule no longer passed. No live service or model was involved.
+The separate narrow-window check passed 5/5 managed and 5/6 NativeAOT
+runs. In one inactive window, the verification result stayed off screen.
+
+| Group | Mapped | User outcomes |
+| --- | ---: | --- |
+| `tutorial` | 4/4 | Choose a step, go back, continue or finish, close. |
+| `language` | 7/7 | Select preference and source, download, install, remove, apply, cancel. |
+| `hub-navigation` | 4/4 | Open the tutorial, language settings or comparison, toggle advanced controls. |
+| `hub-filter` | 3/3 | Focus, set and clear the local search. |
+| `hub-card-navigation` | 4/4 | Open the card's rule editor, daemon session, saved connection settings or selected runtime workspace. |
+| `rule` | 4/4 | Edit a draft, run a read-only check, reset the example, close. |
+| `review-conditions` | 10/10 | Pick or clear saved files, records and a rule, set the cutoff, toggle record checks, set a source label and revision. |
+| `review-comparison` | 6/6 | Compare, compare and verify, verify the displayed answer, continue remaining rows, reveal reasons or the previous answer. |
+| `review-handoff` | 3/3 | Pause, hand back and continue, or end without running. A real user intervention reserves release to the user. |
+
+That is 11/19 Hub operations and 19/38 review operations (50%).
+The [saved review](../apps/leserpent-lese/README.md#saved-review)
+does not grant live selection, planner approval or restart management.
+The 8 remaining Hub actions, 3 account and 19 review actions still lack
+direct bindings. Opening
+a window does not grant control inside it. A queued workspace is not
+an open one. Reading a pending destination again is not an extra action.
+The scopes overlap. Do not sum them or publish a whole-app percentage.
+The desktop inventory does not enumerate every secondary dialog, remote
+workspace or Web control. A and B, different cards, tutorial pages and
+keyboard equivalents are parameters or shortcuts, not extra actions.
+The independent saved-comparison `evidence.*` reads are not GUI controls.
+
+In the product profile the domain mappings are list, inspect, history,
+bounded initial logs, refresh, capability refresh, confirmed deployment and
+debugger cancellation. These include **5/5** current typed `UiAction`
+variants, not five additional operations. The presentation family has one representative call
+(`ui.activate`); its **62** vocabulary entries (10 mutations, 26 waits,
+26 assertions) are checked separately against the renderer and samples.
+They do not count as 62 product features. Neither exporting a script nor
+clicking **Run check**, **Hand back** or **Continue** proves that a script
+can initiate those actions.
+
+For a new operation, record the user entry before claiming a binding.
+An unmapped row has `binding: null`. A mapped row names its call, host
+implementation and regression. `validate` checks the inventory and source
+anchors, not whether the tests passed or an installed app completed a task.
+The [regression suite](../tests/gui_function_chain_tdd.rs) also checks the
+known event registration patterns. Review new windows, custom shortcuts
+and semantic differences manually; the inventory is not a UI crawler.
+
 ## Closure Rule
 
 A GUI feature is closed only when every stage declared by its function chain
@@ -171,6 +257,13 @@ Inspect the GUI-only human or machine view:
 ```bash
 cargo run --quiet --bin gewyvern_status -- gui
 cargo run --quiet --bin gewyvern_status -- gui --json
+```
+
+Inspect Lese mappings and gaps separately:
+
+```bash
+cargo run --quiet --bin gewyvern_status -- lese
+cargo run --quiet --bin gewyvern_status -- lese --json
 ```
 
 Any new operator command, query, protocol request, product route, or GUI surface

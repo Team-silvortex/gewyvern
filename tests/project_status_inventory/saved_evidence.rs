@@ -155,10 +155,19 @@ fn saved_comparison_and_optional_rules_do_not_certify_live_sources() {
         "local-timeline-work-v1",
         "opt-in-restart-checkpoint-v1",
         "revalidate-before-continuing",
+        "operator-takeover-and-fresh-hand-back",
     ] {
         assert!(compare.contract.surfaces.iter().any(|s| s == surface));
     }
     for path in [
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Layout.cs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.LayoutProbe.cs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Explanation.cs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.ExplanationProbe.cs",
+        "project/status/evidence/leserpent_review_reasons_20261230.json",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Keyboard.cs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.KeyboardProbe.cs",
+        "project/status/evidence/leserpent_desktop_ergonomics_20261230.json",
         "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Handoff.cs",
         "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.HandoffProbe.cs",
         "project/status/evidence/leserpent_hub_handoff_20261230.json",
@@ -173,6 +182,10 @@ fn saved_comparison_and_optional_rules_do_not_certify_live_sources() {
         "crates/leserpent-cli/tests/live_evidence/restart.rs",
         "project/status/evidence/leserpent_timeline_restart_20261230.json",
         "tests/project_status_inventory/timeline_restart.rs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Takeover.cs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.TakeoverProbe.cs",
+        "crates/leserpent-cli/tests/live_evidence/takeover.rs",
+        "project/status/evidence/leserpent_timeline_takeover_20261230.json",
         "crates/leserpent-cli/tests/live_evidence/publication.rs",
     ] {
         assert!(owns(compare, path), "{path}");
@@ -195,6 +208,7 @@ fn saved_comparison_and_optional_rules_do_not_certify_live_sources() {
         "explicit-single-row-approval",
         "pending-only-timeline-card",
         "fixed-local-row-continuation",
+        "retire-proposal-on-takeover",
     ] {
         assert!(rules.contract.surfaces.iter().any(|s| s == operation));
     }
@@ -214,6 +228,9 @@ fn saved_comparison_and_optional_rules_do_not_certify_live_sources() {
         "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.ContinuationProbe.cs",
         "project/status/evidence/leserpent_timeline_continuation_20261230.json",
         "project/status/evidence/leserpent_timeline_restart_20261230.json",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Takeover.cs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.TakeoverPlannerProbe.cs",
+        "project/status/evidence/leserpent_timeline_takeover_20261230.json",
         "apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelinePlannerProbe.cs",
         "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.PlannerProbe.cs",
         "apps/leserpent-lese/tests/hub/harness.rs",
@@ -260,6 +277,7 @@ fn saved_comparison_and_optional_rules_do_not_certify_live_sources() {
         "crates/leserpent-cli/tests/live_evidence/same_name.rs",
         "crates/leserpent-cli/tests/live_evidence/restart_live.rs",
         "project/status/evidence/leserpent_timeline_restart_20261230.json",
+        "project/status/evidence/leserpent_timeline_takeover_20261230.json",
         "crates/leserpent-cli/tests/live_evidence/timeline.rs",
         "crates/leserpent-cli/tests/live_evidence/process.rs",
         "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.PairProbe.cs",
@@ -420,6 +438,68 @@ fn continuation_record_preserves_the_span_not_the_old_assessment_or_receipt() {
         partial["successful_retry"],
         partial["remaining_after_cancel"]
     );
+}
+
+#[test]
+fn takeover_requires_a_fresh_read_not_a_replayed_visit() {
+    use serde_json::json;
+    let proof: Value = serde_json::from_str(include_str!(
+        "../../project/status/evidence/leserpent_timeline_takeover_20261230.json"
+    ))
+    .unwrap();
+    assert_eq!(proof["status"], "local_working_tree");
+    assert_eq!(proof["launch"]["stderr_bytes"], 0);
+    assert_eq!(
+        proof["launch"]["same_output_as_managed_and_native_direct"],
+        true
+    );
+    let review = &proof["review"];
+    for flag in [
+        "auto_resume_after_close",
+        "authority_restored",
+        "late_receipt_credited",
+    ] {
+        assert_eq!(review[flag], false, "{flag}");
+    }
+    for count in [
+        "model_requests_on_hand_back",
+        "checks_after_first_missing_receipt",
+        "manual_comparison_checks",
+        "exit_without_running_checks",
+    ] {
+        assert_eq!(review[count], 0, "{count}");
+    }
+
+    // These are the same files used by the earlier edit trial. Changing
+    // ownership, unlike changing the source, cannot alter their time span.
+    let earlier: Value = serde_json::from_str(include_str!(
+        "../../project/status/evidence/leserpent_timeline_continuation_20261230.json"
+    ))
+    .unwrap();
+    let edit = &earlier["hub"]["cutoff_change"];
+    let saved = &proof["saved"];
+    assert_eq!(saved["since_ms"], edit["to_ms"]);
+    assert_eq!(saved["overlap_ms"], edit["overlap_ms"]);
+    assert_eq!(saved["confirmed_interval_kept"], edit["still_supported"]);
+    assert_eq!(saved["confirmed_interval_checked_now"], edit["pending"]);
+    assert_eq!(saved["reopened_pending"], edit["pending"]);
+    let both = json!(["timeline.recorded", "timeline.gap_a"]);
+    assert_eq!(saved["unconfirmed_interval_checked_now"], both);
+    assert_eq!(saved["changed_b_same_interval_checked_now"], both);
+    assert_eq!(saved["second_takeover_kept"], both);
+    assert_eq!(
+        saved["second_hand_back_checked_now"],
+        json!(["timeline.gap_b"])
+    );
+    assert_eq!(saved["missing_a_removed"], json!(["timeline.recorded"]));
+
+    let clock = &proof["clock"];
+    assert_eq!(clock["before"], json!([10, 10]));
+    assert_eq!(clock["after_late_receipt"], clock["before"]);
+    assert_eq!(clock["after_hand_back"], json!([15, 15]));
+    assert_eq!(clock["still_supported"], saved["confirmed_interval_kept"]);
+    assert_eq!(clock["pending_at_takeover"], json!(["timeline.clock"]));
+    assert_eq!(clock["checked_now"], clock["pending_at_takeover"]);
 }
 
 fn publication_record() -> Value {

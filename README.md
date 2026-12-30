@@ -183,8 +183,8 @@ The debugger runs on one host within a bounded observation window.
 
 [Leserpent](LESERPENT.md) coordinates multiple debuggers. Its UI automation
 language, [LeseLang](https://github.com/Team-silvortex/leselang), lives in a
-separate repository. The product and read-only rules host share the
-[0.5.1 source pin](docs/leselang-repository-handoff.md#current-version).
+separate repository. In 2.9.9, the product and read-only rules host share
+the [LeseLang 0.5.2 source pin](docs/leselang-repository-handoff.md#current-version).
 [Etragon](apps/etragon) is an optional analysis
 assistant. Neither is needed for the example above.
 
@@ -207,7 +207,7 @@ is [project/product/open-source-core.json](project/product/open-source-core.json
 
 ## Current Release Line
 
-- current release line: `v2.9.x`, with `v2.9.8` as the shared workspace version.
+- current release line: `v2.9.x`, with `v2.9.9` as the shared workspace version.
 - [Current maintenance notes](docs/history/v2.9.x.md) · [Release history](docs/history/index.md)
 - [Build the CLIs from source](#run-it-locally) or
   [package them for Debian or RPM-based systems](docs/packaging.md).

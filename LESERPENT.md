@@ -57,7 +57,8 @@ Avalonia desktop / Web / Rust CLI / Leselang
 
 1. Follow the [first desktop session](docs/book/tutorial-leserpent-desktop.md)
    to build and launch the Hub from source on macOS or Linux.
-2. Choose Local Orchestra to explore the Hub, or connect an existing daemon.
+2. Choose **Open Local Orchestra**, connect an existing daemon, or
+   [compare two saved files](#compare-saved-captures) without a connection.
 3. To deploy a new daemon and its first runtime, follow the
    [remote deployment lab](docs/book/tutorial-remote-deployment-lab.md).
 
@@ -237,11 +238,62 @@ interval is now unavailable, even when its label is still on screen.
 It does not mean the problem is fixed. Clearing the previous observation
 reopens checks that depended on it, not checks finished on the current view.
 
+**Since 2.9.9, desktop Hub only.** In the example above, A's
+last event is **1 ms before** the new cutoff. The cutoff does not trim the
+recorded spans. That is why you can still see a **19 ms** overlap and a gap
+at the same time. Expand **Why these checks?** to see why each item was
+kept, added, reopened or removed on the last read. The checklist shows
+what is left **now**. Reading the explanation runs nothing. If there was
+no earlier checklist, there is no change history to explain.
+
+When both controls are available, press **Shift+Tab** from **Continue
+checks** to reach **Why these checks?**. **Space** opens or closes
+the explanation. **Tab** returns to the button without starting any work.
+
 The [proposal panel](#propose-one-timeline-read) offers only pending rows.
 Its **Local checklist** is selectable JSON for an on-device assistant,
 not a prompt or a permission. When no rows remain, **New full card**
 starts a separate review. Use **Verify readback** if you need a fresh
 receipt for the whole timeline. The CLI is stateless between invocations.
+
+### Take Over A Review
+
+**Since 2.9.9, desktop Hub only.** In **Hub → Compare captures**,
+**Take over** stays at the bottom of the window as you scroll. Use it
+with a comparison on screen, while the Hub reads either input or checks
+rows, or while a proposal is being generated or reviewed.
+
+With a button focused, press **F6** to move between the form and the
+bottom bar. This changes focus only. While editing text, press **Tab**
+to leave the field first. After takeover, the bar focuses **End without
+running** first, not **Hand back and continue**. If you scroll away to
+read or select text during a check, a late reply won't scroll you back.
+
+You can edit immediately. Late results can no longer replace the display
+or mark a row checked. Wait for the previous read to finish before
+choosing what to do next:
+
+- **Compare captures** lets you inspect the edited inputs. You stay in
+  control. No row checks start.
+- **Hand back and continue** reads both inputs once more, even after a
+  manual comparison, and evaluates the selected rule again, if any.
+  The Hub keeps checks the new evidence still supports and checks only
+  the remaining rows locally.
+- **End without running** leaves manual control without starting a
+  comparison or checking any rows.
+
+Try the [one-millisecond edit](#continue-after-an-edit) above. Choose
+**Take over** after **Compare and verify**, change **Earliest event**
+from `1797163200135` to `1797163200136`, then **Hand back and continue**.
+With the same files, the confirmed **19 ms** overlap still holds. Only
+**Gap on A** needs a check. If you took over *before* the overlap was
+confirmed, the Hub checks both rows.
+
+Handing back never reuses a proposal or approval and makes no model call.
+An earlier request may still incur a charge. If the read or a check
+fails, you stay in control. You can also take over again mid-check.
+Nothing resumes on reopening. If you [saved progress](#continue-after-reopening),
+choose **Restore selections**, then **Continue checks**.
 
 ### Continue After Reopening
 
@@ -322,13 +374,19 @@ for the actual proposed program and the limits of this result.
 
 ### Compare Saved Captures
 
-In a build from this checkout, open **Hub → Compare captures**. Turn off
-**Read from connected daemons** for offline comparison. Use
+In a build from this checkout, open **Hub → Compare captures**. If
+**Read from connected daemons** is shown, turn it off for offline comparison.
+Without connected sources the window goes straight to files. Use
 `east/dns` and `west/dns` as labels and select [sample A](docs/examples/dns-saved-a.json)
 and [sample B](docs/examples/dns-saved-b.json). These are synthetic, reduced
 UDP/53 observations, not complete replay bundles. The event spans overlap.
-Enter `1797163200136` as the cutoff: only A now predates it. Clear B and
-compare again: A remains readable and B is marked missing.
+In **Earliest event**, enter `2026-12-13 12:00:00.136` (UTC) or
+`1797163200136` (Unix milliseconds) and compare: only A now predates it.
+The preview shows the same instant in the other notation. The desktop
+accepts `yyyy-MM-dd HH:mm:ss` with optional three-digit milliseconds and
+an optional literal ` UTC` suffix. It doesn't infer your local time zone.
+The CLI still takes milliseconds. Clear B and compare again: A remains
+readable and B is marked missing.
 
 The CLI uses the same Rust reader. Neither entry starts a service or uses
 Team, daemon or deployment credentials.
@@ -376,9 +434,11 @@ overlap **and** the two exports have the same number of facts. It passes on
 the pair and rejects a missing or stale peer without reading its counters.
 The evidence assessment stays visible independently of the rule.
 
-The desktop package builds the [LeseLang 0.5.1 evaluator](apps/leserpent-lese/README.md).
-For a CLI checkout, run the
-previous build and then:
+The desktop package builds the [LeseLang evaluator](apps/leserpent-lese/README.md).
+The 2.9.9 source pins [LeseLang 0.5.2](docs/leselang-repository-handoff.md#current-version).
+The original 2.9.8 source pins LeseLang 0.5.1. Updating a checkout
+does not replace the evaluator inside an existing app.
+For a CLI checkout, run the previous build and then:
 
 ```sh
 cargo build --locked --profile lean --manifest-path apps/leserpent-lese/Cargo.toml --target-dir target
@@ -388,7 +448,7 @@ cargo build --locked --profile lean --manifest-path apps/leserpent-lese/Cargo.to
 
 Expect `lese_check.status=passed` and three reads. Add
 `--since-ms 1797163200136` for `gaps`, `rejected` and one read. See the
-[read-only Lese host](apps/leserpent-lese/README.md) for supported operations,
+[read-only Lese rules](apps/leserpent-lese/README.md#saved-comparison-rules) for supported operations,
 limits and the distinction from existing daemon automation.
 
 ### Check A Hub Card With Lese
@@ -414,6 +474,37 @@ preview. Use **Reset example** to go back. Editing or replacing this view
 invalidates the result; refreshing another card does not. No account is
 required. For source builds use the evaluator build and daemon path above.
 See the [card catalog and limits](apps/leserpent-lese/README.md#hub-card-rules).
+
+**Can Lese initiate this action?** In a source checkout, use
+`cargo run --bin gewyvern_status -- lese` to list
+[mapped operations and gaps](docs/leserpent-gui-function-chains.md#lese-action-parity).
+The target is 100% parity, not unrestricted execution. A Hub rule that can
+read a control does not gain permission to operate it.
+
+### Drive The Desktop With Lese
+
+In 2.9.9 or later, launch the desktop executable with
+`--verify-desktop-lese --stdio` for a disposable two-row Hub. Use
+`--desktop-lese` only when you intend to operate your regular Hub. The
+ordinary launcher does not open this channel. Send one
+[Lese program per receipt](apps/leserpent-lese/README.md#desktop-actions):
+for example `fn main() = hub.open_tutorial()`, then
+`fn main() = tutorial.next()`. The new receipt should show `step: 2`.
+You can also filter to `green`, use the returned card handle with
+`hub.open_rule(card: "<card>")` and run `rule.run()`. Check `rule.result`,
+not just `applied`. The desktop session can operate the editor; the rule
+itself remains read-only. Opening a session or workspace does not grant
+control of it. A pending launch needs another observation, not another click.
+
+**Review two saved files, then change your mind.** In that same disposable
+Hub, send `hub.open_review()` and use the
+[saved review walkthrough](apps/leserpent-lese/README.md#saved-review).
+Lese can open the system pickers, but you choose the files. Compare and
+verify the example, take over, move the cutoff forward by 1 ms and hand
+back. The original overlap is still reported; only A now falls short of
+the cutoff. Open **Why** to see what was kept and what needed a new check.
+Once you intervene, only you can end the takeover in the window. Handing
+back continues the unfinished work, not a fresh check of everything.
 
 ### Choose A Package To Build
 

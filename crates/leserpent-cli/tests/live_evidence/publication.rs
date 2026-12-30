@@ -64,9 +64,21 @@ fn handoff_rechecks_the_new_selection_without_reusing_approval() {
     let output = fs::read_to_string(log).unwrap();
     for marker in [
         "Saved handoff layout: samples=32 width=420",
+        "Saved review inputs: samples=32 width=420 labels=true errors=true",
+        "Saved review reasons: samples=32 width=420 cutoff=true expanded=true retained=true",
+        "Saved explanation keyboard: reverse_tab=true named=true space=true returned=true idle=true",
+        "Saved review feedback: cutoff_preserved=true utc=true corrected=true summary_visible=true",
+        "Saved review keyboard: f6=true returned=true offscreen_safe=true space_guard=true manual_exit=true",
+        "Saved review reading: superseded_silent=true verified_offscreen=true pane_retained=true",
         "Saved restart layout: empty=32 available=32 incomplete=32 width=420 messages=7",
         "Saved bound restart: windows=3 records=true rule_reread=true revision_changed=true forgotten=true proposal_discarded=true",
         "Saved continuation layout: edit=32 pending=32 checked=32 width=420",
+        "Saved continuation feedback: invalid_focused=true progress_visible=true unverified_visible=true reading_preserved=true",
+        "Saved takeover layout: ready=32 manual=32 width=420",
+        "Saved takeover: first_read=true invalid_edit=true retaken=true prefix_kept=true manual_inspection=true scope_retired=true ended_without_running=true unverified_stopped=true",
+        "Saved planner takeover: late_discarded=true preview_discarded=true approval_retired=true replay_rejected=true remaining_only=true provider=memory calls=1",
+        "Saved takeover close: pending_preview_discarded=true conflict_retained=true",
+        "Saved manual inspection: first_read=true resume_visible=true cleared_history_not_new=true",
         "Saved continuation ownership: cleared_offer=true replaced_visit_retired=true independent_visit_preserved=true",
         "Saved reselection: held_valid_read=true missing_b=true restored_b=true late_discarded=true fresh_review=true",
         "Saved bindings: records=true revision=true clear=true compact=true",
@@ -86,7 +98,7 @@ fn handoff_rechecks_the_new_selection_without_reusing_approval() {
     }
 }
 
-fn compare(exe: &Path, left: &Path, right: &Path) -> Command {
+pub(super) fn compare(exe: &Path, left: &Path, right: &Path) -> Command {
     let mut cli = Command::new(exe);
     cli.env_clear()
         .args(["--json", "evidence", "compare", "A/runtime"])

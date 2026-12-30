@@ -42,7 +42,7 @@ changing a cross-project boundary.
 | [`crates/leserpent-cli/`](../crates/leserpent-cli) | native operator client | no independent semantics |
 | [`crates/leserpent-frontend-package/`](../crates/leserpent-frontend-package) | bounded frontend package validation and extraction | asset integrity, not control authority |
 | [`apps/leserpent-avalonia/`](../apps/leserpent-avalonia) | desktop renderer and multi-daemon hub | no independent semantics |
-| [`apps/leserpent-lese/`](../apps/leserpent-lese/README.md) | isolated LeseLang 0.5.1 host for Hub cards and saved comparisons | one-shot scalar reads; no daemon or product VM |
+| [`apps/leserpent-lese/`](../apps/leserpent-lese/README.md) | isolated LeseLang host for Hub cards and saved comparisons | one-shot scalar reads; no daemon or product VM |
 | [`apps/leserpent-mobile/`](../apps/leserpent-mobile) | mobile renderer | no independent semantics |
 | [`apps/leserpent/`](../apps/leserpent) | ASP.NET/TypeScript Web compatibility bridge | migration and rendering only |
 | [`apps/etragon/`](../apps/etragon) | optional advisory sideplane | append-only advice, never control truth |
@@ -164,14 +164,15 @@ remaining physical boundary.
 
 The native foundation lives in the public MIT-licensed
 [Leselang repository](https://github.com/Team-silvortex/leselang).
-Gewyvern consumes its exact published 0.5.1 Git revision for the three native
-cores; ordinary builds do not require a sibling checkout. Local core source/test
-snapshots are retired; a complete reviewed inventory checks resolved upstream bytes.
+Gewyvern 2.9.9 pins the [LeseLang 0.5.2 source](leselang-repository-handoff.md#current-version)
+for the three native cores. Ordinary builds do not require a sibling checkout.
+Local core source/test snapshots are retired; a complete reviewed inventory
+checks resolved upstream bytes.
 See [repository ownership and cutover](leselang-repository-handoff.md). Repository
 bootstrap does not promote complete language or durable-runtime acceptance.
 
 The independent [read-only evaluator](../apps/leserpent-lese/README.md)
-uses the 0.5.1 embedding API with its own manifest and lock. The product
+uses the 0.5.2 embedding API with its own manifest and lock. The product
 passes an anonymous, bounded projection over stdin, never a VM object.
 It does not introduce a second native identity into the root Cargo graph
 or change the meaning of existing automation programs.

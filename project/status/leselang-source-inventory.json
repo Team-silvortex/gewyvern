@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "repository": "https://github.com/Team-silvortex/leselang",
-  "revision": "7e864cd7b05cdbe26a2fa516f19ab72f2d561539",
+  "revision": "18e6d83c0eacebb96969839f1cd5e781ce6d22a5",
   "files": [
     {
       "path": "crates/leselang-hir-core/src/argument_binding_contract_tests.rs",
@@ -45,8 +45,8 @@
     },
     {
       "path": "crates/leselang-hir-core/src/catalog_source.rs",
-      "sha256": "cc2f9dc9aa68d5f5b385ee4740dfcf9085cc45d5aa555ac7a61c441715b718fa",
-      "bytes": 35829
+      "sha256": "5f4d095e4436ecc97908988d302b571dc558f55be6b66d93c3f5944cb36fd892",
+      "bytes": 36173
     },
     {
       "path": "crates/leselang-hir-core/src/choice_source.rs",
@@ -175,8 +175,8 @@
     },
     {
       "path": "crates/leselang-hir-core/src/helper_source.rs",
-      "sha256": "f6bb604a018b5b4dec1be44f13bd20d131874541f3046f85ee8aab59022aa85e",
-      "bytes": 19267
+      "sha256": "deee8215359ff060ce12f5ea07682d880b37258581302e38becdeb29cb947546",
+      "bytes": 19698
     },
     {
       "path": "crates/leselang-hir-core/src/helper_templates.rs",
@@ -360,8 +360,8 @@
     },
     {
       "path": "crates/leselang-hir-core/tests/typed_catalog_program.rs",
-      "sha256": "210422fe594ee7ca8ac587e13a7c0e34970dc3135299f49c2843a2da242b8ffd",
-      "bytes": 17721
+      "sha256": "1dd22913f91f55f7085a251ec2f6c42d3aa5fb8f3330b25c8f32da0164503530",
+      "bytes": 19195
     },
     {
       "path": "crates/leselang-hir-core/tests/value_call_evaluation.rs",
@@ -900,8 +900,8 @@
     },
     {
       "path": "crates/leselang-syntax/src/lib.rs",
-      "sha256": "7f52cad479d706a15313d47be3e02314ed925e3864cc94478cf3b8355c93c3a4",
-      "bytes": 34081
+      "sha256": "c839c97ff3a6e88c5ae695603fda3def5a28fb2a72193df123d3d8bc24f5cef2",
+      "bytes": 41885
     },
     {
       "path": "crates/leselang-syntax/tests/computation.rs",

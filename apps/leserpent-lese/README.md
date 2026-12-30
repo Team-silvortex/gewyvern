@@ -1,12 +1,209 @@
-# Leserpent read-only rules and visits
+# Leserpent Lese rules, visits and desktop actions
 
-This is a Rust host for the independent, MIT-licensed
-[LeseLang 0.5.1 source](https://github.com/Team-silvortex/leselang/tree/7e864cd7b05cdbe26a2fa516f19ab72f2d561539).
+This Rust host embeds the independent, MIT-licensed LeseLang VM.
+Gewyvern 2.9.9 pins the
+[LeseLang 0.5.2 source](https://github.com/Team-silvortex/leselang/tree/18e6d83c0eacebb96969839f1cd5e781ce6d22a5).
 Its own Cargo workspace and [lock](Cargo.lock) keep the standalone VM out of
 the product's compatibility graph while sharing the same language revision.
 The private host package version is not the VM version. No sibling checkout, Node, sign-in
 or running service is required. The legacy daemon VM does not execute these
 rules. No automatic fallback interprets them as another language profile.
+
+## Desktop actions
+
+**Since 2.9.9.** This is an opt-in local desktop session, not
+an extension of the read-only card editor, evidence reader or model harness.
+Build this workspace as below and put the matching `leserpent-lese` helper
+beside the [Avalonia executable](../leserpent-avalonia/README.md).
+
+1. Start the desktop executable with `--verify-desktop-lese --stdio` to try a
+   disposable Hub with one blue local row and one green remote row on
+   separate offline feeds. Only this verifier prints a sample
+   JSON pack path on stderr. No service, personal preferences or login are
+   used. The sample download uses `demo-b` and `pt-BR`.
+2. Read the initial JSON line (`status: ready`) from stdout. Use its exact
+   `next_request_id` as the `request_id` in the next line. For example,
+   replacing the placeholder:
+
+   ```json
+   {"schema_version":1,"request_id":"<next_request_id>","source":"fn main() = hub.open_tutorial()"}
+   ```
+
+3. Wait for `status: applied`, `window: tutorial`, `step: 1`. Use the **new**
+   ID with source `fn main() = tutorial.next()`. Check `step: 2`. Send
+   `fn main() = tutorial.close()` with the next ID to return to the Hub.
+   Close stdin to finish the verifier.
+
+For actual work, start **the desktop executable** with `--desktop-lese`.
+This opens the normal Hub, including its normal services, preferences and
+configured sources. Treat the process controlling stdin as the operator.
+There is no network listener. EOF retires the channel, not the ordinary
+desktop. Reopening a closed Hub does not inherit control.
+
+| Window | Single Lese call after `fn main() =` |
+| --- | --- |
+| Hub navigation | `hub.open_tutorial()`, `hub.open_language()`, `hub.open_review()`, `hub.advanced()` (toggle) |
+| Hub filter | `hub.filter_focus()`, `hub.filter_set(text: "green")`, `hub.filter_clear()` |
+| Visible Hub card | `hub.open_rule(card: "<card>")`, `hub.open_daemon(card: "<card>")`, `hub.manage(card: "<card>")` |
+| Visible runtime row | `hub.open_runtime(row: "<row>")` |
+| Card rule editor | `rule.edit(source: "fn main() = true")`, `rule.run()`, `rule.reset()`, `rule.close()` |
+| Tutorial | `tutorial.select(step: 3)`, `tutorial.previous()`, `tutorial.next()` (finishes on step 6), `tutorial.close()` |
+| Language choice | `language.select(preference: "zh-CN")`, `language.apply()`, `language.cancel()` |
+| Language packs | `language.pack_source(source: "demo-b")`, `language.pack_download()`, `language.pack_install()`, `language.pack_remove()` |
+
+Select an ID from the current `pack_sources`, never a URL. Install opens
+the system picker; the script cannot provide a path. Download, install and
+remove affect the pack store immediately. For example, after installing the
+sample, `installed: true` and `selected: "pt-BR"` can coexist with
+`preference: "en"`. Apply saves the new language. Cancel discards only the
+pending choice. Opening the review window stops Hub actions while the modal
+dialog is up. Only the [saved review calls](#saved-review) apply there.
+
+**Try a card check.** Start in the sample Hub. Send each of these as a
+separate program with the latest request ID. Substitute the handle from
+the **preceding** receipt, not a name, an index or a saved ID.
+
+1. `fn main() = hub.filter_set(text: "green")` leaves one visible card.
+   Read its `cards[0].card`. If several cards match, narrow the filter or
+   ask which one to use. Do not guess from an earlier position.
+2. `fn main() = hub.open_rule(card: "<card>")` opens that card's editor.
+   Check `destination.target`, `window: "rule"`, `rule.bound` and `rule.example`.
+3. `fn main() = rule.run()` checks the example. In the sample, expect
+   `rule.result: "passed"` and `rule.observations: 2`. An `applied` action
+   means **the check ran**, not that the predicate passed.
+4. `fn main() = rule.edit(source: "fn main() = true")` replaces the draft
+   without running it. A separate `rule.run()` reports `no_reads`: a constant
+   cannot substitute for the card observation. The draft is still subject
+   to the [read-only card policy](#hub-card-rules). Editing clears the old
+   result, an empty draft disables Run, and `rule.reset()` restores the
+   example. Close with `rule.close()`.
+
+Each Hub reply offers fresh opaque card and row handles (`c` or `r` plus
+32 lowercase hex digits). `rows` belongs to that card; `can_manage` is
+false for the local card. Only usable rows in the current preview are
+offered. Replacing the selected snapshot retires its offer even at the
+same revision. A refresh on another card does not. The receipt does not
+include addresses, runtime IDs, filter text or rule source.
+
+**Opening is not operating.** A normal Hub launch can start its configured
+local service or use a saved connection, just like a user click. Check
+`destination.kind` (`rule`, `connection`, `daemon` or `runtime`) and
+`destination.target` against the handle you sent. The echo is not a new
+handle. A session may still be waiting for a snapshot: `pending` is not an
+open workspace. Read the desktop again **without repeating the click**:
+
+```json
+{"schema_version":1,"request_id":"<next_request_id>","observe":true}
+```
+
+This desktop-only request takes no source, rotates the request ID and
+returns `observed` for the current ID. A matching `destination.state: "open"`
+confirms the window only, not successful data loading. A missing destination
+does not confirm completion. A window closed and reopened manually is
+not the original destination. Of these card destinations, only the rule
+editor accepts commands. A connection, session or workspace leaves the
+channel `blocked` until the user returns to the Hub.
+
+The Rust helper's `--desktop-catalog` describes parameters and limits.
+`desktop-plan-v1` accepts the same request object (a caller-generated
+32-character lowercase hexadecimal ID for a standalone dry run). It compiles
+one direct literal call in the Lese VM. A `planned` result **never changes
+a control**. Only the desktop checks the original window, current view
+and available control before dispatch. Requests are at most 8192 bytes,
+source at most 1024 UTF-8 bytes (including the escaped draft and outer
+call), filters at most 128 UTF-16 code units.
+Send one JSON line at a time; do not pipeline or replay a previous ID.
+
+Check the returned `request_id`, action, status and current view, not just
+the exit code. A reply to an old ID echoes that ID, not the currently offered
+one. Invalid envelopes without a trustworthy ID use the empty string.
+
+- `stale`: an offer is no longer current, even after opening and closing
+  another window or changing a choice back. Re-read the view and decide again.
+- `superseded`: the operation ran, but the user or UI changed the result
+  before readback. Respect the returned state; do not replay the action.
+- `disabled` is not completion. `window: "blocked"` includes an unsupported modal or two
+  competing child windows. The operator must first resolve the conflict.
+  A blocked receipt keeps the Hub totals and any destination, but offers no
+  cards, tutorial step, language draft or rule. `filter_focused` describes
+  logical focus on the Hub route only, not macOS foreground ownership.
+- `cancelled` includes dismissing the picker. A missing receipt or `unknown`
+  requires reconciling the visible result before considering another action.
+  The desktop does not retry.
+
+Run `--verify-desktop-lese` without `--stdio` for the repeatable native
+window check. It uses the same VM and controls, with an already selected
+pack stream and a local sample catalog instead of a real provider.
+
+### Saved Review
+
+Open with `fn main() = hub.open_review()`. Wait for `window: "review"`
+and inspect `review.disabled_reason`, `busy` and `owner`. This route is
+for the **saved files** view only. If a connected view, remembered work
+or a planner is in control, resolve it in the window first. These calls
+cannot select a daemon, approve a proposal, forget work or close the window.
+An attached saved session reports `remembered`. A later conflicting save
+reports `conflict`, while an unavailable store reports `unavailable`.
+Neither failure means the work was saved. A reason of `null` is not an
+exclusive grant: also check the owner, busy flag and the specific control.
+The review reader also needs the matching `leserpentd` executable next to
+the desktop; it reads the files locally without starting a service.
+
+| Purpose | One call per offer, after `fn main() =` |
+| --- | --- |
+| Choose the inputs | `review.pick_file(side: "A")`, `review.clear_file(side: "B")` |
+| Set or remove the cutoff | `review.since(value: "1797163200135")`, `review.since(value: "")` |
+| Optional rule | `review.pick_rule()`, `review.clear_rule()` |
+| Optional record checks | `review.verify_records(mode: "on")` or `"off"`, `review.pick_record(side: "A")`, `review.clear_record(side: "A")` |
+| Identify a record | `review.alias(side: "A", value: "east/dns")`, `review.revision(side: "A", value: "7")` |
+| Compare and check | `review.compare()`, `review.compare_verify()`, `review.run()`, `review.continue()` |
+| Toggle explanations or the preceding answer | `review.why()`, `review.previous()` |
+| Pause, return and continue, or return without running | `review.take_over()`, `review.hand_back()`, `review.end_takeover()` |
+
+Each side is `"A"` or `"B"`. Only alias and revision take two named
+literal arguments. An alias has two slash-separated parts, each 1–96 ASCII
+letters, digits, underscores, dots or hyphens, starting with a letter or
+digit. A revision is a positive decimal u64 string without leading zeros.
+The cutoff accepts canonical Unix milliseconds (0–253402300799999), UTC
+`yyyy-MM-dd HH:mm:ss[.fff][ UTC]` or an empty string. The reply normalizes
+it to `since_ms`. Pickers wait for the person to choose or cancel; a script
+cannot send a path. The readback does not echo paths, aliases or file contents.
+
+**Try a handoff.** Use the [example files](../../docs/examples/) in the
+disposable Hub. Keep using the newest `next_request_id` for every request.
+
+1. Pick `dns-saved-a.json` and `dns-saved-b.json` for A and B. Optionally
+   turn on record checks, pick `dns-binding-a.json` and `dns-binding-b.json`
+   and set A to `east/dns` / `7`, B to `west/dns` / `11`. Choose
+   `dns-overlap.lese` as the rule and set the cutoff to `1797163200135`.
+2. `review.compare_verify()` reads and verifies. Expect `review.full_receipt`,
+   `review.current.rule: "passed"` and a reported overlap of 19 ms.
+   That is not evidence of causality. `review.compare()` alone reads without
+   a full verification. `review.run()` checks the displayed answer as a whole.
+3. `review.take_over()` pauses the work. An untouched script pause has
+   `owner: "paused"` and can be released by that channel. In the window,
+   change the cutoff to `1797163200136`. The person now owns the pause
+   (`owner: "human"`). Even a fresh request cannot release it. Use the
+   **Hand back** button to continue, or end the takeover without running.
+4. Observe again with `observe: true` (no source). If the view changed,
+   use the state and new offer in the `stale` response, never repeat the
+   previous action. After handback, `review.why()` explains the retained
+   recorded span and the new A gap of 1 ms. The rule now reports
+   `rejected`. `review.previous()` shows only the previous assessment and
+   timeline. A past rule decision, record status or receipt is not retained
+   in this history.
+
+`review.continue()` and handback check remaining rows. Read
+`review.work.still_supported`, `checked_now`, `pending` and
+`no_longer_checkable`. No pending rows does **not** mean a new full receipt.
+Likewise `applied` does not mean a rule passed or both records agreed.
+If verification fails, a comparison can remain visible with
+`full_receipt: false`. If another window blocks the answer, return to the
+same view and observe. A superseded or failed visit is not proof of completion.
+
+For repeatable window tests, use `--verify-desktop-lese --review <absolute-path-to-docs/examples>`.
+This variant supplies fixture selections; use `--verify-desktop-lese --stdio`
+for actual system pickers.
 
 ## Timeline Harness
 
@@ -201,6 +398,9 @@ native executables.
 - Exit 2 with a comparison means the rule could not be evaluated:
   `unreadable`, `unavailable`, `compile_error` (one-based line and column
   when available), `not_boolean`, `no_reads`, `read_failed` or `execution_error`.
+  LeseLang 0.5.2 points to the first invalid escape rather than the
+  opening quote. Count Unicode scalar values, not UTF-8 bytes or UTF-16
+  units, for columns. The response does not echo the rule.
   A constant is not evidence. Invalid CLI arguments exit 2 without comparing.
 - Without a rule, the host is not invoked and there is no `lese_check` field.
 

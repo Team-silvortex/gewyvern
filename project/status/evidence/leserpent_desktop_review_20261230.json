@@ -1,0 +1,613 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-30",
+  "status": "local_working_tree",
+  "base_commit": "1ded9f1882ef56868c3b18354713d0ca97faf00b",
+  "cell": "leserpent-2/ui-renderers/frontend-functional-parity",
+  "scope": "Working tree after 2.9.8. Opt-in local desktop actions in the saved review only. One literal VM call per offered request ID; no new model or live-session permission.",
+  "build": {
+    "host": "macOS 27.0.1 (26A434) arm64",
+    "desktop": "Managed Release and osx-arm64 NativeAOT; .NET SDK 10.0.201, Avalonia 12.1.0",
+    "leselang_version": "0.5.2",
+    "leselang_revision": "18e6d83c0eacebb96969839f1cd5e781ce6d22a5",
+    "sha256": {
+      "managed_dll": "be7bac05bd4a4f6c7e5ea7742e84b47ecb7c3366d038be74c7a717f1df4494a5",
+      "nativeaot": "f22337051ac096c9efff1e964db97402d3b502e5923ef958fcb6c565578b7a94",
+      "leserpent-lese": "3ff347a29c79a794a0742be51b7679b64ebabd75c2b275d1ff1eb11d27309236",
+      "leserpentd": "63eb2e3ddc2b7a47db5cbacea092b3e19844f8be5422ead0bcfc673eb656ba01"
+    },
+    "note": "NativeAOT produced two warnings about missing Clang module-cache debug information. Only the executable was exercised. macOS also logged a sandbox extension warning for the disposable app; picker and read outcomes were checked separately."
+  },
+  "samples": [
+    "docs/examples/dns-saved-a.json",
+    "docs/examples/dns-saved-b.json",
+    "docs/examples/dns-binding-a.json",
+    "docs/examples/dns-binding-b.json",
+    "docs/examples/dns-overlap.lese"
+  ],
+  "inventory": {
+    "command": "gewyvern_status lese --json",
+    "catalog": "leserpent-lese --desktop-catalog",
+    "signatures_matched": 45,
+    "desktop": "45/75",
+    "review": "19/38",
+    "product": "9/26 (not additive)",
+    "observations_excluded": 10
+  },
+  "review_groups": {
+    "review-conditions": [
+      "review-verify-records",
+      "review-alias",
+      "review-pick-file",
+      "review-clear-file",
+      "review-revision",
+      "review-pick-record",
+      "review-clear-record",
+      "review-since",
+      "review-pick-rule",
+      "review-clear-rule"
+    ],
+    "review-comparison": [
+      "review-compare",
+      "review-compare-verify",
+      "review-previous",
+      "review-continue",
+      "review-why",
+      "review-run"
+    ],
+    "review-handoff": [
+      "review-take-over",
+      "review-hand-back",
+      "review-end-takeover"
+    ]
+  },
+  "native": {
+    "command": "--verify-desktop-lese --review <absolute-path-to-docs/examples>",
+    "exit_code": 0,
+    "host": "macOS NSWindow",
+    "picker": "fixture",
+    "requests": 181,
+    "counts": {
+      "invalid": 4,
+      "applied": 100,
+      "disabled": 25,
+      "denied": 1,
+      "compile_error": 1,
+      "stale": 14,
+      "invalid_argument": 4,
+      "cancelled": 2,
+      "superseded": 6,
+      "observed": 19,
+      "failed": 1,
+      "pending": 4
+    },
+    "distinct_applied": 45,
+    "columns": [
+      "request",
+      "returned_action",
+      "status",
+      "window"
+    ],
+    "steps": [
+      [1, "", "invalid", "hub"],
+      [2, "", "invalid", "hub"],
+      [3, "hub-filter-focus", "applied", "hub"],
+      [4, "hub-filter-set", "applied", "hub"],
+      [5, "hub-filter-set", "applied", "hub"],
+      [6, "hub-filter-clear", "applied", "hub"],
+      [7, "hub-filter-clear", "disabled", "hub"],
+      [8, "hub-filter-set", "applied", "hub"],
+      [9, "hub-filter-clear", "applied", "hub"],
+      [10, "", "denied", "hub"],
+      [11, "", "compile_error", "hub"],
+      [12, "hub-advanced", "applied", "hub"],
+      [13, "", "stale", "hub"],
+      [14, "hub-advanced", "applied", "hub"],
+      [15, "tutorial-next", "disabled", "hub"],
+      [16, "hub-open-tutorial", "applied", "tutorial"],
+      [17, "tutorial-previous", "disabled", "tutorial"],
+      [18, "tutorial-select", "applied", "tutorial"],
+      [19, "tutorial-select", "applied", "tutorial"],
+      [20, "tutorial-select", "applied", "tutorial"],
+      [21, "tutorial-select", "applied", "tutorial"],
+      [22, "tutorial-next", "applied", "tutorial"],
+      [23, "tutorial-previous", "applied", "tutorial"],
+      [24, "", "invalid_argument", "tutorial"],
+      [25, "tutorial-close", "applied", "hub"],
+      [26, "hub-open-tutorial", "applied", "tutorial"],
+      [27, "tutorial-select", "applied", "tutorial"],
+      [28, "tutorial-next", "applied", "hub"],
+      [29, "hub-open-language", "applied", "language"],
+      [30, "language-apply", "disabled", "language"],
+      [31, "language-select", "applied", "language"],
+      [32, "", "stale", "language"],
+      [33, "language-cancel", "applied", "hub"],
+      [34, "hub-open-language", "applied", "language"],
+      [35, "language-select", "applied", "language"],
+      [36, "language-pack-source", "invalid", "language"],
+      [37, "language-pack-source", "applied", "language"],
+      [38, "language-pack-download", "applied", "language"],
+      [39, "language-pack-remove", "applied", "language"],
+      [40, "language-pack-install", "cancelled", "language"],
+      [41, "language-pack-install", "applied", "language"],
+      [42, "language-pack-remove", "applied", "language"],
+      [43, "language-select", "applied", "language"],
+      [44, "language-apply", "applied", "hub"],
+      [45, "hub-open-language", "applied", "language"],
+      [46, "language-cancel", "applied", "hub"],
+      [47, "hub-open-review", "applied", "review"],
+      [48, "hub-advanced", "disabled", "review"],
+      [49, "review-run", "disabled", "review"],
+      [50, "review-why", "disabled", "review"],
+      [51, "review-hand-back", "disabled", "review"],
+      [52, "review-clear-file", "disabled", "review"],
+      [53, "", "invalid_argument", "review"],
+      [54, "", "invalid_argument", "review"],
+      [55, "review-pick-file", "cancelled", "review"],
+      [56, "review-pick-file", "superseded", "review"],
+      [57, "review-pick-file", "applied", "review"],
+      [58, "review-pick-file", "applied", "review"],
+      [59, "review-clear-file", "applied", "review"],
+      [60, "review-pick-file", "applied", "review"],
+      [61, "review-pick-rule", "applied", "review"],
+      [62, "review-clear-rule", "applied", "review"],
+      [63, "review-pick-rule", "applied", "review"],
+      [64, "review-since", "applied", "review"],
+      [65, "review-compare-verify", "applied", "review"],
+      [66, "review-since", "applied", "review"],
+      [67, "review-previous", "applied", "review"],
+      [68, "review-compare", "applied", "review"],
+      [69, "review-why", "applied", "review"],
+      [70, "review-continue", "applied", "review"],
+      [71, "review-continue", "disabled", "review"],
+      [72, "review-run", "applied", "review"],
+      [73, "review-take-over", "applied", "review"],
+      [74, "review-run", "disabled", "review"],
+      [75, "review-end-takeover", "applied", "review"],
+      [76, "review-take-over", "applied", "review"],
+      [77, "review-hand-back", "applied", "review"],
+      [78, "review-take-over", "applied", "review"],
+      [79, "", "stale", "review"],
+      [80, "review-hand-back", "disabled", "review"],
+      [81, "review-end-takeover", "disabled", "review"],
+      [82, "review-since", "disabled", "review"],
+      [83, "", "observed", "review"],
+      [84, "review-since", "applied", "review"],
+      [85, "review-compare-verify", "failed", "review"],
+      [86, "review-run", "superseded", "review"],
+      [87, "review-hand-back", "disabled", "review"],
+      [88, "", "observed", "review"],
+      [89, "review-run", "applied", "review"],
+      [90, "", "observed", "review"],
+      [91, "review-take-over", "disabled", "review"],
+      [92, "", "observed", "review"],
+      [93, "review-hand-back", "disabled", "review"],
+      [94, "", "observed", "review"],
+      [95, "review-compare-verify", "superseded", "review"],
+      [96, "review-since", "applied", "review"],
+      [97, "review-pick-file", "applied", "review"],
+      [98, "review-compare", "applied", "review"],
+      [99, "review-previous", "applied", "review"],
+      [100, "review-continue", "applied", "review"],
+      [101, "review-pick-record", "disabled", "review"],
+      [102, "review-revision", "disabled", "review"],
+      [103, "review-verify-records", "applied", "review"],
+      [104, "review-alias", "applied", "review"],
+      [105, "review-alias", "applied", "review"],
+      [106, "review-revision", "applied", "review"],
+      [107, "review-revision", "applied", "review"],
+      [108, "review-pick-record", "applied", "review"],
+      [109, "review-pick-record", "applied", "review"],
+      [110, "review-compare-verify", "applied", "review"],
+      [111, "review-revision", "applied", "review"],
+      [112, "review-compare", "applied", "review"],
+      [113, "review-clear-record", "applied", "review"],
+      [114, "review-revision", "applied", "review"],
+      [115, "review-compare", "applied", "review"],
+      [116, "review-pick-record", "applied", "review"],
+      [117, "review-compare-verify", "applied", "review"],
+      [118, "review-verify-records", "applied", "review"],
+      [119, "review-compare", "applied", "review"],
+      [120, "review-run", "superseded", "blocked"],
+      [121, "", "observed", "review"],
+      [122, "", "stale", "hub"],
+      [123, "review-run", "disabled", "hub"],
+      [124, "hub-open-review", "applied", "review"],
+      [125, "", "observed", "hub"],
+      [126, "", "stale", "hub"],
+      [127, "", "stale", "blocked"],
+      [128, "", "disabled", "blocked"],
+      [129, "", "stale", "language"],
+      [130, "language-select", "superseded", "language"],
+      [131, "language-cancel", "applied", "hub"],
+      [132, "", "invalid", "hub"],
+      [133, "", "stale", "hub"],
+      [134, "hub-open-rule", "stale", "hub"],
+      [135, "hub-manage", "disabled", "hub"],
+      [136, "", "invalid_argument", "hub"],
+      [137, "hub-filter-set", "applied", "hub"],
+      [138, "hub-open-runtime", "stale", "hub"],
+      [139, "hub-filter-clear", "applied", "hub"],
+      [140, "hub-open-runtime", "stale", "hub"],
+      [141, "hub-open-rule", "applied", "rule"],
+      [142, "hub-advanced", "disabled", "rule"],
+      [143, "rule-run", "applied", "rule"],
+      [144, "rule-edit", "applied", "rule"],
+      [145, "rule-run", "applied", "rule"],
+      [146, "rule-reset", "applied", "rule"],
+      [147, "rule-edit", "applied", "rule"],
+      [148, "rule-run", "applied", "rule"],
+      [149, "rule-edit", "applied", "rule"],
+      [150, "rule-run", "applied", "rule"],
+      [151, "rule-edit", "applied", "rule"],
+      [152, "rule-run", "disabled", "rule"],
+      [153, "rule-reset", "applied", "rule"],
+      [154, "", "stale", "rule"],
+      [155, "rule-run", "stale", "rule"],
+      [156, "rule-reset", "applied", "rule"],
+      [157, "rule-run", "applied", "rule"],
+      [158, "", "stale", "rule"],
+      [159, "rule-close", "applied", "hub"],
+      [160, "rule-run", "disabled", "hub"],
+      [161, "hub-manage", "applied", "blocked"],
+      [162, "", "observed", "hub"],
+      [163, "hub-open-daemon", "applied", "blocked"],
+      [164, "", "observed", "hub"],
+      [165, "hub-open-daemon", "applied", "blocked"],
+      [166, "", "observed", "hub"],
+      [167, "hub-open-runtime", "applied", "blocked"],
+      [168, "", "observed", "hub"],
+      [169, "hub-open-runtime", "pending", "blocked"],
+      [170, "", "observed", "blocked"],
+      [171, "", "observed", "blocked"],
+      [172, "", "observed", "hub"],
+      [173, "hub-open-runtime", "pending", "blocked"],
+      [174, "", "observed", "hub"],
+      [175, "hub-open-runtime", "pending", "blocked"],
+      [176, "", "observed", "blocked"],
+      [177, "", "observed", "hub"],
+      [178, "hub-open-runtime", "pending", "blocked"],
+      [179, "", "observed", "blocked"],
+      [180, "", "observed", "hub"],
+      [181, "hub-open-runtime", "superseded", "hub"]
+    ],
+    "identical_step_lines": true,
+    "repetitions_per_build": 2,
+    "notes": "Real windows and VM. Scripted picker responses, offline local readers and synthetic records. Includes deliberate negative replies. A failed verification retains its comparison, not a full receipt.",
+    "expected_failure": {
+      "request": 85,
+      "outcome": "Deliberately invalid verification: the comparison remains visible without a full receipt."
+    }
+  },
+  "stdio": {
+    "command": "--verify-desktop-lese --stdio",
+    "picker": "NSOpenPanel",
+    "sha256": "f22337051ac096c9efff1e964db97402d3b502e5923ef958fcb6c565578b7a94",
+    "exit_code": 0,
+    "requests": 40,
+    "counts": {
+      "applied": 33,
+      "cancelled": 1,
+      "stale": 1,
+      "disabled": 4,
+      "observed": 1
+    },
+    "distinct_applied": 20,
+    "id_correlation": true,
+    "fresh_offers": true,
+    "columns": [
+      "request",
+      "returned_action",
+      "status",
+      "window",
+      "owner"
+    ],
+    "steps": [
+      [1, "hub-open-review", "applied", "review", "ready"],
+      [2, "review-pick-file", "cancelled", "review", "ready"],
+      [3, "review-pick-file", "applied", "review", "ready"],
+      [4, "review-pick-file", "applied", "review", "ready"],
+      [5, "review-verify-records", "applied", "review", "ready"],
+      [6, "review-alias", "applied", "review", "ready"],
+      [7, "review-revision", "applied", "review", "ready"],
+      [8, "review-alias", "applied", "review", "ready"],
+      [9, "review-revision", "applied", "review", "ready"],
+      [10, "review-pick-record", "applied", "review", "ready"],
+      [11, "review-pick-record", "applied", "review", "ready"],
+      [12, "review-since", "applied", "review", "ready"],
+      [13, "review-pick-rule", "applied", "review", "ready"],
+      [14, "review-compare-verify", "applied", "review", "ready"],
+      [15, "review-take-over", "applied", "review", "paused"],
+      [16, "", "stale", "review", "human"],
+      [17, "review-hand-back", "disabled", "review", "human"],
+      [18, "review-end-takeover", "disabled", "review", "human"],
+      [19, "review-why", "disabled", "review", "human"],
+      [20, "", "observed", "review", "ready"],
+      [21, "review-why", "applied", "review", "ready"],
+      [22, "review-previous", "applied", "review", "ready"],
+      [23, "review-previous", "applied", "review", "ready"],
+      [24, "review-run", "applied", "review", "ready"],
+      [25, "review-take-over", "applied", "review", "paused"],
+      [26, "review-why", "disabled", "review", "paused"],
+      [27, "review-hand-back", "applied", "review", "ready"],
+      [28, "review-take-over", "applied", "review", "paused"],
+      [29, "review-end-takeover", "applied", "review", "ready"],
+      [30, "review-since", "applied", "review", "ready"],
+      [31, "review-revision", "applied", "review", "ready"],
+      [32, "review-compare", "applied", "review", "ready"],
+      [33, "review-continue", "applied", "review", "ready"],
+      [34, "review-clear-record", "applied", "review", "ready"],
+      [35, "review-revision", "applied", "review", "ready"],
+      [36, "review-compare", "applied", "review", "ready"],
+      [37, "review-pick-record", "applied", "review", "ready"],
+      [38, "review-compare-verify", "applied", "review", "ready"],
+      [39, "review-clear-rule", "applied", "review", "ready"],
+      [40, "review-clear-file", "applied", "review", "ready"]
+    ],
+    "initial": {
+      "since_ms": 1797163200135,
+      "assessment": "overlapping_facts",
+      "timeline": {
+        "reported": "overlap",
+        "overlap_ms": 19,
+        "separation_ms": null,
+        "left_gap": null,
+        "right_gap": null,
+        "clock_b_minus_a_ms": null,
+        "aligned": "unknown_clock",
+        "causality": "not_established"
+      },
+      "rule": "passed",
+      "binding_a": "consistent",
+      "binding_b": "consistent",
+      "full_receipt": true
+    },
+    "after_manual_return": {
+      "owner": "ready",
+      "since_ms": 1797163200136,
+      "before_cutoff_a": 1,
+      "current": {
+        "assessment": "gaps",
+        "timeline": {
+          "reported": "overlap",
+          "overlap_ms": 19,
+          "separation_ms": null,
+          "left_gap": "before_cutoff",
+          "right_gap": null,
+          "clock_b_minus_a_ms": null,
+          "aligned": "unavailable",
+          "causality": "not_established"
+        },
+        "rule": "rejected",
+        "binding_a": "consistent",
+        "binding_b": "consistent"
+      },
+      "full_receipt": false,
+      "work": {
+        "schema_version": 1,
+        "unchanged_sources": [
+          "A",
+          "B"
+        ],
+        "still_supported": [
+          "timeline.recorded"
+        ],
+        "checked_now": [
+          "timeline.gap_a"
+        ],
+        "pending": [],
+        "no_longer_checkable": []
+      }
+    },
+    "explanation": [
+      {
+        "row": "timeline.recorded",
+        "reason": "same_span",
+        "side": null
+      },
+      {
+        "row": "timeline.gap_a",
+        "reason": "added",
+        "side": null
+      }
+    ],
+    "previous": {
+      "assessment": "overlapping_facts",
+      "timeline": {
+        "reported": "overlap",
+        "overlap_ms": 19,
+        "separation_ms": null,
+        "left_gap": null,
+        "right_gap": null,
+        "clock_b_minus_a_ms": null,
+        "aligned": "unknown_clock",
+        "causality": "not_established"
+      }
+    },
+    "isolated_b_failures": [
+      "revision_mismatch",
+      "missing_record"
+    ],
+    "notes": "Disposable NativeAOT app, real system pickers, native UI automation using keyboard and button input. No user-installed bundle, model or daemon connection. Steps omit paths, request IDs and argument values.",
+    "intervention": "After request 15, the Command-A keyboard shortcut gave control to the person before the cutoff value changed. It was then advanced by 1 ms. A stale release and two fresh release attempts could not undo the takeover. The window's Hand back and continue button was clicked between requests 19 and 20.",
+    "recovery": {
+      "request": 38,
+      "changed": "B record reselected after revision mismatch and missing record",
+      "since_ms": 1797163200135,
+      "binding_a": "consistent",
+      "binding_b": "consistent",
+      "rule": "passed",
+      "overlap_ms": 19,
+      "full_receipt": true
+    },
+    "on_screen": [
+      "At handback the 19 ms recorded overlap, A's 1 ms gap, the rejected rule and per-row progress were visible together.",
+      "The previous comparison described the overlap, not an old rule verification. Why these checks? explained both the retained span and new A gap.",
+      "After the record was restored, both the UI and reply at request 38 showed a matching full readback and a passing rule."
+    ],
+    "distinct_review_applied": 19
+  },
+  "corrections": [
+    {
+      "why": "A cancelled handback was still draining. An automation pause cannot take ownership from the person.",
+      "probe_exit_before": 2,
+      "before": [91, "review-take-over", "applied", "review"],
+      "after": [91, "review-take-over", "disabled", "review"]
+    },
+    {
+      "why": "An identical-looking replacement is a different comparison; the old read was superseded, not a failure on the replacement.",
+      "probe_exit_before": 2,
+      "before": [95, "review-compare-verify", "failed", "review"],
+      "after": [95, "review-compare-verify", "superseded", "review"]
+    },
+    {
+      "why": "Clearing unrelated history must not retire an independent row check.",
+      "probe_exit_before": 2,
+      "before": [100, "review-continue", "superseded", "review"],
+      "after": [100, "review-continue", "applied", "review"]
+    },
+    {
+      "why": "The previous comparison showed observations but the response retained a rule result and record flags. Its serialized fields are now exactly assessment and timeline.",
+      "probe_exit_before": 2,
+      "before": [67, "review-previous", "applied", "review"],
+      "after": [67, "review-previous", "applied", "review"]
+    },
+    {
+      "why": "Another window opened while awaiting a valid read. Do not report applied without the original review view; observe once it returns.",
+      "probe_exit_before": 2,
+      "before": [120, "review-run", "applied", "blocked"],
+      "after": [120, "review-run", "superseded", "blocked"]
+    }
+  ],
+  "supplemental": {
+    "source_samples_sha256_in_order": [
+      "2e62415801f87fdebc16e62eff0be88d7760c3f8510d73800972be6dee23ca24",
+      "c36e6a539c5e7a2f6d97ae7f9424afc97db1f6771fc885ca8c1bd496572d0cbb",
+      "405b8210851add6ea4a2bd9eda68609baa7cf39bea8a70d244f14dc02f002e6a",
+      "a5d16b5ebcf8cc018b2ff27516955f24ae681f3ced3f527cc9ef80dbeccbea69",
+      "0ff79780aaddfefbd195be3f99336a51b955ec46e8e3ac328eb1dd09014b8d00"
+    ],
+    "native_unextended": {
+      "command": "--verify-desktop-lese",
+      "build_count": 2,
+      "requests": 105,
+      "distinct_applied": 26,
+      "exit_code": 0
+    },
+    "saved_window": {
+      "command": "--verify-saved-evidence-window <A> <B> <record-A> <record-B> <rule>",
+      "checks": [
+        "Saved Lese storage: remembered=true conflict=true unavailable=true",
+        "Saved takeover: first_read=true invalid_edit=true retaken=true prefix_kept=true",
+        "Saved review keyboard: f6=true",
+        "Saved automation pause: samples=32 width=420 ownership_labels=true",
+        "Saved review reasons: samples=32 width=420 cutoff=true expanded=true retained=true",
+        "Saved continuation ownership: cleared_offer=true replaced_visit_retired=true independent_visit_preserved=true",
+        "Saved review feedback: cutoff_preserved=true utc=true corrected=true summary_visible=true",
+        "Saved continuation feedback: invalid_focused=true progress_visible=true unverified_visible=true reading_preserved=true"
+      ],
+      "keyboard": "Invalid revision correction starts with field and hint in view. A keyboard handback starts from the focused dock at the bottom of the form. Re-entering a field during the visit keeps that selection.",
+      "successful_exit_code": 0,
+      "managed": {
+        "attempts": 5,
+        "passed": 5
+      },
+      "nativeaot": {
+        "attempts": 6,
+        "passed": 5,
+        "unsuccessful": [
+          {
+            "attempt": 3,
+            "exit_code": 2,
+            "message": "Leserpent verification failed during Hub topology controls: Combined check outside review viewport: evidence-harness-result 33, 770.5 + 354, 38.5 in 420, 355.5; active=False reveal=False offset=421.5 focus=",
+            "note": "Foreground lost, reveal withdrawn. No assumption about the cause. No in-test retries."
+          }
+        ]
+      }
+    },
+    "before_final": [
+      {
+        "stage": "first managed pass, before saved-record controls",
+        "applied": 22,
+        "cancelled": 1,
+        "stale": 3,
+        "disabled": 4,
+        "observed": 2,
+        "requests": 32,
+        "applied_review_actions": 14,
+        "sha256": "3b37578e474ba48d0dcdad1504e6708d7f46fe6c9bf835d2760224ac09df1985"
+      },
+      {
+        "stage": "NativeAOT before observation and availability corrections",
+        "requests": 36,
+        "applied_review_actions": 19,
+        "sha256": "73079bebaee50e6c467dca4ec7a8973ecf0a73527ad0c344bd235d76df6d63a1",
+        "issues": [
+          "In steps 24 and 26, the paused offer still advertised why. The final host uses the action guard for availability.",
+          "The earlier answer included prior rule and binding fields absent from the history view."
+        ]
+      },
+      {
+        "stage": "storage-red",
+        "exit_code": 2,
+        "observation": "A concurrent save conflict looked like remembered work. The window now distinguishes conflict and unavailable storage from an attached selection."
+      },
+      {
+        "stage": "storage with corrected states",
+        "exit_code": 2,
+        "observation": "One intermittent hand-back viewport failure: progress y=574 h=38.5 in height=355.5, focus=TextBox. Four reruns on the same build passed. No unique cause established. Subsequent checks distinguish keyboard dock activation from Lese directly returning from the editor. No retries inside a test."
+      },
+      {
+        "stage": "first dock run",
+        "exit_code": 1,
+        "observation": "The application printed its 181-step summary but the outer log capture ran out of disk space. Not counted. The following GUI launch was withheld until cleanup and sufficient free space."
+      },
+      {
+        "stage": "managed helper alignment",
+        "managed_helper_sha256": "aba54b8bbdab7eeb2774642d30cf9e0766aff22d75bcd216faf94816f5a116aa",
+        "catalog_bytes_identical": true,
+        "signatures": 45,
+        "note": "Before alignment, two additional managed runs with a different helper hash produced the same 181 step lines. Not counted. The reported managed repeats used the identical Rust helper and offline reader binaries as the NativeAOT app."
+      },
+      {
+        "stage": "improved cutoff diagnostics and foreground preconditions",
+        "managed_dll": "6a6c2bd237320d0c6575d217a27760166bc063f7ece6ca41b4ed2200f8d32ec3",
+        "observation": "Once, a combined UTC/millisecond assertion failed. Two fresh runs passed. In the third the cutoff passed but a continuation visibility check ran on an inactive window (active=false, reveal=true). The original cutoff failure cannot be attributed to conversion, reading or rule evaluation from that message.",
+        "changes": "Separate checks for preview, parsed instant, availability, side facts, rule rejection and identical comparison. Verify window activation before the foreground continuation checks. No check is retried.",
+        "failed_exit_codes": [
+          2,
+          2
+        ]
+      },
+      {
+        "stage": "NativeAOT prior to those probe-only changes",
+        "sha256": "e1f72923afb8a18d9c38a73115dd577c0d52c94bbebd9f99a97fd2dfda39bed4",
+        "requests": 40,
+        "counts": {
+          "applied": 33,
+          "cancelled": 1,
+          "stale": 1,
+          "disabled": 4,
+          "observed": 1
+        },
+        "identical_steps_and_resumed_answer": true,
+        "identical_review_fields": true
+      }
+    ],
+    "language": {
+      "command": "--verify-desktop-language-controls",
+      "build_count": 2,
+      "exit_code": 0,
+      "native_samples_per_build": 240,
+      "builtin_layouts": 8,
+      "page_roundtrip": true,
+      "visible_focus": true,
+      "tab_order": true
+    }
+  },
+  "not_covered": [
+    "Installed bundle, signing or notarization",
+    "Live selection, deployment, account, remote sessions, model actions and persisted-work automation",
+    "Physical keyboard or human usability study, VoiceOver speech, other OSes and other review workflows"
+  ]
+}

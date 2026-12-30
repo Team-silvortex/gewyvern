@@ -14,6 +14,7 @@ internal sealed class RemoteRuntimeWorkspaceWindow : Window
     private readonly RemoteLeselangClient leselangClient;
     private readonly RemoteClientOptions options;
     private readonly DesktopLocalization localization;
+    private readonly bool startRemoteClients;
     private readonly CancellationTokenSource lifetime = new();
     private readonly string principal;
     private readonly string runtimeName;
@@ -116,12 +117,14 @@ internal sealed class RemoteRuntimeWorkspaceWindow : Window
         RemoteRuntimeProjection runtime,
         string principal,
         Action<RenderedActionInvocation> actionInvoked,
-        DesktopLocalization? localization = null)
+        DesktopLocalization? localization = null,
+        bool startRemoteClients = true)
     {
         RuntimeId = runtime.Id;
         this.options = options;
         this.principal = principal;
         this.localization = localization ?? DesktopLocalization.ForVerification();
+        this.startRemoteClients = startRemoteClients;
         runtimeName = Safe(runtime.Name);
         client = new RemoteWorkspaceClient(options);
         leselangClient = new RemoteLeselangClient(options);
@@ -139,7 +142,17 @@ internal sealed class RemoteRuntimeWorkspaceWindow : Window
         AutomationProperties.SetAutomationId(statusText, "runtime-workspace-status");
         AutomationProperties.SetLiveSetting(statusText, AutomationLiveSetting.Polite);
         AutomationProperties.SetAutomationId(reloadButton, "runtime-workspace-reload");
-        reloadButton.Click += (_, _) => _ = ReloadAsync();
+        if (startRemoteClients)
+        {
+            reloadButton.Click += (_, _) => _ = ReloadAsync();
+            Opened += (_, _) => _ = ReloadAsync();
+        }
+        else
+        {
+            reloadButton.IsEnabled = false;
+            latestSnapshot = new RemoteWorkspaceSnapshot(runtime.Revision, runtime, [], []);
+            loadedRevision = runtime.Revision;
+        }
         ConfigureLiveRefresh();
         ConfigureSeverityAlert();
         ConfigureLogFilter();
@@ -218,9 +231,9 @@ internal sealed class RemoteRuntimeWorkspaceWindow : Window
         };
         Grid.SetRow(logFilter, 1);
         Grid.SetRow(renderer.Surface, 2);
+        if (!startRemoteClients) ((Control)Content!).IsEnabled = false;
         ApplyLocalization();
         this.localization.Changed += OnLocalizationChanged;
-        Opened += (_, _) => _ = ReloadAsync();
         Activated += (_, _) =>
         {
             liveRefresh.Activate();
@@ -541,7 +554,7 @@ internal sealed class RemoteRuntimeWorkspaceWindow : Window
         AutomationProperties.SetAutomationId(
             liveRefreshButton,
             "runtime-workspace-live-logs");
-        liveRefreshButton.Click += (_, _) => ToggleLiveRefresh();
+        if (startRemoteClients) liveRefreshButton.Click += (_, _) => ToggleLiveRefresh();
         liveRefreshTimer.Tick += (_, _) =>
         {
             liveRefreshTimer.Stop();
@@ -731,10 +744,13 @@ internal sealed class RemoteRuntimeWorkspaceWindow : Window
             }
         };
         clearLogFilterButton.Click += (_, _) => ClearLogFilter();
-        copyDiagnosticsButton.Click += (_, _) => _ = CopyDiagnosticsAsync();
-        saveDiagnosticsButton.Click += (_, _) => _ = SaveDiagnosticsAsync();
-        workspaceLeselangButton.Click += (_, _) => ShowWorkspaceLeselang();
-        editRegistrationButton.Click += (_, _) => _ = EditRegistrationAsync();
+        if (startRemoteClients)
+        {
+            copyDiagnosticsButton.Click += (_, _) => _ = CopyDiagnosticsAsync();
+            saveDiagnosticsButton.Click += (_, _) => _ = SaveDiagnosticsAsync();
+            workspaceLeselangButton.Click += (_, _) => ShowWorkspaceLeselang();
+            editRegistrationButton.Click += (_, _) => _ = EditRegistrationAsync();
+        }
         logFilterTimer.Tick += (_, _) =>
         {
             logFilterTimer.Stop();
@@ -1056,7 +1072,7 @@ internal sealed class RemoteRuntimeWorkspaceWindow : Window
     public void ReloadIfOlder(ulong revision)
     {
         desiredRevision = Math.Max(desiredRevision, revision);
-        if (revision > loadedRevision && !loadInFlight)
+        if (startRemoteClients && revision > loadedRevision && !loadInFlight)
         {
             _ = ReloadAsync();
         }
@@ -1065,6 +1081,7 @@ internal sealed class RemoteRuntimeWorkspaceWindow : Window
     private async Task<WorkspaceReloadOutcome> ReloadAsync(
         bool allowIncrementalLogs = false)
     {
+        if (!startRemoteClients) return WorkspaceReloadOutcome.Skipped;
         if (lifetime.IsCancellationRequested)
         {
             return WorkspaceReloadOutcome.Closed;

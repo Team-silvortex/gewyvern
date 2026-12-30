@@ -30,6 +30,16 @@ fn sample_branches_on_the_assessment_before_reading_either_count() {
 }
 
 #[test]
+fn an_invalid_escape_points_to_the_escape_not_the_string_opener() {
+    // CRLF is one line break and the supplementary character is one column.
+    let rule = "fn main() = \"draft\r\n\u{7532}\u{20bb7}\\q\"";
+    assert_eq!(
+        fixture(rule).check().unwrap(),
+        json!({"status":"compile_error", "line":2, "column":3})
+    );
+}
+
+#[test]
 fn integer_reads_preserve_precision_and_missing_is_not_false() {
     for (source, expected) in [
         (

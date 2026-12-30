@@ -148,6 +148,10 @@ internal sealed partial class HubWindow
 
     internal int ProbeHubTextSizes()
     {
+        // The paging probe leaves the list at the last card. Check discovery
+        // from the top, before focus can scroll any button into view.
+        body.ScrollToHome();
+        UpdateLayout();
         var scaler = DesktopReadingWindowProbe.TextScaler(this);
         try
         {
@@ -157,6 +161,7 @@ internal sealed partial class HubWindow
                 var sample = $"Hub {localization.Preference} {scale}%";
                 if (topologyFilterBox.Bounds.Width < 120 || !FullyVisible(statusText))
                     throw new InvalidDataException($"{sample}: missing filter or footer");
+                ProbeHomeActions(sample);
                 foreach (var text in this.GetVisualDescendants().OfType<TextBlock>())
                     if (text.IsEffectivelyVisible && !string.IsNullOrEmpty(text.Text))
                         DesktopReadabilityProbe.CheckText(text, sample);
@@ -167,6 +172,25 @@ internal sealed partial class HubWindow
         {
             scaler(100);
         }
+    }
+
+    private void ProbeHomeActions(string sample)
+    {
+        var compare = ProbeEntry("hub-compare-saved");
+        var actions = new[] { languageButton, localStartButton, compare, tutorialButton,
+            ProbeEntry("hub-add-daemon"), ProbeEntry("hub-deploy-daemon") };
+        foreach (var button in actions.OfType<Button>())
+        {
+            if (!FullyVisible(button) || !button.IsEffectivelyEnabled || !button.IsHitTestVisible
+                || button.Bounds.Width < 40 || button.Bounds.Height < 40)
+                throw new InvalidDataException($"{sample}: inaccessible {AutomationProperties.GetAutomationId(button)} "
+                    + $"at {button.TranslatePoint(default, body)}, size={button.Bounds.Size}, viewport={body.Viewport}");
+        }
+        if (AutomationProperties.GetName(compare) != HubText("evidence.open")
+            || AutomationProperties.GetHelpText(compare) != HubText("evidence.intro")
+            || !compare.GetVisualDescendants().OfType<TextBlock>()
+                .Any(text => text.Text == HubText("evidence.open") && FullyVisible(text)))
+            throw new InvalidDataException($"{sample}: missing localized comparison label or guidance");
     }
 
     internal async Task ProbeLanguageRoundtripAsync(IClassicDesktopStyleApplicationLifetime desktop)

@@ -213,6 +213,14 @@ fn independent_lese_vm_can_narrow_but_not_override_saved_evidence() {
     assert_eq!(error["lese_check"]["status"], "compile_error");
     assert!(!error.to_string().contains("private"));
     assert_eq!(error["right"], complete["right"]);
+    std::fs::write(&path, "fn main() = \"private\r\n\u{7532}\u{20bb7}\\q\"").unwrap();
+    let located = compare(right, file, &[], 2);
+    assert_eq!(
+        located["lese_check"],
+        serde_json::json!({"status":"compile_error", "line":2, "column":3})
+    );
+    assert!(!located.to_string().contains("private"));
+    assert_eq!(located["timeline"], complete["timeline"]);
     std::fs::remove_file(path).unwrap();
     std::fs::remove_dir(dir).unwrap();
 }

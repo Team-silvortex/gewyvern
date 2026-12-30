@@ -1,0 +1,175 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-30",
+  "status": "local_working_tree",
+  "base_commit": "1ded9f1882ef56868c3b18354713d0ca97faf00b",
+  "cell": "leserpent-2/ui-renderers/frontend-functional-parity",
+  "related_cells": [
+    "leserpent-2/ui-renderers/desktop-localization"
+  ],
+  "scope": "Four local desktop action groups after 2.9.8. One operator-selected input channel. No expansion of the read-only profiles. The inventory, the VM operation set, and the two sets of distinct applied actions agreed.",
+  "build": {
+    "version": "2.9.8",
+    "host": "macOS 27.0.1 (26A434) arm64",
+    "desktop": "Managed Release, .NET SDK 10.0.201, Avalonia 12.1.0",
+    "leselang_version": "0.5.2",
+    "leselang_revision": "18e6d83c0eacebb96969839f1cd5e781ce6d22a5",
+    "sha256": {
+      "Leserpent.Avalonia.dll": "4ac9861879eba382b95c12d6fd3abb81958f729bf062825ed2f04362ec1eb1f3",
+      "leserpent-lese": "267cdd69c0a7c785b390555c434afb51b2eb7f6f2da8e08ece4e2442dc2e2411"
+    }
+  },
+  "inventory": {
+    "command": "gewyvern_status lese --json",
+    "catalog": "leserpent-lese --desktop-catalog",
+    "desktop": "18/75",
+    "hub": "7/19",
+    "product": "9/26 (overlaps desktop, not additive)",
+    "groups": {
+      "hub-filter": [
+        "hub-filter-focus",
+        "hub-filter-set",
+        "hub-filter-clear"
+      ],
+      "hub-navigation": [
+        "hub-open-tutorial",
+        "hub-open-language",
+        "hub-open-review",
+        "hub-advanced"
+      ],
+      "language": [
+        "language-select",
+        "language-pack-source",
+        "language-pack-download",
+        "language-pack-install",
+        "language-pack-remove",
+        "language-apply",
+        "language-cancel"
+      ],
+      "tutorial": [
+        "tutorial-select",
+        "tutorial-previous",
+        "tutorial-next",
+        "tutorial-close"
+      ]
+    }
+  },
+  "native": {
+    "entry": "--verify-desktop-lese",
+    "requests": 55,
+    "distinct": 18,
+    "counts": {
+      "invalid": 3,
+      "applied": 35,
+      "disabled": 6,
+      "denied": 1,
+      "compile_error": 1,
+      "stale": 6,
+      "invalid_argument": 1,
+      "cancelled": 1,
+      "superseded": 1
+    },
+    "action_ids": [
+      "hub-filter-focus",
+      "hub-filter-set",
+      "hub-filter-clear",
+      "hub-advanced",
+      "hub-open-tutorial",
+      "tutorial-select",
+      "tutorial-next",
+      "tutorial-previous",
+      "tutorial-close",
+      "hub-open-language",
+      "language-select",
+      "language-cancel",
+      "language-pack-source",
+      "language-pack-download",
+      "language-pack-remove",
+      "language-pack-install",
+      "language-apply",
+      "hub-open-review"
+    ],
+    "windows": [
+      "HubWindow:NSWindow",
+      "DesktopTutorialWindow:NSWindow",
+      "DesktopLanguageWindow:NSWindow",
+      "SavedEvidenceWindow:NSWindow"
+    ],
+    "picker": "Already selected stream, including cancellation. See stdio for the macOS open panel.",
+    "fixture": "Two synthetic Hub rows, two sample sources, one in-memory catalog download. Disposable preferences and pack store.",
+    "checked": [
+      "All six lesson pages, first-page guard, finish on page six, focus tracking and independent keyboard focus.",
+      "Matching, empty and whitespace filters; normal and disabled clear. Toggle twice. Review modal blocks actions.",
+      "Deferred choice, apply, reopen, cancel, nonexistent source, download, installation and removal with store readback.",
+      "Invalid and duplicate fields; invalid page, wrong type and more than one intent. Changed-and-reverted selection and window changes retire offers."
+    ]
+  },
+  "stdio": {
+    "entry": "--verify-desktop-lese --stdio",
+    "requests": 26,
+    "distinct": 18,
+    "counts": {
+      "applied": 22,
+      "cancelled": 1,
+      "stale": 3
+    },
+    "request_ids": "All requests correlated, including replay. Each next ID unique. IDs and sample paths omitted.",
+    "eof_exit": 0,
+    "observations": [
+      "2-3: Cancelled the native macOS open panel, then selected only the generated JSON on a new request. Native window showed Installed language pack 1.0.0, Current: English, Pending: Portuguese (Brazil).",
+      "13-16: macOS exposed only Sample green. Escape restored Sample blue and Sample green. The prior request was stale. A fresh request narrowed the filter and clear restored both rows.",
+      "20-22: Selection and keyboard focus moved to step 2. Manually selected 4, returned to 2 and moved focus to button 1 with Shift+Tab. Old request was stale; fresh next reached step 3 with focus still on button 1.",
+      "25-26: Review opened. Repeating its consumed request ID returned stale with the submitted ID and no action."
+    ],
+    "columns": "number, single call, status, action, window; language adds preference, selected, installed, pack_source; tutorial adds step; hub or blocked adds preference, advanced, filter_length, filter_focused, visible_rows",
+    "trace": [
+      [1, "hub.open_language()", "applied", "hub-open-language", "language", "en", "en", false, "demo-a"],
+      [2, "language.pack_install()", "cancelled", "language-pack-install", "language", "en", "en", false, "demo-a"],
+      [3, "language.pack_install()", "applied", "language-pack-install", "language", "en", "pt-BR", true, "demo-a"],
+      [4, "language.pack_remove()", "applied", "language-pack-remove", "language", "en", "pt-BR", false, "demo-a"],
+      [5, "language.pack_source(source: \"demo-b\")", "applied", "language-pack-source", "language", "en", "pt-BR", false, "demo-b"],
+      [6, "language.pack_download()", "applied", "language-pack-download", "language", "en", "pt-BR", true, "demo-b"],
+      [7, "language.select(preference: \"zh-CN\")", "applied", "language-select", "language", "en", "zh-CN", false, "demo-b"],
+      [8, "language.apply()", "applied", "language-apply", "hub", "zh-CN", false, 0, false, 2],
+      [9, "hub.open_language()", "applied", "hub-open-language", "language", "zh-CN", "zh-CN", false, "demo-a"],
+      [10, "language.select(preference: \"pt-BR\")", "applied", "language-select", "language", "zh-CN", "pt-BR", true, "demo-a"],
+      [11, "language.cancel()", "applied", "language-cancel", "hub", "zh-CN", false, 0, false, 2],
+      [12, "hub.filter_focus()", "applied", "hub-filter-focus", "hub", "zh-CN", false, 0, true, 2],
+      [13, "hub.filter_set(text: \"green\")", "applied", "hub-filter-set", "hub", "zh-CN", false, 5, true, 1],
+      [14, "hub.filter_set(text: \"blue\")", "stale", "", "hub", "zh-CN", false, 0, true, 2],
+      [15, "hub.filter_set(text: \"blue\")", "applied", "hub-filter-set", "hub", "zh-CN", false, 4, true, 1],
+      [16, "hub.filter_clear()", "applied", "hub-filter-clear", "hub", "zh-CN", false, 0, true, 2],
+      [17, "hub.advanced()", "applied", "hub-advanced", "hub", "zh-CN", true, 0, true, 2],
+      [18, "hub.advanced()", "applied", "hub-advanced", "hub", "zh-CN", false, 0, true, 2],
+      [19, "hub.open_tutorial()", "applied", "hub-open-tutorial", "tutorial", 1],
+      [20, "tutorial.select(step: 2)", "applied", "tutorial-select", "tutorial", 2],
+      [21, "tutorial.next()", "stale", "", "tutorial", 2],
+      [22, "tutorial.next()", "applied", "tutorial-next", "tutorial", 3],
+      [23, "tutorial.previous()", "applied", "tutorial-previous", "tutorial", 2],
+      [24, "tutorial.close()", "applied", "tutorial-close", "hub", "zh-CN", false, 0, true, 2],
+      [25, "hub.open_review()", "applied", "hub-open-review", "blocked", "zh-CN", false, 0, false, 2],
+      [26, "hub.open_review()", "stale", "", "blocked", "zh-CN", false, 0, false, 2]
+    ]
+  },
+  "regressions": [
+    "Earlier local run: replay returned the pending ID, a transient child opening allowed an old command, simultaneous child windows reported language instead of blocked, and a manual change before readback was attributed to Lese. Corrected and covered in the native check.",
+    "Earlier native accessibility readback: selecting step 2 left focus on step 1. The final run verifies that focus follows only if left on the previous active chapter."
+  ],
+  "additional_checks": {
+    "repeat": "Two runs of the final native build produced identical window and step reports. Not additional operations.",
+    "desktop": {
+      "--verify-desktop-tutorial": "720 native samples, six steps, keyboard, contrast, scrolling and visible focus",
+      "--verify-desktop-language-controls": "240 native samples, source selection, cancellation, retry, late replies and focus",
+      "--verify-hub-topology": "32 presentation samples, compact view, focus and reordering",
+      "--verify-hub-lese": "Existing registered read-only rules, stale read discarded, write denied",
+      "--verify-desktop-readability": "Detached only, 30 locales; not a native sample count",
+      "--verify-desktop-localization": "30 official locales, eight built-in"
+    },
+    "helper": "26 offline tests passed including six desktop tests. No skipped tests."
+  },
+  "limitations": [
+    "Local test application, not an installed release, NativeAOT or an upgrade of the user's desktop. No regular --desktop-lese session with personal settings.",
+    "Real native windows, VM and picker. Download transport, catalog sources and Hub data are fixtures, no live daemon or external provider. Native input via accessibility, not a physical keyboard or a screen reader.",
+    "The 18 actions are not all Hub actions, in-review actions, account, rule editor or whole-product coverage. No claims for other operating systems or the complete language matrix via Lese."
+  ]
+}

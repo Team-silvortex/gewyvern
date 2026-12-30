@@ -183,6 +183,28 @@ from a matching row. An edit revokes any unfinished work immediately.
 Confirmed rows may still apply after a reread. The old request must
 finish before a new reviewer takes the slot.
 
+**Taking control during a review (2.9.9).**
+[Take over](../LESERPENT.md#take-over-a-review) separates three questions:
+who can decide what happens next, which earlier checks are still supported,
+and whether a reader is still busy. The person can edit immediately.
+The old reader loses permission to update the screen or checkpoint, but
+it keeps its slot until it exits. Returning to identical inputs cannot
+revive a proposal, a preview or a delayed reply.
+
+A manual comparison is inspection, not consent to continue. Handing back
+authorizes one fresh comparison and fixed local reads of its outstanding
+rows. A failed receipt stops the review with the person in control. A
+second takeover preserves the confirmed prefix. Neither handing back nor
+ending manual control sends a model request, and neither can undo a
+request already sent. This ownership decision belongs to the open window,
+not to a saved progress file or the Lese language.
+
+**Explaining a return, 2.9.9.** [Why these checks?](../LESERPENT.md#continue-after-an-edit)
+describes the decision at reread. A later receipt changes the remaining
+work, not the reason the item appeared. The Hub derives both from the
+same assessment. Reasons stay out of checkpoints, the local checklist
+contract and provider cards. A missing item alone cannot prove recovery.
+
 **Closing the app, 2.9.8.** [Opt-in progress](../LESERPENT.md#continue-after-reopening)
 preserves the question across sessions without resuming an old program.
 The [record](../apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelineReview.cs)

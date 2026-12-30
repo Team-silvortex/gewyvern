@@ -35,9 +35,9 @@ Leselang and GewyLang are separate languages: GewyLang defines protocol behavior
 Leselang controls explicitly adapted hosts, including Leserpent orchestration and UI.
 
 The 2.3.0-and-later phase separates repository bootstrap from full runtime acceptance.
-The native foundation lives in the public MIT-licensed
-[Leselang repository](https://github.com/Team-silvortex/leselang);
-the product now pins its published 0.5.1 Git revision across all native cores.
+The public MIT-licensed [LeseLang repository](https://github.com/Team-silvortex/leselang) owns the language.
+In Gewyvern 2.9.9, the product now pins its published 0.5.2 Git revision
+for all three cores. This pins source, not an upstream release.
 Full independent VM acceptance remains open. The native source checkpoint retains
 its original metadata and flags; it is not a durable VM or release-publication gate.
 See the handoff document for recorded source inventories, compatibility facades and the

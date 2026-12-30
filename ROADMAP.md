@@ -1,7 +1,7 @@
 # gewyvern Roadmap
 
 This roadmap treats `v2.9.x` as the active stable line.
-The current shared community release is `v2.9.8`.
+The current shared community release is `v2.9.9`.
 This identifies the source workspace, not the availability or validation
 of prebuilt packages.
 
@@ -91,6 +91,14 @@ Since 2.9.8 the desktop can [continue a review after reopening](LESERPENT.md#con
 It restores choices, reassesses confirmed rows on fresh inputs and checks
 the remainder locally. This does not transfer approval across sessions or
 claim unattended execution.
+
+**Since 2.9.9.** [Take over a review](LESERPENT.md#take-over-a-review)
+lets a person change conditions while the Hub is reading or checking a
+timeline, then hand back just the unfinished work. The desktop rereads
+the inputs before it decides what still holds. This is one read-only
+review, not a background agent or a new permission to call a model.
+An opt-in [desktop Lese session](apps/leserpent-lese/README.md#desktop-actions)
+can drive the saved review. It cannot release a human takeover.
 
 ### Development Compatibility Boundary
 

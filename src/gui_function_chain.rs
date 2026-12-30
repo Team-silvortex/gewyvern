@@ -5,6 +5,8 @@ use std::path::{Component, Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use silvortex_bounded_io::read_bounded_utf8_regular_file;
 
+pub mod lese;
+
 pub const GUI_FUNCTION_CHAIN_SCHEMA_VERSION: u32 = 1;
 const MAX_CATALOG_BYTES: u64 = 1024 * 1024;
 const MAX_EVIDENCE_BYTES: u64 = 8 * 1024 * 1024;

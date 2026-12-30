@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-30",
+  "status": "local_working_tree",
+  "base_commit": "1ded9f1882ef56868c3b18354713d0ca97faf00b",
+  "cell": "leserpent-2/saved-evidence/capture-comparison",
+  "related_cells": [
+    "leserpent-2/ui-renderers/desktop-localization",
+    "leserpent-2/language-vm/read-only-rules"
+  ],
+  "scope": "Desktop working tree after 2.9.8. Local macOS windows, repository examples, synthetic cards and isolated review profiles. Keyboard events routed through Avalonia, not a hardware keyboard.",
+  "build": {
+    "version": "2.9.8",
+    "host": "macOS 27.0.1 arm64",
+    "desktop": "Managed Release, .NET SDK 10.0.201, Avalonia 12.1.0",
+    "leselang_version": "0.5.2",
+    "leselang_revision": "18e6d83c0eacebb96969839f1cd5e781ce6d22a5",
+    "sha256": {
+      "Leserpent.Avalonia.dll": "8cab1e0a3f1b72a3e939e6dd4c39dcec274d09e561285225399776316c4f0841",
+      "leserpentd": "930e8b99a1585946f292f2bdd1048e39065dbedbcf7f96999fabf666af0fa375",
+      "leserpent-lese": "52544e342ee214c0c66e8a7bb99c1587afd32706462a68e5b84e6cfd582dcda1"
+    }
+  },
+  "regressions": [
+    "At 420 x 460 in Simplified Chinese, neither saved-file picker was above the fold. At 420 x 420 early revisions still clipped B in longer locales.",
+    "An older verification with no accepted result scrolled a newer comparison back to its summary.",
+    "The compact English rule action was 27 DIP high. The Korean error at 125% showed only its first line (32 of 58 characters), even though two lines had been allocated."
+  ],
+  "windows": {
+    "built_in_locales": 8,
+    "text_percent": [
+      100,
+      125,
+      150,
+      200
+    ],
+    "hub_dip": [
+      680,
+      520
+    ],
+    "comparison_dip": [
+      420,
+      420
+    ],
+    "rule_dip": [
+      390,
+      420
+    ],
+    "rule_editor_minimum_checked_height_dip": 64,
+    "rule_action_minimum_checked_height_dip": 38,
+    "markers": [
+      "Hub presentation valid: text_samples=32, compact_viewport=true, repeat_find=true, offscreen_focus_released=true, language_in_place=true, tutorial_retained=true, rtl_switch=true, refresh_focus=true, row_reorder=true, status_paging=true, owned_keyboard_target=true",
+      "Hub rule layout: samples=32 width=390 height=420 keyboard=true",
+      "Hub Lese: registered=true scoped=true filtered=true retained=true stale_discarded=true edit_reset=true write_denied=true",
+      "Saved review inputs: samples=32 width=420 labels=true errors=true",
+      "Saved takeover layout: ready=32 manual=32 width=420",
+      "Saved review reading: superseded_silent=true verified_offscreen=true pane_retained=true",
+      "Saved review feedback: cutoff_preserved=true utc=true corrected=true summary_visible=true",
+      "Saved review keyboard: f6=true returned=true offscreen_safe=true space_guard=true manual_exit=true"
+    ],
+    "locales_with_both_pickers_visible_at_420x420_and_100_percent": 8
+  },
+  "examples": {
+    "utc": "2026-12-13 12:00:00.136 UTC",
+    "unix_ms": 1797163200136,
+    "same_saved_result": true,
+    "overlong_number_rejected": true,
+    "utc_checkpoint_reopened_as_milliseconds": true,
+    "late_scroll_rejected": true,
+    "selection_during_hand_back_preserved": true
+  },
+  "detached": {
+    "preferences": 30,
+    "local_packs": 22,
+    "tutorial_samples": 720,
+    "language_samples": 240,
+    "hub_keys": 228,
+    "option_labels": 3720,
+    "pack_scope": "Local UI packs in the repository, not complete native translations. The 30 preferences and sample counts are for the run with those packs."
+  },
+  "limitations": [
+    "No OS-level zoom, physical input, assistive technology output or native-speaker review.",
+    "No external model, physical host comparison, install, redistribution or release. Layout snapshots used a separate test-only copy, not the build above."
+  ],
+  "desktop_checks": [
+    "--verify-hub-topology",
+    "--verify-hub-lese",
+    "--verify-saved-evidence-window docs/examples/dns-saved-a.json docs/examples/dns-saved-b.json docs/examples/dns-binding-a.json docs/examples/dns-binding-b.json docs/examples/dns-overlap.lese",
+    "--verify-desktop-localization",
+    "--verify-desktop-readability apps/leserpent/src/Leserpent/wwwroot/language-packs"
+  ],
+  "cli": {
+    "scope": "Leserpent CLI tests with local fixtures and isolated loopback services. No external daemon or model.",
+    "live_evidence_passed": 31,
+    "saved_evidence_passed": 16,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -4,6 +4,7 @@ use std::process;
 
 use gewyvern::gui_function_chain::{
     GuiFunctionChainCatalog, GuiFunctionChainSummary, default_gui_function_chain_path,
+    lese::{CoverageCount, LeseCoverage, LeseInventory},
 };
 use gewyvern::machine_error::{ErrorCategory, MachineError};
 use gewyvern::project_status::{
@@ -81,26 +82,55 @@ fn run(args: Vec<String>) -> Result<String, MachineError> {
     }
     let gui_summary = gui_catalog.summary();
 
-    if options.command == Command::Validate {
+    if matches!(options.command, Command::Validate | Command::Lese) {
+        let lese = LeseInventory::load(&options.repository_root)
+            .map_err(|error| vec![error])
+            .and_then(|inventory| inventory.report(&options.repository_root, &gui_catalog))
+            .map_err(|errors| {
+                MachineError::new(
+                    "lese_coverage_validation_failed",
+                    ErrorCategory::Configuration,
+                    format!(
+                        "Lese action inventory validation failed:\n- {}",
+                        errors.join("\n- ")
+                    ),
+                    false,
+                    1,
+                )
+            })?;
+        if options.command == Command::Lese {
+            return if options.json {
+                serde_json::to_string_pretty(&lese).map_err(status_serialization_error)
+            } else {
+                Ok(render_lese_coverage(&lese))
+            };
+        }
         return if options.json {
-            Ok(format!(
-                "{{\"schema_version\":{},\"status\":\"valid\",\"cells\":{},\"coverage_requirements\":{},\"gui_operations\":{},\"gui_chains\":{},\"gui_target_score\":{}}}",
-                catalog.schema_version,
-                catalog.cells.len(),
-                catalog.coverage_requirements.len(),
-                gui_summary.operation_count,
-                gui_summary.chain_count,
-                gui_summary.target_score
-            ))
+            Ok(serde_json::json!({
+                "schema_version": catalog.schema_version,
+                "status": "valid",
+                "cells": catalog.cells.len(),
+                "coverage_requirements": catalog.coverage_requirements.len(),
+                "gui_operations": gui_summary.operation_count,
+                "gui_chains": gui_summary.chain_count,
+                "gui_target_score": gui_summary.target_score,
+                "lese_product": lese.product,
+                "lese_desktop": lese.desktop,
+            })
+            .to_string())
         } else {
             Ok(format!(
-                "status catalog valid: schema={} cells={} coverage_requirements={} gui_operations={} gui_chains={} gui_target_score={}",
+                "status catalog valid: schema={} cells={} coverage_requirements={} gui_operations={} gui_chains={} gui_target_score={} lese_product={}/{} lese_desktop={}/{}",
                 catalog.schema_version,
                 catalog.cells.len(),
                 catalog.coverage_requirements.len(),
                 gui_summary.operation_count,
                 gui_summary.chain_count,
-                gui_summary.target_score
+                gui_summary.target_score,
+                lese.product.mapped,
+                lese.product.total,
+                lese.desktop.mapped,
+                lese.desktop.total
             ))
         };
     }
@@ -143,7 +173,9 @@ fn run(args: Vec<String>) -> Result<String, MachineError> {
                 )
         }
         Command::Deferred => cell.priority == Priority::Deferred,
-        Command::Summary | Command::Validate | Command::Gui | Command::Help => unreachable!(),
+        Command::Summary | Command::Validate | Command::Gui | Command::Lese | Command::Help => {
+            unreachable!()
+        }
     });
     if let Some(architecture) = options.architecture.as_deref() {
         cells.retain(|cell| cell.architecture == architecture);
@@ -190,6 +222,44 @@ fn status_serialization_error(error: serde_json::Error) -> MachineError {
     )
 }
 
+fn render_lese_coverage(report: &LeseCoverage) -> String {
+    let summary = |count: &CoverageCount| {
+        format!(
+            "{}/{} ({:.2}%) remaining={}",
+            count.mapped, count.total, count.percent, count.remaining
+        )
+    };
+    let mut output = format!(
+        "Leserpent Lese action coverage as-of={} target={}% readbacks={} (excluded)\n{}\n",
+        report.as_of,
+        report.target_percent,
+        report.observation_count(),
+        report.scope_note
+    );
+    for (scope, count) in [("product", &report.product), ("desktop", &report.desktop)] {
+        output.push_str(&format!("\n{scope}: {}\n", summary(count)));
+        if scope == "desktop" {
+            for (kind, counts) in [
+                ("area", &report.desktop_areas),
+                ("group", &report.desktop_groups),
+            ] {
+                for (name, count) in counts {
+                    output.push_str(&format!("  {kind} {name}: {}\n", summary(count)));
+                }
+            }
+        }
+        for op in report.operations.iter().filter(|op| op.scope == scope) {
+            output.push_str(&format!(
+                "  {} / {}: {}\n",
+                op.area,
+                op.id,
+                op.call().unwrap_or("unmapped")
+            ));
+        }
+    }
+    output.trim_end().to_string()
+}
+
 fn render_gui_summary(summary: &GuiFunctionChainSummary) -> String {
     let mut output = format!(
         "Leserpent GUI function chains\nrelease={} as-of={} operations={} chains={} target-score={}/100\n",
@@ -217,7 +287,8 @@ fn render_gui_summary(summary: &GuiFunctionChainSummary) -> String {
             }
         ));
     }
-    output.trim_end().to_string()
+    output.push_str("For Lese action parity, see: gewyvern_status lese");
+    output
 }
 
 fn render_summary(summary: &gewyvern::project_status::StatusSummary) -> String {
@@ -319,6 +390,7 @@ enum Command {
     Summary,
     Validate,
     Gui,
+    Lese,
     Weakest,
     Mature,
     Standalone,
@@ -360,6 +432,7 @@ impl Options {
                 "summary" => command = Command::Summary,
                 "validate" => command = Command::Validate,
                 "gui" => command = Command::Gui,
+                "lese" => command = Command::Lese,
                 "weakest" => command = Command::Weakest,
                 "mature" => command = Command::Mature,
                 "standalone" => command = Command::Standalone,
@@ -458,7 +531,7 @@ impl Options {
 }
 
 fn usage() -> &'static str {
-    "usage: gewyvern_status [summary|validate|gui|weakest|mature|standalone|developing|deferred] [--json] [--limit N] [--architecture ID] [--module ID] [--feature ID] [--lifecycle current|bridge|target|retired] [--priority critical|active|maintenance|deferred] [--maturity planned|incubating|developing|stabilizing|mature|deprecated|blocked] [--catalog PATH] [--root PATH]"
+    "usage: gewyvern_status [summary|validate|gui|lese|weakest|mature|standalone|developing|deferred] [--json] [--limit N] [--architecture ID] [--module ID] [--feature ID] [--lifecycle current|bridge|target|retired] [--priority critical|active|maintenance|deferred] [--maturity planned|incubating|developing|stabilizing|mature|deprecated|blocked] [--catalog PATH] [--root PATH]"
 }
 
 fn parse_lifecycle(value: &str) -> Result<Lifecycle, String> {

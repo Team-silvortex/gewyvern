@@ -118,6 +118,7 @@ internal sealed partial class DesktopLanguageForm : Grid
     };
     private readonly DesktopLanguageReview review;
     private bool languagePackOperationInProgress;
+    private CancellationTokenSource? pendingPackInput;
     private (Control Origin, Control Waiting)? packFocus;
 
     internal DesktopLanguageForm(
@@ -208,15 +209,17 @@ internal sealed partial class DesktopLanguageForm : Grid
             DesktopTextKey.DownloadLanguagePack);
         languageBox.SelectionChanged += (_, _) =>
         {
+            LanguageInputChanged();
             ClearStatus();
             UpdateCoverage();
         };
         languagePackSourceBox.SelectionChanged += (_, _) =>
         {
+            LanguageInputChanged();
             ClearStatus();
             UpdateActionAvailability();
         };
-        cancelButton.Click += (_, _) => close();
+        cancelButton.Click += (_, _) => CancelSelection();
         applyButton.Click += (_, _) => ApplySelection();
         installLanguagePackButton.Click += async (_, _) => await InstallLanguagePackAsync();
         downloadLanguagePackButton.Click += async (_, _) =>
@@ -361,6 +364,7 @@ internal sealed partial class DesktopLanguageForm : Grid
         RowSpacing = 12;
         Children.Add(body);
         Children.Add(footer);
+        DetachedFromVisualTree += (_, _) => LanguageInputChanged();
         AddHandler(KeyDownEvent, OnLanguageKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         GotFocus += (_, args) =>
         {
@@ -370,7 +374,23 @@ internal sealed partial class DesktopLanguageForm : Grid
     }
 
     internal void FocusChoice() => languageBox.Focus(NavigationMethod.Tab);
-    internal void Retire() => lifetime.Cancel();
+    internal void Retire()
+    {
+        if (lifetime.IsCancellationRequested) return;
+        LeseRevision++;
+        lifetime.Cancel();
+    }
+
+    private void LanguageInputChanged()
+    {
+        LeseRevision++;
+        // Returning to the same item does not reauthorize an older picker or download.
+        if (pendingPackInput is not null)
+        {
+            packFocus = null;
+            pendingPackInput.Cancel();
+        }
+    }
 
     private void ConfigureReadingArea(ScrollViewer area, DesktopTextKey name, StackPanel content)
     {
@@ -427,7 +447,7 @@ internal sealed partial class DesktopLanguageForm : Grid
         if (shortcut == Shortcut.None) return;
         args.Handled = true;
         if (shortcut == Shortcut.CloseMenu && menu != null) menu.IsDropDownOpen = false;
-        else if (shortcut == Shortcut.Cancel) close();
+        else if (shortcut == Shortcut.Cancel) CancelSelection();
         else if (shortcut == Shortcut.Apply) ApplySelection();
     }
 
@@ -451,18 +471,24 @@ internal sealed partial class DesktopLanguageForm : Grid
         UpdateLanguagePackState(choice.Locale);
     }
 
-    private async Task InstallLanguagePackAsync()
-    {
-        if (!BeginLanguagePackOperation())
+    private Task<string> InstallLanguagePackAsync() =>
+        RunLanguagePackOperationAsync(async token =>
         {
-            return;
-        }
-        var pickingFile = true;
+            await using var stream = await PickLanguagePackAsync(token);
+            token.ThrowIfCancellationRequested();
+            if (stream is null) return null;
+            return await localization.InstallLanguagePackAsync(stream, cancellationToken: token);
+        });
+
+    private async Task<Stream?> PickLanguagePackAsync(CancellationToken token)
+    {
+        IReadOnlyList<IStorageFile> files;
         try
         {
+            if (LesePicker is { } pick) return await pick(token);
             var storage = TopLevel.GetTopLevel(this)?.StorageProvider
                 ?? throw new InvalidOperationException("Language settings are not attached to a desktop");
-            var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+            files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
             {
                 Title = localization.Text(DesktopTextKey.InstallLanguagePack),
                 AllowMultiple = false,
@@ -477,78 +503,107 @@ internal sealed partial class DesktopLanguageForm : Grid
                     },
                 ],
             });
-            pickingFile = false;
-            if (files.Count != 1)
-            {
-                return;
-            }
-            lifetime.Token.ThrowIfCancellationRequested();
-            await using var stream = await files[0].OpenReadAsync();
-            _ = await InstallLanguagePackAsync(stream);
         }
-        catch (OperationCanceledException) when (pickingFile)
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
             // Dismissing a native picker may cancel the task instead of returning no files.
+            return null;
         }
-        catch (Exception error) when (StartupFailure.IsExpected(error)
-            || error is OperationCanceledException or TimeoutException)
-        {
-            ReportPackFailure(error);
-        }
-        finally
-        {
-            EndLanguagePackOperation();
-        }
+        token.ThrowIfCancellationRequested();
+        return files.Count == 1 ? await files[0].OpenReadAsync() : null;
     }
 
-    private async Task DownloadSelectedLanguagePackAsync()
+    private Task<string> DownloadSelectedLanguagePackAsync()
     {
         if (languageBox.SelectedItem is not DesktopLanguageChoice choice
             || choice.Locale.BuiltIn
             || languagePackSourceBox.SelectedItem is not DesktopLanguagePackSource source
-            || downloadLanguagePack is null
-            || !BeginLanguagePackOperation())
+            || !languagePackSources.Any(item => ReferenceEquals(item, source))
+            || downloadLanguagePack is null)
         {
-            return;
+            return Task.FromResult("disabled");
         }
-        try
+        return RunLanguagePackOperationAsync(async token =>
         {
             SetStatus(localization.Text(DesktopTextKey.LanguagePackDownloading), failed: false);
             var downloaded = await downloadLanguagePack(
                 source,
                 choice.Locale.Locale,
-                lifetime.Token);
-            lifetime.Token.ThrowIfCancellationRequested();
+                token);
+            token.ThrowIfCancellationRequested();
             if (downloaded.SourceId != source.SourceId
                 || downloaded.Locale != choice.Locale.Locale)
             {
                 throw new InvalidDataException(
                     "language-pack download did not match its selected source and locale");
             }
-            var installed = localization.InstallCatalogLanguagePack(
+            return localization.InstallCatalogLanguagePack(
                 downloaded.Payload,
                 downloaded.Sha256,
                 downloaded.Locale,
                 downloaded.Version,
-                lifetime.Token);
+                token);
+        }, source);
+    }
+
+    private async Task<string> RunLanguagePackOperationAsync(
+        Func<CancellationToken, Task<DesktopInstalledLanguagePack?>> install,
+        DesktopLanguagePackSource? source = null)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window { IsVisible: true } owner) return "stale";
+        void OnOwnerChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
+        {
+            // Hide does not necessarily close or detach the window.
+            if (change.Property == Window.IsVisibleProperty && !owner.IsVisible) LanguageInputChanged();
+        }
+
+        using var operation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        if (!BeginLanguagePackOperation(operation)) return "disabled";
+        DesktopInstalledLanguagePack? installed = null;
+        long completedRevision;
+        owner.PropertyChanged += OnOwnerChanged;
+        try
+        {
+            if (!owner.IsVisible || TopLevel.GetTopLevel(this) != owner) return "stale";
+            operation.Token.ThrowIfCancellationRequested();
+            installed = await install(operation.Token);
+            operation.Token.ThrowIfCancellationRequested();
+            if (installed is null) return "cancelled";
+
+            // Selecting the installed locale is part of this operation, not a new user draft.
+            pendingPackInput = null;
             SelectLocale(installed.Manifest.Locale);
-            SetStatus(
-                localization.Format(
+            completedRevision = LeseRevision;
+            var message = source is null
+                ? localization.Format(DesktopTextKey.LanguagePackInstallSucceeded, installed.Manifest.NativeName)
+                : localization.Format(
                     DesktopTextKey.LanguagePackDownloadSucceeded,
                     installed.Manifest.NativeName,
-                    source.DisplayName),
-                failed: false);
+                    source.DisplayName);
+            SetStatus(message, failed: false);
             applied?.Invoke();
         }
         catch (Exception error) when (StartupFailure.IsExpected(error)
             || error is HttpRequestException or OperationCanceledException or TimeoutException)
         {
+            if (operation.IsCancellationRequested) return "stale";
             ReportPackFailure(error);
+            return installed is null ? "failed" : "unknown";
         }
         finally
         {
+            owner.PropertyChanged -= OnOwnerChanged;
             EndLanguagePackOperation();
         }
+        // EndLanguagePackOperation advances the revision once. Other changes supersede the receipt.
+        if (operation.IsCancellationRequested || !owner.IsVisible || LeseBusy
+            || LeseRevision != completedRevision + 1
+            || LesePreference != installed.Manifest.Locale
+            || (source is not null && !ReferenceEquals(languagePackSourceBox.SelectedItem, source)))
+            return "stale";
+        return LeseInstalled && removeLanguagePackButton.IsEnabled
+            && localization.InstalledLanguagePackVersion(installed.Manifest.Locale) == installed.Manifest.Version
+            ? "applied" : "unknown";
     }
 
     private void ReportPackFailure(Exception error)
@@ -559,22 +614,6 @@ internal sealed partial class DesktopLanguageForm : Grid
                 DesktopTextKey.LanguagePackOperationFailed,
                 StartupFailure.Describe(error)),
             failed: true);
-    }
-
-    private async Task<DesktopInstalledLanguagePack> InstallLanguagePackAsync(Stream stream)
-    {
-        var installed = await localization.InstallLanguagePackAsync(
-            stream,
-            cancellationToken: lifetime.Token);
-        lifetime.Token.ThrowIfCancellationRequested();
-        SelectLocale(installed.Manifest.Locale);
-        SetStatus(
-            localization.Format(
-                DesktopTextKey.LanguagePackInstallSucceeded,
-                installed.Manifest.NativeName),
-            failed: false);
-        applied?.Invoke();
-        return installed;
     }
 
     private DesktopInstalledLanguagePack InstallLanguagePack(ReadOnlySpan<byte> payload)
@@ -590,18 +629,20 @@ internal sealed partial class DesktopLanguageForm : Grid
         return installed;
     }
 
-    private void RemoveSelectedLanguagePack()
+    private string RemoveSelectedLanguagePack()
     {
-        if (lifetime.IsCancellationRequested || languagePackOperationInProgress
+        if (lifetime.IsCancellationRequested || languagePackOperationInProgress || OpenMenu != null
             || languageBox.SelectedItem is not DesktopLanguageChoice choice
             || choice.Locale.BuiltIn
             || !localization.IsLanguagePackInstalled(choice.Locale.Locale))
         {
-            return;
+            return "disabled";
         }
         try
         {
+            var revision = ++LeseRevision;
             localization.RemoveLanguagePack(choice.Locale.Locale);
+            if (LeseRetired || LeseRevision != revision) return "stale";
             SetStatus(
                 localization.Format(
                     DesktopTextKey.LanguagePackRemoveSucceeded,
@@ -610,10 +651,13 @@ internal sealed partial class DesktopLanguageForm : Grid
             if (removeLanguagePackButton.IsFocused) FocusChoice();
             UpdateLanguagePackState(choice.Locale);
             applied?.Invoke();
+            if (LeseRetired || LeseRevision != revision) return "stale";
+            return !LeseInstalled && !removeLanguagePackButton.IsEnabled ? "applied" : "unknown";
         }
         catch (Exception error) when (StartupFailure.IsExpected(error))
         {
             ReportPackFailure(error);
+            return "failed";
         }
     }
 
@@ -639,14 +683,16 @@ internal sealed partial class DesktopLanguageForm : Grid
         UpdateActionAvailability();
     }
 
-    private bool BeginLanguagePackOperation()
+    private bool BeginLanguagePackOperation(CancellationTokenSource operation)
     {
-        if (lifetime.IsCancellationRequested || languagePackOperationInProgress
+        if (lifetime.IsCancellationRequested || languagePackOperationInProgress || OpenMenu != null
             || !localization.SupportsLanguagePackInstallation)
         {
             return false;
         }
         languagePackOperationInProgress = true;
+        pendingPackInput = operation;
+        LeseRevision++;
         if (body.IsKeyboardFocusWithin && !body.IsFocused
             && TopLevel.GetTopLevel(body)?.FocusManager?.GetFocusedElement() is Control origin)
         {
@@ -659,7 +705,9 @@ internal sealed partial class DesktopLanguageForm : Grid
 
     private void EndLanguagePackOperation()
     {
+        pendingPackInput = null;
         languagePackOperationInProgress = false;
+        LeseRevision++;
         var restore = packFocus;
         packFocus = null;
         if (lifetime.IsCancellationRequested) return;
@@ -723,6 +771,11 @@ internal sealed partial class DesktopLanguageForm : Grid
         statusText.IsVisible = true;
     }
 
+    private void CancelSelection()
+    {
+        if (!lifetime.IsCancellationRequested && OpenMenu == null) close();
+    }
+
     private void ApplySelection()
     {
         if (lifetime.IsCancellationRequested || languagePackOperationInProgress
@@ -755,6 +808,10 @@ internal sealed partial class DesktopLanguageForm : Grid
         if (control is Button button) button.ContentTemplate = DesktopReadingVisuals.WrappingText;
         if (control is ComboBox picker)
         {
+            picker.PropertyChanged += (_, change) =>
+            {
+                if (change.Property == ComboBox.IsDropDownOpenProperty) LanguageInputChanged();
+            };
             picker.ItemTemplate = DesktopReadingVisuals.WrappingText;
             // Popup dismissal returns focus as Unspecified, even on Enter/Escape.
             // Draw the missing outline without moving focus or selecting an item.

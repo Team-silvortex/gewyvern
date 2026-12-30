@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "repository": "https://github.com/Team-silvortex/leselang",
-  "revision": "7e864cd7b05cdbe26a2fa516f19ab72f2d561539",
+  "revision": "18e6d83c0eacebb96969839f1cd5e781ce6d22a5",
   "files": [
     {
       "path": "consumer/examples/catalog_agent.rs",
@@ -225,8 +225,8 @@
     },
     {
       "path": "consumer/tests/embedding_diagnostics.rs",
-      "sha256": "e511292bcb4fe300d1d1b630580fd67e7e9267094dce1e13d8ee0bd28bedd122",
-      "bytes": 16130
+      "sha256": "a41f0d7472736c6a1249d5f1c4996d27ca10c94076b8202b55e48fa7f7027039",
+      "bytes": 22975
     },
     {
       "path": "consumer/tests/entry_points.rs",

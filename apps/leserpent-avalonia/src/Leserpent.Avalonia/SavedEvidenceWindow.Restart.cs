@@ -66,13 +66,10 @@ internal sealed partial class SavedEvidenceWindow
             if (closingForReview) return;
             closingForReview = true;
             form.IsEnabled = false;
-            if (picker == PickerState.Waiting) picker = PickerState.Superseded;
-            if (pendingComparison != null)
-            {
-                pendingComparison.Cancel();
-                summary.Text = Text("cancelled");
-            }
-            if (pendingReview != null) CancelReview();
+            if (reviewOwner == ReviewOwner.Returning || pendingComparison != null
+                || pendingReview != null || offered != null || prepared != null)
+                reviewOwner = ReviewOwner.Operator;
+            RetireVisit();
             if (attached && !forgetting && editedInputs != null) QueueSave(editedInputs);
             await Task.Yield(); // Never re-enter Close from inside its own notification.
             await restartTask;
@@ -93,6 +90,16 @@ internal sealed partial class SavedEvidenceWindow
     private void RefreshRestart()
     {
         if (reviewStore == null) return;
+        LeseRevision++;
+        restartNote.Text = restartStatus switch
+        {
+            "restart_loaded" when reviewOwner == ReviewOwner.Returning => Text("busy"),
+            "restart_loaded" => DesktopHubCatalogs.Format(locale, "evidence.restart_loaded",
+                Text(inControl ? "hand_back" : "resume")),
+            "restart_forgotten" => $"{Text(restartStatus)}\n{Text("restart_save_note")}",
+            _ => Text(restartStatus),
+        };
+        AutomationProperties.SetName(restartNote, restartNote.Text);
         var free = !busy && pendingReview == null && !restartBusy && !writing
             && !restartBlocked && !lifetime.IsCancellationRequested && offered == null && prepared == null;
         remember.IsVisible = savedVersion == null && !restartBlocked && !attached;
@@ -107,8 +114,6 @@ internal sealed partial class SavedEvidenceWindow
     private void RestartMessage(string key)
     {
         restartStatus = key;
-        restartNote.Text = key == "restart_forgotten" ? $"{Text(key)}\n{Text("restart_save_note")}" : Text(key);
-        AutomationProperties.SetName(restartNote, restartNote.Text);
         restart.IsVisible = true;
         if (key is "restart_changed" or "restart_unavailable" or "restart_invalid" or "restart_session"
             or "restart_incomplete")
@@ -140,13 +145,16 @@ internal sealed partial class SavedEvidenceWindow
     {
         restartBusy = true;
         if (restoreInputs) form.IsEnabled = false;
-        RefreshRestart();
+        RefreshPlanner();
         try
         {
             if (!restoreInputs)
             {
                 savedVersion = await Task.Run(reviewStore!.Inspect);
                 if (lifetime.IsCancellationRequested) return;
+                // Offer a saved selection before the blank inputs, once at open.
+                if (savedVersion != null && !busy && !form.IsKeyboardFocusWithin && displayed == null)
+                    form.Children.Move(form.Children.IndexOf(restart), 1);
                 restart.IsExpanded = savedVersion != null;
                 RestartMessage(savedVersion == null ? "restart_save_note" : "restart_available");
                 return;
@@ -171,7 +179,7 @@ internal sealed partial class SavedEvidenceWindow
         {
             restartBusy = false;
             if (restoreInputs && !lifetime.IsCancellationRequested) form.IsEnabled = true;
-            RefreshRestart();
+            RefreshPlanner();
         }
     }
 
@@ -180,7 +188,7 @@ internal sealed partial class SavedEvidenceWindow
         forgetting = true;
         restartBusy = true;
         form.IsEnabled = false;
-        RefreshRestart();
+        RefreshPlanner();
         try
         {
             var version = savedVersion!;
@@ -284,7 +292,7 @@ internal sealed partial class SavedEvidenceWindow
             return new(null, null, null, null, ReviewSelection.LiveKey(choice));
         }
         return new(1, online, bound, Selection(left), Selection(right),
-            SavedEvidenceClient.ParseCutoff(since.Text?.Trim()), Full(rulePath), basis);
+            ReadCutoff(), Full(rulePath), basis);
     }
 
     private bool RestoreSelections(TimelineReview record)

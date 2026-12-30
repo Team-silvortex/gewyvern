@@ -145,7 +145,7 @@ Before cutting a release, use `cargo dev version check` to verify that Cargo,
 product version. Preview a deliberate version change before applying it:
 
 ```bash
-cargo dev version set 2.9.8 --dry-run
+cargo dev version set 2.9.9 --dry-run
 ```
 
 Removing `--dry-run` applies the update transactionally. CI also compares a
@@ -535,7 +535,10 @@ in-memory proposal probe on a fresh comparison and `q` closes the window.
 an already displayed comparison. Neither fetches another pair. The
 clocked fixture retains the checked interval and offers just the new
 clock estimate. A separate explicit full card offers both. Disconnecting
-B leaves just its gap checkable. No provider, source code or model input
+B leaves just its gap checkable. The fixed takeover probes use `t` to hold
+a valid receipt until **Take over** has retired it, `g` to set the saved
+fixture cutoff to `1797163200136` and `b` for **Hand back and continue**.
+Only the last action reads the pair again. No provider, source code or model input
 is accepted on this pipe. A window accepts at most 16 triggers.
 The test compares the CLI and Hub receipts separately from the time
 estimates and checks both publishers' request counts. For the offline
@@ -554,6 +557,32 @@ a desktop build from 2.9.8 or later. The probe exercises
 real controls, cancellation, altered text, a stale receipt and simulated
 evaluator absence. An ordinary repeat must clear the result and its
 accessible name.
+
+For the 2.9.9 [takeover cases](../crates/leserpent-cli/tests/live_evidence/takeover.rs),
+use a desktop from this checkout. Include **both** source records to run
+the window's takeover, planner, restart and layout checks. The Rust
+filter below runs the separate file, restart and loopback cases. They
+use isolated profiles, a memory-only proposal provider where needed,
+and no external account.
+
+```sh
+LESERPENTD_PATH="$PWD/target/lean/leserpentd" "$LESERPENT_AVALONIA_PATH" --verify-saved-evidence-window docs/examples/dns-saved-a.json docs/examples/dns-saved-b.json docs/examples/dns-binding-a.json docs/examples/dns-binding-b.json docs/examples/dns-overlap.lese
+LESERPENTD_PATH="$PWD/target/lean/leserpentd" cargo test --locked --profile lean -p leserpent-cli --test live_evidence -- --ignored takeover --test-threads=1
+```
+
+The [desktop Lese session](../apps/leserpent-lese/README.md#saved-review)
+has a separate offline window test. Place the matching `leserpent-lese` and
+`leserpentd` executables beside the desktop, then run from the repo root:
+
+```sh
+"$LESERPENT_AVALONIA_PATH" --verify-desktop-lese --review "$PWD/docs/examples"
+```
+
+Check both the review summary and the final action count. The repeatable
+test supplies picker replies, including a cancellation and a late selection.
+For a separate pass with actual system pickers, use
+`--verify-desktop-lese --stdio` and follow the saved review example. Neither
+mode exercises installed-app startup or a live service.
 
 The [restart tests](../crates/leserpent-cli/tests/live_evidence/restart.rs)
 open separate desktop processes on an isolated temporary profile. To

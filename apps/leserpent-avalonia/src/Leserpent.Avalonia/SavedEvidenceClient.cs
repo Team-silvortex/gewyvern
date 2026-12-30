@@ -79,14 +79,16 @@ internal static class SavedEvidenceClient
             ?? throw new InvalidDataException("Missing comparison result");
     }
 
-    internal static long? ParseCutoff(string? cutoff)
+    internal static bool TryParseCutoff(string? cutoff, out long? milliseconds)
     {
-        if (string.IsNullOrEmpty(cutoff)) return null;
+        milliseconds = null;
+        if (string.IsNullOrEmpty(cutoff)) return true;
         var culture = System.Globalization.CultureInfo.InvariantCulture;
         if (!long.TryParse(cutoff, System.Globalization.NumberStyles.None, culture, out var value)
             || value < 0 || value > 253402300799999 || value.ToString(culture) != cutoff)
-            throw new InvalidDataException("Invalid cutoff");
-        return value;
+            return false;
+        milliseconds = value;
+        return true;
     }
 
     public static async Task<SavedComparison> CompareLiveAsync(
@@ -94,7 +96,7 @@ internal static class SavedEvidenceClient
         CancellationToken lifetime)
     {
         lifetime.ThrowIfCancellationRequested();
-        var since = ParseCutoff(cutoff);
+        if (!TryParseCutoff(cutoff, out var since)) throw new InvalidDataException("Invalid cutoff");
         async Task<RemoteCaptureSide> Fetch(HubCaptureChoice choice)
         {
             try

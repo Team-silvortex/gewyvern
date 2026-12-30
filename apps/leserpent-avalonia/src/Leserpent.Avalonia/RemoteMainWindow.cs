@@ -180,8 +180,9 @@ internal sealed class RemoteMainWindow : Window
         leselangClient = new RemoteLeselangClient(options);
         mutationClient = new RemoteMutationClient(options);
         trustIdentity = eventClient.TrustIdentity;
-        principal = Environment.GetEnvironmentVariable("LESERPENT_PRINCIPAL")
-            ?? "avalonia-remote";
+        principal = startRemoteClients
+            ? Environment.GetEnvironmentVariable("LESERPENT_PRINCIPAL") ?? "avalonia-remote"
+            : "verification-principal";
         currentState = eventClient.State;
         runtimeFilterTimer = new DispatcherTimer
         {
@@ -191,11 +192,16 @@ internal sealed class RemoteMainWindow : Window
         runtimeFilterBox.TextChanged += OnRuntimeFilterChanged;
         runtimeFilterBox.KeyDown += OnRuntimeFilterKeyDown;
         clearRuntimeFilterButton.Click += (_, _) => ClearRuntimeFilter();
-        authorityHealthButton.Click += (_, _) => RefreshAuthorityHealth();
-        orchestraButton.Click += (_, _) => OpenOrchestraWorkspace();
-        debuggerButton.Click += (_, _) => OpenDebuggerWorkspace();
-        registrationButton.Click += (_, _) =>
-            ObserveUiOperation(OpenRuntimeRegistrationAsync());
+        if (startRemoteClients)
+        {
+            authorityHealthButton.Click += (_, _) => RefreshAuthorityHealth();
+            orchestraButton.Click += (_, _) => OpenOrchestraWorkspace();
+            debuggerButton.Click += (_, _) => OpenDebuggerWorkspace();
+            registrationButton.Click += (_, _) =>
+                ObserveUiOperation(OpenRuntimeRegistrationAsync());
+            reconnectButton.Click += (_, _) => RequestReconnect();
+            connectionButton.Click += (_, _) => manageConnection?.Invoke();
+        }
 
         AutomationProperties.SetAutomationId(statusText, "remote-connection-state");
         AutomationProperties.SetLiveSetting(statusText, AutomationLiveSetting.Off);
@@ -208,9 +214,7 @@ internal sealed class RemoteMainWindow : Window
             "remote-operation-dismiss");
         dismissMutationButton.Click += (_, _) => DismissMutationStatus();
         AutomationProperties.SetAutomationId(reconnectButton, "remote-reconnect");
-        reconnectButton.Click += (_, _) => RequestReconnect();
         connectionButton.IsVisible = manageConnection is not null;
-        connectionButton.Click += (_, _) => manageConnection?.Invoke();
         AutomationProperties.SetAutomationId(connectionButton, "remote-manage-connection");
         AutomationProperties.SetAutomationId(runtimeFilterBox, "remote-runtime-filter");
         AutomationProperties.SetAutomationId(runtimeCountText, "remote-runtime-count");
@@ -251,15 +255,19 @@ internal sealed class RemoteMainWindow : Window
         ApplyAuthorityHealth(currentAuthorityHealthState);
         eventClient.StateChanged += OnStateChanged;
         this.localization.Changed += OnLocalizationChanged;
-        Opened += (_, _) =>
+        if (startRemoteClients)
         {
-            if (this.startRemoteClients)
+            Opened += (_, _) =>
             {
                 eventClient.Start();
                 RefreshAuthorityHealth();
-            }
-        };
-        KeyDown += OnKeyDown;
+            };
+            KeyDown += OnKeyDown;
+        }
+        else
+        {
+            ((Control)Content!).IsEnabled = false;
+        }
         SizeChanged += (_, eventArgs) => ApplyResponsiveLayout(
             RemoteResponsiveLayout.Select(eventArgs.NewSize.Width));
         Closed += OnClosed;
@@ -770,6 +778,34 @@ internal sealed class RemoteMainWindow : Window
         UpdateRegistrationAvailability();
     }
 
+    // One desktop offer can be waiting on this session. Bind it to the
+    // actual window when the queue drains, not to a later lookup by ID.
+    private WorkspaceReadback? waiting;
+
+    internal sealed class WorkspaceReadback(RemoteMainWindow owner, string id)
+    {
+        internal string RuntimeId => id;
+        internal RemoteRuntimeWorkspaceWindow? Opened { get; set; }
+        internal bool Pending => !owner.isClosed && owner.waiting == this && owner.workspaceLaunch.IsPending(id);
+        internal bool Visible => !owner.isClosed && Opened is { IsVisible: true } window
+            && window.Owner == owner && owner.workspaceWindows.GetValueOrDefault(id) == window;
+    }
+
+    internal WorkspaceReadback TrackWorkspace(string id)
+    {
+        var target = new WorkspaceReadback(this, id) { Opened = workspaceWindows.GetValueOrDefault(id) };
+        if (target.Opened == null && workspaceLaunch.IsPending(id)) waiting = target;
+        return target;
+    }
+
+    internal void ApplyLeseFeed(RemoteFeedState state)
+    {
+        if (startRemoteClients || isClosed)
+            throw new InvalidOperationException("Expected an open offline verification window.");
+        if (currentState == state) return;
+        ApplyState(state);
+    }
+
     internal string? RequestRuntimeWorkspace(string runtimeId, ulong topologyRevision)
     {
         if (isClosed)
@@ -789,6 +825,7 @@ internal sealed class RemoteMainWindow : Window
         if (decisions.Any(decision =>
                 decision.Disposition == RemoteWorkspaceLaunchDisposition.RejectUnavailable))
         {
+            waiting = null;
             SetMutationStatus(
                 DesktopRemoteText.Operation("status.pending_unavailable"),
                 LeserpentTheme.Destructive);
@@ -796,10 +833,14 @@ internal sealed class RemoteMainWindow : Window
         }
         foreach (var decision in decisions)
         {
+            var observation = waiting?.RuntimeId == decision.RuntimeId ? waiting : null;
+            if (observation != null) waiting = null;
             if (decision.Disposition == RemoteWorkspaceLaunchDisposition.Open
                 && decision.Runtime is { } runtime)
             {
+                if (!startRemoteClients) DismissMutationStatus();
                 OpenWorkspace(runtime);
+                if (observation != null) observation.Opened = workspaceWindows.GetValueOrDefault(runtime.Id);
                 continue;
             }
             if (decision.Disposition == RemoteWorkspaceLaunchDisposition.RejectRemoved)
@@ -815,6 +856,8 @@ internal sealed class RemoteMainWindow : Window
 
     private string? ApplyWorkspaceLaunchDecision(RemoteWorkspaceLaunchDecision decision)
     {
+        // A fresh request for the same row supersedes a pending observation.
+        if (waiting?.RuntimeId == decision.RuntimeId) waiting = null;
         switch (decision.Disposition)
         {
             case RemoteWorkspaceLaunchDisposition.FocusExisting:
@@ -1003,7 +1046,7 @@ internal sealed class RemoteMainWindow : Window
 
     private async Task OnActionInvokedAsync(RenderedActionInvocation invocation)
     {
-        if (isClosed)
+        if (isClosed || !startRemoteClients)
         {
             return;
         }
@@ -1448,7 +1491,8 @@ internal sealed class RemoteMainWindow : Window
             runtime,
             principal,
             OnActionInvoked,
-            localization);
+            localization,
+            startRemoteClients);
         workspaceWindows.Add(runtime.Id, workspace);
         workspace.Closed += (_, _) => workspaceWindows.Remove(runtime.Id);
         SetWorkspaceMutationAvailability(
@@ -1590,6 +1634,7 @@ internal sealed class RemoteMainWindow : Window
         registrationWindow?.Close();
         registrationWindow = null;
         workspaceLaunch.ClearPending();
+        waiting = null;
         mutationCoordinator.CancelActive();
         healthClient.Dispose();
         leselangClient.Dispose();
@@ -1669,8 +1714,13 @@ internal sealed class RemoteMainWindow : Window
             return;
         }
         var text = mutationNotice.Resolve(localization);
-        mutationStatusText.Text = text;
         var foreground = mutationNoticeForeground;
+        AutomationProperties.SetLiveSetting(
+            mutationStatusText,
+            ReferenceEquals(foreground, LeserpentTheme.Destructive)
+                ? AutomationLiveSetting.Assertive
+                : AutomationLiveSetting.Polite);
+        mutationStatusText.Text = text;
         mutationStatusText.Foreground = foreground;
         AutomationProperties.SetName(
             mutationStatusText,
@@ -1678,24 +1728,17 @@ internal sealed class RemoteMainWindow : Window
                 localization,
                 "a11y.operation",
                 text));
-        AutomationProperties.SetLiveSetting(
-            mutationStatusText,
-            ReferenceEquals(foreground, LeserpentTheme.Destructive)
-                ? AutomationLiveSetting.Assertive
-                : AutomationLiveSetting.Polite);
     }
 
     private void DismissMutationStatus()
     {
+        AutomationProperties.SetLiveSetting(mutationStatusText, AutomationLiveSetting.Off);
         mutationStatusBar.IsVisible = false;
         mutationStatusText.Text = string.Empty;
         mutationNotice = null;
         AutomationProperties.SetName(
             mutationStatusText,
             localization.Text(DesktopTextKey.RemoteOperationStatus));
-        AutomationProperties.SetLiveSetting(
-            mutationStatusText,
-            AutomationLiveSetting.Off);
     }
 
     private static string SafeDisplay(string value)

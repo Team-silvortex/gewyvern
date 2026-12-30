@@ -378,6 +378,7 @@ internal sealed partial class DesktopTutorialView : Grid
 
     private void RenderStep()
     {
+        LeseRevision++;
         lessonScroll.Offset = default;
         var index = selectedStep;
         // Introduce the tour once. On later pages the lesson comes first, including for readers.

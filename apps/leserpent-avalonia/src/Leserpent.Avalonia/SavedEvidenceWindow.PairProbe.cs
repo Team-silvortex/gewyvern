@@ -46,13 +46,38 @@ internal sealed partial class SavedEvidenceWindow
         {
             int trigger = await Task.Run(input.ReadByte).WaitAsync(TimeSpan.FromSeconds(60), lifetime.Token);
             if (trigger == -1 || trigger == 'q') return;
+            if (trigger == 'y')
+            {
+                Console.WriteLine("pair:" + await ProbeReasonsAsync());
+                continue;
+            }
             if (reviewStore != null && trigger is 'i' or 's' or 'l' or 'f' or 'h' or 'n' or 'd' or 'e' or 'x' or 'j')
             {
                 Console.WriteLine("pair:" + await ProbeCheckpointAsync(trigger));
                 continue;
             }
-            if (trigger is 'w' or 'c')
+            if (trigger == 't')
             {
+                await ProbeTakeoverAtReceiptAsync();
+                Console.WriteLine("pair:taken");
+                continue;
+            }
+            if (trigger == 'g' && inControl && runtime == null)
+            {
+                since.Text = "1797163200136";
+                if (displayed != null || checks != null || !handBack.IsEnabled)
+                    throw new InvalidDataException("Edit did not retire the current answer");
+                Console.WriteLine("pair:edited");
+                continue;
+            }
+            if (trigger is 'w' or 'c' or 'b')
+            {
+                if (trigger == 'b')
+                {
+                    await StartHandBack();
+                    if (inControl || checks is not { Pending.Length: 0 })
+                        throw new InvalidDataException("Hand-back did not finish the current checklist");
+                }
                 if (displayed is not { } current || checks == null)
                     throw new InvalidDataException("Expected an existing comparison");
                 if (trigger == 'c') await StartContinuation();

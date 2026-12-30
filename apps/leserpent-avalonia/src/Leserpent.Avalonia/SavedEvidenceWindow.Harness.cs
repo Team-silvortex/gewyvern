@@ -26,9 +26,9 @@ internal sealed partial class SavedEvidenceWindow
         AutomationProperties.SetHelpText(review, scope);
         review.Content = Text("harness_run");
         cancelReview.Content = locale.Text(DesktopTextKey.Cancel);
-        review.Click += async (_, _) =>
+        review.Click += async (_, e) =>
         {
-            if (pendingReview == null) await (reviewTask = ReviewTimelineAsync(visitTimeline));
+            if (CanReview) await (reviewTask = OnClick(e, ReviewTimelineAsync(visitTimeline)));
         };
         cancelReview.Click += (_, _) => CancelReview();
         harness.Background = LeserpentTheme.Panel;
@@ -60,18 +60,21 @@ internal sealed partial class SavedEvidenceWindow
 
     private void BindHarness(SavedTimeline? view, TimelineChecks? progress = null)
     {
+        if (!ReferenceEquals(view, displayed)) currentAnswer = null;
         displayed = view;
         checks = progress;
+        ShowExplanation();
         harness.IsVisible = view != null;
         CancelReview();
     }
 
     private void CancelReview()
     {
+        // A replacement comparison also cancels a visit, including same-value rereads.
+        if (pendingReview is { IsCancellationRequested: false }) RetireLeseRead();
         pendingReview?.Cancel();
         reviewTask = null;
         cancelReview.IsVisible = false;
-        review.IsEnabled = displayed != null && pendingReview == null;
         SetReviewResult("");
         ClearPlanner();
     }
@@ -79,12 +82,11 @@ internal sealed partial class SavedEvidenceWindow
     private async Task<HarnessReport?> ReviewTimelineAsync(
         Func<HarnessRequest, CancellationToken, Task<ReadOnlyMemory<byte>>> execute)
     {
-        if (busy || pendingReview != null || lifetime.IsCancellationRequested || displayed is not { } view)
+        if (!CanReview || displayed is not { } view)
             return null;
         using var attempt = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         pendingReview = attempt;
         ClearPlanner();
-        review.IsEnabled = false;
         cancelReview.IsVisible = true;
         SetReviewResult(DesktopHubCatalogs.Resolve(locale, "lese.busy"));
         // Numerical equality alone does not make a replacement the same visit.
@@ -118,7 +120,6 @@ internal sealed partial class SavedEvidenceWindow
         {
             pendingReview = null;
             cancelReview.IsVisible = false;
-            review.IsEnabled = displayed != null;
             RefreshPlanner();
         }
         return null;
