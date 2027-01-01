@@ -1,19 +1,24 @@
+use gewyvern::evidence::Assessment;
 use gewyvern::evidence::otlp::{
-    Delivery, Export, InputError, Issue, Items, MAX_REPORT_BYTES, Marker, Outcome, Position,
-    Report, Transport,
+    Delivery, Export, ExportRejectionCheck, ExportRejectionReport, InputError, Issue, Items,
+    MAX_REPORT_BYTES, Marker, Outcome, Position, Report, Transport,
 };
 
-pub(super) const HELP: &str = "gewyvern evidence otlp --report REPORT.json [--json]
+pub(super) const HELP: &str = "gewyvern evidence otlp --report REPORT.json [--client-completed N] [--client-rejected-exports N] [--json]
   Compare a saved otlp_exchange_trace v1 with HTTP/1.1 timing, ordered HTTP/2
   or gRPC events. Separate transport success, export success, rejected items
   and failed calls. HTTP 200 or grpc-status 0 alone is not an export receipt.
   Raw HTTP, HTTP/2 or gRPC reports supply transport evidence only.
+  --client-completed N: linked Export receipts and explicit call failures.
+  --client-rejected-exports N: receipts reporting any rejected items.
+  Count attempts, not items. Use either or both with an OTLP trace only.
   No network, capture, telemetry payloads, retries or runtime state writes.
-  Exit 0: observed, including errors; 3: gaps or no exports; 2: input error.";
+  Exit 0: observed, including errors; 3: gaps, count mismatch or no exports; 2: input error.";
 
 pub(super) fn explain(err: InputError) -> String {
     match err {
         InputError::TooLarge => format!("OTLP report exceeds {MAX_REPORT_BYTES} bytes"),
+        InputError::ExportTraceRequired => "--client-completed and --client-rejected-exports require an otlp_exchange_trace; a transport report alone cannot establish export outcomes".into(),
         InputError::InvalidReport => "expected otlp_exchange_trace v1 with HTTP timing, ordered HTTP/2 or gRPC evidence, or an unannotated transport report".into(),
         InputError::Http(e) => super::http::explain(e),
         InputError::Framed(e) => super::grpc::explain(e),
@@ -111,7 +116,27 @@ fn example(index: usize, req: &Export) {
 }
 
 pub(super) fn render(report: &Report) {
-    let label = super::verdict(&report.assessment, "no export observations", "gaps");
+    render_report(report, None);
+}
+
+pub(super) fn render_checked(checked: &ExportRejectionReport) {
+    render_report(&checked.report, Some(&checked.export_rejection_check));
+}
+
+fn render_report(report: &Report, rejections: Option<&ExportRejectionCheck>) {
+    let gaps = match (
+        report
+            .completion_check
+            .as_ref()
+            .is_some_and(|c| c.absolute_difference != 0),
+        rejections.is_some_and(|c| c.absolute_difference != 0),
+    ) {
+        (true, true) => "gaps; both client counts differ",
+        (true, false) => "gaps; export completion counts differ",
+        (false, true) => "gaps; rejected-export counts differ",
+        (false, false) => "gaps",
+    };
+    let label = super::verdict(&report.assessment, "no export observations", gaps);
     let transport = match &report.transport {
         Transport::Http(_) => "HTTP/1.1",
         Transport::Http2(_) => "HTTP/2",
@@ -121,6 +146,21 @@ pub(super) fn render(report: &Report) {
         "OTLP evidence: {label} ({transport}, {} connections)",
         report.connections
     );
+    match &report.transport {
+        Transport::Http(r) if r.assessment == Assessment::Gaps => {
+            println!("  HTTP/1.1 transport gaps:");
+            super::http::render_coverage(r);
+        }
+        Transport::Http2(r) if r.assessment == Assessment::Gaps => {
+            println!("  HTTP/2 transport gaps:");
+            super::http2::render_transport(r);
+        }
+        Transport::Grpc(r) if r.assessment == Assessment::Gaps => {
+            println!("  gRPC transport gaps:");
+            super::grpc::render_coverage(r);
+        }
+        _ => {}
+    }
     let Some(s) = &report.exchange_summary else {
         println!(
             "  Transport only: no OTLP markers. HTTP 200 or grpc-status 0 alone is not an export receipt."
@@ -129,7 +169,7 @@ pub(super) fn render(report: &Report) {
         return;
     };
     let rpc = match &report.transport {
-        Transport::Grpc(_) => format!(" grpc-status 0: {};", s.grpc_ok),
+        Transport::Grpc(_) => format!(" linked grpc-status 0: {};", s.grpc_ok),
         _ => String::new(),
     };
     println!(
@@ -149,6 +189,24 @@ pub(super) fn render(report: &Report) {
         s.unknown,
         s.unlinked.len()
     );
+    if let Some(check) = &report.completion_check {
+        super::comparison(check, "linked Export receipts plus explicit call failures");
+    }
+    if let Some(check) = rejections {
+        let detail = super::preview::count_detail(&check.relation, check.absolute_difference);
+        println!(
+            "  Rejection comparison: {} client vs {} observed exports reporting rejected items (not items or failed calls); {detail}.",
+            check.client_rejected_exports, check.observed_rejected_exports
+        );
+    }
+    if s.unknown > 0 {
+        println!("  Unresolved exports do not establish loss or timeout.");
+    }
+    if s.rejections_observed > 0 {
+        println!(
+            "  A rejection without a sent total cannot distinguish partial from total rejection."
+        );
+    }
     for (signal, t) in &s.by_signal {
         let known = |n: Items, missing| {
             if t.requests == missing {
@@ -168,7 +226,7 @@ pub(super) fn render(report: &Report) {
             t.unknown_rejected_counts
         );
     }
-    for u in s.unlinked.iter().take(4) {
+    for u in super::preview::varied(&s.unlinked, [4], |u| (0, u.issue)) {
         let kind = match u.marker {
             Marker::Request => "requests",
             Marker::Response => "responses",
@@ -180,7 +238,9 @@ pub(super) fn render(report: &Report) {
             issue(u.issue)
         );
     }
-    for (i, r) in super::examples(&s.requests, [3; 5], priority) {
+    for (i, r) in super::preview::varied(s.requests.iter().enumerate(), [3; 5], |(_, r)| {
+        (priority(r), (r.outcome, r.issue, r.link.delivery))
+    }) {
         example(i, r);
     }
     println!(

@@ -12,30 +12,31 @@ internal sealed partial class SavedEvidenceWindow
     private readonly TextBlock restartNote = Label("", LeserpentTheme.Muted);
     private readonly Button remember = new(), restore = new(), forget = new();
     private TimelineReviewStore? reviewStore;
-    private string? savedVersion;
+    private TimelineReviewStore.Version savedVersion;
     private bool attached;
     private bool restartBusy;
     private bool restartBlocked;
     private bool writing;
     private bool forgetting;
     private bool closingForReview;
+    private bool unsavedEdits;
     private string restartStatus = "restart_save_note";
     private Task restartTask = Task.CompletedTask;
+    private Task<(long Before, long After)>? initialInspection;
     private TimelineReview? queuedSave;
     private TimelineReview? editedInputs;
 
     private void AddRestart(TimelineReviewStore store)
     {
         reviewStore = store;
-        restart.Header = Label(Text("restart_title"), LeserpentTheme.Primary);
-        Identify(restart, "restart", Text("restart_title"));
+        restart.Header = LocalLabel(() => Text("restart_title"), LeserpentTheme.Primary);
+        BindLabels(() => Identify(restart, "restart", Text("restart_title")));
         Identify(restartNote, "restart-status", "");
         void Action(Button button, string name, Action click)
         {
-            var caption = Text($"restart_{name}");
-            button.Content = Label(caption, LeserpentTheme.Primary);
+            button.Content = LocalLabel(() => Text($"restart_{name}"), LeserpentTheme.Primary);
             button.Margin = new Thickness(0, 0, 8, 4);
-            Identify(button, $"restart-{name}", caption);
+            BindLabels(() => Identify(button, $"restart-{name}", Text($"restart_{name}")));
             button.Click += (_, _) =>
             {
                 if (button.IsVisible && button.IsEnabled && !lifetime.IsCancellationRequested) click();
@@ -46,7 +47,7 @@ internal sealed partial class SavedEvidenceWindow
             attached = true;
             SaveConfirmedProgress();
         });
-        Action(restore, "load", () => restartTask = ReadSlotAsync(restoreInputs: true));
+        Action(restore, "load", () => restartTask = RestoreSlotAsync());
         Action(forget, "forget", () => restartTask = ForgetSlotAsync());
         restart.Content = new StackPanel
         {
@@ -55,45 +56,59 @@ internal sealed partial class SavedEvidenceWindow
         };
         form.Children.Add(restart);
         restart.IsVisible = false;
-        Opened += (_, _) => restartTask = ReadSlotAsync(restoreInputs: false);
+        Opened += (_, _) => restartTask = initialInspection = InspectSlotAsync();
         Closing += async (_, args) =>
         {
-            // Wait only for a local write or deletion, never for a read,
-            // provider response or unconfirmed visit in the closing window.
-            if (args.Cancel || lifetime.IsCancellationRequested) return;
-            if (!closingForReview && !writing && !forgetting && editedInputs == null) return;
+            if (args.Cancel || !NeedsCheckpointBeforeClose) return;
             args.Cancel = true;
-            if (closingForReview) return;
-            closingForReview = true;
-            form.IsEnabled = false;
-            if (reviewOwner == ReviewOwner.Returning || pendingComparison != null
-                || pendingReview != null || offered != null || prepared != null)
-                reviewOwner = ReviewOwner.Operator;
-            RetireVisit();
-            if (attached && !forgetting && editedInputs != null) QueueSave(editedInputs);
-            await Task.Yield(); // Never re-enter Close from inside its own notification.
-            await restartTask;
-            closingForReview = false;
-            if (lifetime.IsCancellationRequested) return;
-            if (!restartBlocked) Close();
-            else
-            {
-                // The local write failed. Keep the person's inputs and let
-                // them see the conflict before choosing to leave without saving.
-                form.IsEnabled = true;
-                RefreshPlanner();
-                restartNote.BringIntoView();
-            }
+            if (await PrepareCheckpointCloseAsync()) Close();
         };
+    }
+
+    internal bool NeedsCheckpointBeforeClose => !lifetime.IsCancellationRequested
+        && (closingForReview || writing || forgetting || editedInputs != null || restartBlocked && unsavedEdits);
+
+    // A window close and a whole-app quit share the same decision. Wait for
+    // local writes, never for an unconfirmed read, proposal or verification.
+    internal async Task<bool> PrepareCheckpointCloseAsync()
+    {
+        if (closingForReview || lifetime.IsCancellationRequested) return false;
+        if (restartBlocked && unsavedEdits)
+        {
+            // The write failed before Close arrived. Warn once without retrying.
+            unsavedEdits = false;
+            restart.IsExpanded = true;
+            restartNote.BringIntoView();
+            return false;
+        }
+        closingForReview = true;
+        form.IsEnabled = false;
+        if (reviewOwner == ReviewOwner.Returning || pendingComparison != null
+            || pendingReview != null || offered != null || prepared != null)
+            reviewOwner = ReviewOwner.Operator;
+        RetireVisit(keepCompletedReceipt: true);
+        if (attached && !forgetting && editedInputs != null) QueueSave(editedInputs);
+        await Task.Yield(); // Never re-enter Close from inside its own notification.
+        await restartTask;
+        closingForReview = false;
+        if (lifetime.IsCancellationRequested) return false;
+        // A sibling or another shutdown listener may still veto the quit.
+        form.IsEnabled = true;
+        RefreshPlanner();
+        if (restartBlocked) restartNote.BringIntoView();
+        return !restartBlocked;
     }
 
     private void RefreshRestart()
     {
         if (reviewStore == null) return;
         LeseRevision++;
-        restartNote.Text = restartStatus switch
+        restartNote.Text = restartBusy && savedVersion.HasProgress
+            ? Text(forgetting ? "restart_forget" : "restart_load") + "\u2026"
+            : restartStatus switch
         {
-            "restart_loaded" when reviewOwner == ReviewOwner.Returning => Text("busy"),
+            "restart_loaded" when pendingComparison is { IsCancellationRequested: false } => Text("busy"),
+            "restart_loaded" when ReviewDraining => Text("takeover_drain"),
             "restart_loaded" => DesktopHubCatalogs.Format(locale, "evidence.restart_loaded",
                 Text(inControl ? "hand_back" : "resume")),
             "restart_forgotten" => $"{Text(restartStatus)}\n{Text("restart_save_note")}",
@@ -102,12 +117,12 @@ internal sealed partial class SavedEvidenceWindow
         AutomationProperties.SetName(restartNote, restartNote.Text);
         var free = !busy && pendingReview == null && !restartBusy && !writing
             && !restartBlocked && !lifetime.IsCancellationRequested && offered == null && prepared == null;
-        remember.IsVisible = savedVersion == null && !restartBlocked && !attached;
+        remember.IsVisible = !savedVersion.HasProgress && !restartBlocked && !attached;
         remember.IsEnabled = free && checks != null;
-        restore.IsVisible = savedVersion != null && !attached && !restartBlocked
+        restore.IsVisible = savedVersion.HasProgress && !attached && !restartBlocked
             && restartStatus != "restart_invalid";
         restore.IsEnabled = free && restartStatus != "restart_session";
-        forget.IsVisible = savedVersion != null && !restartBlocked;
+        forget.IsVisible = savedVersion.HasProgress && !restartBlocked;
         forget.IsEnabled = free;
     }
 
@@ -125,12 +140,17 @@ internal sealed partial class SavedEvidenceWindow
     {
         if (!attached) return;
         attached = false;
-        editedInputs = null;
-        RestartMessage(savedVersion == null ? "restart_save_note" : "restart_available");
+        unsavedEdits = false;
+        // The active write still owns the slot. No queued snapshot should
+        // start after the person has detached from this review.
+        editedInputs = queuedSave = null;
+        RestartMessage(writing ? "restart_writing" :
+            savedVersion.HasProgress ? "restart_available" : "restart_save_note");
     }
 
     private void StopSaving(Exception error)
     {
+        unsavedEdits = !closingForReview && (unsavedEdits || queuedSave != null);
         queuedSave = null;
         editedInputs = null;
         attached = false;
@@ -141,25 +161,46 @@ internal sealed partial class SavedEvidenceWindow
     private static bool LocalFailure(Exception error) => StartupFailure.IsExpected(error)
         || error is JsonException or NotSupportedException or TimelineReviewStore.Changed;
 
-    private async Task ReadSlotAsync(bool restoreInputs)
+    // Only this synchronous projection belongs to opening the window. Edits
+    // while the read is outstanding or after it completes retire the offer.
+    private async Task<(long Before, long After)> InspectSlotAsync()
     {
         restartBusy = true;
-        if (restoreInputs) form.IsEnabled = false;
+        RefreshPlanner();
+        long before;
+        try
+        {
+            var version = await Task.Run(reviewStore!.Inspect);
+            if (lifetime.IsCancellationRequested) return default;
+            before = LeseRevision;
+            savedVersion = version;
+            if (savedVersion.HasProgress && !busy && !form.IsKeyboardFocusWithin && displayed == null)
+                form.Children.Move(form.Children.IndexOf(restart), 1);
+            restart.IsExpanded = savedVersion.HasProgress;
+            RestartMessage(savedVersion.HasProgress ? "restart_available" : "restart_save_note");
+        }
+        catch (Exception error) when (LocalFailure(error))
+        {
+            if (lifetime.IsCancellationRequested) return default;
+            before = LeseRevision;
+            StopSaving(error);
+        }
+        finally
+        {
+            restartBusy = false;
+            if (!lifetime.IsCancellationRequested) RefreshPlanner();
+        }
+        return (before, LeseRevision);
+    }
+
+    private async Task RestoreSlotAsync()
+    {
+        restartBusy = true;
+        form.IsEnabled = false;
         RefreshPlanner();
         try
         {
-            if (!restoreInputs)
-            {
-                savedVersion = await Task.Run(reviewStore!.Inspect);
-                if (lifetime.IsCancellationRequested) return;
-                // Offer a saved selection before the blank inputs, once at open.
-                if (savedVersion != null && !busy && !form.IsKeyboardFocusWithin && displayed == null)
-                    form.Children.Move(form.Children.IndexOf(restart), 1);
-                restart.IsExpanded = savedVersion != null;
-                RestartMessage(savedVersion == null ? "restart_save_note" : "restart_available");
-                return;
-            }
-            var version = savedVersion!;
+            var version = savedVersion;
             var record = await Task.Run(() => reviewStore!.Load(version));
             if (lifetime.IsCancellationRequested) return;
             if (!RestoreSelections(record))
@@ -170,16 +211,22 @@ internal sealed partial class SavedEvidenceWindow
             attached = true;
             RestartMessage("restart_loaded");
         }
-        catch (Exception error) when (restoreInputs && error is InvalidDataException or CryptographicException or JsonException)
+        catch (Exception error) when (error is InvalidDataException or CryptographicException or JsonException)
         {
-            RestartMessage("restart_invalid");
+            if (!lifetime.IsCancellationRequested) RestartMessage("restart_invalid");
         }
-        catch (Exception error) when (LocalFailure(error)) { StopSaving(error); }
+        catch (Exception error) when (LocalFailure(error))
+        {
+            if (!lifetime.IsCancellationRequested) StopSaving(error);
+        }
         finally
         {
             restartBusy = false;
-            if (restoreInputs && !lifetime.IsCancellationRequested) form.IsEnabled = true;
-            RefreshPlanner();
+            if (!lifetime.IsCancellationRequested)
+            {
+                form.IsEnabled = true;
+                RefreshPlanner();
+            }
         }
     }
 
@@ -191,13 +238,14 @@ internal sealed partial class SavedEvidenceWindow
         RefreshPlanner();
         try
         {
-            var version = savedVersion!;
-            await Task.Run(() => reviewStore!.Forget(version));
+            var version = savedVersion;
+            var empty = await Task.Run(() => reviewStore!.Forget(version));
             if (lifetime.IsCancellationRequested) return;
-            savedVersion = null;
+            savedVersion = empty;
             if (attached)
             {
                 attached = false;
+                unsavedEdits = false;
                 editedInputs = null;
                 ClearPrevious();
             }
@@ -216,6 +264,8 @@ internal sealed partial class SavedEvidenceWindow
     private void UpdateDraft()
     {
         if (!attached || lifetime.IsCancellationRequested) return;
+        // Queueing a comparison consumes editedInputs but does not save it.
+        unsavedEdits = true;
         // Keep keystrokes in memory. A clean close can checkpoint complete
         // selections without crediting the edit as a verified comparison.
         try
@@ -266,7 +316,10 @@ internal sealed partial class SavedEvidenceWindow
                 savedVersion = await Task.Run(() => reviewStore!.Save(expected, snapshot));
             }
             if (restartStatus == "restart_writing" || !attached)
+            {
+                unsavedEdits = false;
                 RestartMessage(attached ? "restart_saved" : "restart_available");
+            }
         }
         catch (Exception error) when (LocalFailure(error)) { StopSaving(error); }
         finally

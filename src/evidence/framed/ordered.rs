@@ -150,7 +150,9 @@ impl Queue {
         if wire == Wire::Body {
             self.body = Some(command);
         }
-        if self.prefix.0 == self.issued.len() || to.is_some() || closes {
+        // A closing reply stops the stream, but cannot anchor an incomplete
+        // group. Its tentative prefix will be discarded by abandon().
+        if self.prefix.0 == self.issued.len() || to.is_some() {
             for (c, r) in self.provisional.drain(..) {
                 emit(Link::Pair(c, r));
             }

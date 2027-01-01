@@ -46,12 +46,23 @@ internal sealed partial class SavedEvidenceWindow
         {
             int trigger = await Task.Run(input.ReadByte).WaitAsync(TimeSpan.FromSeconds(60), lifetime.Token);
             if (trigger == -1 || trigger == 'q') return;
+            if (runtime == null && reviewStore != null && trigger is 'Q' or 'C')
+            {
+                await ProbeReviewQuitAsync(trigger == 'C');
+                Console.WriteLine(trigger == 'C' ? "pair:vetoed" : "pair:quit");
+                return;
+            }
+            if (runtime == null && reviewStore != null && trigger is 'k' or 'm' or 'F' or 'D')
+            {
+                await ProbeInterruptedCheckpointAsync(trigger);
+                throw new InvalidDataException("Expected the test driver to stop the writer");
+            }
             if (trigger == 'y')
             {
                 Console.WriteLine("pair:" + await ProbeReasonsAsync());
                 continue;
             }
-            if (reviewStore != null && trigger is 'i' or 's' or 'l' or 'f' or 'h' or 'n' or 'd' or 'e' or 'x' or 'j')
+            if (reviewStore != null && trigger is 'i' or 's' or 'l' or 'f' or 'h' or 'n' or 'd' or 'e' or 'x' or 'j' or 'J')
             {
                 Console.WriteLine("pair:" + await ProbeCheckpointAsync(trigger));
                 continue;
@@ -90,9 +101,20 @@ internal sealed partial class SavedEvidenceWindow
             }
             if (trigger is not ('r' or 'v') && trigger != (runtime is null ? 'u' : 'p'))
                 throw new InvalidDataException("Invalid pair probe trigger");
-            var last = currentSummary;
+            var priorView = displayed;
+            var last = renderedComparison == null ? null : ComparisonSummary(Observe(renderedComparison));
             var result = await (trigger is 'v' or 'u' ? StartCombined() : CompareAsync());
-            if (result is null || summary.Text != Text(result.Assessment))
+            if (trigger == 'u')
+            {
+                // The combined operation must fail without an evaluator. The
+                // comparison is a separate, fresh observation, not a receipt.
+                if (result != null || renderedComparison is not { } current || ReferenceEquals(priorView, displayed)
+                    || !ReferenceEquals(current.Timeline, displayed) || FullReceipt
+                    || LeseReadback().Current != DesktopLeseAnswer.From(current))
+                    throw new InvalidDataException("Unavailable verification lost or falsely confirmed the new comparison");
+                result = current;
+            }
+            if (result is null || !ReferenceEquals(result, renderedComparison) || summary.Text != Text(result.Assessment))
                 throw new InvalidDataException("Comparison summary did not render");
             await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(
                 () => { }, Avalonia.Threading.DispatcherPriority.Background);

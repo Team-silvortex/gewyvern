@@ -1,8 +1,13 @@
-use gewyvern::evidence::nats::{Event, Issue, Outcome, Report};
+use gewyvern::evidence::nats::{
+    Event, Issue, Outcome, ReplyReceiptCheck, ReplyReceiptReport, Report,
+};
 
-pub(super) const HELP: &str = "gewyvern evidence nats --report REPORT.json [--json]
+pub(super) const HELP: &str = "gewyvern evidence nats --report REPORT.json [--client-completed N] [--client-received-replies N] [--json]
   Read a capture-nats v1 report for MSG/HMSG sizes, or an independent
   nats_core_exchange_trace v1 for subscriptions, queue groups and replies.
+  --client-completed N: requests answered or closed by a linked 503.
+  --client-received-replies N: distinct on-time responses at the requester.
+  Ordered trace only. Use either or both. Exclude timeouts and late replies.
   A response publication is not its receipt. No message bodies, subject
   names, network, broker, capture, runtime configuration or state writes.
   Exit 0: observed, including explicit negative outcomes; 3: gaps or no observations; 2: input error.";
@@ -31,6 +36,14 @@ fn explain_issue(issue: Issue) -> &'static str {
 }
 
 pub(super) fn render(report: &Report) {
+    render_report(report, None);
+}
+
+pub(super) fn render_checked(checked: &ReplyReceiptReport) {
+    render_report(&checked.report, Some(&checked.reply_receipt_check));
+}
+
+fn render_report(report: &Report, replies: Option<&ReplyReceiptCheck>) {
     let verdict = super::verdict(&report.assessment, "no observations", "gaps");
     let t = &report.totals;
     println!(
@@ -47,23 +60,7 @@ pub(super) fn render(report: &Report) {
         t.header_bytes
     );
     let Some(s) = &report.exchange_summary else {
-        for &i in report.gap_connection_indexes.iter().take(5) {
-            println!(
-                "  Gap: connections[{i}]: {}",
-                report.observations[i].outcome
-            );
-        }
-        if let Some(counters) = &report.counters
-            && counters != &Default::default()
-        {
-            println!(
-                "  Capture gaps: unanchored: {}; missing cookie: {}; admission failures: {}; invalid packets: {}",
-                counters.unanchored_payload_packets,
-                counters.missing_cookie,
-                counters.admission_failures,
-                counters.invalid_packets
-            );
-        }
+        super::preview::framed_gaps(report);
         println!(
             "  Delivery sizes only. No subscription, queue group, request or status evidence."
         );
@@ -89,40 +86,53 @@ pub(super) fn render(report: &Report) {
         "  Responses published: {}; distinct replies received: {}; late replies: {}",
         s.responses_published, s.replies_received, s.late_replies
     );
+    if let Some(check) = &report.completion_check {
+        super::comparison(check, "answered requests plus explicit no-responders (503)");
+    }
+    if let Some(check) = replies {
+        let detail = super::preview::count_detail(&check.relation, check.absolute_difference);
+        println!(
+            "  Reply comparison: {} client vs {} observed distinct on-time responses at the requester (not 503 or subscription copies); {detail}.",
+            check.client_received_replies, check.observed_received_replies
+        );
+    }
+    if s.timed_out != 0 || s.pending != 0 || s.responses_published != 0 {
+        println!(
+            "  A response publish is not a receipt. A timeout or pending request does not establish capture loss."
+        );
+    }
     println!(
         "  Queue conflicts: {}; duplicate deliveries: {}; events with issues: {}",
         s.queue_conflicts, s.duplicate_deliveries, s.events_with_issues
     );
-    for (i, j, order, issue) in report
-        .observations
-        .iter()
-        .enumerate()
-        .flat_map(|(i, row)| {
-            row.events.iter().filter_map(move |e| {
-                if let Event::Exchange {
+    let issues = report.observations.iter().enumerate().flat_map(|(i, row)| {
+        row.events
+            .iter()
+            .filter_map(|e| match e {
+                Event::Exchange {
                     event_index,
                     marker,
                     links,
-                } = e
-                {
-                    links
-                        .issues
-                        .first()
-                        .map(|&issue| (i, *event_index, marker.order, issue))
-                } else {
-                    None
-                }
+                } => Some((*event_index, marker.order, &links.issues)),
+                _ => None,
             })
-        })
-        .take(5)
-    {
+            .flat_map(move |(j, order, issues)| {
+                issues.iter().map(move |&issue| (i, j, order, issue))
+            })
+    });
+    for (i, j, order, issue) in super::preview::varied(issues, [5], |&(_, _, _, why)| (0, why)) {
         println!(
             "  Gap: connections[{i}].events[{j}] order={order}: {}",
             explain_issue(issue)
         );
     }
-    for (i, r) in super::examples(&s.requests, [3, 3], |r| {
-        usize::from(r.outcome == Outcome::Answered && r.reply_orders.len() <= 1)
+    for (i, r) in super::preview::varied(s.requests.iter().enumerate(), [2, 3, 2], |(_, r)| {
+        let (group, detail) = match r.outcome {
+            Outcome::Pending => (0, !r.response_publish_orders.is_empty()),
+            Outcome::NoResponders | Outcome::TimedOut => (1, !r.late_reply_orders.is_empty()),
+            Outcome::Answered => (2, r.reply_orders.len() > 1),
+        };
+        (group, (r.outcome, detail))
     }) {
         let p = &s.publishes[r.publish_index].at;
         let outcome = match r.outcome {
@@ -149,6 +159,13 @@ pub(super) fn render(report: &Report) {
         }
         if let Some(order) = r.late_reply_orders.first() {
             print!("; first late receipt={order}");
+        }
+        if r.outcome == Outcome::Pending {
+            if r.response_publish_orders.is_empty() {
+                print!("; no linked response publication");
+            } else {
+                print!("; published but no requester receipt observed");
+            }
         }
         println!();
     }

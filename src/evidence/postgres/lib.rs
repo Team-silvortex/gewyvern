@@ -7,6 +7,7 @@ mod policy;
 pub use exchange::{Cycle, Mode, Operation};
 use gewyvern_evidence::framed::{self, Connection, Layout, Source};
 pub use gewyvern_evidence::framed::{InputError, MAX_REPORT_BYTES};
+pub use gewyvern_evidence::{CompletionCheck, CompletionRelation};
 pub use model::{Counts, ErrorLink, Event, FailedInterval, Kind, Phase, Ready, State, StateLinks};
 pub use policy::{Disposition, ExchangeSummary, Status};
 use serde::Serialize;
@@ -31,6 +32,23 @@ pub struct Observation {
     pub cycles: Option<Vec<Cycle>>,
 }
 
+impl Observation {
+    /// A backend-only trace may end with complete frames but no following
+    /// Ready. This is not enough to reconstruct a frontend request.
+    pub fn unclosed_backend_event(&self) -> Option<(usize, Kind)> {
+        if self.cycles.is_some() {
+            return None;
+        }
+        let last = self.links.last_ready?;
+        self.events
+            .iter()
+            .enumerate()
+            .skip(last.event_index.saturating_add(1))
+            .find(|(_, e)| matches!(e.kind, Kind::DataRow | Kind::ErrorResponse))
+            .map(|(i, e)| (i, e.kind))
+    }
+}
+
 impl Connection for Observation {
     fn outcome(&self) -> &str {
         &self.outcome
@@ -40,11 +58,7 @@ impl Connection for Observation {
         // A failed transaction is not a gap. Only an unfinished response is.
         match &self.cycles {
             Some(groups) => groups.iter().any(|g| g.ready.is_none()),
-            None => self.links.last_ready.is_some_and(|last| {
-                self.events[last.event_index + 1..]
-                    .iter()
-                    .any(|e| matches!(e.kind, Kind::DataRow | Kind::ErrorResponse))
-            }),
+            None => self.unclosed_backend_event().is_some(),
         }
     }
 }
@@ -98,6 +112,15 @@ pub fn diagnose(text: &str) -> Result<Report, InputError> {
             |t, _| t.events,
         ),
     }
+}
+
+/// One ReadyForQuery per closed cycle, including error recovery. The
+/// initial Ready on each socket anchors the trace and has no cycle.
+pub fn diagnose_with_client_completed(
+    text: &str,
+    client_completed: u64,
+) -> Result<Report, InputError> {
+    diagnose(text)?.compare_ordered(client_completed, |s, _| s.cycles - s.open_cycles)
 }
 
 // Keep the saved and native SQLSTATE bucket order identical.

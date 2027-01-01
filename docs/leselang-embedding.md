@@ -6,7 +6,7 @@ product-independent. The [language contract](leselang-language.md) describes
 implemented syntax; the [control-flow contract](leselang-control-flow.md)
 separates shipped mechanisms from remaining language work.
 
-For the active product release, see the [current maintenance notes](history/v2.9.x.md).
+For the active product release, see the [current maintenance notes](history/v2.10.x.md).
 Product versions in the dated proofs and incremental sections below describe
 their original checkpoints, not the current package version. Release alignment
 does not relabel those records or promote extraction readiness.
@@ -12166,7 +12166,7 @@ and physical repository extraction remain open.
 
 **The current 2.3.0-and-later phase separates repository bootstrap from full runtime acceptance.**
 The native foundation lives in the public MIT-licensed `leselang` repository.
-In Gewyvern 2.9.9, the product dependency cutover pins the reviewed 0.5.2 Git revision
+In Gewyvern 2.10.0, the product dependency cutover pins the reviewed 0.5.2 Git revision
 for all three native cores. This is not an automatic version-triggered move.
 No replacement full-runtime
 release version or date is assigned. Native development belongs upstream.

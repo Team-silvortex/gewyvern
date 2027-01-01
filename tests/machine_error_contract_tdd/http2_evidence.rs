@@ -13,14 +13,18 @@ macro_rules! sample {
 }
 
 fn report(sandbox: &Sandbox, json: bool) -> Output {
-    let mut cmd = sandbox.gewyvern_command();
-    cmd.env("GEWY_CONFIG_FILE", sandbox.path("broken"))
+    report_with_args(sandbox, if json { &["--json"] } else { &[] })
+}
+
+fn report_with_args(sandbox: &Sandbox, args: &[&str]) -> Output {
+    sandbox
+        .gewyvern_command()
+        .env("GEWY_CONFIG_FILE", sandbox.path("broken"))
         .args(["evidence", "http2", "--report"])
-        .arg(sandbox.path("private-report"));
-    if json {
-        cmd.arg("--json");
-    }
-    cmd.output().unwrap()
+        .arg(sandbox.path("private-report"))
+        .args(args)
+        .output()
+        .unwrap()
 }
 
 #[test]
@@ -104,16 +108,117 @@ fn published_samples_are_read_only_and_match_the_library_including_gaps() {
                 let result: Value = serde_json::from_str(&text).unwrap();
                 assert_eq!(result["schema_version"], 1);
                 assert_eq!(result["kind"], "http2_evidence");
+                assert!(result.get("completion_check").is_none());
                 assert_eq!(result, json!(diagnose(raw).unwrap()));
                 assert_eq!(
                     result.get("exchange_summary").is_some(),
                     raw.contains("http2_exchange_trace")
                 );
             } else {
+                assert!(!text.contains("Client comparison:"));
                 assert!(text.contains(snippet), "{snippet}: {text}");
             }
         }
         assert_eq!(fs::read_to_string(&path).unwrap(), raw);
+    }
+    assert_runtime_roots_absent(&sandbox);
+}
+
+#[test]
+fn client_comparison_counts_both_ends_per_connection_and_preserves_existing_gaps() {
+    let sandbox = Sandbox::new("http2-client");
+    let path = sandbox.path("private-report");
+    // The first socket has two completions and a reset. On the second socket
+    // only the request end distinguishes an early response from a late reset.
+    let trace = |request_ended: bool| {
+        let mut doc: Value = serde_json::from_str(sample!("ordered")).unwrap();
+        doc["connections"].as_array_mut().unwrap().push(json!({"events":[
+            {"from":"client","frame":{"type":"request_headers","stream_id":1,"end_stream":request_ended}},
+            {"from":"server","frame":{"type":"response_headers","stream_id":1,"status":503,"end_stream":true}},
+            {"from":"server","frame":{"type":"rst_stream","stream_id":1,"error_code":0}}
+        ]}));
+        doc.to_string()
+    };
+    let early = trace(false);
+    let late = trace(true);
+    for (raw, client, observed, relation, exit) in [
+        (early.as_str(), 2, 2, "equal", 0),
+        (late.as_str(), 3, 3, "equal", 0),
+        (late.as_str(), 0, 3, "observed_higher", 3),
+        (early.as_str(), u64::MAX, 2, "client_higher", 3),
+        (sample!("unresolved"), 1, 1, "equal", 3),
+        (sample!("unresolved"), 2, 1, "client_higher", 3),
+    ] {
+        fs::write(&path, raw).unwrap();
+        let out = report_with_args(
+            &sandbox,
+            &["--client-completed", &client.to_string(), "--json"],
+        );
+        let mut expected = json!(diagnose(raw).unwrap());
+        assert_eq!(expected["exchange_summary"]["complete"], observed);
+        if client != observed {
+            expected["assessment"] = json!("gaps");
+        }
+        evidence_cli::assert_compared_json(&out, expected, client, observed, relation, exit);
+    }
+
+    fs::write(&path, sample!("ordered")).unwrap();
+    for (count, exit) in [("2", 0), ("1", 3)] {
+        let out = report_with_args(&sandbox, &["--client-completed", count]);
+        assert_eq!(out.status.code(), Some(exit), "{out:?}");
+        assert!(out.stderr.is_empty());
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert!(text.contains("peak open on one socket: 2"));
+        assert!(text.contains("Client comparison:"));
+        if exit == 3 {
+            assert!(text.contains("not a loss count"));
+        }
+    }
+    assert_runtime_roots_absent(&sandbox);
+}
+
+#[test]
+fn client_count_rejects_unordered_sources_and_invalid_options_without_echoing_values() {
+    let sandbox = Sandbox::new("http2-client-options");
+    let path = sandbox.path("private-report");
+    let reject = |args: &[&str]| {
+        let out = report_with_args(&sandbox, args);
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        assert!(out.stdout.is_empty());
+        assert_machine_error(&out, "evidence_http2_options_invalid", "input", false, 2);
+        let error = String::from_utf8_lossy(&out.stderr);
+        for secret in ["private", "82006", "853920001", "18446744073709551616"] {
+            assert!(!error.contains(secret), "leaked {secret}");
+        }
+    };
+    fs::write(&path, sample!("ordered")).unwrap();
+    for bad in [
+        "",
+        "+1",
+        "-1",
+        "1.5",
+        "private-count",
+        "18446744073709551616",
+    ] {
+        reject(&["--client-completed", bad, "--json"]);
+    }
+    reject(&["--json", "--client-completed"]);
+    reject(&["--client-completed", "--json"]);
+    reject(&[
+        "--client-completed",
+        "853920001",
+        "--json",
+        "--client-completed",
+        "853920001",
+    ]);
+    for raw in [
+        sample!("server"),
+        sample!("resets"),
+        sample!("push"),
+        sample!("flow"),
+    ] {
+        fs::write(&path, raw).unwrap();
+        reject(&["--json", "--client-completed", "853920001"]);
     }
     assert_runtime_roots_absent(&sandbox);
 }
@@ -187,6 +292,91 @@ fn multiplexed_interleavings_never_steal_a_sibling_or_next_sockets_reply() {
             assert_eq!(r["reset_at"].is_number(), was_reset);
         }
     }
+    assert_runtime_roots_absent(&sandbox);
+}
+
+#[test]
+fn settings_gaps_are_not_reported_as_a_missing_direction_or_an_unfinished_request() {
+    let sandbox = Sandbox::new("http2-push-coverage");
+    let mut raw: Value = serde_json::from_str(sample!("push")).unwrap();
+    raw["incomplete"] = json!(true);
+    for status in ["unmatched_ack", "invalid_map_record"] {
+        raw["connections"][0]["push_settings"] = json!({"status":status});
+        fs::write(sandbox.path("private-report"), raw.to_string()).unwrap();
+        let out = report(&sandbox, false);
+        assert_eq!(out.status.code(), Some(3), "{out:?}");
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert!(
+            text.contains(&format!("server framed, client framed, push {status}")),
+            "{text}"
+        );
+        assert!(!text.contains("request["));
+    }
+    assert_runtime_roots_absent(&sandbox);
+}
+
+#[test]
+fn counter_only_gaps_cannot_be_assigned_to_a_stream_or_an_rpc() {
+    let sandbox = Sandbox::new("http2-counter-only");
+    let mut raw: Value = serde_json::from_str(sample!("flow")).unwrap();
+    raw["incomplete"] = json!(true);
+    raw["counters"]["admission_failures"] = json!(3);
+    let path = sandbox.path("private-report");
+    fs::write(&path, raw.to_string()).unwrap();
+    for reader in ["http2", "grpc"] {
+        let out = sandbox
+            .gewyvern_command()
+            .args(["evidence", reader, "--report"])
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(3), "{out:?}");
+        assert!(out.stderr.is_empty());
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert!(text.contains("Capture incomplete: counters only"), "{text}");
+        assert!(text.contains("3 admission failures"), "{text}");
+        assert!(!text.contains("connections[0] gap:"));
+        assert!(!text.contains("request["));
+        assert!(!text.contains("Client comparison:"));
+    }
+    assert_runtime_roots_absent(&sandbox);
+}
+
+#[test]
+fn repeated_resets_do_not_hide_the_missing_half_of_later_requests() {
+    let sandbox = Sandbox::new("http2-pending-ends");
+    let mut events = Vec::new();
+    for id in (1..=17).step_by(2) {
+        events.push(json!({"from":"client","frame":{
+            "type":"request_headers","stream_id":id,"end_stream":id == 15
+        }}));
+        if id <= 11 {
+            events.push(json!({"from":"server","frame":{"type":"rst_stream","stream_id":id,"error_code":8}}));
+        } else if id == 13 {
+            events.push(json!({"from":"server","frame":{"type":"response_headers","stream_id":id,"status":503,"end_stream":true}}));
+        }
+    }
+    let doc =
+        json!({"kind":"http2_exchange_trace","schema_version":1,"connections":[{"events":events}]});
+    fs::write(sandbox.path("private-report"), doc.to_string()).unwrap();
+    let out = report_with_args(&sandbox, &["--client-completed", "0"]);
+    assert_eq!(out.status.code(), Some(3), "{out:?}");
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(text.matches("  request[").count(), 5, "{text}");
+    for detail in [
+        "reset: 6",
+        "pending: 3",
+        "before response end; not a completion",
+        "request[6]",
+        "response ended; request end not observed",
+        "request[7]",
+        "request ended; no final response headers observed",
+        "request[8]",
+        "neither request nor response end observed",
+    ] {
+        assert!(text.contains(detail), "{detail}: {text}");
+    }
+    assert!(!text.contains("Capture incomplete"));
     assert_runtime_roots_absent(&sandbox);
 }
 

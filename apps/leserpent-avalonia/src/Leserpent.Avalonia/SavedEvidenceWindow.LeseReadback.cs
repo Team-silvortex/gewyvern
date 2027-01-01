@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 // Project only the answer, never a SavedComparison (paths, aliases, source
 // identities and capture details are not desktop action parameters or results).
@@ -26,24 +27,46 @@ internal sealed record DesktopLeseReason(string Row, string Reason, string? Side
 // History is only the observation displayed in ComparisonSummary, not an old decision.
 internal sealed record DesktopLeseHistory(string Assessment, SavedTimeline Timeline);
 internal sealed record DesktopLeseReview(
-    string? DisabledReason, string Owner, bool Busy, bool FileA, bool FileB, bool RuleSelected,
+    string? DisabledReason, string Owner, bool Busy, bool Draining, bool FileA, bool FileB, bool RuleSelected,
     bool VerifyRecords, bool RecordA, bool RecordB, bool RevisionAValid, bool RevisionBValid,
     bool ValidSince, long? SinceMs, DesktopLeseAnswer? Current, bool FullReceipt, TimelineWork? Work,
     long? BeforeCutoffA, long? BeforeCutoffB, bool CanExplain, DesktopLeseReason[]? Explanation,
-    bool HasPrevious, DesktopLeseHistory? Previous, bool CanContinue, bool CanTakeOver, bool CanRelease);
+    bool HasPrevious, DesktopLeseHistory? Previous, bool CanContinue, bool CanTakeOver, bool CanRelease,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Checkpoint = null);
 
 internal sealed partial class SavedEvidenceWindow
 {
     private DesktopLeseAnswer? currentAnswer;
     private DesktopLeseHistory? previousAnswer;
     private bool FullReceipt => reviewTask is { IsCompletedSuccessfully: true, Result: not null }
-        && reviewResult.IsVisible && reviewResult.Text == Text("harness_verified");
+        && reviewResult.IsVisible && reviewKey == "harness_verified";
 
     private string? LeseDisabledReason => !SavedMode ? "connected" :
         restartBlocked ? restartStatus == "restart_changed" ? "conflict" : "unavailable" :
         attached ? "remembered" :
         offered != null || prepared != null || generating ? "planner" :
-        !form.IsEnabled ? "unavailable" : null;
+        !form.IsEnabled && !LeseBusy ? "unavailable" : null;
+
+    // This window's last observation, not a promise that another window has
+    // not saved since. Only expose the state, never the storage revision.
+    private string? LeseCheckpoint => !SavedMode || reviewStore == null ? null :
+        forgetting ? "forgetting" :
+        restartBusy ? savedVersion.HasProgress ? "restoring" : "checking" :
+        restartStatus switch
+        {
+            "restart_save_note" => "empty",
+            "restart_available" => "available",
+            "restart_loaded" => "restored",
+            "restart_draft" => "draft",
+            "restart_incomplete" => "incomplete",
+            "restart_writing" => "saving",
+            "restart_saved" => "saved",
+            "restart_forgotten" => "forgotten",
+            "restart_invalid" => "invalid",
+            "restart_session" => "requires_session",
+            "restart_changed" => "conflict",
+            _ => "unavailable",
+        };
 
     internal DesktopLeseReview LeseReadback()
     {
@@ -60,7 +83,8 @@ internal sealed partial class SavedEvidenceWindow
         var state = saved ? checks : null;
         var explain = state != null && LeseControl(why);
         var history = saved && previousAnswer != null && LeseControl(previous);
-        return new(LeseDisabledReason, owner, LeseBusy, saved && left.Path != null, saved && right.Path != null,
+        return new(LeseDisabledReason, owner, LeseBusy, ReviewDraining,
+            saved && left.Path != null, saved && right.Path != null,
             saved && rulePath != null, bound, bound && left.RecordPath != null, bound && right.RecordPath != null,
             bound && left.HasRevision, bound && right.HasRevision, saved && valid, saved && valid ? cutoff : null,
             saved ? currentAnswer : null, saved && FullReceipt, state?.Work,
@@ -69,6 +93,6 @@ internal sealed partial class SavedEvidenceWindow
                 d.Row, JsonNamingPolicy.SnakeCaseLower.ConvertName(d.Reason.ToString()), d.Side)).ToArray() : null,
             history, history && previous.IsExpanded ? previousAnswer : null,
             allowed && LeseControl(resume), allowed && LeseControl(takeOver),
-            MayActViaLese(release: true) && LeseControl(handBack));
+            MayActViaLese(release: true) && LeseControl(handBack), LeseCheckpoint);
     }
 }

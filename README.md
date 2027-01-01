@@ -1,4 +1,4 @@
-# Gewyvern & GewyLang v2.9.x
+# Gewyvern & GewyLang v2.10.x
 
 [![CI](https://github.com/Team-silvortex/gewyvern/actions/workflows/ci.yml/badge.svg)](https://github.com/Team-silvortex/gewyvern/actions/workflows/ci.yml)
 
@@ -100,11 +100,12 @@ globally. The `lean` profile is a small development build, not a benchmark build
 | What exactly counts as a reply? | [GewyLang source, predicates and compiler](GEWYLANG.md) |
 | Was a slow HTTP request uploading, waiting for a reply or receiving data? | [Linux HTTP/1.1 timing](docs/live-http-status.md#phase-durations) |
 | Can I capture a few seconds from one Linux workload? | [Bounded UDP capture](docs/live-udp-capture.md) |
-| Did a saved DNS query get a reply, and is this the right run? | [Inspect DNS evidence offline](docs/dns-evidence.md) |
-| Which HTTP request was slow, and does the saved summary agree? | [Inspect HTTP/1.1 evidence offline](docs/http-evidence.md) |
-| Which HTTP/2 stream was reset, and did a grant change stream or connection credit? | [Inspect HTTP/2 evidence offline](docs/http2-evidence.md) |
-| Did HTTP 200 hide an RPC error? Which request got the messages and trailers? | [Inspect gRPC evidence offline](docs/grpc-evidence.md) |
-| Did an OTLP export succeed, partially drop data or fail despite HTTP 200? | [Check saved OTLP acknowledgements](docs/otlp-evidence.md) |
+| Did a saved DNS query get a reply, or is the ID ambiguous? Is this the right run? | [Inspect DNS evidence offline](docs/dns-evidence.md) |
+| Which HTTP request was slow? Do the saved summary and client count agree with the observations? | [Inspect HTTP/1.1 evidence offline](docs/http-evidence.md) |
+| Which HTTP/2 streams completed, reset or stayed open? Did a grant change stream or connection credit? | [Inspect HTTP/2 evidence offline](docs/http2-evidence.md) |
+| Did HTTP 200 hide an RPC error? Do linked terminal statuses agree with the client? | [Inspect gRPC evidence offline](docs/grpc-evidence.md) |
+| Did an OTLP export succeed, report rejections or fail despite HTTP 200? | [Check saved OTLP acknowledgements](docs/otlp-evidence.md) |
+| Do the client's totals agree with the evidence? What counts as one completion? | [Compare client counts across all 14 offline readers](docs/cli-recipes.md#compare-client-completions) |
 | Which Redis replies were errors, and which can be tied to a command? | [Inspect RESP2 evidence offline](docs/redis-evidence.md) |
 | Did PostgreSQL reach Ready after an error, and was the transaction still failed? | [Inspect PostgreSQL evidence offline](docs/postgres-evidence.md) |
 | Which part of a MySQL execution failed, and when was transaction status next observed? | [Inspect MySQL Classic evidence offline](docs/mysql-evidence.md) |
@@ -126,7 +127,7 @@ for the baseline, CPU costs and limits of the measurement.
 
 ## Status
 
-- project version: `2.9.x`
+- project version: `2.10.x`
 - protocol registry coverage: 70 protocol families and 363 package entries
   under [protocols/](protocols/). These are **programs**, not 70 live packet decoders.
 - Input: built-in examples, supplied events over Unix/TCP sockets, or
@@ -183,7 +184,7 @@ The debugger runs on one host within a bounded observation window.
 
 [Leserpent](LESERPENT.md) coordinates multiple debuggers. Its UI automation
 language, [LeseLang](https://github.com/Team-silvortex/leselang), lives in a
-separate repository. In 2.9.9, the product and read-only rules host share
+separate repository. In 2.10.0, the product and read-only rules host share
 the [LeseLang 0.5.2 source pin](docs/leselang-repository-handoff.md#current-version).
 [Etragon](apps/etragon) is an optional analysis
 assistant. Neither is needed for the example above.
@@ -207,8 +208,8 @@ is [project/product/open-source-core.json](project/product/open-source-core.json
 
 ## Current Release Line
 
-- current release line: `v2.9.x`, with `v2.9.9` as the shared workspace version.
-- [Current maintenance notes](docs/history/v2.9.x.md) · [Release history](docs/history/index.md)
+- current release line: `v2.10.x`, with `v2.10.0` as the shared workspace version.
+- [Current maintenance notes](docs/history/v2.10.x.md) · [Release history](docs/history/index.md)
 - [Build the CLIs from source](#run-it-locally) or
   [package them for Debian or RPM-based systems](docs/packaging.md).
 

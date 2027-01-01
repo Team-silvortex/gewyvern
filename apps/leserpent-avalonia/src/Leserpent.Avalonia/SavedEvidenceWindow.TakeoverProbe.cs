@@ -154,6 +154,7 @@ internal sealed partial class SavedEvidenceWindow
         var revision = right.Revision.Text;
         var execute = visitRow;
         var targets = new List<string>();
+        var earlyReleases = new List<string>();
         InvalidateComparison(inputChanged: false);
         ClearPrevious();
         // A completed read can still be in flight when the operator steps in.
@@ -200,6 +201,21 @@ internal sealed partial class SavedEvidenceWindow
         visitRow = Visit;
         try
         {
+            // Cancel the fresh read before it can present a result or start
+            // a row. Its slot is still occupied, but its authority is gone.
+            var cancelled = StartHandBack();
+            cancelComparison.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            try
+            {
+                CheckRetiredHandBack("returning");
+                if (pendingComparison is not { IsCancellationRequested: true }
+                    || summary.Text != Text("cancelled") || !since.IsEffectivelyEnabled)
+                    throw new InvalidDataException("Cancelled hand-back kept the input form locked");
+            }
+            finally { await cancelled; }
+            if (!inControl || !handBack.IsEnabled || targets.Count != 0 || displayed != null)
+                throw new InvalidDataException("Cancelled hand-back started a check or lost control");
+
             var formViewport = form.FindAncestorOfType<ScrollViewer>()!;
             // The preceding error focused its field. Exercise keyboard hand-back
             // from the dock rather than leaving the edit caret in a hidden field.
@@ -223,12 +239,17 @@ internal sealed partial class SavedEvidenceWindow
 
             ClickTakeOver();
             since.Text = afterB;
-            await InterruptLastAsync(ClickTakeOver);
+            await InterruptLastAsync(ClickTakeOver, "human");
             ExpectChecks([span], [gapA], [gapB], ["A", "B"], []);
+            await InterruptLastAsync(ClickTakeOver, "human", lateFailure: true);
+            ExpectChecks([span, gapA], [], [gapB], ["A", "B"], []);
             await StartHandBack();
             ExpectChecks([span, gapA], [gapB], [], ["A", "B"], []);
-            if (!targets.SequenceEqual([span, gapA, gapB, gapB]) || inControl)
-                throw new InvalidDataException("Second hand-back repeated an acknowledged row");
+            if (!targets.SequenceEqual([span, gapA, gapB, gapB, gapB])
+                || LeseReadback() is not { Owner: "ready", Busy: false, FullReceipt: false, Work.Pending.Length: 0 })
+                throw new InvalidDataException("Repeated hand-back replayed a confirmed row or lost the final review");
+            if (earlyReleases.Count != 0)
+                throw new InvalidDataException("Hand-back released before its task completed: " + string.Join("; ", earlyReleases));
 
             // One manual comparison is not permission to start a review.
             ClickTakeOver();
@@ -238,15 +259,15 @@ internal sealed partial class SavedEvidenceWindow
                 throw new InvalidDataException("Manual comparison mistaken for a retired read");
             await inspection;
             ExpectChecks([span], [], [], ["A", "B"], [gapA, gapB]);
-            if (!inControl || !handBack.IsEnabled || targets.Count != 4)
+            if (!inControl || !handBack.IsEnabled || targets.Count != 5)
                 throw new InvalidDataException("Manual inspection silently handed back the review");
             since.Text = afterB;
-            await InterruptLastAsync(ClearPrevious);
+            await InterruptLastAsync(ClearPrevious, "returning");
             ExpectChecks([], [gapA], [span, gapB], [], []);
             var stopped = localWork.Text;
             endTakeover.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await Dispatcher.Yield(DispatcherPriority.Background);
-            if (inControl || !resume.IsEnabled || targets.Count != 6 || localWork.Text != stopped)
+            if (inControl || !resume.IsEnabled || targets.Count != 7 || localWork.Text != stopped)
                 throw new InvalidDataException("Ending manual control ran unrequested work");
 
             ClickTakeOver();
@@ -262,7 +283,7 @@ internal sealed partial class SavedEvidenceWindow
             await CheckInView(reviewResult);
             ExpectChecks([gapA], [], [span, gapB], ["A", "B"], []);
             if (!inControl || !handBack.IsEnabled || reviewResult.Text != Text("resume_unverified")
-                || targets.Count != 7 || targets[^1] != span)
+                || targets.Count != 8 || targets[^1] != span)
                 throw new InvalidDataException("Unverified hand-back did not stop at the first missing receipt");
             visitRow = async (request, token) =>
             {
@@ -279,7 +300,7 @@ internal sealed partial class SavedEvidenceWindow
             };
             await StartHandBack();
             ExpectChecks([gapA], [span, gapB], [], ["A", "B"], []);
-            if (inControl || !targets.Skip(7).SequenceEqual([span, gapB]))
+            if (inControl || !targets.Skip(8).SequenceEqual([span, gapB]))
                 throw new InvalidDataException("Fresh hand-back skipped an unconfirmed row");
             await Dispatcher.Yield(DispatcherPriority.Background);
             CheckInBody(left.Alias);
@@ -293,6 +314,7 @@ internal sealed partial class SavedEvidenceWindow
         }
         Console.WriteLine("Saved takeover: first_read=true invalid_edit=true retaken=true prefix_kept=true " +
             "manual_inspection=true scope_retired=true ended_without_running=true unverified_stopped=true");
+        Console.WriteLine("Saved retake: late_success_and_failure=true early_release=false");
 
         async Task CheckInView(TextBlock result)
         {
@@ -304,42 +326,87 @@ internal sealed partial class SavedEvidenceWindow
                 throw new InvalidDataException("Hand-back feedback overlapped the dock");
         }
 
-        async Task InterruptLastAsync(Action intervene)
+        async Task InterruptLastAsync(Action intervene, string owner, bool lateFailure = false)
         {
             var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var resumeReply = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             visitRow = async (request, token) =>
             {
-                var bytes = await Visit(request, token);
-                if (request.Target == gapB)
+                if (request.Target != gapB) return await Visit(request, token);
+                if (lateFailure)
                 {
+                    targets.Add(request.Target);
                     held.SetResult();
                     await resumeReply.Task;
+                    throw new InvalidDataException("Late row failure after retake");
                 }
+                var bytes = await Visit(request, token);
+                held.SetResult();
+                await resumeReply.Task;
                 return bytes;
             };
             var transfer = StartHandBack();
+            bool earlyEnabled = false, earlyIdle = false;
+            // The inner row slot can drain before the outer click accepts another hand-back.
+            // Observe synchronously: awaiting transfer alone misses this interval.
+            void ObserveDrain(object? sender, AvaloniaPropertyChangedEventArgs change)
+            {
+                if (transfer.IsCompleted || (change.Property != Button.IsEnabledProperty
+                    && change.Property != TextBlock.TextProperty)) return;
+                earlyEnabled |= handBack.IsEnabled;
+                earlyIdle |= !LeseReadback().Busy;
+            }
+
             try
             {
                 if (await Task.WhenAny(held.Task, transfer) != held.Task)
                     throw new InvalidDataException("Expected a second outstanding gap");
                 if (!controlStatus.IsEffectivelyVisible || controlStatus.Text != DesktopHubCatalogs.Resolve(locale, "lese.busy"))
                     throw new InvalidDataException("Hidden hand-back review");
-                ExpectChecks([span], [gapA], [gapB], ["A", "B"], []);
+                if (lateFailure) ExpectChecks([span, gapA], [], [gapB], ["A", "B"], []);
+                else ExpectChecks([span], [gapA], [gapB], ["A", "B"], []);
                 intervene();
                 handBack.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 if (pendingReview is not { IsCancellationRequested: true } || transfer.IsCompleted
                     || handBackTask != transfer)
                     throw new InvalidDataException("Late gap still owns the review");
+                CheckRetiredHandBack(owner);
+                if (owner == "human")
+                {
+                    handBack.PropertyChanged += ObserveDrain;
+                    controlStatus.PropertyChanged += ObserveDrain;
+                }
             }
             finally
             {
-                resumeReply.SetResult();
-                await transfer;
-                visitRow = Visit;
+                try
+                {
+                    resumeReply.SetResult();
+                    await transfer;
+                }
+                finally
+                {
+                    handBack.PropertyChanged -= ObserveDrain;
+                    controlStatus.PropertyChanged -= ObserveDrain;
+                    visitRow = Visit;
+                }
             }
-            if (!inControl || !handBack.IsEnabled || pendingReview != null)
+            if (earlyEnabled || earlyIdle)
+                earlyReleases.Add($"lateFailure={lateFailure} earlyEnabled={earlyEnabled} earlyIdle={earlyIdle}");
+            CheckNoReview();
+            if (!inControl || !handBack.IsEnabled || pendingReview != null
+                || LeseReadback() is not { Owner: "human", Busy: false, CanRelease: false, FullReceipt: false })
                 throw new InvalidDataException("Transfer overrode the intervention");
+        }
+
+        void CheckRetiredHandBack(string owner)
+        {
+            var state = LeseReadback();
+            if (controlStatus.Text != Text("takeover_drain")
+                || AutomationProperties.GetName(controlStatus) != controlStatus.Text
+                || state.Owner != owner || !state.Busy || !state.Draining || state.CanRelease || state.CanTakeOver
+                || handBack.IsEnabled || endTakeover.IsEnabled)
+                throw new InvalidDataException("Retired hand-back still presented as active while draining");
         }
     }
 }

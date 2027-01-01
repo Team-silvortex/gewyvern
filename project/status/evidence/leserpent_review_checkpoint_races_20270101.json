@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2027-01-01",
+  "status": "local_working_tree",
+  "base_commit": "382569d89a217a748431aeb1779c98c8c97d4690",
+  "cell": "leserpent-2/saved-evidence/capture-comparison",
+  "related_cells": [
+    "leserpent-2/ui-renderers/frontend-functional-parity"
+  ],
+  "scope": "2.9.9 plus local changes. Native macOS windows, synthetic files, isolated opt-in profile, local helpers and in-memory proposal fixtures. No new Lese actions, release, maturity or coverage claim.",
+  "build": {
+    "host": "macOS 27.0.1 (26A434) arm64",
+    "desktop": ".NET SDK 10.0.201, Avalonia 12.1.0, managed Release and osx-arm64 NativeAOT",
+    "leselang_version": "0.5.2",
+    "leselang_revision": "18e6d83c0eacebb96969839f1cd5e781ce6d22a5",
+    "sha256": {
+      "Leserpent.Avalonia.dll": "a10d2202f7a5db40ff8e94d19d28e8387833d8ff68379931c912a50d5bde477a",
+      "Leserpent.Avalonia": "5ba38a5fc16cc2dfb5b5abb026201f54193a4e56d4f8ce512ba5b77261bffd24",
+      "leserpent": "463c786e447ea6c67858de5bca05bc0ad816524ce4c2a23acdc4ac910b1c40c6",
+      "leserpentd": "d9257b7290a9a914f8114d1d88a53ea6508f2b4a48087d9e2f5c494365620e6a",
+      "leserpent-lese": "3ff347a29c79a794a0742be51b7679b64ebabd75c2b275d1ff1eb11d27309236"
+    },
+    "warnings": "NativeAOT emitted two Clang module-cache debug-information warnings. Both desktops used matching leserpentd and leserpent-lese helper hashes."
+  },
+  "reproduced_and_corrected": [
+    "An old empty window returned saved instead of changed after another process saved and forgot. A distinct empty generation now rejects both the first and subsequent empty-to-empty races. A read of absence overlapping removal cannot borrow a future deletion marker while a record still exists.",
+    "A restore paused after decoding applied a superseded or forgotten record. It now rechecks the observed version. A normal restore reports busy rather than unavailable; a rejected restore leaves local choices intact.",
+    "An asynchronous close conflict could lose an edited window or discard a completed receipt for an unchanged view. Tested close before and after a conflicting save result, with edits both before and during the write.",
+    "A queued comparison could save after switching away. A detached window drops queued work. A close while still attached puts the last complete draft ahead of an older queued comparison.",
+    "Application quit reached shutdown before the last draft had settled. The explicit Quit handler waits for local writes and rechecks the window set. A duplicate request, transient window and conflict with another edited review are exercised.",
+    "With a real temporary store the opening inspection alone superseded hub.open_review. The route waits for that inspection only; editing and reverting, or closing, still retires the opening. A hand-back rejected by form validation no longer falsely transfers a script pause to the human; an actual human edit still does."
+  ],
+  "shared_profile": {
+    "first_save": "Both processes saw an empty slot and the same comparison. Only one had verified it. The driver sent both Remember requests before awaiting either response, then reversed submission order on another fresh profile. Exactly one acknowledgement in each trial. After terminating the acknowledged writer and closing its peer, the unchanged bytes and reopened checklist matched that writer alone. Submission order does not determine the winner.",
+    "draft_ms": 1797163200136,
+    "held_writer": "A competing draft stays usable for manual comparison but cannot replace either the staged bytes or the committed slot. The window remains detached after the writer exits, including on a later close.",
+    "in_process": "Two windows: close flushed 138 over queued 137 and active 136 (last three cutoff digits). Detaching retained the active 140 only, neither queued 141 nor local 142. A restore overtaken by a save or forget reported conflict. Missing, invalid and busy states do not grant permission.",
+    "kill_boundary": "A test parent waits for a worker barrier under the writer lock, terminates only its disposable child and asserts SIGKILL by wait status. Restore uses a fresh process with reversed starting choices; inspection must not write.",
+    "before_replace": {
+      "since_ms": null,
+      "kept": [
+        "timeline.recorded"
+      ],
+      "pending": [],
+      "staging_promoted": false
+    },
+    "after_replace_before_ack": {
+      "since_ms": 1797163200152,
+      "kept": [
+        "timeline.recorded"
+      ],
+      "pending": [
+        "timeline.gap_a",
+        "timeline.gap_b"
+      ],
+      "checked_on_continue": [
+        "timeline.gap_a",
+        "timeline.gap_b"
+      ],
+      "pending_on_next_restart": []
+    },
+    "before_remove": "The new empty generation exists, but the old committed bytes still load. An earlier empty writer is rejected.",
+    "after_remove_before_key_cleanup": "The slot is absent. Stale restore and remember fail. An unused key can remain until a new save. A fresh save and normal forget succeed and leave no progress or key.",
+    "empty_generation": "16 private bytes with no user data. A zero-length, all-zero or 17-byte marker blocks saving without blocking manual comparison.",
+    "explicit_quit": "A listener vetoes the final application shutdown to inspect the result before normal test exit. No shutdown request after a conflict or intervening window. After a successful retry exactly one request is observed. Fresh processes verify the saved cutoffs."
+  },
+  "desktop_lese": {
+    "base": "--verify-desktop-lese: 149 requests per build, 26 distinct applied actions. Ordered traces matched.",
+    "saved": "--verify-desktop-lese --review <docs/examples>: three runs per build, 277 requests per run, 45 distinct applied actions. All six ordered traces matched including deliberate non-success outcomes.",
+    "saved_statuses_per_run": {
+      "invalid": 4,
+      "applied": 123,
+      "disabled": 34,
+      "denied": 1,
+      "compile_error": 1,
+      "stale": 21,
+      "invalid_argument": 4,
+      "cancelled": 2,
+      "superseded": 16,
+      "observed": 61,
+      "failed": 4,
+      "pending": 6
+    },
+    "comparison": "Compared step, action, status, window and reported view fields, not raw request IDs. The probe checks serialized review state against the controls. With a peer visible the session is blocked. After a conflict the local draft stays visible; reopening restores the winning choices, not an answer or an approval. A fresh comparison confirms the 19 ms overlap.",
+    "window": "--verify-saved-evidence-window with five inputs: two standalone runs per build. The 30 Saved lines and one Shared review line matched."
+  },
+  "boundaries": {
+    "owner": "The window owns edits. Owner, view revision, write status and task completion are distinct. The checkpoint field is an observation, not a new permission or an always-current preview of another window.",
+    "commit": "Saving compares the per-profile revision under the writer lock. The progress-file replacement publishes a save. Removing the record commits a forget, not writing its marker or removing the key.",
+    "completion": "A comparison completing is not a disk acknowledgement. Only the last complete local draft may supersede queued work on close. Unconfirmed reads, proposals and authorizations do not resume after restart."
+  },
+  "not_verified": [
+    "Controlled interleavings, not all scheduler orders. No continuous synchronization after the final version observation. No mixed old/new writers, power loss or filesystem durability claim.",
+    "No installed .app, physical input or Command-Q, forced OS shutdown, VoiceOver, real user profile, remote service, model call, other OS or mobile device. NativeAOT debug information was not checked."
+  ],
+  "regression": {
+    "additional_runs": "Outside the full suites, the competing first-save test passed four times per build, two disposable profiles per run (16 contests). Both submission orders are exercised, not a guarantee of both lock acquisition orders.",
+    "desktop_lifecycle": "Both builds passed --verify-desktop-lifecycle, including menu and Dock rules. These are detached checks, not physical input.",
+    "offline_process_checks_per_build": 25,
+    "offline_process_builds": [
+      "managed Release",
+      "osx-arm64 NativeAOT"
+    ],
+    "offline_process_scope": [
+      "restart::* (16)",
+      "takeover::* (5)",
+      "publication::handoff_rechecks_the_new_selection_without_reusing_approval",
+      "publication::saved_publications_replacing_one_file_match_the_cli_in_one_window",
+      "publication::continuation_uses_current_evidence_not_same_path_run_or_duration",
+      "publication::absent_evaluator_preserves_results_and_restoring_it_recovers_in_place"
+    ],
+    "lese_rust": {
+      "desktop": 13,
+      "hub": 15
+    },
+    "local_rust": {
+      "documentation_system_tdd": 75,
+      "gui_function_chain_tdd": 20,
+      "leserpent_avalonia_lifecycle_tdd": 35,
+      "leserpent_avalonia_orchestra_tdd": 3,
+      "leserpent_avalonia_registration_tdd": 3,
+      "project_status_inventory_tdd": 63,
+      "project_status_tdd": 307
+    },
+    "catalog": "gewyvern_status validate: schema 4, 51 cells, 35 GUI operations, 11 chains, desktop Lese 45/75. No new operations.",
+    "lint": "Rust 1.98.0, lean, clippy --no-deps -D warnings for live_evidence and project_status_inventory_tdd. Rustfmt checked the touched Rust files."
+  },
+  "development_regressions": [
+    "The stale empty test failed with saved instead of changed. The shared-window probe also caught a late close losing a newer draft, a queued write surviving detachment and two stale restores. The native Lese test caught a superseded opening and a false owner change on a rejected hand-back.",
+    "An initial quit test lost the window. An intermediate attempt to distinguish OS shutdown did not build with this Avalonia API. The verified scope is the explicit Quit handler, not forced system shutdown.",
+    "Concurrent desktop suites: one NativeAOT foreground feedback assertion failed while inactive (22/23). Deactivation withdraws automatic scrolling. The unchanged suite passed with exclusive foreground (23/23), as did two standalone five-input runs. This does not certify concurrent focus ownership."
+  ]
+}

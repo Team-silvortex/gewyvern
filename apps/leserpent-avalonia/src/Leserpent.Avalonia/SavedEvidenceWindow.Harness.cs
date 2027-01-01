@@ -17,15 +17,16 @@ internal sealed partial class SavedEvidenceWindow
 
     private Border HarnessPanel()
     {
-        var title = Text("harness_title");
-        var scope = Text("harness_scope");
-        Identify(harness, "harness", title);
-        Identify(review, "harness-run", Text("harness_run"));
-        Identify(cancelReview, "harness-cancel", locale.Text(DesktopTextKey.Cancel));
+        BindLabels(() =>
+        {
+            Identify(harness, "harness", Text("harness_title"));
+            Identify(review, "harness-run", Text("harness_run"));
+            Identify(cancelReview, "harness-cancel", locale.Text(DesktopTextKey.Cancel));
+            AutomationProperties.SetHelpText(review, Text("harness_scope"));
+            review.Content = Text("harness_run");
+            cancelReview.Content = locale.Text(DesktopTextKey.Cancel);
+        });
         Identify(reviewResult, "harness-result", "");
-        AutomationProperties.SetHelpText(review, scope);
-        review.Content = Text("harness_run");
-        cancelReview.Content = locale.Text(DesktopTextKey.Cancel);
         review.Click += async (_, e) =>
         {
             if (CanReview) await (reviewTask = OnClick(e, ReviewTimelineAsync(visitTimeline)));
@@ -41,8 +42,8 @@ internal sealed partial class SavedEvidenceWindow
             Spacing = 7,
             Children =
             {
-                Label(title, LeserpentTheme.Primary, 16),
-                Label(scope, LeserpentTheme.Muted),
+                LocalLabel(() => Text("harness_title"), LeserpentTheme.Primary, 16),
+                LocalLabel(() => Text("harness_scope"), LeserpentTheme.Muted),
                 new WrapPanel { Children = { review, cancelReview } },
                 reviewResult,
                 PlannerPanel(),
@@ -51,8 +52,12 @@ internal sealed partial class SavedEvidenceWindow
         return harness;
     }
 
-    private void SetReviewResult(string message)
+    private string reviewKey = "";
+
+    private void SetReviewResult(string key)
     {
+        reviewKey = key;
+        var message = StatusText(key);
         reviewResult.Text = message;
         reviewResult.IsVisible = message.Length != 0;
         AutomationProperties.SetName(reviewResult, message);
@@ -72,6 +77,9 @@ internal sealed partial class SavedEvidenceWindow
     {
         // A replacement comparison also cancels a visit, including same-value rereads.
         if (pendingReview is { IsCancellationRequested: false }) RetireLeseRead();
+        // Even a valid late proposal is discarded. Cancellation cannot tell
+        // us that the request never reached the provider.
+        modelMayHaveRun |= generating;
         pendingReview?.Cancel();
         reviewTask = null;
         cancelReview.IsVisible = false;
@@ -88,7 +96,7 @@ internal sealed partial class SavedEvidenceWindow
         pendingReview = attempt;
         ClearPlanner();
         cancelReview.IsVisible = true;
-        SetReviewResult(DesktopHubCatalogs.Resolve(locale, "lese.busy"));
+        SetReviewResult("lese.busy");
         // Numerical equality alone does not make a replacement the same visit.
         bool Current() => !attempt.IsCancellationRequested && ReferenceEquals(view, displayed);
         try
@@ -104,17 +112,17 @@ internal sealed partial class SavedEvidenceWindow
             var report = TimelineHarness.Verify(request, response.Span, view);
             checks?.ConfirmTimeline();
             SaveConfirmedProgress();
-            SetReviewResult(Text("harness_verified"));
+            SetReviewResult("harness_verified");
             return report;
         }
         catch (Exception error) when (error is InvalidDataException or JsonException)
         {
-            if (Current()) SetReviewResult(Text("harness_unverified"));
+            if (Current()) SetReviewResult("harness_unverified");
         }
         catch (Exception error) when (StartupFailure.IsExpected(error)
             || error is OperationCanceledException or System.ComponentModel.Win32Exception)
         {
-            if (Current()) SetReviewResult(Text("rule_unavailable"));
+            if (Current()) SetReviewResult("rule_unavailable");
         }
         finally
         {

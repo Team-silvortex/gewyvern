@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2027-01-01",
+  "status": "local_working_tree",
+  "base_commit": "382569d89a217a748431aeb1779c98c8c97d4690",
+  "cell": "leserpent-2/saved-evidence/capture-comparison",
+  "related_cells": [
+    "leserpent-2/ui-renderers/frontend-functional-parity"
+  ],
+  "scope": "Working tree based on 2.9.9. Saved review in real macOS windows using synthetic local files, temporary profiles, simulated pickers and in-memory proposals. No change to the action inventory, release status or maturity.",
+  "build": {
+    "host": "macOS 27.0.1 (26A434) arm64",
+    "desktop": ".NET SDK 10.0.201, Avalonia 12.1.0, managed Release and osx-arm64 NativeAOT",
+    "leselang_version": "0.5.2",
+    "leselang_revision": "18e6d83c0eacebb96969839f1cd5e781ce6d22a5",
+    "sha256": {
+      "Leserpent.Avalonia.dll": "7965d15c879bb550127ef654227f9e8d5660284390d47f9e3cf827d5fa6ca7bc",
+      "Leserpent.Avalonia": "c821ae046975c4b94558d70981ba95fbf4a30a21dee723c513080c537bff0ad5",
+      "leserpentd": "f54fcf1743e71bda15036d01d03fb963baeefdf82fa632eea5fbfa772f6cd131",
+      "leserpent-lese": "3ff347a29c79a794a0742be51b7679b64ebabd75c2b275d1ff1eb11d27309236",
+      "leserpent": "daa8c58215e312027335409a0152154bf9346647274d503d90142cbc469dd776"
+    },
+    "warnings": "NativeAOT emitted two Clang module cache debug-information warnings. The executable passed the checks below; debug information was not verified."
+  },
+  "reproduced_and_corrected": [
+    "An input change between validation failure and Lese readback could attach the old failure to a new view. An unchanged invalid revision stays failed; a replaced view returns superseded.",
+    "After cancelling hand-back, the bar and restored selections could still announce an active read. The withdrawn reply cannot commit. Owner stays returning and busy until the old reader exits, then human.",
+    "Cancelling generation before taking over could lose the possible-charge notice on a late valid reply. The memory fixture checks cancellation, late arrival and a missing-key control; it does not prove billing.",
+    "Changing the locale with the review open left old labels and made full_receipt depend on a translated string. Relabeling preserves the same receipt and inputs, expanded explanation, observation history and unapproved preview.",
+    "The missing-evaluator probe confused a failed combined action with a failed comparison. It now requires failure, a newly rendered comparison matching Lese, and no whole receipt.",
+    "Restored inputs could invite Continue checks when a reread was already in progress. Both direct continuation and hand-back now distinguish reading from cancellation and restore their respective prompts after drain.",
+    "The window presented a comparison timeout as a generic input problem. A controlled timeout now leaves only the previous observation, with no current result or receipt; a fresh comparison does not inherit verification."
+  ],
+  "nativeaot": {
+    "window": "--verify-saved-evidence-window with docs/examples/dns-saved-{a,b}.json, dns-binding-{a,b}.json and dns-overlap.lese",
+    "language": "Eight built-in locales and Arabic fallback direction on the same open review. A Chinese preview round trip retains the pending row. Layout fixtures cover 8 built-ins x 4 text scales at width 420.",
+    "write_failure": "A blocked staging path prevented saving an edited cutoff on close. The window kept the new input, displayed the failure in the viewport and left the checkpoint unchanged. A fresh window restored the old inputs, not an answer.",
+    "lese": {
+      "probe": "--verify-desktop-lese --review <docs/examples>",
+      "requests": 184,
+      "distinct_actions_applied": 45,
+      "external_connections": 0,
+      "status_examples": {
+        "104": "review-compare: failed",
+        "105": "review-compare: superseded"
+      }
+    },
+    "offline_process_tests": {
+      "suite": "leserpent-cli/live_evidence",
+      "restart": 6,
+      "takeover": 5,
+      "saved_publication": 3,
+      "missing_evaluator": 1,
+      "failed": 0
+    },
+    "detached": "Lifecycle and localization contracts passed. Readability passed for 30 locales with 0 and 22 local packs; neither run was native window coverage of 30 languages.",
+    "hub": "--verify-hub-topology and --verify-hub-lese passed (32 text-layout samples, live language change, retained tutorial, stale result discarded).",
+    "native_reading": "--verify-desktop-tutorial: 720 samples; --verify-desktop-language-controls: 240 samples. Focus and page round trips passed, including late language pack completion after cancellation."
+  },
+  "not_verified": [
+    "Installed app or distribution package",
+    "Physical input, system picker or screen reader",
+    "Live services, provider requests, charges or remote sessions",
+    "Linux and other desktop platforms",
+    "Filesystem exhaustion or power failure",
+    "Real-time expiry of the local reader deadline (only the window timeout path was injected)"
+  ],
+  "inconclusive": [
+    {
+      "observation": "One intermediate managed --verify-saved-evidence-window run reported 'Missing record silently downgraded comparison'. The previous assertion also emitted this message for a read failure or an inconsistent display. The underlying cause was not established.",
+      "follow_up": "With separate reader, binding, Lese and display assertions, five consecutive managed runs passed. The independent timeout fixture is not evidence of this failure's cause. Both final builds passed the window and the separate saved-publication driver."
+    }
+  ],
+  "regression": {
+    "local_rust": {
+      "gui_function_chain_tdd": 20,
+      "leserpent_avalonia_lifecycle_tdd": 35,
+      "leserpent_avalonia_orchestra_tdd": 3,
+      "leserpent_avalonia_registration_tdd": 3,
+      "project_status_inventory_tdd": 63,
+      "project_status_tdd": 307
+    },
+    "managed_release": "Saved review and desktop Lese window probes passed on the final managed build. Same 184 requests and 45 distinct actions applied; the tests include intentional non-success outcomes.",
+    "offline_process_scope": [
+      "restart::* (6)",
+      "takeover::* (5)",
+      "publication::handoff_rechecks_the_new_selection_without_reusing_approval",
+      "publication::saved_publications_replacing_one_file_match_the_cli_in_one_window",
+      "publication::continuation_uses_current_evidence_not_same_path_run_or_duration",
+      "publication::absent_evaluator_preserves_results_and_restoring_it_recovers_in_place"
+    ],
+    "user_input": "All windows used programmatically dispatched events and temporary profiles. A blocked file staging path was used, not real user data.",
+    "offline_process_builds": [
+      "managed Release",
+      "osx-arm64 NativeAOT"
+    ],
+    "offline_process_checks_per_build": 15,
+    "status_validation": "gewyvern_status validate passed. Lese desktop coverage unchanged at 45/75; exercised requests include intentional refusals and superseded actions."
+  }
+}

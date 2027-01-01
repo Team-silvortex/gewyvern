@@ -25,6 +25,40 @@ ends observed and one reset. The third deliberately exits **3** with a
 usable report: a response after a reset, an unfinished request and an
 unmatched response on another connection.
 
+## Compare Client Completions
+
+Use the current checkout and an independent client count for the **same
+requests and observation window**. Count exchanges where both the request
+and response ended, including HTTP errors. Do not count requests started,
+reset frames, individual END_STREAM flags or successful responses alone.
+If the client counts cancellations as completions, omit this option.
+
+```sh
+gewyvern evidence http2 --report docs/fixtures/http2-evidence-ordered-synthetic.json --client-completed 2
+gewyvern evidence http2 --report docs/fixtures/http2-evidence-ordered-synthetic.json --client-completed 3 --json
+gewyvern evidence http2 --report docs/fixtures/http2-evidence-unresolved-synthetic.json --client-completed 1 --json
+```
+
+| Example | Observations | Exit |
+| --- | --- | --- |
+| Ordered, client 2 | Two complete exchanges. Stream 5 reset; it is neither pending nor a third completion. | **0** |
+| Same file, client 3 | `client_higher` by one. No connection row changed. The count cannot identify the unmatched request or prove loss. | **3** |
+| Unresolved, client 1 | Counts agree. Stream 5 on connection 0 is still missing its response end. Two association issues also remain. | **3** |
+
+`--client-completed N` accepts one unsigned decimal `u64` only with
+`http2_exchange_trace`. Directional captures cannot establish this count
+and return **2**, not zero completions. Only the option adds a top-level
+`completion_check`: `client_completed`, `observed_completed` (recomputed
+`exchange_summary.complete`), `absolute_difference` and `relation`
+(`equal`, `client_higher` or `observed_higher`). A mismatch sets `gaps`
+without inventing a connection index. Equality neither verifies individual
+requests nor clears existing gaps or an empty observation.
+
+When only the response end is missing, the text preview distinguishes
+requests with no final response headers from responses that have started.
+Both have `pending_ends: "response"` in JSON; check `status` to tell them
+apart. Neither proves a timeout.
+
 ## Read A Capture
 
 Pass the unmodified JSON from [`capture-http2`](live-http2.md). All four
@@ -58,6 +92,9 @@ The examples are synthetic, not new live qualification.
   `sequence_context`, the unaffected peer, `counters` and
   `gap_connection_indexes`. A counter can indicate a gap with no specific
   connection index. A missing or empty list does not prove inactivity.
+- Both directions can be `framed` but the PUSH settings association can
+  still report `unmatched_ack` or `invalid_map_record`. That is a capture
+  gap, not evidence that a specific request is still open.
 
 No capture mode exports request starts, decoded headers, HTTP status,
 wall-clock delays, remaining credit or `exchange_summary`. Do not derive
@@ -126,6 +163,13 @@ response](https://www.rfc-editor.org/rfc/rfc9113.html#section-8.1).
 A later reset does not undo two already observed ends. `pending` and
 `ambiguous` remain unresolved. GOAWAY alone never settles a request.
 
+Only a `pending` request carries `pending_ends`. This names the **missing**
+end: `request` (response ended first), `response` (request ended first)
+or `both`. An open request at trace end is not proof of a timeout or a
+capture failure. The collector's `incomplete` flag and TCP counters belong
+to capture reports, not ordered traces. For explicit RPC results use the
+[gRPC completion count](grpc-evidence.md#compare-client-completions).
+
 ### Credit Model
 
 `modeled_credit_after` is a calculation, **not a measured sender window**.
@@ -167,7 +211,8 @@ ports. Top-level capture annotations never override the original rows.
   `evidence_http2_options_invalid`, `evidence_http2_read_failed` or
   `evidence_http2_report_invalid`. No partial report is emitted.
 
-For Rust callers use `gewyvern::evidence::http2::diagnose(&str)`.
+For Rust callers use `gewyvern::evidence::http2::diagnose(&str)` or
+`diagnose_with_client_completed(&str, u64)` in the same module.
 This is separate from the [runtime machine contract](machine-contract.md).
 
 ## Reproduce The Checks

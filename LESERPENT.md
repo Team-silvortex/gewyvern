@@ -1,4 +1,4 @@
-# Leserpent v2.9.x
+# Leserpent v2.10.x
 
 <p align="center">
   <a href="README.md">Gewyvern</a> ·
@@ -290,8 +290,12 @@ With the same files, the confirmed **19 ms** overlap still holds. Only
 confirmed, the Hub checks both rows.
 
 Handing back never reuses a proposal or approval and makes no model call.
-An earlier request may still incur a charge. If the read or a check
-fails, you stay in control. You can also take over again mid-check.
+Cancelling an earlier model request discards the reply, but cannot rule
+out a charge. If you take over again during a hand-back, you can edit
+immediately. **Hand back and continue** and **End without running** stay
+disabled until the previous hand-back finishes. Its late reply cannot
+replace your edits. A failed read or check leaves you in control.
+
 Nothing resumes on reopening. If you [saved progress](#continue-after-reopening),
 choose **Restore selections**, then **Continue checks**.
 
@@ -321,14 +325,29 @@ background job. A new model proposal still needs your approval.
 
 While saving is active, successful comparisons and confirmed rows update
 the record. Normal close also saves valid edits. Switching between files
-and connected sources stops saving and drops any unsaved edits from the
-review. The last saved copy remains, just as it does after an incomplete
-edit or a forced quit.
+and connected sources stops saving. A write already under way can finish;
+queued comparisons and unsaved edits do not follow you into the other
+mode. Incomplete edits do not replace the last saved copy.
 
-If another window saved first, your inputs stay open without overwriting
-that copy. **Forget saved progress** removes the local record and stops
-saving. **Clear history** is not a substitute. If the record is unreadable
-you can still compare without it.
+If another window saves or forgets the review first, older windows cannot
+overwrite that decision. A conflict or a busy store stops saving in the
+affected window. You can still compare there. If a close cannot save your
+draft, the window stays open. Note any changes you want to keep before
+closing again: the second close discards them. Reopen to see the latest copy.
+
+On macOS, **Quit Leserpent** waits for local review saves. If one conflicts,
+the application stays open. Opening another window while the saves finish
+also cancels that quit request. Check your inputs before choosing Quit again.
+
+After a forced quit, check the restored selections. A save can finish on
+disk before the window shows confirmation. Until the new copy replaces
+the previous one, the previous copy wins. Neither copy restores a verified
+answer or an approval.
+
+**Forget saved progress** removes the local record and stops saving.
+An older window that saw an empty slot cannot recreate the forgotten review.
+**Clear history** is not a substitute. If the record is unreadable you
+can still compare without it.
 
 ### Propose One Timeline Read
 
@@ -435,7 +454,7 @@ the pair and rejects a missing or stale peer without reading its counters.
 The evidence assessment stays visible independently of the rule.
 
 The desktop package builds the [LeseLang evaluator](apps/leserpent-lese/README.md).
-The 2.9.9 source pins [LeseLang 0.5.2](docs/leselang-repository-handoff.md#current-version).
+The 2.10.0 source pins [LeseLang 0.5.2](docs/leselang-repository-handoff.md#current-version).
 The original 2.9.8 source pins LeseLang 0.5.1. Updating a checkout
 does not replace the evaluator inside an existing app.
 For a CLI checkout, run the previous build and then:
@@ -575,6 +594,6 @@ Linux host. See [packaging](docs/packaging.md) and
 - [Native CLI reference](docs/leserpent-cli.md)
 - [GUI function chains](docs/leserpent-gui-function-chains.md)
 - [Leselang language](docs/leselang-language.md)
-- [Current maintenance notes](docs/history/v2.9.x.md)
+- [Current maintenance notes](docs/history/v2.10.x.md)
 - [2.0.0 release baseline](docs/history/v2.0.0-release-notes.md)
 - [Implementation and compatibility-bridge notes](apps/leserpent/README.md)

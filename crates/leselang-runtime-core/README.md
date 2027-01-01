@@ -7,7 +7,7 @@ Native development belongs to the independent MIT repository.
 
 ## Documentation Owner
 
-Gewyvern 2.9.9 pins the LeseLang 0.5.2 source.
+Gewyvern 2.10.0 pins the LeseLang 0.5.2 source.
 
 - [Pinned runtime-core source](https://github.com/Team-silvortex/leselang/tree/18e6d83c0eacebb96969839f1cd5e781ce6d22a5/crates/leselang-runtime-core): authoritative implementation.
 - [Pinned runtime-core guide](https://github.com/Team-silvortex/leselang/blob/18e6d83c0eacebb96969839f1cd5e781ce6d22a5/crates/leselang-runtime-core/README.md): current package responsibilities and native checks.

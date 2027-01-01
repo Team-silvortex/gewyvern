@@ -8,6 +8,7 @@ pub use exchange::{Position, Transaction};
 pub use frame::{Frame, Side};
 use gewyvern_evidence::framed::{self, Connection, Layout, Source};
 pub use gewyvern_evidence::framed::{InputError, MAX_REPORT_BYTES};
+pub use gewyvern_evidence::{CompletionCheck, CompletionRelation};
 use policy::Policy;
 pub use policy::{Counts, ExchangeSummary, Relation, State};
 use serde::Serialize;
@@ -103,6 +104,15 @@ impl Observation {
 
 pub fn diagnose(text: &str) -> Result<Report, InputError> {
     diagnose_with(text, policy::compiled())
+}
+
+/// Compare both publishing directions after all resumed sessions have
+/// settled. A retransmitted frame is not another QoS handshake.
+pub fn diagnose_with_client_completed(
+    text: &str,
+    client_completed: u64,
+) -> Result<Report, InputError> {
+    diagnose(text)?.compare_ordered(client_completed, |s, _| s.completed_qos1 + s.completed_qos2)
 }
 
 fn diagnose_with(text: &str, policy: &Policy) -> Result<Report, InputError> {

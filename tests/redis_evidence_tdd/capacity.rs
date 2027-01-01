@@ -59,6 +59,79 @@ fn length_and_segment_bounds_allow_one_carried_frame_but_not_two() {
 }
 
 #[test]
+fn completion_positions_must_fit_the_same_segment_and_batch_limits() {
+    let small = json!({"type":"null_bulk"});
+    let large = json!({"type":"bulk_string","bytes":65486});
+    let deep = json!({"type":"array","elements":2,"error_frames":170});
+    let mut doc = fixture(PIPELINE);
+    for expensive in [large, deep] {
+        // Either the bytes or the steps require two segments for this frame.
+        // An earlier frame may finish before it starts. A later completion
+        // cannot fit in an earlier segment, even if the total budget allows it.
+        for (replies, segments, peak, valid) in [
+            (json!([small, expensive]), 2, 1, true),
+            (json!([expensive, small]), 2, 1, false),
+            (json!([expensive, small]), 2, 2, true),
+            (json!([expensive, small]), 3, 1, true),
+            (json!([small, small, small, expensive]), 2, 2, false),
+            (json!([small, small, expensive, small]), 2, 2, true),
+            (json!([small, small, small, expensive]), 3, 2, true),
+        ] {
+            let row = &mut doc["connections"][0];
+            row["replies"] = replies;
+            row["server_payload_segments"] = json!(segments);
+            row["max_replies_per_segment"] = json!(peak);
+            assert_eq!(diagnose(&doc.to_string()).is_ok(), valid, "{doc}");
+        }
+    }
+}
+
+#[test]
+fn three_bulk_replies_in_two_segments_match_the_exact_split_bounds() {
+    // (body, total wire bytes). Only the byte limit can bind for three bulks.
+    let sizes = [
+        (0, 6),
+        (32737, 32747),
+        (32738, 32748),
+        (65484, 65494),
+        (65485, 65495),
+        (65486, 65496),
+    ];
+    let limit = 65495;
+    let mut doc = fixture(PIPELINE);
+    doc["connections"][0]["server_payload_segments"] = json!(2);
+    for (a, x) in sizes {
+        for (b, y) in sizes {
+            for (c, z) in sizes {
+                let enough = x + y + z <= 2 * limit;
+                let replies = [a, b, c].map(|n| json!({"type":"bulk_string","bytes":n}));
+                doc["connections"][0]["replies"] = json!(replies);
+                // Peak two needs the first LF in segment one. Peak three
+                // needs space for that LF and both followers in segment two.
+                for (peak, fits) in [(2, x <= limit), (3, 1 + y + z <= limit)] {
+                    doc["connections"][0]["max_replies_per_segment"] = json!(peak);
+                    assert_eq!(diagnose(&doc.to_string()).is_ok(), enough && fits, "{doc}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_delayed_line_feed_can_put_two_completions_in_the_later_segment() {
+    // A greedy split completes these in separate segments. The first frame
+    // may instead finish with just its LF alongside the entire second frame.
+    let mut doc = fixture(PIPELINE);
+    let row = &mut doc["connections"][0];
+    row["replies"] = json!([{"type":"null_bulk"},{"type":"bulk_string","bytes":65484}]);
+    row["server_payload_segments"] = json!(2);
+    row["max_replies_per_segment"] = json!(2);
+    assert_eq!(read(&doc).replies.top_level, 2);
+    doc["connections"][0]["replies"][1]["bytes"] = json!(65485);
+    reject(&doc);
+}
+
+#[test]
 fn segment_step_budget_is_not_the_number_of_body_bytes() {
     let mut input = fixture(PIPELINE);
     let array = json!({"type":"array","elements":128,"error_frames":0});

@@ -6,7 +6,7 @@ pub mod otlp;
 
 pub use framed::InputError as FramedInputError;
 use gewyvern_evidence::framed;
-pub use gewyvern_evidence::{Assessment, TcpCounters};
+pub use gewyvern_evidence::{Assessment, CompletionCheck, CompletionRelation, TcpCounters};
 pub use gewyvern_evidence_amqp as amqp;
 pub use gewyvern_evidence_dns::{CaptureView, StatusCheck};
 pub use gewyvern_evidence_http as http;

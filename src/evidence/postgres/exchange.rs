@@ -126,9 +126,6 @@ impl Cycle {
     // ReadyForQuery. There is no Sync and we do not identify statements.
     fn simple(&mut self, index: usize, kind: Kind) -> Result<(), usize> {
         use Kind::*;
-        if self.simple_last == Some(EmptyQueryResponse) {
-            return Err(index);
-        }
         let in_rows = matches!(self.simple_last, Some(RowDescription | DataRow));
         match kind {
             DataRow if in_rows => self.operations[0].data_rows += 1,
@@ -168,7 +165,9 @@ impl Cycle {
                 event_index: index,
                 state: event.state.ok_or(index)?,
             });
-        } else if self.error_index.is_some() {
+        } else if self.error_index.is_some() || self.simple_last == Some(Kind::EmptyQueryResponse) {
+            // Both end the simple result sequence. A CommandComplete alone
+            // can still be followed by an error from another statement.
             return Err(index);
         } else if event.kind == Kind::ErrorResponse {
             self.error(index)?;

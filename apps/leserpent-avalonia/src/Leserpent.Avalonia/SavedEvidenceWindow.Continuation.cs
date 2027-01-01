@@ -17,14 +17,16 @@ internal sealed partial class SavedEvidenceWindow
 
     private void AddContinuation()
     {
-        resume.Content = Text("resume");
-        Identify(resume, "resume", Text("resume"));
+        BindLabels(() =>
+        {
+            resume.Content = Text("resume");
+            Identify(resume, "resume", Text("resume"));
+            Identify(why, "why", Text("why_title"));
+        });
         Identify(progress, "progress", "");
         Identify(cutoffExplanation, "cutoff-explanation", "");
-        var title = Text("why_title");
-        Identify(why, "why", title);
         Identify(whyText, "why-detail", "");
-        why.Header = Label(title, LeserpentTheme.Primary);
+        why.Header = LocalLabel(() => Text("why_title"), LeserpentTheme.Primary);
         why.Content = whyText;
         resume.Click += async (_, e) =>
         {
@@ -146,7 +148,7 @@ internal sealed partial class SavedEvidenceWindow
         reviewTask = null;
         cancelReview.IsVisible = true;
         ClearPlanner();
-        SetReviewResult(DesktopHubCatalogs.Resolve(locale, "lese.busy"));
+        SetReviewResult("lese.busy");
         bool Current() => !attempt.IsCancellationRequested && ReferenceEquals(view, displayed)
             && ReferenceEquals(state, checks);
         try
@@ -178,12 +180,12 @@ internal sealed partial class SavedEvidenceWindow
         }
         catch (Exception error) when (error is InvalidDataException or JsonException)
         {
-            if (Current()) SetReviewResult(Text("resume_unverified"));
+            if (Current()) SetReviewResult("resume_unverified");
         }
         catch (Exception error) when (StartupFailure.IsExpected(error)
             || error is OperationCanceledException or System.ComponentModel.Win32Exception)
         {
-            if (Current()) SetReviewResult(Text("rule_unavailable"));
+            if (Current()) SetReviewResult("rule_unavailable");
         }
         finally
         {

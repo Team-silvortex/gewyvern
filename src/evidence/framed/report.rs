@@ -1,6 +1,6 @@
 //! Assemble saved capture or independent trace rows. No parsing or CLI policy.
 use super::{Capture, InputError};
-use crate::{Assessment, TcpCounters};
+use crate::{Assessment, CompletionCheck, TcpCounters};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -26,6 +26,8 @@ pub struct Report<Counts, Row, Summary> {
     pub observations: Vec<Row>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exchange_summary: Option<Summary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub completion_check: Option<CompletionCheck>,
 }
 
 pub trait Connection {
@@ -48,6 +50,29 @@ impl<E> Connection for EventLog<E> {
 }
 
 impl<C: Default, R: Connection, S> Report<C, R, S> {
+    pub fn ordered_summary(&self) -> Result<&S, InputError> {
+        self.exchange_summary
+            .as_ref()
+            .ok_or(InputError::OrderedTraceRequired)
+    }
+
+    /// For units that need request links, a directional capture is not a
+    /// trace with zero replies. Let the reader choose the unit.
+    pub fn compare_ordered(
+        mut self,
+        client_completed: u64,
+        completed: impl FnOnce(&S, &[R]) -> usize,
+    ) -> Result<Self, InputError> {
+        let observed = completed(self.ordered_summary()?, &self.observations);
+        CompletionCheck::replace(
+            &mut self.completion_check,
+            client_completed,
+            observed as u64,
+            &mut self.assessment,
+        );
+        Ok(self)
+    }
+
     fn new(kind: &'static str, source_kind: &'static str, capacity: usize) -> Self {
         Self {
             schema_version: 1,
@@ -64,6 +89,7 @@ impl<C: Default, R: Connection, S> Report<C, R, S> {
             totals: C::default(),
             observations: Vec::with_capacity(capacity),
             exchange_summary: None,
+            completion_check: None,
         }
     }
 

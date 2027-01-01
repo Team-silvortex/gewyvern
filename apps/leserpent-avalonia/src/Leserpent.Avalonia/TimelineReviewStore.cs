@@ -4,9 +4,15 @@ using System.Text.Json;
 // One opt-in slot per OS profile. The adjacent private key prevents an exported
 // progress file alone from disclosing selectors or supplying a substitute plan.
 // It is not a trust boundary against another process running as this same user.
-internal sealed class TimelineReviewStore(string? parent = null)
+internal sealed class TimelineReviewStore(string? parent = null, Action<TimelineReviewStore.Boundary>? probe = null)
 {
+    // Only disposable desktop fixtures pause here; never pass the record or its location.
+    internal enum Boundary { Inspecting, Empty, Decoded, Saving, Staged, Published, Removing, Removed }
     internal sealed class Changed : Exception;
+    internal readonly record struct Version(string? Content, Guid EmptyGeneration = default)
+    {
+        internal bool HasProgress => Content != null;
+    }
 
     private const int MaxBytes = 64 * 1024;
     private const int Nonce = 12;
@@ -19,6 +25,7 @@ internal sealed class TimelineReviewStore(string? parent = null)
     private string Slot => Path.Combine(Root, "progress");
     private string Key => Path.Combine(Root, "profile.key");
     private string Pending => Path.Combine(Root, "pending");
+    private string EmptyStamp => Path.Combine(Root, "empty.version");
 
     private static void CheckPath(string path, bool directory, bool owned)
     {
@@ -70,19 +77,41 @@ internal sealed class TimelineReviewStore(string? parent = null)
     }
 
     // Inspecting a new profile does not create even the parent directory.
-    internal string? Inspect() => Revision(out _);
+    internal Version Inspect()
+    {
+        probe?.Invoke(Boundary.Inspecting);
+        return Revision(out _);
+    }
 
-    private string? Revision(out byte[]? payload)
+    private Version Revision(out byte[]? payload)
     {
         payload = null;
         CheckRoot();
         CheckPath(Slot, directory: false, owned: true);
-        if (!File.Exists(Slot)) return null;
+        if (!File.Exists(Slot))
+        {
+            probe?.Invoke(Boundary.Empty);
+            var empty = EmptyVersion();
+            // Forget prepares its marker while the old record still wins.
+            // Never combine an earlier absence with that future marker.
+            if (File.Exists(Slot)) throw new Changed();
+            return empty;
+        }
         var info = new FileInfo(Slot);
         if (info.Length > MaxBytes)
-            return FormattableString.Invariant($"oversize:{info.Length}:{info.LastWriteTimeUtc.Ticks}");
+            return new(FormattableString.Invariant($"oversize:{info.Length}:{info.LastWriteTimeUtc.Ticks}"));
         payload = Read(Slot, MaxBytes);
-        return Convert.ToHexString(SHA256.HashData(payload));
+        return new(Convert.ToHexString(SHA256.HashData(payload)));
+    }
+
+    private Version EmptyVersion()
+    {
+        CheckPath(EmptyStamp, directory: false, owned: true);
+        if (!File.Exists(EmptyStamp)) return default;
+        var stamp = Read(EmptyStamp, 16);
+        var generation = stamp.Length == 16 ? new Guid(stamp) : Guid.Empty;
+        if (generation == Guid.Empty) throw new InvalidDataException("Invalid empty review version");
+        return new(null, generation);
     }
 
     private byte[] KeyBytes()
@@ -92,7 +121,23 @@ internal sealed class TimelineReviewStore(string? parent = null)
         return key;
     }
 
-    internal TimelineReview Load(string expected)
+    internal TimelineReview Load(Version expected)
+    {
+        TimelineReview review;
+        try { review = Decode(expected); }
+        catch (Exception error) when (error is IOException or InvalidDataException or CryptographicException
+            or JsonException)
+        {
+            // A concurrent forget/replacement can also invalidate the old key.
+            if (Inspect() != expected) throw new Changed();
+            throw;
+        }
+        probe?.Invoke(Boundary.Decoded);
+        if (Inspect() != expected) throw new Changed();
+        return review;
+    }
+
+    private TimelineReview Decode(Version expected)
     {
         if (Revision(out var payload) != expected) throw new Changed();
         if (payload == null || payload.Length <= Nonce + Tag || !File.Exists(Key))
@@ -128,19 +173,22 @@ internal sealed class TimelineReviewStore(string? parent = null)
                 stream.Write(bytes);
                 stream.Flush(true);
             }
+            if (probe != null && path == Slot) probe(Boundary.Staged);
             File.Move(Pending, path, overwrite: true);
+            if (probe != null && path == Slot) probe(Boundary.Published);
         }
         finally { File.Delete(Pending); }
     }
 
-    internal string Save(string? expected, TimelineReview review)
+    internal Version Save(Version expected, TimelineReview review)
     {
         review.Validate();
+        probe?.Invoke(Boundary.Saving);
         using var lease = Acquire();
         if (Inspect() != expected) throw new Changed();
         var bytes = JsonSerializer.SerializeToUtf8Bytes(review, TimelineReviewJson.Default.TimelineReview);
         if (bytes.Length > MaxBytes - Nonce - Tag) throw new InvalidDataException("Review too large");
-        var key = expected == null ? RandomNumberGenerator.GetBytes(KeySize) : KeyBytes();
+        var key = expected.HasProgress ? KeyBytes() : RandomNumberGenerator.GetBytes(KeySize);
         try
         {
             var payload = new byte[Nonce + Tag + bytes.Length];
@@ -148,13 +196,13 @@ internal sealed class TimelineReviewStore(string? parent = null)
             using var aes = new AesGcm(key, Tag);
             aes.Encrypt(payload.AsSpan(0, Nonce), bytes, payload.AsSpan(Nonce + Tag),
                 payload.AsSpan(Nonce, Tag), "leserpent.timeline-review/1"u8);
-            if (expected == null)
+            if (!expected.HasProgress)
             {
                 CheckPath(Key, directory: false, owned: true);
                 Write(Key, key);
             }
             Write(Slot, payload);
-            return Convert.ToHexString(SHA256.HashData(payload));
+            return new(Convert.ToHexString(SHA256.HashData(payload)));
         }
         finally
         {
@@ -163,14 +211,20 @@ internal sealed class TimelineReviewStore(string? parent = null)
         }
     }
 
-    internal void Forget(string expected)
+    internal Version Forget(Version expected)
     {
         using var lease = Acquire();
-        if (Inspect() != expected) throw new Changed();
+        if (!expected.HasProgress || Inspect() != expected) throw new Changed();
         CheckPath(Key, directory: false, owned: true);
-        CheckPath(Pending, directory: false, owned: true);
-        File.Delete(Pending);
+        CheckPath(EmptyStamp, directory: false, owned: true);
+        // Publish the next empty version first. Until the slot disappears its
+        // payload still wins; afterwards no earlier empty window can recreate it.
+        var empty = Guid.NewGuid();
+        Write(EmptyStamp, empty.ToByteArray());
+        probe?.Invoke(Boundary.Removing);
         File.Delete(Slot);
+        probe?.Invoke(Boundary.Removed);
         File.Delete(Key);
+        return new(null, empty);
     }
 }

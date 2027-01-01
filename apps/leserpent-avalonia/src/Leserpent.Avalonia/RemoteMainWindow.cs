@@ -29,6 +29,7 @@ internal sealed class RemoteMainWindow : Window
     private RemoteFeedState currentState;
     private RemoteAuthorityHealthState currentAuthorityHealthState;
     private DesktopRemoteText? mutationNotice;
+    private WorkspaceWait? workspaceWait;
     private IBrush mutationNoticeForeground = LeserpentTheme.Muted;
     private bool registrationMutationEnabled;
     private string? registrationMutationUnavailableReason;
@@ -819,45 +820,72 @@ internal sealed class RemoteMainWindow : Window
             workspaceWindows.Keys));
     }
 
+    // Only include rows requested since this notice was shown. A dismissed
+    // wait can still open a window but must not take over a later notice.
+    private sealed class WorkspaceWait
+    {
+        internal List<string> Rows { get; } = [];
+        internal string? Current => Rows.Count == 0 ? null : Rows[^1];
+        internal string? Removed { get; set; }
+    }
+
+    private void DisplayWorkspaceWait(WorkspaceWait notice)
+    {
+        if (notice.Current is { } id)
+            SetMutationStatus(DesktopRemoteText.Operation("status.workspace_waiting", SafeDisplay(id)),
+                LeserpentTheme.Primary, notice);
+        else if (notice.Removed is { } removed)
+            SetMutationStatus(DesktopRemoteText.Operation("status.workspace_removed", SafeDisplay(removed)),
+                LeserpentTheme.Destructive);
+        else DismissMutationStatus();
+    }
+
     private void ResolvePendingWorkspaces(RemoteFeedState state)
     {
         var decisions = workspaceLaunch.Observe(state);
+        if (decisions.Count == 0) return;
+        var notice = workspaceWait;
         if (decisions.Any(decision =>
                 decision.Disposition == RemoteWorkspaceLaunchDisposition.RejectUnavailable))
         {
             waiting = null;
+            if (notice == null) return;
             SetMutationStatus(
                 DesktopRemoteText.Operation("status.pending_unavailable"),
                 LeserpentTheme.Destructive);
             return;
         }
+        var previous = notice?.Current;
         foreach (var decision in decisions)
         {
+            if (notice != null && notice.Rows.Remove(decision.RuntimeId)
+                && decision.Disposition == RemoteWorkspaceLaunchDisposition.RejectRemoved
+                && (notice.Removed == null || previous == decision.RuntimeId))
+                notice.Removed = decision.RuntimeId;
             var observation = waiting?.RuntimeId == decision.RuntimeId ? waiting : null;
             if (observation != null) waiting = null;
             if (decision.Disposition == RemoteWorkspaceLaunchDisposition.Open
                 && decision.Runtime is { } runtime)
             {
-                if (!startRemoteClients) DismissMutationStatus();
                 OpenWorkspace(runtime);
                 if (observation != null) observation.Opened = workspaceWindows.GetValueOrDefault(runtime.Id);
-                continue;
-            }
-            if (decision.Disposition == RemoteWorkspaceLaunchDisposition.RejectRemoved)
-            {
-                SetMutationStatus(
-                    DesktopRemoteText.Operation(
-                        "status.workspace_removed",
-                        SafeDisplay(decision.RuntimeId)),
-                    LeserpentTheme.Destructive);
             }
         }
+        if (notice != null && notice == workspaceWait && previous != notice.Current)
+            DisplayWorkspaceWait(notice);
     }
 
     private string? ApplyWorkspaceLaunchDecision(RemoteWorkspaceLaunchDecision decision)
     {
         // A fresh request for the same row supersedes a pending observation.
         if (waiting?.RuntimeId == decision.RuntimeId) waiting = null;
+        if (workspaceWait is { } visible && decision.Disposition != RemoteWorkspaceLaunchDisposition.Wait)
+        {
+            var previous = visible.Current;
+            if (visible.Removed == decision.RuntimeId) visible.Removed = null;
+            if (visible.Rows.Remove(decision.RuntimeId) && previous == decision.RuntimeId)
+                DisplayWorkspaceWait(visible);
+        }
         switch (decision.Disposition)
         {
             case RemoteWorkspaceLaunchDisposition.FocusExisting:
@@ -869,11 +897,14 @@ internal sealed class RemoteMainWindow : Window
                 OpenWorkspace(runtime);
                 return null;
             case RemoteWorkspaceLaunchDisposition.Wait:
-                SetMutationStatus(
-                    DesktopRemoteText.Operation(
-                        "status.workspace_waiting",
-                        SafeDisplay(decision.RuntimeId)),
-                    LeserpentTheme.Primary);
+                // The coordinator coalesces this request. Keep any sibling
+                // failure already observed while waiting for the newer snapshot.
+                var notice = workspaceWait ?? new WorkspaceWait();
+                if (notice.Current == decision.RuntimeId) return null;
+                if (notice.Removed == decision.RuntimeId) notice.Removed = null;
+                notice.Rows.Remove(decision.RuntimeId);
+                notice.Rows.Add(decision.RuntimeId);
+                DisplayWorkspaceWait(notice);
                 return null;
             case RemoteWorkspaceLaunchDisposition.RejectInvalidRuntimeId:
                 return "Workspace request contains an invalid runtime ID.";
@@ -1696,8 +1727,9 @@ internal sealed class RemoteMainWindow : Window
         }
     }
 
-    private void SetMutationStatus(DesktopRemoteText notice, IBrush foreground)
+    private void SetMutationStatus(DesktopRemoteText notice, IBrush foreground, WorkspaceWait? waitingFor = null)
     {
+        workspaceWait = waitingFor;
         mutationNotice = notice;
         mutationNoticeForeground = foreground;
         ApplyMutationStatus();
@@ -1732,6 +1764,7 @@ internal sealed class RemoteMainWindow : Window
 
     private void DismissMutationStatus()
     {
+        workspaceWait = null;
         AutomationProperties.SetLiveSetting(mutationStatusText, AutomationLiveSetting.Off);
         mutationStatusBar.IsVisible = false;
         mutationStatusText.Text = string.Empty;

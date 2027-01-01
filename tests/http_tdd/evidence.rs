@@ -6,6 +6,8 @@ use serde_json::{Value, json};
 mod capacity;
 #[path = "http_invalid.rs"]
 mod invalid;
+#[path = "http_summary.rs"]
+mod summary;
 
 const PREFIX: &str = include_str!("../../docs/fixtures/http-evidence-prefix-synthetic.json");
 const SEQUENCE: &str = include_str!("../../docs/fixtures/http-evidence-sequence-synthetic.json");
@@ -225,7 +227,7 @@ fn conflicting_claims_are_distinct_from_capture_loss_and_observations_are_retain
             .as_array()
             .unwrap()
             .len(),
-        11
+        13
     );
     assert_eq!(matching["summary_check"]["differing_fields"], json!([]));
     raw_timing["timing_summary"]["metrics"]["total_ns"]["p99_ns"] = Value::Null;
@@ -255,7 +257,7 @@ fn conflicting_claims_are_distinct_from_capture_loss_and_observations_are_retain
             .as_array()
             .unwrap()
             .len(),
-        14
+        16
     );
     assert_eq!(r["summary_check"]["differing_fields"], json!([]));
     assert_eq!(r["assessment"], "gaps"); // Matching metadata cannot cure capture gaps.
@@ -339,6 +341,11 @@ fn empty_and_withheld_evidence_are_distinct_and_neither_implies_zero_latency() {
         let mut v = with_rows(json!([connection(outcome, json!([]))]));
         let r = read(&v);
         assert_eq!(r["assessment"], "gaps");
+        if outcome == "no_request" {
+            assert!(r.get("withheld_connection_indexes").is_none());
+        } else {
+            assert_eq!(r["withheld_connection_indexes"], json!([0]));
+        }
         assert_eq!(r["timing_summary"]["pending_requests"], 0);
         assert_eq!(r["timing_summary"]["completed_requests"], 0);
         v["connections"][0]["transactions"] = raw(TIMING)["connections"][1]["transactions"].take();

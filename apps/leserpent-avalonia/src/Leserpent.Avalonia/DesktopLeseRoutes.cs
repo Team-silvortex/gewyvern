@@ -5,7 +5,7 @@ using Avalonia.Interactivity;
 // The helper can propose one intent. Only the original, still-visible desktop
 // owns the controls, current choices and any resulting side effects.
 internal sealed record DesktopLeseRoutes(
-    HubWindow Hub, long HubRevision, DesktopTutorialWindow? Tutorial, long TutorialRevision,
+    HubWindow Hub, long HubRevision, long WindowRevision, DesktopTutorialWindow? Tutorial, long TutorialRevision,
     DesktopLanguageWindow? Language, long LanguageRevision, HubRuleWindow? Rule, long RuleRevision,
     SavedEvidenceWindow? Review, long ReviewRevision, bool Blocked)
 {
@@ -36,9 +36,20 @@ internal sealed record DesktopLeseRoutes(
         blocked |= rule == null && review == null
             ? !hub.IsEffectivelyEnabled || tutorial != null && language != null
             : tutorial != null || language != null || rule != null && review != null;
-        return new(hub, hub.LeseRevision, tutorial, tutorial?.Lesson.LeseRevision ?? 0,
+        return new(hub, hub.LeseRevision, hub.LeseWindowRevision, tutorial, tutorial?.Lesson.LeseRevision ?? 0,
             language, language?.Form.LeseRevision ?? 0, rule, rule?.LeseRevision ?? 0,
             review, review?.LeseRevision ?? 0, blocked);
+    }
+
+    internal bool LostResultWindow(DesktopLeseRoutes after, string action)
+    {
+        if (Review == null && Rule == null && Language == null) return false;
+        // Only count actual Avalonia windows. A picker action is not a blanket
+        // exemption: an unrelated application window may come and go during it.
+        if (after.Blocked || WindowRevision != after.WindowRevision) return true;
+        if (after.WindowKind == "hub" && action is "rule-close" or "language-apply" or "language-cancel")
+            return false;
+        return Review != after.Review || Rule != after.Rule || Language != after.Language;
     }
 
     internal async Task<string> DispatchAsync(
@@ -68,6 +79,13 @@ internal sealed record DesktopLeseRoutes(
             case "hub-open-review":
                 if (Tutorial != null || Language != null) return "disabled";
                 if (!Hub.LeseOpen(action)) return "disabled";
+                if (action == "hub-open-review" && Hub.LeseReview is { } workspace)
+                {
+                    var opened = Read(desktop, Hub);
+                    if (opened.Blocked || opened.Review != workspace || !await workspace.AwaitLeseOpeningAsync()
+                        || opened with { ReviewRevision = workspace.LeseRevision } != Read(desktop, Hub))
+                        return "superseded";
+                }
                 return desktop.Windows.Any(w => w.IsVisible && w.Owner == Hub && (action switch
                 {
                     "hub-open-tutorial" => w is DesktopTutorialWindow,
@@ -107,10 +125,11 @@ internal sealed partial class HubWindow
 {
     internal SavedEvidenceWindow? LeseReview { get; private set; }
     internal long LeseRevision { get; private set; }
+    internal long LeseWindowRevision { get; private set; }
     // Even a window opened and closed between observations retires the old offer.
     // macOS may announce the opening before registering its owner.
     internal IDisposable ObserveLeseWindows() => WindowOpenedEvent.AddClassHandler<Window>(
-        (_, _) => LeseRevision++, RoutingStrategies.Direct | RoutingStrategies.Bubble, handledEventsToo: true);
+        (_, _) => LeseWindowRevision++, RoutingStrategies.Direct | RoutingStrategies.Bubble, handledEventsToo: true);
     internal bool LeseAdvanced => advancedLifecycleActions.IsExpanded;
     internal int LeseFilterLength => topologyFilterBox.Text?.Length ?? 0;
     internal bool LeseFilterFocused => topologyFilterBox.IsFocused;

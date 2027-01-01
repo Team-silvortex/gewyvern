@@ -1,11 +1,15 @@
 use gewyvern::evidence::http2::{
-    Activity, Credit, Frame, InputError, Issue, MAX_REPORT_BYTES, Observation, Report, Side, State,
+    Activity, Credit, Frame, InputError, Issue, MAX_REPORT_BYTES, Observation, PendingEnds,
+    PushSettings, Report, Request, Side, State,
 };
 
-pub(super) const HELP: &str = "gewyvern evidence http2 --report REPORT.json [--json]
+pub(super) const HELP: &str =
+    "gewyvern evidence http2 --report REPORT.json [--client-completed N] [--json]
   Read a saved capture-http2 v1 report (all four modes) or an independent
   http2_exchange_trace v1 with ordered request and response header markers.
   Group by socket and stream. Capture directions have no shared clock.
+  --client-completed N: ordered trace only. Count requests with both ends
+  observed in the same window, including errors. A difference is not a loss count.
   Grants are for the peer, not proof of a stall or recovery. END_STREAM is one half.
   No capture, HTTP requests, runtime configuration or state writes.
   Exit 0: observed, including resets; 3: gaps or no observations; 2: input error.";
@@ -26,6 +30,7 @@ pub(super) fn explain(err: InputError) -> String {
             "inconsistent HTTP/2 coverage: check map capacity, incomplete, counters and directions"
                 .into()
         }
+        InputError::OrderedTraceRequired => "--client-completed requires an ordered http2_exchange_trace; directional captures cannot verify requests".into(),
     }
 }
 
@@ -192,12 +197,156 @@ impl Point<'_> {
     }
 }
 
-pub(super) fn render(report: &Report) {
-    let label = super::verdict(
-        &report.assessment,
-        "no observations",
-        "gaps; check directions and unresolved exchanges",
+pub(super) fn pending_reason(request: &Request) -> Option<&'static str> {
+    Some(match request.pending_ends? {
+        PendingEnds::Both => "neither request nor response end observed",
+        PendingEnds::Request => "response ended; request end not observed",
+        PendingEnds::Response if request.status.is_none() => {
+            "request ended; no final response headers observed"
+        }
+        PendingEnds::Response => "request ended; response end not observed",
+    })
+}
+
+fn request_detail(n: usize, request: &Request) {
+    let status = request
+        .status
+        .map_or_else(|| "unknown".to_string(), |code| code.to_string());
+    println!(
+        "  request[{n}] connections[{}].events[{}] stream {}: {:?}, status {status}",
+        request.connection_index, request.request_headers_at, request.stream_id, request.state
     );
+    if let Some(reason) = pending_reason(request) {
+        println!("    At trace end: {reason}.");
+    }
+    if let Some(j) = request.reset_at {
+        let effect = match request.state {
+            State::Complete => "after both ends; completion retained",
+            State::ResponseEndedThenReset => "after response end; no request end observed",
+            _ => "before response end; not a completion",
+        };
+        println!("    RST_STREAM at events[{j}] {effect}.");
+    }
+}
+
+fn gap_labels(row: &Observation) -> (&str, &str, &str) {
+    let push = match &row.push_settings {
+        Some(PushSettings::Unavailable {}) => ", push unavailable",
+        Some(PushSettings::UnmatchedAck {}) => ", push unmatched_ack",
+        Some(PushSettings::InvalidMapRecord {}) => ", push invalid_map_record",
+        _ => "",
+    };
+    (
+        row.server.as_ref().map_or("not captured", |d| &d.outcome),
+        row.client.as_ref().map_or("not captured", |d| &d.outcome),
+        push,
+    )
+}
+
+fn capture_coverage(report: &Report) {
+    const LIMIT: usize = 4;
+    println!("  Capture: no request headers, HTTP statuses or cross-direction ordering.");
+    if report.incomplete != Some(true) {
+        return;
+    }
+    let gaps = &report.gap_connection_indexes;
+    if gaps.is_empty() {
+        println!("  Capture incomplete: counters only; no affected connection can be identified.");
+    } else {
+        println!(
+            "  Capture incomplete: affected connection rows: {}. Counters are not request counts.",
+            gaps.len()
+        );
+    }
+    let examples = super::preview::varied(gaps, [LIMIT], |&&i| {
+        (0, gap_labels(&report.observations[i]))
+    });
+    for &i in examples {
+        let row = &report.observations[i];
+        let (server, client, push) = gap_labels(row);
+        println!("  connections[{i}] gap: server {server}, client {client}{push}");
+        for (sender, lane) in [("server", &row.server), ("client", &row.client)] {
+            if let Some(delta) = lane.as_ref().and_then(|d| d.sequence_context.as_ref()) {
+                println!(
+                    "    {sender} sequence: offset {} bytes from expected; {} payload bytes. Cause unknown.",
+                    delta.delta_from_expected, delta.payload_octets
+                );
+            }
+        }
+    }
+    if gaps.len() > LIMIT {
+        println!("  Use --json for all affected connections.");
+    }
+    if let Some(c) = &report.counters {
+        super::tcp_counters(c);
+    }
+}
+
+fn render_coverage(report: &Report) {
+    let Some(s) = &report.exchange_summary else {
+        return capture_coverage(report);
+    };
+    println!(
+        "  Ordered trace: {} requests; peak open on one socket: {}; multiplexed sockets: {}",
+        s.requests.len(),
+        s.peak_open_requests,
+        s.multiplexed_connections
+    );
+    println!(
+        "  Both ends: {}; reset: {}; response ended then reset: {}; pending: {}; ambiguous: {}; association issues: {}; credit conflicts: {}",
+        s.complete,
+        s.reset,
+        s.response_ended_then_reset,
+        s.pending,
+        s.ambiguous,
+        s.association_issues,
+        s.credit_conflicts
+    );
+    if let Some(check) = &report.completion_check {
+        super::comparison(check, "both HTTP/2 ends observed");
+    }
+    if s.pending != 0 || s.ambiguous != 0 {
+        println!("  Unresolved at trace end does not prove a timeout or a capture failure.");
+    }
+    for (n, r) in super::preview::varied(s.requests.iter().enumerate(), [5, 4], |&(_, r)| {
+        (
+            usize::from(r.state == State::Complete),
+            (r.state, pending_reason(r), r.reset_at.is_some()),
+        )
+    }) {
+        request_detail(n, r);
+    }
+}
+
+fn render_events(report: &Report, limits: [usize; 4]) {
+    let stream = report
+        .observations
+        .iter()
+        .enumerate()
+        .flat_map(|(i, row)| points(row).map(move |event| (i, event)));
+    let selected = super::preview::varied(stream, limits, |(_, point)| {
+        // The transport view has four terminal slots: keep one reset per
+        // sender alongside GOAWAY and PUSH_PROMISE, before repeated examples.
+        let reset_from = matches!(point.frame, Frame::RstStream { .. }).then_some(point.from);
+        (
+            point.priority(),
+            (std::mem::discriminant(point.frame), reset_from, point.issue),
+        )
+    });
+    for (i, event) in selected {
+        event.print(i);
+    }
+}
+
+/// Keep issues and terminal frames in a transport-only view without
+/// inventing an RPC or export association.
+pub(super) fn render_transport(report: &Report) {
+    render_coverage(report);
+    render_events(report, [4, 4, 0, 0]);
+}
+
+pub(super) fn render(report: &Report) {
+    let label = super::verdict(&report.assessment, "no observations", "gaps");
     let t = &report.totals;
     println!("HTTP/2 evidence: {label} ({})", report.source_kind);
     println!(
@@ -208,67 +357,8 @@ pub(super) fn render(report: &Report) {
     if report.source_kind != "http2_server_frames" {
         activity("Client", &t.client);
     }
-    if let Some(s) = &report.exchange_summary {
-        println!(
-            "  Ordered trace: {} requests; peak open on one socket: {}; multiplexed sockets: {}",
-            s.requests.len(),
-            s.peak_open_requests,
-            s.multiplexed_connections
-        );
-        println!(
-            "  Both ends: {}; reset: {}; response ended then reset: {}; pending: {}; ambiguous: {}; association issues: {}; credit conflicts: {}",
-            s.complete,
-            s.reset,
-            s.response_ended_then_reset,
-            s.pending,
-            s.ambiguous,
-            s.association_issues,
-            s.credit_conflicts
-        );
-        for (n, r) in super::examples(&s.requests, [5, 4], |r| {
-            usize::from(r.state == State::Complete)
-        }) {
-            let status = r
-                .status
-                .map_or_else(|| "unknown".to_string(), |code| code.to_string());
-            println!(
-                "  request[{n}] connections[{}].events[{}] stream {}: {:?}, status {status}",
-                r.connection_index, r.request_headers_at, r.stream_id, r.state
-            );
-        }
-    } else {
-        println!("  Capture: no request headers, HTTP statuses or cross-direction ordering.");
-        if report.incomplete == Some(true) {
-            for &i in report.gap_connection_indexes.iter().take(4) {
-                let row = &report.observations[i];
-                let outcome = |d: &Option<gewyvern::evidence::http2::Direction>| {
-                    d.as_ref()
-                        .map_or("not captured".to_string(), |d| d.outcome.clone())
-                };
-                println!(
-                    "  connections[{i}] gap: server {}, client {}{}",
-                    outcome(&row.server),
-                    outcome(&row.client),
-                    if row.outcome == "incomplete" && row.push_settings.is_some() {
-                        ", push join unavailable"
-                    } else {
-                        ""
-                    }
-                );
-            }
-            if let Some(c) = &report.counters {
-                super::tcp_counters(c);
-            }
-        }
-    }
-    let stream = report
-        .observations
-        .iter()
-        .enumerate()
-        .flat_map(|(i, row)| points(row).map(move |event| (i, event)));
-    for (i, event) in super::ranked(stream, [5, 5, 6, 6], |(_, point)| point.priority()) {
-        event.print(i);
-    }
+    render_coverage(report);
+    render_events(report, [5, 5, 6, 6]);
     println!(
         "  Examples grouped by priority. END_STREAM closes one half. Credit is not proof of a stall. Use --json for all indexes."
     );

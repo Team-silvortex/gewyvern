@@ -1,4 +1,30 @@
 use super::*;
+use gewyvern::evidence::kafka::{compare_acknowledged_batches, diagnose_with_client_completed};
+
+#[test]
+fn retry_prefixes_count_late_and_error_responses_but_a_positive_batch_only_once() {
+    let input: Value = serde_json::from_str(sample!("retry")).unwrap();
+    let events = input["connections"][0]["events"].as_array().unwrap();
+    let completions = [0, 0, 0, 1, 2, 2, 3, 3, 4];
+    assert_eq!(events.len(), completions.len());
+    for (i, count) in completions.into_iter().enumerate() {
+        let text = trace(vec![events[..=i].to_vec()]).to_string();
+        let report = diagnose_with_client_completed(&text, count).unwrap();
+        let both = compare_acknowledged_batches(report, u64::from(i >= 3)).unwrap();
+        assert_eq!(
+            both.report.completion_check.unwrap().absolute_difference,
+            0,
+            "at {i}"
+        );
+        assert_eq!(both.batch_ack_check.absolute_difference, 0, "at {i}");
+        assert_eq!(
+            both.report.assessment == Assessment::Observed,
+            matches!(i, 4 | 6 | 8),
+            "at {i}"
+        );
+        assert_eq!(both.report.incomplete, None);
+    }
+}
 
 #[test]
 fn a_late_ack_and_a_retry_ack_are_two_attempts_not_two_logical_batches() {

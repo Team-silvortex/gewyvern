@@ -145,7 +145,7 @@ Before cutting a release, use `cargo dev version check` to verify that Cargo,
 product version. Preview a deliberate version change before applying it:
 
 ```bash
-cargo dev version set 2.9.9 --dry-run
+cargo dev version set 2.10.0 --dry-run
 ```
 
 Removing `--dry-run` applies the update transactionally. CI also compares a
@@ -551,6 +551,12 @@ LESERPENTD_PATH="$PWD/target/lean/leserpentd" cargo test --locked --profile lean
 cargo test --locked --profile lean --manifest-path apps/leserpent-lese/Cargo.toml --target-dir target --test hub harness::
 ```
 
+Run one foreground window suite at a time, including across builds.
+The hand-back layout check needs the review to stay active until feedback
+appears. Switching windows deliberately cancels automatic scrolling. This
+is separate from the shared-profile tests, which open their own competing
+windows and processes.
+
 The first command also needs the helper path as above. The second drives
 the same window with both source records and checks its output. It requires
 a desktop build from 2.9.8 or later. The probe exercises
@@ -580,24 +586,42 @@ has a separate offline window test. Place the matching `leserpent-lese` and
 
 Check both the review summary and the final action count. The repeatable
 test supplies picker replies, including a cancellation and a late selection.
+The `--review` run also uses a disposable local progress store. Look for
+`Desktop checkpoints:` after a second window blocks access, a conflicting
+close preserves the current draft and a new window restores only selections.
 For a separate pass with actual system pickers, use
 `--verify-desktop-lese --stdio` and follow the saved review example. Neither
 mode exercises installed-app startup or a live service.
 
 The [restart tests](../crates/leserpent-cli/tests/live_evidence/restart.rs)
 open separate desktop processes on an isolated temporary profile. To
-run just this group with the same build and environment as above:
+run just the offline group with the same build and environment as above:
 
 ```sh
-LESERPENTD_PATH="$PWD/target/lean/leserpentd" cargo test --locked --profile lean -p leserpent-cli --test live_evidence -- --ignored restart --test-threads=1
+LESERPENTD_PATH="$PWD/target/lean/leserpentd" cargo test --locked --profile lean -p leserpent-cli --test live_evidence -- --ignored restart:: --test-threads=1
 ```
+
+The first-save case sends both **Remember** clicks before reading either
+reply. Both windows compared the same files; only one verified the result.
+The driver accepts either winner, kills the acknowledged writer and checks
+that only its work survives. Other cases hold the writer at a known point
+to test both sides of a replacement or removal.
 
 Only the redirected pair probes accept `LESERPENT_VERIFY_REVIEW_DIR`.
 The driver supplies its own temporary directory, never the normal profile.
 Additional fixed triggers inspect, remember, restore or forget the record
 (`i`, `s`, `l`, `f`), continue directly from restored choices (`n`),
 hold an uncommitted reply before the process is killed (`h`), make fixture
-edits (`d`, `e`, `x`) or try to close on a write conflict (`j`).
+edits (`d`, `e`, `x`) or try to close after a conflict (`j`) or busy writer (`J`).
+In the saved-file tests, `k` and `m` stop the writer before and after
+replacing the record. `F` and `D` stop it before and after removing the
+record. The harness terminates only its disposable child at each boundary,
+then checks the committed selection in a fresh process. This exercises
+process termination, not power loss. `Q` exercises the Quit handler with a
+second request and a transient window; `C` makes two reviews compete on
+Quit. A test listener vetoes any final shutdown request so the verifier can
+check the result before normal exit. The five-file window probe additionally
+reports `Shared review:` for windows inside one process.
 No trigger takes a path, program, record or credential over the pipe.
 The [session case](../crates/leserpent-cli/tests/live_evidence/restart_live.rs)
 counts publisher requests separately at restore, reread and local check.

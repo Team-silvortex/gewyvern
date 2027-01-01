@@ -242,6 +242,11 @@ continue** always rereads both inputs, reevaluates any selected rule
 and checks only outstanding rows locally, without calling a model or
 reusing an approval. **End without running** starts no work.
 
+You can take over again during hand-back. Both release buttons stay
+disabled until the previous hand-back finishes, even if its last check
+has already stopped. A late reply cannot finish the interrupted row,
+replace a newer edit or follow you into a reopened review.
+
 **F6** from a button moves focus between the form and the bottom bar.
 Returning to the form never scrolls back to a button that has gone off
 screen. The two source selectors precede the actions; results are separate
@@ -257,12 +262,27 @@ shows why a gap can appear without shortening the recorded interval.
 and show the resulting checklist or unconfirmed read, unless you have
 already moved on to another part of the window.
 
+Changing the desktop language updates the open review, including the
+previous observation and explanations. It does not reread files, repeat
+a check, change who owns the review or approve a pending proposal. A
+verified receipt belongs to the comparison, not its translated label.
+See the [review regression results](../../project/status/evidence/leserpent_review_consistency_20270101.json)
+and [multi-window and retake tests](../../project/status/evidence/leserpent_review_races_20270101.json)
+for the local checks and their limits.
+
 [Remember progress](../../LESERPENT.md#continue-after-reopening) is an
 opt-in, single-review desktop feature. When saved work is available on
 opening, the Hub offers **Restore selections** above the fresh inputs.
 It must reread the inputs before it can offer a shorter checklist.
 The standalone file window cannot resolve connected instances; reopen
 the comparison from the Hub after both connections are ready.
+
+Two windows can review the same files independently, but their saved
+progress is not merged. A conflicting write leaves the on-screen inputs
+available for inspection and stops saving in that window. A failed close
+does not withdraw a completed verification of the unchanged comparison.
+See the [shared-profile and interruption checks](../../project/status/evidence/leserpent_review_checkpoint_races_20270101.json)
+for the difference between a committed save and its acknowledgement.
 
 Under the timeline, [Verify readback](../../LESERPENT.md#verify-a-timeline-readback)
 is local. The separate [proposal panel](../../LESERPENT.md#propose-one-timeline-read)
@@ -296,8 +316,9 @@ can close the Hub. Clearing the field cancels any pending search. F1, F5 and
 Escape require no modifiers. F5 or `Refresh all` refreshes every daemon card. A
 global refresh is single-flight: operator, startup, and periodic requests join
 the active operation, as do duplicate per-daemon requests. The control exposes
-its busy state and reports a live/stale/unavailable completion summary without
-letting a duplicate request impersonate completion. The renderer-neutral
+its busy state and reports a live/stale/unavailable completion summary unless
+a newer message is already visible. A timer joining a card or the whole batch
+cannot reclaim that message. The renderer-neutral
 `RemoteTopologyRefreshCoordinator` owns this policy in `Leserpent.RemoteClient`:
 it accepts at most 65 unique authorities (64 saved remotes plus local
 Orchestra), admits four loaders concurrently, rejects non-terminal outcomes,
@@ -557,11 +578,17 @@ source is disposed only after the in-flight continuation has settled.
 Opening a runtime child follows the same renderer-neutral boundary. The
 `RemoteWorkspaceLaunchCoordinator` validates runtime IDs, bounds active plus
 pending workspaces, coalesces repeated requests to the newest required
-revision, and waits for a generated authoritative snapshot rather than a newer
-heartbeat. A terminal stale/stopped session cancels pending launches, while a
-fresh snapshot rejects a runtime that has been removed instead of opening stale
-Hub data. Avalonia owns only window reuse, `Show`/`Activate`, and presentation
-text; desktop remote and mobile conformance execute the same launch contract.
+revision, and waits for an authoritative snapshot rather than a newer heartbeat.
+An older duplicate cannot open or rule out a workspace prematurely. A stale
+or stopped session cancels queued launches and rejects new ones. Reconnecting
+does not replay them. You can still return to an already open window.
+Desktop remote and mobile conformance check this same launch contract.
+
+The Hub acknowledges a **request**, not an open window. With several requests,
+the session shows the latest outstanding one and can return to an earlier
+wait when the newer one finishes first. A successful open does not erase a
+sibling removal. The notice shows one such removal, not a history. Dismissing
+it silences that group of messages without cancelling the requests.
 
 ### Team Silvortex account
 

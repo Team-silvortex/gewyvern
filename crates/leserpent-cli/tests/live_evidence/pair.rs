@@ -41,13 +41,17 @@ impl PairWindow {
             .expect("pair window closed or timed out")
     }
 
-    fn trigger(&mut self, action: u8) -> Value {
+    fn send(&mut self, action: u8) {
         self.child
             .stdin
             .as_mut()
             .unwrap()
             .write_all(&[action])
             .unwrap();
+    }
+
+    fn trigger(&mut self, action: u8) -> Value {
+        self.send(action);
         let line = self.receive();
         for private in [
             "read_id",
@@ -132,13 +136,16 @@ impl PairWindow {
     }
 
     pub(super) fn checkpoint(&mut self, action: u8, expected: &str) {
-        self.child
-            .stdin
-            .as_mut()
-            .unwrap()
-            .write_all(&[action])
-            .unwrap();
+        self.send(action);
         assert_eq!(self.receive(), expected);
+    }
+
+    pub(super) fn remember_both(&mut self, other: &mut Self) -> (String, String) {
+        // Submit both clicks before reading either outcome. Do not assume
+        // which window actually acquired the writer lock first.
+        self.send(b's');
+        other.send(b's');
+        (self.receive(), other.receive())
     }
 
     pub(super) fn continue_restored(&mut self) -> Value {
@@ -164,8 +171,33 @@ impl PairWindow {
         result
     }
 
+    pub(super) fn kill_and_wait(mut self) {
+        use std::os::unix::process::ExitStatusExt;
+
+        const SIGKILL: i32 = 9;
+        assert!(
+            self.child.try_wait().unwrap().is_none(),
+            "window exited before kill"
+        );
+        self.child.kill().unwrap();
+        assert_eq!(self.child.wait().unwrap().signal(), Some(SIGKILL));
+    }
+
+    pub(super) fn quit(mut self, conflict: bool) {
+        if conflict {
+            self.checkpoint(b'C', "vetoed");
+        } else {
+            self.checkpoint(b'Q', "quit");
+        }
+        self.wait_for_exit();
+    }
+
     pub(super) fn close(mut self) {
         self.child.stdin.take().unwrap().write_all(b"q").unwrap();
+        self.wait_for_exit();
+    }
+
+    fn wait_for_exit(mut self) {
         let deadline = Instant::now() + Duration::from_secs(15);
         while self.child.try_wait().unwrap().is_none() {
             assert!(Instant::now() < deadline, "pair window did not exit");

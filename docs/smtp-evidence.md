@@ -29,6 +29,31 @@ campaign file to make a trace. The current observer does **not** generate
 the second format. Use independently observed, ordered metadata only.
 If the order is uncertain, do not reconstruct it from timestamps or codes.
 
+## Compare Client Completions
+
+In this checkout, both input formats support either count or both.
+Use attempts in the same window, not the number of recipients:
+
+```sh
+gewyvern evidence smtp --report docs/fixtures/smtp-evidence-recovery-synthetic.json --client-completed 3 --client-accepted-messages 1
+gewyvern evidence smtp --report docs/fixtures/smtp-evidence-backend-gaps-synthetic.json --client-completed 1 --client-accepted-messages 1 --json
+```
+
+- `--client-completed` counts terminal **DATA attempts**: a DATA
+  refusal before the body, or a linked post-dot acceptance or refusal.
+  The recovery example has one of each (554, 451, 250). MAIL, RCPT,
+  RSET and 354 alone do not complete an attempt.
+- `--client-accepted-messages` counts just `totals.accepted`. Only the
+  third attempt was accepted by this server. A 250 without a valid
+  submission does not count. An ordered trace can rule out acceptance
+  when all recipients were refused; a DATA-only report cannot tell you
+  which recipients were eligible.
+
+In the second example both [counts](cli-recipes.md#compare-client-completions)
+agree, but the capture is incomplete (exit 3). A missing final reply
+leaves acceptance unknown, not rejected. The agreement does not
+establish mailbox delivery or clear the original gaps.
+
 ## Read a transaction
 
 This is a complete, independently normalized trace. All indexes are
@@ -79,7 +104,8 @@ number, not an address. Repeated aliases are separate RCPT attempts.
   for negotiated PIPELINING. Pair in FIFO order, never by reply text.
   DATA, NOOP and QUIT must end their group. The dot can start a group
   with the next MAIL or RSET. An incomplete group's unconfirmed replies
-  remain ambiguous. A supplied `reply_to` can identify a later pending
+  remain ambiguous. A closing 421 stops the connection but does not confirm
+  a tentative 250 earlier in a short group. A supplied `reply_to` can identify a later pending
   command while leaving skipped commands missing. A conflicting reference
   invalidates tentative FIFO links, not a previously confirmed transaction.
   Stale references never consume another reply. After an order violation, an explicitly
@@ -101,7 +127,7 @@ completed turns. The text view is a bounded preview; use `--json` for all links.
 | Both accepted and rejected RCPTs | `partially_accepted` counts mixed envelopes even if DATA later fails. `all_rejected` requires every RCPT to be explicitly refused. |
 | DATA receives 4xx / 5xx | `totals.data_temporary_failures` / `data_permanent_failures`. No body handoff inferred. |
 | DATA 354, then no dot or no final reply | `awaiting_body_end` or `awaiting_final_reply`; acceptance is unknown. |
-| Dot followed by 4xx / 5xx | `final_temporary_failures` / `final_permanent_failures`. No submitted recipients. |
+| Dot followed by 4xx / 5xx | After a witnessed 354, a linked refusal counts in `final_temporary_failures` / `final_permanent_failures` even if a RCPT reply is missing. The gap remains; no recipients are submitted. |
 | Dot followed by 250 | `totals.accepted` counts confirmed transactions. In traces only eligible slots become `submitted_recipients`. All RCPTs refused followed by 354 and a drain dot cannot create a submission; even a 250 here leaves a gap. |
 | RSET 250 | Discards the open envelope. An explicit negative RSET or a successful NOOP does not. A missing or unexpected RSET reply increments `reset_unknown` and breaks the envelope link. A 421, QUIT 221 or disconnect ends the connection. |
 
@@ -117,7 +143,7 @@ message, not a client retry policy, and never recovery across sockets.
 
 - **0**: observations, including explicit rejections. Do not treat this as
   a successful mail submission.
-- **3**: [trace gaps](fixtures/smtp-evidence-gaps-synthetic.json),
+- **3**: a count mismatch, [trace gaps](fixtures/smtp-evidence-gaps-synthetic.json),
   [capture gaps](fixtures/smtp-evidence-backend-gaps-synthetic.json) or no
   observations. Read `gap_connection_indexes`, event `issues`, and capture
   counters. A controls-only trace does not establish a mail transaction.

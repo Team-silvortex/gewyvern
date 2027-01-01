@@ -41,6 +41,42 @@ Expect exit **3**, not a parser failure. `udp.run_id` is still
 to the new process. Even matching metadata is **not** a generation check:
 two windows can share cumulative counters, and a file cannot prove liveness.
 
+## Compare Client Completions
+
+In this checkout, use counts from the client for the **same UDP window**.
+These examples use illustrative client totals, not additional capture facts.
+
+```sh
+gewyvern evidence dns --udp docs/fixtures/dns-evidence-udp-synthetic.json --tcp docs/fixtures/dns-evidence-tcp-synthetic.json --client-completed 1
+gewyvern evidence dns --udp docs/fixtures/dns-evidence-repeats-synthetic.json --client-completed 1 --client-retransmissions 1 --client-timeouts 1 --json
+```
+
+The first command exits **0**. `--client-completed` compares against
+`udp.matched_pairs`. The truncated reply counts once; neither TCP candidate
+counts. This measures completed UDP exchanges, not successful lookups.
+
+The [second window](fixtures/dns-evidence-repeats-synthetic.json) exits **3**
+even though `completion_check.relation` is `equal`:
+
+| UDP message ID | What the window shows | What remains unknown |
+| --- | --- | --- |
+| 10 | Facts 1 and 2 look paired until query 3 and reply 4 repeat the ID. One ambiguous group, no unique pair. | Retransmission, ID reuse or duplicate observation? |
+| 20 and 30 | Query 5 has no observed reply. Reply 6 has no observed query. | A client timeout cannot be inferred or attributed to either ID. |
+| 40 | Facts 7 and 8 form one NXDOMAIN pair in 10 ms. | What the application ultimately resolved, if anything. |
+
+The run reports one ring drop. It cannot identify which query, if any,
+was affected. `--client-retransmissions` and `--client-timeouts` preserve
+the client's own counts in `client_context` only. They neither change the
+assessment nor assign a cause to any group. An omitted count stays absent;
+zero is explicit. All three flags can be used independently and require
+`--udp`. A [completion mismatch](cli-recipes.md#compare-client-completions)
+adds a gap; a match cannot clear a mismatched status or incomplete capture.
+
+For the same decoded window, repeated Rust `with_udp_client_counts` calls
+update only supplied fields. For example, adding a timeout count preserves
+an earlier retransmission count; specifying `Some(0)` replaces that count
+with zero. Start with a new report for a different window.
+
 ## Read Your Own Files
 
 Supply at least one of `--udp` and `--tcp`. Inputs must be regular UTF-8
@@ -94,9 +130,13 @@ Input error codes are `evidence_dns_options_invalid`,
   The producer does not supply names or per-frame times. Indexes start at
   zero within each direction. A partial direction withholds its frames;
   `not_observed` differs from a framed direction with zero messages.
+  `tcp.direction_gaps` lists affected connections with both direction
+  outcomes. Global counters alone never create such a row.
 - **Gaps:** `gaps` counts scoped ID groups, not packets. Reuse or a late
   duplicate invalidates a putative pair for this window. `gap_examples`
-  locates up to 32 groups per transport, including the first conflict.
+  locates up to 32 groups per transport. It keeps representatives of
+  distinct gap kinds, including the first repeat in each direction
+  (`repeated_query` and `repeated_response`) for an ambiguous group.
   Also check `unsupported_fact_ids`, `reversed_pairs` and direction outcomes.
   Header counts can include unpaired responses. RCODE is the low four
   header bits only. Non-truncated NOERROR with zero answers is not proof

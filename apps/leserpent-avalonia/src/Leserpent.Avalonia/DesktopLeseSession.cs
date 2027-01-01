@@ -129,10 +129,11 @@ internal sealed class DesktopLeseSession(IClassicDesktopStyleApplicationLifetime
                     "pending" => "pending",
                     _ => "superseded",
                 };
-            else if (status == "applied" && (committed != DesktopLeseRoutes.Read(desktop, hub)
-                // A review click can await a reader while a different window takes over.
-                // An answer that is no longer visible must be observed again, not replayed.
-                || expected.Review != null && (committed.Blocked || committed.Review != expected.Review)
+            // Both success and failure belong to the original view. A hidden
+            // result may still be observed later, but must never be replayed.
+            else if ((status is "applied" or "failed")
+                && (committed != DesktopLeseRoutes.Read(desktop, hub)
+                || expected.LostResultWindow(committed, action)
                 || opened != null && opened.Read(desktop) == null
                 || (action is "hub-filter-focus" or "hub-filter-clear" && !hub.LeseFilterFocused)))
                 status = "superseded";

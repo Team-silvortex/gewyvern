@@ -57,6 +57,8 @@ fn failure_during_sync_does_not_consume_the_next_group() {
 
 #[test]
 fn every_trace_prefix_retains_only_ready_and_recovery_boundaries_already_seen() {
+    use gewyvern::evidence::postgres::diagnose_with_client_completed;
+
     for fixture_text in [RECOVERY, EXTENDED, PENDING] {
         let input = fixture(fixture_text);
         for row in input["connections"].as_array().unwrap() {
@@ -64,11 +66,16 @@ fn every_trace_prefix_retains_only_ready_and_recovery_boundaries_already_seen() 
             for n in 0..=all.len() {
                 let mut prefix = trace("");
                 prefix["connections"][0]["events"] = json!(all[..n]);
-                let r = read(&prefix);
-                let cycles = r.observations[0].cycles.as_ref().unwrap();
                 let count = |kind| all[..n].iter().filter(|e| e["type"] == kind).count();
+                let closed = count("ready").saturating_sub(1) as u64;
+                let r = diagnose_with_client_completed(&prefix.to_string(), closed).unwrap();
+                assert_eq!(
+                    r.completion_check.as_ref().unwrap().observed_completed,
+                    closed
+                );
+                let cycles = r.observations[0].cycles.as_ref().unwrap();
                 let ready = cycles.iter().filter(|g| g.ready.is_some()).count();
-                assert_eq!(ready, count("ready").saturating_sub(1));
+                assert_eq!(ready as u64, closed);
                 assert_eq!(r.exchange_summary.as_ref().unwrap().syncs, count("sync"));
                 for (i, cycle) in cycles.iter().enumerate() {
                     if i != 0 {

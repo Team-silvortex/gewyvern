@@ -11,11 +11,19 @@ macro_rules! sample {
     };
 }
 
-fn invoke(sandbox: &Sandbox, machine: bool) -> Output {
+const COMPLETED: &str = "--client-completed";
+const REPLIES: &str = "--client-received-replies";
+
+fn report_command(sandbox: &Sandbox) -> Command {
     let mut cmd = sandbox.gewyvern_command();
     cmd.env("GEWY_CONFIG_FILE", sandbox.path("invalid-private"))
         .args(["evidence", "nats", "--report"])
         .arg(sandbox.path("private-report"));
+    cmd
+}
+
+fn invoke(sandbox: &Sandbox, machine: bool) -> Output {
+    let mut cmd = report_command(sandbox);
     if machine {
         cmd.arg("--json");
     }
@@ -143,6 +151,8 @@ fn all_saved_examples_match_the_library_with_invalid_config_and_no_writes() {
                 let doc: Value = serde_json::from_str(&text).unwrap();
                 assert_eq!(doc["schema_version"], 1);
                 assert_eq!(doc["kind"], "nats_evidence");
+                assert!(doc.get("completion_check").is_none());
+                assert!(doc.get("reply_receipt_check").is_none());
                 assert_eq!(doc, json!(gewyvern::evidence::nats::diagnose(src).unwrap()));
             } else {
                 for phrase in expected {
@@ -169,6 +179,167 @@ fn all_saved_examples_match_the_library_with_invalid_config_and_no_writes() {
     }
 }
 
+// Keep the original subscriptions but isolate individual request histories.
+fn request_window(first: u64, last: u64) -> String {
+    let mut trace: Value = serde_json::from_str(sample!("requests")).unwrap();
+    for row in trace["connections"].as_array_mut().unwrap() {
+        row["events"].as_array_mut().unwrap().retain(|e| {
+            e["frame"]["type"] == "subscribe"
+                || (first..=last).contains(&e["order"].as_u64().unwrap())
+        });
+    }
+    trace.to_string()
+}
+
+#[test]
+fn completed_requests_and_distinct_on_time_replies_are_independent() {
+    let sandbox = Sandbox::new("nats-comparisons");
+    let path = sandbox.path("private-report");
+    let empty = r#"{"schema_version":1,"kind":"nats_core_exchange_trace","connections":[]}"#;
+    // Request 10 has replies 20 and 22. Publication 15 reaches a bystander
+    // at 16 and two requester subscriptions at 17 and 18, but counts once.
+    let multiple = request_window(10, 22);
+    let multiple = multiple.as_str();
+    let equal = |n: u64| Some((n, n, "equal"));
+    for (src, completed, replies, assessment) in [
+        (sample!("requests"), equal(3), equal(3), "observed"),
+        (request_window(10, 15).as_str(), equal(0), equal(0), "gaps"),
+        (request_window(10, 16).as_str(), equal(0), equal(0), "gaps"),
+        (multiple, equal(2), None, "observed"),
+        (multiple, None, equal(3), "observed"),
+        (multiple, Some((3, 2, "client_higher")), equal(3), "gaps"),
+        (multiple, equal(2), Some((1, 3, "observed_higher")), "gaps"),
+        (
+            multiple,
+            Some((1, 2, "observed_higher")),
+            Some((4, 3, "client_higher")),
+            "gaps",
+        ),
+        // Only the explicit 503 counts as a completion, not the timeout or late reply.
+        (
+            request_window(25, 26).as_str(),
+            equal(1),
+            equal(0),
+            "observed",
+        ),
+        (
+            request_window(27, 30).as_str(),
+            equal(0),
+            equal(0),
+            "observed",
+        ),
+        // Only order 10 resolves a request despite inbox reuse and a receipt elsewhere.
+        (sample!("reuse"), equal(1), equal(1), "gaps"),
+        (sample!("fanout"), equal(0), equal(0), "observed"),
+        (empty, equal(0), equal(0), "no_observations"),
+        (empty, None, Some((u64::MAX, 0, "client_higher")), "gaps"),
+    ] {
+        fs::write(&path, src).unwrap();
+        let mut cmd = report_command(&sandbox);
+        let mut expected = json!(gewyvern::evidence::nats::diagnose(src).unwrap());
+        expected["assessment"] = json!(assessment);
+        let exit = if assessment == "observed" { 0 } else { 3 };
+        if let Some((client, observed, relation)) = replies {
+            cmd.arg(REPLIES).arg(client.to_string());
+            expected["reply_receipt_check"] = json!({
+                "client_received_replies": client,
+                "observed_received_replies": observed,
+                "relation": relation,
+                "absolute_difference": client.abs_diff(observed),
+            });
+        }
+        cmd.arg("--json");
+        if let Some((client, observed, relation)) = completed {
+            let out = cmd.arg(COMPLETED).arg(client.to_string()).output().unwrap();
+            evidence_cli::assert_compared_json(&out, expected, client, observed, relation, exit);
+        } else {
+            let out = cmd.output().unwrap();
+            assert_eq!(out.status.code(), Some(exit), "{out:?}");
+            assert!(out.stderr.is_empty());
+            assert_eq!(
+                serde_json::from_slice::<Value>(&out.stdout).unwrap(),
+                expected
+            );
+        }
+        assert_eq!(fs::read_to_string(&path).unwrap(), src);
+    }
+    assert_runtime_roots_absent(&sandbox);
+}
+
+#[test]
+fn human_comparisons_name_only_the_requested_units() {
+    let sandbox = Sandbox::new("nats-comparison-text");
+    fs::write(sandbox.path("private-report"), request_window(10, 22)).unwrap();
+    for (args, exit) in [
+        (&[COMPLETED, "2"][..], 0),
+        (&[REPLIES, "3"][..], 0),
+        (&[COMPLETED, "2", REPLIES, "4"][..], 3),
+    ] {
+        let out = report_command(&sandbox).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(exit), "{out:?}");
+        assert!(out.stderr.is_empty());
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert_eq!(
+            text.contains("Client comparison:"),
+            args.contains(&COMPLETED)
+        );
+        assert_eq!(text.contains("Reply comparison:"), args.contains(&REPLIES));
+        assert!(text.contains("order=10: answered; replies: 2"));
+    }
+    assert_runtime_roots_absent(&sandbox);
+}
+
+#[test]
+fn a_late_published_but_unreceived_reply_is_not_hidden_by_other_pending_requests() {
+    let sandbox = Sandbox::new("nats-mixed-pending");
+    let requests = (1..=6).map(|order| json!({
+        "order":order, "frame":{"type":"publish","subject":[3],"reply_subject":[9,order],"payload_bytes":0}
+    })).collect::<Vec<_>>();
+    let trace = json!({
+        "kind":"nats_core_exchange_trace", "schema_version":1,
+        "connections":[{"events":requests},{"events":[
+            {"order":7,"frame":{"type":"response","subject":[9,6],"request_order":6,"payload_bytes":0}}
+        ]}]
+    });
+    fs::write(sandbox.path("private-report"), trace.to_string()).unwrap();
+    let out = report_command(&sandbox)
+        .args([COMPLETED, "0", REPLIES, "0"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(3), "{out:?}");
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("no linked response publication"), "{text}");
+    assert!(text.contains("order=6: pending; replies: 0; late: 0; first response published=7; published but no requester receipt observed"), "{text}");
+    assert_runtime_roots_absent(&sandbox);
+}
+
+#[test]
+fn delivery_sizes_reject_each_comparison_only_after_full_validation() {
+    let sandbox = Sandbox::new("nats-comparison-source");
+    let mut invalid: Value = serde_json::from_str(sample!("backend")).unwrap();
+    invalid["connections"][0]["events"][3]["payload_bytes"] = json!(1048577);
+    for (src, code) in [
+        (sample!("backend"), "evidence_nats_options_invalid"),
+        (invalid.to_string().as_str(), "evidence_nats_report_invalid"),
+    ] {
+        fs::write(sandbox.path("private-report"), src).unwrap();
+        for args in [
+            &[COMPLETED, "0"][..],
+            &[REPLIES, "0"],
+            &[COMPLETED, "0", REPLIES, "0"],
+        ] {
+            let out = report_command(&sandbox)
+                .args(args)
+                .arg("--json")
+                .output()
+                .unwrap();
+            assert!(out.stdout.is_empty());
+            assert_machine_error(&out, code, "input", false, 2);
+        }
+    }
+    assert_runtime_roots_absent(&sandbox);
+}
+
 #[test]
 fn greeting_only_is_not_a_message_and_counter_only_gap_is_reported() {
     let sandbox = Sandbox::new("nats-none");
@@ -183,7 +354,11 @@ fn greeting_only_is_not_a_message_and_counter_only_gap_is_reported() {
         assert_eq!(out.status.code(), Some(3));
         let text = String::from_utf8(out.stdout).unwrap();
         assert!(text.contains(label));
-        assert_eq!(text.contains("admission failures: 1"), counter != 0);
+        assert_eq!(
+            text.contains("Capture incomplete: counters only"),
+            counter != 0
+        );
+        assert_eq!(text.contains("1 admission failure"), counter != 0);
         assert!(out.stderr.is_empty());
     }
     assert_runtime_roots_absent(&sandbox);

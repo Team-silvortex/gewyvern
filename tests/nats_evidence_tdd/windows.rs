@@ -1,4 +1,39 @@
 use super::*;
+use gewyvern::evidence::nats::{compare_received_replies, diagnose_with_client_completed};
+
+fn reconcile(text: &str, completed: u64, replies: u64) {
+    let r = diagnose_with_client_completed(text, completed).unwrap();
+    let both = compare_received_replies(r, replies).unwrap();
+    assert_eq!(both.report.completion_check.unwrap().absolute_difference, 0);
+    assert_eq!(both.reply_receipt_check.absolute_difference, 0);
+    assert!(both.report.incomplete.is_none());
+}
+
+#[test]
+fn requester_receipts_and_terminal_notifications_advance_separately_at_each_prefix() {
+    let input = fixture(sample!("requests"));
+    for order in (1..=5).chain(10..=30) {
+        let mut prefix = input.clone();
+        for row in prefix["connections"].as_array_mut().unwrap() {
+            row["events"]
+                .as_array_mut()
+                .unwrap()
+                .retain(|e| e["order"].as_u64().unwrap() <= order);
+        }
+        // The second subscription at 18 receives the same response. The
+        // distinct reply at 22 answers an already answered request. Only
+        // the 503 at 26 ends another one. The reply at 30 is late.
+        let completed = [17, 20, 26].iter().filter(|&&at| at <= order).count();
+        let replies = [17, 20, 22].iter().filter(|&&at| at <= order).count();
+        reconcile(&prefix.to_string(), completed as u64, replies as u64);
+    }
+}
+
+#[test]
+fn a_full_queue_delivery_window_is_not_a_request_window() {
+    reconcile(&queue_window(), 0, 0);
+    reconcile(&request_window(), 5440, 5440);
+}
 
 // Every socket publishes to the same subject. Each publication is
 // received by just the next member of the group, not by its publisher.

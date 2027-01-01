@@ -20,7 +20,7 @@ internal sealed partial class SavedEvidenceWindow
         body.Focusable = notes.Focusable = true;
         body.IsTabStop = notes.IsTabStop = false;
         body.FocusAdorner = notes.FocusAdorner = DesktopReadingVisuals.FocusRing;
-        AutomationProperties.SetName(body, Text("open"));
+        BindLabels(() => AutomationProperties.SetName(body, Text("open")));
         AutomationProperties.SetLabeledBy(notes, controlStatus);
         notes.ScrollChanged += (_, _) =>
         {

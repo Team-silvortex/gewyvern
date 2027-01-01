@@ -199,3 +199,152 @@ fn an_early_status_and_an_unfinished_upload_are_independent_facts() {
         Some(2)
     );
 }
+
+#[test]
+fn grpc_results_are_not_http2_completions_and_neither_layer_rewrites_the_other() {
+    use gewyvern::evidence::grpc::diagnose_with_client_completed;
+    // Explicit status while uploading; HTTP success with no status; reset
+    // before a late status; explicit failure then a reset; clean success.
+    let input = trace(vec![
+        open(1),
+        immediate(1, 200, 14),
+        open(3),
+        sent(3),
+        response(3, 200, true),
+        open(5),
+        reset("client", 5, 8),
+        immediate(5, 200, 0),
+        open(7),
+        immediate(7, 200, 7),
+        reset("server", 7, 0),
+        open(9),
+        sent(9),
+        immediate(9, 200, 0),
+    ]);
+    let rpc = diagnose_with_client_completed(&input.to_string(), 3).unwrap();
+    let mut projected = input.clone();
+    projected["kind"] = json!("http2_exchange_trace");
+    for event in projected["connections"][0]["events"]
+        .as_array_mut()
+        .unwrap()
+    {
+        event
+            .as_object_mut()
+            .unwrap()
+            .retain(|k, _| matches!(k.as_str(), "from" | "frame"));
+    }
+    let h2 = http2::diagnose_with_client_completed(&projected.to_string(), 2).unwrap();
+    assert_eq!(rpc.assessment, Assessment::Gaps);
+    assert_eq!(h2.assessment, Assessment::Gaps);
+    assert_eq!(rpc.completion_check.unwrap().absolute_difference, 0);
+    assert_eq!(h2.completion_check.unwrap().absolute_difference, 0);
+    assert!(rpc.transport.completion_check.is_none());
+    assert_eq!(
+        json!(rpc.transport),
+        json!(http2::diagnose(&projected.to_string()).unwrap())
+    );
+    let s = rpc.exchange_summary.unwrap();
+    assert_eq!(
+        (
+            s.status_ok,
+            s.status_error,
+            s.missing_status,
+            s.reset_without_status
+        ),
+        (1, 2, 1, 1)
+    );
+    assert_eq!(s.unlinked[0].event_index, 7);
+    let streams = h2.exchange_summary.unwrap();
+    assert_eq!(
+        streams.requests[0].pending_ends,
+        Some(http2::PendingEnds::Request)
+    );
+    assert_eq!(streams.requests[1].state, State::Complete);
+    assert_eq!(streams.requests[3].state, State::ResponseEndedThenReset);
+}
+
+#[test]
+fn completion_depends_on_each_streams_order_not_just_the_matching_totals() {
+    // Each socket reuses stream 1. This matrix deliberately yields the same
+    // total at both layers, but different sets of completed requests.
+    let mut rows = Vec::new();
+    let mut expected = Vec::new();
+    for from in ["client", "server"] {
+        for status in [None, Some(0), Some(7)] {
+            let upload = sent(1);
+            let reply = status.map_or_else(|| response(1, 200, true), |n| immediate(1, 200, n));
+            let rst = reset(from, 1, 8);
+            for (order, state, linked) in [
+                ([&upload, &reply, &rst], State::Complete, true),
+                ([&reply, &upload, &rst], State::Complete, true),
+                ([&reply, &rst, &upload], State::ResponseEndedThenReset, true),
+                ([&upload, &rst, &reply], State::Reset, false),
+                ([&rst, &upload, &reply], State::Reset, false),
+                ([&rst, &reply, &upload], State::Reset, false),
+            ] {
+                rows.push(json!({"events":[open(1), order[0], order[1], order[2]]}));
+                let outcome = match (linked, status) {
+                    (false, _) => Outcome::ResetWithoutStatus,
+                    (true, None) => Outcome::MissingStatus,
+                    (true, Some(0)) => Outcome::StatusOk,
+                    (true, Some(_)) => Outcome::StatusError,
+                };
+                expected.push((state, outcome));
+            }
+        }
+    }
+    let input = json!({"kind":"grpc_exchange_trace","schema_version":1,"connections":rows});
+    let result =
+        gewyvern::evidence::grpc::diagnose_with_client_completed(&input.to_string(), 12).unwrap();
+    assert_eq!(result.assessment, Assessment::Gaps);
+    assert_eq!(result.completion_check.unwrap().absolute_difference, 0);
+    let h2 = result.transport.exchange_summary.unwrap();
+    let rpc = result.exchange_summary.unwrap();
+    assert_eq!(
+        (h2.complete, h2.response_ended_then_reset, h2.reset),
+        (12, 6, 18)
+    );
+    assert_eq!(
+        (
+            rpc.status_ok,
+            rpc.status_error,
+            rpc.missing_status,
+            rpc.reset_without_status
+        ),
+        (6, 6, 6, 18)
+    );
+    for (i, (state, outcome)) in expected.into_iter().enumerate() {
+        let stream = &h2.requests[i];
+        let call = &rpc.requests[i];
+        assert_eq!(
+            (stream.connection_index, stream.state, stream.pending_ends),
+            (i, state, None)
+        );
+        assert_eq!((call.connection_index, call.outcome), (i, outcome));
+        assert_eq!(
+            stream.reset_at,
+            Some(call.reset.as_ref().unwrap().event_index)
+        );
+    }
+}
+
+#[test]
+fn zero_comparison_is_not_proof_of_rpc_observation() {
+    use gewyvern::evidence::grpc::diagnose_with_client_completed;
+    let empty = r#"{"kind":"grpc_exchange_trace","schema_version":1,"connections":[]}"#;
+    let none = diagnose_with_client_completed(empty, 0).unwrap();
+    assert_eq!(none.assessment, Assessment::NoObservations);
+    let missing = diagnose_with_client_completed(empty, u64::MAX).unwrap();
+    assert_eq!(missing.assessment, Assessment::Gaps);
+    assert_eq!(
+        missing.completion_check.unwrap().absolute_difference,
+        u64::MAX
+    );
+    assert!(missing.gap_connection_indexes.is_empty());
+    assert_eq!(missing.transport.assessment, Assessment::NoObservations);
+    let raw = include_str!("../../docs/fixtures/http2-evidence-ordered-synthetic.json");
+    assert_eq!(
+        diagnose_with_client_completed(raw, 2).unwrap_err(),
+        InputError::OrderedTraceRequired
+    );
+}

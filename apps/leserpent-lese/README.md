@@ -1,7 +1,7 @@
 # Leserpent Lese rules, visits and desktop actions
 
 This Rust host embeds the independent, MIT-licensed LeseLang VM.
-Gewyvern 2.9.9 pins the
+Gewyvern 2.10.0 pins the
 [LeseLang 0.5.2 source](https://github.com/Team-silvortex/leselang/tree/18e6d83c0eacebb96969839f1cd5e781ce6d22a5).
 Its own Cargo workspace and [lock](Cargo.lock) keep the standalone VM out of
 the product's compatibility graph while sharing the same language revision.
@@ -97,10 +97,13 @@ open workspace. Read the desktop again **without repeating the click**:
 ```
 
 This desktop-only request takes no source, rotates the request ID and
-returns `observed` for the current ID. A matching `destination.state: "open"`
+returns `observed` for the current ID. The Hub reports the request, not
+its completion. A matching `destination.state: "open"`
 confirms the window only, not successful data loading. A missing destination
-does not confirm completion. A window closed and reopened manually is
-not the original destination. Of these card destinations, only the rule
+does not confirm completion. A stale or stopped session drops its pending
+launches; reconnecting does not resume them. A window opened manually after
+reconnection is not the original destination, even for the same row.
+Of these card destinations, only the rule
 editor accepts commands. A connection, session or workspace leaves the
 channel `blocked` until the user returns to the Hub.
 
@@ -120,12 +123,14 @@ one. Invalid envelopes without a trustworthy ID use the empty string.
 
 - `stale`: an offer is no longer current, even after opening and closing
   another window or changing a choice back. Re-read the view and decide again.
-- `superseded`: the operation ran, but the user or UI changed the result
-  before readback. Respect the returned state; do not replay the action.
+- `superseded`: the operation ran, but the view changed before readback.
+  Another window opening and closing during a review or rule check is
+  enough. A result can still exist in the original window. Observe it
+  when that window is unambiguous again; do not replay the action.
 - `disabled` is not completion. `window: "blocked"` includes an unsupported modal or two
   competing child windows. The operator must first resolve the conflict.
   A blocked receipt keeps the Hub totals and any destination, but offers no
-  cards, tutorial step, language draft or rule. `filter_focused` describes
+  cards, tutorial step, language draft, rule or review. `filter_focused` describes
   logical focus on the Hub route only, not macOS foreground ownership.
 - `cancelled` includes dismissing the picker. A missing receipt or `unknown`
   requires reconciling the visible result before considering another action.
@@ -146,6 +151,26 @@ An attached saved session reports `remembered`. A later conflicting save
 reports `conflict`, while an unavailable store reports `unavailable`.
 Neither failure means the work was saved. A reason of `null` is not an
 exclusive grant: also check the owner, busy flag and the specific control.
+
+When local progress is configured for a saved-file review, the optional
+`review.checkpoint` reports **this window's last observation**, not the
+current contents of another window or a grant to write:
+
+- `empty`, `available` or `forgotten` describe the slot. Only the person
+  can choose to remember, restore or forget a review.
+- `checking`, `restoring`, `saving` and `forgetting` are in progress.
+  Wait for a fresh observation; a busy form alone is not a storage error.
+- `restored` means inputs only. `draft` and `incomplete` are local edits.
+  Even when an earlier save is still busy, the new edit is not yet saved.
+- `saved` confirms a local checkpoint, not a verification. Inspect
+  `current`, `work` and `full_receipt` separately.
+- `conflict` or `unavailable` stops saving here. `invalid` and
+  `requires_session` mean the stored selection could not be restored.
+
+An old offer cannot cross a restore, forget or window change. When the
+route is `blocked`, there is no review payload. Observe again after the
+person returns to one window; do not replay the old action.
+
 The review reader also needs the matching `leserpentd` executable next to
 the desktop; it reads the files locally without starting a service.
 
@@ -185,6 +210,9 @@ disposable Hub. Keep using the newest `next_request_id` for every request.
    change the cutoff to `1797163200136`. The person now owns the pause
    (`owner: "human"`). Even a fresh request cannot release it. Use the
    **Hand back** button to continue, or end the takeover without running.
+   A local form error alone, such as a missing required revision before a
+   reread, leaves an untouched script pause with the script. An edit to
+   correct that error transfers control to the person.
 4. Observe again with `observe: true` (no source). If the view changed,
    use the state and new offer in the `stale` response, never repeat the
    previous action. After handback, `review.why()` explains the retained
@@ -200,6 +228,16 @@ Likewise `applied` does not mean a rule passed or both records agreed.
 If verification fails, a comparison can remain visible with
 `full_receipt: false`. If another window blocks the answer, return to the
 same view and observe. A superseded or failed visit is not proof of completion.
+
+A validation failure is `failed` only for the reviewed inputs. If the
+view changes before final readback, that old error is `superseded`.
+Read `review.owner` and `review.busy` separately. During hand-back,
+`returning` with `busy: true` can mean a check is running. The additional
+`review.draining` flag means a withdrawn read or file selection has not
+returned yet. Its result cannot complete the hand-back. After a retake,
+`owner: "human"` can coexist with `busy: true`. Wait for the old work to
+finish and observe again. Even a fresh ID cannot release a human takeover;
+only an untouched `paused` view with `can_release: true` allows that call.
 
 For repeatable window tests, use `--verify-desktop-lese --review <absolute-path-to-docs/examples>`.
 This variant supplies fixture selections; use `--verify-desktop-lese --stdio`

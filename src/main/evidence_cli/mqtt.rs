@@ -1,9 +1,12 @@
 use gewyvern::evidence::mqtt::{Event, Frame, Relation, Report, State};
 
-pub(super) const HELP: &str = "gewyvern evidence mqtt --report REPORT.json [--json]
+pub(super) const HELP: &str =
+    "gewyvern evidence mqtt --report REPORT.json [--client-completed N] [--json]
   Read a capture-mqtt v1 broker report or a separate ordered
   mqtt311_exchange_trace v1 file with both directions and local session tags.
   Only the trace can link connections, PUBLISH retries and QoS handshakes.
+  --client-completed N: ordered trace only. Count completed QoS 1/2 handshakes
+  in both directions, not QoS 0 or retries. A difference is not a loss count.
   Session Present and DUP are frame flags, not proof of application delivery.
   No capture, broker connection, runtime configuration or state writes.
   Exit 0: observed, including refusals; 3: gaps or no observations; 2: input error.";
@@ -71,11 +74,7 @@ fn example(i: usize, e: &Event) {
 }
 
 pub(super) fn render(report: &Report) {
-    let label = super::verdict(
-        &report.assessment,
-        "no frames observed",
-        "gaps; check coverage and unresolved exchanges",
-    );
+    let label = super::verdict(&report.assessment, "no frames observed", "gaps");
     let t = &report.totals;
     println!("MQTT 3.1.1 evidence: {label}");
     println!(
@@ -109,15 +108,38 @@ pub(super) fn render(report: &Report) {
             "  Pending: {}; session reset: {}; ambiguous: {}; unmatched controls: {}; wrong stage: {}",
             s.pending, s.reset, s.ambiguous, s.unmatched_controls, s.wrong_stage_controls
         );
-        for (index, tx) in super::examples(&s.transactions, [5, 4], |t| {
-            usize::from(t.state == State::Complete)
-        }) {
-            let end = tx.completed_at.map_or_else(String::new, |at| {
+        if let Some(check) = &report.completion_check {
+            super::comparison(check, "completed QoS 1/2 handshakes in both directions");
+            println!(
+                "  QoS 0 needs no acknowledgement. Retries and repeated controls do not add completions."
+            );
+        }
+        if s.pending != 0 || s.reset != 0 {
+            println!(
+                "  A pending or reset handshake does not establish a timeout or a capture fault."
+            );
+        }
+        for (index, tx) in
+            super::preview::varied(s.transactions.iter().enumerate(), [5, 4], |(_, t)| {
+                let resumed = t
+                    .completed_at
+                    .is_some_and(|at| at.connection_index != t.publish.connection_index);
+                (
+                    usize::from(t.state == State::Complete),
+                    (t.state, t.qos, t.publish_retries != 0, resumed),
+                )
+            })
+        {
+            let end = if let Some(at) = tx.completed_at {
                 format!(
                     " at connections[{}].events[{}]",
                     at.connection_index, at.event_index
                 )
-            });
+            } else if let Some(k) = tx.reset_at_connection_index {
+                format!(" at connections[{k}]")
+            } else {
+                String::new()
+            };
             println!(
                 "  tx[{index}] connections[{}].events[{}] {:?} QoS {} id {}: {:?}{end}",
                 tx.publish.connection_index,
@@ -132,25 +154,23 @@ pub(super) fn render(report: &Report) {
         println!(
             "  Broker frames only: client acknowledgements, cross-socket continuity and transaction completion are unknown."
         );
-        super::gap_lines(&report.gap_connection_indexes, |i| {
-            &report.observations[i].outcome
-        });
-        if let Some(c) = &report.counters
-            && report.incomplete == Some(true)
-        {
-            super::tcp_counters(c);
-        }
+        super::preview::framed_gaps(report);
     }
     let events = report
         .observations
         .iter()
         .enumerate()
         .flat_map(|(i, row)| row.events.iter().map(move |event| (i, event)));
-    for (i, e) in events.clone().filter(|(_, e)| is_issue(e)).take(6).chain(
-        events
-            .filter(|(_, e)| !is_issue(e) && noteworthy(e))
-            .take(5),
-    ) {
+    for (i, e) in super::preview::varied(events, [6, 5], |(_, e)| {
+        let group = if is_issue(e) {
+            0
+        } else if noteworthy(e) {
+            1
+        } else {
+            2
+        };
+        (group, (e.relation, std::mem::discriminant(&e.frame)))
+    }) {
         example(i, e);
     }
     println!(

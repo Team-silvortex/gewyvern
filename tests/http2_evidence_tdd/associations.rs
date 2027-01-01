@@ -24,6 +24,99 @@ fn trace(events: Vec<Value>) -> Value {
 }
 
 #[test]
+fn only_unsettled_requests_have_pending_ends_and_equal_counts_cannot_clear_them() {
+    use gewyvern::evidence::http2::{PendingEnds, diagnose_with_client_completed};
+
+    let doc = trace(vec![
+        request(1, false),
+        response(1, 103, false),
+        request(3, true),
+        response(3, 200, false),
+        request(5, false),
+        response(5, 503, true),
+        request(7, true),
+        server(json!({"type":"rst_stream","stream_id":7,"error_code":8})),
+        request(9, false),
+        response(9, 204, true),
+        server(json!({"type":"rst_stream","stream_id":9,"error_code":0})),
+        request(11, true),
+        response(11, 500, true),
+        client(json!({"type":"rst_stream","stream_id":11,"error_code":8})),
+        request(13, true),
+        request(13, true),
+    ]);
+    let report = diagnose_with_client_completed(&doc.to_string(), 1).unwrap();
+    assert_eq!(report.assessment, Assessment::Gaps);
+    assert_eq!(report.gap_connection_indexes, [0]);
+    assert_eq!(report.incomplete, None);
+    assert!(report.counters.is_none());
+    assert_eq!(report.completion_check.unwrap().absolute_difference, 0);
+    let s = report.exchange_summary.unwrap();
+    assert_eq!(
+        (
+            s.pending,
+            s.reset,
+            s.response_ended_then_reset,
+            s.complete,
+            s.ambiguous
+        ),
+        (3, 1, 1, 1, 1)
+    );
+    assert_eq!(s.requests[0].pending_ends, Some(PendingEnds::Both));
+    assert_eq!(s.requests[1].pending_ends, Some(PendingEnds::Response));
+    assert_eq!(s.requests[2].pending_ends, Some(PendingEnds::Request));
+    for request in &s.requests[3..] {
+        assert!(json!(request).get("pending_ends").is_none());
+    }
+    assert_eq!(s.requests[5].reset_at, Some(13));
+}
+
+#[test]
+fn correcting_a_count_on_an_ordered_report_matches_a_fresh_read() {
+    use gewyvern::evidence::http2::diagnose_with_client_completed;
+    let empty = r#"{"schema_version":1,"kind":"http2_exchange_trace","connections":[]}"#;
+    for (raw, observed, verdict) in [
+        (UNRESOLVED, 1, Assessment::Gaps),
+        (ORDERED, 2, Assessment::Observed),
+        (empty, 0, Assessment::NoObservations),
+    ] {
+        let mut report = diagnose(raw).unwrap();
+        assert_eq!(report.assessment, verdict);
+        for n in [observed + 1, u64::MAX, observed, observed + 1, observed] {
+            report = report.compare_ordered(n, |s, _| s.complete).unwrap();
+            let fresh = diagnose_with_client_completed(raw, n).unwrap();
+            assert_eq!(report.assessment, fresh.assessment, "count={n}");
+            assert_eq!(json!(&report), json!(fresh));
+        }
+    }
+}
+
+#[test]
+fn comparison_cannot_turn_unordered_frames_or_forged_totals_into_requests() {
+    use gewyvern::evidence::http2::diagnose_with_client_completed;
+    let mut doc = fixture(FLOW);
+    doc["completion_check"] = json!({"relation":"equal","observed_completed":4});
+    doc["exchange_summary"] = json!({"complete":4});
+    doc["counters"]["admission_failures"] = json!(2);
+    doc["incomplete"] = json!(true);
+    let report = read(&doc);
+    assert_eq!(report.assessment, Assessment::Gaps);
+    assert!(report.gap_connection_indexes.is_empty());
+    assert!(report.exchange_summary.is_none() && report.completion_check.is_none());
+    assert_eq!(
+        diagnose_with_client_completed(&doc.to_string(), 4).unwrap_err(),
+        InputError::OrderedTraceRequired
+    );
+
+    let mut ordered = trace(vec![request(1, true), response(1, 200, true)]);
+    ordered["completion_check"] = doc["completion_check"].take();
+    assert_eq!(
+        diagnose_with_client_completed(&ordered.to_string(), 4).unwrap_err(),
+        InputError::InvalidReport
+    );
+}
+
+#[test]
 fn request_opening_order_does_not_determine_response_order_or_reset_the_peer() {
     let r = diagnose(ORDERED).unwrap();
     assert_eq!(r.assessment, Assessment::Observed);

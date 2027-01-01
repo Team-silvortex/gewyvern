@@ -164,7 +164,7 @@ remaining physical boundary.
 
 The native foundation lives in the public MIT-licensed
 [Leselang repository](https://github.com/Team-silvortex/leselang).
-Gewyvern 2.9.9 pins the [LeseLang 0.5.2 source](leselang-repository-handoff.md#current-version)
+Gewyvern 2.10.0 pins the [LeseLang 0.5.2 source](leselang-repository-handoff.md#current-version)
 for the three native cores. Ordinary builds do not require a sibling checkout.
 Local core source/test snapshots are retired; a complete reviewed inventory
 checks resolved upstream bytes.

@@ -160,6 +160,23 @@ internal sealed partial class SavedEvidenceWindow
         Func<DesktopLeseReceipt> last)
     {
         await step("review.compare()", "review-compare");
+        var selection = right.Selection;
+        var draining = false;
+        LeseTestPicker = async _ =>
+        {
+            await Task.Yield();
+            ClickTakeOver();
+            draining = LeseReadback() is { Owner: "human", Busy: true, Draining: true }
+                && !handBack.IsEnabled && controlStatus.Text == Text("takeover_drain");
+            return left.Path;
+        };
+        try { await step("review.pick_file(side: \"B\")", "review-pick-file", "superseded"); }
+        finally { LeseTestPicker = null; }
+        if (!draining || selection != right.Selection || !handBack.IsEnabled
+            || last().Review is not { Owner: "human", Busy: false, Draining: false, Current: not null })
+            throw new InvalidDataException("A withdrawn picker did not keep its slot until the late selection returned");
+        endTakeover.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await observe();
         var run = visitTimeline;
         var other = new Window { ShowInTaskbar = false, ShowActivated = false, Width = 240, Height = 120 };
         visitTimeline = async (request, token) =>
@@ -182,12 +199,147 @@ internal sealed partial class SavedEvidenceWindow
         await observe();
         if (last().Review is not { Owner: "ready", FullReceipt: true })
             throw new InvalidDataException("Lost the completed observation behind a temporary window");
+
+        // The second window can be gone by the time the reader answers.
+        // Returning to the original window doesn't reissue the interrupted offer.
+        foreach (var valid in new[] { true, false })
+        {
+            var calls = 0;
+            visitTimeline = async (request, token) =>
+            {
+                calls++;
+                var response = await run(request, token);
+                var transient = new Window { ShowInTaskbar = false, ShowActivated = false, Width = 240, Height = 120 };
+                transient.Show(this);
+                try { await Dispatcher.Yield(DispatcherPriority.Background); }
+                finally { transient.Close(); }
+                return valid ? response : ReadOnlyMemory<byte>.Empty;
+            };
+            try { await step("review.run()", "review-run", "superseded"); }
+            finally { visitTimeline = run; }
+            await observe();
+            if (calls != 1 || last().Review is not { Owner: "ready", Busy: false, Current: not null } state
+                || state.FullReceipt != valid || reviewResult.Text != Text(valid ? "harness_verified" : "harness_unverified"))
+                throw new InvalidDataException("An intervening window lost or replayed the original check");
+        }
+    }
+
+    internal async Task ProbeLeseRetakesAsync(DesktopStep step, Func<Task> observe,
+        Func<DesktopLeseReceipt> last, Func<Task> reopen)
+    {
+        const string a = "timeline.gap_a", b = "timeline.gap_b";
+        var visit = visitRow;
+        // Start with a release by the original script. A person can take
+        // control while the channel itself is still waiting for the reply.
+        await step("review.since(value: \"1797163200136\")", "review-since");
+        await step("review.compare()", "review-compare");
+        await step("review.take_over()", "review-take-over");
+        var paused = last().NextRequestId;
+        var interrupted = false;
+        visitRow = async (request, token) =>
+        {
+            var bytes = await visit(request, token);
+            ClickTakeOver();
+            since.Text = "1797163200152";
+            interrupted = request.Target == a && token.IsCancellationRequested && !handBack.IsEnabled;
+            return bytes;
+        };
+        try { await step("review.hand_back()", "review-hand-back", "superseded"); }
+        finally { visitRow = visit; }
+        if (!interrupted || last().Review is not { Owner: "human", SinceMs: 1797163200152, CanRelease: false,
+                Busy: false, Draining: false, Current: null, FullReceipt: false } || !handBack.IsEnabled)
+            throw new InvalidDataException("The interrupted script resumed over a human edit");
+        await step("review.hand_back()", "", "stale", paused);
+        await step("review.hand_back()", "review-hand-back", "disabled");
+
+        // Two manual hand-backs with the new cutoff. A must be checked once;
+        // only the interrupted B can be requested again.
+        var rows = new List<string>();
+        foreach (var replace in new[] { false, true })
+        {
+            var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            visitRow = async (request, token) =>
+            {
+                rows.Add(request.Target);
+                var bytes = await visit(request, token);
+                if (request.Target != b) return bytes;
+                held.SetResult();
+                await release.Task;
+                if (replace) throw new InvalidDataException("Late row failure after close");
+                return bytes;
+            };
+            var transfer = StartHandBack();
+            try
+            {
+                if (await Task.WhenAny(held.Task, transfer) != held.Task)
+                    throw new InvalidDataException("Expected a held B check");
+                await observe();
+                if (last().Review is not { Owner: "returning", Busy: true, Draining: false, Work.Pending: [b] })
+                    throw new InvalidDataException("Lost pending row before a retake");
+
+                var other = new Window { ShowInTaskbar = false, ShowActivated = false, Width = 240, Height = 120 };
+                other.Show(this);
+                try
+                {
+                    await step("review.take_over()", "", "stale");
+                    await step("review.hand_back()", "", "disabled");
+                    if (last() is not { Window: "blocked", Review: null })
+                        throw new InvalidDataException("Competing window exposed the hand-back");
+                }
+                finally { other.Close(); }
+
+                ClickTakeOver();
+                await observe();
+                await step("review.hand_back()", "review-hand-back", "disabled");
+                if (last().Review is not { Owner: "human", Busy: true, Draining: true, CanRelease: false,
+                        FullReceipt: false, Work.Pending: [b] } || handBack.IsEnabled || endTakeover.IsEnabled
+                    || controlStatus.Text != Text("takeover_drain") || !progress.Text!.Contains(RowTitle(b)))
+                    throw new InvalidDataException("Control and receipt diverged while draining");
+                if (replace) await reopen();
+            }
+            finally
+            {
+                release.SetResult();
+                await transfer;
+                visitRow = visit;
+            }
+            if (replace) break;
+            await observe();
+            if (last().Review is not { Owner: "human", Busy: false, Draining: false, CanRelease: false,
+                    Work: { CheckedNow: [a], Pending: [b] } } || !handBack.IsEnabled || !endTakeover.IsEnabled)
+                throw new InvalidDataException("Late success displaced the retained prefix");
+            since.Text = "1797163200135";
+            since.Text = "1797163200152";
+        }
+        if (!rows.SequenceEqual([a, b, b])) throw new InvalidDataException("Retake replayed a confirmed row");
+        Console.WriteLine("desktop lese retakes: script_interrupted=true manual_gap_a=1 manual_gap_b=2 " +
+            "blocked=true late_success=true late_failure_after_close=true");
     }
 
     private async Task ProbeLeseRecordsAsync(DesktopStep Step, Func<DesktopLeseReview> read)
     {
         await Step("review.pick_record(side: \"A\")", "review-pick-record", "disabled");
         await Step("review.revision(side: \"B\", value: \"11\")", "review-revision", "disabled");
+        await Step("review.verify_records(mode: \"on\")", "review-verify-records");
+        await Step("review.compare()", "review-compare", "failed");
+        if (read() is not { VerifyRecords: true, RevisionAValid: false, Current: null }
+            || summary.Text != Text("revision_required"))
+            throw new InvalidDataException("Missing revision did not fail the current comparison");
+
+        // Validation finishes synchronously. Retire its error before the session's background readback.
+        void ChangeBeforeReadback(object? sender, AvaloniaPropertyChangedEventArgs change)
+        {
+            if (change.Property == TextBlock.TextProperty && summary.Text == Text("revision_required"))
+                Dispatcher.UIThread.Post(() => verifyRecords.IsChecked = false, DispatcherPriority.Normal);
+        }
+        summary.PropertyChanged += ChangeBeforeReadback;
+        try { await Step("review.compare()", "review-compare", "superseded"); }
+        finally { summary.PropertyChanged -= ChangeBeforeReadback; }
+        if (read() is not { VerifyRecords: false, Busy: false, Current: null, FullReceipt: false }
+            || verifyRecords.IsChecked != false || summary.IsVisible)
+            throw new InvalidDataException("Retired revision error survived the change of conditions");
+
         await Step("review.verify_records(mode: \"on\")", "review-verify-records");
         await Step("review.alias(side: \"A\", value: \"east/dns\")", "review-alias");
         await Step("review.alias(side: \"B\", value: \"west/dns\")", "review-alias");
@@ -244,11 +396,16 @@ internal sealed partial class SavedEvidenceWindow
         {
             if (await Task.WhenAny(arrived.Task, handoff) != arrived.Task || !cancelReview.IsEnabled)
                 throw new InvalidDataException("Expected an interruptible row");
+            await observe();
+            if (read() is not { Owner: "returning", Busy: true, Draining: false, CanRelease: false })
+                throw new InvalidDataException("A live row was presented as draining");
             cancelReview.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await observe();
             await Step("review.take_over()", "review-take-over", "disabled");
-            if (read() is not { Owner: "returning", Busy: true, CanRelease: false, CanTakeOver: false })
+            if (read() is not { Owner: "returning", Busy: true, Draining: true, CanRelease: false, CanTakeOver: false })
                 throw new InvalidDataException("A cancelled hand-back became a script pause");
+            if (controlStatus.Text != Text("takeover_drain") || cancelReview.IsVisible)
+                throw new InvalidDataException("Cancelled row still presented as a running check");
         }
         finally
         {
@@ -257,7 +414,7 @@ internal sealed partial class SavedEvidenceWindow
             visitRow = row;
         }
         await observe();
-        if (read() is not { Owner: "human", Busy: false, CanRelease: false })
+        if (read() is not { Owner: "human", Busy: false, Draining: false, CanRelease: false })
             throw new InvalidDataException("The cancellation did not return control to the person");
         await Step("review.hand_back()", "review-hand-back", "disabled");
         endTakeover.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

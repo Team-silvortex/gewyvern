@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "project": "gewyvern",
-  "checkpoint": "v2.9.9-community-release",
+  "checkpoint": "v2.10.0-community-release",
   "calibration": {
     "model": "priority-weighted-strength-v1",
     "as_of": "2026-12-30"
@@ -2609,7 +2609,7 @@
         { "kind": "test", "path": "docs/fixtures/gewyvern_stun_linux_x86_64_20261113.json", "state": "present" },
         { "kind": "test", "path": "docs/fixtures/gewyvern_ipv6_dns_linux_x86_64_20261113.json", "state": "present" }
       ],
-      "next_gate": "At the 2.10.0 map review reconcile the registry, each evidence route and its limitations separately. The 363 registered entries, 70 families and saved-reader catalog are not live test counts. Preserve package compatibility, deterministic strict diagnostics, package-root confinement, and request-local snapshot freshness; future catalog filters must reuse snapshots rather than install a process-wide cache. The historical real FTP/LDAP authentication, bounded bidirectional UDP/DNS, PostgreSQL/Redis, MySQL/Memcached, MQTT/NATS, SMTP, POP3, RTSP, SNMP reads, NTPv3/v4 and modern STUN Binding exchanges exercised fifty-one packages (SMTP data-denied is negative-only real coverage); registry size does not establish full-catalog wire validation. PostgreSQL error candidates remain conservative English field prefixes; SMTP and POP3 signatures deliberately omit ambiguous generic replies. The POP3 fixture discloses Mailpit's extra RETR CRLF without removing raw bytes; it does not certify server conformance. Database, cache, messaging, mail and RTSP predicates are bounded packet candidates, not general stream decoders. RTSP uses complete headers within 512 bytes and does not correlate requests by CSeq or prove media delivery; sparse collectors retain unsupported-offset diagnostics. SNMP read predicates require complete community BER within 128 bytes; responses are generic candidates including errors/exceptions, not request correlation or successful-value proof. NTP requires a complete 48-byte base header; generic replies include unsynchronised responses, while time candidates exclude LI=3, invalid stratum and zero origin/receive/transmit fields. Local-reference chrony evidence does not prove accuracy, discipline, product origin correlation or NTS/MAC authentication. STUN Binding requires a complete 20..128-byte modern envelope and padded attributes; success needs XOR-MAPPED-ADDRESS shape, while ERROR-CODE candidates are generic protocol errors rather than automatic access denial. Real coturn proves short-timeout recovery, 420 negotiation errors and private mapped addresses, not public NAT, ICE, TURN relay, authentication or product transaction correlation. IPv6-only ULA CoreDNS campaigns reuse the same two DNS packages with complete 128-bit address checks, IP packet lengths and IPv6 EtherType preserved through replay. Three runs cover four RCODEs, TC, timeout/recovery and same-ID socket isolation; IPv4 DNS/SNMP/NTP/STUN remain green against the same collector. This does not add distinct package count or prove extension headers, fragmentation, jumbograms, checksum validation, AAAA questions, public IPv6 routing or other IPv6 transports. SNMPv3, writes/notifications, broader UDP, general IPv6, encrypted transports, recursive DNS/EDNS/DNSSEC, alternate mail servers, advanced exchanges and throughput remain separate breadth gates."
+      "next_gate": "The 2.10.0 inventory review matched all 70 families and 363 registered entries to the map. Keep entry points, observations, limits and evidence aligned when routes change. The 14 offline readers can compare client completions on supported inputs; neither count agreement nor registry membership establishes live coverage. Preserve package compatibility, deterministic strict diagnostics, package-root confinement, and request-local snapshot freshness; future catalog filters must reuse snapshots rather than install a process-wide cache. The historical real FTP/LDAP authentication, bounded bidirectional UDP/DNS, PostgreSQL/Redis, MySQL/Memcached, MQTT/NATS, SMTP, POP3, RTSP, SNMP reads, NTPv3/v4 and modern STUN Binding exchanges exercised fifty-one packages (SMTP data-denied is negative-only real coverage); registry size does not establish full-catalog wire validation. PostgreSQL error candidates remain conservative English field prefixes; SMTP and POP3 signatures deliberately omit ambiguous generic replies. The POP3 fixture discloses Mailpit's extra RETR CRLF without removing raw bytes; it does not certify server conformance. Database, cache, messaging, mail and RTSP predicates are bounded packet candidates, not general stream decoders. RTSP uses complete headers within 512 bytes and does not correlate requests by CSeq or prove media delivery; sparse collectors retain unsupported-offset diagnostics. SNMP read predicates require complete community BER within 128 bytes; responses are generic candidates including errors/exceptions, not request correlation or successful-value proof. NTP requires a complete 48-byte base header; generic replies include unsynchronised responses, while time candidates exclude LI=3, invalid stratum and zero origin/receive/transmit fields. Local-reference chrony evidence does not prove accuracy, discipline, product origin correlation or NTS/MAC authentication. STUN Binding requires a complete 20..128-byte modern envelope and padded attributes; success needs XOR-MAPPED-ADDRESS shape, while ERROR-CODE candidates are generic protocol errors rather than automatic access denial. Real coturn proves short-timeout recovery, 420 negotiation errors and private mapped addresses, not public NAT, ICE, TURN relay, authentication or product transaction correlation. IPv6-only ULA CoreDNS campaigns reuse the same two DNS packages with complete 128-bit address checks, IP packet lengths and IPv6 EtherType preserved through replay. Three runs cover four RCODEs, TC, timeout/recovery and same-ID socket isolation; IPv4 DNS/SNMP/NTP/STUN remain green against the same collector. This does not add distinct package count or prove extension headers, fragmentation, jumbograms, checksum validation, AAAA questions, public IPv6 routing or other IPv6 transports. SNMPv3, writes/notifications, broader UDP, general IPv6, encrypted transports, recursive DNS/EDNS/DNSSEC, alternate mail servers, advanced exchanges and throughput remain separate breadth gates."
     },
     {
       "id": "leserpent-1x/control-plane/orchestration-persistence",
@@ -5916,6 +5916,7 @@
         { "kind": "source", "path": "crates/leserpent-protocol/src/saved_evidence.rs", "state": "present" },
         { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceClient.cs", "state": "present" },
         { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.cs", "state": "present" },
+        { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Localization.cs", "state": "present" },
         { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Layout.cs", "state": "present" },
         { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.LayoutProbe.cs", "state": "present" },
         { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Explanation.cs", "state": "present" },
@@ -5925,6 +5926,9 @@
         { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/LeserpentApp.DesktopLeseReviewProbe.cs", "state": "present" },
         { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.ExplanationProbe.cs", "state": "present" },
         { "kind": "test", "path": "project/status/evidence/leserpent_review_reasons_20261230.json", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_review_consistency_20270101.json", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_review_races_20270101.json", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_review_checkpoint_races_20270101.json", "state": "present" },
         { "kind": "test", "path": "project/status/evidence/leserpent_desktop_review_20261230.json", "state": "present" },
         { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Keyboard.cs", "state": "present" },
         { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.KeyboardProbe.cs", "state": "present" },
@@ -5940,6 +5944,7 @@
         { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/TimelineReviewStore.cs", "state": "present" },
         { "kind": "source", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Restart.cs", "state": "present" },
         { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.RestartProbe.cs", "state": "present" },
+        { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.CheckpointRaceProbe.cs", "state": "present" },
         { "kind": "test", "path": "crates/leserpent-cli/tests/live_evidence/restart.rs", "state": "present" },
         { "kind": "test", "path": "project/status/evidence/leserpent_timeline_restart_20261230.json", "state": "present" },
         { "kind": "test", "path": "tests/project_status_inventory/timeline_restart.rs", "state": "present" },
@@ -6831,6 +6836,9 @@
         { "kind": "test", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/LeserpentApp.DesktopLeseDestinations.cs", "state": "present" },
         { "kind": "test", "path": "project/status/evidence/leserpent_desktop_cards_20261230.json", "state": "present" },
         { "kind": "test", "path": "project/status/evidence/leserpent_desktop_review_20261230.json", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_review_consistency_20270101.json", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_review_races_20270101.json", "state": "present" },
+        { "kind": "test", "path": "project/status/evidence/leserpent_review_checkpoint_races_20270101.json", "state": "present" },
         { "kind": "test", "path": "project/status/evidence/leserpent_desktop_lese_20261230.json", "state": "present" },
         { "kind": "documentation", "path": "docs/leserpent-gui-function-chains.md", "state": "present" },
         { "kind": "source", "path": "src/bin/gewyvern_status.rs", "state": "present" },

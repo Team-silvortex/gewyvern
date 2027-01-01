@@ -16,8 +16,10 @@ for the underlying operation.
 
 Run `cargo run --bin gewyvern_status -- lese --json` for the current
 [action inventory](../project/status/leserpent-lese-operations.json).
-These counts describe the **2.9.9 source**. The macOS runs below used
-local builds on December 30, not an installed 2.9.9 package.
+These counts describe the **2.10.0 source**. The December 30 runs below
+used local builds, not an installed 2.9.9 package. The [January 1 checks](../project/status/evidence/leserpent_review_checkpoint_races_20270101.json)
+compared shared review progress in the GUI and Lese before the 2.10.0 bump.
+Reading checkpoint state does not add a mapped action.
 
 | Scope | Mapped | What the count means |
 | --- | ---: | --- |

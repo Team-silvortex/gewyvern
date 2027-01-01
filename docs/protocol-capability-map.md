@@ -1,6 +1,6 @@
 # Protocol Capability Map
 
-**2.7.9 baseline, for review at 2.10.0.** The [registry](book/reference-protocol-surface.md)
+**2.7.9 baseline, inventory reviewed at 2.10.0.** The [registry](book/reference-protocol-surface.md)
 has 70 canonical families and 363 package entries. Registry presence means a
 package can be selected. It does not mean the installed CLI decodes that
 protocol from live traffic.
@@ -22,7 +22,8 @@ routes; count distinct family names, not records, aliases or CLI switches.
 
 The [status check](project-status-system.md#validation) matches each indexed
 report or test to its owning cell. The [saved-report readers](cli-recipes.md#read-saved-reports)
-have a separate inventory: replaying a synthetic example does not qualify
+have a separate inventory. All 14 support [client completion checks](cli-recipes.md#compare-client-completions)
+on suitable saved inputs. Replaying a synthetic example does not qualify
 another Linux route.
 
 The 2.8.1 development checkpoint adds evidence to the existing DHCPv6 UDP
@@ -518,7 +519,7 @@ do not produce the selected IR, including after a JSON round trip.
 | 2.7.9 | Audit the first pending group against existing fixtures, starting with common infrastructure protocols. | Record the route actually exercised, or explicitly record that only package evidence was found. No promotion by name or port number. |
 | From 2.8.0 | Expand operator-visible breadth. Core NATS now has a scoped CLI flow. DNS now separates a truncated UDP reply from an observed TCP query/response, with TC-only and direct-TCP controls. | For a promoted route, compare one real Linux peer with the formal CLI, include a negative control, state what is observable, and keep message contents out of new semantic reports. A DNS truncation flag alone does not prove TCP fallback. |
 | From 2.9.0 | Close gaps in existing rows: version, transport, direction, failure and privacy boundaries. Review encrypted protocols explicitly as metadata-only where appropriate. | Pin reproducible Linux evidence for added claims. Verify unsupported, partial and absent data do not look like success. |
-| Before 2.10.0 | Review all canonical families and publish the remaining limits. | Every family has a reviewed disposition, including package-only where justified. Every product claim links to its entry point, an observation, a limit and evidence. No requirement for 70 live decoders. |
+| 2.10.0 review | All 70 families classified across 363 registry entries. No families await classification. | Nine scoped TCP families and seven product UDP families overlap at DNS. Four other families have validation-peer evidence. Fixture checks and offline readers are not live decoder counts. |
 
 For each patch, pick one operator question. If the route already exists, use
 the patch to close a meaningful blind spot rather than adding another command.

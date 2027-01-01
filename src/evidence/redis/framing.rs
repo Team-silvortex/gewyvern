@@ -30,30 +30,58 @@ fn minimum_cost(reply: Reply) -> (u64, u64) {
     (bytes, bytes)
 }
 
-fn fits(frames: &[Observed], segments: u64, carried: u64) -> bool {
-    let (mut bytes, mut steps) = (carried, carried);
-    for &(_, frame) in frames {
-        let (b, s) = minimum_cost(frame);
+// Place each completion as early as its minimum costs and the batch cap
+// permit. A segment full of completions can still take the next frame's
+// prefix, but at least the last LF (one byte, one step) must carry over.
+fn placement(costs: &[(u64, u64)], batch: usize, defer: Option<usize>) -> (u64, usize) {
+    let (mut segment, mut bytes, mut steps) = (1, 0, 0);
+    let (mut completed, mut peak) = (0, 0);
+    for (i, &(b, s)) in costs.iter().enumerate() {
         bytes += b;
         steps += s;
+        let advance = ((bytes - 1) / MAX_PAYLOAD)
+            .max((steps - 1) / STEPS_PER_SEGMENT)
+            .max(u64::from(completed == batch))
+            + u64::from(defer == Some(i));
+        if advance > 0 {
+            segment += advance;
+            bytes = bytes.saturating_sub(advance * MAX_PAYLOAD).max(1);
+            steps = steps.saturating_sub(advance * STEPS_PER_SEGMENT).max(1);
+            completed = 0;
+        }
+        completed += 1;
+        peak = peak.max(completed);
     }
-    bytes <= segments * MAX_PAYLOAD && steps <= segments * STEPS_PER_SEGMENT
+    (segment, peak)
 }
 
 fn possible(frames: &[Observed], segments: u32, batch: u32) -> bool {
     if frames.is_empty() {
         return segments == 0 && batch == 0;
     }
-    let segments = u64::from(segments);
-    if batch == 0 || frames.len() as u64 > segments * u64::from(batch) || !fits(frames, segments, 0)
-    {
+    let (segments, batch) = (u64::from(segments), batch as usize);
+    if batch == 0 || batch > frames.len() || frames.len().div_ceil(batch) as u64 > segments {
         return false;
     }
-    // Only the first completion in a segment can carry over from earlier
-    // payloads. Even then, its final LF must fit beside the following frames.
-    frames
-        .windows(batch as usize)
-        .any(|run| fits(&run[1..], 1, 1))
+    let mut buffer = [(0, 0); MAX_REPLIES];
+    let costs = &mut buffer[..frames.len()];
+    for (cost, &(_, frame)) in costs.iter_mut().zip(frames) {
+        *cost = minimum_cost(frame);
+    }
+    let (needed, peak) = placement(costs, batch, None);
+    if needed > segments {
+        return false;
+    }
+    if peak == batch {
+        return true;
+    }
+    // The reported peak must occur, not just be an upper bound. Delaying
+    // the first completion of a possible batch to the next segment gives
+    // its followers maximum room. Never iterate over the claimed segments.
+    (0..=frames.len() - batch).any(|start| {
+        let (needed, peak) = placement(costs, batch, Some(start));
+        needed <= segments && peak == batch
+    })
 }
 
 impl Connection {

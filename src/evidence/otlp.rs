@@ -4,6 +4,7 @@ mod transport;
 
 use super::{Assessment, framed, http};
 use gewyvern_evidence::observations::Object;
+pub use gewyvern_evidence::{CompletionCheck, CompletionRelation};
 use gewyvern_evidence_otlp as host;
 pub use host::{Delivery, Issue, Link};
 pub use host::{ExchangeSummary, Export, Marker, Outcome, Response, SignalTotals, Unlinked};
@@ -18,6 +19,7 @@ const TRACE: &str = "otlp_exchange_trace";
 pub enum InputError {
     TooLarge,
     InvalidReport,
+    ExportTraceRequired,
     Http(http::InputError),
     Framed(framed::InputError),
     InvalidRequest(usize),
@@ -43,6 +45,8 @@ pub struct Report {
     pub transport: Transport,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exchange_summary: Option<ExchangeSummary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub completion_check: Option<CompletionCheck>,
 }
 
 fn kind(text: &str) -> Result<String, InputError> {
@@ -98,5 +102,50 @@ pub fn diagnose(text: &str) -> Result<Report, InputError> {
         gap_connection_indexes: gaps,
         transport,
         exchange_summary,
+        completion_check: None,
     })
+}
+
+impl Report {
+    fn exports(&self) -> Result<&ExchangeSummary, InputError> {
+        self.exchange_summary
+            .as_ref()
+            .ok_or(InputError::ExportTraceRequired)
+    }
+}
+
+/// Count explicit export outcomes, including failed calls. A successful
+/// transport without an associated Export receipt is still unresolved.
+pub fn diagnose_with_client_completed(
+    text: &str,
+    client_completed: u64,
+) -> Result<Report, InputError> {
+    let mut report = diagnose(text)?;
+    let s = report.exports()?;
+    let observed =
+        s.full_success + s.partial_rejection + s.all_rejected + s.rejections_observed + s.failure;
+    report.completion_check = Some(CompletionCheck::compare(
+        client_completed,
+        observed as u64,
+        &mut report.assessment,
+    ));
+    Ok(report)
+}
+
+gewyvern_evidence::count_report!(Report => ExportRejectionReport {
+    export_rejection_check: ExportRejectionCheck { client_rejected_exports, observed_rejected_exports }
+});
+
+/// Count receipts reporting a positive rejection, not spans, log records or
+/// data points. A missing sent total does not erase a witnessed rejection.
+pub fn compare_rejected_exports(
+    report: Report,
+    client_rejected_exports: u64,
+) -> Result<ExportRejectionReport, InputError> {
+    let observed = report.exports()?.transport_success_with_rejections.len();
+    Ok(ExportRejectionReport::compare(
+        report,
+        client_rejected_exports,
+        observed,
+    ))
 }

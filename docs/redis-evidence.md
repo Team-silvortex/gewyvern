@@ -47,6 +47,24 @@ P95 and P99 are 8200 ns. The slowest is BLPOP at
 An observed interval runs from the request hook to complete reply framing,
 not just Redis execution or the time to the application's last read.
 
+## Compare Client Completions
+
+Use `redis_resp2_request_timing` for a [client comparison](cli-recipes.md#compare-client-completions).
+Count one isolated command/reply pair, including a timed error. A saved
+`redis_resp2_reply_frames` report has no command associations (exit 2).
+
+```sh
+gewyvern evidence redis --report docs/fixtures/redis-evidence-timing-synthetic.json --client-completed 8 --json
+```
+
+Here `completion_check` reports **8 vs 8**, but the comparison exits **3**.
+Three replies on connection 1 lack a safe pairing. Without the option,
+the same report exits 0: the replies themselves are observable. Neither
+case changes `incomplete: false`. For an association gap, look at
+`timing_summary.unavailable_connection_indexes`, not just capture counters.
+With the [loss example](fixtures/redis-evidence-loss-synthetic.json), all
+11 replies are unpaired. Comparing against zero cannot clear that gap.
+
 ## Read Gaps
 
 Both examples below intentionally return **exit 3**. Read stdout anyway.
@@ -90,7 +108,7 @@ gewyvern evidence redis --report docs/fixtures/redis-evidence-loss-synthetic.jso
 | Exit | Meaning |
 | --- | --- |
 | 0 | `observed`: framed replies without detected gaps. Error frames and intentionally unavailable timings are not capture faults. |
-| 3 | `gaps` or `no_observations`: inspect counters, outcomes, array counts and timing reasons. |
+| 3 | `gaps` or `no_observations`: check `completion_check` if requested, then timing exclusions, counters, outcomes and array counts. |
 | 2 | Invalid options, unreadable input or inconsistent report. With `--json`, stdout is empty and stderr contains one machine error. |
 
 Input codes: `evidence_redis_options_invalid`, `evidence_redis_read_failed`,
@@ -98,8 +116,12 @@ Input codes: `evidence_redis_options_invalid`, `evidence_redis_read_failed`,
 most 2 MiB. The reader checks the original limits: 64 sockets per direction,
 32 replies per socket, 16 MiB per bulk and 128 direct elements per array.
 A bidirectional report can contain up to 128 one-sided rows. The reader
-rejects impossible minimum wire sizes and parser step counts. Only the
-first completion in a segment can carry over from the previous segment.
+checks the minimum wire bytes and parser steps **in reply order**, including
+whether the reported peak batch can occur. Only the first completion in a
+segment can carry over. For example, with two segments and a peak of one,
+a 65,486-byte bulk plus its 10 framing bytes cannot finish in the first
+segment (65,495-byte ceiling). A null reply can precede that bulk but cannot
+follow it in the same two-segment window.
 These are lower bounds, not a reconstruction of segment boundaries.
 
 The output includes the scope path's SHA-256 for comparison, the remote

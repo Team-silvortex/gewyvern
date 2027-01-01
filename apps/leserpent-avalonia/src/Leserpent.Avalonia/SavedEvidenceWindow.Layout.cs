@@ -51,12 +51,12 @@ internal sealed partial class SavedEvidenceWindow
     private Border ResultCard(Side side) => PanelFor(new StackPanel
     {
         Spacing = 8,
-        Children = { Label($"{side.Name}   /   {Text("source_details")}", LeserpentTheme.Muted), side.Result },
+        Children = { LocalLabel(() => $"{side.Name}   /   {Text("source_details")}", LeserpentTheme.Muted), side.Result },
     });
 
-    private static TextBlock FieldLabel(TextBox input, string name, int size = 14)
+    private TextBlock FieldLabel(TextBox input, Func<string> name, int size = 14)
     {
-        var label = Label(name, LeserpentTheme.Primary, size);
+        var label = LocalLabel(name, LeserpentTheme.Primary, size);
         AutomationProperties.SetLabeledBy(input, label);
         return label;
     }
@@ -64,8 +64,12 @@ internal sealed partial class SavedEvidenceWindow
     private static void Caption(Button button, string id, string caption, string? context = null)
     {
         Identify(button, id, context == null ? caption : $"{context}: {caption}");
-        button.MinHeight = 36;
-        button.Content = new TextBlock { Text = caption, TextWrapping = TextWrapping.Wrap };
+        if (button.Content is TextBlock label) label.Text = caption;
+        else
+        {
+            button.MinHeight = 36;
+            button.Content = new TextBlock { Text = caption, TextWrapping = TextWrapping.Wrap };
+        }
     }
 
     private static WrapPanel Actions(params Button[] buttons)
@@ -77,18 +81,21 @@ internal sealed partial class SavedEvidenceWindow
 
     private void AddFilters()
     {
-        Identify(since, "since", Text("since"));
+        BindLabels(() => Identify(since, "since", Text("since")));
         since.PlaceholderText = "yyyy-MM-dd HH:mm:ss.fff";
         since.PlaceholderForeground = LeserpentTheme.Muted;
         Identify(cutoffHint, "since-hint", "");
         WatchInput(since);
-        cutoffField.Children.Add(FieldLabel(since, Text("since")));
+        cutoffField.Children.Add(FieldLabel(since, () => Text("since")));
         cutoffField.Children.Add(since);
         cutoffField.Children.Add(cutoffHint);
         var rule = pickRule;
         pickers.Add(rule);
-        Caption(rule, "rule", Text("rule"));
-        Caption(clearRule, "rule-clear", locale.Text(DesktopTextKey.Clear), Text("rule"));
+        BindLabels(() =>
+        {
+            Caption(rule, "rule", Text("rule"));
+            Caption(clearRule, "rule-clear", locale.Text(DesktopTextKey.Clear), Text("rule"));
+        });
         rule.Click += async (_, e) => await PickConditionAsync(e, "rule", "rule", "lese", SelectRule);
         clearRule.Click += (_, _) => SelectRule(null);
         ruleFile.IsVisible = false;
@@ -125,11 +132,11 @@ internal sealed partial class SavedEvidenceWindow
     private long? ReadCutoff() => TryCutoff(out var cutoff) ? cutoff
         : throw new InvalidDataException("Invalid cutoff");
 
-    private (TextBox Field, string Message)? InputError()
+    private (TextBox Field, string Key)? InputError()
     {
         if (left.RecordFields.IsVisible && (!left.HasRevision || !right.HasRevision))
-            return (left.HasRevision ? right.Revision : left.Revision, Text("revision_required"));
-        return TryCutoff(out _) ? null : (since, Text("cutoff_invalid"));
+            return (left.HasRevision ? right.Revision : left.Revision, "revision_required");
+        return TryCutoff(out _) ? null : (since, "cutoff_invalid");
     }
 
     private async Task<SavedComparison?> CompareFromFormAsync(bool verify)
@@ -157,7 +164,7 @@ internal sealed partial class SavedEvidenceWindow
     private void RevealReviewFeedback(object request, bool complete)
     {
         if (!CanReveal(request)) return;
-        if (!complete && InputError() is { } issue && summary.Text == issue.Message)
+        if (!complete && InputError() is { } issue && summaryKey == issue.Key)
         {
             ShowProblem(issue.Field);
             return;

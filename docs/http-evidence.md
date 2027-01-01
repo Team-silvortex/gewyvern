@@ -42,6 +42,40 @@ observations and recomputes the result. There are 17 retired completions
 and 1 retained completion, not 999. Retired transactions do not enter the
 percentiles. The separate unanchored-packet counter is a capture gap.
 
+## Compare Client Completions
+
+If the client counted completed requests for the **same traffic and time
+window**, pass its count separately. Include completed error responses
+such as 503. Do not use requests started, successful responses only, or
+the number of connections. Without a comparable client count, omit the
+option. These examples use the current checkout:
+
+```sh
+gewyvern evidence http --report docs/fixtures/http-evidence-timing-synthetic.json --client-completed 5
+gewyvern evidence http --report docs/fixtures/http-evidence-rolling-synthetic.json --client-completed 18 --json
+```
+
+Both examples exit **3**, for different reasons:
+
+- The first supplies a deliberately high client count. The report has
+  four completions, so the difference is one. The original `incomplete`
+  remains false and the same four samples determine the percentiles.
+- The second agrees on 18 completions (17 retired + 1 retained). Only
+  the retained completion has a duration here. Agreement does not clear
+  the pending request, unfinished upload, counter or stale summary.
+
+**A difference is not a loss count.** Suppose the client reports 512
+completions and the reader counts 504. Check the connection rows before
+interpreting the [latency sample](live-http-status.md#timing-sample-coverage):
+
+| What the report shows | What can be concluded |
+| --- | --- |
+| One `sequence_discontinuity` row, no pending requests | Pairing was withheld for that connection. How many requests it carried is unknown. If recorded, the direction and relative offset describe the discontinuity, not its cause. |
+| Eight pending requests on an `awaiting_final` row | Eight requests are present without complete final responses at observation stop. The count alone cannot match them to the client's results. |
+
+Neither case contributes eight extra latency samples. See the
+[paired synthetic regression](../tests/http_tdd/http_capacity.rs).
+
 ## Choose the Right Evidence
 
 Pass the JSON on stdout from **one** of the following commands, not a
@@ -84,16 +118,28 @@ Use a regular, non-symlink UTF-8 file no larger than 16 MiB. The reader
 checks scope, ports, unique canonical cookies, map and frame limits,
 outcome-specific observations, FIFO constraints and loss accounting.
 
+- **Client count:** `--client-completed N` accepts an unsigned decimal
+  integer from 0 through 18446744073709551615, once, in timing mode only.
+  Only this option adds `completion_check`: `client_completed`,
+  `observed_completed`, `absolute_difference` and `relation` (`equal`,
+  `client_higher` or `observed_higher`). A mismatch gives `gaps`.
+  Equal counts prove neither shared scope nor request identity.
 - **Coverage:** `incomplete` is the collector's bit. Nonzero TCP counters
   and incomplete outcomes must agree with it. A verified prefix can
   survive an unfinished tail. A conflicting or discontinuous stream
   withholds exchanges. Compare `timing_summary.coverage.by_outcome` with
   `pending_requests`; a withheld row is not eight inferred lost requests.
-  `gap_connection_indexes` lists the affected source rows (text shows up
-  to four). Counter-only gaps and stale summaries do not invent rows.
+  `gap_connection_indexes` lists all affected source rows. Text shows up
+  to four in source order, reserving space for withheld pairs, sequence
+  offsets, pending requests and unfinished uploads in timing reports.
+  In timing mode, `withheld_connection_indexes` lists just the
+  rows with pairing suppressed (`conflicting`, `sequence_discontinuity`,
+  `invalid_map_record` or `missing_direction`). It is omitted when empty.
+  Counter-only gaps and stale summaries do not invent rows.
 - **Timing:** the [same calculation as the capture CLI](../src/evidence/http/metrics.rs)
   uses nearest rank on complete requests, globally, by method, status and
   class. A zero is a real sample; no samples yields null percentiles.
+  Text chooses readable time units. JSON keeps exact nanoseconds.
   `metrics.total_ns.slowest` locates a source connection and retained
   transaction. `socket_transaction_index` includes the rolling offset.
   `phase_attribution` separates observed phase sums from a strict-majority
@@ -101,7 +147,11 @@ outcome-specific observations, FIFO constraints and loss accounting.
 - **Cross-check:** when supplied, check completed, pending and unfinished
   counts, total-time sample count and P50/P95/P99, coverage flag and
   connection counts, retired and observed completion counts, and the
-  lifetime completion count. Only fields in
+  lifetime completion count. The coverage maps `by_outcome` and
+  `nonzero_counters` must match by key and count, not just by sum.
+  A missing map makes no claim; an explicit null disagrees. Each map
+  allows up to 64 unique keys (64 UTF-8 bytes each) with unsigned 64-bit
+  counts. Malformed or duplicate entries are input errors. Only fields in
   `summary_check.checked_fields` were compared. A mismatch gives `gaps`
   without changing `incomplete`. Matching values do not authenticate the
   file. No saved aggregate supplies new samples.

@@ -20,6 +20,7 @@ pub enum InputError {
     InvalidConnection(usize),
     InvalidEvent(usize, usize),
     InconsistentCoverage,
+    OrderedTraceRequired,
 }
 
 #[derive(Deserialize)]

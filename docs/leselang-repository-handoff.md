@@ -11,7 +11,7 @@ dev/
 
 ## Current Version
 
-**Gewyvern 2.9.9 source pin.** All three Cargo graphs below pin
+**Gewyvern 2.10.0 source pin.** All three Cargo graphs below pin
 [LeseLang 0.5.2](https://github.com/Team-silvortex/leselang/tree/18e6d83c0eacebb96969839f1cd5e781ce6d22a5)
 at `18e6d83c0eacebb96969839f1cd5e781ce6d22a5`. This is the `source_revision`
 from upstream `project/version.json`, also listed in `docs/versioning.md`,
@@ -25,7 +25,7 @@ do not cover LeseLang 0.5.2.
 Normal builds do not need a sibling checkout.
 Git commits and pushes remain user-managed in the independent repository.
 
-| Cargo graph | Packages locked to LeseLang 0.5.2 in Gewyvern 2.9.9 |
+| Cargo graph | Packages locked to LeseLang 0.5.2 in Gewyvern 2.10.0 |
 | --- | --- |
 | [Product](../Cargo.toml) | Syntax, runtime-core and HIR-core. Local HIR/VM compatibility facades still use the product version. |
 | [Read-only Hub and comparison rules](../apps/leserpent-lese/Cargo.toml) | All five language packages including the native HIR and VM. The host runs in a separate process. |

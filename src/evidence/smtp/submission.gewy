@@ -79,10 +79,11 @@ template :smtp_submission
 |> on :end_of_data, :missing, next: :awaiting_final_reply, issue: :missing_final_reply, flow: :end
 |> on :end_of_data, 250, :no_accepted, next: :ambiguous, issue: :no_accepted_recipient, flow: :end
 |> on :end_of_data, :gap, next: :ambiguous, issue: :ambiguous_turn, flow: :end
-|> on :end_of_data, :unless.awaiting_body_end, next: :ambiguous, issue: :ambiguous_turn, flow: :end
-|> on :end_of_data, 250, next: :accepted, flow: :end
+# A linked refusal after a witnessed 354 does not require recipient eligibility.
 |> on :end_of_data, 400, 499, next: :final_temporary_failure, flow: :end
 |> on :end_of_data, 500, 599, next: :final_permanent_failure, flow: :end
+|> on :end_of_data, :unless.awaiting_body_end, next: :ambiguous, issue: :ambiguous_turn, flow: :end
+|> on :end_of_data, 250, next: :accepted, flow: :end
 |> on :end_of_data, next: :ambiguous, issue: :unexpected_reply, flow: :end
 
 # Close the old envelope before opening another one. Rejection takes priority.

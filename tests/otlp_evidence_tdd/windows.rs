@@ -1,4 +1,55 @@
 use super::*;
+use gewyvern::evidence::otlp::{compare_rejected_exports, diagnose_with_client_completed};
+
+fn reconcile(doc: &Value, completed: u64, rejected: u64) -> Report {
+    let report = diagnose_with_client_completed(&doc.to_string(), completed).unwrap();
+    let checked = compare_rejected_exports(report, rejected).unwrap();
+    assert_eq!(
+        checked
+            .report
+            .completion_check
+            .as_ref()
+            .unwrap()
+            .absolute_difference,
+        0
+    );
+    assert_eq!(checked.export_rejection_check.absolute_difference, 0);
+    checked.report
+}
+
+#[test]
+fn a_response_marker_before_the_terminal_status_does_not_settle_an_export() {
+    // Count only at the terminal event, not the response DATA marker.
+    // gRPC connection 0 has trailers-only failure 14; connection 1 has
+    // a warning and an all-rejected batch. Both reuse stream IDs 1 and 3.
+    for (raw, connection, terminals, refusals) in [
+        (GRPC, 0, &[10, 11, 13][..], &[13][..]),
+        (GRPC, 1, &[4, 9], &[9]),
+        (HTTP2, 0, &[6, 9, 12], &[6]),
+    ] {
+        let src = fixture(raw);
+        let events = src["source"]["connections"][connection]["events"]
+            .as_array()
+            .unwrap();
+        for end in 0..events.len() {
+            let mut doc = src.clone();
+            doc["source"]["connections"] = json!([{"events":&events[..=end]}]);
+            for list in ["requests", "responses"] {
+                doc[list].as_array_mut().unwrap().retain_mut(|mark| {
+                    let local = mark["at"]["connection_index"] == connection
+                        && mark["at"]["event_index"].as_u64().unwrap() <= end as u64;
+                    mark["at"]["connection_index"] = json!(0);
+                    local
+                });
+            }
+            let count = |indices: &[usize]| indices.iter().filter(|&&i| i <= end).count() as u64;
+            let report = reconcile(&doc, count(terminals), count(refusals));
+            if end + 1 == events.len() {
+                assert_eq!(report.assessment, Assessment::Observed);
+            }
+        }
+    }
+}
 
 fn full_http2() -> Value {
     let mut events = Vec::new();
@@ -50,7 +101,7 @@ fn full_http() -> Value {
 
 #[test]
 fn rolling_transaction_and_sum_exceed_u32_and_u64_without_rounding_or_wrap() {
-    let r = read(&full_http());
+    let r = reconcile(&full_http(), 512, 512);
     assert_eq!(r.assessment, Assessment::Observed);
     let s = r.exchange_summary.unwrap();
     assert_eq!(s.partial_rejection, 512);
@@ -69,7 +120,7 @@ fn rolling_transaction_and_sum_exceed_u32_and_u64_without_rounding_or_wrap() {
 #[test]
 fn maximum_reverse_order_window_and_one_marker_too_many() {
     let mut doc = full_http2();
-    let r = read(&doc);
+    let r = reconcile(&doc, 8192, 0);
     assert_eq!(r.assessment, Assessment::Observed);
     let s = r.exchange_summary.unwrap();
     assert_eq!(s.full_success, 8192);

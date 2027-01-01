@@ -1,13 +1,16 @@
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 
 internal sealed partial class HubWindow
 {
     private enum ClosePoint { BeforeLoad, LateSuccess, LateFailure }
+    private const string SyntheticOpenError = "Synthetic Hub open failure";
 
     // Exercise real, previously issued automation peers. No profile, connection
     // or workspace is opened: the secondary Hub owns only a controlled loader.
@@ -24,7 +27,7 @@ internal sealed partial class HubWindow
             var snapshot = fixture;
             Func<Task<RemoteTopologySnapshot>> load = () => Task.FromResult(snapshot);
             var hub = new HubWindow([], true, null,
-                () => { opens++; return null; }, _ => throw new InvalidOperationException(),
+                () => { opens++; return SyntheticOpenError; }, _ => throw new InvalidOperationException(),
                 (_, revision) => { revisions.Add(revision); return null; },
                 (_, _, _) => throw new InvalidOperationException(),
                 _ => { calls++; return load(); }, (_, _) => throw new InvalidOperationException(),
@@ -52,6 +55,8 @@ internal sealed partial class HubWindow
                     var retry = await hub.RefreshAllTopologiesAsync(TopologyRefreshTrigger.Operator);
                     if (retry.LiveCount != 1 || card.State.State.ConsecutiveFailures != 0)
                         throw new InvalidDataException("Retry did not recover the Hub card after a loader fault");
+                    hub.VerifyHubStatus(DesktopHubPresentation.RefreshSummary(retry).Resolve(hub.localization),
+                        LeserpentTheme.Accent, "after successful retry");
                 }
                 else await hub.AwaitStartupTopologyAsync();
                 await Dispatcher.Yield(DispatcherPriority.Background);
@@ -87,6 +92,18 @@ internal sealed partial class HubWindow
                         TaskCreationOptions.RunContinuationsAsynchronously);
                     load = () => delayed.Task;
                     await hub.ProbeBusyReturnAsync(card, delayed, snapshot);
+
+                    foreach (var (fault, cardFirst) in new[] { (true, true), (false, false), (true, false) })
+                    {
+                        var loading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                        var result = new TaskCompletionSource<RemoteTopologySnapshot>(
+                            TaskCreationOptions.RunContinuationsAsynchronously);
+                        load = () => { loading.TrySetResult(); return result.Task; };
+                        if (!fault) snapshot = snapshot with { Revision = snapshot.Revision + 1 };
+                        await hub.ProbeRefreshStatusAsync(card, loading.Task, result, snapshot, fault, cardFirst);
+                        if (opens != 1) throw new InvalidDataException("Expected exactly one synthetic Hub open");
+                        opens = 0;
+                    }
                 }
 
                 var peers = new[] { Row(), Peer(hub.localStartButton!), Peer(hub.tutorialButton),
@@ -130,7 +147,59 @@ internal sealed partial class HubWindow
         }
     }
 
-    private async Task ProbeUnexpectedRefreshAsync(DaemonTopologyCard card, RemoteTopologyPhase phase)
+    private void VerifyHubStatus(string expected, IBrush foreground, string stage)
+    {
+        if (!statusText.IsEffectivelyVisible || statusText.Text != expected || statusText.Foreground != foreground
+            || AutomationProperties.GetName(statusText) != HubFormat("a11y.status_value", expected))
+            throw new InvalidDataException($"Unexpected Hub status or accessible name {stage}: {statusText.Text}");
+    }
+
+    private async Task ProbeRefreshStatusAsync(DaemonTopologyCard card, Task loading,
+        TaskCompletionSource<RemoteTopologySnapshot> result, RemoteTopologySnapshot snapshot, bool fault, bool cardFirst)
+    {
+        try
+        {
+            var generation = topologyRefresh.Generation;
+            var button = cardFirst ? card.RefreshButton : refreshAllTopologyButton;
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var refresh = refreshAllPresentationOperation;
+            await loading.WaitAsync(TimeSpan.FromSeconds(3));
+            if (card.RefreshButton.IsEnabled || (cardFirst ? refresh != null
+                : refresh is not { IsCompleted: false } || refreshAllTopologyButton.IsEnabled
+                    || statusText.Text != HubFormat("status.refreshing_all", topologyCards.Count)))
+                throw new InvalidDataException("Manual Hub refresh was not pending before open");
+
+            card.OpenButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            VerifyHubStatus(SyntheticOpenError, LeserpentTheme.ErrorText, "before refresh completion");
+            if (fault)
+            {
+                // A periodic observer joins after the newer error is already visible.
+                ObserveTopologyOperation(RefreshAllTopologiesAsync(TopologyRefreshTrigger.Periodic));
+                result.SetException(new FormatException("Late offline failure"));
+                await ProbeUnexpectedRefreshAsync(card, RemoteTopologyPhase.Retained, SyntheticOpenError);
+                return;
+            }
+            if (refresh == null) throw new InvalidDataException("Manual Hub refresh did not start");
+            result.SetResult(snapshot);
+            var summary = await refresh.WaitAsync(TimeSpan.FromSeconds(3));
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            if (summary.LiveCount != 1 || topologyRefresh.Generation != generation + 1
+                || card.State.State.Snapshot?.Revision != snapshot.Revision
+                || refreshAllPresentationOperation != null || topologyRefresh.IsRefreshingAll
+                || topologyRefresh.IsAuthorityRefreshing(card.DaemonId)
+                || !card.RefreshButton.IsEnabled || !refreshAllTopologyButton.IsEnabled
+                || refreshAllTopologyButton.Content as string != localization.Text(DesktopTextKey.RefreshAll))
+                throw new InvalidDataException("Manual Hub refresh did not commit and restore its controls");
+            VerifyHubStatus(SyntheticOpenError, LeserpentTheme.ErrorText, "after refresh completion");
+        }
+        finally
+        {
+            result.TrySetCanceled();
+        }
+    }
+
+    private async Task ProbeUnexpectedRefreshAsync(DaemonTopologyCard card, RemoteTopologyPhase phase,
+        string? newerStatus = null)
     {
         var operation = AwaitStartupTopologyAsync();
         try
@@ -147,9 +216,10 @@ internal sealed partial class HubWindow
                 .Resolve(localization);
         if (state.Phase != phase || state.ConsecutiveFailures != 1
             || card.Summary.Text != summary
-            || !card.RefreshButton.IsEnabled || !refreshAllTopologyButton.IsEnabled
-            || statusText.Text != HubText("status.refresh_unexpected"))
+            || !card.RefreshButton.IsEnabled || !refreshAllTopologyButton.IsEnabled)
             throw new InvalidDataException($"Failed Hub refresh did not leave loading: {state.Phase}, expected {phase}");
+        VerifyHubStatus(newerStatus ?? HubText("status.refresh_unexpected"),
+            LeserpentTheme.ErrorText, "after refresh failure");
     }
 
     private static IInvokeProvider Peer(Button button) =>

@@ -51,6 +51,24 @@ fn async_events_flush_and_multiple_simple_completions_do_not_acknowledge_request
 }
 
 #[test]
+fn only_an_empty_simple_result_ends_the_sequence_before_ready() {
+    let r = read(&trace(
+        "I query query command_complete notice_response error I empty_query_response notification_response I",
+    ));
+    let cycles = r.observations[0].cycles.as_ref().unwrap();
+    assert_eq!(cycles[0].error_stage, Some(Kind::Query));
+    assert_eq!(cycles[0].error_index, Some(5));
+    assert_eq!(cycles[1].status, Status::Ready);
+    assert_eq!(cycles[1].previous_ready, cycles[0].ready);
+    assert_eq!(cycles[1].operations[0].terminal_index, Some(9));
+
+    let r = read(&trace("I execute sync empty_query_response error E"));
+    let cycle = &r.observations[0].cycles.as_ref().unwrap()[0];
+    assert_eq!(cycle.error_stage, Some(Kind::Sync));
+    assert_eq!(cycle.operations[0].disposition, Disposition::Completed);
+}
+
+#[test]
 fn every_supported_extended_stage_can_fail_and_realign_at_its_own_sync() {
     for (request, stage) in [
         ("parse", Kind::Parse),

@@ -5,6 +5,7 @@ mod input;
 
 pub use super::framed::{InputError, MAX_REPORT_BYTES};
 use super::{Assessment, framed, http2};
+pub use super::{CompletionCheck, CompletionRelation};
 pub use gewyvern_evidence_grpc::{
     ExchangeSummary, Outcome, Request, Reset, StatusSource, Unlinked, status_name,
 };
@@ -32,12 +33,33 @@ pub struct Report {
     pub transport: http2::Report,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exchange_summary: Option<ExchangeSummary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub completion_check: Option<CompletionCheck>,
 }
 
 /// Read a saved HTTP/2 report or an independently annotated gRPC trace.
 /// No status, method or message is derived from unannotated transport data.
 pub fn diagnose(text: &str) -> Result<Report, InputError> {
     read_source(text, &framed::source_kind(text)?)
+}
+
+/// Count terminal RPC statuses, including explicit failures. The underlying
+/// HTTP/2 exchange can still be open or have been reset after the status.
+pub fn diagnose_with_client_completed(
+    text: &str,
+    client_completed: u64,
+) -> Result<Report, InputError> {
+    let mut report = diagnose(text)?;
+    let summary = report
+        .exchange_summary
+        .as_ref()
+        .ok_or(InputError::OrderedTraceRequired)?;
+    report.completion_check = Some(CompletionCheck::compare(
+        client_completed,
+        (summary.status_ok + summary.status_error) as u64,
+        &mut report.assessment,
+    ));
+    Ok(report)
 }
 
 pub(super) fn read_source(text: &str, kind: &str) -> Result<Report, InputError> {
@@ -68,5 +90,6 @@ pub(super) fn read_source(text: &str, kind: &str) -> Result<Report, InputError> 
         gap_connection_indexes: gaps,
         transport,
         exchange_summary,
+        completion_check: None,
     })
 }

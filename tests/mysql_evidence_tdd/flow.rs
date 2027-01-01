@@ -118,6 +118,7 @@ fn trailing_ok_empty_set_and_metadata_end_are_three_different_boundaries() {
 #[test]
 fn each_possible_capture_stop_requires_the_exact_remaining_reply() {
     use Awaiting::*;
+    use gewyvern::evidence::mysql::diagnose_with_client_completed;
     for (fixture_text, socket, complete_at) in [
         (PREPARED, 0, &[5, 6, 8, 9, 15, 17, 18, 20, 22, 23][..]),
         (MULTIPLE, 0, &[2, 13, 14, 20][..]),
@@ -128,9 +129,22 @@ fn each_possible_capture_stop_requires_the_exact_remaining_reply() {
         let mut v = fixture(fixture_text);
         v["connections"] = json!([v["connections"][socket]]);
         let events = v["connections"][0]["events"].take();
-        for (i, _) in events.as_array().unwrap().iter().enumerate() {
-            v["connections"][0]["events"] = json!(&events.as_array().unwrap()[..=i]);
-            let r = read(&v);
+        let events = events.as_array().unwrap();
+        let mut replies = 0;
+        for (i, event) in events.iter().enumerate() {
+            v["connections"][0]["events"] = json!(&events[..=i]);
+            if complete_at.contains(&i)
+                && event["type"] != "stmt_close"
+                && event["type"] != "stmt_send_long_data"
+            {
+                replies += 1;
+            }
+            let r = diagnose_with_client_completed(&v.to_string(), replies).unwrap();
+            assert_eq!(
+                r.completion_check.as_ref().unwrap().observed_completed,
+                replies,
+                "{i}"
+            );
             let cmd = r.observations[0]
                 .exchange
                 .as_ref()

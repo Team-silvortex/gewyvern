@@ -15,11 +15,21 @@ pub struct Tcp {
     pub connections: usize,
     pub query_outcomes: BTreeMap<String, usize>,
     pub response_outcomes: BTreeMap<String, usize>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub direction_gaps: Vec<DirectionGap>,
     pub messages: Messages,
     pub gaps: Gaps,
     pub gap_examples: Vec<GapExample<usize>>,
     pub candidate_pairs: usize,
     pub examples: Vec<TcpPair>,
+}
+
+/// Only rows with an incomplete direction. A global counter cannot localize a gap.
+#[derive(Debug, Serialize)]
+pub struct DirectionGap {
+    pub connection_index: usize,
+    pub queries: String,
+    pub responses: String,
 }
 
 impl Tcp {
@@ -96,13 +106,20 @@ impl Tcp {
         {
             return None;
         }
-        self.incomplete |= row.queries.outcome != "framed" || row.responses.outcome != "framed";
+        if row.queries.outcome != "framed" || row.responses.outcome != "framed" {
+            self.incomplete = true;
+            self.direction_gaps.push(DirectionGap {
+                connection_index,
+                queries: row.queries.outcome.clone(),
+                responses: row.responses.outcome.clone(),
+            });
+        }
         *self.query_outcomes.entry(row.queries.outcome).or_default() += 1;
         *self
             .response_outcomes
             .entry(row.responses.outcome)
             .or_default() += 1;
-        let mut groups = BTreeMap::<_, Group<_>>::new();
+        let mut groups = BTreeMap::<_, Group<_, usize>>::new();
         for (response, frames) in [(false, row.queries.frames), (true, row.responses.frames)] {
             for (i, frame) in frames.into_iter().enumerate() {
                 self.messages
@@ -110,7 +127,7 @@ impl Tcp {
                 groups
                     .entry(frame.message_id)
                     .or_default()
-                    .add(response, (i, frame));
+                    .add(response, (i, frame), i);
             }
         }
         for (message_id, group) in groups {
@@ -121,6 +138,7 @@ impl Tcp {
                     message_id,
                     Some(connection_index),
                     |(index, _)| *index,
+                    std::convert::identity,
                 );
             };
             let ((qi, q), (ri, r)) = match self.gaps.classify(&group) {
@@ -175,6 +193,7 @@ pub(super) fn read(text: &str) -> Option<Tcp> {
         connections: input.connections.len(),
         query_outcomes: BTreeMap::new(),
         response_outcomes: BTreeMap::new(),
+        direction_gaps: Vec::new(),
         messages: Messages::default(),
         gaps: Gaps::default(),
         gap_examples: Vec::new(),

@@ -1861,10 +1861,21 @@ fn hub_topology_refresh_is_discoverable_observed_and_single_flight() {
     assert!(hub.contains("summary.RequiresAttention"));
     assert!(!hub.contains("SemaphoreSlim topologyLoadGate"));
     assert!(!hub.contains("card.RefreshOperation"));
-    assert!(hub.contains("ObserveTopologyOperation("));
-    assert!(hub.contains(
-        "catch (Exception)\n        {\n            if (lifetime.IsCancellationRequested)"
-    ));
+    let observer = hub
+        .split_once("private async void ObserveTopologyOperation(")
+        .unwrap()
+        .1
+        .split_once("\n    }")
+        .unwrap()
+        .0;
+    assert!(observer.contains("catch (Exception)"));
+    assert!(
+        observer.contains(
+            "if (lifetime.IsCancellationRequested || observedRevision != statusRevision)"
+        )
+    );
+    assert!(observer.contains("status.refresh_unexpected"));
+    assert!(hub.contains("operatorRefreshRequested && refreshAllStatusRevision == statusRevision"));
     assert!(!hub.contains("catch (Exception) when (!lifetime.IsCancellationRequested)"));
     assert!(hub.contains("refreshAllTopologyButton.RaiseEvent"));
     assert!(hub.contains("ReferenceEquals(cardRefresh, cardJoin)"));
@@ -1918,7 +1929,11 @@ fn runtime_workspace_launch_is_shared_revision_fenced_and_frontend_neutral() {
     assert!(coordinator.contains("RemoteWorkspaceLaunchDisposition.RejectUnavailable"));
     assert!(coordinator.contains("combined active and pending capacity"));
     assert!(coordinator.contains("coalesced snapshot revision fence"));
+    assert!(
+        coordinator.contains("an older duplicate opened or rejected a newer pending workspace")
+    );
     assert!(coordinator.contains("terminal remote state retained"));
+    assert!(coordinator.contains("a new request outlived a terminal"));
     assert!(!coordinator.contains("Avalonia"));
     assert!(app.contains("RemoteWorkspaceLaunchCoordinator.VerifyContract()"));
     assert!(app.contains("shared_workspace_launch=true"));

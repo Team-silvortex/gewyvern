@@ -956,6 +956,10 @@ counts once under `connections_with_samples`, and its final outcome still
 appears in `by_outcome`. The two connection counts sum to the number of
 reported rows, not the number of connections attempted by the client.
 
+For a saved timing report and an independent client completion count,
+the current checkout can [compare the two offline](http-evidence.md#compare-client-completions)
+without treating the difference as lost requests or changing the sample.
+
 `incomplete` is the original capture flag. Even when every reported row
 contributes samples, an admission failure may have prevented another socket
 from appearing at all. `nonzero_counters` preserves the nonzero values from

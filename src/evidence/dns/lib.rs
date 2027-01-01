@@ -5,12 +5,12 @@ mod receipt;
 mod tcp;
 mod udp;
 
-pub use gewyvern_evidence::Assessment;
+pub use gewyvern_evidence::{Assessment, CompletionCheck, CompletionRelation};
 pub use policy::{GapReason, Gaps, Messages};
 pub use receipt::{CaptureView, StatusCheck};
 use serde::Serialize;
 use std::collections::BTreeMap;
-pub use tcp::Tcp;
+pub use tcp::{DirectionGap, Tcp};
 pub use udp::{Packet, Udp, UdpWindow};
 
 pub const MAX_UDP_BYTES: u64 = 64 * 1024 * 1024;
@@ -21,9 +21,26 @@ const MAX_EXAMPLES: usize = 32;
 #[derive(Debug, PartialEq, Eq)]
 pub enum InputError {
     NoInput,
+    UdpRequired,
     InvalidUdp,
     InvalidTcp,
     InvalidStatus,
+}
+
+/// Counts from the client, not estimates from repeated IDs or missing replies.
+/// Missing values are distinct from an explicit zero.
+#[derive(Debug, Default, PartialEq, Eq, Serialize)]
+pub struct ClientContext {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub client_retransmissions: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub client_timeouts: Option<u64>,
+}
+
+impl ClientContext {
+    pub fn is_empty(&self) -> bool {
+        self.client_retransmissions.is_none() && self.client_timeouts.is_none()
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -36,6 +53,44 @@ pub struct Report {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub status_check: Option<StatusCheck>,
     pub tcp: Option<Tcp>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub completion_check: Option<CompletionCheck>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub client_context: Option<ClientContext>,
+}
+
+impl Report {
+    /// TCP supplies candidates only. A truncated or negative UDP reply is
+    /// still a completed UDP exchange, not a completed resolution.
+    /// Rechecking this window updates only supplied counts, including zero.
+    pub fn with_udp_client_counts(
+        mut self,
+        completed: Option<u64>,
+        context: ClientContext,
+    ) -> Result<Self, InputError> {
+        if completed.is_none() && context.is_empty() {
+            return Ok(self);
+        }
+        let udp = self.udp.as_ref().ok_or(InputError::UdpRequired)?;
+        if let Some(n) = completed {
+            CompletionCheck::replace(
+                &mut self.completion_check,
+                n,
+                udp.matched_pairs as u64,
+                &mut self.assessment,
+            );
+        }
+        if !context.is_empty() {
+            let prior = self
+                .client_context
+                .get_or_insert_with(ClientContext::default);
+            prior.client_retransmissions = context
+                .client_retransmissions
+                .or(prior.client_retransmissions);
+            prior.client_timeouts = context.client_timeouts.or(prior.client_timeouts);
+        }
+        Ok(self)
+    }
 }
 
 /// Status alone never supplies DNS evidence. UDP and TCP have independent scopes.
@@ -78,6 +133,8 @@ pub fn read(
         udp,
         status_check,
         tcp,
+        completion_check: None,
+        client_context: None,
     })
 }
 
@@ -96,13 +153,13 @@ impl Gaps {
         self.query_only + self.response_only + self.ambiguous_id + self.question_mismatch != 0
     }
 
-    fn classify<'a, T>(&mut self, group: &'a Group<T>) -> Result<(&'a T, &'a T), GapReason> {
+    fn classify<'a, T, P>(&mut self, group: &'a Group<T, P>) -> Result<(&'a T, &'a T), GapReason> {
         let p = policy::compiled();
         let state = p
             .finish(
                 group.query.is_some(),
                 group.response.is_some(),
-                group.repeated.is_some(),
+                group.repeated_query.is_some() || group.repeated_response.is_some(),
             )
             .next
             .unwrap_or_default();
@@ -133,35 +190,47 @@ pub struct GapExample<L> {
     pub repeated_response: Option<L>,
 }
 
-// Keep the first observation per direction and the first conflict. Repetition
-// invalidates the candidate even when it arrives after an apparent match.
-struct Group<T> {
-    query: Option<T>,
-    response: Option<T>,
-    repeated: Option<(bool, T)>,
+impl<L> GapExample<L> {
+    fn category(&self) -> (GapReason, bool, bool) {
+        (
+            self.reason,
+            self.repeated_query.is_some(),
+            self.repeated_response.is_some(),
+        )
+    }
 }
 
-impl<T> Default for Group<T> {
+// Keep only a position for each direction's first conflict. Repetition
+// invalidates the candidate even when it arrives after an apparent match.
+struct Group<T, P> {
+    query: Option<T>,
+    response: Option<T>,
+    repeated_query: Option<P>,
+    repeated_response: Option<P>,
+}
+
+impl<T, P> Default for Group<T, P> {
     fn default() -> Self {
         Self {
             query: None,
             response: None,
-            repeated: None,
+            repeated_query: None,
+            repeated_response: None,
         }
     }
 }
 
-impl<T> Group<T> {
-    fn add(&mut self, response: bool, message: T) {
-        let slot = if response {
-            &mut self.response
+impl<T, P: Copy> Group<T, P> {
+    fn add(&mut self, response: bool, message: T, position: P) {
+        let (slot, repeat) = if response {
+            (&mut self.response, &mut self.repeated_response)
         } else {
-            &mut self.query
+            (&mut self.query, &mut self.repeated_query)
         };
         if slot.is_none() {
             *slot = Some(message);
-        } else if self.repeated.is_none() {
-            self.repeated = Some((response, message));
+        } else {
+            repeat.get_or_insert(position);
         }
     }
 
@@ -171,24 +240,37 @@ impl<T> Group<T> {
         reason: GapReason,
         message_id: u16,
         connection_index: Option<usize>,
-        locate: impl Fn(&T) -> L,
+        locate: impl Fn(&T) -> P,
+        label: impl Fn(P) -> L,
     ) {
         if examples.len() == MAX_EXAMPLES {
-            return;
+            // Keep the earliest representative of every kind. A long run of
+            // unanswered IDs must not hide a later repeat or orphan response.
+            let category = (
+                reason,
+                self.repeated_query.is_some(),
+                self.repeated_response.is_some(),
+            );
+            if examples.iter().any(|g| g.category() == category) {
+                return;
+            }
+            let Some(i) = (1..examples.len()).rfind(|&i| {
+                examples[..i]
+                    .iter()
+                    .any(|e| e.category() == examples[i].category())
+            }) else {
+                return;
+            };
+            examples.remove(i);
         }
-        let (repeated_query, repeated_response) = match &self.repeated {
-            Some((false, value)) => (Some(locate(value)), None),
-            Some((true, value)) => (None, Some(locate(value))),
-            None => (None, None),
-        };
         examples.push(GapExample {
             reason,
             message_id,
             connection_index,
-            query: self.query.as_ref().map(&locate),
-            response: self.response.as_ref().map(&locate),
-            repeated_query,
-            repeated_response,
+            query: self.query.as_ref().map(&locate).map(&label),
+            response: self.response.as_ref().map(&locate).map(&label),
+            repeated_query: self.repeated_query.map(&label),
+            repeated_response: self.repeated_response.map(&label),
         });
     }
 }

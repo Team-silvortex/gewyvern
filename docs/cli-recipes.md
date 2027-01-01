@@ -6,7 +6,7 @@ Confirm the installed product line without loading runtime configuration:
 gewyvern --version
 ```
 
-This page keeps the practical command shelf for the active `2.9.x` line.
+This page keeps the practical command shelf for the active `2.10.x` line.
 
 Use it when you already understand the project shape and just want known-good
 commands for the runtime CLI, `gewyc`, socket ingest, and local integration
@@ -73,7 +73,7 @@ attention lists.
 ## Security Checks
 
 Use these when you want the shortest repeatable security shelf for the current
-`2.9.x` line:
+`2.10.x` line:
 
 ```bash
 cargo audit
@@ -123,6 +123,7 @@ From the repository root, try the synthetic examples without live capture:
 
 ```sh
 gewyvern evidence --help
+gewyvern evidence dns --udp docs/fixtures/dns-evidence-udp-synthetic.json
 gewyvern evidence dns --tcp docs/fixtures/dns-evidence-tcp-synthetic.json --json
 gewyvern evidence http --report docs/fixtures/http-evidence-timing-synthetic.json --json
 gewyvern evidence http2 --report docs/fixtures/http2-evidence-flow-synthetic.json
@@ -174,6 +175,70 @@ DATA refusal, post-dot failure and acceptance of a later transaction.
 Exit 0 means the evidence was observed, not that each request succeeded.
 Exit 3 still has a usable report on stdout. Exit 2 with `--json`
 has a machine-readable input error on stderr instead.
+
+### Compare Client Completions
+
+Add `--client-completed N` once to a supported command above. Use an
+unsigned decimal count (0 through 18446744073709551615) from the same
+connections and time window. Include completed errors, not just successes.
+
+| Example above | Option | What counts |
+| --- | --- | --- |
+| [DNS UDP](dns-evidence.md#compare-client-completions) | `--client-completed 1` | One unique pair, even though the reply is truncated. Negative replies count; TCP candidates do not. |
+| [HTTP/1.1 timing](http-evidence.md#compare-client-completions) | `--client-completed 4` | Four completed pairs including the 503, not the two interim replies. |
+| [HTTP/2 ordered](http2-evidence.md#compare-client-completions) | `--client-completed 2` | Both ends observed. A third stream reset. Directional captures lack this ordering. |
+| [gRPC status](grpc-evidence.md#compare-client-completions) | `--client-completed 3` | Three linked terminal statuses, two nonzero. HTTP 200 alone is insufficient. |
+| [OTLP over gRPC](otlp-evidence.md#compare-client-completions) | `--client-completed 5 --client-rejected-exports 2` | Four linked receipts and one failed call. Two exports report rejections, one partial and one total. |
+| [Redis timing](redis-evidence.md#compare-client-completions) | `--client-completed 8` | Eight isolated pairs. Three other replies lack associations, so the comparison exits 3 even with equal counts. |
+| [PostgreSQL recovery](postgres-evidence.md#compare-client-completions) | `--client-completed 7` | Seven cycles closed by ReadyForQuery. The two startup Ready messages do not count. |
+| [MySQL recovery](mysql-evidence.md#compare-client-completions) | `--client-completed 11` | Eleven terminal command replies, including four ERRs. A close expects no reply. |
+| [Memcached pipeline](memcached-evidence.md#compare-client-completions) | `--client-completed 8` | Eight uniquely paired replies, including errors, a miss and two NOOPs. Two quiet commands stayed silent. |
+| [MQTT resumption](mqtt-evidence.md#compare-client-completions) | `--client-completed 2` | One QoS 1 and one QoS 2 handshake. Neither the repeated PUBLISH nor the repeated PUBREL adds a completion. |
+| [Kafka retry](kafka-evidence.md#compare-client-completions) | `--client-completed 4 --client-acknowledged-batches 1` | Four Produce attempts with exact partition replies, but just one linked batch with a positive acknowledgement. |
+| [AMQP channels](amqp-evidence.md#compare-client-completions) | `--client-completed 6 --client-settled-deliveries 3` | Six publishes with broker ACK or NACK. Separately, three deliveries settled by the client. Count items, not frames. |
+| [NATS requests](nats-evidence.md#compare-client-completions) | `--client-completed 3 --client-received-replies 3` | Two answered requests and one 503. The two answered requests received three distinct replies in time. |
+| [SMTP recovery](smtp-evidence.md#compare-client-completions) | `--client-completed 3 --client-accepted-messages 1` | Three terminal DATA attempts. Only the last was accepted by the server. Not a mailbox delivery count. |
+
+Only `--client-completed` adds `completion_check` to JSON:
+`client_completed`, `observed_completed`, `absolute_difference` and
+`relation` (`equal`, `client_higher` or `observed_higher`). A mismatch
+sets `assessment` to `gaps` (exit 3). It is **not** a count of lost
+requests or packets. Agreement cannot settle a pending request, prove
+identity or clear other gaps. A reader or source without the necessary
+associations rejects the option (exit 2), rather than supplying a zero.
+
+Five readers accept a second comparison **on its own or alongside** the
+first. Supply only counts your client measures in the indicated units.
+Each check has its own `client_` and `observed_` counts, `relation` and
+`absolute_difference`. Either mismatch gives exit 3, without changing
+collector `incomplete`, counters or the list of affected connections.
+
+| Optional count | JSON field | Rust helper |
+| --- | --- | --- |
+| OTLP `--client-rejected-exports` | `export_rejection_check` | `otlp::compare_rejected_exports` |
+| Kafka `--client-acknowledged-batches` | `batch_ack_check` | `kafka::compare_acknowledged_batches` |
+| AMQP `--client-settled-deliveries` | `delivery_settlement_check` | `amqp::compare_settled_deliveries` |
+| NATS `--client-received-replies` | `reply_receipt_check` | `nats::compare_received_replies` |
+| SMTP `--client-accepted-messages` | `message_acceptance_check` | `smtp::compare_accepted_messages` |
+
+OTLP requires an export trace. Kafka, AMQP and NATS comparisons require
+ordered traces. SMTP also accepts saved DATA turns, without inferring any
+recipient information. DNS accepts `--client-retransmissions` and
+`--client-timeouts` as **context only** in `client_context`. Neither
+repeated IDs nor missing replies establish these client decisions.
+
+In this checkout all 14 readers expose `diagnose_with_client_completed(text, n)`
+in `gewyvern::evidence::<reader>`. For the five checks above, pass a report
+from `diagnose(text)` or the completion helper and the second count to the
+corresponding Rust helper without rereading the file. DNS uses a UDP
+export for the completion helper. With multiple sources or client context,
+use `dns::diagnose_with_status(udp, tcp, status)?.with_udp_client_counts(completed, context)`.
+Client counts are independent inputs, never taken from the report.
+
+When correcting a count on the **same** Rust report, `compare_ordered`
+and DNS `with_udp_client_counts` replace the previous completion check.
+A corrected match restores the assessment from before that check, including
+any original gaps or lack of observations. It never repairs the source.
 
 ## Validation JSON Recipes
 

@@ -2,11 +2,42 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 
 internal static class DesktopApplicationLifecycle
 {
     private static readonly string[] RequiredMenuItems =
         ["About Leserpent", "Learning Center...", "Connection...", "Language...", "Show Leserpent", "Quit Leserpent"];
+
+    // One desktop lifetime and UI thread. Rebuilding the localized menu
+    // must not grant a second quit while the first is still pending.
+    private static bool preparingQuit;
+
+    internal static async Task<bool> TryQuitAsync(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        if (preparingQuit) return false;
+        var reviews = desktop.Windows.OfType<SavedEvidenceWindow>()
+            .Where(w => w.NeedsCheckpointBeforeClose).ToArray();
+        if (reviews.Length == 0) return desktop.TryShutdown(0);
+
+        // Do not close the Hub or a sibling before all reviews agree to
+        // leave. Even a briefly opened window retires the old request.
+        preparingQuit = true;
+        try
+        {
+            var windows = desktop.Windows.ToArray();
+            var interrupted = false;
+            using var watch = Window.WindowOpenedEvent.AddClassHandler<Window>(
+                (_, _) => interrupted = true, RoutingStrategies.Direct | RoutingStrategies.Bubble,
+                handledEventsToo: true);
+            var decisions = await Task.WhenAll(reviews.Select(w => w.PrepareCheckpointCloseAsync()));
+            if (decisions.Any(ready => !ready) || interrupted || !desktop.Windows.SequenceEqual(windows)
+                || desktop.Windows.OfType<SavedEvidenceWindow>().Any(w => w.NeedsCheckpointBeforeClose))
+                return false;
+            return desktop.TryShutdown(0);
+        }
+        finally { preparingQuit = false; }
+    }
 
     public static void Configure(
         Application application,
@@ -75,7 +106,7 @@ internal static class DesktopApplicationLifecycle
         appMenu.Items.Add(new NativeMenuItemSeparator());
         appMenu.Items.Add(Item(
             localization.Text(DesktopTextKey.QuitLeserpent),
-            () => desktop.TryShutdown(0),
+            async () => await TryQuitAsync(desktop),
             new KeyGesture(Key.Q, KeyModifiers.Meta)));
 
         var windowMenu = new NativeMenu();

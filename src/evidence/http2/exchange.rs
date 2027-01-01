@@ -31,6 +31,15 @@ pub struct Event {
     pub modeled_credit_after: Option<Credit>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+/// Which half-closes were not observed on a still-pending request.
+pub enum PendingEnds {
+    Request,
+    Response,
+    Both,
+}
+
 #[derive(Debug, Serialize)]
 pub struct Request {
     pub connection_index: usize,
@@ -43,6 +52,8 @@ pub struct Request {
     pub response_end_at: Option<usize>,
     pub reset_at: Option<usize>,
     pub state: State,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pending_ends: Option<PendingEnds>,
 }
 
 impl Request {
@@ -67,15 +78,9 @@ impl Request {
         }
         if matches!(frame, Frame::RstStream { .. }) {
             self.reset_at = Some(j);
-            // A server can send RST_STREAM(NO_ERROR) after a complete response.
-            // Preserve the response and never manufacture a client END_STREAM.
-            if self.state == State::Pending {
-                self.state = if self.response_end_at.is_some() {
-                    State::ResponseEndedThenReset
-                } else {
-                    State::Reset
-                };
-            }
+            // A reset is evidence, not an END_STREAM. stream.gewy decides
+            // whether the already observed ends leave a completed exchange.
+            self.update_state();
             return Ok(());
         }
         let end = match from {
@@ -166,6 +171,7 @@ impl Tracker {
                 response_end_at: None,
                 reset_at: None,
                 state: State::Pending,
+                pending_ends: None,
             });
             return Ok(Some(index));
         }
@@ -230,7 +236,18 @@ fn observe(
     summary.peak_open_requests = summary.peak_open_requests.max(tracker.peak);
     summary.apply(compiled().peak(tracker.peak));
     for index in first..summary.requests.len() {
-        let action = compiled().summary(summary.requests[index].state, None);
+        let request = &mut summary.requests[index];
+        // Project only after all events, including late resets and ID reuse.
+        // An absent END_STREAM on a settled or ambiguous stream is not pending.
+        if request.state == State::Pending {
+            request.pending_ends = match (request.request_end_at, request.response_end_at) {
+                (None, None) => Some(PendingEnds::Both),
+                (None, Some(_)) => Some(PendingEnds::Request),
+                (Some(_), None) => Some(PendingEnds::Response),
+                (Some(_), Some(_)) => None,
+            };
+        }
+        let action = compiled().summary(request.state, None);
         gap |= summary.apply(action).mark.is_some();
     }
     Ok(Observation {

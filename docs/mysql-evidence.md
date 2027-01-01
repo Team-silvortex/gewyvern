@@ -46,6 +46,26 @@ A saved summary is not a substitute for a report.
   A missing preparation does not erase an actual error reply. A withheld
   socket has no usable event prefix. Loss can also occur without a socket.
 
+## Compare Client Completions
+
+Use an ordered `mysql_classic_exchange_trace`. Count one **terminal
+command reply** per completed or failed command. A prepare with outstanding
+metadata or a result with `MORE_RESULTS` is not final. An ERR that ends
+a chain counts once, even if earlier parts succeeded. Backend-only
+events cannot establish these boundaries for a [comparison](cli-recipes.md#compare-client-completions) (exit 2).
+
+```sh
+gewyvern evidence mysql --report docs/fixtures/mysql-evidence-prepared-synthetic.json --client-completed 6
+gewyvern evidence mysql --report docs/fixtures/mysql-evidence-pending-synthetic.json --client-completed 3 --json
+```
+
+The prepared trace has ten commands but **six** terminal replies (exit 0).
+Two long-data sends and two closes expect no reply and are not pending.
+The pending trace has three terminal replies, three open commands and
+one close. One ERR is observable without a matching preparation. That
+missing link and the open commands remain gaps despite equal counts
+(exit 3). Inspect `awaiting` on each pending command for the next boundary.
+
 ## Produce an Ordered Trace
 
 A client adapter must supply a contiguous, ordered **command-phase**
@@ -152,7 +172,7 @@ Use JSON for all commands and parts.
 | Exit | Meaning |
 | --- | --- |
 | 0 | `observed` with no detected gap. An error can be fully observed. |
-| 3 | `gaps` or `no_observations`. Use the report on stdout. Inspect loss counters, `gap_connection_indexes`, `unmatched_statement_indexes` and open commands. |
+| 3 | `gaps` or `no_observations`. On stdout check `completion_check` if requested, then counters, `gap_connection_indexes`, `unmatched_statement_indexes` and open commands. |
 | 2 | Invalid options, file or evidence. No partial report. With `--json`, a single error on stderr: `evidence_mysql_options_invalid`, `evidence_mysql_read_failed` or `evidence_mysql_report_invalid`. |
 
 Both sources admit up to 64 connections. Backend rows allow 32 events;

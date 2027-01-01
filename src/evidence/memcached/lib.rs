@@ -6,6 +6,7 @@ mod policy;
 use gewyvern_evidence::framed::{self, Connection, Layout, Source};
 pub use gewyvern_evidence::framed::{InputError, MAX_REPORT_BYTES};
 use gewyvern_evidence::observations::present;
+pub use gewyvern_evidence::{CompletionCheck, CompletionRelation};
 mod reply;
 pub use exchange::{Boundary, Exchange, Pipeline, Request};
 pub use policy::{Counts, ExchangeSummary, State};
@@ -143,6 +144,15 @@ impl Connection for Observation {
 
 pub fn diagnose(text: &str) -> Result<Report, InputError> {
     read(text, policy::compiled())
+}
+
+/// Count only uniquely paired replies. A matched quiet boundary settles
+/// the wait, not the outcome of each silent command before it.
+pub fn diagnose_with_client_completed(
+    text: &str,
+    client_completed: u64,
+) -> Result<Report, InputError> {
+    diagnose(text)?.compare_ordered(client_completed, |s, _| s.paired_replies)
 }
 
 fn read(text: &str, policy: &Policy) -> Result<Report, InputError> {

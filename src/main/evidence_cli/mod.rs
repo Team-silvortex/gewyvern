@@ -20,7 +20,7 @@ mod smtp;
 
 use gewyvern::evidence::{Assessment, FramedInputError};
 use gewyvern::machine_error::{ErrorCategory, MachineError};
-use preview::{examples, gap_lines, ranked, tcp_counters, verdict};
+use preview::{comparison, examples, tcp_counters, verdict};
 use silvortex_bounded_io::read_bounded_utf8_regular_file;
 use std::path::Path;
 
@@ -40,50 +40,59 @@ macro_rules! report_reader {
             run: $protocol::run,
         }
     };
-    ($protocol:ident, $label:literal) => {
-        report_reader!($protocol, $label, $protocol::explain)
+    ($protocol:ident, $label:literal, compare($unsupported:ident) $(, also($flag:literal, $extra:ident))?) => {
+        report_reader!(@report $protocol, $label, $protocol::explain, $unsupported $(; $flag, $extra)?)
     };
-    ($protocol:ident, $label:literal, framed) => {
-        report_reader!($protocol, $label, |err| {
+    ($protocol:ident, $label:literal, framed, compare($unsupported:ident) $(, also($flag:literal, $extra:ident))?) => {
+        report_reader!(@report $protocol, $label, |err| {
             frame_error(
                 err,
                 $label,
                 gewyvern::evidence::$protocol::MAX_REPORT_BYTES,
                 $protocol::EXPECTED,
                 $protocol::EVENT_ERROR,
+                concat!("--client-completed" $(, " or ", $flag)?),
             )
-        })
+        }, $unsupported $(; $flag, $extra)?)
     };
-    ($protocol:ident, $label:literal, $explain:expr) => {
+    (@extra) => { None };
+    (@extra $flag:literal) => { Some($flag) };
+    (@report $protocol:ident, $label:literal, $explain:expr, $unsupported:ident $(; $flag:literal, $extra:ident)?) => {
         Reader {
             name: stringify!($protocol),
             help: $protocol::HELP,
             run: |args| {
-                use gewyvern::evidence::$protocol::{MAX_REPORT_BYTES, diagnose};
-                let (path, json) = report_args(
+                use gewyvern::evidence::$protocol as reader;
+                const OPTIONS: &str = concat!("evidence_", stringify!($protocol), "_options_invalid");
+                const ENCODE: &str = concat!("evidence_", stringify!($protocol), "_encode_failed");
+                let options = report_args(
                     args,
-                    concat!("evidence_", stringify!($protocol), "_options_invalid"),
+                    OPTIONS,
                     $protocol::HELP,
+                    report_reader!(@extra $($flag)?),
                 )?;
                 let raw = read_file(
-                    path,
-                    MAX_REPORT_BYTES,
+                    options.path,
+                    reader::MAX_REPORT_BYTES,
                     concat!($label, " report"),
                     concat!("evidence_", stringify!($protocol), "_read_failed"),
                 )?;
-                let report = diagnose(&raw).map_err(|err| {
-                    input(
-                        concat!("evidence_", stringify!($protocol), "_report_invalid"),
-                        ($explain)(err),
-                    )
-                })?;
-                emit(
-                    &report,
-                    &report.assessment,
-                    json,
-                    concat!("evidence_", stringify!($protocol), "_encode_failed"),
-                    $protocol::render,
-                )
+                let invalid = |err| {
+                    let code = match &err {
+                        reader::InputError::$unsupported => OPTIONS,
+                        _ => concat!("evidence_", stringify!($protocol), "_report_invalid"),
+                    };
+                    input(code, ($explain)(err))
+                };
+                let report = match options.client_completed {
+                    Some(n) => reader::diagnose_with_client_completed(&raw, n),
+                    None => reader::diagnose(&raw),
+                }.map_err(invalid)?;
+                $(if let Some(n) = options.additional {
+                    let checked = reader::$extra(report, n).map_err(invalid)?;
+                    return emit(&checked, &checked.report.assessment, options.json, ENCODE, $protocol::render_checked);
+                })?
+                emit(&report, &report.assessment, options.json, ENCODE, $protocol::render)
             },
         }
     };
@@ -143,6 +152,7 @@ fn frame_error(
     limit: u64,
     expected: &str,
     event: &str,
+    flags: &str,
 ) -> String {
     match err {
         FramedInputError::TooLarge => format!("{name} report exceeds {limit} bytes"),
@@ -153,6 +163,9 @@ fn frame_error(
         FramedInputError::InvalidEvent(i, j) => format!("{event} at connections[{i}].events[{j}]"),
         FramedInputError::InconsistentCoverage => format!(
             "inconsistent {name} coverage: check incomplete, counters and connection outcomes"
+        ),
+        FramedInputError::OrderedTraceRequired => format!(
+            "{flags} requires an ordered {name} exchange trace; backend events alone cannot establish request completions"
         ),
     }
 }
@@ -174,13 +187,29 @@ fn read_file(
     })
 }
 
+fn client_count(value: Option<&str>) -> Option<u64> {
+    value
+        .filter(|s| s.bytes().all(|b| b.is_ascii_digit()))?
+        .parse()
+        .ok()
+}
+
+struct ReportArgs<'a> {
+    path: &'a str,
+    json: bool,
+    client_completed: Option<u64>,
+    additional: Option<u64>,
+}
+
 fn report_args<'a>(
     args: &'a [String],
     code: &'static str,
     help: &'static str,
-) -> Result<(&'a str, bool), MachineError> {
+    extra_flag: Option<&str>,
+) -> Result<ReportArgs<'a>, MachineError> {
     let invalid = || input(code, help);
-    let (mut path, mut json) = (None, false);
+    let (mut path, mut json, mut client_completed) = (None, false, None);
+    let mut additional = None;
     let mut args = args.iter().map(String::as_str);
     while let Some(arg) = args.next() {
         match arg {
@@ -192,10 +221,21 @@ fn report_args<'a>(
                         .ok_or_else(invalid)?,
                 );
             }
+            "--client-completed" if client_completed.is_none() => {
+                client_completed = Some(client_count(args.next()).ok_or_else(invalid)?);
+            }
+            _ if extra_flag == Some(arg) && additional.is_none() => {
+                additional = Some(client_count(args.next()).ok_or_else(invalid)?);
+            }
             _ => return Err(invalid()),
         }
     }
-    Ok((path.ok_or_else(invalid)?, json))
+    Ok(ReportArgs {
+        path: path.ok_or_else(invalid)?,
+        json,
+        client_completed,
+        additional,
+    })
 }
 
 fn emit<T: serde::Serialize>(

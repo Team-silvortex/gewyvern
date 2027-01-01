@@ -1,9 +1,12 @@
 use gewyvern::evidence::memcached::{ReplyView, Report, State};
 
-pub(super) const HELP: &str = "gewyvern evidence memcached --report REPORT.json [--json]
+pub(super) const HELP: &str =
+    "gewyvern evidence memcached --report REPORT.json [--client-completed N] [--json]
   Read a capture-memcached v1 binary reply report or a separate ordered
   memcached_binary_exchange_trace v1 file with sanitized client tags.
   Only the trace can show request pipelines or pair requests with replies.
+  --client-completed N: ordered trace only. Count paired replies including
+  errors, misses and NOOP, not silent commands. A difference is not a loss count.
   Silence is not proof of a successful write or a cache miss.
   No capture, cache connection, runtime configuration or state writes.
   Exit 0: observed, including errors; 3: gaps or no observations; 2: input error.";
@@ -51,39 +54,35 @@ fn trace_examples(report: &Report) {
             p.first_request_index, p.requests
         );
     }
-    for (i, j, problem) in rows
-        .clone()
-        .flat_map(|(i, e)| {
-            e.unmatched_reply_indexes
-                .iter()
-                .map(move |j| (i, j, "unmatched"))
-                .chain(
-                    e.ambiguous_reply_indexes
-                        .iter()
-                        .map(move |j| (i, j, "ambiguous")),
-                )
-        })
-        .take(4)
-    {
+    let problems = rows.clone().flat_map(|(i, e)| {
+        e.unmatched_reply_indexes
+            .iter()
+            .map(move |j| (i, j, "unmatched"))
+            .chain(
+                e.ambiguous_reply_indexes
+                    .iter()
+                    .map(move |j| (i, j, "ambiguous")),
+            )
+    });
+    for (i, j, problem) in super::preview::varied(problems, [4], |&(_, _, why)| (0, why)) {
         println!("  connections[{i}].events[{j}]: {problem} reply");
     }
     let requests = rows.flat_map(|(i, e)| e.requests.iter().map(move |r| (i, r)));
-    for (i, r) in requests
-        .clone()
-        .filter(|(_, r)| matches!(r.state, State::Pending | State::Ambiguous))
-        .take(4)
-    {
-        println!(
-            "  connections[{i}].events[{}] {}: {:?} request",
-            r.request_index,
-            r.operation.name(),
-            r.state
-        );
-    }
-    for (i, r) in requests
-        .filter(|(_, r)| r.state == State::QuietWithoutReply)
-        .take(4)
-    {
+    for (i, r) in super::preview::varied(requests, [4, 4], |(_, r)| {
+        let level = match r.state {
+            State::Pending | State::Ambiguous => 0,
+            State::QuietWithoutReply => 1,
+            State::Replied => 2,
+        };
+        (
+            level,
+            (
+                r.state,
+                r.operation.quiet(),
+                r.boundary.as_ref().map(|b| b.operation),
+            ),
+        )
+    }) {
         if let Some(boundary) = r.boundary {
             println!(
                 "  connections[{i}].events[{}] {}: no reply observed; {} reply @{}",
@@ -92,16 +91,19 @@ fn trace_examples(report: &Report) {
                 boundary.operation.name().to_ascii_uppercase(),
                 boundary.reply_index
             );
+        } else {
+            println!(
+                "  connections[{i}].events[{}] {}: {:?} request",
+                r.request_index,
+                r.operation.name(),
+                r.state
+            );
         }
     }
 }
 
 pub(super) fn render(report: &Report) {
-    let label = super::verdict(
-        &report.assessment,
-        "no replies observed",
-        "gaps; check coverage and unresolved requests or replies",
-    );
+    let label = super::verdict(&report.assessment, "no replies observed", "gaps");
     let t = &report.totals;
     println!("Memcached binary evidence: {label}");
     println!(
@@ -128,6 +130,17 @@ pub(super) fn render(report: &Report) {
             "  Unmatched replies: {}; ambiguous replies: {}",
             s.unmatched_replies, s.ambiguous_replies
         );
+        if let Some(check) = &report.completion_check {
+            super::comparison(
+                check,
+                "paired Memcached replies including misses and errors",
+            );
+        }
+        if s.quiet_without_reply != 0 || s.pending_requests != 0 {
+            println!(
+                "  Bounded silence is not a reply. Pending requests have no reply or matching boundary yet."
+            );
+        }
         trace_examples(report);
     } else {
         let peak = report
@@ -142,21 +155,19 @@ pub(super) fn render(report: &Report) {
             );
         }
         println!("  Replies only: request count, pipeline and request associations are unknown.");
-        super::gap_lines(&report.gap_connection_indexes, |i| {
-            &report.observations[i].outcome
-        });
-        if let Some(c) = &report.counters
-            && report.incomplete == Some(true)
-        {
-            super::tcp_counters(c);
-        }
+        super::preview::framed_gaps(report);
     }
     let replies = report
         .observations
         .iter()
         .enumerate()
         .flat_map(|(i, o)| o.replies.iter().map(move |v| (i, v)));
-    for (i, v) in super::ranked(replies, [6, 4], |(_, v)| usize::from(!v.reply.is_error())) {
+    for (i, v) in super::preview::varied(replies, [6, 4], |(_, v)| {
+        (
+            usize::from(!v.reply.is_error()),
+            (v.reply.operation, v.request_index.is_some(), v.reply.result),
+        )
+    }) {
         reply(i, v);
     }
     println!(

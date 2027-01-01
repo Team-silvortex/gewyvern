@@ -19,20 +19,13 @@ internal sealed partial class SavedEvidenceWindow
 
     private void ShowTimeline(SavedComparison result)
     {
-        var t = result.Timeline;
-        if (t.Causality != "not_established")
-            throw new InvalidDataException("Unexpected timeline inference");
-
-        void Line(string id, string text, IBrush color)
+        TimelineLines(result.Timeline, (id, text, color) =>
         {
             var label = Label(text, color);
             Identify(label, $"timeline-{id}", text);
             timeline.Children.Add(label);
-        }
+        });
 
-        var duration = t.OverlapMs ?? t.SeparationMs;
-        var interval = duration is { } ms ? $"  ·  {ms} ms" : "";
-        Line("recorded", $"{Text("time_recorded")}    {TimeRelation(t.Reported)}{interval}", LeserpentTheme.Primary);
         if (result.Left.Capture?.Facts is { FirstMs: { } a0, LastMs: { } a1 } a
             && result.Right.Capture?.Facts is { FirstMs: { } b0, LastMs: { } b1 } b)
         {
@@ -45,8 +38,19 @@ internal sealed partial class SavedEvidenceWindow
             };
             AddTrack(tracks, 0, "A", a0, a1, a.Count, start, end, LeserpentTheme.Accent);
             AddTrack(tracks, 1, "B", b0, b1, b.Count, start, end, LeserpentTheme.Primary);
-            timeline.Children.Add(tracks);
+            timeline.Children.Insert(1, tracks);
         }
+        timeline.IsVisible = true;
+    }
+
+    private void TimelineLines(SavedTimeline t, Action<string, string, IBrush> Line)
+    {
+        if (t.Causality != "not_established")
+            throw new InvalidDataException("Unexpected timeline inference");
+
+        var duration = t.OverlapMs ?? t.SeparationMs;
+        var interval = duration is { } ms ? $"  ·  {ms} ms" : "";
+        Line("recorded", $"{Text("time_recorded")}    {TimeRelation(t.Reported)}{interval}", LeserpentTheme.Primary);
 
         foreach (var (side, gap) in new[] { ("A", t.LeftGap), ("B", t.RightGap) })
         {
@@ -72,7 +76,6 @@ internal sealed partial class SavedEvidenceWindow
         }
         Line("estimate", $"{Text("time_estimate")}    {TimeRelation(t.Aligned)}", LeserpentTheme.Body);
         Line("boundary", Text("time_boundary"), LeserpentTheme.Muted);
-        timeline.IsVisible = true;
     }
 
     // A visit is for the named, rendered controls, not just the last DTO.

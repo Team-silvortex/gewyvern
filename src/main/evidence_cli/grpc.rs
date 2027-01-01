@@ -1,13 +1,16 @@
 use gewyvern::evidence::grpc::{
     InputError, MAX_REPORT_BYTES, MessageTotals, Outcome, Partial, Report, Request, StatusSource,
 };
-use gewyvern::evidence::http2::{Issue, Side};
+use gewyvern::evidence::http2::{self, Issue, Side};
 
-pub(super) const HELP: &str = "gewyvern evidence grpc --report REPORT.json [--json]
+pub(super) const HELP: &str =
+    "gewyvern evidence grpc --report REPORT.json [--client-completed N] [--json]
   Read a grpc_exchange_trace v1 with ordered HTTP/2 frames, gRPC request
   markers, message lengths and explicit terminal status. HTTP 200 alone
   is not RPC success. A reset is not a grpc-status.
   A capture-http2 report or http2_exchange_trace is transport evidence only.
+  --client-completed N: grpc_exchange_trace only. Count linked terminal
+  grpc-status values, including errors. A difference is not a loss count.
   No network, capture, startup, raw headers, payloads or runtime state writes.
   Exit 0: observed, including RPC errors; 3: gaps or no RPC observations; 2: input error.";
 
@@ -27,6 +30,7 @@ pub(super) fn explain(err: InputError) -> String {
         InputError::InconsistentCoverage => {
             "inconsistent HTTP/2 coverage: check counters, directions and capacity".into()
         }
+        InputError::OrderedTraceRequired => "--client-completed requires a grpc_exchange_trace; HTTP/2 alone cannot verify RPC results".into(),
     }
 }
 
@@ -37,11 +41,12 @@ fn activity(name: &str, t: &MessageTotals) {
     );
 }
 
-fn priority(request: &Request) -> usize {
+fn priority(request: &Request, stream: Option<&http2::Request>) -> usize {
     match request.outcome {
         Outcome::StatusError if request.http_status == Some(200) => 0,
         Outcome::MissingStatus | Outcome::Ambiguous | Outcome::Pending => 1,
         _ if request.client.partial.is_some() || request.server.partial.is_some() => 1,
+        _ if stream.is_some_and(|s| s.pending_ends.is_some()) => 1,
         Outcome::StatusError | Outcome::ResetWithoutStatus => 2,
         _ if request.reset.is_some() => 2,
         Outcome::StatusOk => 3,
@@ -55,7 +60,7 @@ fn sender(side: Side) -> &'static str {
     }
 }
 
-fn request(n: usize, r: &Request) {
+fn request(n: usize, r: &Request, stream: Option<&http2::Request>) {
     let http = r
         .http_status
         .map_or_else(|| "unknown".into(), |code| code.to_string());
@@ -92,6 +97,12 @@ fn request(n: usize, r: &Request) {
             "    events[{}] {sender} RST_STREAM code {}",
             reset.event_index, reset.error_code
         );
+        if r.grpc_status.is_some() {
+            println!("    Reset after terminal status; the RPC result still counts once.");
+        }
+    }
+    if let Some(reason) = stream.and_then(super::http2::pending_reason) {
+        println!("    HTTP/2 at trace end: {reason}.");
     }
     for (name, side) in [("client", &r.client), ("server", &r.server)] {
         match &side.partial {
@@ -118,16 +129,23 @@ fn request(n: usize, r: &Request) {
     }
 }
 
-pub(super) fn render(report: &Report) {
-    let label = super::verdict(&report.assessment, "no RPC observations", "gaps");
-    println!("gRPC evidence: {label} ({})", report.source_kind);
+pub(super) fn render_coverage(report: &Report) {
     let transport = &report.transport;
+    let totals = &transport.totals;
+    let resets = if transport.source_kind == "http2_server_frames" {
+        format!(
+            "server resets {}; client not captured",
+            totals.server.resets
+        )
+    } else {
+        format!(
+            "client/server resets {}/{}",
+            totals.client.resets, totals.server.resets
+        )
+    };
     println!(
-        "  HTTP/2: {} connections, {} stream IDs within sockets; client/server resets {}/{}",
-        report.connections,
-        transport.totals.streams,
-        transport.totals.client.resets,
-        transport.totals.server.resets
+        "  HTTP/2: {} connections, {} stream IDs within sockets; {resets}",
+        report.connections, totals.streams
     );
     let Some(s) = &report.exchange_summary else {
         println!(
@@ -136,6 +154,7 @@ pub(super) fn render(report: &Report) {
         println!(
             "  Supply an independent grpc_exchange_trace for request and message associations."
         );
+        super::http2::render_transport(transport);
         return;
     };
     println!(
@@ -154,19 +173,36 @@ pub(super) fn render(report: &Report) {
         s.ambiguous,
         s.unlinked.len()
     );
+    if let Some(check) = &report.completion_check {
+        super::comparison(check, "linked terminal grpc-status, including errors");
+    }
+    if s.missing_status != 0 || s.pending != 0 || s.reset_without_status != 0 {
+        println!(
+            "  Only linked terminal grpc-status values count. A reset, missing status or open call does not establish capture loss."
+        );
+    }
     if let Some(t) = &transport.exchange_summary {
         println!(
-            "  Peak open requests on one socket: {}; association issues: {}; credit conflicts: {}",
-            t.peak_open_requests, t.association_issues, t.credit_conflicts
+            "  Peak open requests on one socket: {}; association issues: {}; credit conflicts: {}; HTTP/2 still pending: {}",
+            t.peak_open_requests, t.association_issues, t.credit_conflicts, t.pending
         );
     }
     activity("Client", &s.client);
     activity("Server", &s.server);
+}
+
+pub(super) fn render(report: &Report) {
+    let label = super::verdict(&report.assessment, "no RPC observations", "gaps");
+    println!("gRPC evidence: {label} ({})", report.source_kind);
+    render_coverage(report);
+    let Some(s) = &report.exchange_summary else {
+        return;
+    };
     println!(
         "  Requests with multiple messages: client {}, server {}, both {}",
         s.repeated_client, s.repeated_server, s.repeated_both
     );
-    for item in s.unlinked.iter().take(4) {
+    for item in super::preview::varied(&s.unlinked, [4], |item| (0, item.issue)) {
         let i = item.connection_index;
         let j = item.event_index;
         let why = match item.issue {
@@ -187,8 +223,27 @@ pub(super) fn render(report: &Report) {
             item.message_headers.len()
         );
     }
-    for (n, r) in super::examples(&s.requests, [4; 4], priority) {
-        request(n, r);
+    let stream = |i: usize| {
+        report
+            .transport
+            .exchange_summary
+            .as_ref()
+            .and_then(|t| t.requests.get(i))
+    };
+    for (n, r) in super::preview::varied(s.requests.iter().enumerate(), [4; 4], |&(i, r)| {
+        let h2 = stream(i);
+        (
+            priority(r, h2),
+            (
+                r.outcome,
+                r.reset.is_some(),
+                h2.and_then(super::http2::pending_reason),
+                r.client.partial.as_ref().map(std::mem::discriminant),
+                r.server.partial.as_ref().map(std::mem::discriminant),
+            ),
+        )
+    }) {
+        request(n, r, stream(n));
     }
     println!(
         "  Counts describe observed messages, not the service definition. Use --json for all indexes."

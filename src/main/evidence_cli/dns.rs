@@ -1,16 +1,19 @@
-use super::{MachineError, emit, input, read_file};
+use super::{MachineError, client_count, emit, input, read_file};
 use gewyvern::evidence::dns::{
-    self, Assessment, GapExample, GapReason, Gaps, InputError, Messages, Report,
+    self, Assessment, ClientContext, GapExample, GapReason, Gaps, InputError, Messages, Report,
 };
 
 pub(super) const HELP: &str =
     "gewyvern evidence dns [--udp EXPORT.json [--status STATUS.json]] [--tcp REPORT.json] [--json]
+  [--client-completed N] [--client-retransmissions N] [--client-timeouts N]
   Read a saved UDP/53 capture export or capture-dns-tcp report, or both.
   No live capture, DNS queries, runtime configuration or state writes.
   UDP: unique question matches and observed intervals. TCP: candidates only.
+  Client counts require --udp. Compare completed UDP exchanges (including
+  TC and negative replies). Retransmissions and timeouts are context only.
   --status compares UDP metadata only, not liveness or window identity.
   Never proves resolution, timeout or retry. No names or payloads in output.
-  Exit 0: observed pairs; 3: gaps or no observations; 2: input error.";
+  Exit 0: observed pairs; 3: gaps, count mismatch or no observations; 2: input error.";
 
 fn read(path: Option<&str>, limit: u64, source: &str) -> Result<Option<String>, MachineError> {
     path.map(|p| read_file(p, limit, source, "evidence_dns_read_failed"))
@@ -21,7 +24,22 @@ pub(super) fn run(rest: &[String]) -> Result<i32, MachineError> {
     let invalid = || input("evidence_dns_options_invalid", HELP);
     let mut args = rest.iter().map(String::as_str);
     let (mut udp, mut tcp, mut status, mut json) = (None, None, None, false);
+    let mut completed = None;
+    let mut context = ClientContext::default();
     while let Some(arg) = args.next() {
+        let counter = match arg {
+            "--client-completed" => Some(&mut completed),
+            "--client-retransmissions" => Some(&mut context.client_retransmissions),
+            "--client-timeouts" => Some(&mut context.client_timeouts),
+            _ => None,
+        };
+        if let Some(slot) = counter {
+            if slot.is_some() {
+                return Err(invalid());
+            }
+            *slot = Some(client_count(args.next()).ok_or_else(invalid)?);
+            continue;
+        }
         let slot = match arg {
             "--udp" if udp.is_none() => &mut udp,
             "--tcp" if tcp.is_none() => &mut tcp,
@@ -38,18 +56,31 @@ pub(super) fn run(rest: &[String]) -> Result<i32, MachineError> {
                 .ok_or_else(invalid)?,
         );
     }
-    if udp.is_none() && (status.is_some() || tcp.is_none()) {
+    if udp.is_none()
+        && (status.is_some() || tcp.is_none() || completed.is_some() || !context.is_empty())
+    {
         return Err(invalid());
     }
     let udp = read(udp, dns::MAX_UDP_BYTES, "UDP export")?;
     let tcp = read(tcp, dns::MAX_TCP_BYTES, "TCP report")?;
     let status = read(status, dns::MAX_STATUS_BYTES, "UDP status")?;
-    let report = dns::diagnose_with_status(udp.as_deref(), tcp.as_deref(), status.as_deref()).map_err(|error| match error {
-        InputError::NoInput => invalid(),
-        InputError::InvalidUdp => input("evidence_dns_udp_invalid", "expected a UDP/53 capture export with consistent counters and packet facts, not status.json"),
-        InputError::InvalidTcp => input("evidence_dns_tcp_invalid", "expected a consistent capture-dns-tcp report (dns_tcp_frames v1)"),
-        InputError::InvalidStatus => input("evidence_dns_status_invalid", "expected a UDP status.json with consistent capture metadata"),
-    })?;
+    let report = dns::diagnose_with_status(udp.as_deref(), tcp.as_deref(), status.as_deref())
+        .and_then(|r| r.with_udp_client_counts(completed, context))
+        .map_err(|error| match error {
+            InputError::NoInput | InputError::UdpRequired => invalid(),
+            InputError::InvalidUdp => input(
+                "evidence_dns_udp_invalid",
+                "expected a UDP/53 capture export with consistent counters and packet facts, not status.json",
+            ),
+            InputError::InvalidTcp => input(
+                "evidence_dns_tcp_invalid",
+                "expected a consistent capture-dns-tcp report (dns_tcp_frames v1)",
+            ),
+            InputError::InvalidStatus => input(
+                "evidence_dns_status_invalid",
+                "expected a UDP status.json with consistent capture metadata",
+            ),
+        })?;
     emit(
         &report,
         &report.assessment,
@@ -90,6 +121,24 @@ fn details(messages: &Messages, gaps: &Gaps) {
     );
 }
 
+fn show_gaps<L: std::fmt::Display>(gaps: &[GapExample<L>]) {
+    for (_, gap) in super::examples(gaps, [1; 7], |gap| match gap.reason {
+        GapReason::AmbiguousId
+            if gap.repeated_query.is_some() && gap.repeated_response.is_some() =>
+        {
+            6
+        }
+        GapReason::AmbiguousId if gap.repeated_query.is_some() => 0,
+        GapReason::AmbiguousId => 1,
+        GapReason::QueryOnly => 2,
+        GapReason::ResponseOnly => 3,
+        GapReason::QuestionMismatch => 4,
+        GapReason::ReversedPair => 5,
+    }) {
+        show_gap(gap);
+    }
+}
+
 fn show_gap<L: std::fmt::Display>(gap: &GapExample<L>) {
     let why = match gap.reason {
         GapReason::QueryOnly => "query without reply",
@@ -119,10 +168,15 @@ fn show_gap<L: std::fmt::Display>(gap: &GapExample<L>) {
 }
 
 fn render(report: &Report) {
+    let mismatch = report
+        .completion_check
+        .as_ref()
+        .is_some_and(|c| c.absolute_difference != 0);
     println!(
         "DNS evidence: {}",
         match report.assessment {
             Assessment::Observed => "paired observations",
+            Assessment::Gaps if mismatch => "gaps; UDP completion counts differ",
             Assessment::Gaps => "gaps; inspect capture state and unmatched observations",
             Assessment::NoObservations => "no paired observations in the supplied windows",
         }
@@ -146,6 +200,9 @@ fn render(report: &Report) {
             c.received, c.retained, c.kernel.ring_dropped, c.userspace_dropped, c.decode_rejected
         );
         if c.incomplete {
+            println!(
+                "  UDP capture incomplete: run counters cannot identify which queries were affected."
+            );
             println!(
                 "  Kernel: {} unsupported, {} malformed, {} missing cookie",
                 c.kernel.unsupported, c.kernel.malformed, c.kernel.no_cookie
@@ -185,9 +242,22 @@ fn render(report: &Report) {
         if let Some(id) = u.unsupported_fact_ids.first() {
             println!("  Incomplete or unsupported DNS question: inspect fact {id}.");
         }
-        if let Some(gap) = u.gap_examples.first() {
-            show_gap(gap);
+        if let Some(check) = &report.completion_check {
+            super::comparison(
+                check,
+                "unique UDP pairs including TC and negative replies; TCP candidates excluded",
+            );
         }
+        if let Some(context) = &report.client_context {
+            let display =
+                |n: Option<u64>| n.map_or_else(|| "not supplied".to_string(), |n| n.to_string());
+            println!(
+                "  Client-reported UDP: retransmissions {}; timeouts {}. Context only, not inferred from this capture.",
+                display(context.client_retransmissions),
+                display(context.client_timeouts)
+            );
+        }
+        show_gaps(&u.gap_examples);
         if let (Some(t), Some(pair)) = (&u.elapsed_ms, u.examples.first()) {
             println!(
                 "  Observed ms: P50 {} / P95 {} / P99 {}; slowest {} ms (facts {} -> {})",
@@ -208,21 +278,29 @@ fn render(report: &Report) {
         );
         details(&t.messages, &t.gaps);
         if t.incomplete {
-            let c = &t.counters;
-            println!(
-                "  TCP: {} unanchored, {} missing cookie, {} admission failures, {} invalid packets",
-                c.unanchored_payload_packets,
-                c.missing_cookie,
-                c.admission_failures,
-                c.invalid_packets
-            );
+            super::preview::capture_incomplete(&t.counters, !t.direction_gaps.is_empty());
+            for gap in
+                super::preview::varied(&t.direction_gaps, [4], |g| (0, (&g.queries, &g.responses)))
+            {
+                println!(
+                    "  connections[{}]: queries={}, responses={} (gap)",
+                    gap.connection_index, gap.queries, gap.responses
+                );
+            }
         }
-        if let Some(gap) = t.gap_examples.first() {
-            show_gap(gap);
-        }
+        show_gaps(&t.gap_examples);
         println!(
             "  Direction outcomes: queries {:?}, responses {:?}",
             t.query_outcomes, t.response_outcomes
+        );
+    }
+    let ambiguous = |g: &Gaps| g.ambiguous_id > 0 || g.query_only > 0;
+    if report.client_context.is_some()
+        || report.udp.as_ref().is_some_and(|u| ambiguous(&u.gaps))
+        || report.tcp.as_ref().is_some_and(|t| ambiguous(&t.gaps))
+    {
+        println!(
+            "Repeated IDs can reflect reuse or duplicate observations. A missing reply is not a timeout or a count of lost packets."
         );
     }
     println!("These observations do not prove resolution, timeout or a TCP retry.");

@@ -7,7 +7,7 @@ defines the invariant destination; this page defines ordered delivery gates.
 The delivery sequence was capability-gated, not date-gated. Its completed gates
 remain the maintenance baseline for the released system.
 
-Current implementation checkpoint: shared release `v2.9.9`. The
+Current implementation checkpoint: shared release `v2.10.0`. The
 [project status tensor](project-status-system.md) remains authoritative for
 per-feature maturity, evidence, dependencies, and next gates.
 
@@ -60,6 +60,7 @@ guest trials below concern manual visits, not model-generated reads.
 | B restarts or has a reconciled but incomplete run | Do not carry counters across runs. Show loss even with `final_accounted=true`; never add successive cumulative snapshots. |
 | Replace B during a read or review (since 2.9.8) | Retire the answer and approval immediately. Keep A and the rule selected. [Compare and verify](../LESERPENT.md#verify-a-timeline-readback) reads both inputs again. One earlier summary is available for comparison only, not as a source or an approval. |
 | Reopen a saved review (since 2.9.8) | [Restore the choices](../LESERPENT.md#continue-after-reopening). Require current sessions for connected sources and a new comparison before crediting any checks. |
+| Edit the same progress in multiple windows (local regression) | [Shared-profile checks](../project/status/evidence/leserpent_review_checkpoint_races_20270101.json): never restore over a newer save or forget. A process interruption keeps the last committed selection, not the most recent on-screen draft. A checkpoint is not an approval or verification. |
 | Take control during a [desktop Lese review](../apps/leserpent-lese/README.md#saved-review) (since 2.9.9) | A key, click or edit during a script pause reserves release to the person. After return, compare the new conditions, keep supported rows and check only what remains. A new offer cannot release a human takeover or replay an interrupted click. |
 
 Use the [collector accounting rules](live-udp-capture.md#loss-and-recovery).
@@ -488,7 +489,7 @@ See the [repeat procedure](development.md#leserpent-session-comparison).
 The post-release [Leselang extraction readiness track](leselang-embedding.md#repository-extraction-readiness)
 continues in the 2.3.0-and-later development phase. Repository bootstrap is separate
 from full runtime acceptance: the native foundation has a local MIT `leselang`
-repository. Gewyvern 2.9.9 pins the
+repository. Gewyvern 2.10.0 pins the
 [LeseLang 0.5.2 source](leselang-repository-handoff.md#current-version),
 up from 0.5.1 in Gewyvern 2.9.8.
 Complete host verticals, durable recovery and reference-adapter parity still gate

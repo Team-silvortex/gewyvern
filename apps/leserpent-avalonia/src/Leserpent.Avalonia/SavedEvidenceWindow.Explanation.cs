@@ -10,7 +10,7 @@ internal sealed partial class SavedEvidenceWindow
 
     // The question "why?" belongs to the reread. A later receipt updates the
     // checklist, not this explanation, and must not collapse it under the reader.
-    private void ShowExplanation()
+    private void ShowExplanation(bool preserveExpansion = false)
     {
         var note = checks?.BeforeCutoffMs switch
         {
@@ -26,7 +26,7 @@ internal sealed partial class SavedEvidenceWindow
         var detail = checks == null ? "" : string.Join("\n\n", checks.Decisions
             .GroupBy(item => item.Row)
             .Select(group => $"{RowTitle(group.Key)}: {string.Join(" ", group.Select(Explain))}"));
-        why.IsExpanded = false;
+        if (!preserveExpansion) why.IsExpanded = false;
         why.IsVisible = detail.Length != 0;
         whyText.Text = detail;
         AutomationProperties.SetName(whyText, detail);

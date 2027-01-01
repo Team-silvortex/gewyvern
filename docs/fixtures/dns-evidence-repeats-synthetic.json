@@ -1,0 +1,231 @@
+{
+  "ingest_trust_mode": "unverified-local",
+  "capture": {
+    "schema_version": 1,
+    "run_id": "synthetic-repeats",
+    "cgroup": "/sys/fs/cgroup/synthetic-private-scope",
+    "udp_port": 53,
+    "state": "stopped",
+    "kernel": {
+      "matched": "9",
+      "ring_dropped": "1",
+      "unsupported": "0",
+      "malformed": "0",
+      "no_cookie": "0"
+    },
+    "received": "8",
+    "retained": "8",
+    "userspace_dropped": "0",
+    "decode_rejected": "0",
+    "incomplete": true,
+    "final_accounted": true
+  },
+  "debug_summary": {
+    "degraded": true,
+    "accepted_facts": 8,
+    "rejected_facts": 0
+  },
+  "rejected_facts": [],
+  "facts": [
+    {
+      "id": 1,
+      "ts_ms": 1000,
+      "cpu": 0,
+      "ifindex": 1,
+      "session": 1,
+      "fragment_id": "udp_packet_meta_fragment",
+      "kind": {
+        "tag": "packet_meta",
+        "netns": 1, "sk_cookie": 1234567891, "dir": "egress", "local_port": 43210, "remote_port": 53,
+        "payload_byte0": 0, "payload_byte1": 10, "payload_prefix2": 10, "payload_prefix4": 655616,
+        "payload_byte4": 0, "payload_byte5": 1, "payload_byte9": 0, "payload_byte10": 0,
+        "payload_byte13": 0,
+        "payload_bytes": [
+          {"offset":0,"value":0}, {"offset":1,"value":10}, {"offset":2,"value":1},
+          {"offset":3,"value":0}, {"offset":4,"value":0}, {"offset":5,"value":1},
+          {"offset":6,"value":0}, {"offset":7,"value":0}, {"offset":8,"value":0},
+          {"offset":9,"value":0}, {"offset":10,"value":0}, {"offset":11,"value":0},
+          {"offset":12,"value":0}, {"offset":13,"value":0}, {"offset":14,"value":1},
+          {"offset":15,"value":0}, {"offset":16,"value":1}
+        ],
+        "l3_proto": 2048, "l4_proto": 17, "tot_len": 45, "tcp_flags": 0, "seq": null, "ack": null,
+        "window": null
+      }
+    },
+    {
+      "id": 2,
+      "ts_ms": 1010,
+      "cpu": 0,
+      "ifindex": 1,
+      "session": 1,
+      "fragment_id": "udp_packet_meta_fragment",
+      "kind": {
+        "tag": "packet_meta",
+        "netns": 1, "sk_cookie": 1234567891, "dir": "ingress", "local_port": 43210, "remote_port": 53,
+        "payload_byte0": 0, "payload_byte1": 10, "payload_prefix2": 10, "payload_prefix4": 688512,
+        "payload_byte4": 0, "payload_byte5": 1, "payload_byte9": 0, "payload_byte10": 0,
+        "payload_byte13": 0,
+        "payload_bytes": [
+          {"offset":0,"value":0}, {"offset":1,"value":10}, {"offset":2,"value":129},
+          {"offset":3,"value":128}, {"offset":4,"value":0}, {"offset":5,"value":1},
+          {"offset":6,"value":0}, {"offset":7,"value":0}, {"offset":8,"value":0},
+          {"offset":9,"value":0}, {"offset":10,"value":0}, {"offset":11,"value":0},
+          {"offset":12,"value":0}, {"offset":13,"value":0}, {"offset":14,"value":1},
+          {"offset":15,"value":0}, {"offset":16,"value":1}
+        ],
+        "l3_proto": 2048, "l4_proto": 17, "tot_len": 45, "tcp_flags": 0, "seq": null, "ack": null,
+        "window": null
+      }
+    },
+    {
+      "id": 3,
+      "ts_ms": 1020,
+      "cpu": 0,
+      "ifindex": 1,
+      "session": 1,
+      "fragment_id": "udp_packet_meta_fragment",
+      "kind": {
+        "tag": "packet_meta",
+        "netns": 1, "sk_cookie": 1234567891, "dir": "egress", "local_port": 43210, "remote_port": 53,
+        "payload_byte0": 0, "payload_byte1": 10, "payload_prefix2": 10, "payload_prefix4": 655616,
+        "payload_byte4": 0, "payload_byte5": 1, "payload_byte9": 0, "payload_byte10": 0,
+        "payload_byte13": 0,
+        "payload_bytes": [
+          {"offset":0,"value":0}, {"offset":1,"value":10}, {"offset":2,"value":1},
+          {"offset":3,"value":0}, {"offset":4,"value":0}, {"offset":5,"value":1},
+          {"offset":6,"value":0}, {"offset":7,"value":0}, {"offset":8,"value":0},
+          {"offset":9,"value":0}, {"offset":10,"value":0}, {"offset":11,"value":0},
+          {"offset":12,"value":0}, {"offset":13,"value":0}, {"offset":14,"value":1},
+          {"offset":15,"value":0}, {"offset":16,"value":1}
+        ],
+        "l3_proto": 2048, "l4_proto": 17, "tot_len": 45, "tcp_flags": 0, "seq": null, "ack": null,
+        "window": null
+      }
+    },
+    {
+      "id": 4,
+      "ts_ms": 1030,
+      "cpu": 0,
+      "ifindex": 1,
+      "session": 1,
+      "fragment_id": "udp_packet_meta_fragment",
+      "kind": {
+        "tag": "packet_meta",
+        "netns": 1, "sk_cookie": 1234567891, "dir": "ingress", "local_port": 43210, "remote_port": 53,
+        "payload_byte0": 0, "payload_byte1": 10, "payload_prefix2": 10, "payload_prefix4": 688512,
+        "payload_byte4": 0, "payload_byte5": 1, "payload_byte9": 0, "payload_byte10": 0,
+        "payload_byte13": 0,
+        "payload_bytes": [
+          {"offset":0,"value":0}, {"offset":1,"value":10}, {"offset":2,"value":129},
+          {"offset":3,"value":128}, {"offset":4,"value":0}, {"offset":5,"value":1},
+          {"offset":6,"value":0}, {"offset":7,"value":0}, {"offset":8,"value":0},
+          {"offset":9,"value":0}, {"offset":10,"value":0}, {"offset":11,"value":0},
+          {"offset":12,"value":0}, {"offset":13,"value":0}, {"offset":14,"value":1},
+          {"offset":15,"value":0}, {"offset":16,"value":1}
+        ],
+        "l3_proto": 2048, "l4_proto": 17, "tot_len": 45, "tcp_flags": 0, "seq": null, "ack": null,
+        "window": null
+      }
+    },
+    {
+      "id": 5,
+      "ts_ms": 1040,
+      "cpu": 0,
+      "ifindex": 1,
+      "session": 1,
+      "fragment_id": "udp_packet_meta_fragment",
+      "kind": {
+        "tag": "packet_meta",
+        "netns": 1, "sk_cookie": 1234567891, "dir": "egress", "local_port": 43210, "remote_port": 53,
+        "payload_byte0": 0, "payload_byte1": 20, "payload_prefix2": 20, "payload_prefix4": 1310976,
+        "payload_byte4": 0, "payload_byte5": 1, "payload_byte9": 0, "payload_byte10": 0,
+        "payload_byte13": 0,
+        "payload_bytes": [
+          {"offset":0,"value":0}, {"offset":1,"value":20}, {"offset":2,"value":1},
+          {"offset":3,"value":0}, {"offset":4,"value":0}, {"offset":5,"value":1},
+          {"offset":6,"value":0}, {"offset":7,"value":0}, {"offset":8,"value":0},
+          {"offset":9,"value":0}, {"offset":10,"value":0}, {"offset":11,"value":0},
+          {"offset":12,"value":0}, {"offset":13,"value":0}, {"offset":14,"value":1},
+          {"offset":15,"value":0}, {"offset":16,"value":1}
+        ],
+        "l3_proto": 2048, "l4_proto": 17, "tot_len": 45, "tcp_flags": 0, "seq": null, "ack": null,
+        "window": null
+      }
+    },
+    {
+      "id": 6,
+      "ts_ms": 1050,
+      "cpu": 0,
+      "ifindex": 1,
+      "session": 1,
+      "fragment_id": "udp_packet_meta_fragment",
+      "kind": {
+        "tag": "packet_meta",
+        "netns": 1, "sk_cookie": 1234567891, "dir": "ingress", "local_port": 43210, "remote_port": 53,
+        "payload_byte0": 0, "payload_byte1": 30, "payload_prefix2": 30, "payload_prefix4": 1999232,
+        "payload_byte4": 0, "payload_byte5": 1, "payload_byte9": 0, "payload_byte10": 0,
+        "payload_byte13": 0,
+        "payload_bytes": [
+          {"offset":0,"value":0}, {"offset":1,"value":30}, {"offset":2,"value":129},
+          {"offset":3,"value":128}, {"offset":4,"value":0}, {"offset":5,"value":1},
+          {"offset":6,"value":0}, {"offset":7,"value":0}, {"offset":8,"value":0},
+          {"offset":9,"value":0}, {"offset":10,"value":0}, {"offset":11,"value":0},
+          {"offset":12,"value":0}, {"offset":13,"value":0}, {"offset":14,"value":1},
+          {"offset":15,"value":0}, {"offset":16,"value":1}
+        ],
+        "l3_proto": 2048, "l4_proto": 17, "tot_len": 45, "tcp_flags": 0, "seq": null, "ack": null,
+        "window": null
+      }
+    },
+    {
+      "id": 7,
+      "ts_ms": 1060,
+      "cpu": 0,
+      "ifindex": 1,
+      "session": 1,
+      "fragment_id": "udp_packet_meta_fragment",
+      "kind": {
+        "tag": "packet_meta",
+        "netns": 1, "sk_cookie": 1234567891, "dir": "egress", "local_port": 43210, "remote_port": 53,
+        "payload_byte0": 0, "payload_byte1": 40, "payload_prefix2": 40, "payload_prefix4": 2621696,
+        "payload_byte4": 0, "payload_byte5": 1, "payload_byte9": 0, "payload_byte10": 0,
+        "payload_byte13": 0,
+        "payload_bytes": [
+          {"offset":0,"value":0}, {"offset":1,"value":40}, {"offset":2,"value":1},
+          {"offset":3,"value":0}, {"offset":4,"value":0}, {"offset":5,"value":1},
+          {"offset":6,"value":0}, {"offset":7,"value":0}, {"offset":8,"value":0},
+          {"offset":9,"value":0}, {"offset":10,"value":0}, {"offset":11,"value":0},
+          {"offset":12,"value":0}, {"offset":13,"value":0}, {"offset":14,"value":1},
+          {"offset":15,"value":0}, {"offset":16,"value":1}
+        ],
+        "l3_proto": 2048, "l4_proto": 17, "tot_len": 45, "tcp_flags": 0, "seq": null, "ack": null,
+        "window": null
+      }
+    },
+    {
+      "id": 8,
+      "ts_ms": 1070,
+      "cpu": 0,
+      "ifindex": 1,
+      "session": 1,
+      "fragment_id": "udp_packet_meta_fragment",
+      "kind": {
+        "tag": "packet_meta",
+        "netns": 1, "sk_cookie": 1234567891, "dir": "ingress", "local_port": 43210, "remote_port": 53,
+        "payload_byte0": 0, "payload_byte1": 40, "payload_prefix2": 40, "payload_prefix4": 2654595,
+        "payload_byte4": 0, "payload_byte5": 1, "payload_byte9": 0, "payload_byte10": 0,
+        "payload_byte13": 0,
+        "payload_bytes": [
+          {"offset":0,"value":0}, {"offset":1,"value":40}, {"offset":2,"value":129},
+          {"offset":3,"value":131}, {"offset":4,"value":0}, {"offset":5,"value":1},
+          {"offset":6,"value":0}, {"offset":7,"value":0}, {"offset":8,"value":0},
+          {"offset":9,"value":0}, {"offset":10,"value":0}, {"offset":11,"value":0},
+          {"offset":12,"value":0}, {"offset":13,"value":0}, {"offset":14,"value":1},
+          {"offset":15,"value":0}, {"offset":16,"value":1}
+        ],
+        "l3_proto": 2048, "l4_proto": 17, "tot_len": 45, "tcp_flags": 0, "seq": null, "ack": null,
+        "window": null
+      }
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 # Project Status Tensor
 
 This page defines the machine-readable project management protocol used by the
-released `2.9.x` line and its later evolution.
+released `2.10.x` line and its later evolution.
 
 The source of truth is [project/status/catalog.json](../project/status/catalog.json).
 Its protocol schema is
@@ -191,7 +191,7 @@ The distant nuis OS / sirius kernel shell remains a deferred direction.
 
 ## December 30 Calibration
 
-The 2.9.9 catalog carries forward the December 30 calibration: 51 cells and 49
+The 2.10.0 catalog carries forward the December 30 calibration: 51 cells and 49
 coverage requirements. Delivery strength / completion are **93 / 95%**;
 portfolio strength / completion are **90 / 93%**. No scoring or priority
 changes. Two active cells now have evidence for the last quarter of their

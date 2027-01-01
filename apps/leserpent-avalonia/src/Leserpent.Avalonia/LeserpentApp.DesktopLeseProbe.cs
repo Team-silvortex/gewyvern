@@ -4,7 +4,9 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 internal sealed partial class LeserpentApp
 {
@@ -57,7 +59,8 @@ internal sealed partial class LeserpentApp
             () => { }, () => { }, () => { }, () => { }, () => { }, destinations.Manage,
             () => DesktopApplicationLifecycle.ShowTutorial(desktop, locale),
             () => DesktopApplicationLifecycle.ShowLanguageSettings(desktop, locale, sources, Download),
-            locale, SilvortexAccountSession.DisabledForVerification());
+            locale, SilvortexAccountSession.DisabledForVerification(),
+            reviews: examples == null ? null : new TimelineReviewStore(root));
         desktop.MainWindow = hub;
         hub.Width = hub.MinWidth;
         hub.Height = hub.MinHeight;
@@ -128,6 +131,22 @@ internal sealed partial class LeserpentApp
             var json = JsonSerializer.Serialize(result, DesktopLeseJson.Default.DesktopLeseReceipt);
             Check(!json.Contains(".example") && !json.Contains("runtime-green")
                 && !json.Contains("runtime-blue") && !json.Contains("gui.find"), "opaque target and rule");
+            if (result.Review is { } state)
+            {
+                using var frame = JsonDocument.Parse(json);
+                var answer = frame.RootElement.GetProperty("review");
+                Check(answer.GetProperty("owner").GetString() == state.Owner
+                    && (state.Checkpoint == null ? !answer.TryGetProperty("checkpoint", out _)
+                        : answer.GetProperty("checkpoint").GetString() == state.Checkpoint)
+                    && answer.GetProperty("disabled_reason").GetString() == state.DisabledReason
+                    && !json.Contains("empty.version") && !json.Contains("profile.key")
+                    && !json.Contains("timeline-review-v1") && !json.Contains("dns-saved")
+                    && answer.GetProperty("busy").GetBoolean() == state.Busy
+                    && answer.GetProperty("draining").GetBoolean() == state.Draining
+                    && answer.GetProperty("can_release").GetBoolean() == state.CanRelease
+                    && (!state.Draining || state.Busy && !state.CanRelease && !state.CanContinue && !state.CanTakeOver),
+                    "serialized review ownership");
+            }
         }
         async Task Observe(string? previous = null, string? source = null)
         {
@@ -252,6 +271,28 @@ internal sealed partial class LeserpentApp
         Check(Installed() && result.Installed == true && result.Selected == "pt-BR", "local install");
         await Step("language.pack_remove()", "language-pack-remove");
         Check(!Installed(), "remove local pack");
+        // The selected pack can finish while a second, modeless child is active.
+        // The blocked response must not claim success or attach a hidden error.
+        foreach (var (valid, transient) in new[] { (false, false), (true, false), (false, true), (true, true) })
+        {
+            var picks = 0;
+            Language().LesePicker = async _ =>
+            {
+                picks++;
+                Check(hub.LeseOpen("hub-open-tutorial"), "second window during selection");
+                await Task.Yield();
+                if (transient) desktop.Windows.OfType<DesktopTutorialWindow>().Single().Close();
+                if (!valid) throw new InvalidDataException("Synthetic selection failed");
+                return new MemoryStream(DesktopLanguagePackStore.VerificationPayload("pt-BR"), writable: false);
+            };
+            await Step("language.pack_install()", "language-pack-install", "superseded");
+            Check(result.Window == (transient ? "language" : "blocked") && picks == 1, "covered language result");
+            if (!transient) desktop.Windows.OfType<DesktopTutorialWindow>().Single().Close();
+            await Observe();
+            Check(result is { Window: "language", Selected: "pt-BR", Busy: false }
+                && result.Installed == valid && Installed() == valid && picks == 1, "reconcile without replay");
+            if (valid) await Step("language.pack_remove()", "language-pack-remove");
+        }
         await Step("language.select(preference: \"zh-CN\")", "language-select");
         await Step("language.apply()", "language-apply");
         Check(result.Window == "hub" && result.Preference == "zh-CN" && prefs.Load() == "zh-CN", "apply preference");
@@ -265,19 +306,34 @@ internal sealed partial class LeserpentApp
         await Step("hub.advanced()", "hub-advanced", "disabled");
         Check(!result.Advanced && result is { Window: "review", Review.Current: null }, "modal block");
         if (examples != null)
-            await review.ProbeDesktopLeseReviewAsync(examples, Step, () => Observe(), () => result);
-        review.Close();
-        await Step("hub.advanced()", "", "stale");
-        Check(!result.Advanced, "retired modal");
-        if (examples != null)
         {
+            await review.ProbeDesktopLeseReviewAsync(examples, Step, () => Observe(), () => result);
+            await review.ProbeLeseRetakesAsync(Step, () => Observe(), () => result, async () =>
+            {
+                await RetireReview();
+                await Step("review.run()", "review-run", "disabled");
+                await Step("hub.open_review()", "hub-open-review");
+                Check(result.Review is { Current: null, FileA: false, FileB: false, RuleSelected: false,
+                    HasPrevious: false, Owner: "ready", Work: null }, "new review must start empty");
+                await Step("review.since(value: \"1797163200136\")", "review-since");
+            });
+            // The last offer was issued by the replacement before the old reader exited.
             await Step("review.run()", "review-run", "disabled");
-            await Step("hub.open_review()", "hub-open-review");
-            Check(result.Review is { Current: null, FileA: false, FileB: false, RuleSelected: false,
-                HasPrevious: false, Owner: "ready", Work: null }, "new review must start empty");
-            hub.LeseReview!.Close();
-            await Observe();
+            Check(result.Review is { Owner: "ready", Busy: false, Draining: false, SinceMs: 1797163200136,
+                Current: null, Work: null, HasPrevious: false, FullReceipt: false }
+                && hub.LeseReview != review && hub.LeseReview?.LeseReadback() == result.Review,
+                "late hand-back crossed into the replacement review");
+            await SavedEvidenceWindow.ProbeDesktopCheckpointsAsync(hub, examples, Step, () => Observe(), () => result);
         }
+        else await RetireReview();
+
+        async Task RetireReview()
+        {
+            review.Close();
+            await Step("hub.advanced()", "", "stale");
+            Check(!result.Advanced && result.Window == "hub", "retired modal");
+        }
+
         Check(hub.LeseOpen("hub-open-tutorial"), "manual lesson open");
         desktop.Windows.OfType<DesktopTutorialWindow>().Single().Close();
         await Step("hub.advanced()", "", "stale");
@@ -332,6 +388,17 @@ internal sealed partial class LeserpentApp
         await Step("hub.advanced()", "hub-advanced", "disabled");
         await Step("rule.run()", "rule-run");
         Check(result.Rule is { Result: "passed", Observations: 2, Busy: false }, "example result");
+        var cover = new Window { ShowInTaskbar = false, ShowActivated = false, Width = 240, Height = 120 };
+        rule.ProbeInterruptNextRun(() => cover.Show(rule));
+        try
+        {
+            await Step("rule.run()", "rule-run", "superseded");
+            Check(result is { Window: "blocked", Rule: null }, "covered rule result");
+        }
+        finally { cover.Close(); }
+        await Observe();
+        Check(result is { Window: "rule", Rule: { Result: "passed", Observations: 2, Busy: false } },
+            "recovered rule result");
         await Step("""rule.edit(source: "fn main() = bind(row: gui.find(name: \"visible_runtime_count\"), body: bind(n: gui.observe(target: row, field: \"value\"), body: eq(left: n, right: \"2\")))")""", "rule-edit");
         Check(result.Rule is { Result: null, Example: false, SourceBytes: > 0 }, "draft clears result");
         await Step("rule.run()", "rule-run");
@@ -411,24 +478,128 @@ internal sealed partial class LeserpentApp
         await Observe();
         Check(!desktop.Windows.OfType<RemoteRuntimeWorkspaceWindow>().Any()
             && result.Destination == new DesktopLeseDestination(row, "runtime", "pending"), "queued, not opened");
-        localTargets.ResumeRuntime();
+        static TextBlock Notice(RemoteMainWindow owner) => owner.GetVisualDescendants().OfType<TextBlock>().Single(
+            item => AutomationProperties.GetAutomationId(item) == "remote-operation-status");
+        static void DismissWait(RemoteMainWindow owner) => owner.GetVisualDescendants().OfType<Button>()
+            .Single(item => AutomationProperties.GetAutomationId(item) == "remote-operation-dismiss")
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var localOwner = desktop.Windows.OfType<RemoteMainWindow>().Single();
+        var notice = Notice(localOwner);
+        hub.CheckWorkspaceRequest("Sample blue");
+        Check(localOwner.RequestRuntimeWorkspace("runtime-later", 8) == null && notice.IsEffectivelyVisible
+            && notice.Text!.Contains("runtime-later"), "second pending workspace");
+        var pendingText = notice.Text;
+        var pendingName = AutomationProperties.GetName(notice);
+        localTargets.ResumeRuntime(localOwner);
         await Observe();
+        Check(notice.IsEffectivelyVisible && notice.Text == pendingText
+            && AutomationProperties.GetName(notice) == pendingName,
+            "opening one workspace cleared a different pending notice");
         CheckWorkspace(row, "runtime-blue", localTargets);
         await Observe();
+        // Try both row orders and both snapshot orders. Opening one window
+        // must not silently consume a sibling's wait or eventual rejection.
+        foreach (var (missing, removedAt, openedAt, dismiss) in new[]
+        {
+            ("runtime-absent", 7UL, 7UL, false), ("runtime-later", 7UL, 7UL, false),
+            ("runtime-absent", 7UL, 8UL, false), ("runtime-later", 7UL, 8UL, true),
+            ("runtime-later", 8UL, 7UL, false), ("runtime-absent", 8UL, 7UL, true),
+        })
+        {
+            localTargets.DeferRuntime = true;
+            await Step($"hub.open_daemon(card: \"{Local().Card}\")", "hub-open-daemon");
+            var owner = desktop.Windows.OfType<RemoteMainWindow>().Single();
+            Check(owner.RequestRuntimeWorkspace(missing, removedAt) == null
+                && owner.RequestRuntimeWorkspace("runtime-blue", openedAt) == null, "two queued workspaces");
+            localTargets.ResumeRuntime(owner);
+            if (removedAt != openedAt)
+            {
+                var outstanding = openedAt == 8 ? "runtime-blue" : missing;
+                Check(Notice(owner).IsEffectivelyVisible && Notice(owner).Text!.Contains(outstanding),
+                    $"lost outstanding workspace after first snapshot: {outstanding}");
+                Check(owner.RequestRuntimeWorkspace(outstanding, 7) == null
+                    && desktop.Windows.OfType<RemoteRuntimeWorkspaceWindow>().Any() == (openedAt == 7)
+                    && Notice(owner).Text!.Contains(outstanding), "older duplicate bypassed a pending wait");
+                if (dismiss) DismissWait(owner);
+                localTargets.ResumeRuntime(owner, advance: true);
+            }
+            await Observe();
+            var opened = desktop.Windows.OfType<RemoteRuntimeWorkspaceWindow>().Single();
+            Check(opened.Owner == owner && opened.RuntimeId == "runtime-blue", "wrong workspace opened");
+            var bar = Notice(owner);
+            Check(dismiss
+                ? !bar.IsEffectivelyVisible && AutomationProperties.GetLiveSetting(bar) == AutomationLiveSetting.Off
+                : bar.IsEffectivelyVisible && bar.Text!.Contains(missing)
+                    && AutomationProperties.GetLiveSetting(bar) == AutomationLiveSetting.Assertive,
+                $"sibling removal notice removed={removedAt} opened={openedAt} dismissed={dismiss}");
+            owner.Close();
+            await Observe();
+        }
+        localTargets.DeferRuntime = true;
+        await Step($"hub.open_daemon(card: \"{Local().Card}\")", "hub-open-daemon");
+        var reopened = desktop.Windows.OfType<RemoteMainWindow>().Single();
+        Check(reopened.RequestRuntimeWorkspace("runtime-absent", 7) == null, "earlier wait");
+        DismissWait(reopened);
+        Check(reopened.RequestRuntimeWorkspace("runtime-blue", 8) == null, "newer wait");
+        localTargets.ResumeRuntime(reopened);
+        Check(Notice(reopened).Text!.Contains("runtime-blue"), "dismissed removal took over the new wait");
+        localTargets.ResumeRuntime(reopened, advance: true);
+        Check(!Notice(reopened).IsEffectivelyVisible, "dismissed removal resurfaced after a later launch");
+        reopened.Close();
+        await Observe();
+
+        foreach (var phase in new[] { RemoteFeedPhase.Stale, RemoteFeedPhase.Stopped })
+        {
+            localTargets.DeferRuntime = true;
+            row = Local().Rows.Single();
+            await Step($"hub.open_runtime(row: \"{row}\")", "hub-open-runtime", "pending");
+            var owner = desktop.Windows.OfType<RemoteMainWindow>().Single();
+            owner.ApplyLeseFeed(RemoteFeedState.Initial with { Phase = phase, IsStale = true });
+            await Observe();
+            Check(result.Destination == null && Notice(owner).IsEffectivelyVisible
+                && AutomationProperties.GetLiveSetting(Notice(owner)) == AutomationLiveSetting.Assertive,
+                $"terminal feed retained the Lese destination: {phase}");
+            Check(owner.RequestRuntimeWorkspace("runtime-blue", 7) != null,
+                $"terminal feed requeued a workspace without a new snapshot: {phase}");
+            localTargets.ResumeRuntime(owner);
+            await Observe();
+            Check(result.Destination == null && !desktop.Windows.OfType<RemoteRuntimeWorkspaceWindow>().Any(),
+                "reconnecting opened a rejected workspace");
+            Check(owner.RequestRuntimeWorkspace("runtime-blue", 7) == null, "fresh request rejected");
+            await Observe();
+            Check(result.Destination == null && desktop.Windows.OfType<RemoteRuntimeWorkspaceWindow>().Single().Owner == owner,
+                "a new manual request was credited to the cancelled Lese visit");
+            owner.Close();
+            await Observe();
+        }
+        Console.WriteLine("desktop lese workspaces: mixed_order=true split=true reverse_split=true duplicate=true dismissal_preserved=true terminal_retry_rejected=true");
         destinations.DeferRuntime = true;
         row = Remote().Rows.Single();
         await Step($"hub.open_runtime(row: \"{row}\")", "hub-open-runtime", "pending");
-        desktop.Windows.OfType<RemoteMainWindow>().Single().Close();
-        destinations.ResumeRuntime();
+        var retired = desktop.Windows.OfType<RemoteMainWindow>().Single();
+        retired.Close();
+        destinations.ResumeRuntime(retired);
         await Observe();
         Check(result is { Window: "hub", Destination: null, Cards.Length: 2 }
             && !desktop.Windows.OfType<RemoteRuntimeWorkspaceWindow>().Any(), "retired pending destination");
         destinations.DeferRuntime = true;
         row = Remote().Rows.Single();
         await Step($"hub.open_runtime(row: \"{row}\")", "hub-open-runtime", "pending");
-        destinations.ResumeRuntime();
-        var originalWorkspace = desktop.Windows.OfType<RemoteRuntimeWorkspaceWindow>().Single();
         var sessionWindow = desktop.Windows.OfType<RemoteMainWindow>().Single();
+        var waiting = Notice(sessionWindow);
+        foreach (var removed in new[] { true, false })
+        {
+            destinations.ResumeRuntime(retired, removed);
+            await Observe();
+            Check(sessionWindow != retired && !desktop.Windows.OfType<RemoteRuntimeWorkspaceWindow>().Any()
+                && result.Destination == new DesktopLeseDestination(row, "runtime", "pending")
+                && waiting.IsEffectivelyVisible && AutomationProperties.GetLiveSetting(waiting) == AutomationLiveSetting.Polite,
+                "late reply reached a replacement session");
+        }
+        destinations.ResumeRuntime(sessionWindow);
+        var originalWorkspace = desktop.Windows.OfType<RemoteRuntimeWorkspaceWindow>().Single();
+        Check(!waiting.IsEffectivelyVisible && string.IsNullOrEmpty(waiting.Text)
+            && AutomationProperties.GetLiveSetting(waiting) == AutomationLiveSetting.Off, "settled launch still waiting");
         originalWorkspace.Close();
         Check(sessionWindow.RequestRuntimeWorkspace("runtime-green", 7) == null, "manual reopen");
         await Observe();
@@ -442,11 +613,14 @@ internal sealed partial class LeserpentApp
         destinations.DeferRuntime = true;
         row = Remote().Rows.Single();
         await Step($"hub.open_runtime(row: \"{row}\")", "hub-open-runtime", "pending");
-        destinations.ResumeRuntime(removed: true);
+        var removedOwner = desktop.Windows.OfType<RemoteMainWindow>().Single();
+        destinations.ResumeRuntime(removedOwner, removed: true);
         await Observe();
         Check(result is { Window: "blocked", Destination: null }
+            && Notice(removedOwner) is { IsEffectivelyVisible: true, Text: { } error } && error.Contains("runtime-green")
+            && AutomationProperties.GetLiveSetting(Notice(removedOwner)) == AutomationLiveSetting.Assertive
             && !desktop.Windows.OfType<RemoteRuntimeWorkspaceWindow>().Any(), "removed pending row");
-        desktop.Windows.OfType<RemoteMainWindow>().Single().Close();
+        removedOwner.Close();
         await Observe();
         localTargets.DeferRuntime = localTargets.CloseAfterRequest = true;
         row = Local().Rows.Single();
@@ -471,14 +645,14 @@ internal sealed partial class HubRuleWindow
         editor.Text = example;
     }
 
-    internal void ProbeInterruptNextRun()
+    internal void ProbeInterruptNextRun(Action? interrupt = null)
     {
         run.PropertyChanged += Interrupt;
         void Interrupt(object? sender, AvaloniaPropertyChangedEventArgs change)
         {
             if (change.Property != IsEnabledProperty || run.IsEnabled) return;
             run.PropertyChanged -= Interrupt;
-            Dispatcher.UIThread.Post(() => editor.Text = "newer draft", DispatcherPriority.Send);
+            Dispatcher.UIThread.Post(interrupt ?? (() => editor.Text = "newer draft"), DispatcherPriority.Send);
         }
     }
 }
@@ -487,6 +661,10 @@ internal sealed partial class HubWindow
 {
     // Rebind on demand instead of racing a wall-clock refresh in the disposable Hub.
     internal void FreezeLeseSamples() => topologyRefreshTimer.Stop();
+
+    internal void CheckWorkspaceRequest(string name) => VerifyHubStatus(
+        HubFormat("status.runtime_requested", name, localization.Text(DesktopTextKey.LocalOrchestra)),
+        LeserpentTheme.Primary, "after workspace request");
 
     internal void ReplaceLeseSample(bool local)
     {

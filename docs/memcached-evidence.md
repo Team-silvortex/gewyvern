@@ -31,6 +31,28 @@ unanswered quiet requests at 0 and 3; it proves neither a write nor a miss.
 The DELETEQ error at 15 and the GET miss at 16 both have status 1 but
 only the former counts as an error.
 
+## Compare Client Completions
+
+Use an ordered `memcached_binary_exchange_trace` and count **uniquely
+paired replies**, not commands sent. Include misses, errors, quiet commands
+that actually replied, and NOOP. A complete STAT series counts once, not
+once per entry. A reply with no unique owner contributes nothing.
+
+```sh
+gewyvern evidence memcached --report docs/fixtures/memcached-evidence-pipeline-synthetic.json --client-completed 8
+gewyvern evidence memcached --report docs/fixtures/memcached-evidence-unresolved-synthetic.json --client-completed 1 --json
+```
+
+The first agrees (exit 0). The two `quiet_without_reply` entries are
+bounded by a matched reply, not completions or evidence of capture loss.
+Before the boundary they are pending. Supplying 10 instead of 8 gives
+`client_higher` by 2, not two lost packets. The second agrees on one pair
+but exits 3: the ambiguous and unmatched replies remain unresolved.
+
+A replies-only capture rejects the [comparison](cli-recipes.md#compare-client-completions)
+(exit 2). Read it without the flag to inspect `incomplete`, TCP counters and
+affected connections. A counter alone cannot identify a missing request.
+
 ## Client Trace
 
 Each connection is a separate ordered sequence. Assign a local unsigned
@@ -121,7 +143,7 @@ use JSON for all connections, errors and positions.
 | Exit | Meaning |
 | --- | --- |
 | 0 | Observations without reported gaps. Includes explicit error replies. |
-| 3 | Usable report on stdout: [capture gaps](fixtures/memcached-evidence-gaps-synthetic.json), [unresolved trace](fixtures/memcached-evidence-unresolved-synthetic.json) or no observations. Not proof of a timeout. |
+| 3 | Usable report on stdout: [capture gaps](fixtures/memcached-evidence-gaps-synthetic.json), [unresolved trace](fixtures/memcached-evidence-unresolved-synthetic.json), count mismatch or no observations. Not proof of a timeout. |
 | 2 | No report. With `--json`, stderr contains one machine error: `evidence_memcached_options_invalid`, `evidence_memcached_read_failed` or `evidence_memcached_report_invalid`. |
 
 Use a regular, non-symlink UTF-8 file of at most 2 MiB. Both inputs allow

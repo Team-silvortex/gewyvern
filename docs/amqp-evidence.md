@@ -47,6 +47,31 @@ to another attempt on the same channel, the other to a new connection.
 A request to requeue is not a receipt. A request **not** to requeue
 does not prove deletion or dead-letter storage.
 
+## Compare Client Completions
+
+In this checkout, compare items, not frames. Use either count or both
+from the same connections and channel lifetimes:
+
+```sh
+gewyvern evidence amqp --report docs/fixtures/amqp-evidence-channels-synthetic.json --client-completed 6 --client-settled-deliveries 3
+gewyvern evidence amqp --report docs/fixtures/amqp-evidence-redelivery-synthetic.json --client-completed 0 --client-settled-deliveries 8 --json
+```
+
+- `--client-completed` counts **publishes** with a linked broker ACK
+  or NACK (`confirmed + publish_nacked`). A return alone, disabled
+  confirms and ConsumeOk never settle a publish. The first example
+  counts six, not seven and not just the four positive confirms.
+- `--client-settled-deliveries` counts **manual deliveries** with a
+  linked client ACK, NACK or Reject. In the second example that is
+  3 + 3 + 2, excluding one automatic delivery. A requeue request
+  does not establish redelivery.
+
+For a bulk ACK, check the event's `request_indexes` before adding
+anything: each linked item counts once. The [two checks](cli-recipes.md#compare-client-completions)
+are independent. Even matching counts of 2 and 1 in the
+[reopened channel](fixtures/amqp-evidence-epochs-synthetic.json) leave
+exit 3: two requests closed unresolved. That is not a packet-loss count.
+
 ## Supply A Trace
 
 Here is a complete `amqp091_exchange_trace` v1. Both tag spaces contain
@@ -131,7 +156,7 @@ requests**. Therefore one ACK frame can settle many requests.
 | Exit | Meaning |
 | --- | --- |
 | 0 | Observed, including negative outcomes and no-reply modes. |
-| 3 | No requests or gaps. Read stdout. Try the [reopened channel](fixtures/amqp-evidence-epochs-synthetic.json) and [gap](fixtures/amqp-evidence-gaps-synthetic.json) examples. |
+| 3 | No requests, trace gaps or a count mismatch. Read stdout. Try the [gap example](fixtures/amqp-evidence-gaps-synthetic.json). |
 | 2 | Input error. No partial stdout. JSON stderr uses `evidence_amqp_options_invalid`, `evidence_amqp_read_failed` or `evidence_amqp_report_invalid`. |
 
 The file must be regular, non-symlink, UTF-8 JSON no larger than 2 MiB,

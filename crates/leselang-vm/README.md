@@ -6,7 +6,7 @@ product workspace while its released-API acceptance obligations stay open.
 
 This is the legacy product-workspace package, not the native VM from the
 [LeseLang 0.5.2 revision](../../docs/leselang-repository-handoff.md#current-version)
-pinned by Gewyvern 2.9.9.
+pinned by Gewyvern 2.10.0.
 Product code and root tests use `leserpent-vm` directly. New native integrations
 use [Team-silvortex/leselang](https://github.com/Team-silvortex/leselang); the
 separate product-HIR fixture consumes its real HIR and VM facades with normal

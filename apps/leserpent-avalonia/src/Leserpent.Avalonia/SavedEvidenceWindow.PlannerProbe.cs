@@ -161,11 +161,21 @@ internal sealed partial class SavedEvidenceWindow
         if (await pending != null || !review.IsEnabled || !(prepare.IsVisible ? prepare : fresh).IsEnabled)
             throw new InvalidDataException("Cancelled proposal accepted");
         CheckNoReview();
+        // A valid answer arrived after cancellation. Discard the answer, not
+        // the fact that the provider may already have received the request.
+        ClickTakeOver();
+        if (controlStatus.Text != Text("in_control") + "\n" + Text("takeover_model"))
+            throw new InvalidDataException("Taking over after a cancelled proposal lost the billing warning");
+        endTakeover.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
         propose = (_, _) => throw new MissingPlannerKeyException();
         await ProbeCardAsync(target);
         if (await ClickPlan(generate) != null || planResult.Text != Text("planner_key"))
             throw new InvalidDataException("Missing key obscured the local option");
+        ClickTakeOver();
+        if (controlStatus.Text != Text("in_control"))
+            throw new InvalidDataException("A missing key inherited the previous request warning");
+        endTakeover.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         propose = (_, _) => throw new HttpRequestException("private provider message");
         await ProbeCardAsync(target);
         if (await ClickPlan(generate) != null || planResult.Text != Text("planner_failed"))

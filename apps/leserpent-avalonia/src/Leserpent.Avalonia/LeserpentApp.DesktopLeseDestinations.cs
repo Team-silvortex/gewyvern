@@ -77,11 +77,20 @@ internal sealed class DesktopLeseDestinations
         return window;
     }
 
-    internal void ResumeRuntime(bool removed = false)
+    internal void ResumeRuntime(RemoteMainWindow recipient, bool removed = false, bool advance = false)
     {
+        // The synthetic reply belongs to the window that started the wait,
+        // not whichever instance happens to be open when it is released.
+        if (recipient != daemon || !desktop.Windows.Contains(recipient)) return;
         DeferRuntime = false;
-        if (daemon is { } window && desktop.Windows.Contains(window))
-            window.ApplyLeseFeed(removed ? feed with { Runtimes = [] } : feed);
+        var next = removed ? feed with { Runtimes = [] } : feed;
+        if (advance) next = next with
+        {
+            Revision = feed.Revision + 1,
+            SnapshotGeneration = feed.SnapshotGeneration + 1,
+            SnapshotRevision = feed.SnapshotRevision + 1,
+        };
+        recipient.ApplyLeseFeed(next);
     }
 
     internal void Manage(DesktopDaemonConnection connection)

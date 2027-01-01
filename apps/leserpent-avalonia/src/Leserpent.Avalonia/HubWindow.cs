@@ -34,6 +34,8 @@ internal sealed partial class HubWindow : Window
     private readonly CancellationTokenSource lifetime = new();
     private Task<RemoteTopologyRefreshSummary>? refreshAllPresentationOperation;
     private bool operatorRefreshRequested;
+    private long statusRevision;
+    private long refreshAllStatusRevision;
     private string projectedFilter = string.Empty;
     private readonly DispatcherTimer topologyRefreshTimer = new()
     {
@@ -1565,6 +1567,16 @@ internal sealed partial class HubWindow : Window
                     "status.refreshing_all",
                     topologyCards.Count),
                 LeserpentTheme.Primary);
+            refreshAllStatusRevision = statusRevision;
+        }
+        else if (refreshAllPresentationOperation == null)
+        {
+            // A timer may join a single card started before the current message.
+            // Only an explicit Refresh All can claim that message for the batch.
+            refreshAllStatusRevision = statusRevision;
+            foreach (var card in topologyCards)
+                if (topologyRefresh.IsAuthorityRefreshing(card.DaemonId))
+                    refreshAllStatusRevision = Math.Min(refreshAllStatusRevision, card.StandaloneRefreshRevision);
         }
         var coordinated = topologyRefresh.RefreshAllAsync(
             topologyCards.Select(RefreshAuthority),
@@ -1593,7 +1605,7 @@ internal sealed partial class HubWindow : Window
         try
         {
             var summary = await coordinated;
-            if (operatorRefreshRequested
+            if (operatorRefreshRequested && refreshAllStatusRevision == statusRevision
                 && !lifetime.IsCancellationRequested)
             {
                 SetStatus(
@@ -1622,6 +1634,8 @@ internal sealed partial class HubWindow : Window
         {
             return Task.FromResult(card.State.State.Phase);
         }
+        if (!topologyRefresh.IsAuthorityRefreshing(card.DaemonId))
+            card.StandaloneRefreshRevision = statusRevision;
         return topologyRefresh.RefreshAuthorityAsync(
             RefreshAuthority(card),
             lifetime.Token);
@@ -1675,6 +1689,7 @@ internal sealed partial class HubWindow : Window
 
     private async void ObserveTopologyOperation(Task operation)
     {
+        var observedRevision = operation == refreshAllPresentationOperation ? refreshAllStatusRevision : statusRevision;
         try
         {
             await operation;
@@ -1684,7 +1699,7 @@ internal sealed partial class HubWindow : Window
         }
         catch (Exception)
         {
-            if (lifetime.IsCancellationRequested)
+            if (lifetime.IsCancellationRequested || observedRevision != statusRevision)
             {
                 return;
             }
@@ -1984,6 +1999,8 @@ internal sealed partial class HubWindow : Window
 
     private void SetStatusValue(string value, IBrush foreground)
     {
+        // Re-localizing the current message does not publish a new one.
+        statusRevision++;
         statusArea.Offset = default;
         statusText.Text = value;
         statusText.Foreground = foreground;
@@ -2056,10 +2073,10 @@ internal sealed partial class HubWindow : Window
         {
             SetStatus(
                 DesktopHubPresentation.Text(
-                    "status.opening_runtime",
+                    "status.runtime_requested",
                     Safe(runtime.Name),
                     DaemonCaption(connection)),
-                LeserpentTheme.Accent);
+                LeserpentTheme.Primary);
             return;
         }
         SetOpaqueStatus(error, LeserpentTheme.ErrorText);
@@ -2181,6 +2198,7 @@ internal sealed partial class HubWindow : Window
         public Button? ManageButton { get; } = manageButton;
         public Border Root { get; } = root;
         public RemoteTopologyStateMachine State { get; } = new();
+        public long StandaloneRefreshRevision { get; set; }
         public int RenderedRuntimeCount { get; set; }
         public Action<RemoteRuntimeProjection, string?> ReportWorkspaceResult { get; set; } =
             (_, _) => { };

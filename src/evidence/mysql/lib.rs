@@ -9,6 +9,7 @@ pub use backend::BackendEvent;
 pub use exchange::{Awaiting, Command, Exchange, Format, Part, Preparation, Request, Terminator};
 use gewyvern_evidence::framed::{self, Connection, Layout, Source};
 pub use gewyvern_evidence::framed::{InputError, MAX_REPORT_BYTES};
+pub use gewyvern_evidence::{CompletionCheck, CompletionRelation};
 pub use links::{BackendCounts, Counts, ErrorLink, Links, Phase, Position, Status};
 pub use policy::{ExchangeSummary, Outcome};
 use serde::Serialize;
@@ -94,6 +95,21 @@ pub fn diagnose(text: &str) -> Result<Report, InputError> {
             |t, _| t.events,
         ),
     }
+}
+
+/// Count one terminal reply per command. MORE_RESULTS, statement lifetime
+/// and commands with no expected response are independent facts.
+pub fn diagnose_with_client_completed(
+    text: &str,
+    client_completed: u64,
+) -> Result<Report, InputError> {
+    diagnose(text)?.compare_ordered(client_completed, |_, rows| {
+        rows.iter()
+            .filter_map(|row| row.exchange.as_ref())
+            .flat_map(|exchange| &exchange.commands)
+            .filter(|cmd| matches!(cmd.outcome, Outcome::Completed | Outcome::Error))
+            .count()
+    })
 }
 
 // Keep the saved and native SQLSTATE bucket order identical.

@@ -9,9 +9,12 @@ internal sealed partial class SavedEvidenceWindow
     private ReviewOwner reviewOwner;
     private object reviewEpoch = new();
     private bool inControl => reviewOwner == ReviewOwner.Operator;
+    private bool HandBackPending => handBackTask is { IsCompleted: false };
+    private bool ReviewDraining => picker == PickerState.Superseded
+        || pendingComparison?.IsCancellationRequested == true || pendingReview?.IsCancellationRequested == true;
     private bool CanReview => reviewOwner == ReviewOwner.Ready && !busy
         && pendingReview == null && !lifetime.IsCancellationRequested && form.IsEnabled;
-    private bool CanHandBack => inControl && !busy && pendingReview == null
+    private bool CanHandBack => inControl && !HandBackPending && !busy && pendingReview == null
         && !lifetime.IsCancellationRequested && form.IsEnabled;
     private bool CanCompare => !busy && !lifetime.IsCancellationRequested && form.IsEnabled
         && (!inControl || pendingReview == null);
@@ -33,7 +36,7 @@ internal sealed partial class SavedEvidenceWindow
     {
         void Action(Button button, string id, string key)
         {
-            Caption(button, id, Text(key));
+            BindLabels(() => Caption(button, id, Text(key)));
             button.MinHeight = 38;
             button.HorizontalAlignment = HorizontalAlignment.Stretch;
             button.HorizontalContentAlignment = HorizontalAlignment.Center;
@@ -45,20 +48,32 @@ internal sealed partial class SavedEvidenceWindow
         handBack.Background = LeserpentTheme.Accent;
         handBack.Foreground = Avalonia.Media.Brushes.Black;
         handBack.FontWeight = Avalonia.Media.FontWeight.SemiBold;
-        switchHint.Text = Text("keyboard");
         switchHint.HorizontalAlignment = HorizontalAlignment.Right;
         switchHint.VerticalAlignment = VerticalAlignment.Center;
-        AutomationProperties.SetHelpText(takeOver, switchHint.Text);
         Identify(controlStatus, "control-status", "");
-        handBackNote.Text = Text("hand_back_note");
-        AutomationProperties.SetHelpText(handBack, handBackNote.Text);
+        BindLabels(() =>
+        {
+            switchHint.Text = Text("keyboard");
+            AutomationProperties.SetHelpText(takeOver, switchHint.Text);
+            handBackNote.Text = Text("hand_back_note");
+            AutomationProperties.SetHelpText(handBack, handBackNote.Text);
+        });
         takeOver.Click += (_, _) => TakeOver();
         handBack.Click += async (_, e) =>
         {
-            if (!CanHandBack || handBackTask is { IsCompleted: false }) return;
+            if (!CanHandBack) return;
             var task = handBackTask = OnClick(e, HandBackAsync());
             try { await task; }
-            finally { if (ReferenceEquals(handBackTask, task)) handBackTask = null; }
+            finally
+            {
+                // A retake can drain the row reader before this outer click
+                // finishes. Only the click that still owns the slot releases it.
+                if (ReferenceEquals(handBackTask, task))
+                {
+                    handBackTask = null;
+                    if (inControl && !lifetime.IsCancellationRequested) RefreshTakeover();
+                }
+            }
         };
         endTakeover.Click += (_, _) =>
         {
@@ -99,7 +114,6 @@ internal sealed partial class SavedEvidenceWindow
 
     private void RefreshTakeover()
     {
-        var draining = pendingComparison?.IsCancellationRequested == true || pendingReview?.IsCancellationRequested == true;
         controlBar.IsVisible = inControl || pendingComparison != null || pendingReview != null
             || displayed != null || priorChecks != null;
         switchHint.IsVisible = takeOver.IsVisible = !inControl;
@@ -110,7 +124,8 @@ internal sealed partial class SavedEvidenceWindow
         var status = reviewOwner switch
         {
             ReviewOwner.Operator when lesePause => Text("script_pause"),
-            ReviewOwner.Operator => Text(draining ? "takeover_drain" : "in_control"),
+            ReviewOwner.Operator or ReviewOwner.Returning when ReviewDraining => Text("takeover_drain"),
+            ReviewOwner.Operator => Text("in_control"),
             ReviewOwner.Returning when pendingComparison != null => Text("busy"),
             ReviewOwner.Returning when pendingReview != null => DesktopHubCatalogs.Resolve(locale, "lese.busy"),
             _ => "",
@@ -132,13 +147,12 @@ internal sealed partial class SavedEvidenceWindow
         cutoffField.BringIntoView();
     }
 
-    private void RetireVisit()
+    private void RetireVisit(bool keepCompletedReceipt = false)
     {
         // A single action can span both slots (compare, then verify).
         reviewEpoch = new();
         RetireLeseRead();
         if (picker == PickerState.Waiting) picker = PickerState.Superseded;
-        modelMayHaveRun |= generating;
         // Withdraw the right to commit immediately. Only each reader's finally
         // can release its slot. Keep the display and its verified prefix intact.
         if (pendingComparison is { IsCancellationRequested: false } read)
@@ -146,11 +160,22 @@ internal sealed partial class SavedEvidenceWindow
             read.Cancel();
             SetSummary("");
         }
-        CancelReview();
+        // A failed close may leave this same view open. Retire pending
+        // proposals, not the completed verification of an unchanged view.
+        if (keepCompletedReceipt && pendingReview == null && FullReceipt) ClearPlanner();
+        else CancelReview();
     }
 
     private async Task HandBackAsync()
     {
+        // Reject an incomplete form before a reread retires the current
+        // pause. A validation error is not a human intervention.
+        if (InputError() is { } issue)
+        {
+            SetSummary(issue.Key);
+            ShowProblem(issue.Field);
+            return;
+        }
         reviewOwner = ReviewOwner.Returning;
         var epoch = reviewEpoch;
         var request = new object();

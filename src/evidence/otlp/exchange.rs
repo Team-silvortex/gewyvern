@@ -91,7 +91,10 @@ impl ExchangeSummary {
             let link = &export.link;
             let http_200 = link.http_status == Some(200);
             self.http_200 += usize::from(http_200);
-            self.grpc_ok += usize::from(link.grpc_status == Some(0));
+            // Keep the raw code on the link, but don't credit an ambiguous
+            // RPC to this export, just as for http_200_grpc_error_indexes.
+            self.grpc_ok +=
+                usize::from(link.grpc_status == Some(0) && link.delivery != Delivery::Ambiguous);
             self.transport_success += usize::from(link.delivery == Delivery::Success);
             if http_200 && link.delivery == Delivery::GrpcError {
                 self.http_200_grpc_error_indexes.push(index);

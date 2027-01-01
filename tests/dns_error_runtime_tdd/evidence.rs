@@ -1,4 +1,7 @@
-use gewyvern::evidence::dns::{Assessment, GapReason, InputError, diagnose, diagnose_with_status};
+use gewyvern::evidence::dns::{
+    Assessment, ClientContext, GapReason, InputError, diagnose, diagnose_with_client_completed,
+    diagnose_with_status,
+};
 use gewyvern::ledger::{FactEnvelope, FactId, FactKind, PacketDir, SessionId, UdpOffloadSegment};
 use gewyvern::live_capture::{CaptureOptions, CaptureSnapshot, session_config};
 use gewyvern::packet_capture::{CapturedUdpDatagram, PacketObservation};
@@ -203,6 +206,207 @@ fn only_matching_questions_in_one_socket_scope_qualify() {
             (0, 1, 1)
         );
         assert!(u.elapsed_ms.is_none());
+    }
+}
+
+#[test]
+fn repeated_observations_retire_the_candidate_without_inventing_client_outcomes() {
+    // The response is apparently paired until a repeat on either side
+    // invalidates that entire scoped ID. The other ID remains independent.
+    for first_is_reply in [false, true] {
+        let events = [
+            (9, false),
+            (9, true),
+            (9, first_is_reply),
+            (9, !first_is_reply),
+            (9, first_is_reply),
+            (10, false),
+            (10, true),
+            (11, false),
+        ];
+        for end in 1..=events.len() {
+            let raw = export(
+                events[..end]
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &(id, reply))| {
+                        packet(
+                            i as u64 + 1,
+                            100 + i as u64,
+                            reply,
+                            &message(id, if reply { 0x8183 } else { 0x0100 }),
+                        )
+                    })
+                    .collect(),
+            );
+            let count = u64::from(end == 2 || end >= 7);
+            let r = diagnose_with_client_completed(&raw, count).unwrap();
+            assert_eq!(r.completion_check.unwrap().absolute_difference, 0);
+            assert!(r.client_context.is_none());
+            assert_eq!(r.tcp_retry, "not_established");
+            assert_eq!(
+                r.assessment,
+                if end == 2 {
+                    Assessment::Observed
+                } else {
+                    Assessment::Gaps
+                }
+            );
+            let u = r.udp.unwrap();
+            assert!(!u.capture.incomplete);
+            assert_eq!(u.gaps.ambiguous_id, usize::from(end >= 3));
+            if end >= 4 {
+                let gap = &u.gap_examples[0];
+                assert_eq!(
+                    gap.repeated_query.as_deref(),
+                    Some(if first_is_reply { "4" } else { "3" })
+                );
+                assert_eq!(
+                    gap.repeated_response.as_deref(),
+                    Some(if first_is_reply { "3" } else { "4" })
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_full_gap_preview_keeps_later_repeats_and_orphans_without_promoting_them() {
+    let mut facts = (1..=40)
+        .map(|id| packet(id, id, false, &message(id as u16, 0x0100)))
+        .collect::<Vec<_>>();
+    for (n, (id, reply)) in [
+        (41, false),
+        (41, false),
+        (42, true),
+        (42, true),
+        (43, true),
+        (44, false),
+        (44, true),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        facts.push(packet(
+            41 + n as u64,
+            41 + n as u64,
+            reply,
+            &message(id, if reply { 0x8180 } else { 0x0100 }),
+        ));
+    }
+    let raw = export(facts);
+    let r = diagnose_with_client_completed(&raw, 1).unwrap();
+    assert_eq!(r.assessment, Assessment::Gaps);
+    assert_eq!(r.completion_check.unwrap().absolute_difference, 0);
+    let u = r.udp.unwrap();
+    assert_eq!(
+        (u.gaps.query_only, u.gaps.ambiguous_id, u.gaps.response_only),
+        (40, 2, 1)
+    );
+    assert_eq!(u.gap_examples.len(), 32);
+    assert!(
+        u.gap_examples
+            .iter()
+            .any(|g| g.repeated_query.as_deref() == Some("42"))
+    );
+    assert!(
+        u.gap_examples
+            .iter()
+            .any(|g| g.repeated_response.as_deref() == Some("44"))
+    );
+    assert!(
+        u.gap_examples
+            .iter()
+            .any(|g| g.reason == GapReason::ResponseOnly)
+    );
+    assert_eq!(u.examples[0].dns.message_id, 44);
+}
+
+#[test]
+fn correcting_a_udp_count_restores_only_the_original_evidence_assessment() {
+    let restart = include_str!("../../docs/fixtures/dns-evidence-status-restart-synthetic.json");
+    let partial = include_str!("../../docs/fixtures/dns-evidence-repeats-synthetic.json");
+    let mut empty: Value = serde_json::from_str(UDP).unwrap();
+    empty["facts"] = json!([]);
+    empty["debug_summary"]["accepted_facts"] = json!(0);
+    let empty = empty.to_string();
+    for (udp, status, observed, verdict) in [
+        (UDP, Some(restart), 1, Assessment::Gaps),
+        (partial, None, 1, Assessment::Gaps),
+        (UDP, None, 1, Assessment::Observed),
+        (empty.as_str(), None, 0, Assessment::NoObservations),
+    ] {
+        let read = || diagnose_with_status(Some(udp), None, status).unwrap();
+        let mut report = read();
+        assert_eq!(report.assessment, verdict);
+        for n in [
+            u64::MAX,
+            observed + 1,
+            observed,
+            observed,
+            observed + 1,
+            observed,
+        ] {
+            report = report
+                .with_udp_client_counts(Some(n), ClientContext::default())
+                .unwrap();
+            let fresh = read()
+                .with_udp_client_counts(Some(n), ClientContext::default())
+                .unwrap();
+            assert_eq!(report.assessment, fresh.assessment, "count={n}");
+            assert_eq!(json!(&report), json!(fresh));
+        }
+    }
+}
+
+#[test]
+fn supplementing_client_context_keeps_the_other_count_and_explicit_zero() {
+    let mut report = diagnose_with_client_completed(UDP, 1).unwrap();
+    for (retries, timeouts) in [(None, Some(2)), (Some(3), None), (None, Some(0))] {
+        report = report
+            .with_udp_client_counts(
+                None,
+                ClientContext {
+                    client_retransmissions: retries,
+                    client_timeouts: timeouts,
+                },
+            )
+            .unwrap();
+    }
+    assert_eq!(report.assessment, Assessment::Observed);
+    assert_eq!(report.completion_check.unwrap().client_completed, 1);
+    assert_eq!(
+        json!(report.client_context),
+        json!({
+            "client_retransmissions":3, "client_timeouts":0
+        })
+    );
+}
+
+#[test]
+fn context_cannot_fill_an_empty_window_or_assign_udp_completions_to_tcp() {
+    let mut empty: Value = serde_json::from_str(UDP).unwrap();
+    empty["facts"] = json!([]);
+    empty["debug_summary"]["accepted_facts"] = json!(0);
+    let reported = || ClientContext {
+        client_retransmissions: Some(2),
+        client_timeouts: Some(1),
+    };
+    let r = diagnose(Some(&empty.to_string()), None)
+        .unwrap()
+        .with_udp_client_counts(Some(0), reported())
+        .unwrap();
+    assert_eq!(r.assessment, Assessment::NoObservations);
+    assert_eq!(r.client_context, Some(reported()));
+    assert_eq!(r.completion_check.unwrap().absolute_difference, 0);
+    for completed in [None, Some(2)] {
+        assert_eq!(
+            diagnose(None, Some(TCP))
+                .unwrap()
+                .with_udp_client_counts(completed, reported())
+                .unwrap_err(),
+            InputError::UdpRequired
+        );
     }
 }
 
@@ -479,6 +683,15 @@ fn tcp_bounds_are_per_direction_not_the_union_of_both_maps() {
         (128, 0, 32)
     );
     assert_eq!((t.gaps.query_only, t.gaps.response_only), (128, 128));
+    assert_eq!(t.direction_gaps.len(), 128);
+    assert_eq!(t.direction_gaps[63].responses, "not_observed");
+    assert_eq!(t.direction_gaps[64].queries, "not_observed");
+    assert_eq!(t.direction_gaps[127].connection_index, 127);
+    assert!(
+        t.gap_examples
+            .iter()
+            .any(|g| g.reason == GapReason::ResponseOnly)
+    );
     v["connections"][64]["queries"] = json!({"outcome":"framed","frames":[]});
     assert_eq!(
         diagnose(None, Some(&v.to_string())).unwrap_err(),

@@ -1,10 +1,13 @@
 use gewyvern::evidence::postgres::{Cycle, Ready, Report};
 
-pub(super) const HELP: &str = "gewyvern evidence postgres --report REPORT.json [--json]
+pub(super) const HELP: &str =
+    "gewyvern evidence postgres --report REPORT.json [--client-completed N] [--json]
   Read one capture-postgres v1 backend report or a separate, ordered
   postgres_v3_exchange_trace v1 file of content-free frontend/backend tags.
   Only exchange traces can associate Parse, Bind, Execute, Sync and replies.
   ReadyForQuery(E) is ready but still in a failed transaction.
+  --client-completed N: ordered trace only. Count cycles closed by Ready,
+  including errors. Not startup, statements or commits. A difference is not a loss count.
   No capture, database connection, runtime configuration or state writes.
   Exit 0: observed, including errors; 3: gaps or no observations; 2: input error.";
 
@@ -82,21 +85,21 @@ fn examples(report: &Report) {
             .enumerate()
             .map(move |(j, g)| (i, j, g))
     });
-    let urgent = |&(_, _, group): &(usize, usize, &Cycle)| {
-        group.error_index.is_some() || group.ready.is_none()
-    };
-    let priority = groups.clone().filter(urgent);
-    for (i, j, group) in priority.chain(groups.filter(|g| !urgent(g))).take(8) {
+    let selected = super::preview::varied(groups, [8; 3], |(_, _, group)| {
+        let level = match (group.ready, group.error_index) {
+            (None, _) => 0,
+            (_, Some(_)) => 1,
+            _ => 2,
+        };
+        (level, group.status)
+    });
+    for (i, j, group) in selected.take(8) {
         cycle(i, j, group);
     }
 }
 
 pub(super) fn render(report: &Report) {
-    let label = super::verdict(
-        &report.assessment,
-        "no events observed",
-        "gaps; check incomplete captures and open response boundaries",
-    );
+    let label = super::verdict(&report.assessment, "no events observed", "gaps");
     let t = &report.totals;
     println!("PostgreSQL v3 evidence: {label}");
     println!(
@@ -124,6 +127,14 @@ pub(super) fn render(report: &Report) {
             summary.syncs,
             summary.portal_suspensions
         );
+        if let Some(check) = &report.completion_check {
+            super::comparison(check, "cycles closed by ReadyForQuery, including errors");
+        }
+        if summary.open_cycles != 0 {
+            println!(
+                "  Open cycles have no matching Ready yet. This does not establish a timeout or a capture fault."
+            );
+        }
         println!(
             "  Extended errors: {} with Sync and Ready, {} missing Sync, {} awaiting Ready; inferred skipped: {}",
             summary.errors_with_sync_and_ready,
@@ -133,16 +144,17 @@ pub(super) fn render(report: &Report) {
         );
     } else {
         println!("  Backend only: frontend operations and Sync are not observed.");
+        let tails = report.gap_connection_indexes.iter().filter_map(|&i| {
+            report.observations[i]
+                .unclosed_backend_event()
+                .map(|(j, event)| (i, j, event))
+        });
+        for (i, j, event) in tails.take(4) {
+            println!("  connections[{i}].events[{j}] {event:?}: no subsequent Ready observed.");
+        }
     }
     examples(report);
-    if let Some(c) = &report.counters
-        && report.incomplete == Some(true)
-    {
-        super::tcp_counters(c);
-    }
-    super::gap_lines(&report.gap_connection_indexes, |i| {
-        &report.observations[i].outcome
-    });
+    super::preview::framed_gaps(report);
     println!(
         "  State changes do not identify COMMIT or ROLLBACK. Use --json for all events and indexes."
     );

@@ -1,4 +1,9 @@
 use super::*;
+use gewyvern::evidence::http::diagnose_with_client_completed;
+
+fn compare(input: &Value, client: u64) -> Value {
+    json!(diagnose_with_client_completed(&input.to_string(), client).unwrap())
+}
 
 fn full_window(mixed: bool) -> Value {
     let mut v = raw(TIMING);
@@ -25,6 +30,8 @@ fn full_window_distinguishes_a_withheld_socket_from_eight_pending_requests() {
     let mut input = full_window(false);
     let before = read(&input);
     assert_eq!(before["assessment"], "observed");
+    assert!(before.get("completion_check").is_none());
+    assert_eq!(compare(&input, 512)["assessment"], "observed");
     let metric = &before["timing_summary"]["metrics"]["total_ns"];
     assert_eq!(metric["samples"], 512);
     assert_eq!(metric["p50_ns"], 256);
@@ -41,6 +48,7 @@ fn full_window_distinguishes_a_withheld_socket_from_eight_pending_requests() {
         "payload_octets":7,"tcp_flags":24,"previous_close_flags":1}}
     });
     let partial = read(&withheld);
+    assert_eq!(partial["withheld_connection_indexes"], json!([63]));
     let s = &partial["timing_summary"];
     assert_eq!(s["completed_requests"], 504);
     assert_eq!(s["pending_requests"], 0);
@@ -63,6 +71,7 @@ fn full_window_distinguishes_a_withheld_socket_from_eight_pending_requests() {
         }
     }
     let waiting = read(&input);
+    assert!(waiting.get("withheld_connection_indexes").is_none());
     let other = &waiting["timing_summary"];
     assert_eq!(s["metrics"], other["metrics"]);
     assert_eq!(other["completed_requests"], 504);
@@ -82,6 +91,76 @@ fn full_window_distinguishes_a_withheld_socket_from_eight_pending_requests() {
     );
     assert_eq!(waiting["assessment"], "gaps");
     assert_eq!(partial["assessment"], "gaps");
+
+    // The same arithmetic discrepancy is possible with different evidence.
+    // Neither an old summary nor a client total fills in a missing transaction.
+    for (source, baseline) in [(&withheld, &partial), (&input, &waiting)] {
+        let mut result = compare(source, 512);
+        assert_eq!(
+            result
+                .as_object_mut()
+                .unwrap()
+                .remove("completion_check")
+                .unwrap(),
+            json!({
+                "client_completed":512, "observed_completed":504,
+                "absolute_difference":8, "relation":"client_higher"
+            })
+        );
+        assert_eq!(&result, baseline);
+        assert_eq!(compare(source, 504)["assessment"], "gaps");
+    }
+}
+
+#[test]
+fn completion_counts_are_independent_of_retention_counters_and_saved_claims() {
+    let mut input = raw(ROLLING);
+    let row = &mut input["connections"][0];
+    row["first_transaction_index"] = json!(u32::MAX);
+    let mut other = row.clone();
+    other["socket_cookie"] = json!("2");
+    other["local_port"] = json!(50742);
+    input["connections"].as_array_mut().unwrap().push(other);
+    input["completion_check"] = json!({"relation":"equal","observed_completed":0});
+    input["withheld_connection_indexes"] = json!([0]);
+    assert!(read(&input).get("completion_check").is_none());
+
+    let observed = 2 * (u64::from(u32::MAX) + 1);
+    let report = compare(&input, observed);
+    assert_eq!(report["completion_check"]["relation"], "equal");
+    assert_eq!(report["completion_check"]["observed_completed"], observed);
+    assert_eq!(report["timing_summary"]["completed_requests"], 2);
+    assert_eq!(report["timing_summary"]["pending_requests"], 2);
+    assert_eq!(report["timing_summary"]["unfinished_uploads"], 2);
+    assert!(report.get("withheld_connection_indexes").is_none());
+    assert_eq!(report["assessment"], "gaps");
+
+    let mut clean = raw(TIMING);
+    clean["counters"]["admission_failures"] = json!(8);
+    clean["incomplete"] = json!(true);
+    let counter_only = compare(&clean, 4);
+    assert_eq!(counter_only["assessment"], "gaps");
+    assert_eq!(counter_only["completion_check"]["absolute_difference"], 0);
+    assert_eq!(counter_only["gap_connection_indexes"], json!([]));
+    assert!(counter_only.get("withheld_connection_indexes").is_none());
+}
+
+#[test]
+fn only_timing_reports_support_independent_client_totals() {
+    for input in [PREFIX, SEQUENCE] {
+        assert_eq!(
+            diagnose_with_client_completed(input, 2).unwrap_err(),
+            InputError::TimingRequired
+        );
+    }
+    let mut input = raw(TIMING);
+    input["connections"] = json!([]);
+    assert_eq!(compare(&input, 0)["assessment"], "no_observations");
+    let report = compare(&input, u64::MAX);
+    assert_eq!(report["assessment"], "gaps");
+    assert_eq!(report["incomplete"], false);
+    assert_eq!(report["completion_check"]["absolute_difference"], u64::MAX);
+    assert!(report["timing_summary"]["metrics"]["total_ns"]["p95_ns"].is_null());
 }
 
 #[test]

@@ -5,19 +5,19 @@ macro_rules! readers {
     ($register:ident) => {
         catalog::readers! { @rows $register;
             dns(custom) => pairing;
-            http("HTTP") => response;
-            http2("HTTP/2") => stream;
-            grpc("gRPC") => status;
-            otlp("OTLP") => export;
-            redis("Redis") => serial;
-            postgres("PostgreSQL", framed) => cycle;
-            mysql("MySQL", framed) => command;
-            memcached("Memcached", framed) => binary;
-            mqtt("MQTT", framed) => delivery;
-            kafka("Kafka") => produce;
-            amqp("AMQP") => settlement;
-            nats("NATS", framed) => routing;
-            smtp("SMTP", framed) => submission(flow);
+            http("HTTP", compare(TimingRequired)) => response;
+            http2("HTTP/2", compare(OrderedTraceRequired)) => stream;
+            grpc("gRPC", compare(OrderedTraceRequired)) => status;
+            otlp("OTLP", compare(ExportTraceRequired), also("--client-rejected-exports", compare_rejected_exports)) => export;
+            redis("Redis", compare(TimingRequired)) => serial;
+            postgres("PostgreSQL", framed, compare(OrderedTraceRequired)) => cycle;
+            mysql("MySQL", framed, compare(OrderedTraceRequired)) => command;
+            memcached("Memcached", framed, compare(OrderedTraceRequired)) => binary;
+            mqtt("MQTT", framed, compare(OrderedTraceRequired)) => delivery;
+            kafka("Kafka", compare(OrderedTraceRequired), also("--client-acknowledged-batches", compare_acknowledged_batches)) => produce;
+            amqp("AMQP", compare(OrderedTraceRequired), also("--client-settled-deliveries", compare_settled_deliveries)) => settlement;
+            nats("NATS", framed, compare(OrderedTraceRequired), also("--client-received-replies", compare_received_replies)) => routing;
+            smtp("SMTP", framed, compare(OrderedTraceRequired), also("--client-accepted-messages", compare_accepted_messages)) => submission(flow);
         }
     };
 

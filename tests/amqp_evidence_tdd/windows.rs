@@ -1,4 +1,33 @@
 use super::*;
+use gewyvern::evidence::amqp::{compare_settled_deliveries, diagnose_with_client_completed};
+
+fn reconcile(text: &str, publishes: u64, deliveries: u64) {
+    let r = diagnose_with_client_completed(text, publishes).unwrap();
+    let both = compare_settled_deliveries(r, deliveries).unwrap();
+    assert_eq!(both.report.completion_check.unwrap().absolute_difference, 0);
+    assert_eq!(both.delivery_settlement_check.absolute_difference, 0);
+    assert!(both.report.incomplete.is_none());
+}
+
+#[test]
+fn prefixes_settle_only_the_right_lane_and_skip_prior_individual_acks() {
+    let input: Value = serde_json::from_str(sample!("channels")).unwrap();
+    let events = input["connections"][0]["events"].as_array().unwrap();
+    // The broker settles two remaining publishes at 15; the client settles
+    // two deliveries at 16. Neither ConsumeOk nor the return at 14 counts.
+    for i in 0..events.len() {
+        let text = rows(vec![events[..=i].to_vec()]).to_string();
+        let published = [12, 15, 15, 17, 18].iter().filter(|&&at| at <= i).count();
+        let delivered = [13, 16, 16].iter().filter(|&&at| at <= i).count();
+        reconcile(&text, published as u64, delivered as u64);
+    }
+}
+
+#[test]
+fn bulk_dispositions_do_not_collapse_to_method_counts_at_capacity() {
+    reconcile(&mixed(), 8064, 8064);
+    reconcile(&multiplex(), 8192, 0);
+}
 
 fn mixed() -> String {
     let mut row = vec![on(1, subscribe(0, false))];

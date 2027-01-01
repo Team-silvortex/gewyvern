@@ -126,8 +126,18 @@ public sealed class RemoteWorkspaceLaunchCoordinator
             pending.Remove(runtimeId);
             return new(RemoteWorkspaceLaunchDisposition.FocusExisting, runtimeId);
         }
-        if (!pending.ContainsKey(runtimeId)
-            && activeRuntimeIds.Count >= maxWorkspaces - pending.Count)
+        if (IsTerminal(state))
+        {
+            pending.Remove(runtimeId);
+            return new(RemoteWorkspaceLaunchDisposition.RejectUnavailable, runtimeId);
+        }
+        // A duplicate can arrive after a partial snapshot. Apply the existing
+        // fence before deciding either presence or removal, not only on Wait.
+        if (pending.TryGetValue(runtimeId, out var previousRevision))
+        {
+            minimumRevision = Math.Max(previousRevision, minimumRevision);
+        }
+        else if (activeRuntimeIds.Count >= maxWorkspaces - pending.Count)
         {
             return new(RemoteWorkspaceLaunchDisposition.RejectCapacity, runtimeId);
         }
@@ -140,9 +150,7 @@ public sealed class RemoteWorkspaceLaunchCoordinator
                 ? new(RemoteWorkspaceLaunchDisposition.RejectRemoved, runtimeId)
                 : new(RemoteWorkspaceLaunchDisposition.Open, runtimeId, runtime);
         }
-        pending[runtimeId] = pending.TryGetValue(runtimeId, out var previousRevision)
-            ? Math.Max(previousRevision, minimumRevision)
-            : minimumRevision;
+        pending[runtimeId] = minimumRevision;
         return new(RemoteWorkspaceLaunchDisposition.Wait, runtimeId);
     }
 
@@ -153,7 +161,7 @@ public sealed class RemoteWorkspaceLaunchCoordinator
         {
             return Array.Empty<RemoteWorkspaceLaunchDecision>();
         }
-        if (state.Phase is RemoteFeedPhase.Stale or RemoteFeedPhase.Stopped)
+        if (IsTerminal(state))
         {
             var rejected = pending.Keys
                 .Order(StringComparer.Ordinal)
@@ -188,6 +196,9 @@ public sealed class RemoteWorkspaceLaunchCoordinator
         pending.Clear();
         return count;
     }
+
+    private static bool IsTerminal(RemoteFeedState state) =>
+        state.Phase is RemoteFeedPhase.Stale or RemoteFeedPhase.Stopped;
 
     public static void VerifyContract()
     {
@@ -251,6 +262,13 @@ public sealed class RemoteWorkspaceLaunchCoordinator
             ]
                 && coordinator.PendingCount == 1,
             "workspace launch ignored its coalesced snapshot revision fence");
+        Require(
+            coordinator.Request("runtime-a", 9, revisionNine, ["runtime-b"]).Disposition
+                == RemoteWorkspaceLaunchDisposition.Wait
+                && coordinator.Request("runtime-a", 9, revisionNine with { Runtimes = [] }, ["runtime-b"]).Disposition
+                    == RemoteWorkspaceLaunchDisposition.Wait
+                && coordinator.PendingCount == 1,
+            "an older duplicate opened or rejected a newer pending workspace");
         var revisionTenDecisions = coordinator.Observe(revisionTen);
         Require(
             revisionTenDecisions is
@@ -296,6 +314,16 @@ public sealed class RemoteWorkspaceLaunchCoordinator
             ]
                 && unavailable.PendingCount == 0,
             "terminal remote state retained a pending workspace request");
+        foreach (var phase in new[] { RemoteFeedPhase.Stale, RemoteFeedPhase.Stopped })
+        {
+            var terminal = revisionTen with { Phase = phase, IsStale = true };
+            Require(unavailable.Request("runtime-b", 9, terminal, []).Disposition
+                    == RemoteWorkspaceLaunchDisposition.RejectUnavailable
+                    && unavailable.Request("runtime-a", 10, terminal, ["runtime-a"]).Disposition
+                        == RemoteWorkspaceLaunchDisposition.FocusExisting
+                    && unavailable.PendingCount == 0 && unavailable.Observe(revisionTen).Count == 0,
+                $"a new request outlived a terminal {phase} session");
+        }
 
         var existing = new RemoteWorkspaceLaunchCoordinator();
         _ = existing.Request("runtime-a", 11, revisionTen, Array.Empty<string>());

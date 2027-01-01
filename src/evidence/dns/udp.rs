@@ -157,11 +157,16 @@ impl Udp {
         }
     }
 
-    fn pair(&mut self, message_id: u16, group: Group<Message>) -> Option<UdpPair> {
+    fn pair(&mut self, message_id: u16, group: Group<Message, u64>) -> Option<UdpPair> {
         let mut explain = |reason| {
-            group.explain(&mut self.gap_examples, reason, message_id, None, |m| {
-                m.id.to_string()
-            });
+            group.explain(
+                &mut self.gap_examples,
+                reason,
+                message_id,
+                None,
+                |m| m.id,
+                |id| id.to_string(),
+            );
             None
         };
         let (q, r) = match self.gaps.classify(&group) {
@@ -223,7 +228,7 @@ pub(super) fn read(
         elapsed_ms: None,
         examples: Vec::new(),
     };
-    let mut groups = BTreeMap::<_, Group<Message>>::new();
+    let mut groups = BTreeMap::<_, Group<Message, u64>>::new();
     for fact in window.facts {
         let p = fact?;
         let ts = p.timestamp;
@@ -237,7 +242,7 @@ pub(super) fn read(
         let msg = out.observe(&p, &bytes);
         if let Some(id) = p.prefix {
             let key = (p.session, p.netns, p.cookie?, p.family, p.local_port?, id);
-            groups.entry(key).or_default().add(p.ingress, msg);
+            groups.entry(key).or_default().add(p.ingress, msg, p.id);
         }
     }
     let mut pairs: Vec<_> = groups

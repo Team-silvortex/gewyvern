@@ -191,7 +191,33 @@ fn killed_while_second_reply_is_held_only_keeps_the_confirmed_prefix() {
     let (mut first, _) = review.save();
     first.checkpoint(b'h', "held");
     drop(first); // Child::kill + wait; there is no close handler or final save.
+    verify_and_resume_confirmed_prefix(&review);
+}
 
+#[test]
+#[ignore = "requires actual Avalonia desktop and local comparison and Lese helpers"]
+fn closing_a_stale_restored_draft_cannot_replace_a_killed_window_confirmed_prefix() {
+    let review = Review::new();
+    let (seed, _) = review.save();
+    seed.close();
+    let mut stale = review.restore();
+    let mut writer = review.restore();
+    stale.checkpoint(b'd', "edited");
+
+    // Restore alone supplies no receipt. Recheck the interval before holding gap B.
+    assert_eq!(writer.read_reviewed()["lese_harness"]["status"], "verified");
+    writer.checkpoint(b'h', "held");
+    let prefix = fs::read(&review.slot).unwrap();
+    drop(writer);
+
+    stale.checkpoint(b'j', "retained");
+    assert_eq!(fs::read(&review.slot).unwrap(), prefix);
+    stale.close();
+    assert_eq!(fs::read(&review.slot).unwrap(), prefix);
+    verify_and_resume_confirmed_prefix(&review);
+}
+
+fn verify_and_resume_confirmed_prefix(review: &Review) {
     let mut next = review.restore();
     let reading = next.read();
     assert_eq!(reading["since_ms"], 1797163200152_u64);
@@ -224,6 +250,156 @@ fn killed_while_second_reply_is_held_only_keeps_the_confirmed_prefix() {
 
 #[test]
 #[ignore = "requires actual Avalonia desktop and local comparison and Lese helpers"]
+fn application_quit_waits_for_the_last_edit_then_completes() {
+    let review = Review::new();
+    let (seed, _) = review.save();
+    seed.close();
+    let mut window = review.restore();
+    window.checkpoint(b'd', "edited");
+    window.quit(false);
+    let mut reopened = review.restore();
+    assert_eq!(reopened.read()["since_ms"], 1797163200136_u64);
+    assert_eq!(reopened.work()["pending"], json!(["timeline.gap_a"]));
+    reopened.close();
+}
+
+#[test]
+#[ignore = "requires actual Avalonia desktop and local comparison and Lese helpers"]
+fn application_quit_is_vetoed_if_one_of_two_edited_windows_loses_the_save() {
+    let review = Review::new();
+    let (seed, _) = review.save();
+    seed.close();
+    let mut window = review.restore();
+    window.checkpoint(b'd', "edited");
+    window.quit(true);
+    let mut reopened = review.restore();
+    assert_eq!(reopened.read()["since_ms"], 1797163200152_u64);
+    assert_eq!(
+        reopened.work()["pending"],
+        json!(["timeline.gap_a", "timeline.gap_b"])
+    );
+    reopened.close();
+}
+
+#[test]
+#[ignore = "requires actual Avalonia desktop and local comparison and Lese helpers"]
+fn killing_a_staged_autosave_with_a_competing_draft_restores_the_seed() {
+    interrupt_contended_autosave(SavePoint::Staged);
+}
+
+#[test]
+#[ignore = "requires actual Avalonia desktop and local comparison and Lese helpers"]
+fn killing_a_published_autosave_with_a_competing_draft_restores_both_pending_gaps() {
+    interrupt_contended_autosave(SavePoint::Published);
+}
+
+enum SavePoint {
+    Staged,
+    Published,
+}
+
+fn interrupt_contended_autosave(point: SavePoint) {
+    let review = Review::new();
+    let (seed, original) = review.save();
+    seed.close();
+    let pending = review.slot.with_file_name("pending");
+    let saved = fs::read(&review.slot).unwrap();
+    let mut contender = review.restore();
+    let mut owner = review.restore();
+    contender.checkpoint(b'd', "edited");
+    assert_eq!(fs::read(&review.slot).unwrap(), saved);
+    assert!(!pending.try_exists().unwrap());
+
+    // Both barriers hold writer.lock. Only the rename commits the new cutoff.
+    match point {
+        SavePoint::Staged => owner.checkpoint(b'k', "staged"),
+        SavePoint::Published => owner.checkpoint(b'm', "published"),
+    }
+    let committed = fs::read(&review.slot).unwrap();
+    let staged = match point {
+        SavePoint::Staged => {
+            assert_eq!(committed, saved);
+            let bytes = fs::read(&pending).unwrap();
+            assert!(!bytes.is_empty() && bytes != saved);
+            Some(bytes)
+        }
+        SavePoint::Published => {
+            assert!(!committed.is_empty() && committed != saved);
+            None
+        }
+    };
+    let assert_unchanged = || {
+        assert_eq!(fs::read(&review.slot).unwrap(), committed);
+        match &staged {
+            Some(bytes) => assert_eq!(fs::read(&pending).unwrap(), *bytes),
+            None => assert!(!pending.try_exists().unwrap()),
+        }
+    };
+    assert_unchanged();
+
+    let mut work = json!({
+        "schema_version":1, "unchanged_sources":["A","B"],
+        "still_supported":["timeline.recorded"], "checked_now":[],
+        "pending":["timeline.gap_a"], "no_longer_checkable":[]
+    });
+    let draft = contender.read();
+    assert_eq!(draft["since_ms"], 1797163200136_u64);
+    contender.checkpoint(b'i', "unavailable");
+    assert_eq!(contender.work(), work);
+    assert_unchanged();
+    owner.kill_and_wait();
+    assert_unchanged();
+
+    // Even when the seed is still current, losing the lock detached this draft.
+    assert_eq!(contender.read(), draft);
+    contender.checkpoint(b'i', "unavailable");
+    assert_unchanged();
+
+    // Restore is read-only. The next comparison is the first new writer.
+    let mut next = review.restore();
+    assert_unchanged();
+    let reading = next.read();
+    next.checkpoint(b'i', "attached");
+    assert!(!pending.try_exists().unwrap());
+    assert_ne!(fs::read(&review.slot).unwrap(), committed);
+    match point {
+        SavePoint::Staged => {
+            assert!(reading["since_ms"].is_null());
+            assert_eq!(reading, original);
+            work["pending"] = json!([]);
+        }
+        SavePoint::Published => {
+            assert_eq!(reading["since_ms"], 1797163200152_u64);
+            assert_eq!(reading["timeline"]["left_gap"], "before_cutoff");
+            assert_eq!(reading["timeline"]["right_gap"], "before_cutoff");
+            work["pending"] = json!(["timeline.gap_a", "timeline.gap_b"]);
+        }
+    }
+    assert_eq!(next.work(), work);
+    if matches!(point, SavePoint::Published) {
+        work["checked_now"] = work["pending"].take();
+        work["pending"] = json!([]);
+        assert_eq!(next.continue_checks(), work);
+        next.checkpoint(b'i', "attached");
+        work["still_supported"] = json!(["timeline.recorded", "timeline.gap_a", "timeline.gap_b"]);
+        work["checked_now"] = json!([]);
+    }
+    next.close();
+    let completed = fs::read(&review.slot).unwrap();
+    contender.checkpoint(b'i', "unavailable");
+    contender.checkpoint(b'J', "retained");
+    contender.close();
+    assert_eq!(fs::read(&review.slot).unwrap(), completed);
+    assert!(!pending.try_exists().unwrap());
+
+    let mut reopened = review.restore();
+    assert_eq!(reopened.read(), reading);
+    assert_eq!(reopened.work(), work);
+    reopened.close();
+}
+
+#[test]
+#[ignore = "requires actual Avalonia desktop and local comparison and Lese helpers"]
 fn close_conflict_keeps_the_edited_window_open_without_overwriting_the_other_window() {
     let review = Review::new();
     let (mut first, _) = review.save();
@@ -237,6 +413,197 @@ fn close_conflict_keeps_the_edited_window_open_without_overwriting_the_other_win
     assert_eq!(second.read()["since_ms"], 1797163200136_u64);
     second.close();
     assert_eq!(fs::read(&review.slot).unwrap(), latest);
+}
+
+#[test]
+#[ignore = "requires actual Avalonia desktop and local comparison and Lese helpers"]
+fn competing_first_saves_recover_only_the_acknowledged_windows_checks() {
+    for verified_first in [true, false] {
+        let review = Review::new();
+        let mut verified = review.open(false);
+        let mut pending = review.open(false);
+        let mut result = verified.read_reviewed();
+        assert_eq!(result["lese_harness"]["status"], "verified");
+        result.as_object_mut().unwrap().remove("lese_harness");
+        assert_eq!(pending.read(), result);
+        let row = json!(["timeline.recorded"]);
+        assert_eq!(verified.work()["checked_now"], row);
+        assert_eq!(pending.work()["pending"], row);
+        assert!(!review.slot.parent().unwrap().exists());
+
+        let (first, second) = if verified_first {
+            verified.remember_both(&mut pending)
+        } else {
+            pending.remember_both(&mut verified)
+        };
+        let (won_verified, rejected) = match (first.as_str(), second.as_str()) {
+            ("saved", refused @ ("changed" | "unavailable")) => (verified_first, refused),
+            (refused @ ("changed" | "unavailable"), "saved") => (!verified_first, refused),
+            other => panic!("expected exactly one first save: {other:?}"),
+        };
+        let (winner, mut loser) = if won_verified {
+            (verified, pending)
+        } else {
+            (pending, verified)
+        };
+        let committed = fs::read(&review.slot).unwrap();
+        winner.kill_and_wait();
+        loser.checkpoint(b'i', rejected);
+        loser.close();
+        assert_eq!(fs::read(&review.slot).unwrap(), committed);
+        let mut reopened = review.restore();
+        assert_eq!(reopened.read(), result);
+        let work = reopened.work();
+        assert_eq!(work["checked_now"], json!([]));
+        let (kept, outstanding) = if won_verified {
+            (row, json!([]))
+        } else {
+            (json!([]), row)
+        };
+        assert_eq!(work["still_supported"], kept);
+        assert_eq!(work["pending"], outstanding);
+        reopened.close();
+    }
+}
+
+#[test]
+#[ignore = "requires actual Avalonia desktop and local comparison and Lese helpers"]
+fn remember_from_a_stale_empty_window_cannot_revive_forgotten_progress() {
+    let review = Review::new();
+    let key = review.slot.with_file_name("profile.key");
+    let checked = json!({
+        "schema_version":1, "unchanged_sources":[], "still_supported":[],
+        "checked_now":["timeline.recorded"], "pending":[], "no_longer_checkable":[]
+    });
+
+    // The second empty observation follows a Forget; directory existence alone
+    // cannot distinguish it from the next empty observation.
+    for _ in 0..2 {
+        let mut stale = review.open(false);
+        stale.checkpoint(b'i', "empty");
+        assert_eq!(stale.read_reviewed()["lese_harness"]["status"], "verified");
+        assert_eq!(stale.work(), checked);
+
+        let (mut writer, _) = review.save();
+        writer.checkpoint(b'f', "forgotten");
+        writer.close();
+        assert!(!review.slot.exists() && !key.exists());
+
+        stale.checkpoint(b's', "changed");
+        assert!(!review.slot.exists() && !key.exists());
+        assert_eq!(stale.work(), checked);
+        stale.close();
+        assert!(!review.slot.exists() && !key.exists());
+    }
+
+    let (fresh, expected) = review.save();
+    fresh.close();
+    let mut reopened = review.restore();
+    assert_eq!(reopened.read(), expected);
+    assert_eq!(reopened.work()["still_supported"], checked["checked_now"]);
+    reopened.close();
+}
+
+#[test]
+#[ignore = "requires actual Avalonia desktop and local comparison and Lese helpers"]
+fn interrupted_forget_only_takes_effect_when_the_record_disappears() {
+    for (trigger, stage, removed) in [(b'F', "removing", false), (b'D', "removed", true)] {
+        let review = Review::new();
+        let key = review.slot.with_file_name("profile.key");
+        let marker = review.slot.with_file_name("empty.version");
+        let mut blank = review.open(false);
+        blank.checkpoint(b'i', "empty");
+        blank.read_reviewed();
+        let (seed, original) = review.save();
+        seed.close();
+        let saved = fs::read(&review.slot).unwrap();
+        let mut before = review.open(true);
+        before.checkpoint(b'i', "available");
+        let mut writer = review.restore();
+        writer.checkpoint(trigger, stage);
+        let generation = fs::read(&marker).unwrap();
+        assert_eq!(generation.len(), 16);
+        assert_eq!(
+            fs::metadata(&marker).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        assert_eq!(review.slot.try_exists().unwrap(), !removed);
+        assert!(!review.slot.with_file_name("pending").try_exists().unwrap());
+        writer.kill_and_wait();
+
+        // Neither an earlier empty window nor the marker alone decides what
+        // was committed. Reads never promote staging files or restart saving.
+        blank.checkpoint(b's', "changed");
+        blank.close();
+        assert_eq!(fs::read(&marker).unwrap(), generation);
+        if removed {
+            before.checkpoint(b'l', "changed");
+            before.close();
+            assert!(!review.slot.try_exists().unwrap());
+            let mut fresh = review.open(false);
+            fresh.checkpoint(b'i', "empty");
+            assert!(key.exists()); // killed before the separate key cleanup
+            fresh.read_reviewed();
+            fresh.checkpoint(b's', "saved");
+            fresh.close();
+        } else {
+            assert_eq!(fs::read(&review.slot).unwrap(), saved);
+            before.checkpoint(b'l', "loaded");
+            before.close();
+        }
+        let mut reopened = review.restore();
+        assert_eq!(reopened.read(), original);
+        assert_eq!(
+            reopened.work()["still_supported"],
+            json!(["timeline.recorded"])
+        );
+        reopened.checkpoint(b'i', "attached");
+        reopened.checkpoint(b'f', "forgotten");
+        reopened.close();
+        assert_ne!(fs::read(&marker).unwrap(), generation);
+        assert!(!review.slot.exists() && !key.exists());
+    }
+}
+
+#[test]
+#[ignore = "requires actual Avalonia desktop and local comparison and Lese helpers"]
+fn unreadable_empty_version_is_not_a_fresh_profile() {
+    let review = Review::new();
+    let (mut first, expected) = review.save();
+    first.checkpoint(b'f', "forgotten");
+    first.close();
+    let marker = review.slot.with_file_name("empty.version");
+    for length in [0, 16, 17] {
+        let broken = vec![0; length];
+        fs::write(&marker, &broken).unwrap();
+        let mut window = review.open(false);
+        window.checkpoint(b'i', "unavailable");
+        assert_eq!(window.read(), expected);
+        window.close();
+        assert_eq!(fs::read(&marker).unwrap(), broken);
+        assert!(!review.slot.exists() && !review.slot.with_file_name("profile.key").exists());
+    }
+}
+
+#[test]
+#[ignore = "requires actual Avalonia desktop and local comparison and Lese helpers"]
+fn stale_forget_cannot_delete_a_new_save_of_the_same_review() {
+    let review = Review::new();
+    let (mut stale, original) = review.save();
+    let mut other = review.restore();
+    other.checkpoint(b'f', "forgotten");
+    other.close();
+
+    let (replacement, expected) = review.save();
+    assert_eq!(expected, original);
+    replacement.close();
+    let latest = fs::read(&review.slot).unwrap();
+    stale.checkpoint(b'f', "changed");
+    stale.close();
+    assert_eq!(fs::read(&review.slot).unwrap(), latest);
+    let mut reopened = review.restore();
+    assert_eq!(reopened.read(), expected);
+    reopened.close();
 }
 
 #[test]

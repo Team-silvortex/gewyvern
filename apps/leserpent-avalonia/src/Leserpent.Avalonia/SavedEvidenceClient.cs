@@ -72,9 +72,19 @@ internal static class SavedEvidenceClient
     {
         if (request.Length > 16384)
             throw new InvalidDataException("Oversized comparison request");
-        var response = await LocalReader.RunAsync(
-            LocalOrchestraServiceSupervisor.ResolveDaemonExecutable(), operation,
-            request, 8192, 10, lifetime).ConfigureAwait(false);
+        ReadOnlyMemory<byte> response;
+        try
+        {
+            response = await LocalReader.RunAsync(
+                LocalOrchestraServiceSupervisor.ResolveDaemonExecutable(), operation,
+                request, 8192, 10, lifetime).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException error) when (!lifetime.IsCancellationRequested
+            && error.CancellationToken.IsCancellationRequested)
+        {
+            // LocalReader links just the visit lifetime and its own deadline.
+            throw new TimeoutException("Local comparison timed out", error);
+        }
         return JsonSerializer.Deserialize(response.Span, SavedEvidenceJson.Default.SavedComparison)
             ?? throw new InvalidDataException("Missing comparison result");
     }

@@ -39,9 +39,13 @@ internal sealed partial class SavedEvidenceWindow
     {
         void ActionButton(Button button, string key, PlannerStep action)
         {
-            var label = Text("planner_" + key);
-            Identify(button, "planner-" + key, label);
-            button.Content = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap };
+            var label = new TextBlock { TextWrapping = TextWrapping.Wrap };
+            button.Content = label;
+            BindLabels(() =>
+            {
+                label.Text = Text("planner_" + key);
+                Identify(button, "planner-" + key, label.Text);
+            });
             button.Click += async (_, _) =>
             {
                 if (button.IsVisible && button.IsEnabled && pendingReview == null)
@@ -49,48 +53,49 @@ internal sealed partial class SavedEvidenceWindow
             };
         }
 
-        var title = Text("planner_title");
-        planner.Header = Label(title, LeserpentTheme.Primary);
-        Identify(planner, "planner", title);
+        planner.Header = LocalLabel(() => Text("planner_title"), LeserpentTheme.Primary);
+        BindLabels(() =>
+        {
+            Identify(planner, "planner", Text("planner_title"));
+            setKey.Content = Text("planner_set_key");
+            Identify(setKey, "planner-set-key", Text("planner_set_key"));
+            Identify(prompt, "planner-card", Text("planner_prepare"));
+            Identify(draft, "planner-input", Text("planner_input"));
+            draft.PlaceholderText = Text("planner_input");
+            Identify(localWork, "planner-work", Text("review_work"));
+        });
         planner.PropertyChanged += (_, change) =>
         {
             if (change.Property == Expander.IsExpandedProperty && !planner.IsExpanded
                 && (plannerTask != null || offered != null || prepared != null))
                 CancelReview();
         };
-        setKey.Content = Text("planner_set_key");
-        Identify(setKey, "planner-set-key", Text("planner_set_key"));
         setKey.Click += async (_, _) =>
         {
             if (!CanReview || offered != null || prepared != null || !planner.IsExpanded) return;
             PlanStatus("");
             var setup = new TimelineKeyWindow(locale);
             if (await setup.ShowDialog<bool>(this) && !lifetime.IsCancellationRequested)
-                PlanStatus(Text("planner_key_saved"));
+                PlanStatus("planner_key_saved");
         };
         ActionButton(prepare, "prepare", PlannerStep.Prepare);
         ActionButton(fresh, "fresh", PlannerStep.Fresh);
         ActionButton(generate, "generate", PlannerStep.Generate);
         ActionButton(checkDraft, "check", PlannerStep.Paste);
         ActionButton(approve, "approve", PlannerStep.Approve);
-        Identify(prompt, "planner-card", Text("planner_prepare"));
-        Identify(draft, "planner-input", Text("planner_input"));
-        draft.PlaceholderText = Text("planner_input");
         Identify(preview, "planner-preview", "Lese");
         Identify(planResult, "planner-status", "");
-        var workTitle = Text("review_work");
-        Identify(localWork, "planner-work", workTitle);
         planner.Content = new StackPanel
         {
             Spacing = 8,
             Children =
             {
-                Label($"{OpenAiTimelinePlanner.Model} · {Text("planner_notice")}", LeserpentTheme.Muted),
+                LocalLabel(() => $"{OpenAiTimelinePlanner.Model} · {Text("planner_notice")}", LeserpentTheme.Muted),
                 new WrapPanel { Children = { prepare, fresh, setKey } },
                 prompt, generate, draft, checkDraft, planResult, preview, approve,
                 new Expander
                 {
-                    Header = Label(workTitle, LeserpentTheme.Primary), Content = localWork,
+                    Header = LocalLabel(() => Text("review_work"), LeserpentTheme.Primary), Content = localWork,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
                 },
             },
@@ -99,8 +104,15 @@ internal sealed partial class SavedEvidenceWindow
         return planner;
     }
 
-    private void PlanStatus(string message)
+    private string planKey = "";
+    private string? planTarget;
+
+    private void PlanStatus(string key, string? target = null)
     {
+        planKey = key;
+        planTarget = target;
+        var message = StatusText(key);
+        if (target != null) message = key.Length == 0 ? target : $"{target} · {message}";
         planResult.Text = message;
         planResult.IsVisible = message.Length != 0;
         AutomationProperties.SetName(planResult, message);
@@ -171,7 +183,7 @@ internal sealed partial class SavedEvidenceWindow
         cancelReview.IsVisible = true;
         SetReviewResult("");
         ClearPlanner();
-        PlanStatus(DesktopHubCatalogs.Resolve(locale, "lese.busy"));
+        PlanStatus("lese.busy");
         bool Current() => !attempt.IsCancellationRequested && ReferenceEquals(view, displayed);
         try
         {
@@ -207,7 +219,7 @@ internal sealed partial class SavedEvidenceWindow
                 var report = TimelinePlanner.Verify(plan!, visit, receipt.Span, view);
                 checks?.Confirm(plan!.Target);
                 SaveConfirmedProgress();
-                PlanStatus($"{plan!.Target} · {Text("harness_verified")}");
+                PlanStatus("harness_verified", plan!.Target);
                 return report;
             }
             if (step is PlannerStep.Prepare or PlannerStep.Fresh)
@@ -220,19 +232,19 @@ internal sealed partial class SavedEvidenceWindow
             else if (plan != null)
             {
                 prepared = plan;
-                PlanStatus(plan.Target);
+                PlanStatus("", plan.Target);
                 preview.Text = plan.Source;
                 preview.CaretIndex = 0;
             }
-            else PlanStatus(Text("planner_abstained"));
+            else PlanStatus("planner_abstained");
         }
         catch (MissingPlannerKeyException)
         {
-            if (Current()) PlanStatus(Text("planner_key"));
+            if (Current()) PlanStatus("planner_key");
         }
         catch (Exception error) when (error is InvalidDataException or JsonException)
         {
-            if (Current()) PlanStatus(Text(step == PlannerStep.Approve ? "harness_unverified" : "planner_invalid"));
+            if (Current()) PlanStatus(step == PlannerStep.Approve ? "harness_unverified" : "planner_invalid");
         }
         catch (Exception error) when (StartupFailure.IsExpected(error)
             || error is HttpRequestException or OperationCanceledException or System.ComponentModel.Win32Exception)
@@ -240,7 +252,7 @@ internal sealed partial class SavedEvidenceWindow
             // The timeout can reach the UI just before the user takes over.
             // Clearing the planner must not erase the uncertain delivery notice.
             modelMayHaveRun |= generating;
-            if (Current()) PlanStatus(Text(step == PlannerStep.Generate ? "planner_failed" : "rule_unavailable"));
+            if (Current()) PlanStatus(step == PlannerStep.Generate ? "planner_failed" : "rule_unavailable");
         }
         finally
         {

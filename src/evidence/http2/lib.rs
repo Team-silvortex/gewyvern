@@ -10,13 +10,14 @@ mod summary;
 
 pub use capture::{Direction, PaddedFrames, SequenceContext};
 pub use credit::{AdjustedStreams, Credit};
-pub use exchange::{Event, Request};
+pub use exchange::{Event, PendingEnds, Request};
 #[doc(hidden)]
 pub use exchange::{Ordered, Trace};
 pub use frame::Frame;
 use gewyvern_evidence::framed::{self, Connection};
 pub use gewyvern_evidence::framed::{InputError, MAX_REPORT_BYTES};
 pub use gewyvern_evidence::stream::{Issue, Side};
+pub use gewyvern_evidence::{CompletionCheck, CompletionRelation};
 pub use policy::{ExchangeSummary, State};
 pub use push::{Promise, PushSettings, Setting};
 use serde::Serialize;
@@ -79,6 +80,15 @@ impl Connection for Observation {
 /// socket. Only the latter can populate `exchange_summary`.
 pub fn diagnose(text: &str) -> Result<Report, InputError> {
     read_source(text, &framed::source_kind(text)?)
+}
+
+/// Compare exchanges with both ends observed. Directional frame lists
+/// cannot establish this count, even if the END_STREAM totals agree.
+pub fn diagnose_with_client_completed(
+    text: &str,
+    client_completed: u64,
+) -> Result<Report, InputError> {
+    diagnose(text)?.compare_ordered(client_completed, |summary, _| summary.complete)
 }
 
 #[doc(hidden)]

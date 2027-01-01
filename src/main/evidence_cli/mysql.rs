@@ -1,10 +1,13 @@
 use gewyvern::evidence::mysql::{Command, Outcome, Report, Status};
 
-pub(super) const HELP: &str = "gewyvern evidence mysql --report REPORT.json [--json]
+pub(super) const HELP: &str =
+    "gewyvern evidence mysql --report REPORT.json [--client-completed N] [--json]
   Read one capture-mysql v1 backend report or a separate, ordered
   mysql_classic_exchange_trace v1 file of content-free command/reply tags.
   Only traces link prepared statements, multiple results and status flags.
   ERR has no transaction status. Later replies do not prove a rollback.
+  --client-completed N: ordered trace only. Count terminal command replies
+  including ERR, not result parts, close or long data. A difference is not a loss count.
   No capture, database connection, runtime configuration or state writes.
   Exit 0: observed, including errors; 3: gaps or no observations; 2: input error.";
 
@@ -87,26 +90,22 @@ fn examples(report: &Report) {
         .filter_map(|(i, row)| row.exchange.as_ref().map(|x| (i, x)))
         .flat_map(|(i, x)| x.commands.iter().map(move |c| (i, c)));
     // Keep open replies visible even after a long run of completed errors.
-    let priority = |c: &Command| match c.outcome {
-        Outcome::Pending => 0,
-        Outcome::Error => 1,
-        _ if c.parts.len() > 1 => 2,
-        _ => 3,
-    };
-    for (i, cmd) in (0..=3)
-        .flat_map(|rank| commands.clone().filter(move |(_, c)| priority(c) == rank))
-        .take(8)
-    {
+    let selected = super::preview::varied(commands, [8; 4], |(_, cmd)| {
+        let level = match cmd.outcome {
+            Outcome::Pending => 0,
+            Outcome::Error => 1,
+            _ if cmd.parts.len() > 1 => 2,
+            _ => 3,
+        };
+        (level, (cmd.outcome, cmd.awaiting))
+    });
+    for (i, cmd) in selected.take(8) {
         command(i, cmd);
     }
 }
 
 pub(super) fn render(report: &Report) {
-    let label = super::verdict(
-        &report.assessment,
-        "no events observed",
-        "gaps; check coverage, missing preparations and open replies",
-    );
+    let label = super::verdict(&report.assessment, "no events observed", "gaps");
     let t = &report.totals;
     println!("MySQL Classic evidence: {label}");
     println!(
@@ -129,6 +128,26 @@ pub(super) fn render(report: &Report) {
             s.linked_executes,
             s.unmatched_statement_requests
         );
+        if let Some(check) = &report.completion_check {
+            super::comparison(check, "terminal MySQL command replies including ERR");
+            let one_way = report
+                .observations
+                .iter()
+                .filter_map(|row| row.exchange.as_ref())
+                .flat_map(|x| &x.commands)
+                .filter(|cmd| cmd.outcome == Outcome::NoResponseExpected)
+                .count();
+            if one_way != 0 {
+                println!(
+                    "  No reply expected: {one_way}. These commands are neither acknowledged nor pending."
+                );
+            }
+        }
+        if s.open_commands != 0 {
+            println!(
+                "  Open commands lack a terminal reply. An intermediate result is not a completion."
+            );
+        }
         println!(
             "  Multi-part commands: {}; with multiple complete sets: {}; errors after MORE_RESULTS: {}",
             s.multi_part_commands, s.multi_result_set_commands, s.errors_after_more
@@ -148,29 +167,18 @@ pub(super) fn render(report: &Report) {
         );
     }
     examples(report);
-    if let Some(c) = &report.counters
-        && report.incomplete == Some(true)
-    {
-        super::tcp_counters(c);
-    }
-    for &i in report
+    super::preview::framed_gaps(report);
+    for (i, trace) in report
         .gap_connection_indexes
         .iter()
-        .filter(|&&i| {
-            report.observations[i]
-                .exchange
-                .as_ref()
-                .is_none_or(|t| !t.unmatched_statement_indexes.is_empty())
+        .filter_map(|&i| {
+            let trace = report.observations[i].exchange.as_ref()?;
+            (!trace.unmatched_statement_indexes.is_empty()).then_some((i, trace))
         })
         .take(4)
     {
-        let row = &report.observations[i];
-        if let Some(trace) = &row.exchange {
-            for j in trace.unmatched_statement_indexes.iter().take(3) {
-                println!("  connections[{i}].events[{j}]: no matching preparation (gap)");
-            }
-        } else {
-            println!("  connections[{i}]: {} (gap)", row.outcome);
+        for j in trace.unmatched_statement_indexes.iter().take(3) {
+            println!("  connections[{i}].events[{j}]: no matching preparation (gap)");
         }
     }
     println!(

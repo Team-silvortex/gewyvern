@@ -51,7 +51,10 @@ count. The names below describe **this reader's** evidence categories.
 | Completed HTTP 4xx/5xx or explicit nonzero gRPC status | `failure`. No inferred accepted or rejected count. A contradictory gRPC zero with non-200 HTTP status is unresolved. |
 | Missing receipt, reset before a terminal response, incomplete upload, unexpected status, ambiguous association or non-unary success | `unknown`. Inspect `link.delivery`, `issue`, `unlinked` and the transport report. |
 
-The HTTP 200 counter counts observed final headers. Transport success
+The HTTP 200 counter counts observed final headers. `grpc_ok` counts
+linked zero statuses. If an active stream ID is reused, the raw zero may
+still appear in `link.grpc_status`, but the ambiguous call contributes
+neither a gRPC OK nor a completed export. Transport success
 requires a **completed** HTTP 200 response, plus explicit status zero for
 gRPC. A gRPC success receipt additionally requires one complete request
 message and one complete response message. The upload must already have
@@ -71,6 +74,37 @@ Only the observed peer's acknowledgement is measured. No downstream
 persistence, eventual delivery, exporter retry behavior or loss cause is
 inferred. Repeated attempts are distinct requests, not distinct telemetry
 items. A failure is not a measurement of how many items the peer dropped.
+
+## Compare Client Completions
+
+In this checkout, compare Export **attempts** over the same window using
+an `otlp_exchange_trace`. Either flag works alone. Plain HTTP, HTTP/2 or
+gRPC inputs lack export markers and reject either flag (exit **2**).
+
+```sh
+gewyvern evidence otlp --report docs/fixtures/otlp-evidence-grpc-synthetic.json --client-completed 5 --client-rejected-exports 2
+gewyvern evidence otlp --report docs/fixtures/otlp-evidence-http-gaps-synthetic.json --client-completed 1 --client-rejected-exports 1 --json
+gewyvern evidence otlp --report docs/fixtures/otlp-evidence-grpc-early-synthetic.json --client-completed 0 --client-rejected-exports 0
+```
+
+- **Five completions, two with rejections (exit 0).** The gRPC sample has
+  four linked receipts and one explicit call failure. `completion_check`
+  counts all five. `export_rejection_check` counts the partial and total
+  rejection once each, not the items. A warning and a failed call do not
+  count as rejections.
+- **One completion, one with rejections (exit 3).** HTTP transaction 20
+  reports one rejected data point. Its sent total is unknown: the receipt
+  counts for both checks, but partial versus total rejection is unresolved.
+  Three other attempts remain unknown. Check the transport, unlinked
+  markers and per-request issues separately.
+- **Two zero counts (exit 3).** The early gRPC receipt cannot be linked.
+  Successful transport alone establishes neither export completion nor
+  acceptance. A missing receipt is not a timeout.
+
+Both [client checks](cli-recipes.md#compare-client-completions) compare
+counts, not identities. A difference adds a gap; equality cannot erase
+one. Repeated attempts at different positions count independently. Neither
+check infers how many unique items were delivered or retried.
 
 ## Supply A Trace
 
@@ -159,6 +193,20 @@ text `?` mean unknown. Counts are never summed across units.
 | 0 | `observed`, including known failures and rejections. |
 | 3 | `gaps` or `no_observations`. Read stdout. Inspect `gap_connection_indexes`, inherited transport gaps and unlinked marker reasons. |
 | 2 | Invalid options, file or inconsistent schema/counts. No partial stdout; JSON stderr carries `evidence_otlp_options_invalid`, `evidence_otlp_read_failed` or `evidence_otlp_report_invalid`. |
+
+An HTTP/1.1 [saved summary mismatch](http-evidence.md#machine-contract)
+can cause exit 3 even with no missing connections. See the transport
+section in text or `transport.summary_check.differing_fields` in JSON.
+It does not convert an acknowledged export into a rejection or create
+an unlinked marker.
+
+For [HTTP/2](http2-evidence.md#association) and
+[gRPC](grpc-evidence.md#status-and-reset), the text also identifies
+inherited gaps. Distinguish an incomplete capture from a pending stream,
+missing status or partial message. An observed reset alone does not imply
+a lost export. For **transport** completions, use the corresponding
+transport reader on the original trace. The OTLP reader compares only
+linked export outcomes, not all HTTP or RPC completions.
 
 One regular non-symlink UTF-8 JSON file, at most 16 MiB. The original
 source limits still apply (2 MiB for HTTP/2 and gRPC). At most 8,192

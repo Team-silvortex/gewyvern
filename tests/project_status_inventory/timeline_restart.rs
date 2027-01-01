@@ -83,6 +83,30 @@ fn restart_record_distinguishes_reselection_interruption_and_fresh_reads() {
     assert_eq!(killed["pending_on_next_restart"], json!([]));
     assert_eq!(saved["missing_b"]["no_longer_checkable"], edit["kept"]);
 
+    // The same cutoff interrupted before any gap receipt cannot recover
+    // the longer confirmed prefix from the held-second-reply experiment.
+    let races: Value = serde_json::from_str(include_str!(
+        "../../project/status/evidence/leserpent_review_checkpoint_races_20270101.json"
+    ))
+    .unwrap();
+    assert_eq!(races["status"], "local_working_tree");
+    let shared = &races["shared_profile"];
+    assert_eq!(shared["draft_ms"], end_a + 1);
+    let staged = &shared["before_replace"];
+    assert_eq!(staged.get("since_ms"), Some(&Value::Null));
+    assert_eq!(staged["staging_promoted"], false);
+    assert_eq!(staged["pending"], json!([]));
+    let committed = &shared["after_replace_before_ack"];
+    assert_eq!(committed["since_ms"], end_b + 1);
+    assert_eq!(committed["kept"], edit["kept"]);
+    assert_eq!(staged["kept"], committed["kept"]);
+    assert_eq!(
+        committed["pending"],
+        json!(["timeline.gap_a", "timeline.gap_b"])
+    );
+    assert_eq!(committed["checked_on_continue"], committed["pending"]);
+    assert_eq!(committed["pending_on_next_restart"], json!([]));
+
     let local = &data["local_sessions"];
     assert_eq!(local["before_restore"], json!([5, 5]));
     assert_eq!(local["after_restore"], local["before_restore"]);

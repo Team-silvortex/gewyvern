@@ -1,4 +1,32 @@
 use super::*;
+use gewyvern::evidence::memcached::diagnose_with_client_completed;
+
+#[test]
+fn pipeline_prefixes_only_count_paired_replies_and_bound_silence_at_noop() {
+    let input = fixture(PIPELINE);
+    let events = input["connections"][0]["events"].as_array().unwrap();
+    let replies = [6, 7, 8, 9, 14, 15, 16, 17];
+    for end in 1..=events.len() {
+        let count = replies.iter().filter(|&&i| i < end).count();
+        let bounded = if end > 9 { 2 } else { 0 };
+        let text = trace(json!(&events[..end])).to_string();
+        let r = diagnose_with_client_completed(&text, count as u64).unwrap();
+        let s = r.exchange_summary.unwrap();
+        assert_eq!(
+            r.completion_check.unwrap().absolute_difference,
+            0,
+            "end={end}"
+        );
+        assert_eq!(s.quiet_without_reply, bounded, "end={end}");
+        assert_eq!(s.pending_requests, end - 2 * count - bounded, "end={end}");
+        assert_eq!(
+            r.assessment == Assessment::Observed,
+            matches!(end, 10 | 18),
+            "end={end}"
+        );
+        assert_eq!(r.incomplete, None);
+    }
+}
 
 #[test]
 fn pipelined_quiet_commands_do_not_consume_the_next_response() {

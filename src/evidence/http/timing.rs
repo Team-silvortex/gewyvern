@@ -57,6 +57,10 @@ struct Connection {
 }
 
 impl Connection {
+    fn pairing_withheld(&self) -> bool {
+        withheld(&self.outcome) || self.outcome == "missing_direction"
+    }
+
     fn valid_signal(&self, pending: usize) -> bool {
         let outcome = self.outcome.as_str();
         let upload = self.upload_progress.is_some();
@@ -91,7 +95,7 @@ impl Connection {
 
     fn valid_tail(&self, rolling: bool, pending: usize, responses: usize) -> bool {
         let outcome = self.outcome.as_str();
-        let suppressed = withheld(outcome) || outcome == "missing_direction";
+        let suppressed = self.pairing_withheld();
         let requests = self.transactions.len();
         let last = self.transactions.last();
         if self.first_transaction_index.is_some() != (rolling && !suppressed)
@@ -236,6 +240,9 @@ pub(super) fn diagnose(text: &str, rolling: bool) -> Result<Report, InputError> 
         observe(&mut samples, &mut counts, row, i, cookie, rolling)
             .ok_or(InputError::InvalidConnection(i))?;
         paired += usize::from(row.outcome != "missing_direction");
+        if row.pairing_withheld() {
+            report.withheld_connection_indexes.push(i);
+        }
         report.record(row, &row.outcome)?;
     }
     // A paired row uses one slot in each map. Each missing direction uses

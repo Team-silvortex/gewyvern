@@ -26,6 +26,24 @@ ordered streams by port. The current Linux backend observer withholds
 unsupported extended messages; the reader cannot restore them. Neither
 input is a packet dump, SQL log or raw client trace.
 
+## Compare Client Completions
+
+Use an ordered `postgres_v3_exchange_trace` and count **cycles closed
+by ReadyForQuery**. Do not count startup Ready, individual statements,
+Sync sends, or commits. A closing Ready(E) counts even though the
+transaction is still failed. A backend-only report cannot establish
+this pairing and rejects the [comparison](cli-recipes.md#compare-client-completions) (exit 2).
+
+```sh
+gewyvern evidence postgres --report docs/fixtures/postgres-evidence-recovery-synthetic.json --client-completed 7 --json
+gewyvern evidence postgres --report docs/fixtures/postgres-evidence-pending-synthetic.json --client-completed 1
+```
+
+The recovery trace has nine Ready messages, **seven** closed cycles
+and two startup boundaries (exit 0). The pending trace has one closed
+cycle and two open ones: one error lacks Sync, the other awaits Ready.
+Those are still gaps (exit 3), not evidence of timeouts or capture loss.
+
 ## Follow a Failure
 
 The [recovery example](fixtures/postgres-evidence-recovery-synthetic.json)
@@ -108,6 +126,10 @@ contents, statement or portal names, error text or notification payloads.
 | `query` | Simple query: potentially multiple results ending in `command_complete`, or an empty response, then one `ready`; no Sync required |
 
 An `error_response` can replace an operation's normal response.
+In a simple query, `empty_query_response` ends the entire result sequence:
+the next synchronous event must be `ready`. After `command_complete` another
+statement may still fail. In extended mode an empty Execute can still be
+followed by an error at Sync.
 `notification_response`, `notice_response` and `parameter_status` do not
 advance the response queue. Do not include authentication, COPY, replication,
 function-call or shutdown exchanges. Each trace admits at most 64
@@ -137,7 +159,7 @@ Raw scope paths, cookies and client ports are not repeated.
 | Exit | Meaning |
 | --- | --- |
 | 0 | `observed`: evidence without a detected gap. An error or a failed transaction is still an observation. |
-| 3 | `gaps` or `no_observations`: check `gap_connection_indexes`, open groups and any global loss. A complete frame may still lack its next Ready. |
+| 3 | `gaps` or `no_observations`: check `completion_check` if requested, then `gap_connection_indexes`, open groups and global counters. A complete frame may still lack its next Ready. |
 | 2 | Invalid options, unreadable input or inconsistent evidence. With `--json`, stdout stays empty and stderr contains a single machine error. |
 
 The input codes are `evidence_postgres_options_invalid`,

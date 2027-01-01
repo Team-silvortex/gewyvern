@@ -7,6 +7,7 @@ mod timing;
 use gewyvern_evidence::observations::{bounded_map, named, present};
 use gewyvern_evidence::tcp::{BIDIRECTIONAL, INGRESS, Input, MAP_CAPACITY, Sockets};
 use gewyvern_evidence::{Assessment, TcpCounters, scope_id};
+pub use gewyvern_evidence::{CompletionCheck, CompletionRelation};
 mod reply;
 pub use policy::ReplyCounts;
 use policy::{Policy, State};
@@ -27,6 +28,7 @@ pub enum InputError {
     InvalidConnection(usize),
     InvalidTiming(usize),
     InconsistentCoverage,
+    TimingRequired,
 }
 
 #[derive(Debug, Serialize)]
@@ -49,6 +51,8 @@ pub struct Report {
     pub observations: Vec<Observation>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub timing_summary: Option<TimingSummary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub completion_check: Option<CompletionCheck>,
 }
 
 #[derive(Debug, Serialize)]
@@ -181,6 +185,28 @@ pub fn diagnose(text: &str) -> Result<Report, InputError> {
     read(text, policy::compiled())
 }
 
+/// Count isolated pairs, not reply frames. Even when totals agree, an
+/// unpaired row prevents reconciling the whole timing window.
+pub fn diagnose_with_client_completed(
+    text: &str,
+    client_completed: u64,
+) -> Result<Report, InputError> {
+    let mut report = diagnose(text)?;
+    let summary = report
+        .timing_summary
+        .as_ref()
+        .ok_or(InputError::TimingRequired)?;
+    if !summary.unavailable_connection_indexes.is_empty() {
+        report.assessment = Assessment::Gaps;
+    }
+    report.completion_check = Some(CompletionCheck::compare(
+        client_completed,
+        summary.elapsed_ns.samples as u64,
+        &mut report.assessment,
+    ));
+    Ok(report)
+}
+
 fn read(text: &str, policy: &Policy) -> Result<Report, InputError> {
     if text.len() as u64 > MAX_REPORT_BYTES {
         return Err(InputError::TooLarge);
@@ -213,6 +239,7 @@ fn read(text: &str, policy: &Policy) -> Result<Report, InputError> {
         },
         observations: Vec::with_capacity(input.connections.len()),
         timing_summary: None,
+        completion_check: None,
     };
     let mut sockets = Sockets::default();
     let mut timings = Timings::default();

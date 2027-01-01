@@ -4,8 +4,9 @@ use crate::export::capture_window::Window;
 use crate::ledger::{FactKind, PacketDir, system_time_to_millis};
 use gewyvern_evidence_dns::{self as host, Packet, UdpWindow};
 pub use host::{
-    Assessment, GapExample, GapReason, Gaps, InputError, MAX_STATUS_BYTES, MAX_TCP_BYTES,
-    MAX_UDP_BYTES, Messages, Pair, Report, Tcp, Udp,
+    Assessment, ClientContext, CompletionCheck, CompletionRelation, DirectionGap, GapExample,
+    GapReason, Gaps, InputError, MAX_STATUS_BYTES, MAX_TCP_BYTES, MAX_UDP_BYTES, Messages, Pair,
+    Report, Tcp, Udp,
 };
 
 fn project(text: &str) -> Option<UdpWindow<impl ExactSizeIterator<Item = Option<Packet>>>> {
@@ -43,6 +44,16 @@ fn project(text: &str) -> Option<UdpWindow<impl ExactSizeIterator<Item = Option<
 /// timing are independent: never join two transports on message ID.
 pub fn diagnose(udp: Option<&str>, tcp: Option<&str>) -> Result<Report, InputError> {
     diagnose_with_status(udp, tcp, None)
+}
+
+/// Compare one UDP export with a client count from the same window.
+/// For multiple inputs or client context, use `Report::with_udp_client_counts`.
+pub fn diagnose_with_client_completed(
+    text: &str,
+    client_completed: u64,
+) -> Result<Report, InputError> {
+    diagnose(Some(text), None)?
+        .with_udp_client_counts(Some(client_completed), ClientContext::default())
 }
 
 /// Optionally check the separately saved UDP status. Never replace export

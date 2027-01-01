@@ -8,6 +8,8 @@ use gewyvern::project_status::{StatusCatalog, StatusCatalogLoadError};
 
 #[path = "machine_error_contract_tdd/amqp_evidence.rs"]
 mod amqp_evidence;
+#[path = "machine_error_contract_tdd/dns_comparison.rs"]
+mod dns_comparison;
 #[path = "machine_error_contract_tdd/evidence_cli.rs"]
 mod evidence_cli;
 #[path = "machine_error_contract_tdd/grpc_evidence.rs"]
@@ -16,6 +18,8 @@ mod grpc_evidence;
 mod http2_evidence;
 #[path = "machine_error_contract_tdd/http_evidence.rs"]
 mod http_evidence;
+#[path = "machine_error_contract_tdd/kafka_batch_ack.rs"]
+mod kafka_batch_ack;
 #[path = "machine_error_contract_tdd/kafka_evidence.rs"]
 mod kafka_evidence;
 #[path = "machine_error_contract_tdd/memcached_evidence.rs"]

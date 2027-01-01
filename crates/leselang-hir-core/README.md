@@ -1,6 +1,6 @@
 # Leselang HIR Core Source Owner
 
-This directory is excluded from the product Cargo workspace. Gewyvern 2.9.9
+This directory is excluded from the product Cargo workspace. Gewyvern 2.10.0
 pins LeseLang 0.5.2 in the root workspace dependencies.
 Language changes belong in [Team-silvortex/leselang](https://github.com/Team-silvortex/leselang).
 

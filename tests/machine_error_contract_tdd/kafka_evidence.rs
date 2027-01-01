@@ -13,15 +13,18 @@ macro_rules! sample {
 }
 
 fn run(sandbox: &Sandbox, json: bool) -> Output {
-    let mut command = sandbox.gewyvern_command();
-    command
+    run_with_args(sandbox, if json { &["--json"] } else { &[] })
+}
+
+fn run_with_args(sandbox: &Sandbox, args: &[&str]) -> Output {
+    sandbox
+        .gewyvern_command()
         .env("GEWY_CONFIG_FILE", sandbox.path("broken-private"))
         .args(["evidence", "kafka", "--report"])
-        .arg(sandbox.path("private-report"));
-    if json {
-        command.arg("--json");
-    }
-    command.output().unwrap()
+        .arg(sandbox.path("private-report"))
+        .args(args)
+        .output()
+        .unwrap()
 }
 
 #[test]
@@ -113,6 +116,7 @@ fn both_outputs_are_read_only_and_agree_with_the_reader() {
             if machine {
                 let doc: Value = serde_json::from_str(&text).unwrap();
                 assert_eq!(doc["kind"], "kafka_evidence");
+                assert!(doc.get("completion_check").is_none());
                 assert_eq!(doc, json!(diagnose(raw).unwrap()));
                 if raw == sample!("produce") {
                     let s = &doc["exchange_summary"];
@@ -125,6 +129,7 @@ fn both_outputs_are_read_only_and_agree_with_the_reader() {
                     assert_eq!(s["errors_by_code"]["87"], 1);
                 }
             } else {
+                assert!(!text.contains("Client comparison:"));
                 for phrase in phrases {
                     assert!(text.contains(phrase), "{phrase}: {text}");
                 }
@@ -139,6 +144,87 @@ fn both_outputs_are_read_only_and_agree_with_the_reader() {
             assert_eq!(fs::read_to_string(&file).unwrap(), raw);
         }
     }
+    assert_runtime_roots_absent(&sandbox);
+}
+
+#[test]
+fn client_comparison_counts_fully_matched_produce_attempts_not_batches_or_records() {
+    let sandbox = Sandbox::new("kafka-client");
+    let path = sandbox.path("private-report");
+    let [timeout, twice] = [2, 5].map(|end| {
+        let mut trace: Value = serde_json::from_str(sample!("retry")).unwrap();
+        let events = &mut trace["connections"][0]["events"];
+        events.as_array_mut().unwrap().truncate(end);
+        trace.to_string()
+    });
+
+    for (raw, client, observed, relation, assessment, exit) in [
+        // One partial, one all-errors and one acknowledged request; ID 41 needs no reply.
+        (sample!("produce"), 3_u64, 3, "equal", "observed", 0),
+        (sample!("produce"), 4, 3, "client_higher", "gaps", 3),
+        // A timeout alone, then the late ack and its retry ack, then two broker errors.
+        (timeout.as_str(), 0, 0, "equal", "gaps", 3),
+        (twice.as_str(), 2, 2, "equal", "observed", 0),
+        (sample!("retry"), 2, 4, "observed_higher", "gaps", 3),
+        // Only ID 32 on each connection is complete; ID 31 has mismatched keys or is pending.
+        (sample!("gaps"), 2, 2, "equal", "gaps", 3),
+        // Only the first reply to 23 and the independent connection's 22 count.
+        (sample!("collision"), 2, 2, "equal", "gaps", 3),
+    ] {
+        fs::write(&path, raw).unwrap();
+        let out = run_with_args(
+            &sandbox,
+            &["--client-completed", &client.to_string(), "--json"],
+        );
+        let mut expected = json!(diagnose(raw).unwrap());
+        expected["assessment"] = json!(assessment);
+        evidence_cli::assert_compared_json(&out, expected, client, observed, relation, exit);
+        if raw == twice {
+            let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+            let s = &report["exchange_summary"];
+            assert_eq!(s["acknowledged"], 2);
+            assert_eq!(s["late_responses"], 1);
+            assert_eq!(s["batches"].as_array().unwrap().len(), 1);
+            assert_eq!(s["batches"][0]["acknowledgements"], 2);
+            assert_eq!(s["acknowledged_batches"], 1);
+            assert_eq!(s["acknowledged_records"], 4);
+        }
+        assert_eq!(fs::read_to_string(&path).unwrap(), raw);
+    }
+    assert_runtime_roots_absent(&sandbox);
+}
+
+#[test]
+fn client_comparison_keeps_retry_details_without_claiming_loss() {
+    let sandbox = Sandbox::new("kafka-client-text");
+    fs::write(sandbox.path("private-report"), sample!("retry")).unwrap();
+    for (count, exit) in [("4", 0), ("1", 3), ("5", 3)] {
+        let out = run_with_args(&sandbox, &["--client-completed", count]);
+        assert_eq!(out.status.code(), Some(exit), "{out:?}");
+        assert!(out.stderr.is_empty());
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert!(text.contains("Client comparison:"), "{text}");
+        assert!(text.contains("batches with multiple acks: 1"), "{text}");
+        assert!(
+            text.contains("records in acknowledged batches: 4"),
+            "{text}"
+        );
+        if exit == 3 {
+            assert!(text.contains("not a loss count"), "{text}");
+        }
+    }
+    assert_runtime_roots_absent(&sandbox);
+}
+
+#[test]
+fn client_comparison_rejects_non_produce_traces_as_invalid_reports() {
+    let sandbox = Sandbox::new("kafka-client-source");
+    let raw = sample!("produce").replace("kafka_produce_exchange_trace", "private-kind");
+    fs::write(sandbox.path("private-report"), raw).unwrap();
+    let out = run_with_args(&sandbox, &["--json", "--client-completed", "3"]);
+    assert!(out.stdout.is_empty());
+    assert_machine_error(&out, "evidence_kafka_report_invalid", "input", false, 2);
+    assert!(!String::from_utf8_lossy(&out.stderr).contains("private"));
     assert_runtime_roots_absent(&sandbox);
 }
 
@@ -206,6 +292,29 @@ fn original_and_retry_ack_policy_matrix_keeps_one_batch_per_pair() {
         assert_eq!(b["attempts"][0]["request_index"], 2 * i);
         assert_eq!(b["attempts"][1]["request_index"], 2 * i + 1);
     }
+    // 72 attempts minus the 12 with acks=0. Errors close attempts but
+    // do not acknowledge a batch; four pairs both acknowledged the same batch.
+    let checked = run_with_args(
+        &sandbox,
+        &[
+            "--client-completed",
+            "60",
+            "--client-acknowledged-batches",
+            "20",
+            "--json",
+        ],
+    );
+    assert!(
+        checked.status.success() && checked.stderr.is_empty(),
+        "{checked:?}"
+    );
+    let checked: Value = serde_json::from_slice(&checked.stdout).unwrap();
+    assert_eq!(checked["exchange_summary"], *s);
+    assert_eq!(checked["completion_check"]["observed_completed"], 60);
+    assert_eq!(
+        checked["batch_ack_check"]["observed_acknowledged_batches"],
+        20
+    );
     assert_runtime_roots_absent(&sandbox);
 }
 
@@ -286,6 +395,24 @@ fn zero_ack_and_orphan_only_are_different_even_without_any_linked_response() {
         assert_eq!(s["acknowledged_records"], 0);
         assert_eq!(s["partition_errors"], 0);
         assert_eq!(s["no_ack_required"], usize::from(exit == 0));
+
+        let checked = run_with_args(
+            &sandbox,
+            &[
+                "--client-completed",
+                "0",
+                "--client-acknowledged-batches",
+                "0",
+                "--json",
+            ],
+        );
+        assert_eq!(checked.status.code(), Some(exit));
+        assert!(checked.stderr.is_empty());
+        let checked: Value = serde_json::from_slice(&checked.stdout).unwrap();
+        assert_eq!(checked["assessment"], assessment);
+        assert_eq!(checked["exchange_summary"], *s);
+        assert_eq!(checked["completion_check"]["relation"], "equal");
+        assert_eq!(checked["batch_ack_check"]["relation"], "equal");
     }
     assert_runtime_roots_absent(&sandbox);
 }

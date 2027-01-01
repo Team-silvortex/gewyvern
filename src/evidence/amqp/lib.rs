@@ -9,6 +9,7 @@ mod summary;
 
 use gewyvern_evidence::framed;
 pub use gewyvern_evidence::framed::{InputError, MAX_REPORT_BYTES};
+pub use gewyvern_evidence::{CompletionCheck, CompletionRelation};
 pub use input::{Frame, Marker, Position, Side, Tag};
 pub use policy::{ExchangeSummary, Outcome};
 pub use summary::{Counts, Event, Issue, Operation, Request};
@@ -66,6 +67,34 @@ pub fn diagnose(text: &str) -> Result<Report, InputError> {
         },
         |_, summary| summary.requests.len(),
     )
+}
+
+/// Count publishes with a linked broker ACK or NACK, not method frames.
+/// A return by itself does not settle a publish.
+pub fn diagnose_with_client_completed(
+    text: &str,
+    client_completed: u64,
+) -> Result<Report, InputError> {
+    diagnose(text)?.compare_ordered(client_completed, |s, _| s.confirmed + s.publish_nacked)
+}
+
+gewyvern_evidence::count_report!(Report => DeliverySettlementReport {
+    delivery_settlement_check: DeliverySettlementCheck { client_settled_deliveries, observed_settled_deliveries }
+});
+
+/// A manual client disposition is independent of a publisher confirm, even
+/// with the same channel and tag. Each delivery counts once, including rejects.
+pub fn compare_settled_deliveries(
+    report: Report,
+    client_settled_deliveries: u64,
+) -> Result<DeliverySettlementReport, InputError> {
+    let s = report.ordered_summary()?;
+    let observed = s.delivery_acked + s.delivery_nacked + s.rejected;
+    Ok(DeliverySettlementReport::compare(
+        report,
+        client_settled_deliveries,
+        observed,
+    ))
 }
 
 #[cfg(test)]

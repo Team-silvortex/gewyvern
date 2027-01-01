@@ -21,8 +21,21 @@ internal sealed partial class SavedEvidenceWindow
     private long retiredReads;
     private bool lesePause;
     private bool SavedMode => live.IsChecked == false;
-    private bool LeseBusy => busy || pendingReview != null || restartBusy || writing || forgetting
+    private bool LeseBusy => busy || pendingReview != null || HandBackPending || restartBusy || writing || forgetting
         || closingForReview || reviewOwner == ReviewOwner.Returning;
+
+    internal async Task<bool> AwaitLeseOpeningAsync()
+    {
+        if (initialInspection is not { IsCompleted: false } opening) return true;
+        var revision = LeseRevision;
+        try
+        {
+            var change = await opening.WaitAsync(TimeSpan.FromSeconds(5), lifetime.Token);
+            return change == (revision, LeseRevision);
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { return false; }
+        catch (TimeoutException) { return false; }
+    }
 
     private void ObserveLeseReview()
     {

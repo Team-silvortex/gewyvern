@@ -30,6 +30,28 @@ In the second example, `exchange_summary.transactions[1]` starts at
 `exchange_summary.completed_qos2` is **1** (handshakes). This is not a count
 of distinct application messages.
 
+## Compare Client Completions
+
+Use `mqtt311_exchange_trace`. Count **completed QoS 1 and QoS 2 handshakes
+in both directions**, including those closed on a later connection. Count
+one at the matched PUBACK or final PUBCOMP, not at PUBLISH, PUBREC or
+PUBREL. Exclude QoS 0, retries and repeated controls. Omit the option if
+the client reports only sends, one direction or application deliveries.
+
+```sh
+gewyvern evidence mqtt --report docs/fixtures/mqtt-evidence-resume-synthetic.json --client-completed 2
+gewyvern evidence mqtt --report docs/fixtures/mqtt-evidence-reset-synthetic.json --client-completed 1 --json
+```
+
+The first agrees on two handshakes after two resumptions (exit 0).
+The second agrees on one but still exits 3. A session reset ended a
+different pending transaction; it did not complete it. Neither a reset
+nor a missing acknowledgement proves capture loss.
+
+Broker-only frames reject the [comparison](cli-recipes.md#compare-client-completions)
+(exit 2). Without the option, `incomplete` and TCP counters report capture
+coverage separately. A counter-only gap has no attributable connection.
+
 ## Supply A Trace
 
 Only use a trace when an independent source knows both sides of one
@@ -115,7 +137,7 @@ examples and prioritizes problems. All indexes are zero-based.
 | Exit | Result |
 | --- | --- |
 | 0 | Observations, including explicit connection or subscription refusals. |
-| 3 | Usable report on stdout: [capture gaps](fixtures/mqtt-evidence-gaps-synthetic.json), unresolved trace or no observations. Not proof of packet loss. |
+| 3 | Usable report on stdout: [capture gaps](fixtures/mqtt-evidence-gaps-synthetic.json), unresolved trace, count mismatch or no observations. Not proof of packet loss. |
 | 2 | No report. With `--json`, stderr has `evidence_mqtt_options_invalid`, `evidence_mqtt_read_failed` or `evidence_mqtt_report_invalid`. |
 
 ## Maintaining The Delivery Rules

@@ -1,7 +1,7 @@
 # Leselang Language Contract
 
 For standalone LeseLang rules use the [read-only evaluator](../apps/leserpent-lese/README.md).
-Gewyvern 2.9.9 pins the [LeseLang 0.5.2 source](leselang-repository-handoff.md#current-version).
+Gewyvern 2.10.0 pins the [LeseLang 0.5.2 source](leselang-repository-handoff.md#current-version).
 Hub cards and saved comparisons have separate operation catalogs. Neither
 grants access to the durable Leserpent profile below.
 

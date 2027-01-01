@@ -50,7 +50,7 @@ internal sealed partial class SavedEvidenceWindow
             throw new InvalidDataException("Expected a pending read and a previous observation");
         Close();
         if (await closing != null || !lifetime.IsCancellationRequested || busy || pendingComparison != null
-            || currentSummary != null || displayed != null || summary.Text != "" || timeline.IsVisible)
+            || renderedComparison != null || displayed != null || summary.Text != "" || timeline.IsVisible)
             throw new InvalidDataException("A completed read outlived the window");
         CheckPreviousCleared();
         CheckNoReview();
@@ -60,7 +60,8 @@ internal sealed partial class SavedEvidenceWindow
     {
         CheckPreviousCleared();
         await ProbeComparisonLayoutsAsync(original);
-        var before = currentSummary ?? throw new InvalidDataException("Missing completed observation");
+        var before = ComparisonSummary(Observe(renderedComparison
+            ?? throw new InvalidDataException("Missing completed observation")));
         var keep = (left.Path, left.Alias.Text, right.Alias.Text, rulePath);
         var cutoff = since.Text;
         int calls = 0;
@@ -142,6 +143,13 @@ internal sealed partial class SavedEvidenceWindow
             CheckVerified(await CompletedReview());
             await ProbePickerChangeAsync(restored, second);
             await ProbeSupersededCombinedAsync(restored);
+            if (!FullReceipt || await CompareAsync((_, _) => throw new TimeoutException()) != null
+                || summary.Text != Text("timed_out") || timeline.IsVisible || results.IsVisible
+                || LeseReadback() is not { Current: null, FullReceipt: false, HasPrevious: true, Busy: false })
+                throw new InvalidDataException("A timed-out comparison retained a receipt or looked like an input error");
+            if (await CompareAsync() != restored || FullReceipt)
+                throw new InvalidDataException("A fresh comparison inherited a receipt after a timeout");
+            Console.WriteLine("Saved comparison timeout: stale_receipt=false history_only=true fresh_read=true");
             if (calls != 0) throw new InvalidDataException("Handoff requested a proposal");
         }
         finally
@@ -214,12 +222,14 @@ internal sealed partial class SavedEvidenceWindow
             var choice = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
             var pending = PickAsync(() => choice.Task, PickB);
             SelectFile(right, null);
-            if (!busy || compare.IsEnabled || compareVerify.IsEnabled)
+            if (!busy || compare.IsEnabled || compareVerify.IsEnabled
+                || LeseReadback() is not { Busy: true, Draining: true })
                 throw new InvalidDataException("An outstanding picker released its slot early");
             if (fault) choice.SetException(new IOException("Superseded picker"));
             else choice.SetResult(second);
             await pending;
-            if (right.Path != null || !changed.IsVisible || summary.Text != "" || busy || displayed != null)
+            if (right.Path != null || !changed.IsVisible || summary.Text != "" || busy || displayed != null
+                || LeseReadback() is not { Busy: false, Draining: false })
                 throw new InvalidDataException("A superseded picker overwrote the later choice");
             CheckNoReview();
             await PickAsync(() => Task.FromResult<string?>(second), PickB);
@@ -304,6 +314,35 @@ internal sealed partial class SavedEvidenceWindow
         Console.WriteLine("Saved review reading: superseded_silent=true verified_offscreen=true pane_retained=true");
     }
 
+    private async Task ProbeMissingRecordAsync()
+    {
+        // Do not report a failed reader as if it returned an unbound comparison.
+        var stage = "not_started";
+        var result = await CompareAsync(async (args, token) =>
+        {
+            try
+            {
+                var read = await SavedEvidenceClient.CompareAsync(args, token);
+                stage = "received";
+                return read;
+            }
+            catch (Exception error)
+            {
+                stage = error is System.ComponentModel.Win32Exception os
+                    ? $"os_{os.NativeErrorCode}" : error.GetType().Name;
+                throw;
+            }
+        });
+        if (result == null)
+            throw new InvalidDataException($"Missing-record comparison did not finish: {stage}, feedback={summaryKey}");
+        if (result is not { Assessment: "gaps", Right.Binding.Status: "missing_record" }
+            || LeseReadback() is not { Current.BindingB: "missing_record", FullReceipt: false })
+            throw new InvalidDataException("Missing record silently downgraded comparison");
+        if (summary.Text != Text("gaps") || left.Result.Children.Count < 2
+            || right.Result.Children.OfType<TextBlock>().Single().Text != Text("missing_record"))
+            throw new InvalidDataException("Missing-record result diverged from the visible comparison");
+    }
+
     private async Task ProbeComparisonLayoutsAsync(SavedComparison example)
     {
         var samples = 0;
@@ -325,9 +364,9 @@ internal sealed partial class SavedEvidenceWindow
                 var baseline = new TimelineChecks(example, sample.left.Selection, sample.right.Selection, null);
                 baseline.ConfirmTimeline(); // Layout fixture, not a verifier receipt.
                 sample.BindHarness(example.Timeline, baseline);
-                sample.currentSummary = sample.ComparisonSummary(example);
+                sample.renderedComparison = example;
                 sample.InvalidateComparison();
-                sample.SetSummary(sample.Text("cancelled"));
+                sample.SetSummary("cancelled");
                 sample.cancelComparison.IsVisible = true;
                 sample.previous.IsExpanded = true;
                 await Dispatcher.Yield(DispatcherPriority.Background);
@@ -345,7 +384,7 @@ internal sealed partial class SavedEvidenceWindow
                 scale(100);
                 sample.previous.IsExpanded = false;
                 sample.changed.IsVisible = false;
-                sample.SetSummary(sample.Text("gaps"));
+                sample.SetSummary("gaps");
                 var capture = example.Left.Capture ?? throw new InvalidDataException("Missing layout capture");
                 var view = example with
                 {
@@ -360,7 +399,7 @@ internal sealed partial class SavedEvidenceWindow
                     || sample.cutoffExplanation.Text != DesktopHubCatalogs.Format(sample.locale, "evidence.why_cutoff", "A", 1))
                     throw new InvalidDataException("Incorrect default explanation");
                 sample.why.IsExpanded = true;
-                sample.savedVersion = "layout-only";
+                sample.savedVersion = new("layout-only");
                 sample.RestartMessage("restart_available");
                 sample.planner.IsExpanded = true;
                 await Dispatcher.Yield(DispatcherPriority.Background);

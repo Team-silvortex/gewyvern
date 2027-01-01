@@ -22,14 +22,26 @@ internal sealed partial class SavedEvidenceWindow
     private readonly TextBlock changed = Label("", LeserpentTheme.Primary);
     private Task<SavedComparison?>? combinedTask;
     private CancellationTokenSource? pendingComparison;
-    private string? currentSummary;
+    private SavedComparison? renderedComparison;
+    private Observation? previousObservation;
 
     private void AddComparisonActions()
     {
-        Caption(compare, "submit", Text("open"));
+        BindLabels(() =>
+        {
+            Caption(compare, "submit", Text("open"));
+            Caption(compareVerify, "compare-verify", Text("compare_verify"));
+            AutomationProperties.SetHelpText(compareVerify, Text("compare_verify_note"));
+            cancelComparison.Content = locale.Text(DesktopTextKey.Cancel);
+            Identify(cancelComparison, "cancel", $"{Text("open")}: {cancelComparison.Content}");
+            changed.Text = Text("changed");
+            Identify(changed, "changed", Text("changed"));
+            previous.Header = Text("previous");
+            Identify(previous, "previous", Text("previous"));
+            clearPrevious.Content = Text("previous_clear");
+            Identify(clearPrevious, "previous-clear", Text("previous_clear"));
+        });
         compare.Click += async (_, e) => await OnClick(e, CompareFromFormAsync(false));
-        Caption(compareVerify, "compare-verify", Text("compare_verify"));
-        AutomationProperties.SetHelpText(compareVerify, Text("compare_verify_note"));
         compareVerify.Click += async (_, e) =>
         {
             if (!CanReview || combinedTask is { IsCompleted: false }) return;
@@ -37,32 +49,24 @@ internal sealed partial class SavedEvidenceWindow
             try { await task; }
             finally { if (ReferenceEquals(combinedTask, task)) combinedTask = null; }
         };
-        cancelComparison.Content = locale.Text(DesktopTextKey.Cancel);
-        Identify(cancelComparison, "cancel", $"{Text("open")}: {cancelComparison.Content}");
         cancelComparison.Click += (_, _) =>
         {
             if (pendingComparison is not { IsCancellationRequested: false }) return;
             RetireLeseRead();
             InvalidateComparison(inputChanged: false);
-            SetSummary(Text("cancelled"));
+            SetSummary("cancelled");
         };
         form.Children.Add(Actions(compare, compareVerify, cancelComparison));
-        form.Children.Add(Label(Text("compare_verify_note"), LeserpentTheme.Muted));
-        changed.Text = Text("changed");
+        form.Children.Add(LocalLabel(() => Text("compare_verify_note"), LeserpentTheme.Muted));
         changed.IsVisible = false;
-        Identify(changed, "changed", Text("changed"));
         form.Children.Add(changed);
 
-        previous.Header = Text("previous");
-        Identify(previous, "previous", Text("previous"));
         Identify(previousText, "previous-summary", "");
-        clearPrevious.Content = Text("previous_clear");
-        Identify(clearPrevious, "previous-clear", Text("previous_clear"));
         clearPrevious.Click += (_, _) => ClearPrevious();
         previous.Content = new StackPanel
         {
             Spacing = 8,
-            Children = { Label(Text("previous_note"), LeserpentTheme.Muted), previousText, clearPrevious },
+            Children = { LocalLabel(() => Text("previous_note"), LeserpentTheme.Muted), previousText, clearPrevious },
         };
         form.Children.Add(previous);
     }
@@ -91,44 +95,67 @@ internal sealed partial class SavedEvidenceWindow
     {
         if (inputChanged) revealRequest = null;
         changed.IsVisible = inputChanged && (changed.IsVisible || pendingComparison != null
-            || currentSummary != null || summary.Text is { Length: > 0 });
+            || renderedComparison != null || summaryKey.Length > 0);
         // Only the reader's finally releases the slot, even after a same-value edit.
         pendingComparison?.Cancel();
-        if (currentSummary == null) return;
+        if (renderedComparison == null) return;
         priorChecks = checks?.Anchor();
         previousAnswer = currentAnswer is { } answer ? new(answer.Assessment, answer.Timeline) : null;
-        previousText.Text = currentSummary;
-        AutomationProperties.SetName(previousText, $"{Text("previous")}: {currentSummary}");
+        previousObservation = Observe(renderedComparison);
+        renderedComparison = null;
+        RefreshHistory();
         previous.IsExpanded = false;
         previous.IsVisible = true;
-        currentSummary = null;
     }
 
     private void ClearPrevious()
     {
         previousAnswer = null;
+        previousObservation = null;
         ForgetPriorChecks();
         previous.IsExpanded = previous.IsVisible = false;
         previousText.Text = "";
         AutomationProperties.SetName(previousText, "");
     }
 
-    // Keep only a rendered observation, not the inputs, session, rule, visit or receipt.
-    private string ComparisonSummary(SavedComparison result)
-    {
-        string SideSummary(string name, SavedSource source)
-        {
-            if (source.Capture is not { } c) return $"{name}   {SourceProblem(source) ?? Text(source.Status)}";
-            var span = c.Facts is { FirstMs: { } start, LastMs: { } end } facts
-                ? $"{Text("span")}   ·   {facts.Count}\n{Utc(start)}   …   {Utc(end)}"
-                : Text("unknown_span");
-            return $"{name}   {Text(source.Status)}   ·   {Text("scope")}   {c.ScopeSha256[..12]}\n{span}\n" +
-                $"{Text("counts")}   received   {c.Received}   retained   {c.Retained}\n" +
-                $"ring_dropped   {c.Kernel.RingDropped}   userspace_dropped   {c.UserspaceDropped}";
-        }
+    // Keep only the visible parts of the prior observation. A language switch
+    // must not need the old inputs, identities, rule, session or receipt.
+    private sealed record SideObservation(string Status, string? Scope = null, string? Span = null, string? Counts = null);
+    private sealed record Observation(string Assessment, SavedTimeline Timeline, SideObservation A, SideObservation B);
 
-        var lines = timeline.Children.OfType<TextBlock>().Select(row => row.Text);
-        return $"{Text(result.Assessment)}\n{string.Join("\n", lines)}\n\n" +
-            $"{SideSummary("A", result.Left)}\n\n{SideSummary("B", result.Right)}";
+    private static Observation Observe(SavedComparison result)
+    {
+        static SideObservation Project(SavedSource source)
+        {
+            if (source.Capture is not { } c) return new(SourceProblemKey(source) ?? source.Status);
+            var span = c.Facts is { FirstMs: { } start, LastMs: { } end } facts
+                ? $"{facts.Count}\n{Utc(start)}   …   {Utc(end)}" : null;
+            return new(source.Status, c.ScopeSha256[..12], span,
+                $"received   {c.Received}   retained   {c.Retained}\n" +
+                $"ring_dropped   {c.Kernel.RingDropped}   userspace_dropped   {c.UserspaceDropped}");
+        }
+        return new(result.Assessment, result.Timeline, Project(result.Left), Project(result.Right));
+    }
+
+    private string ComparisonSummary(Observation observation)
+    {
+        string SideSummary(string name, SideObservation side)
+        {
+            var status = $"{name}   {Text(side.Status)}";
+            if (side.Scope == null) return status;
+            var span = side.Span == null ? Text("unknown_span") : $"{Text("span")}   ·   {side.Span}";
+            return $"{status}   ·   {Text("scope")}   {side.Scope}\n{span}\n{Text("counts")}   {side.Counts}";
+        }
+        var lines = new List<string>();
+        TimelineLines(observation.Timeline, (_, line, _) => lines.Add(line));
+        return $"{Text(observation.Assessment)}\n{string.Join("\n", lines)}\n\n" +
+            $"{SideSummary("A", observation.A)}\n\n{SideSummary("B", observation.B)}";
+    }
+
+    private void RefreshHistory()
+    {
+        if (previousObservation == null) return;
+        previousText.Text = ComparisonSummary(previousObservation);
+        AutomationProperties.SetName(previousText, $"{Text("previous")}: {previousText.Text}");
     }
 }

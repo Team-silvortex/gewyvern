@@ -9,6 +9,7 @@ mod summary;
 pub use errors::BrokerError;
 use gewyvern_evidence::framed;
 pub use gewyvern_evidence::framed::{InputError, MAX_REPORT_BYTES};
+pub use gewyvern_evidence::{CompletionCheck, CompletionRelation};
 pub use input::{Batch, Frame, Position, Reply};
 pub use policy::{ExchangeSummary, Outcome, PartitionOutcome};
 use serde::Serialize;
@@ -80,6 +81,35 @@ impl Counts {
 /// boundary resets correlation IDs, but explicit retry references may cross it.
 pub fn diagnose(text: &str) -> Result<Report, InputError> {
     diagnose_with(text, policy::compiled())
+}
+
+/// Each Produce attempt needs one response with the exact partition set.
+/// Broker errors are results; an incomplete list is not a complete response.
+pub fn diagnose_with_client_completed(
+    text: &str,
+    client_completed: u64,
+) -> Result<Report, InputError> {
+    diagnose(text)?.compare_ordered(client_completed, |s, _| {
+        s.acknowledged + s.partial_success + s.all_errors
+    })
+}
+
+gewyvern_evidence::count_report!(Report => BatchAckReport {
+    batch_ack_check: BatchAckCheck { client_acknowledged_batches, observed_acknowledged_batches }
+});
+
+/// Only the first positive result for a linked batch counts, even if the
+/// original and the retry both received positive replies.
+pub fn compare_acknowledged_batches(
+    report: Report,
+    client_acknowledged_batches: u64,
+) -> Result<BatchAckReport, InputError> {
+    let observed = report.ordered_summary()?.acknowledged_batches;
+    Ok(BatchAckReport::compare(
+        report,
+        client_acknowledged_batches,
+        observed,
+    ))
 }
 
 fn diagnose_with(text: &str, policy: &policy::Policy) -> Result<Report, InputError> {

@@ -12,11 +12,16 @@ macro_rules! sample {
     };
 }
 
-fn invoke(sandbox: &Sandbox, machine: bool) -> Output {
+fn report_command(sandbox: &Sandbox) -> Command {
     let mut cmd = sandbox.gewyvern_command();
     cmd.env("GEWY_CONFIG_FILE", sandbox.path("invalid-private"))
         .args(["evidence", "amqp", "--report"])
         .arg(sandbox.path("private-report"));
+    cmd
+}
+
+fn invoke(sandbox: &Sandbox, machine: bool) -> Output {
+    let mut cmd = report_command(sandbox);
     if machine {
         cmd.arg("--json");
     }
@@ -113,6 +118,8 @@ fn cli_outputs_match_the_reader_do_not_require_config_and_leave_files_alone() {
                 assert_eq!(doc["kind"], "amqp_evidence");
                 assert_eq!(doc["schema_version"], 1);
                 assert_eq!(doc["source_kind"], "amqp091_exchange_trace");
+                assert!(doc.get("completion_check").is_none());
+                assert!(doc.get("delivery_settlement_check").is_none());
                 assert_eq!(doc, json!(diagnose(source).unwrap()));
                 if source == sample!("channels") {
                     let events = &doc["observations"][0]["events"];
@@ -121,6 +128,8 @@ fn cli_outputs_match_the_reader_do_not_require_config_and_leave_files_alone() {
                     assert_eq!(events[6]["frame"]["delivery_tag"], "1");
                 }
             } else {
+                assert!(!text.contains("Client comparison:"));
+                assert!(!text.contains("Delivery comparison:"));
                 for phrase in expected {
                     assert!(text.contains(phrase), "{phrase}: {text}");
                 }
@@ -130,6 +139,165 @@ fn cli_outputs_match_the_reader_do_not_require_config_and_leave_files_alone() {
             assert_runtime_roots_absent(&sandbox);
         }
     }
+}
+
+#[test]
+fn comparisons_count_linked_publishes_and_manual_deliveries_not_frames() {
+    let sandbox = Sandbox::new("amqp-comparisons");
+    let path = sandbox.path("private-report");
+    let channels = sample!("channels");
+    let redelivery = sample!("redelivery");
+    let mut trace: Value = serde_json::from_str(channels).unwrap();
+    let events = trace["connections"][0]["events"].take();
+    trace["connections"] = json!([{"events":[events[19]]}]);
+    let disabled = trace.to_string();
+    // Keep the mandatory publish and its linked return, but not its later broker ACK.
+    trace["connections"][0]["events"] = json!([events[3], events[14]]);
+    trace["connections"][0]["events"][1]["frame"]["publish_event_index"] = json!(0);
+    let returned = trace.to_string();
+
+    let equal = |n: u64| Some((n, n, "equal"));
+    for (source, publishes, deliveries, exit) in [
+        // Five broker frames settle six publishes across reused tags and channels.
+        (channels, equal(6), equal(3), 0),
+        (channels, Some((4, 6, "observed_higher")), None, 3),
+        (channels, Some((5, 6, "observed_higher")), equal(3), 3),
+        (channels, equal(6), Some((5, 3, "client_higher")), 3),
+        // Opposite errors must not cancel even when the combined totals match.
+        (
+            channels,
+            Some((8, 6, "client_higher")),
+            Some((1, 3, "observed_higher")),
+            3,
+        ),
+        // Three ACKed, three NACKed and two rejected, including requeues but not auto-ack.
+        (redelivery, equal(0), equal(8), 0),
+        (redelivery, None, equal(8), 0),
+        (redelivery, None, Some((9, 8, "client_higher")), 3),
+        (disabled.as_str(), equal(0), None, 0),
+        (returned.as_str(), equal(0), None, 3),
+        // Retired tags cannot settle the two requests left open at channel close.
+        (sample!("epochs"), equal(2), equal(1), 3),
+        // Only the two single broker ACKs and the reject of delivery 3 are linked.
+        (sample!("gaps"), equal(2), equal(1), 3),
+    ] {
+        fs::write(&path, source).unwrap();
+        let mut cmd = report_command(&sandbox);
+        let mut expected = json!(diagnose(source).unwrap());
+        expected["assessment"] = json!(if exit == 0 { "observed" } else { "gaps" });
+        if let Some((client, observed, relation)) = deliveries {
+            cmd.arg("--client-settled-deliveries")
+                .arg(client.to_string());
+            expected["delivery_settlement_check"] = json!({
+                "client_settled_deliveries": client,
+                "observed_settled_deliveries": observed,
+                "relation": relation,
+                "absolute_difference": client.abs_diff(observed),
+            });
+        }
+        cmd.arg("--json");
+        if let Some((client, observed, relation)) = publishes {
+            let out = cmd
+                .arg("--client-completed")
+                .arg(client.to_string())
+                .output()
+                .unwrap();
+            evidence_cli::assert_compared_json(&out, expected, client, observed, relation, exit);
+        } else {
+            let out = cmd.output().unwrap();
+            assert_eq!(out.status.code(), Some(exit), "{out:?}");
+            assert!(out.stderr.is_empty());
+            assert_eq!(
+                serde_json::from_slice::<Value>(&out.stdout).unwrap(),
+                expected
+            );
+        }
+        assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    }
+    assert_runtime_roots_absent(&sandbox);
+}
+
+#[test]
+fn human_output_only_labels_requested_comparisons_and_keeps_both_ack_domains() {
+    let sandbox = Sandbox::new("amqp-comparison-text");
+    fs::write(sandbox.path("private-report"), sample!("channels")).unwrap();
+    let publish = "--client-completed";
+    let delivery = "--client-settled-deliveries";
+    for (args, exit) in [
+        (&[publish, "6"][..], 0),
+        (&[delivery, "2"], 3),
+        (&[publish, "5", delivery, "3"], 3),
+    ] {
+        let out = report_command(&sandbox).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(exit), "{out:?}");
+        assert!(out.stderr.is_empty());
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert_eq!(
+            text.contains("Client comparison:"),
+            args.contains(&publish),
+            "{text}"
+        );
+        assert_eq!(
+            text.contains("Delivery comparison:"),
+            args.contains(&delivery),
+            "{text}"
+        );
+        assert!(text.contains("broker ack: 4; broker nack: 2"), "{text}");
+        assert!(text.contains("client ack: 3"), "{text}");
+        assert!(
+            text.contains("Disposition frames (including unlinked): broker 5; client 2."),
+            "{text}"
+        );
+        for link in [
+            "events[15] channel=1 epoch=0 broker ACK: 2 publishes; request indexes [2, 7]",
+            "events[16] channel=1 epoch=0 client ACK: 2 deliveries; request indexes [4, 9]",
+        ] {
+            assert!(text.contains(link), "{link}: {text}");
+        }
+    }
+    assert_runtime_roots_absent(&sandbox);
+}
+
+#[test]
+fn a_single_large_nack_has_bounded_text_and_complete_reverse_links() {
+    let sandbox = Sandbox::new("amqp-bulk-preview");
+    let mut events = (1..=255).map(|seq| json!({"channel":1, "frame":{
+        "type":"basic_publish","mandatory":false,"confirm_mode":true,"publish_sequence":seq.to_string()
+    }})).collect::<Vec<_>>();
+    events.push(
+        json!({"channel":1,"frame":{"type":"basic_nack","from":"broker",
+        "delivery_tag":"255","multiple":true,"requeue":false}}),
+    );
+    let src = json!({"kind":"amqp091_exchange_trace","schema_version":1,
+        "connections":[{"events":events}]});
+    fs::write(sandbox.path("private-report"), src.to_string()).unwrap();
+    let mut cmd = report_command(&sandbox);
+    cmd.args([
+        "--client-completed",
+        "255",
+        "--client-settled-deliveries",
+        "0",
+    ]);
+    let out = cmd.output().unwrap();
+    assert!(out.status.success() && out.stderr.is_empty(), "{out:?}");
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        text.contains("broker NACK: 255 publishes; request indexes [0, 1, 2, 3] ...\n"),
+        "{text}"
+    );
+    let machine = cmd.arg("--json").output().unwrap();
+    assert!(machine.status.success() && machine.stderr.is_empty());
+    let doc: Value = serde_json::from_slice(&machine.stdout).unwrap();
+    assert_eq!(
+        doc["observations"][0]["events"][255]["request_indexes"],
+        json!((0..255).collect::<Vec<_>>())
+    );
+    assert_eq!(doc["completion_check"]["observed_completed"], 255);
+    assert_eq!(
+        doc["delivery_settlement_check"]["observed_settled_deliveries"],
+        0
+    );
+    assert_runtime_roots_absent(&sandbox);
 }
 
 #[test]

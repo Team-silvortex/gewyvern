@@ -39,6 +39,42 @@ For telemetry exports, a zero RPC status is only one layer of evidence.
 Use the [OTLP reader](otlp-evidence.md) with the original gRPC trace and
 independent export markers to check for rejected items.
 
+## Compare Client Completions
+
+Count calls with an explicit terminal `grpc-status` for the same scope and
+time window, **including nonzero codes**. Do not use a count of successful
+calls, messages, HTTP 200 responses or all calls that stopped locally.
+If client-side errors and cancellations without a received status cannot
+be separated, omit the comparison. Try these examples in the current checkout:
+
+```sh
+gewyvern evidence grpc --report docs/fixtures/grpc-evidence-resets-synthetic.json --client-completed 2
+gewyvern evidence grpc --report docs/fixtures/grpc-evidence-partial-synthetic.json --client-completed 1 --json
+gewyvern evidence grpc --report docs/fixtures/grpc-evidence-unresolved-synthetic.json --client-completed 0 --json
+```
+
+- **Resets, exit 0:** four requests, three resets, two results. Two streams
+  reset without a status. Stream 5 has status 7 before its reset and counts
+  once. On another connection, stream 1 returns status 0.
+- **Partial, exit 3:** the one status agrees with the client. Incomplete
+  messages remain visible. A partial message is not a missing RPC result.
+- **Unresolved, exit 3:** zero linked results agrees with zero. Two missing
+  statuses, one pending call, one ambiguous call and one reset without
+  status stay distinct. A code arriving after reset cannot settle the call.
+
+The option accepts one unsigned decimal `u64` with `grpc_exchange_trace`
+only. Transport-only reports with this option return **2**. The optional
+top-level `completion_check` follows the [HTTP/2 comparison fields](http2-evidence.md#compare-client-completions)
+but `observed_completed` is `status_ok + status_error`, never the number
+of closed streams. A difference means `gaps`, not a loss count. It does not
+change `transport`, message counts or `gap_connection_indexes`.
+
+An early RPC error can coexist with an unfinished upload. Look for
+`pending_ends: "request"` on the corresponding
+`transport.exchange_summary.requests[i]`. With a saved capture instead,
+`transport.incomplete` may be true solely because of TCP counters. There
+may be no specific affected connection and no basis for an RPC count.
+
 ## Choose The Input
 
 | Input | Result |
@@ -50,6 +86,10 @@ The [prepared gRPC fixture entries](book/reference-grpc-surface.md) can
 identify a status **being present**, not its value. Neither that result
 nor a live HTTP/2 report exports the annotated trace. Do not relabel a
 capture, interleave its directional lists, or insert assumed statuses.
+In transport-only text, reset examples point to the HTTP/2 connection and
+sender's event list. Examples prioritize distinct terminal frames and
+reset senders; use `--json` for all positions. A server-only capture cannot
+establish whether the client sent a reset. Neither case establishes an RPC outcome.
 
 ## Supply An Annotated Trace
 
@@ -112,6 +152,8 @@ complete message on that side; `repeated_both` is their intersection.
 These are observed shapes, not service definitions. An [unfinished prefix
 or body](fixtures/grpc-evidence-partial-synthetic.json) stays in `partial`
 on that request and creates a gap without erasing a known terminal code.
+Text samples distinct interruption stages and unlinked marker reasons
+before repeating examples. Read JSON for every request and marker.
 
 ### Status And Reset
 
@@ -121,9 +163,11 @@ on that request and creates a gap without erasing a known terminal code.
   status 200. Even for another HTTP status, the reader preserves the actual
   RPC code and does not apply a [client fallback mapping](https://grpc.github.io/grpc/core/md_doc_http-grpc-status-mapping.html).
 - A [reset](fixtures/grpc-evidence-resets-synthetic.json) records the sender,
-  event and HTTP/2 error code. An observed stop before any terminal status
-  is `reset_without_status`. A reset after a terminal response retains that
-  status. Neither event assigns a result to another stream.
+  event and HTTP/2 error code. On an unambiguous stream a reset **before**
+  the response end and without a `grpc-status` is `reset_without_status`. If the
+  response already ended, a later reset preserves the linked terminal
+  status or, if none was seen, the `missing_status` gap. The reset itself
+  never adds a completion.
 - [Missing or conflicting evidence](fixtures/grpc-evidence-unresolved-synthetic.json)
   remains visible. A response end without a code is `missing_status`.
   GOAWAY alone does not finish a pending request. A duplicate start on
@@ -155,7 +199,8 @@ HTTP/2 inputs retain [their own limits](http2-evidence.md#output-and-limits).
 
 ## Reproduce The Checks
 
-Rust callers can use `gewyvern::evidence::grpc::diagnose(&str)`.
+Rust callers can use `gewyvern::evidence::grpc::diagnose(&str)` or
+`diagnose_with_client_completed(&str, u64)` in the same module.
 
 ```sh
 cargo test --locked -p gewyvern --test grpc_evidence_tdd --test http2_evidence_tdd

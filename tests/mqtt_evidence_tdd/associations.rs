@@ -1,4 +1,32 @@
 use super::*;
+use gewyvern::evidence::mqtt::diagnose_with_client_completed;
+
+#[test]
+fn resume_prefixes_advance_only_at_the_matching_puback_and_pubcomp() {
+    let input = fixture(RESUME);
+    let rows = input["connections"].as_array().unwrap();
+    for (i, row) in rows.iter().enumerate() {
+        for j in 0..row["events"].as_array().unwrap().len() {
+            let mut prefix = rows[..=i].to_vec();
+            prefix[i]["events"].as_array_mut().unwrap().truncate(j + 1);
+            let count = u64::from((i, j) >= (0, 2)) + u64::from((i, j) >= (2, 2));
+            let report = diagnose_with_client_completed(&trace(prefix).to_string(), count).unwrap();
+            assert_eq!(
+                report.completion_check.unwrap().absolute_difference,
+                0,
+                "at {i}:{j}"
+            );
+            let s = report.exchange_summary.unwrap();
+            assert_eq!(s.linked_resumptions, i);
+            assert_eq!(s.publish_retries, usize::from((i, j) >= (1, 1)));
+            assert_eq!(s.repeated_pubrel, usize::from((i, j) >= (2, 1)));
+            let waiting = (i, j) == (0, 1) || ((0, 3)..(2, 2)).contains(&(i, j));
+            assert_eq!(s.pending, usize::from(waiting));
+            assert_eq!(report.assessment == Assessment::Gaps, waiting, "at {i}:{j}");
+            assert_eq!(report.incomplete, None);
+        }
+    }
+}
 
 fn pos(connection_index: usize, event_index: usize) -> Position {
     Position {

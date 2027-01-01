@@ -10,6 +10,7 @@ mod timing;
 use gewyvern_evidence::observations::{Object, bounded, named, values};
 use gewyvern_evidence::tcp::{BIDIRECTIONAL, INGRESS, Input, MAP_CAPACITY, Sockets};
 use gewyvern_evidence::{Assessment, TcpCounters, scope_id};
+pub use gewyvern_evidence::{CompletionCheck, CompletionRelation};
 use progress::Progress;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -35,6 +36,7 @@ pub enum InputError {
     InvalidReport,
     InvalidConnection(usize),
     InconsistentCoverage,
+    TimingRequired,
 }
 
 #[derive(Debug, Serialize)]
@@ -50,6 +52,9 @@ pub struct Report {
     pub connections: usize,
     pub by_outcome: BTreeMap<String, usize>,
     pub gap_connection_indexes: Vec<usize>,
+    /// Timing rows where pairing was suppressed, not a count of missing requests.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub withheld_connection_indexes: Vec<usize>,
     pub verified_prefixes: usize,
     pub interim_responses: usize,
     pub final_responses: usize,
@@ -61,6 +66,8 @@ pub struct Report {
     pub timing_summary: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub summary_check: Option<SummaryCheck>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub completion_check: Option<CompletionCheck>,
 }
 
 #[derive(Deserialize)]
@@ -240,6 +247,7 @@ fn decode<T: DeserializeOwned>(text: &str, source: Source) -> Result<(Report, Ve
         connections: input.connections.len(),
         by_outcome: BTreeMap::new(),
         gap_connection_indexes: Vec::new(),
+        withheld_connection_indexes: Vec::new(),
         verified_prefixes: 0,
         interim_responses: 0,
         final_responses: 0,
@@ -247,8 +255,34 @@ fn decode<T: DeserializeOwned>(text: &str, source: Source) -> Result<(Report, Ve
         observations: Vec::with_capacity(input.connections.len()),
         timing_summary: None,
         summary_check: None,
+        completion_check: None,
     };
     Ok((report, input.connections))
+}
+
+/// Compare a separate client count for the same observation window. Use
+/// only recomputed counts, never totals claimed by the saved document.
+pub fn diagnose_with_client_completed(
+    text: &str,
+    client_completed: u64,
+) -> Result<Report, InputError> {
+    let mut report = diagnose(text)?;
+    let timing = report
+        .timing_summary
+        .as_ref()
+        .ok_or(InputError::TimingRequired)?;
+    let observed_completed = match timing.get("rolling_window") {
+        Some(window) => &window["observed_completed_requests"],
+        None => &timing["completed_requests"],
+    }
+    .as_u64()
+    .ok_or(InputError::InvalidReport)?;
+    report.completion_check = Some(CompletionCheck::compare(
+        client_completed,
+        observed_completed,
+        &mut report.assessment,
+    ));
+    Ok(report)
 }
 
 /// Read a single capture-http-status JSON report without attaching, opening

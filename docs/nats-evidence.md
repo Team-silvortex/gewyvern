@@ -52,6 +52,32 @@ a second member of the same group, a repeat to one SID, and stale events
 after unsubscribe. These are gaps in the evidence, not a claim that the
 server duplicated a message.
 
+## Compare Client Completions
+
+In this checkout, use an ordered exchange trace. A delivery-size
+capture lacks requester links: either option alone or both together
+give an input error (exit 2), not a comparison against zero.
+
+```sh
+gewyvern evidence nats --report docs/fixtures/nats-evidence-requests-synthetic.json --client-completed 3 --client-received-replies 3
+gewyvern evidence nats --report docs/fixtures/nats-evidence-reuse-synthetic.json --client-completed 1 --client-received-replies 1 --json
+```
+
+The first example's two threes count **different things**:
+
+- `--client-completed`: two answered requests plus one explicit
+  no-responders (503) outcome. Neither a local timeout nor a pending
+  request is a completed exchange. Multiple replies answer one request.
+- `--client-received-replies`: three distinct, on-time response
+  publications observed on the requesting connection (orders 17, 20
+  and 22). Exclude the extra subscription copy at 18, the 503 and the
+  late receipt at 30. Publishing a response alone does not count.
+
+In the second example both [comparisons](cli-recipes.md#compare-client-completions)
+agree, but exit 3 remains. For request 11, publication 12 reached
+another connection at 13. We do not know whether the requester received
+it. Do not infer capture loss from that absence.
+
 ## Supply A Trace
 
 Here is one complete request. Two connections both use SID alias 1.
@@ -146,7 +172,7 @@ received its response.
 | Exit | Meaning |
 | --- | --- |
 | 0 | Observed, including a confirmed negative status or an explicit timeout. Not proof every subscriber received a message. |
-| 3 | Gaps or no observations. Read the report on stdout, including `gap_connection_indexes`, counters and event issues. |
+| 3 | Gaps, count mismatch or no observations. Read the report on stdout, including `gap_connection_indexes`, counters and event issues. |
 | 2 | Invalid input or options. No partial stdout. JSON stderr uses `evidence_nats_options_invalid`, `evidence_nats_read_failed` or `evidence_nats_report_invalid`. |
 
 Limits: regular non-symlink UTF-8 JSON up to 2 MiB, 64 connections,

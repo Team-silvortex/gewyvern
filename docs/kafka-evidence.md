@@ -36,6 +36,40 @@ has two positive replies for the same four-record batch. It counts four
 records, not eight. A separate batch gets errors 7 and 46. This reader
 retains the broker codes; it does not imitate a producer's completion policy.
 
+## Compare Client Completions
+
+Compare the same connections and time window. Use either option or both:
+
+- `--client-completed N` counts **Produce attempts** with an exact partition
+  match, including partial success, all errors and matched late replies.
+  Exclude `acks=0`, unanswered timeouts, pending or ambiguous attempts and
+  responses with missing or extra partitions. Do not use application callbacks
+  that hide retries or discard late replies.
+- `--client-acknowledged-batches N` counts **logical batches** with at least
+  one positive partition acknowledgement. Linked retries cannot add a second
+  acknowledgement to this total. A matched partition in an incomplete reply
+  can still confirm its batch. A retry with an invalid link cannot.
+
+```sh
+gewyvern evidence kafka --report docs/fixtures/kafka-evidence-produce-synthetic.json --client-acknowledged-batches 5
+gewyvern evidence kafka --report docs/fixtures/kafka-evidence-retry-synthetic.json --client-completed 4 --client-acknowledged-batches 1 --json
+gewyvern evidence kafka --report docs/fixtures/kafka-evidence-gaps-synthetic.json --client-completed 2 --client-acknowledged-batches 1
+```
+
+The first two exit 0. In the retry trace the late reply and retry reply
+complete two attempts for **one** acknowledged batch. The other two
+attempts returned errors. The last example agrees on both counts but
+exits 3. Inspect the missing partition, the extra partition at
+`connections[0].events[2].partitions[2]` and the changed retry record count.
+These are trace gaps, not collector loss measurements. This reader accepts
+no capture counters.
+
+The [request check](cli-recipes.md#compare-client-completions) and
+`batch_ack_check` appear only when requested. The latter contains
+`client_acknowledged_batches`, `observed_acknowledged_batches`,
+`relation` and `absolute_difference`. Either mismatch exits 3; a difference
+is not a count of lost batches or records.
+
 ## Supply A Trace
 
 `kafka_produce_exchange_trace` v1 is a projection of observed events,
@@ -138,7 +172,7 @@ Use a new trace if the observer cannot preserve these identities.
 | Exit | Meaning |
 | --- | --- |
 | 0 | Observed, including broker errors and sends requiring no reply. |
-| 3 | Gaps or no requests. Read stdout. Try the [collision](fixtures/kafka-evidence-collision-synthetic.json) and [incomplete](fixtures/kafka-evidence-gaps-synthetic.json) examples. |
+| 3 | Gaps, a count mismatch or no requests. Read stdout. Try the [collision](fixtures/kafka-evidence-collision-synthetic.json) and [incomplete](fixtures/kafka-evidence-gaps-synthetic.json) examples. |
 | 2 | Invalid input. No partial stdout. JSON stderr uses `evidence_kafka_options_invalid`, `evidence_kafka_read_failed` or `evidence_kafka_report_invalid`. |
 
 One regular, non-symlink UTF-8 JSON file, at most 2 MiB, 64 connections,

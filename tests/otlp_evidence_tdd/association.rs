@@ -263,6 +263,8 @@ fn conflicting_http_status_and_non_unary_uploads_cannot_confirm_acceptance() {
     doc["source"]["connections"][0]["events"][6]["frame"]["status"] = json!(503);
     let s = read(&doc).exchange_summary.unwrap();
     assert_eq!(s.requests[0].link.delivery, Delivery::UnexpectedStatus);
+    // A linked OK is still observed even when the HTTP status disagrees.
+    assert_eq!((s.grpc_ok, s.transport_success), (4, 3));
     assert_eq!(s.requests[0].outcome, Outcome::Unknown);
     assert_eq!(s.unlinked[0].issue, Issue::UnexpectedResponse);
     let mut doc = fixture(GRPC);

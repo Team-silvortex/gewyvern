@@ -1,12 +1,16 @@
 use gewyvern::evidence::amqp::{
-    InputError, Issue, MAX_REPORT_BYTES, Operation, Outcome, Report, Request,
+    DeliverySettlementCheck, DeliverySettlementReport, Frame, InputError, Issue, MAX_REPORT_BYTES,
+    Operation, Outcome, Report, Request, Side,
 };
 
-pub(super) const HELP: &str = "gewyvern evidence amqp --report REPORT.json [--json]
+pub(super) const HELP: &str = "gewyvern evidence amqp --report REPORT.json [--client-completed N] [--client-settled-deliveries N] [--json]
   Read one redacted amqp091_exchange_trace v1. Match publisher confirms
   separately from consumer acknowledgements, rejects and requests to requeue.
   Scope tags to the connection, channel, lifetime and sender. Link a later
   redelivery only with independent evidence. No message bodies or queue names.
+  --client-completed N: publishes with a linked broker ACK or NACK.
+  --client-settled-deliveries N: deliveries with a client ACK, NACK or Reject.
+  Count settled items, not frames. Use either or both. No automatic ACKs.
   No network, broker, capture, retries or runtime state writes.
   Exit 0: observed, including negative replies; 3: gaps or no requests; 2: input error.";
 
@@ -129,6 +133,14 @@ fn priority(r: &Request) -> usize {
 }
 
 pub(super) fn render(report: &Report) {
+    render_report(report, None);
+}
+
+pub(super) fn render_checked(checked: &DeliverySettlementReport) {
+    render_report(&checked.report, Some(&checked.delivery_settlement_check));
+}
+
+fn render_report(report: &Report, deliveries: Option<&DeliverySettlementCheck>) {
     let assessment = super::verdict(&report.assessment, "no requests", "gaps");
     let Some(s) = &report.exchange_summary else {
         return;
@@ -154,6 +166,26 @@ pub(super) fn render(report: &Report) {
         "  Deliveries: {}; client ack: {}; client nack: {}; reject: {}; auto-ack: {}",
         t.deliveries, s.delivery_acked, s.delivery_nacked, s.rejected, s.auto_ack
     );
+    if let Some(check) = &report.completion_check {
+        super::comparison(
+            check,
+            "publishes with a broker ACK or NACK, not returns alone",
+        );
+    }
+    if let Some(check) = deliveries {
+        let detail = super::preview::count_detail(&check.relation, check.absolute_difference);
+        println!(
+            "  Delivery comparison: {} client vs {} observed manual dispositions (ACK, NACK or Reject); {detail}.",
+            check.client_settled_deliveries, check.observed_settled_deliveries
+        );
+    }
+    if report.completion_check.is_some() || deliveries.is_some() || s.events_with_issues > 0 {
+        println!(
+            "  Disposition frames (including unlinked): broker {}; client {}. A frame can settle zero, one or several items.",
+            t.broker_acks + t.broker_nacks,
+            t.client_acks + t.client_nacks + t.client_rejects
+        );
+    }
     println!(
         "  Requeue requested: {}; without requeue: {}; redelivered flags: {}; linked redeliveries: {}",
         s.requeue_requested, s.without_requeue, t.redelivered_flags, s.linked_redeliveries
@@ -167,17 +199,39 @@ pub(super) fn render(report: &Report) {
         s.missing_context,
         s.events_with_issues
     );
-    for (i, event, reason) in report
+    let events = report
         .observations
         .iter()
         .enumerate()
-        .flat_map(|(i, row)| {
-            row.events
-                .iter()
-                .flat_map(move |e| e.issues.iter().map(move |why| (i, e, *why)))
-        })
-        .take(5)
+        .flat_map(|(i, row)| row.events.iter().map(move |e| (i, e)));
+    let bulk = events.clone().filter_map(|(i, e)| {
+        if e.request_indexes.len() < 2 {
+            return None;
+        }
+        let (side, method) = match e.marker.frame {
+            Frame::BasicAck { from, .. } => (from, "ACK"),
+            Frame::BasicNack { from, .. } => (from, "NACK"),
+            _ => return None,
+        };
+        Some((i, e, side, method))
+    });
+    for (i, e, side, method) in
+        super::preview::varied(bulk, [4], |&(_, _, side, method)| (0, (side, method)))
     {
+        let (sender, unit) = match side {
+            Side::Broker => ("broker", "publishes"),
+            Side::Client => ("client", "deliveries"),
+        };
+        let count = e.request_indexes.len();
+        let shown = &e.request_indexes[..count.min(4)];
+        let more = if count > shown.len() { " ..." } else { "" };
+        println!(
+            "  connections[{i}].events[{}] channel={} epoch={} {sender} {method}: {count} {unit}; request indexes {shown:?}{more}",
+            e.event_index, e.marker.channel, e.marker.epoch
+        );
+    }
+    let issues = events.flat_map(|(i, e)| e.issues.iter().map(move |why| (i, e, *why)));
+    for (i, event, reason) in super::preview::varied(issues, [5], |&(_, _, reason)| (0, reason)) {
         println!(
             "  Gap: connections[{i}].events[{}] channel={} epoch={}: {}",
             event.event_index,
@@ -186,7 +240,16 @@ pub(super) fn render(report: &Report) {
             issue(reason)
         );
     }
-    for (i, r) in super::examples(&s.requests, [3; 4], priority) {
+    for (i, r) in super::preview::varied(s.requests.iter().enumerate(), [3; 4], |(_, r)| {
+        let linked = matches!(
+            r.operation,
+            Operation::Delivery {
+                redelivery_of_request_index: Some(_),
+                ..
+            }
+        );
+        (priority(r), (r.outcome, linked))
+    }) {
         example(i, r);
     }
     println!(

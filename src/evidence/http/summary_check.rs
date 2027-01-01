@@ -3,8 +3,11 @@
 use super::Report;
 use gewyvern_evidence::Assessment;
 use gewyvern_evidence::observations::named;
+use serde::de::{self, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use std::fmt;
 
 #[derive(Debug, Default, Serialize)]
 pub struct SummaryCheck {
@@ -61,6 +64,63 @@ struct Coverage {
     reported_connections: Claim,
     connections_with_samples: Claim,
     connections_without_samples: Claim,
+    by_outcome: Claim<CoverageCounts>,
+    nonzero_counters: Claim<CoverageCounts>,
+}
+
+// Keep unknown labels for exact comparison, never as report fields. Bound
+// the decoded key before copying it into the claim.
+struct CoverageKey(String);
+
+impl<'de> Deserialize<'de> for CoverageKey {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        struct Key;
+        impl Visitor<'_> for Key {
+            type Value = CoverageKey;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a coverage key of at most 64 bytes")
+            }
+
+            fn visit_str<E: de::Error>(self, key: &str) -> Result<CoverageKey, E> {
+                if key.len() > 64 {
+                    return Err(E::custom("coverage key too long"));
+                }
+                Ok(CoverageKey(key.to_owned()))
+            }
+        }
+        d.deserialize_str(Key)
+    }
+}
+
+#[derive(Default, Serialize)]
+struct CoverageCounts(BTreeMap<String, u64>);
+
+impl<'de> Deserialize<'de> for CoverageCounts {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        struct Counts;
+        impl<'de> Visitor<'de> for Counts {
+            type Value = CoverageCounts;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("an object with at most 64 coverage counts")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<CoverageCounts, A::Error> {
+                let mut counts = BTreeMap::new();
+                while let Some(CoverageKey(key)) = map.next_key()? {
+                    if counts.len() == 64 {
+                        return Err(de::Error::custom("too many coverage counts"));
+                    }
+                    if counts.insert(key, map.next_value::<u64>()?).is_some() {
+                        return Err(de::Error::custom("duplicate coverage key"));
+                    }
+                }
+                Ok(CoverageCounts(counts))
+            }
+        }
+        d.deserialize_map(Counts)
+    }
 }
 
 #[derive(Deserialize)]
@@ -140,7 +200,9 @@ impl SummaryCheck {
                     incomplete,
                     reported_connections,
                     connections_with_samples,
-                    connections_without_samples
+                    connections_without_samples,
+                    by_outcome,
+                    nonzero_counters
                 );
             }
             if let Some(window) = s.rolling_window {

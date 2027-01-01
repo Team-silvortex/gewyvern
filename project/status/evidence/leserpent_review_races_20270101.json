@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2027-01-01",
+  "status": "local_working_tree",
+  "base_commit": "382569d89a217a748431aeb1779c98c8c97d4690",
+  "cell": "leserpent-2/saved-evidence/capture-comparison",
+  "related_cells": [
+    "leserpent-2/ui-renderers/frontend-functional-parity"
+  ],
+  "scope": "2.9.9 working tree. macOS desktop review and workspace UI with programmatic events in native windows, synthetic local files, in-memory feeds and controlled completions. No new operations or change to release, action coverage or maturity.",
+  "build": {
+    "host": "macOS 27.0.1 (26A434) arm64",
+    "desktop": ".NET SDK 10.0.201, Avalonia 12.1.0, managed Release and osx-arm64 NativeAOT",
+    "leselang_version": "0.5.2",
+    "leselang_revision": "18e6d83c0eacebb96969839f1cd5e781ce6d22a5",
+    "sha256": {
+      "Leserpent.Avalonia.dll": "4c8c1669380313444109fcc06b4c3aa7772af0ff211753bdb2ae2a580e66a1d2",
+      "Leserpent.Avalonia": "901d18fd5ccdd757bcb4ed676d395dd189be0a50267333bbc79bf92c44796020",
+      "leserpentd": "39233597a8cd5a3e5128095a2e010983b9e475e3f08aad1fb1c0d88041e34a3f",
+      "leserpent-lese": "3ff347a29c79a794a0742be51b7679b64ebabd75c2b275d1ff1eb11d27309236",
+      "leserpent": "a0bcd34f8985fcce17e1df6885b3e315273de3d2bf09891e0d2647644c6df754"
+    },
+    "warnings": "NativeAOT emitted two Clang module cache debug-information warnings. The executable passed the checks below; debug information was not verified."
+  },
+  "reproduced_and_corrected": [
+    "A transient second window could disappear before the final read, letting an old success or failure look current. An intervening Avalonia window now retires that receipt, including during a picker. Explicit control exits and ordinary relabels remain distinct.",
+    "On retaking control, the last row could drain before the hand-back click completed. Both buttons became available too early and the Lese view could report idle. The outer operation now owns its slot through completion. A withdrawn picker also reports draining until its callback returns.",
+    "A late refresh could replace a newer Hub error and accessible name. Reproduced for Refresh All and for a single card later joined by a periodic batch. The card still settles and can retry, but the older read cannot reclaim the status. The Hub acknowledges a workspace request, not completion.",
+    "A duplicate request at revision 9 could resolve or reject a pending row requiring 10. The highest required revision now applies before either decision. New requests against stale or stopped sessions no longer queue for a future reconnect. Existing windows can still be focused.",
+    "One successful workspace could hide a different pending request or a sibling removal. Checked both row orders, both split-snapshot orders, coalescing and dismissal. The notice represents outstanding requests and at most one removal, not an event history."
+  ],
+  "regression": {
+    "local_rust": {
+      "gui_function_chain_tdd": 20,
+      "leserpent_avalonia_lifecycle_tdd": 35,
+      "leserpent_avalonia_orchestra_tdd": 3,
+      "leserpent_avalonia_registration_tdd": 3,
+      "project_status_inventory_tdd": 63,
+      "project_status_tdd": 307
+    },
+    "catalog_validation": "gewyvern_status validate: schema 4, 51 cells, desktop Lese 45/75. No new actions claimed.",
+    "offline_process_scope": [
+      "restart::* (6)",
+      "takeover::* (5)",
+      "publication::handoff_rechecks_the_new_selection_without_reusing_approval",
+      "publication::saved_publications_replacing_one_file_match_the_cli_in_one_window",
+      "publication::continuation_uses_current_evidence_not_same_path_run_or_duration",
+      "publication::absent_evaluator_preserves_results_and_restoring_it_recovers_in_place"
+    ],
+    "contracts": "Leserpent.RemoteConformance and Leserpent.MobileConformance, local fixture mode. Same coordinator and no device or remote service.",
+    "review_scenario": "A human retakes during a Lese hand-back. The old ID is stale and a new one cannot release human control. In two manual returns after the edit, gap A runs once; interrupted gap B runs twice. Neither late success nor a failure released after close can complete the new visit. A visible window, logical scope and serialized owner, busy, draining and permissions are checked separately.",
+    "offline_process_checks_per_build": 15,
+    "offline_process_builds": [
+      "managed Release",
+      "osx-arm64 NativeAOT"
+    ],
+    "window_checks": "Both builds: --verify-saved-evidence-window (30 Saved markers), --verify-hub-topology, --verify-hub-lese, --verify-remote-shell-controls (network_started=false).",
+    "additional_checks": "NativeAOT: desktop lifecycle, localization, tutorial (720 native samples), language controls (240 native samples), detached readability (30 locales, 0 and 22 packs)."
+  },
+  "development_regressions": [
+    "Tests rejected an overly broad picker exception and detected lost removal feedback with split snapshots. The controls now also check inverse completion order and dismissal before another request.",
+    "An intermediate native window check appended fields to an existing takeover marker. The CLI exact-line assertion failed on both builds. The old marker remains intact and the CLI separately requires the new retake marker."
+  ],
+  "boundaries": {
+    "owner": "SavedEvidenceWindow.Takeover.cs / SavedEvidenceWindow.Lese.cs: the human controls edits immediately. Busy and draining describe outstanding work; neither grants Lese permission to release human control.",
+    "completion": "Completion of the synthetic read or picker and completion of the outer hand-back click are distinct. These tests check the UI slots, not process-wide resource reclamation.",
+    "commit": "DesktopLeseRoutes.cs and DesktopLeseSession.cs check the window observed for this action. HubWindow.cs fences feedback independently of the card data. RemoteMainWindow.cs tracks the actual owner and child, not just a runtime ID.",
+    "effects": "Only local fixtures and process-local controls were used. No claim about completion of external side effects."
+  },
+  "not_verified": [
+    "These are controlled handler interleavings and a local channel exercise, not a proof of all scheduler orders. The real system picker, physical keyboard and pointer, VoiceOver output and foreground ownership were not tested.",
+    "No installed .app, live service, model provider, real user profile, other OS or mobile device. NativeAOT debug information was not validated."
+  ],
+  "desktop_lese": {
+    "repeats": "Three full review runs per build: all six 254-step traces matched, including negative cases. Both 149-step base traces matched. Each build also ran the saved window twice; the same 30 Saved markers were present in all four runs.",
+    "scope": "Disposable local Hub, real Rust Lese helper, native macOS windows with programmatic controls. Status counts include deliberate refusals. No assertion about exhaustive scheduling.",
+    "base": "--verify-desktop-lese: 149 requests per build, 26 distinct applied actions.",
+    "saved": "--verify-desktop-lese --review <docs/examples>: each run included 254 requests, 45 distinct applied actions, no model requests or external connections.",
+    "saved_statuses_per_run": {
+      "invalid": 4,
+      "applied": 114,
+      "disabled": 31,
+      "denied": 1,
+      "compile_error": 1,
+      "stale": 17,
+      "invalid_argument": 4,
+      "cancelled": 2,
+      "superseded": 16,
+      "observed": 56,
+      "failed": 2,
+      "pending": 6
+    },
+    "comparison": "Compared ordered step diagnostics (number, action, status, window and reported view/destination fields), not raw IDs. The probe separately verifies request ID rotation, serialized owner, busy, draining, can_release and the actual rendered controls.",
+    "dual_stdio": "--verify-desktop-lese --stdio: two simultaneously open, independent verifiers, one of each build. Swapped launch and exit order. Each trial returned 14 frames including both ready replies. One review held the English preference and cutoff 1797163200136. The other selected and applied zh-CN with cutoff 1797163200152. Hand-back without takeover was disabled. Closing the first channel left the other review unchanged and editable. Both trials exited cleanly. This was a manual external-channel check, not a test of two writers sharing a profile."
+  }
+}
