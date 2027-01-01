@@ -13,7 +13,7 @@ internal sealed partial class SavedEvidenceWindow
         Deactivated += (_, _) => revealRequest = null;
         AddHandler(PointerPressedEvent, (_, _) => revealRequest = null, RoutingStrategies.Tunnel);
         AddHandler(PointerWheelChangedEvent, (_, _) => revealRequest = null, RoutingStrategies.Tunnel);
-        var controls = form.GetLogicalDescendants().Concat(controlBar.GetLogicalDescendants());
+        var controls = body.GetLogicalDescendants().Concat(controlBar.GetLogicalDescendants());
         foreach (var control in controls.OfType<Control>())
             if (control is Button or ComboBox) control.FocusAdorner = DesktopReadingVisuals.FocusRing;
 
@@ -33,7 +33,7 @@ internal sealed partial class SavedEvidenceWindow
             }
         };
 
-        bool CanNavigate() => IsActive && !lifetime.IsCancellationRequested
+        bool CanNavigate() => IsActive && !lifetime.IsCancellationRequested && !protocolMode.IsDropDownOpen
             && !left.Daemons.IsDropDownOpen && !left.Choices.IsDropDownOpen
             && !right.Daemons.IsDropDownOpen && !right.Choices.IsDropDownOpen;
 

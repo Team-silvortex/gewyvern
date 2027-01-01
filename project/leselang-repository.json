@@ -6,7 +6,7 @@
   "source_head": "784e4aac7ca622497de40333ab1d4ade5787f84d",
   "source_worktree_clean": false,
   "source_package_version": "2.5.0",
-  "package_version": "0.5.2",
+  "package_version": "0.5.3",
   "crates": [
     "leselang-syntax",
     "leselang-runtime-core",
@@ -22,7 +22,7 @@
   "remote_visibility": "public",
   "remote_repository_id": 1437125421,
   "initial_pinned_revision": "5f86dfb8dd79a28986fe5eb4cbfe6b044796f935",
-  "pinned_revision": "18e6d83c0eacebb96969839f1cd5e781ce6d22a5",
+  "pinned_revision": "4bf946f7304e55247e1cd7b174502834cfd5a697",
   "product_dependency_cutover": true,
   "product_cleanup": {
     "scope": "post-split-product-integration",
@@ -69,7 +69,7 @@
     "snapshot_fallback": false,
     "gate": "tests/documentation_system_tdd.rs",
     "runtime_baseline": {
-      "revision": "18e6d83c0eacebb96969839f1cd5e781ce6d22a5",
+      "revision": "4bf946f7304e55247e1cd7b174502834cfd5a697",
       "path": "docs/provenance/runtime-core-baseline.md",
       "sha256": "ef13641472ec7270fdf48646efa4f95621a2502fa79c4e0ae8bdd8fb35384a7a"
     }
@@ -79,7 +79,7 @@
   "full_extraction_gate": false,
   "next_gate": "Post-split product integration cleanup is closed; proceed to Gewyvern capability field validation. Preserve the pinned source inventories and isolated compatibility gates. Legacy API retirement, complete host-neutral durable recovery/full product parity, and registry publication are separate followups, not prerequisites for Gewyvern field testing.",
   "handoff": "docs/leselang-repository-handoff.md",
-  "current_pin_verification": "project/status/evidence/leserpent_leselang_052_20261230.json",
+  "current_pin_verification": "project/status/evidence/leserpent_leselang_053_20270101.json",
   "dependency_verification": "docs/fixtures/leselang_product_compatibility_cleanup_macos_arm64_20261028.json",
   "pinned_consumer_verification": "docs/fixtures/leselang_pinned_consumer_macos_arm64_20261104.json",
   "cleanup_verification": "docs/fixtures/leselang_exporter_retirement_macos_arm64_20261104.json",

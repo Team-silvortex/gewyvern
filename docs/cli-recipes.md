@@ -119,6 +119,11 @@ Use these when you want the shortest runtime proof that:
 
 ## Read Saved Reports
 
+**Since 2.10.1:** use `--review-json` instead of `--json`
+for a compact, shareable [Leserpent protocol review](leserpent-protocol-review.md).
+It preserves the verdict and optional count comparisons, not individual records.
+The full `--json` examples below are unchanged.
+
 From the repository root, try the synthetic examples without live capture:
 
 ```sh

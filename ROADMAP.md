@@ -1,7 +1,7 @@
 # gewyvern Roadmap
 
 This roadmap treats `v2.10.x` as the active stable line.
-The current shared community release is `v2.10.0`.
+The current shared community release is `v2.10.1`.
 This identifies the source workspace, not the availability or validation
 of prebuilt packages.
 

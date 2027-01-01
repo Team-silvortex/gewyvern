@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "release_line": "2.0",
-  "as_of": "2026-08-28",
+  "as_of": "2027-01-01",
   "stages": [
     { "id": "entry", "label": "User-reachable GUI entry" },
     { "id": "semantic", "label": "Typed semantic intent" },
@@ -226,7 +226,7 @@
       "id": "rust-web-console",
       "owner": "product",
       "audience": "operator",
-      "definition": { "path": "docs/leserpent-2-roadmap.md", "contains": "compatibility API for the existing TypeScript dashboard" }
+      "definition": { "path": "crates/leserpentd/src/orchestra/session.rs", "contains": "pub(crate) fn commit(" }
     }
   ],
   "chains": [
@@ -318,7 +318,15 @@
             { "stage": "authority", "path": "crates/leserpentd/src/wire.rs", "contains": "Command::RuntimeRegister { .. }" },
             { "stage": "persistence", "path": "crates/leserpent-runtime/src/persistence.rs", "contains": "Self::RuntimeRegistration => \"runtime_registration\"" },
             { "stage": "projection", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/RuntimeRegistrationWindow.cs", "contains": "private void RenderPlan()" },
-            { "stage": "feedback", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/RuntimeRegistrationWindow.cs", "contains": "status.applied.update" }
+            { "stage": "feedback", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/RuntimeRegistrationWindow.cs", "contains": "status.applied.update" },
+            { "stage": "entry", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/RuntimeInstancePanel.cs", "contains": "Bind(unregister, Unregister);" },
+            { "stage": "semantic", "path": "crates/leserpent-protocol/src/lib.rs", "contains": "pub struct RuntimeUnregisterRequest" },
+            { "stage": "transport", "path": "apps/leserpent-avalonia/src/Leserpent.RemoteClient/RemoteInstancePanelClient.cs", "contains": "EncodeRemoval(runtimeId," },
+            { "stage": "authority", "path": "crates/leserpentd/src/wire.rs", "contains": "runtime.unregister_runtimes(" },
+            { "stage": "persistence", "path": "crates/leserpent-runtime/src/persistence.rs", "contains": "pub fn commit_runtime_unregistration_operation(" },
+            { "stage": "projection", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/RemoteMainWindow.LeseReads.cs", "contains": "lookup.ReplayHorizon.Classify(" },
+            { "stage": "feedback", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/RemoteMainWindow.Instances.cs", "contains": "instance.removed" },
+            { "stage": "automation", "path": "crates/leserpent-hir/src/leserpent_profile.rs", "contains": "runtime.request_unregister" }
           ]
         },
         {
@@ -500,11 +508,11 @@
     },
     {
       "id": "rust-web-self-host",
-      "label": "Per-daemon Rust-hosted TypeScript console",
+      "label": "Per-instance Orchestra session handoff (native panel and Rust-hosted console)",
       "release_required": true,
       "operations": ["rust-web-console"],
       "required_stages": ["entry", "transport", "authority", "persistence", "projection", "feedback"],
-      "required_surfaces": ["rust-web"],
+      "required_surfaces": ["rust-web", "avalonia-desktop"],
       "coverage": [
         {
           "surface": "rust-web",
@@ -516,6 +524,21 @@
             { "stage": "persistence", "path": "crates/leserpent-runtime/src/lib.rs", "contains": "pub fn create_control_session(" },
             { "stage": "projection", "path": "crates/leserpentd/src/web_console.rs", "contains": "pub(crate) fn control_session_value(" },
             { "stage": "feedback", "path": "apps/leserpent/src/Leserpent/frontend/48-orchestra-renderer.ts", "contains": "created through Orchestra." }
+          ]
+        },
+        {
+          "surface": "avalonia-desktop",
+          "state": "closed",
+          "evidence": [
+            { "stage": "entry", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/RuntimeInstancePanel.cs", "contains": "Bind(create, Session);" },
+            { "stage": "semantic", "path": "crates/leserpent-protocol/src/lib.rs", "contains": "OrchestraSessionHandoff(OrchestraSessionHandoffRequest)" },
+            { "stage": "transport", "path": "apps/leserpent-avalonia/src/Leserpent.RemoteClient/RemoteInstancePanelClient.cs", "contains": "EncodeSession(runtimeId," },
+            { "stage": "authority", "path": "crates/leserpentd/src/wire.rs", "contains": "ProtocolRequest::OrchestraSessionHandoff(request)" },
+            { "stage": "persistence", "path": "crates/leserpentd/src/orchestra/session.rs", "contains": ".create_control_session(" },
+            { "stage": "persistence", "path": "crates/leserpentd/src/orchestra/session.rs", "contains": ".persist_orchestra_run_event(" },
+            { "stage": "projection", "path": "apps/leserpent-avalonia/src/Leserpent.RemoteClient/RemoteInstancePanelClient.cs", "contains": "DecodeSession(response," },
+            { "stage": "feedback", "path": "apps/leserpent-avalonia/src/Leserpent.Avalonia/RemoteMainWindow.Instances.cs", "contains": "instance.created" },
+            { "stage": "automation", "path": "crates/leserpent-hir/src/leserpent_profile.rs", "contains": "orchestra.request_session" }
           ]
         }
       ]

@@ -13,12 +13,12 @@ test = false
 doctest = false
 
 [dependencies]
-leselang-hir = { git = "https://github.com/Team-silvortex/leselang", rev = "18e6d83c0eacebb96969839f1cd5e781ce6d22a5", version = "=0.5.2" }
-leselang-vm = { git = "https://github.com/Team-silvortex/leselang", rev = "18e6d83c0eacebb96969839f1cd5e781ce6d22a5", version = "=0.5.2" }
+leselang-hir = { git = "https://github.com/Team-silvortex/leselang", rev = "4bf946f7304e55247e1cd7b174502834cfd5a697", version = "=0.5.3" }
+leselang-vm = { git = "https://github.com/Team-silvortex/leselang", rev = "4bf946f7304e55247e1cd7b174502834cfd5a697", version = "=0.5.3" }
 leserpent-hir = { path = "../../../crates/leserpent-hir" }
 leselang-host-contract = { path = "../../../crates/leselang-host-contract" }
-leselang-runtime-core = { git = "https://github.com/Team-silvortex/leselang", rev = "18e6d83c0eacebb96969839f1cd5e781ce6d22a5", version = "=0.5.2" }
-leselang-syntax = { git = "https://github.com/Team-silvortex/leselang", rev = "18e6d83c0eacebb96969839f1cd5e781ce6d22a5", version = "=0.5.2" }
+leselang-runtime-core = { git = "https://github.com/Team-silvortex/leselang", rev = "4bf946f7304e55247e1cd7b174502834cfd5a697", version = "=0.5.3" }
+leselang-syntax = { git = "https://github.com/Team-silvortex/leselang", rev = "4bf946f7304e55247e1cd7b174502834cfd5a697", version = "=0.5.3" }
 
 [dev-dependencies]
 serde_json = "1.0.157"

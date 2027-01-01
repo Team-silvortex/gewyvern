@@ -9,6 +9,8 @@ internal sealed record DesktopLeseRoutes(
     DesktopLanguageWindow? Language, long LanguageRevision, HubRuleWindow? Rule, long RuleRevision,
     SavedEvidenceWindow? Review, long ReviewRevision, bool Blocked)
 {
+    private HubWindow.LeseHubOffer? HubOffer { get; init; }
+
     internal string WindowKind => Blocked ? "blocked" : Review != null ? "review"
         : Rule != null ? "rule" : Language != null ? "language"
         : Tutorial != null ? "tutorial" : "hub";
@@ -38,7 +40,11 @@ internal sealed record DesktopLeseRoutes(
             : tutorial != null || language != null || rule != null && review != null;
         return new(hub, hub.LeseRevision, hub.LeseWindowRevision, tutorial, tutorial?.Lesson.LeseRevision ?? 0,
             language, language?.Form.LeseRevision ?? 0, rule, rule?.LeseRevision ?? 0,
-            review, review?.LeseRevision ?? 0, blocked);
+            review, review?.LeseRevision ?? 0, blocked)
+        {
+            HubOffer = !blocked && tutorial == null && language == null && rule == null && review == null
+                ? hub.LeseOffer() : null,
+        };
     }
 
     internal bool LostResultWindow(DesktopLeseRoutes after, string action)
@@ -46,7 +52,13 @@ internal sealed record DesktopLeseRoutes(
         if (Review == null && Rule == null && Language == null) return false;
         // Only count actual Avalonia windows. A picker action is not a blanket
         // exemption: an unrelated application window may come and go during it.
-        if (after.Blocked || WindowRevision != after.WindowRevision) return true;
+        var dialogs = action switch
+        {
+            "review-set-key" => 2, // One consent, then the original key dialog.
+            "review-save" or "review-restore" or "review-forget" or "review-generate" or "review-approve" => 1,
+            _ => 0,
+        };
+        if (after.Blocked || WindowRevision + dialogs != after.WindowRevision) return true;
         if (after.WindowKind == "hub" && action is "rule-close" or "language-apply" or "language-cancel")
             return false;
         return Review != after.Review || Rule != after.Rule || Language != after.Language;
@@ -54,15 +66,42 @@ internal sealed record DesktopLeseRoutes(
 
     internal async Task<string> DispatchAsync(
         IClassicDesktopStyleApplicationLifetime desktop, HubWindow.LeseCards? cards, string action, string value,
-        string? side)
+        string? side, SavedEvidenceWindow.LeseOffer? offer = null)
     {
         if (this != Read(desktop, Hub)) return "stale";
         if (Blocked || Rule != null && !action.StartsWith("rule-", StringComparison.Ordinal)) return "disabled";
         if (action.StartsWith("review-", StringComparison.Ordinal))
-            return Review == null ? "disabled" : await Review.ApplyLeseAsync(action, value, side);
+            return Review == null ? "disabled" : await Review.ApplyLeseAsync(action, value, side, offer);
         if (Review != null) return "disabled";
         switch (action)
         {
+            case "hub-add-daemon":
+            case "hub-deploy-daemon":
+            case "hub-retire-daemon":
+            case "hub-provision-runtime":
+            case "hub-retire-runtime":
+            case "hub-refresh":
+            case "hub-refresh-all":
+            case "hub-close":
+            case "account-sign-in":
+            case "account-cancel-sign-in":
+            case "account-sign-out":
+                if (value != "" || side != null) return "invalid";
+                if (HubOffer is not { } original || cards == null) return "disabled";
+                if (action == "hub-refresh") return Hub.LeseRefresh(original.SingleRefresh);
+                if (action == "hub-refresh-all") return original.RefreshAllEnabled ? Hub.LeseRefreshAll() : "disabled";
+                if (action == "hub-close" || action.StartsWith("account-", StringComparison.Ordinal))
+                {
+                    var label = Hub.LeseRequestLabel(action);
+                    if (label == null) return "disabled";
+                    if (await DesktopLeseConsent.RejectionAsync(Hub, action, label) is { } reason) return reason;
+                    // Only the consent dialog may have opened. Never renew a
+                    // grant for a replaced account or a newly exposed control.
+                    if (this with { WindowRevision = WindowRevision + 1 } != Read(desktop, Hub)
+                        || label != Hub.LeseRequestLabel(action)) return "stale";
+                    return Hub.LeseConfirmedRequest(action, original.AccountRevision);
+                }
+                return await Hub.LeseOpenWizardAsync(desktop, action);
             case "hub-open-rule":
             case "hub-open-daemon":
             case "hub-manage":

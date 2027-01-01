@@ -14,6 +14,28 @@ pub use leselang_host_contract::{
 use leselang_syntax::{Expression, Span, SyntaxTree, format as format_syntax, parse};
 use serde::{Deserialize, Serialize};
 
+// Session operations have an owner and a single-use offer. They are not
+// replayable journal effects and cannot be restored as a general VM program.
+session_call::operations! {
+    Health => ("health", "authority.health", NONE, READ),
+    Catalog => ("orchestra-plan-catalog", "orchestra.plan_catalog", ROW, READ),
+    History => ("orchestra-history", "orchestra.history", ROW, READ),
+    UnregistrationReceipt => ("runtime-unregistration-receipt", "runtime.unregistration_receipt", COMMAND, READ),
+    ExportRefresh => ("leselang-export", "leselang.export_refresh", ROW, READ),
+    Run => ("orchestra-run", "orchestra.request_run", NONE, REQUEST),
+    Cancel => ("orchestra-cancel", "orchestra.request_cancel", NONE, REQUEST),
+    Retry => ("orchestra-retry", "orchestra.request_retry", NONE, REQUEST),
+    Delete => ("orchestra-delete", "orchestra.request_delete", NONE, REQUEST),
+    Register => ("runtime-register", "runtime.request_register", NONE, REQUEST),
+    Update => ("runtime-registration-update", "runtime.request_registration_update", ROW, REQUEST),
+    Unregister => ("runtime-unregister", "runtime.request_unregister", ROW, REQUEST),
+    Session => ("rust-web-console", "orchestra.request_session", ROW, REQUEST),
+    Bootstrap => ("reverse-daemon-bootstrap", "lifecycle.request_bootstrap", NONE, REQUEST),
+    Provision => ("gewyvern-provision", "lifecycle.request_provision", NONE, REQUEST),
+    RetireRuntime => ("gewyvern-retire", "lifecycle.request_retire_runtime", NONE, REQUEST),
+    RetireDaemon => ("daemon-retire", "lifecycle.request_retire_daemon", NONE, REQUEST),
+}
+
 pub const MAX_ALL_BRANCHES: usize = 64;
 pub const MAX_SEQUENCE_STEPS: usize = 64;
 pub const MAX_BRANCH_NAME_BYTES: usize = 64;

@@ -5,19 +5,20 @@ This document is the authoritative released architecture for the
 history and continuing maintenance gates live in the
 [Leserpent 2.0 roadmap](leserpent-2-roadmap.md).
 
-The current implementation checkpoint is the shared `v2.10.0` release. The
+The current implementation checkpoint is the shared `v2.10.1` release. The
 frozen in-scope capability set is implemented; explicitly excluded post-release
 tracks remain outside this contract.
 
 ## Decision
 
-Leserpent 2.0 is a Rust control runtime with three equivalent operator
-frontends:
+Leserpent 2.0 is a Rust control runtime with three ways to express an
+operator action:
 
 - Leselang programs, including model-generated programs
 - the native `leserpent` CLI
-- graphical clients, beginning with Avalonia
-- browser clients written in TypeScript
+- graphical clients, primarily the native Avalonia desktop. The existing Web
+  console is another presentation of the same authority, not a dependency of
+  the desktop. New instance controls do not require browser support first.
 
 The platform stack constraint is explicit:
 
@@ -100,9 +101,8 @@ prerequisite. Such mechanisms need independent requirements and evidence.
 9. No control-plane decision path may be introduced in a frontend language.
 10. Every declared current capability remains MIT-licensed, open source, free,
     account-independent, and ineligible for subscription reclassification.
-   Rust owns policy, authorization, idempotency, revision, and effect
-   semantics.
-10. Frontends may request a canonical Leselang representation only by sending
+11. Rust owns policy, authorization, idempotency, revision, and effect semantics.
+12. Frontends may request a canonical Leselang representation only by sending
     a bounded semantic intent to Rust. They cannot own quoting, formatting, or
     fallback source templates.
 
@@ -2244,6 +2244,17 @@ tracks the gap separately from GUI delivery. A user initiating a read-only
 Lese check is not the reverse direction. An equivalent request must preserve
 the user's authority, including any required confirmation or refusal.
 
+The native fleet is a host for [per-instance panels](leserpent-product-lese.md).
+The Hub chooses the daemon; a card supplies the exact runtime and revision.
+Recycling a row can transfer its visual, not the operation or its receipt to a
+different runtime. The view's local node key is never the target identifier.
+The native host owns the controls and confirmation; the daemon owns the
+work-session and unregistration records. The same session handoff also has
+a Web entry, but Avalonia does not load a remote page or require a browser.
+An agent working through the desktop observes a short-lived list of eligible
+rows. A person may take over directly. A new decision needs a fresh view;
+an unknown outcome needs reconciliation, not another click.
+
 Every GUI action must ultimately support:
 
 - inspection as a normalized `CommandPlan`
@@ -2277,8 +2288,33 @@ channel can act again. A new request ID is not a handback. The original
 click's completion is checked against the current comparison; a retired
 read cannot claim a later result. A full timeline receipt, individual row
 checks, source agreement and the rule outcome answer different questions.
-History contains no prior approval. Live connections, durable work and
-model proposals have no new action grants.
+History contains no prior approval. In current source the desktop can
+change a visible source selector using a one-reply handle, but cannot
+read a connected source through a saved comparison. With `start_only`,
+the original caller may cancel its own pending comparison or check.
+The worker retains its slot until it exits, and only a matching visit
+in the original window can confirm the outcome.
+
+The [desktop planner and checkpoints](../apps/leserpent-lese/README.md#saved-planner)
+separate asking from authorizing. The person can decline a save, restore,
+forget, provider or approval request. The desktop checks the same window
+and decision again after consent. A manually edited draft cannot be
+reclaimed by a script, even when the edit was undone. A restored selection
+is not a fresh comparison, and checking a proposal does not execute it.
+
+In current source, [protocol review](leserpent-protocol-review.md) shares
+the saved-file window but not its timeline decisions. Gewyvern owns the
+14 readers and computes the compact `protocol_review` v1 projection from
+the already decoded report. Leserpent links only the neutral review
+contract, not all reader implementations. Its CLI and the desktop's
+one-shot `leserpentd review-protocol-v1` helper accept the same bounded
+file request. A saved summary is validated, never followed as a pointer
+to an input. Recalculation uses only the adjacent Gewyvern executable and
+checks protocol, selected input types, optional counts and exit status.
+The desktop owns file selection. Lese receives selection presence and a
+typed result, not paths. Editing retires a result immediately but does not
+free the reader slot until the old operation has returned. There is no new
+daemon service endpoint, timeline checkpoint or model authority.
 
 Semantic parity alone is not proof that every action is reachable in the
 product, so product closure remains tracked by the source-anchored

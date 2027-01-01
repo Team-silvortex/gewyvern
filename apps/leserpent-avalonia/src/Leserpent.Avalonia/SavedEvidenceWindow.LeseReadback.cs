@@ -26,13 +26,20 @@ internal sealed record DesktopLeseAnswer(string Assessment, SavedTimeline Timeli
 internal sealed record DesktopLeseReason(string Row, string Reason, string? Side);
 // History is only the observation displayed in ComparisonSummary, not an old decision.
 internal sealed record DesktopLeseHistory(string Assessment, SavedTimeline Timeline);
+internal sealed record DesktopLeseProtocol(
+    string Mode, bool Report, bool Tcp, bool Status, string? Completed, string? Secondary,
+    string? Timeouts, string? Retransmissions, bool Valid, string? Feedback, ProtocolReadback? Result);
 internal sealed record DesktopLeseReview(
     string? DisabledReason, string Owner, bool Busy, bool Draining, bool FileA, bool FileB, bool RuleSelected,
     bool VerifyRecords, bool RecordA, bool RecordB, bool RevisionAValid, bool RevisionBValid,
     bool ValidSince, long? SinceMs, DesktopLeseAnswer? Current, bool FullReceipt, TimelineWork? Work,
     long? BeforeCutoffA, long? BeforeCutoffB, bool CanExplain, DesktopLeseReason[]? Explanation,
     bool HasPrevious, DesktopLeseHistory? Previous, bool CanContinue, bool CanTakeOver, bool CanRelease,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Checkpoint = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Checkpoint = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DesktopLeseProtocol? Protocol = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DesktopLeseSources? Sources = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DesktopLeseProgress? Progress = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DesktopLesePlanner? Planner = null);
 
 internal sealed partial class SavedEvidenceWindow
 {
@@ -68,7 +75,7 @@ internal sealed partial class SavedEvidenceWindow
             _ => "unavailable",
         };
 
-    internal DesktopLeseReview LeseReadback()
+    internal DesktopLeseReview LeseReadback(LeseOffer? offer = null)
     {
         var owner = reviewOwner switch
         {
@@ -76,7 +83,7 @@ internal sealed partial class SavedEvidenceWindow
             ReviewOwner.Returning => "returning",
             _ => lesePause ? "paused" : "human",
         };
-        var saved = SavedMode;
+        var saved = SavedMode && !ProtocolActive;
         var bound = saved && verifyRecords.IsChecked == true;
         var valid = TryCutoff(out var cutoff);
         var allowed = MayActViaLese(release: false);
@@ -93,6 +100,21 @@ internal sealed partial class SavedEvidenceWindow
                 d.Row, JsonNamingPolicy.SnakeCaseLower.ConvertName(d.Reason.ToString()), d.Side)).ToArray() : null,
             history, history && previous.IsExpanded ? previousAnswer : null,
             allowed && LeseControl(resume), allowed && LeseControl(takeOver),
-            MayActViaLese(release: true) && LeseControl(handBack), LeseCheckpoint);
+            MayActViaLese(release: true) && LeseControl(handBack), saved ? LeseCheckpoint : null,
+            ProtocolActive && SavedMode ? ProtocolState() : null,
+            offer?.Visible, saved ? LeseProgress(offer) : null, saved ? LesePlannerState(offer?.Channel) : null);
+    }
+
+    private DesktopLeseProtocol ProtocolState()
+    {
+        // A user may type arbitrary text in an invalid field. Return only
+        // canonical counts and selection presence, not that text or a path.
+        static string? Count(Avalonia.Controls.TextBox field) =>
+            field.IsEffectivelyVisible && !string.IsNullOrEmpty(field.Text) && ValidCount(field.Text)
+                ? field.Text : null;
+        return new(protocol, report.Path != null, tcp.Path != null, status.Path != null,
+            Count(protocolCompleted), Count(protocolSecondary), Count(protocolTimeouts),
+            Count(protocolRetransmissions), ProtocolArguments() != null,
+            protocolStatus == "" ? null : protocolStatus, protocolAnswer);
     }
 }

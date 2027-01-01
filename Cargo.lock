@@ -582,7 +582,7 @@ dependencies = [
 
 [[package]]
 name = "etragon"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "http",
  "rcgen",
@@ -779,7 +779,7 @@ dependencies = [
 
 [[package]]
 name = "gewyc"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewyvern",
  "silvortex-bounded-io",
@@ -787,18 +787,18 @@ dependencies = [
 
 [[package]]
 name = "gewylang-compiler"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewylang-syntax",
 ]
 
 [[package]]
 name = "gewylang-contract"
-version = "2.10.0"
+version = "2.10.1"
 
 [[package]]
 name = "gewylang-ir"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewylang-contract",
  "serde",
@@ -808,7 +808,7 @@ dependencies = [
 
 [[package]]
 name = "gewylang-playground"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "base64",
  "gewyvern",
@@ -817,7 +817,7 @@ dependencies = [
 
 [[package]]
 name = "gewylang-syntax"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewylang-contract",
  "libc",
@@ -825,7 +825,7 @@ dependencies = [
 
 [[package]]
 name = "gewyvern"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "base64",
  "gewylang-compiler",
@@ -871,14 +871,14 @@ dependencies = [
 
 [[package]]
 name = "gewyvern-capture-contract"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "gewyvern-dev"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewylang-compiler",
  "libc",
@@ -888,7 +888,7 @@ dependencies = [
 
 [[package]]
 name = "gewyvern-evidence"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewyvern-capture-contract",
  "ring",
@@ -898,7 +898,7 @@ dependencies = [
 
 [[package]]
 name = "gewyvern-evidence-amqp"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewylang-compiler",
  "gewylang-ir",
@@ -910,7 +910,7 @@ dependencies = [
 
 [[package]]
 name = "gewyvern-evidence-dns"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewylang-compiler",
  "gewylang-ir",
@@ -923,7 +923,7 @@ dependencies = [
 
 [[package]]
 name = "gewyvern-evidence-grpc"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewylang-compiler",
  "gewylang-ir",
@@ -935,7 +935,7 @@ dependencies = [
 
 [[package]]
 name = "gewyvern-evidence-http"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewylang-compiler",
  "gewylang-ir",
@@ -947,7 +947,7 @@ dependencies = [
 
 [[package]]
 name = "gewyvern-evidence-http2"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewylang-compiler",
  "gewylang-ir",
@@ -959,7 +959,7 @@ dependencies = [
 
 [[package]]
 name = "gewyvern-evidence-kafka"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewylang-compiler",
  "gewylang-ir",
@@ -971,7 +971,7 @@ dependencies = [
 
 [[package]]
 name = "gewyvern-evidence-memcached"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewylang-compiler",
  "gewylang-ir",
@@ -983,7 +983,7 @@ dependencies = [
 
 [[package]]
 name = "gewyvern-evidence-mqtt"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewylang-compiler",
  "gewylang-ir",
@@ -995,7 +995,7 @@ dependencies = [
 
 [[package]]
 name = "gewyvern-evidence-mysql"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewylang-compiler",
  "gewylang-ir",
@@ -1007,7 +1007,7 @@ dependencies = [
 
 [[package]]
 name = "gewyvern-evidence-nats"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewylang-compiler",
  "gewylang-ir",
@@ -1019,7 +1019,7 @@ dependencies = [
 
 [[package]]
 name = "gewyvern-evidence-otlp"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewylang-compiler",
  "gewylang-ir",
@@ -1031,7 +1031,7 @@ dependencies = [
 
 [[package]]
 name = "gewyvern-evidence-postgres"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewylang-compiler",
  "gewylang-ir",
@@ -1043,7 +1043,7 @@ dependencies = [
 
 [[package]]
 name = "gewyvern-evidence-redis"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewylang-compiler",
  "gewylang-ir",
@@ -1055,7 +1055,7 @@ dependencies = [
 
 [[package]]
 name = "gewyvern-evidence-smtp"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewylang-compiler",
  "gewylang-ir",
@@ -1067,7 +1067,7 @@ dependencies = [
 
 [[package]]
 name = "gewyvern-install-contract"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "ring",
  "serde",
@@ -1255,7 +1255,7 @@ checksum = "bbd2bcb4c963f2ddae06a2efc7e9f3591312473c50c6685e1f298068316e66fe"
 
 [[package]]
 name = "leselang-command"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "leselang-hir-core",
  "leselang-host-contract",
@@ -1269,7 +1269,7 @@ dependencies = [
 
 [[package]]
 name = "leselang-hir"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "leselang-hir-core",
  "leselang-host-contract",
@@ -1282,8 +1282,8 @@ dependencies = [
 
 [[package]]
 name = "leselang-hir-core"
-version = "0.5.2"
-source = "git+https://github.com/Team-silvortex/leselang?rev=18e6d83c0eacebb96969839f1cd5e781ce6d22a5#18e6d83c0eacebb96969839f1cd5e781ce6d22a5"
+version = "0.5.3"
+source = "git+https://github.com/Team-silvortex/leselang?rev=4bf946f7304e55247e1cd7b174502834cfd5a697#4bf946f7304e55247e1cd7b174502834cfd5a697"
 dependencies = [
  "leselang-runtime-core",
  "leselang-syntax",
@@ -1292,7 +1292,7 @@ dependencies = [
 
 [[package]]
 name = "leselang-host-contract"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -1301,7 +1301,7 @@ dependencies = [
 
 [[package]]
 name = "leselang-observe"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "leselang-command",
  "leselang-host-contract",
@@ -1317,23 +1317,23 @@ dependencies = [
 
 [[package]]
 name = "leselang-runtime-core"
-version = "0.5.2"
-source = "git+https://github.com/Team-silvortex/leselang?rev=18e6d83c0eacebb96969839f1cd5e781ce6d22a5#18e6d83c0eacebb96969839f1cd5e781ce6d22a5"
+version = "0.5.3"
+source = "git+https://github.com/Team-silvortex/leselang?rev=4bf946f7304e55247e1cd7b174502834cfd5a697#4bf946f7304e55247e1cd7b174502834cfd5a697"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "leselang-syntax"
-version = "0.5.2"
-source = "git+https://github.com/Team-silvortex/leselang?rev=18e6d83c0eacebb96969839f1cd5e781ce6d22a5#18e6d83c0eacebb96969839f1cd5e781ce6d22a5"
+version = "0.5.3"
+source = "git+https://github.com/Team-silvortex/leselang?rev=4bf946f7304e55247e1cd7b174502834cfd5a697#4bf946f7304e55247e1cd7b174502834cfd5a697"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "leselang-ui"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "leselang-command",
  "leselang-host-contract",
@@ -1345,7 +1345,7 @@ dependencies = [
 
 [[package]]
 name = "leselang-vm"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "leselang-command",
  "leselang-hir",
@@ -1361,7 +1361,7 @@ dependencies = [
 
 [[package]]
 name = "leserpent-adapters"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewyvern-install-contract",
  "leserpent-bootstrap-trust",
@@ -1383,7 +1383,7 @@ dependencies = [
 
 [[package]]
 name = "leserpent-bootstrap-trust"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "leserpent-domain",
  "libc",
@@ -1397,7 +1397,7 @@ dependencies = [
 
 [[package]]
 name = "leserpent-cli"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "leselang-command",
  "leselang-syntax",
@@ -1419,7 +1419,7 @@ dependencies = [
 
 [[package]]
 name = "leserpent-domain"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "http",
  "leselang-host-contract",
@@ -1430,7 +1430,7 @@ dependencies = [
 
 [[package]]
 name = "leserpent-frontend-package"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "ring",
  "serde",
@@ -1440,7 +1440,7 @@ dependencies = [
 
 [[package]]
 name = "leserpent-hir"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "leselang-hir-core",
  "leselang-host-contract",
@@ -1452,9 +1452,10 @@ dependencies = [
 
 [[package]]
 name = "leserpent-protocol"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "gewyvern-capture-contract",
+ "gewyvern-evidence",
  "gewyvern-install-contract",
  "leselang-command",
  "leselang-ui",
@@ -1468,7 +1469,7 @@ dependencies = [
 
 [[package]]
 name = "leserpent-runtime"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "leselang-command",
  "leselang-syntax",
@@ -1482,7 +1483,7 @@ dependencies = [
 
 [[package]]
 name = "leserpent-vm"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "leselang-command",
  "leselang-hir-core",
@@ -1498,7 +1499,7 @@ dependencies = [
 
 [[package]]
 name = "leserpentd"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "leselang-command",
  "leselang-observe",
@@ -2438,14 +2439,14 @@ dependencies = [
 
 [[package]]
 name = "silvortex-bounded-io"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "libc",
 ]
 
 [[package]]
 name = "silvortex-identity"
-version = "2.10.0"
+version = "2.10.1"
 dependencies = [
  "serde",
  "serde_json",

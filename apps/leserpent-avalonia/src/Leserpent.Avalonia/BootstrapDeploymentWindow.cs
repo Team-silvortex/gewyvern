@@ -21,8 +21,14 @@ internal sealed record BootstrapHubOperations(
     Func<string, string, string, CancellationToken, Task<RemoteBootstrapSnapshot>> Bind,
     Func<string, RemoteBootstrapSnapshot, CancellationToken, Task> Promote);
 
-internal sealed class BootstrapDeploymentWindow : Window
+internal sealed class BootstrapDeploymentWindow : Window, IProductForm
 {
+    private readonly ProductFormVisit productVisit = new();
+    ProductFormVisit IProductForm.Visit => productVisit;
+    string? IProductForm.SubmissionLabel => !isClosed && !operationInFlight && snapshot == null
+        && submitButton.IsEffectivelyVisible && submitButton.IsEffectivelyEnabled
+        ? submitButton.Content as string : null;
+
     private const string Principal = "avalonia-hub";
     private static readonly object UnavailableValue = new();
     private readonly DesktopLocalization localization;
@@ -414,6 +420,7 @@ internal sealed class BootstrapDeploymentWindow : Window
                 checked((ushort)(port.Value ?? 0)),
                 credentialHandle.Text ?? string.Empty,
                 Principal);
+            using var visit = productVisit.BeginManualSubmit();
             await RunAsync(() => operations.Submit(
                 source.AuthorityId,
                 intent,
@@ -422,6 +429,9 @@ internal sealed class BootstrapDeploymentWindow : Window
             {
                 return;
             }
+            if (visit != null && snapshot is { } state && state.BootstrapId == intent.BootstrapId
+                && state.Host == intent.Host && state.Port == intent.Port)
+                visit.Received(state.Phase);
             LockIdentityFields();
             if (snapshot is { IsTerminal: false, CanBind: false })
             {

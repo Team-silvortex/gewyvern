@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "repository": "https://github.com/Team-silvortex/leselang",
-  "revision": "18e6d83c0eacebb96969839f1cd5e781ce6d22a5",
+  "revision": "4bf946f7304e55247e1cd7b174502834cfd5a697",
   "files": [
     {
       "path": "consumer/examples/catalog_agent.rs",
@@ -40,8 +40,8 @@
     },
     {
       "path": "consumer/examples/catalog_agent/process.rs",
-      "sha256": "6b6de22205be9e6f7b738cba8b003305287451168611881ef3679f491eb76b56",
-      "bytes": 4987
+      "sha256": "3bc82788b34334594d3edcf594765896b433b4153c47c0a42f0b5955a3167d5c",
+      "bytes": 5253
     },
     {
       "path": "consumer/examples/catalog_agent/semantic/mod.rs",
@@ -75,8 +75,8 @@
     },
     {
       "path": "consumer/examples/catalog_agent/tests.rs",
-      "sha256": "86bc6f860c6bc47bbfe3e8edec9d1a11b739802357e023866135b5f14c386ba2",
-      "bytes": 38136
+      "sha256": "ff75efcc00d1aee8983d66d39323f59783915dd0b9ceb99121999a9eabe83fbc",
+      "bytes": 39759
     },
     {
       "path": "consumer/examples/directory_catalog.rs",

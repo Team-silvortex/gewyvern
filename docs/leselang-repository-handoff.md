@@ -11,12 +11,17 @@ dev/
 
 ## Current Version
 
-**Gewyvern 2.10.0 source pin.** All three Cargo graphs below pin
-[LeseLang 0.5.2](https://github.com/Team-silvortex/leselang/tree/18e6d83c0eacebb96969839f1cd5e781ce6d22a5)
-at `18e6d83c0eacebb96969839f1cd5e781ce6d22a5`. This is the `source_revision`
-from upstream `project/version.json`, also listed in `docs/versioning.md`,
+**Gewyvern 2.10.1.** All three Cargo graphs below pin
+[LeseLang 0.5.3](https://github.com/Team-silvortex/leselang/tree/4bf946f7304e55247e1cd7b174502834cfd5a697)
+at `4bf946f7304e55247e1cd7b174502834cfd5a697`. This is the `source_revision`
+from upstream [project/version.json](https://github.com/Team-silvortex/leselang/blob/6c95868683adb6801d395b7c00cdc4ba7758d003/project/version.json),
+also listed in [docs/versioning.md](https://github.com/Team-silvortex/leselang/blob/6c95868683adb6801d395b7c00cdc4ba7758d003/docs/versioning.md),
 not the later commit that registered it. The pin identifies source, not an
 upstream release or registry publication.
+
+**2.10.0 source baseline.** Gewyvern commit `6ca1d3a2` pins
+[LeseLang 0.5.2](https://github.com/Team-silvortex/leselang/tree/18e6d83c0eacebb96969839f1cd5e781ce6d22a5).
+Updating a checkout does not change an already installed desktop app.
 
 **2.9.8 source baseline.** Gewyvern commit `1ded9f18` pins [LeseLang 0.5.1](https://github.com/Team-silvortex/leselang/tree/7e864cd7b05cdbe26a2fa516f19ab72f2d561539)
 at `7e864cd7b05cdbe26a2fa516f19ab72f2d561539`. Its verification records
@@ -25,11 +30,31 @@ do not cover LeseLang 0.5.2.
 Normal builds do not need a sibling checkout.
 Git commits and pushes remain user-managed in the independent repository.
 
-| Cargo graph | Packages locked to LeseLang 0.5.2 in Gewyvern 2.10.0 |
+| Cargo graph | Packages locked to LeseLang 0.5.3 in this checkout |
 | --- | --- |
 | [Product](../Cargo.toml) | Syntax, runtime-core and HIR-core. Local HIR/VM compatibility facades still use the product version. |
 | [Read-only Hub and comparison rules](../apps/leserpent-lese/Cargo.toml) | All five language packages including the native HIR and VM. The host runs in a separate process. |
 | [Product HIR test fixture](../tests/fixtures/leselang-product-hir-boundary/Cargo.toml) | The same five native packages alongside the product HIR. The fixture's own `0.0.0` is a non-publishable test package, not a language version. |
+
+The [local 0.5.3 checks](../project/status/evidence/leserpent_leselang_053_20270101.json)
+compare the reviewed source inventory with Cargo's checkout. None of the
+185 inventoried language files changed. Two of 171 Rust consumer files
+changed: the catalog agent process example and its tests. This is not an
+upgrade of a previously installed app or a change to its permissions.
+
+With the same desktop code and different pins, both macOS arm64 builds
+returned the same ordered actions, statuses and windows for 365 requests.
+The subsequent UI fixes added one observation to check the difference
+between a missing desktop helper and a missing optional reader. With either
+packaged Lese reader the CLI located the invalid escape at line 2, column 3
+without losing the timeline. The [restart check](development.md#leserpent-session-comparison)
+uses a private profile and the previous build's own helpers.
+
+Separately, an unmodified 2.10.0 source build saved the review. Both new
+bundles restored it, checked only the new cutoff gap for unchanged inputs
+and rechecked the recorded interval when B was replaced at the same path.
+A further restart left no checks pending. These were timeline checkpoints,
+not protocol report inputs or an installed-app upgrade.
 
 The [local 0.5.2 trial](../project/status/evidence/leserpent_leselang_052_20261230.json)
 used a private macOS arm64 build based on `1ded9f18`, not an installed 2.9.9
@@ -127,7 +152,7 @@ renamed, dev and build edges. Only the old VM-to-old-HIR compatibility edge rema
 allowed; no product or root-test consumer may grow a new legacy dependency.
 
 The separate `tests/fixtures/leselang-product-hir-boundary` workspace now imports
-the native 0.5.2 HIR and VM packages from the same pinned revision, with ordinary
+the native 0.5.3 HIR and VM packages from the same pinned revision, with ordinary
 defaults, rather than testing a default-free local facade. It checks shared IR
 identity, canonical/wire roundtrips, product authority/cold-operand checks and
 the native VM's original fuel, scope revocation and sticky cancellation.
@@ -324,7 +349,7 @@ syntax, runtime behavior, dependency identity or complete-VM acceptance.
 ## Independent Consumer Acceptance
 
 The [consumer source inventory](../project/leselang-consumer-inventory.json)
-records 171 Rust files for LeseLang 0.5.2: 107 files for the 53 test targets, 10
+records 171 Rust files for LeseLang 0.5.3: 107 files for the 53 test targets, 10
 example targets and support modules, plus 64 shared conformance bodies
 under `fixtures/rust`. Three examples, including `native_counter`, now
 share their sources with `crates/leselang-vm/examples`. The verifier checks

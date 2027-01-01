@@ -20,7 +20,7 @@ internal static class OpenAiTimelinePlanner
         otherwise a clock range, otherwise a recorded interval. You cannot read its answer here.
         Return only a JSON object with the exact supplied request_id and a string source.
         If no suitable read is available return an empty source. No other keys or Markdown.
-        Write a LeseLang 0.5.2 program consisting only of fn main() = EXPRESSION.
+        Write a LeseLang 0.5.3 program consisting only of fn main() = EXPRESSION.
         Syntax: bind(LOCAL: EXPRESSION, body: EXPRESSION). A local is a fresh lowercase
         ASCII identifier up to 24 characters. Use named arguments, no comments or helpers.
         Bind the integer result of gui.find(name: STRING) to a local. Its name argument

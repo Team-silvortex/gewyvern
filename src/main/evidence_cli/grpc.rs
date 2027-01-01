@@ -4,7 +4,7 @@ use gewyvern::evidence::grpc::{
 use gewyvern::evidence::http2::{self, Issue, Side};
 
 pub(super) const HELP: &str =
-    "gewyvern evidence grpc --report REPORT.json [--client-completed N] [--json]
+    "gewyvern evidence grpc --report REPORT.json [--client-completed N] [--json | --review-json]
   Read a grpc_exchange_trace v1 with ordered HTTP/2 frames, gRPC request
   markers, message lengths and explicit terminal status. HTTP 200 alone
   is not RPC success. A reset is not a grpc-status.

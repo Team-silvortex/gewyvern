@@ -1,7 +1,7 @@
 use gewyvern::evidence::memcached::{ReplyView, Report, State};
 
 pub(super) const HELP: &str =
-    "gewyvern evidence memcached --report REPORT.json [--client-completed N] [--json]
+    "gewyvern evidence memcached --report REPORT.json [--client-completed N] [--json | --review-json]
   Read a capture-memcached v1 binary reply report or a separate ordered
   memcached_binary_exchange_trace v1 file with sanitized client tags.
   Only the trace can show request pipelines or pair requests with replies.

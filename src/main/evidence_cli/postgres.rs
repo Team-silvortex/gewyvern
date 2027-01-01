@@ -1,7 +1,7 @@
 use gewyvern::evidence::postgres::{Cycle, Ready, Report};
 
 pub(super) const HELP: &str =
-    "gewyvern evidence postgres --report REPORT.json [--client-completed N] [--json]
+    "gewyvern evidence postgres --report REPORT.json [--client-completed N] [--json | --review-json]
   Read one capture-postgres v1 backend report or a separate, ordered
   postgres_v3_exchange_trace v1 file of content-free frontend/backend tags.
   Only exchange traces can associate Parse, Bind, Execute, Sync and replies.

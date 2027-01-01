@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2027-01-01",
+  "status": "local_working_tree",
+  "base_commit": "6ca1d3a28b3f7a04180c04fbf4bf20306186a23a",
+  "cell": "leserpent-2/saved-evidence/capture-comparison",
+  "related_cells": [
+    "gewyvern-core/saved-evidence/offline-diagnosis",
+    "leserpent-2/ui-renderers/frontend-functional-parity"
+  ],
+  "scope": "Local changes after 2.10.0. Saved synthetic files only. A portable summary is a structural check, not an independent read. No live collection, accounts, model calls, installed application, external release or maturity change.",
+  "build": {
+    "host": "macOS 27.0.1 (26A434) arm64",
+    "desktop": ".NET SDK 10.0.201, Avalonia 12.1.0; managed Release and osx-arm64 NativeAOT 10.0.14",
+    "rust": "1.98.0",
+    "leselang_version": "0.5.2",
+    "leselang_revision": "18e6d83c0eacebb96969839f1cd5e781ce6d22a5",
+    "managed_and_lean_sha256": {
+      "Leserpent.Avalonia.dll": "1ba13ce4b708f108990471ad8242fe46dcd4bc280fcfd6b908df9a6980dac5a6",
+      "leserpent": "8901f26e99a43a59982113a495151a275deee0a2ca388ce883ad2c448ae4e39e",
+      "leserpentd": "7f700a06d05caef5c6d4be9e9f15f6cf300598ea447d6fefd081f9eb50294d2b",
+      "leserpent-lese": "67974c7fe9d6f3857230e8d5f8d4aea60977d1f94636241e91bcceb669409f92",
+      "gewyvern": "629bce0b6b8bcb7977a801282adc67bed694aab0208457367ada1bb173e5fe9a",
+      "dns-review.json": "86e27eded9610cf2bc356d18941af9df5e151b93765de4d95ecd3cd0742ebfc6"
+    },
+    "warnings": "NativeAOT emitted two Clang module cache debug information warnings. No Developer ID or notarization claim."
+  },
+  "cli": {
+    "entrypoints": [
+      "gewyvern evidence PROTOCOL ... --json",
+      "gewyvern evidence PROTOCOL ... --review-json",
+      "leserpent --json evidence diagnose PROTOCOL ...",
+      "leserpent --json evidence review docs/examples/dns-review.json"
+    ],
+    "method": "For each synthetic input compare legacy assessment, selected coverage and completion counts, then require the entire compact JSON to equal the nested recomputed review and all exit codes to match. The status restart fixture is paired with the UDP export. A second pass adds --client-completed 0 and supported secondary zero counts except for TCP-only and the status pair; one extra DNS case combines UDP, TCP and status with completed=1 and other counts zero.",
+    "protocols": [
+      "dns",
+      "http",
+      "http2",
+      "grpc",
+      "otlp",
+      "redis",
+      "postgres",
+      "mysql",
+      "memcached",
+      "mqtt",
+      "kafka",
+      "amqp",
+      "nats",
+      "smtp"
+    ],
+    "inputs_without_client_counts": {
+      "observed": 42,
+      "gaps": 30
+    },
+    "additional_cases": {
+      "observed": 1,
+      "gaps": 53,
+      "comparison_unavailable": 17
+    },
+    "unexpected": 0,
+    "example": "One UDP pair, one unpaired query, one unpaired response, one ambiguous ID, incomplete. One reported client completion agrees; one client timeout and one retransmission do not explain the gaps. Saved and recomputed origins differ; both return 3."
+  },
+  "native": {
+    "entry": "--verify-desktop-lese --review <absolute path to docs/examples>. Native windows, fixture selections, actual Lese evaluator, one-shot leserpentd and (when present) its sibling gewyvern. No system file chooser exercise.",
+    "with_reader": {
+      "requests": 365,
+      "numbered": true,
+      "applied": 53,
+      "review_applied": 27,
+      "statuses": {
+        "invalid": 4,
+        "applied": 202,
+        "disabled": 38,
+        "denied": 1,
+        "compile_error": 1,
+        "stale": 22,
+        "invalid_argument": 4,
+        "cancelled": 3,
+        "superseded": 16,
+        "observed": 62,
+        "failed": 6,
+        "pending": 6
+      },
+      "review_steps": 179
+    },
+    "without_reader": {
+      "requests": 300,
+      "numbered": true,
+      "applied": 53,
+      "review_applied": 27,
+      "statuses": {
+        "invalid": 4,
+        "applied": 137,
+        "disabled": 38,
+        "denied": 1,
+        "compile_error": 1,
+        "stale": 22,
+        "invalid_argument": 4,
+        "cancelled": 3,
+        "superseded": 16,
+        "observed": 62,
+        "failed": 6,
+        "pending": 6
+      },
+      "review_steps": 114
+    },
+    "managed": "All 14 recomputations, the SMTP secondary mismatch and the HTTP prefix refusal then a successful read without counts. The saved DNS object, including nulls, round-tripped unchanged in the desktop receipt.",
+    "temporary_bundles": "Ad hoc signed NativeAOT with lean helpers: saved summary and explicit unavailable without a reader. With the reader, ordered request numbers, actions, statuses and windows match the managed run. No release signature.",
+    "layout": "--verify-saved-evidence-window with synthetic DNS pair, records and rule. Managed 420 DIP, eight built-in locales and four text scales for each of saved, DNS and SMTP. Layout data only, not evidence of additional protocol reads.",
+    "intervention": "Changing a count and changing it back withdrew the delayed result. No replacement before the reader returned. Switching out of a verified timeline hid its receipt; switching back preserved the original selections and receipt. Report inputs did not become a timeline checkpoint."
+  },
+  "reproduced_and_corrected": [
+    "An array could substitute for named coverage on Rust input. Positional coverage and non-string verdicts now fail the portable contract.",
+    "The extra heading placed the second file button at y=414, height=36, in a 420 DIP viewport. The selector now serves as the saved-mode heading; both timeline buttons are in view.",
+    "The Spanish saved choice needed 355.7 DIP in a 340 DIP field at 200 percent. A wrapping selector template passed the repeat layout checks.",
+    "A valid HTTP prefix report with an unsupported client count needs a different explanation from an unreadable file. The UI retains the file and reports limited; omitting the count permits review."
+  ],
+  "not_verified": [
+    "Live sources or independent client logs",
+    "System file chooser, human comprehension, installed Finder launch and upgrade",
+    "Provenance of third-party summaries or equivalence to traffic loss",
+    "Linux and Windows desktop parity, store signing, notarization or publication"
+  ],
+  "follow_up": {
+    "record": "project/status/evidence/leserpent_leselang_053_20270101.json",
+    "scope": "This record describes the initial 0.5.2 trial. See the 0.5.3 record for the pin comparison, subsequent fixes and one extra desktop observation; do not add the overlapping runs."
+  }
+}

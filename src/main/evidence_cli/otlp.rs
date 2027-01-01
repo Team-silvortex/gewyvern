@@ -4,7 +4,7 @@ use gewyvern::evidence::otlp::{
     MAX_REPORT_BYTES, Marker, Outcome, Position, Report, Transport,
 };
 
-pub(super) const HELP: &str = "gewyvern evidence otlp --report REPORT.json [--client-completed N] [--client-rejected-exports N] [--json]
+pub(super) const HELP: &str = "gewyvern evidence otlp --report REPORT.json [--client-completed N] [--client-rejected-exports N] [--json | --review-json]
   Compare a saved otlp_exchange_trace v1 with HTTP/1.1 timing, ordered HTTP/2
   or gRPC events. Separate transport success, export success, rejected items
   and failed calls. HTTP 200 or grpc-status 0 alone is not an export receipt.
@@ -117,6 +117,10 @@ fn example(index: usize, req: &Export) {
 
 pub(super) fn render(report: &Report) {
     render_report(report, None);
+}
+
+pub(super) fn observed_secondary(checked: &ExportRejectionReport) -> u64 {
+    checked.export_rejection_check.observed_rejected_exports
 }
 
 pub(super) fn render_checked(checked: &ExportRejectionReport) {

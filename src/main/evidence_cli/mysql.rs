@@ -1,7 +1,7 @@
 use gewyvern::evidence::mysql::{Command, Outcome, Report, Status};
 
 pub(super) const HELP: &str =
-    "gewyvern evidence mysql --report REPORT.json [--client-completed N] [--json]
+    "gewyvern evidence mysql --report REPORT.json [--client-completed N] [--json | --review-json]
   Read one capture-mysql v1 backend report or a separate, ordered
   mysql_classic_exchange_trace v1 file of content-free command/reply tags.
   Only traces link prepared statements, multiple results and status flags.

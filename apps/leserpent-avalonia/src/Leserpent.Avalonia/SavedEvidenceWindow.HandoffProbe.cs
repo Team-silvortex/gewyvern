@@ -358,6 +358,7 @@ internal sealed partial class SavedEvidenceWindow
             {
                 sample.Show(this);
                 await sample.restartTask;
+                await sample.ProbeProtocolLayoutAsync(language.Locale);
                 await sample.ProbeInputsAsync(language.Locale);
                 sample.restart.IsExpanded = true;
                 sample.ShowTimeline(example);
@@ -444,6 +445,7 @@ internal sealed partial class SavedEvidenceWindow
             }
         }
         Console.WriteLine($"Saved handoff layout: samples={samples} width={MinWidth}");
+        Console.WriteLine($"Protocol layout: per_mode={samples} width={MinWidth} dns=true smtp=true saved=true");
         Console.WriteLine($"Saved review inputs: samples={samples} width={MinWidth} labels=true errors=true");
         Console.WriteLine($"Saved review reasons: samples={samples} width={MinWidth} cutoff=true expanded=true retained=true");
         Console.WriteLine($"Saved restart layout: empty={samples} available={samples} incomplete={samples} width={MinWidth} messages=7");

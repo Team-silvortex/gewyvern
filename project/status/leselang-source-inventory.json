@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "repository": "https://github.com/Team-silvortex/leselang",
-  "revision": "18e6d83c0eacebb96969839f1cd5e781ce6d22a5",
+  "revision": "4bf946f7304e55247e1cd7b174502834cfd5a697",
   "files": [
     {
       "path": "crates/leselang-hir-core/src/argument_binding_contract_tests.rs",

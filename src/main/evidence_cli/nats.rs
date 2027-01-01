@@ -2,7 +2,7 @@ use gewyvern::evidence::nats::{
     Event, Issue, Outcome, ReplyReceiptCheck, ReplyReceiptReport, Report,
 };
 
-pub(super) const HELP: &str = "gewyvern evidence nats --report REPORT.json [--client-completed N] [--client-received-replies N] [--json]
+pub(super) const HELP: &str = "gewyvern evidence nats --report REPORT.json [--client-completed N] [--client-received-replies N] [--json | --review-json]
   Read a capture-nats v1 report for MSG/HMSG sizes, or an independent
   nats_core_exchange_trace v1 for subscriptions, queue groups and replies.
   --client-completed N: requests answered or closed by a linked 503.
@@ -37,6 +37,10 @@ fn explain_issue(issue: Issue) -> &'static str {
 
 pub(super) fn render(report: &Report) {
     render_report(report, None);
+}
+
+pub(super) fn observed_secondary(checked: &ReplyReceiptReport) -> u64 {
+    checked.reply_receipt_check.observed_received_replies
 }
 
 pub(super) fn render_checked(checked: &ReplyReceiptReport) {

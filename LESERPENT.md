@@ -48,6 +48,9 @@ Avalonia desktop / Web / Rust CLI / Leselang
 - One `leserpentd` manages multiple Gewyvern services and owns one authenticated
   control and Web endpoint.
 - One Leserpent client can manage multiple independent `leserpentd` authorities.
+- On the desktop, the Hub is the launcher. Open a daemon to see a fleet of
+  [native Gewyvern panels](docs/leserpent-product-lese.md), one per instance.
+  The Web console is a separate entry, not the implementation of these panels.
 - Avalonia, Web, CLI, and Leselang use the same protocol operations instead of
   maintaining separate control semantics.
 - Reverse deployment first installs or connects a `leserpentd`, then uses that
@@ -57,13 +60,26 @@ Avalonia desktop / Web / Rust CLI / Leselang
 
 1. Follow the [first desktop session](docs/book/tutorial-leserpent-desktop.md)
    to build and launch the Hub from source on macOS or Linux.
-2. Choose **Open Local Orchestra**, connect an existing daemon, or
-   [compare two saved files](#compare-saved-captures) without a connection.
+2. Choose **Open Local Orchestra**, connect an existing daemon, or work
+   offline: [compare two saved files](#compare-saved-captures) or
+   [review a protocol report](#review-a-protocol-report).
 3. To deploy a new daemon and its first runtime, follow the
    [remote deployment lab](docs/book/tutorial-remote-deployment-lab.md).
 
 The Hub is the normal entry point. An account is optional, and the application
 does not require a remote connection before local Orchestra can be used.
+
+### Review A Protocol Report
+
+**Available since 2.10.1.** To try the review without setting up
+a service, open **Hub → Compare captures**. Use saved files, select
+**Open a saved summary**, choose [dns-review.json](docs/examples/dns-review.json)
+and select **Read summary**. The two completion counts agree at one,
+but the window is incomplete. The answer is **Evidence has gaps**.
+
+See [Protocol review](docs/leserpent-protocol-review.md) to reproduce
+the result from the input, compare client totals or read it through Lese.
+Opening a summary does not recompute it or verify its origin.
 
 ### Compare Connected Captures
 
@@ -454,7 +470,7 @@ the pair and rejects a missing or stale peer without reading its counters.
 The evidence assessment stays visible independently of the rule.
 
 The desktop package builds the [LeseLang evaluator](apps/leserpent-lese/README.md).
-The 2.10.0 source pins [LeseLang 0.5.2](docs/leselang-repository-handoff.md#current-version).
+The current source pins [LeseLang 0.5.3](docs/leselang-repository-handoff.md#current-version).
 The original 2.9.8 source pins LeseLang 0.5.1. Updating a checkout
 does not replace the evaluator inside an existing app.
 For a CLI checkout, run the previous build and then:
@@ -515,6 +531,13 @@ not just `applied`. The desktop session can operate the editor; the rule
 itself remains read-only. Opening a session or workspace does not grant
 control of it. A pending launch needs another observation, not another click.
 
+**Work on one instance.** After opening its daemon, check the instance ID
+and revision on the card. New diagnostic session and Unregister each have
+a native review prompt. For Lese, explicitly
+[ask for the product view](docs/leserpent-product-lese.md#try-a-read-without-a-daemon)
+on the same channel. Try a health or history read first. A session is a work
+record, not an account login. Unregistering is not retiring the service.
+
 **Review two saved files, then change your mind.** In that same disposable
 Hub, send `hub.open_review()` and use the
 [saved review walkthrough](apps/leserpent-lese/README.md#saved-review).
@@ -524,6 +547,19 @@ back. The original overlap is still reported; only A now falls short of
 the cutoff. Open **Why** to see what was kept and what needed a new check.
 Once you intervene, only you can end the takeover in the window. Handing
 back continues the unfinished work, not a fresh check of everything.
+
+**Change direction while a read is running.** In the current source build,
+send [`start_only: true`](apps/leserpent-lese/README.md#saved-reads-and-cancellation)
+with a saved comparison or a check of the displayed timeline. Keep its ID.
+If needed, request cancellation and wait for the worker to finish before
+starting over. A request to cancel is not proof that the read has stopped.
+
+The desktop can also ask you to save, restore or forget local progress.
+Restoring selects the inputs; it does not prove that they are unchanged.
+In the [planner](apps/leserpent-lese/README.md#saved-planner), inspecting
+a draft and approving its exact preview are separate decisions. You can
+decline without handing control to the script. Opening a setup wizard
+does not submit the form.
 
 ### Choose A Package To Build
 

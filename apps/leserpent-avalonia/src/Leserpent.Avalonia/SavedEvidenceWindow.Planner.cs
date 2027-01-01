@@ -2,6 +2,7 @@ using System.Text.Json;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -21,11 +22,16 @@ internal sealed partial class SavedEvidenceWindow
     private readonly TextBox draft = PlannerText(readOnly: false);
     private readonly TextBox preview = PlannerText(readOnly: true);
     private readonly TextBox localWork = PlannerText(readOnly: true);
+    private Expander workDetails = null!;
     private readonly TextBlock planResult = Label("", LeserpentTheme.Body);
     private TimelineCard? offered;
     private TimelinePlan? prepared;
     private Task<HarnessReport?>? plannerTask;
-    private Func<TimelineCard, CancellationToken, Task<string>> propose = OpenAiTimelinePlanner.GenerateAsync;
+    // A disposable desktop must not inherit a provider or a credential store.
+    private static bool LeseFixture => Application.Current?.ApplicationLifetime is
+        IClassicDesktopStyleApplicationLifetime { Args: ["--verify-desktop-lese", ..] };
+    private Func<TimelineCard, CancellationToken, Task<string>>? propose =
+        LeseFixture ? null : OpenAiTimelinePlanner.GenerateAsync;
 
     private static TextBox PlannerText(bool readOnly) => new()
     {
@@ -70,14 +76,7 @@ internal sealed partial class SavedEvidenceWindow
                 && (plannerTask != null || offered != null || prepared != null))
                 CancelReview();
         };
-        setKey.Click += async (_, _) =>
-        {
-            if (!CanReview || offered != null || prepared != null || !planner.IsExpanded) return;
-            PlanStatus("");
-            var setup = new TimelineKeyWindow(locale);
-            if (await setup.ShowDialog<bool>(this) && !lifetime.IsCancellationRequested)
-                PlanStatus("planner_key_saved");
-        };
+        setKey.Click += async (_, e) => await OnClick(e, ShowPlannerKeyAsync());
         ActionButton(prepare, "prepare", PlannerStep.Prepare);
         ActionButton(fresh, "fresh", PlannerStep.Fresh);
         ActionButton(generate, "generate", PlannerStep.Generate);
@@ -85,6 +84,12 @@ internal sealed partial class SavedEvidenceWindow
         ActionButton(approve, "approve", PlannerStep.Approve);
         Identify(preview, "planner-preview", "Lese");
         Identify(planResult, "planner-status", "");
+        workDetails = new Expander
+        {
+            Header = LocalLabel(() => Text("review_work"), LeserpentTheme.Primary), Content = localWork,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+        ObserveLesePlanner();
         planner.Content = new StackPanel
         {
             Spacing = 8,
@@ -93,15 +98,24 @@ internal sealed partial class SavedEvidenceWindow
                 LocalLabel(() => $"{OpenAiTimelinePlanner.Model} · {Text("planner_notice")}", LeserpentTheme.Muted),
                 new WrapPanel { Children = { prepare, fresh, setKey } },
                 prompt, generate, draft, checkDraft, planResult, preview, approve,
-                new Expander
-                {
-                    Header = LocalLabel(() => Text("review_work"), LeserpentTheme.Primary), Content = localWork,
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                },
+                workDetails,
             },
         };
         ClearPlanner();
         return planner;
+    }
+
+    private async Task<string> ShowPlannerKeyAsync()
+    {
+        if (!CanReview || offered != null || prepared != null || !planner.IsExpanded) return "disabled";
+        PlanStatus("");
+        var revision = LeseRevision;
+        var setup = LeseFixture ? TimelineKeyWindow.ForVerification(locale) : new TimelineKeyWindow(locale);
+        var saved = await setup.ShowDialog<bool>(this);
+        if (lifetime.IsCancellationRequested || revision != LeseRevision) return "superseded";
+        if (!saved) return "cancelled";
+        PlanStatus("planner_key_saved");
+        return "applied";
     }
 
     private string planKey = "";
@@ -125,6 +139,7 @@ internal sealed partial class SavedEvidenceWindow
     {
         offered = null;
         prepared = null;
+        lesePlan = null;
         plannerTask = null;
         prompt.Text = draft.Text = preview.Text = "";
         PlanStatus("");
@@ -145,7 +160,8 @@ internal sealed partial class SavedEvidenceWindow
         setKey.IsVisible = ready;
         setKey.IsEnabled = free;
         prompt.IsVisible = generate.IsVisible = draft.IsVisible = checkDraft.IsVisible = offered != null;
-        generate.IsEnabled = checkDraft.IsEnabled = free && offered != null;
+        checkDraft.IsEnabled = free && offered != null;
+        generate.IsEnabled = checkDraft.IsEnabled && propose != null;
         preview.IsVisible = approve.IsVisible = prepared != null;
         approve.IsEnabled = free && prepared != null;
         if (pendingReview == null)
@@ -173,6 +189,7 @@ internal sealed partial class SavedEvidenceWindow
             }) return null;
 
         // Consume each offer/approval before yielding. A late result cannot reopen a card.
+        deferredRead = null;
         var pasted = step == PlannerStep.Paste ? draft.Text : null;
         var visibleOffer = prompt.Text;
         var visibleTarget = planResult.Text;
@@ -205,7 +222,10 @@ internal sealed partial class SavedEvidenceWindow
                 if (visibleOffer != DisplayPrompt(card!))
                     throw new InvalidDataException("Changed offer");
                 generating = step == PlannerStep.Generate;
-                var proposal = step == PlannerStep.Paste ? pasted ?? "" : await propose(card!, attempt.Token);
+                string proposal;
+                if (step == PlannerStep.Paste) proposal = pasted ?? "";
+                else if (propose is { } provider) proposal = await provider(card!, attempt.Token);
+                else return null;
                 if (!Current()) return null;
                 CheckTimeline(view);
                 plan = await TimelinePlanner.CheckAsync(view, card!, scope, proposal, attempt.Token);
@@ -224,17 +244,17 @@ internal sealed partial class SavedEvidenceWindow
             }
             if (step is PlannerStep.Prepare or PlannerStep.Fresh)
             {
-                offered = card;
                 prompt.Text = DisplayPrompt(card!);
                 prompt.CaretIndex = 0;
                 PlanStatus("");
+                offered = card;
             }
             else if (plan != null)
             {
-                prepared = plan;
                 PlanStatus("", plan.Target);
                 preview.Text = plan.Source;
                 preview.CaretIndex = 0;
+                prepared = plan;
             }
             else PlanStatus("planner_abstained");
         }

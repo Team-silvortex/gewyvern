@@ -14,6 +14,7 @@ const BUNDLE_ID: &str = "org.gewyvern.leserpent";
 const EXECUTABLE: &str = "Leserpent.Avalonia";
 const DAEMON_EXECUTABLE: &str = "leserpentd";
 const LESE_EXECUTABLE: &str = "leserpent-lese";
+const GEWYVERN_EXECUTABLE: &str = "gewyvern";
 const PRODUCT_VERSION: &str = env!("CARGO_PKG_VERSION");
 const ACCOUNT_PROOF_ID: &str = "leserpent-silvortex-native-desktop-account";
 const ACCOUNT_PROOF_SCHEMA_VERSION: u32 = 2;
@@ -887,34 +888,39 @@ fn plist_string_value<'a>(plist: &'a str, key: &str) -> Result<&'a str, String> 
     Ok(value)
 }
 
+fn nested_executable_label(path: &Path) -> Option<&'static str> {
+    match path.file_name()?.to_str()? {
+        DAEMON_EXECUTABLE => Some("local orchestra daemon"),
+        LESE_EXECUTABLE => Some("Lese evaluator"),
+        GEWYVERN_EXECUTABLE => Some("Gewyvern reader"),
+        _ => None,
+    }
+}
+
 fn validate_macos_payload(app: &Path) -> Result<(), String> {
     for entry in fs::read_dir(app.join("Contents/MacOS")).map_err(|error| error.to_string())? {
         let entry = entry.map_err(|error| error.to_string())?;
         let file_type = entry.file_type().map_err(|error| error.to_string())?;
-        let is_library = entry
-            .path()
-            .extension()
-            .is_some_and(|value| value == "dylib");
+        let path = entry.path();
+        let executable = nested_executable_label(&path);
+        let is_library = path.extension().is_some_and(|value| value == "dylib");
         if !file_type.is_file()
-            || (entry.file_name() != EXECUTABLE
-                && entry.file_name() != DAEMON_EXECUTABLE
-                && entry.file_name() != LESE_EXECUTABLE
-                && !is_library)
+            || (entry.file_name() != EXECUTABLE && executable.is_none() && !is_library)
         {
             return Err(format!(
                 "app bundle contains an unsupported MacOS payload: {}",
-                entry.path().display()
+                path.display()
             ));
         }
-        if entry.file_name() == LESE_EXECUTABLE {
-            validate_executable_permission(&entry.path(), "Lese evaluator")?;
+        if let Some(label) = executable {
+            validate_executable_permission(&path, label)?;
         }
-        if !file_is_mach_o_arm64(&entry.path())
-            .map_err(|error| format!("failed to inspect {}: {error}", entry.path().display()))?
+        if !file_is_mach_o_arm64(&path)
+            .map_err(|error| format!("failed to inspect {}: {error}", path.display()))?
         {
             return Err(format!(
                 "app bundle contains a non-ARM64 Mach-O payload: {}",
-                entry.path().display()
+                path.display()
             ));
         }
     }
@@ -956,23 +962,15 @@ fn nested_native_payloads(app: &Path) -> Result<Vec<PathBuf>, String> {
             continue;
         }
         let path = entry.path();
-        let is_daemon = entry.file_name() == DAEMON_EXECUTABLE;
-        let is_lese = entry.file_name() == LESE_EXECUTABLE;
-        if !is_daemon && !is_lese && path.extension().is_none_or(|value| value != "dylib") {
+        let executable = nested_executable_label(&path);
+        if executable.is_none() && path.extension().is_none_or(|value| value != "dylib") {
             return Err(format!(
                 "native signing snapshot contains an unsupported payload: {}",
                 path.display()
             ));
         }
-        let label = if is_daemon {
-            "local orchestra daemon"
-        } else if is_lese {
-            "Lese evaluator"
-        } else {
-            "native library"
-        };
-        validate_regular_file(&path, label)?;
-        if is_daemon || is_lese {
+        validate_regular_file(&path, executable.unwrap_or("native library"))?;
+        if let Some(label) = executable {
             validate_executable_permission(&path, label)?;
         }
         if !file_is_mach_o_arm64(&path)
@@ -1505,6 +1503,64 @@ mod tests {
 
         fs::write(macos.join("late-addition.txt"), b"unexpected").unwrap();
         assert!(nested_native_payloads(&app).is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn app_and_signing_snapshot_agree_on_the_optional_gewyvern_reader() {
+        use std::os::unix::fs::symlink;
+
+        let root = env::temp_dir().join(format!(
+            "gewyvern-leserpent-release-reader-{}",
+            process::id()
+        ));
+        let app = root.join("Leserpent.app");
+        let macos = app.join("Contents/MacOS");
+        fs::create_dir_all(&macos).unwrap();
+        fs::write(app.join("Contents/Info.plist"), valid_plist()).unwrap();
+        let daemon = macos.join(DAEMON_EXECUTABLE);
+        let reader = macos.join("gewyvern");
+        let payload = b"\xcf\xfa\xed\xfe\x0c\x00\x00\x01payload";
+        for path in [macos.join(EXECUTABLE), daemon.clone()] {
+            fs::write(&path, payload).unwrap();
+            fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        validate_app(&app).unwrap();
+        assert_eq!(nested_native_payloads(&app).unwrap(), vec![daemon.clone()]);
+
+        let assert_rejected = |reason: &str| {
+            assert!(validate_app(&app).unwrap_err().contains(reason));
+            assert!(nested_native_payloads(&app).unwrap_err().contains(reason));
+        };
+        symlink(&daemon, &reader).unwrap();
+        assert!(validate_app(&app).is_err());
+        assert!(nested_native_payloads(&app).is_err());
+        fs::remove_file(&reader).unwrap();
+        fs::write(&reader, b"\xcf\xfa\xed\xfe\x07\x00\x00\x01").unwrap();
+        fs::set_permissions(&reader, fs::Permissions::from_mode(0o755)).unwrap();
+        assert_rejected("non-ARM64 Mach-O");
+
+        fs::write(&reader, payload).unwrap();
+        fs::set_permissions(&reader, fs::Permissions::from_mode(0o644)).unwrap();
+        assert_rejected("not executable");
+        fs::set_permissions(&reader, fs::Permissions::from_mode(0o755)).unwrap();
+        validate_app(&app).unwrap();
+        assert_eq!(
+            nested_native_payloads(&app).unwrap(),
+            vec![reader.clone(), daemon.clone()]
+        );
+
+        let alias = macos.join("gewyvern.old");
+        fs::rename(&reader, &alias).unwrap();
+        assert_rejected("unsupported");
+        fs::rename(&alias, &reader).unwrap();
+        fs::remove_file(daemon).unwrap();
+        assert!(validate_app(&app).is_err());
+        assert!(
+            nested_native_payloads(&app)
+                .unwrap_err()
+                .contains("missing")
+        );
         fs::remove_dir_all(root).unwrap();
     }
 

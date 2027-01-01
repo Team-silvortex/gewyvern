@@ -37,7 +37,9 @@ internal sealed class TimelineKeyWindow : Window
         key => PlatformCredentialVault.Store(OpenAiTimelinePlanner.Service, OpenAiTimelinePlanner.Account, key),
         !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("OPENAI_API_KEY"))) { }
 
-    private TimelineKeyWindow(DesktopLocalization locale, Action<string> store, bool useEnvironment)
+    internal static TimelineKeyWindow ForVerification(DesktopLocalization locale) => new(locale, null, false);
+
+    private TimelineKeyWindow(DesktopLocalization locale, Action<string>? store, bool useEnvironment)
     {
         string Text(string key) => DesktopHubCatalogs.Resolve(locale, "evidence.planner_" + key);
         Title = Text("set_key");
@@ -50,14 +52,14 @@ internal sealed class TimelineKeyWindow : Window
         Background = LeserpentTheme.Canvas;
         AutomationProperties.SetName(secret, Title);
         AutomationProperties.SetAutomationId(secret, "timeline-provider-credential");
-        secret.IsEnabled = !useEnvironment;
+        secret.IsEnabled = store != null && !useEnvironment;
         save.Content = Text("key_store");
         cancel.Content = locale.Text(DesktopTextKey.Cancel);
         cancel.Click += (_, _) => Close(false);
-        secret.TextChanged += (_, _) => save.IsEnabled = !useEnvironment && !saving && Valid(secret.Text);
+        secret.TextChanged += (_, _) => save.IsEnabled = store != null && !useEnvironment && !saving && Valid(secret.Text);
         save.Click += async (_, _) =>
         {
-            if (saving || useEnvironment || secret.Text is not { } key || !Valid(key)) return;
+            if (store == null || saving || useEnvironment || secret.Text is not { } key || !Valid(key)) return;
             saving = true;
             secret.Text = "";
             save.IsEnabled = secret.IsEnabled = cancel.IsEnabled = false;

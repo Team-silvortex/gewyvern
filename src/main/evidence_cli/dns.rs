@@ -1,10 +1,10 @@
-use super::{MachineError, client_count, emit, input, read_file};
+use super::{MachineError, Output, client_count, emit, input, read_file, review};
 use gewyvern::evidence::dns::{
     self, Assessment, ClientContext, GapExample, GapReason, Gaps, InputError, Messages, Report,
 };
 
 pub(super) const HELP: &str =
-    "gewyvern evidence dns [--udp EXPORT.json [--status STATUS.json]] [--tcp REPORT.json] [--json]
+    "gewyvern evidence dns [--udp EXPORT.json [--status STATUS.json]] [--tcp REPORT.json] [--json | --review-json]
   [--client-completed N] [--client-retransmissions N] [--client-timeouts N]
   Read a saved UDP/53 capture export or capture-dns-tcp report, or both.
   No live capture, DNS queries, runtime configuration or state writes.
@@ -23,7 +23,7 @@ fn read(path: Option<&str>, limit: u64, source: &str) -> Result<Option<String>, 
 pub(super) fn run(rest: &[String]) -> Result<i32, MachineError> {
     let invalid = || input("evidence_dns_options_invalid", HELP);
     let mut args = rest.iter().map(String::as_str);
-    let (mut udp, mut tcp, mut status, mut json) = (None, None, None, false);
+    let (mut udp, mut tcp, mut status, mut output) = (None, None, None, Output::Text);
     let mut completed = None;
     let mut context = ClientContext::default();
     while let Some(arg) = args.next() {
@@ -44,10 +44,7 @@ pub(super) fn run(rest: &[String]) -> Result<i32, MachineError> {
             "--udp" if udp.is_none() => &mut udp,
             "--tcp" if tcp.is_none() => &mut tcp,
             "--status" if status.is_none() => &mut status,
-            "--json" if !json => {
-                json = true;
-                continue;
-            }
+            _ if output.select(arg) => continue,
             _ => return Err(invalid()),
         };
         *slot = Some(
@@ -83,8 +80,8 @@ pub(super) fn run(rest: &[String]) -> Result<i32, MachineError> {
         })?;
     emit(
         &report,
-        &report.assessment,
-        json,
+        report.assessment,
+        output.map_review(|()| review::dns(&report)),
         "evidence_dns_encode_failed",
         render,
     )

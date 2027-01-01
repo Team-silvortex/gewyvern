@@ -67,6 +67,8 @@ internal sealed class DesktopLeseDestinations
         {
             daemon = new RemoteMainWindow(options, RemoteTokenSource.PlatformStore,
                 localization: locale, startRemoteClients: false);
+            if (desktop.Args is ["--verify-desktop-lese", "--review", _] or ["--verify-desktop-lese", "--stdio"])
+                daemon.EnableProductSample();
             daemon.Closed += (_, _) => daemon = null;
         }
         // Withhold the snapshot, not the request: the real coordinator owns the wait.

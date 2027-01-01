@@ -19,6 +19,7 @@ const APP_NAME: &str = "Leserpent.app";
 const EXECUTABLE: &str = "Leserpent.Avalonia";
 const DAEMON_EXECUTABLE: &str = "leserpentd";
 const LESE_EXECUTABLE: &str = "leserpent-lese";
+const GEWYVERN_EXECUTABLE: &str = "gewyvern";
 const MAX_BUNDLE_FILES: usize = 256;
 const MAX_BUNDLE_DIRECTORIES: usize = 512;
 const MAX_BUNDLE_DEPTH: usize = 32;
@@ -281,6 +282,7 @@ fn report(options: &InstallOptions) -> Result<InstallReport, String> {
 struct BundleIdentity {
     version: String,
     native_payload_hash: String,
+    has_gewyvern: bool,
 }
 
 fn validate_bundle(app: &Path) -> Result<BundleIdentity, String> {
@@ -317,11 +319,13 @@ fn inspect_bundle_identity(app: &Path) -> Result<(BundleIdentity, bool), String>
     }
     let mut digest = Context::new(&SHA256);
     let mut hashed_bytes = 0_u64;
+    let mut has_gewyvern = false;
     for path in native_payloads {
         let name = path
             .file_name()
             .and_then(|value| value.to_str())
             .ok_or_else(|| "native payload name is invalid".to_string())?;
+        has_gewyvern |= name == GEWYVERN_EXECUTABLE;
         let remaining = MAX_BUNDLE_BYTES
             .checked_sub(hashed_bytes)
             .filter(|remaining| *remaining > 0)
@@ -356,6 +360,7 @@ fn inspect_bundle_identity(app: &Path) -> Result<(BundleIdentity, bool), String>
         BundleIdentity {
             version,
             native_payload_hash,
+            has_gewyvern,
         },
         daemon_available,
     ))
@@ -369,24 +374,20 @@ fn validate_native_payloads(app: &Path) -> Result<(Vec<PathBuf>, bool), String> 
         let entry = entry.map_err(|error| error.to_string())?;
         let path = entry.path();
         let name = entry.file_name();
-        let is_main = name == EXECUTABLE;
-        let is_daemon = name == DAEMON_EXECUTABLE;
-        let is_lese = name == LESE_EXECUTABLE;
-        let is_library = path.extension().is_some_and(|value| value == "dylib");
-        if !is_main && !is_daemon && !is_lese && !is_library {
-            return Err(format!(
-                "application bundle contains an unsupported native payload: {}",
-                path.display()
-            ));
-        }
-        let label = if is_main {
-            "application executable"
-        } else if is_daemon {
-            "local orchestra daemon"
-        } else if is_lese {
-            "Lese evaluator"
-        } else {
-            "native library"
+        let (label, executable) = match name.to_str() {
+            Some(EXECUTABLE) => ("application executable", true),
+            Some(DAEMON_EXECUTABLE) => ("local orchestra daemon", true),
+            Some(LESE_EXECUTABLE) => ("Lese evaluator", true),
+            Some(GEWYVERN_EXECUTABLE) => ("Gewyvern reader", true),
+            _ if path.extension().is_some_and(|value| value == "dylib") => {
+                ("native library", false)
+            }
+            _ => {
+                return Err(format!(
+                    "application bundle contains an unsupported native payload: {}",
+                    path.display()
+                ));
+            }
         };
         require_file(&path, label)?;
         if !file_is_mach_o_arm64(&path)
@@ -394,7 +395,7 @@ fn validate_native_payloads(app: &Path) -> Result<(Vec<PathBuf>, bool), String> 
         {
             return Err(format!("{label} is not an arm64 Mach-O"));
         }
-        if is_main || is_daemon || is_lese {
+        if executable {
             require_executable(&path, label)?;
         }
         payloads.push(path);
@@ -581,8 +582,10 @@ fn release_link(root: &Path, name: &str) -> Result<Option<PathBuf>, String> {
     let legacy_id = legacy_release_id(&app, &identity)?;
     let actual_id = target.file_name().and_then(|value| value.to_str());
     let current_identity_matches = daemon_available && actual_id == Some(expected_id.as_str());
-    let legacy_identity_matches =
-        legacy_release_version(&identity.version) && actual_id == Some(legacy_id.as_str());
+    // A main-executable-only legacy ID cannot identify a bundle with the reader.
+    let legacy_identity_matches = !identity.has_gewyvern
+        && legacy_release_version(&identity.version)
+        && actual_id == Some(legacy_id.as_str());
     if !current_identity_matches && !legacy_identity_matches {
         return Err(format!(
             "{name} release identity does not match its directory"
@@ -1035,6 +1038,14 @@ mod tests {
             release_link(&install_root, "current").unwrap(),
             Some(release_target)
         );
+        let macos = installed_app.join("Contents/MacOS");
+        fs::copy(macos.join(DAEMON_EXECUTABLE), macos.join("gewyvern")).unwrap();
+        validate_bundle(&installed_app).unwrap();
+        assert!(
+            release_link(&install_root, "current")
+                .unwrap_err()
+                .contains("identity")
+        );
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -1158,6 +1169,67 @@ mod tests {
         fs::set_permissions(&lese, fs::Permissions::from_mode(0o755)).unwrap();
 
         fs::remove_file(app.join("Contents/MacOS").join(DAEMON_EXECUTABLE)).unwrap();
+        assert!(validate_bundle(&app).unwrap_err().contains("daemon"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn bundle_identity_binds_the_optional_gewyvern_reader() {
+        let root = fixture_root("gewyvern-identity");
+        let app = root.join("source.app");
+        fixture_app(&app, env!("CARGO_PKG_VERSION"), 1);
+        let macos = app.join("Contents/MacOS");
+        let reader = macos.join("gewyvern");
+        let baseline = validate_bundle(&app).unwrap();
+        let (files, bytes) = inspect_tree(&app).unwrap();
+        let first = b"\xcf\xfa\xed\xfe\x0c\x00\x00\x01reader1";
+        fs::write(&reader, first).unwrap();
+        fs::set_permissions(&reader, fs::Permissions::from_mode(0o755)).unwrap();
+        let with_reader = validate_bundle(&app).unwrap();
+        assert_ne!(
+            baseline.native_payload_hash,
+            with_reader.native_payload_hash
+        );
+        assert_eq!(
+            inspect_tree(&app).unwrap(),
+            (files + 1, bytes + first.len() as u64)
+        );
+
+        fs::write(&reader, b"\xcf\xfa\xed\xfe\x0c\x00\x00\x01reader2").unwrap();
+        let changed = validate_bundle(&app).unwrap();
+        assert_ne!(with_reader.native_payload_hash, changed.native_payload_hash);
+        fs::remove_file(&reader).unwrap();
+        assert_eq!(validate_bundle(&app).unwrap(), baseline);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn installer_rejects_invalid_gewyvern_readers_and_still_requires_the_daemon() {
+        let root = fixture_root("gewyvern-invalid");
+        let app = root.join("source.app");
+        fixture_app(&app, env!("CARGO_PKG_VERSION"), 1);
+        let macos = app.join("Contents/MacOS");
+        let reader = macos.join("gewyvern");
+        let daemon = macos.join(DAEMON_EXECUTABLE);
+        symlink(&daemon, &reader).unwrap();
+        assert!(validate_bundle(&app).unwrap_err().contains("symbolic link"));
+        fs::remove_file(&reader).unwrap();
+        fs::write(&reader, b"\xcf\xfa\xed\xfe\x07\x00\x00\x01").unwrap();
+        fs::set_permissions(&reader, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(validate_bundle(&app).unwrap_err().contains("arm64 Mach-O"));
+        fs::copy(&daemon, &reader).unwrap();
+        fs::set_permissions(&reader, fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(
+            validate_bundle(&app)
+                .unwrap_err()
+                .contains("not executable")
+        );
+        fs::set_permissions(&reader, fs::Permissions::from_mode(0o755)).unwrap();
+        let alias = macos.join("gewyvern.old");
+        fs::rename(&reader, &alias).unwrap();
+        assert!(validate_bundle(&app).unwrap_err().contains("unsupported"));
+        fs::rename(&alias, &reader).unwrap();
+        fs::remove_file(daemon).unwrap();
         assert!(validate_bundle(&app).unwrap_err().contains("daemon"));
         fs::remove_dir_all(root).unwrap();
     }

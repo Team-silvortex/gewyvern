@@ -19,10 +19,32 @@ const SOURCE_ID_BYTES: usize = 128;
 const ID_HEX_DIGITS: usize = 32;
 const CARD_PREFIX: char = 'c';
 const ROW_PREFIX: char = 'r';
-const RULE_CONTROLS: [char; 3] = ['\t', '\n', '\r'];
+const DAEMON_PREFIX: char = 'd';
+const INSTANCE_PREFIX: char = 'i';
+const EDITOR_CONTROLS: [char; 3] = ['\t', '\n', '\r'];
 const LAST_STEP: u64 = 6;
 const REVIEW_SIDES: [&str; 2] = ["A", "B"];
 const REVIEW_MODES: [&str; 2] = ["on", "off"];
+const REVIEW_PROTOCOLS: [&str; 16] = [
+    "off",
+    "saved",
+    "dns",
+    "http",
+    "http2",
+    "grpc",
+    "otlp",
+    "redis",
+    "postgres",
+    "mysql",
+    "memcached",
+    "mqtt",
+    "kafka",
+    "amqp",
+    "nats",
+    "smtp",
+];
+// The primary report slot represents UDP for DNS. Only the UI resolves files.
+const REVIEW_REPORT_SLOTS: [&str; 3] = ["report", "tcp", "status"];
 const ALIAS_PART_BYTES: usize = 96;
 const SINCE_MAX_MS: u64 = 253_402_300_799_999;
 const SINCE_UTC: &str = "yyyy-MM-dd HH:mm:ss.fff";
@@ -30,6 +52,7 @@ const SINCE_UTC: &str = "yyyy-MM-dd HH:mm:ss.fff";
 #[derive(Clone, Copy)]
 enum Input {
     Empty,
+    HumanRequest,
     Filter,
     Step,
     Preference,
@@ -42,9 +65,16 @@ enum Input {
     ReviewMode,
     ReviewAlias,
     ReviewRevision,
+    ReviewProtocol,
+    ReviewReportSlot,
+    ReviewCount,
+    ReviewLive,
+    ReviewDaemon,
+    ReviewInstance,
+    ReviewDraft,
 }
 
-const OPERATIONS: [(&str, &str, Input); 45] = [
+const OPERATIONS: [(&str, &str, Input); 83] = [
     ("hub-open-tutorial", "hub.open_tutorial", Input::Empty),
     ("hub-open-language", "hub.open_language", Input::Empty),
     ("hub-open-review", "hub.open_review", Input::Empty),
@@ -56,6 +86,33 @@ const OPERATIONS: [(&str, &str, Input); 45] = [
     ("hub-open-daemon", "hub.open_daemon", Input::Card),
     ("hub-manage", "hub.manage", Input::Card),
     ("hub-open-runtime", "hub.open_runtime", Input::Row),
+    ("hub-add-daemon", "hub.add_daemon", Input::Empty),
+    ("hub-deploy-daemon", "hub.deploy_daemon", Input::Empty),
+    ("hub-retire-daemon", "hub.retire_daemon", Input::Empty),
+    (
+        "hub-provision-runtime",
+        "hub.provision_runtime",
+        Input::Empty,
+    ),
+    ("hub-retire-runtime", "hub.retire_runtime", Input::Empty),
+    ("hub-refresh", "hub.refresh", Input::Empty),
+    ("hub-refresh-all", "hub.refresh_all", Input::Empty),
+    ("hub-close", "hub.request_close", Input::HumanRequest),
+    (
+        "account-sign-in",
+        "account.request_sign_in",
+        Input::HumanRequest,
+    ),
+    (
+        "account-cancel-sign-in",
+        "account.request_cancel_sign_in",
+        Input::HumanRequest,
+    ),
+    (
+        "account-sign-out",
+        "account.request_sign_out",
+        Input::HumanRequest,
+    ),
     ("tutorial-select", "tutorial.select", Input::Step),
     ("tutorial-previous", "tutorial.previous", Input::Empty),
     ("tutorial-next", "tutorial.next", Input::Empty),
@@ -118,6 +175,77 @@ const OPERATIONS: [(&str, &str, Input); 45] = [
     ("review-take-over", "review.take_over", Input::Empty),
     ("review-hand-back", "review.hand_back", Input::Empty),
     ("review-end-takeover", "review.end_takeover", Input::Empty),
+    ("review-protocol", "review.protocol", Input::ReviewProtocol),
+    (
+        "review-pick-report",
+        "review.pick_report",
+        Input::ReviewReportSlot,
+    ),
+    (
+        "review-clear-report",
+        "review.clear_report",
+        Input::ReviewReportSlot,
+    ),
+    ("review-completed", "review.completed", Input::ReviewCount),
+    ("review-secondary", "review.secondary", Input::ReviewCount),
+    ("review-timeouts", "review.timeouts", Input::ReviewCount),
+    (
+        "review-retransmissions",
+        "review.retransmissions",
+        Input::ReviewCount,
+    ),
+    ("review-diagnose", "review.diagnose", Input::Empty),
+    ("review-live", "review.live", Input::ReviewLive),
+    (
+        "review-select-daemon",
+        "review.select_daemon",
+        Input::ReviewDaemon,
+    ),
+    (
+        "review-select-instance",
+        "review.select_instance",
+        Input::ReviewInstance,
+    ),
+    ("review-cancel", "review.cancel", Input::Empty),
+    (
+        "review-clear-previous",
+        "review.clear_previous",
+        Input::Empty,
+    ),
+    ("review-restart", "review.restart", Input::Empty),
+    ("review-save", "review.request_save", Input::HumanRequest),
+    (
+        "review-restore",
+        "review.request_restore",
+        Input::HumanRequest,
+    ),
+    (
+        "review-forget",
+        "review.request_forget",
+        Input::HumanRequest,
+    ),
+    ("review-cancel-run", "review.cancel_run", Input::Empty),
+    ("review-planner", "review.planner", Input::Empty),
+    (
+        "review-set-key",
+        "review.request_set_key",
+        Input::HumanRequest,
+    ),
+    ("review-prepare", "review.prepare", Input::Empty),
+    ("review-fresh", "review.fresh", Input::Empty),
+    (
+        "review-generate",
+        "review.request_generate",
+        Input::HumanRequest,
+    ),
+    ("review-draft", "review.draft", Input::ReviewDraft),
+    ("review-check", "review.check", Input::Empty),
+    (
+        "review-approve",
+        "review.request_approve",
+        Input::HumanRequest,
+    ),
+    ("review-local-work", "review.local_work", Input::Empty),
 ];
 
 fn lower_hex_id(value: &str) -> bool {
@@ -146,10 +274,8 @@ fn review_alias(value: &str) -> bool {
         .is_some_and(|(a, b)| part(a) && part(b))
 }
 
-fn review_revision(value: &str) -> bool {
-    value
-        .parse::<u64>()
-        .is_ok_and(|n| n > 0 && n.to_string() == value)
+fn canonical_u64(value: &str) -> Option<u64> {
+    value.parse::<u64>().ok().filter(|n| n.to_string() == value)
 }
 
 // Match SavedEvidenceClient's canonical milliseconds and the window's exact UTC formats.
@@ -158,9 +284,7 @@ fn review_since(value: &str) -> bool {
         return true;
     }
     if !value.contains('-') {
-        return value
-            .parse::<u64>()
-            .is_ok_and(|ms| ms <= SINCE_MAX_MS && ms.to_string() == value);
+        return canonical_u64(value).is_some_and(|ms| ms <= SINCE_MAX_MS);
     }
 
     let stamp = value.strip_suffix(" UTC").unwrap_or(value);
@@ -202,7 +326,7 @@ struct Proposal {
 impl Input {
     fn signature(self) -> &'static [(&'static str, Type)] {
         match self {
-            Self::Empty => &[],
+            Self::Empty | Self::HumanRequest => &[],
             Self::Filter => &[("text", Type::String)],
             Self::Step => &[("step", Type::Integer)],
             Self::Preference => &[("preference", Type::String)],
@@ -210,11 +334,17 @@ impl Input {
             Self::Card => &[("card", Type::String)],
             Self::Row => &[("row", Type::String)],
             Self::ReviewSide => &[("side", Type::String)],
-            Self::ReviewSince => &[("value", Type::String)],
+            Self::ReviewSince
+            | Self::ReviewLive
+            | Self::ReviewDraft
+            | Self::ReviewProtocol
+            | Self::ReviewReportSlot
+            | Self::ReviewCount => &[("value", Type::String)],
             Self::ReviewMode => &[("mode", Type::String)],
-            Self::ReviewAlias | Self::ReviewRevision => {
-                &[("side", Type::String), ("value", Type::String)]
-            }
+            Self::ReviewAlias
+            | Self::ReviewRevision
+            | Self::ReviewDaemon
+            | Self::ReviewInstance => &[("side", Type::String), ("value", Type::String)],
         }
     }
 
@@ -266,10 +396,20 @@ impl Input {
             {
                 Some(s.clone())
             }
-            // Editor contents are data, including empty or unfinished rules.
-            (Self::RuleSource, Scalar::String(s))
+            (Self::ReviewDaemon, Scalar::String(s))
+                if s.strip_prefix(DAEMON_PREFIX).is_some_and(lower_hex_id) =>
+            {
+                Some(s.clone())
+            }
+            (Self::ReviewInstance, Scalar::String(s))
+                if s.strip_prefix(INSTANCE_PREFIX).is_some_and(lower_hex_id) =>
+            {
+                Some(s.clone())
+            }
+            // Both editors accept unfinished literal data, bounded by the outer source.
+            (Self::RuleSource | Self::ReviewDraft, Scalar::String(s))
                 if s.chars()
-                    .all(|c| !c.is_control() || RULE_CONTROLS.contains(&c)) =>
+                    .all(|c| !c.is_control() || EDITOR_CONTROLS.contains(&c)) =>
             {
                 Some(s.clone())
             }
@@ -277,11 +417,30 @@ impl Input {
                 Some(s.clone())
             }
             (Self::ReviewSince, Scalar::String(s)) if review_since(s) => Some(s.clone()),
-            (Self::ReviewMode, Scalar::String(s)) if REVIEW_MODES.contains(&s.as_str()) => {
+            (Self::ReviewMode | Self::ReviewLive, Scalar::String(s))
+                if REVIEW_MODES.contains(&s.as_str()) =>
+            {
                 Some(s.clone())
             }
             (Self::ReviewAlias, Scalar::String(s)) if review_alias(s) => Some(s.clone()),
-            (Self::ReviewRevision, Scalar::String(s)) if review_revision(s) => Some(s.clone()),
+            (Self::ReviewRevision, Scalar::String(s))
+                if canonical_u64(s).is_some_and(|n| n > 0) =>
+            {
+                Some(s.clone())
+            }
+            (Self::ReviewProtocol, Scalar::String(s)) if REVIEW_PROTOCOLS.contains(&s.as_str()) => {
+                Some(s.clone())
+            }
+            (Self::ReviewReportSlot, Scalar::String(s))
+                if REVIEW_REPORT_SLOTS.contains(&s.as_str()) =>
+            {
+                Some(s.clone())
+            }
+            (Self::ReviewCount, Scalar::String(s))
+                if s.is_empty() || canonical_u64(s).is_some() =>
+            {
+                Some(s.clone())
+            }
             _ => None,
         }
     }
@@ -296,7 +455,12 @@ pub fn catalog() -> Value {
                 .iter()
                 .map(|(key, ty)| json!({"name":key, "type":ty, "required":true}))
                 .collect();
-            json!({"id":id, "name":name, "parameters":parameters})
+            let mut operation = json!({"id":id, "name":name, "parameters":parameters});
+            if matches!(input, Input::HumanRequest) {
+                // The desktop must ask the person. A plan never supplies their answer.
+                operation["requires_human_confirmation"] = Value::Bool(true);
+            }
+            operation
         })
         .collect();
     json!({
@@ -306,34 +470,38 @@ pub fn catalog() -> Value {
             "requests":1, "filter_utf16_units":FILTER_UNITS, "step_min":1, "step_max":LAST_STEP,
             "preference_bytes":PREFERENCE_BYTES, "source_id_bytes":SOURCE_ID_BYTES,
             "card_prefix":CARD_PREFIX, "row_prefix":ROW_PREFIX,
-            "handle_lower_hex_digits":ID_HEX_DIGITS, "rule_allowed_controls":RULE_CONTROLS,
+            "handle_lower_hex_digits":ID_HEX_DIGITS, "rule_allowed_controls":EDITOR_CONTROLS,
+            "review_daemon_prefix":DAEMON_PREFIX, "review_instance_prefix":INSTANCE_PREFIX,
+            "review_live_modes":REVIEW_MODES, "review_draft_allowed_controls":EDITOR_CONTROLS,
             "review_verify_modes":REVIEW_MODES, "review_alias_part_bytes":ALIAS_PART_BYTES,
             "review_revision_min":"1", "review_revision_max":u64::MAX.to_string(),
             "review_sides":REVIEW_SIDES, "review_since_max_ms":SINCE_MAX_MS,
-            "review_since_utc":"yyyy-MM-dd HH:mm:ss[.fff][ UTC]", "review_since_clear":""
+            "review_since_utc":"yyyy-MM-dd HH:mm:ss[.fff][ UTC]", "review_since_clear":"",
+            "review_protocols":REVIEW_PROTOCOLS, "review_report_slots":REVIEW_REPORT_SLOTS,
+            "review_count_min":"0", "review_count_max":u64::MAX.to_string(), "review_count_clear":""
         }
     })
 }
 
-fn host() -> Option<Host<'static>> {
+fn host(name: &str, input: Input) -> Option<Host<'static>> {
+    // The full catalog exceeds the VM's default 64 slots. Bind only the one
+    // allowlisted callee from the direct-call AST, without raising VM limits.
     let mut builder = HostBuilder::with_limits(Limits {
         max_source_bytes: SOURCE_BYTES,
         ..Limits::default()
     });
-    for (_, name, input) in OPERATIONS {
-        let parameters = input
-            .signature()
-            .iter()
-            .map(|&(key, ty)| parameter(key, ty))
-            .collect();
-        builder
-            .register(name, parameters, Type::Boolean, GRANT, |_, fuel| {
-                fuel.charge(1)
-                    .map_err(|_| HostFailure::Failed("fuel".into()))?;
-                Ok(Scalar::Boolean(true))
-            })
-            .ok()?;
-    }
+    let parameters = input
+        .signature()
+        .iter()
+        .map(|&(key, ty)| parameter(key, ty))
+        .collect();
+    builder
+        .register(name, parameters, Type::Boolean, GRANT, |_, fuel| {
+            fuel.charge(1)
+                .map_err(|_| HostFailure::Failed("fuel".into()))?;
+            Ok(Scalar::Boolean(true))
+        })
+        .ok()?;
     Some(builder.build())
 }
 
@@ -400,7 +568,7 @@ fn propose(source: &str) -> Result<Proposal, &'static str> {
         return Err("denied");
     }
 
-    let host = host().ok_or("execution_error")?;
+    let host = host(name, input).ok_or("execution_error")?;
     let program = host
         .compile(source, &[GRANT])
         .map_err(|_| "compile_error")?;

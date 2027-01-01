@@ -36,6 +36,7 @@ mod otlp_evidence;
 mod postgres_evidence;
 #[path = "machine_error_contract_tdd/redis_evidence.rs"]
 mod redis_evidence;
+include!("machine_error_contract_tdd/review.rs");
 #[path = "machine_error_contract_tdd/smtp_evidence.rs"]
 mod smtp_evidence;
 

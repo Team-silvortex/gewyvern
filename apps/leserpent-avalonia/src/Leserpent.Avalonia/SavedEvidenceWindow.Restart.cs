@@ -10,6 +10,7 @@ internal sealed partial class SavedEvidenceWindow
 {
     private readonly Expander restart = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly TextBlock restartNote = Label("", LeserpentTheme.Muted);
+    private readonly TextBlock protocolRestartNote = Label("", LeserpentTheme.ErrorText);
     private readonly Button remember = new(), restore = new(), forget = new();
     private TimelineReviewStore? reviewStore;
     private TimelineReviewStore.Version savedVersion;
@@ -32,14 +33,20 @@ internal sealed partial class SavedEvidenceWindow
         restart.Header = LocalLabel(() => Text("restart_title"), LeserpentTheme.Primary);
         BindLabels(() => Identify(restart, "restart", Text("restart_title")));
         Identify(restartNote, "restart-status", "");
+        // Switching back to the comparison would discard the protocol inputs and receipt.
+        Identify(protocolRestartNote, "protocol-restart-status", "");
+        protocolRestartNote.IsVisible = false;
+        protocolPanel.Children.Add(protocolRestartNote);
         void Action(Button button, string name, Action click)
         {
             button.Content = LocalLabel(() => Text($"restart_{name}"), LeserpentTheme.Primary);
             button.Margin = new Thickness(0, 0, 8, 4);
             BindLabels(() => Identify(button, $"restart-{name}", Text($"restart_{name}")));
-            button.Click += (_, _) =>
+            button.Click += (_, e) =>
             {
-                if (button.IsVisible && button.IsEnabled && !lifetime.IsCancellationRequested) click();
+                if (!button.IsVisible || !button.IsEnabled || lifetime.IsCancellationRequested) return;
+                click();
+                OnClick(e, restartTask);
             };
         }
         Action(remember, "save", () =>
@@ -77,8 +84,7 @@ internal sealed partial class SavedEvidenceWindow
         {
             // The write failed before Close arrived. Warn once without retrying.
             unsavedEdits = false;
-            restart.IsExpanded = true;
-            restartNote.BringIntoView();
+            RevealRestartFailure();
             return false;
         }
         closingForReview = true;
@@ -95,8 +101,15 @@ internal sealed partial class SavedEvidenceWindow
         // A sibling or another shutdown listener may still veto the quit.
         form.IsEnabled = true;
         RefreshPlanner();
-        if (restartBlocked) restartNote.BringIntoView();
+        if (restartBlocked) RevealRestartFailure();
         return !restartBlocked;
+    }
+
+    private void RevealRestartFailure()
+    {
+        restart.IsExpanded = true;
+        UpdateLayout();
+        (ProtocolActive ? protocolRestartNote : restartNote).BringIntoView();
     }
 
     private void RefreshRestart()
@@ -115,6 +128,11 @@ internal sealed partial class SavedEvidenceWindow
             _ => Text(restartStatus),
         };
         AutomationProperties.SetName(restartNote, restartNote.Text);
+        protocolRestartNote.IsVisible = ProtocolActive && restartBlocked;
+        AutomationProperties.SetLiveSetting(protocolRestartNote, protocolRestartNote.IsVisible
+            ? AutomationLiveSetting.Polite : AutomationLiveSetting.Off);
+        protocolRestartNote.Text = protocolRestartNote.IsVisible ? $"{Text("open")}\n{restartNote.Text}" : "";
+        AutomationProperties.SetName(protocolRestartNote, protocolRestartNote.Text);
         var free = !busy && pendingReview == null && !restartBusy && !writing
             && !restartBlocked && !lifetime.IsCancellationRequested && offered == null && prepared == null;
         remember.IsVisible = !savedVersion.HasProgress && !restartBlocked && !attached;
@@ -306,6 +324,7 @@ internal sealed partial class SavedEvidenceWindow
     {
         writing = true;
         RefreshRestart();
+        RefreshProtocolControls();
         try
         {
             // At most one active write and one more recent complete snapshot.
@@ -326,6 +345,7 @@ internal sealed partial class SavedEvidenceWindow
         {
             writing = false;
             RefreshRestart();
+            RefreshProtocolControls();
         }
     }
 

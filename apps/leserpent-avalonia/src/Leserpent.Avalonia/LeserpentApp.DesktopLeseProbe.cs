@@ -81,8 +81,14 @@ internal sealed partial class LeserpentApp
                 }
                 else
                 {
-                    await ExerciseDesktopLeseAsync(desktop, hub, session, prefs, packs, () => downloads,
+                    var actions = await ExerciseDesktopLeseAsync(desktop, hub, session, prefs, packs, () => downloads,
                         localTargets, destinations, examples);
+                    if (examples != null)
+                    {
+                        hub.Hide();
+                        await ExerciseDesktopLeseHubActionsAsync(desktop, examples,
+                            new TimelineReviewStore(Path.Combine(root, "extended")), actions);
+                    }
                 }
                 finish();
             }
@@ -97,7 +103,7 @@ internal sealed partial class LeserpentApp
         }, DispatcherPriority.Background);
     }
 
-    private static async Task ExerciseDesktopLeseAsync(
+    private static async Task<HashSet<string>> ExerciseDesktopLeseAsync(
         IClassicDesktopStyleApplicationLifetime desktop, HubWindow hub, DesktopLeseSession session,
         DesktopLanguagePreferenceStore prefs, string packs, Func<int> downloads,
         DesktopLeseDestinations localTargets, DesktopLeseDestinations destinations, string? examples)
@@ -447,6 +453,8 @@ internal sealed partial class LeserpentApp
         Check(destinations.Owns(main) && result.Window == "blocked"
             && result.Destination == new DesktopLeseDestination(selected, "daemon", "open"),
             "daemon destination");
+        if (examples != null)
+            result = await ExerciseProductLeseAsync(desktop, session, main, result);
         main.Close();
         await Observe();
         selected = Local().Card;
@@ -455,6 +463,8 @@ internal sealed partial class LeserpentApp
         Check(localTargets.Owns(localMain) && result.Window == "blocked"
             && result.Destination == new DesktopLeseDestination(selected, "daemon", "open"),
             "local and remote sessions must be distinct");
+        if (examples != null)
+            result = await ExerciseProductLeseAsync(desktop, session, localMain, result, unrelatedReply: true);
         localMain.Close();
         await Observe();
         void CheckWorkspace(string target, string runtime, DesktopLeseDestinations expected)
@@ -478,8 +488,14 @@ internal sealed partial class LeserpentApp
         await Observe();
         Check(!desktop.Windows.OfType<RemoteRuntimeWorkspaceWindow>().Any()
             && result.Destination == new DesktopLeseDestination(row, "runtime", "pending"), "queued, not opened");
-        static TextBlock Notice(RemoteMainWindow owner) => owner.GetVisualDescendants().OfType<TextBlock>().Single(
-            item => AutomationProperties.GetAutomationId(item) == "remote-operation-status");
+        static TextBlock Notice(RemoteMainWindow owner)
+        {
+            // A previously hidden receipt's ScrollViewer applies its template
+            // on the first layout after the synchronous feed notification.
+            owner.UpdateLayout();
+            return owner.GetVisualDescendants().OfType<TextBlock>().Single(
+                item => AutomationProperties.GetAutomationId(item) == "remote-operation-status");
+        }
         static void DismissWait(RemoteMainWindow owner) => owner.GetVisualDescendants().OfType<Button>()
             .Single(item => AutomationProperties.GetAutomationId(item) == "remote-operation-dismiss")
             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -626,9 +642,10 @@ internal sealed partial class LeserpentApp
         row = Local().Rows.Single();
         await Step($"hub.open_runtime(row: \"{row}\")", "hub-open-runtime", "superseded");
         Check(result is { Window: "hub", Destination: null }, "close between queue and readback");
-        Check(applied.Count == (examples == null ? 26 : 45), "distinct applied actions");
+        Check(applied.Count == (examples == null ? 26 : 53), "distinct applied actions");
         Console.WriteLine($"desktop lese valid: applied={applied.Count} requests={total} " +
             "picker=host_stream download=fixture preference=reloaded external_connections=0");
+        return applied;
     }
 }
 

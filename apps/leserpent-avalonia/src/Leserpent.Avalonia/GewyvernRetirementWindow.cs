@@ -10,8 +10,14 @@ internal sealed record RetirementHubOperations(
     Func<string, RemoteRetirementIntent, CancellationToken, Task<RemoteRetirementSnapshot>>
         Reconcile);
 
-internal sealed class GewyvernRetirementWindow : Window
+internal sealed class GewyvernRetirementWindow : Window, IProductForm
 {
+    private readonly ProductFormVisit productVisit = new();
+    ProductFormVisit IProductForm.Visit => productVisit;
+    string? IProductForm.SubmissionLabel => !isClosed && !operationInFlight && snapshot == null
+        && submitButton.IsEffectivelyVisible && submitButton.IsEffectivelyEnabled
+        ? submitButton.Content as string : null;
+
     private const string Principal = "avalonia-hub";
     private const int MaxAutomaticObservations = 30;
     private static readonly object UnavailableValue = new();
@@ -423,11 +429,16 @@ internal sealed class GewyvernRetirementWindow : Window
                 checked((ushort)(port.Value ?? 0)),
                 credentialHandle.Text ?? string.Empty,
                 Principal);
+            using var visit = productVisit.BeginManualSubmit();
             await RunAsync(() => operations.Reconcile(source.AuthorityId, intent, lifetime.Token));
             if (isClosed)
             {
                 return;
             }
+            if (visit != null && snapshot is { } state && state.RetirementId == intent.RetirementId
+                && state.ProvisioningId == intent.ProvisioningId && state.RuntimeId == intent.RuntimeId
+                && state.Host == intent.Host && state.Port == intent.Port)
+                visit.Received(state.Phase);
             LockIdentityFields();
             if (snapshot is { IsTerminal: false })
             {

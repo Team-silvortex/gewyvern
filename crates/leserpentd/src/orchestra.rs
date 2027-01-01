@@ -16,9 +16,12 @@ use leserpent_runtime::{ControlRuntime, OrchestraEffectStatusRecord, PlanResult,
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
+pub(crate) mod session;
+
 const PLAN_POLICY_VERSION: &str = "orchestra-v1";
 const MAX_CONTROL_COMMAND_ID_BYTES: usize = 96;
 const MAX_RECONCILE_RUNS: u16 = 64;
+const MAX_HISTORY_RUNS: usize = 4_096;
 const CANCEL_ERROR_PREFIX: &str = "orchestra_cancelled:";
 
 struct StartRunIntent {
@@ -962,6 +965,42 @@ fn require_identifier(value: &str) -> Result<(), OrchestraAuthorityError> {
         return Err(OrchestraAuthorityError::InvalidCommand);
     }
     Ok(())
+}
+
+pub(crate) fn history_error(error: RuntimeError) -> OrchestraAuthorityError {
+    match error {
+        RuntimeError::Domain(DomainError::IdempotencyConflict { .. }) => {
+            OrchestraAuthorityError::RequestConflict
+        }
+        RuntimeError::Storage(_) => OrchestraAuthorityError::PersistenceFailed,
+        _ => OrchestraAuthorityError::InvalidPersistedState,
+    }
+}
+
+pub(crate) fn load_runs(
+    runtime: &mut ControlRuntime,
+    runtime_id: Option<&str>,
+) -> Result<Vec<LegacyOrchestraRun>, OrchestraAuthorityError> {
+    let mut offset = 0_u32;
+    let mut runs = Vec::new();
+    loop {
+        let page = runtime
+            .load_orchestra_history(runtime_id, None, offset, MAX_RECONCILE_RUNS)
+            .map_err(history_error)?;
+        for envelope in page.runs {
+            runs.push(decode_run(&envelope)?);
+            if runs.len() > MAX_HISTORY_RUNS {
+                return Err(OrchestraAuthorityError::InvalidPersistedState);
+            }
+        }
+        let Some(next_offset) = page.next_offset else {
+            return Ok(runs);
+        };
+        if next_offset <= offset {
+            return Err(OrchestraAuthorityError::InvalidPersistedState);
+        }
+        offset = next_offset;
+    }
 }
 
 fn find_run_by_request_id(

@@ -91,6 +91,71 @@ fn each_reader_has_a_native_policy_and_a_separate_product_entry() {
 }
 
 #[test]
+fn portable_protocol_reviews_keep_the_reader_catalog_and_the_timeline_distinct() {
+    use gewyvern_evidence::review::{PROTOCOLS, Review};
+    let tensor = StatusCatalog::load(default_catalog_path()).unwrap();
+    let reader = cell(&tensor, "gewyvern-core/saved-evidence/offline-diagnosis");
+    let desktop = cell(&tensor, "leserpent-2/saved-evidence/capture-comparison");
+    let gui = cell(
+        &tensor,
+        "leserpent-2/ui-renderers/frontend-functional-parity",
+    );
+    let proof = "project/status/evidence/leserpent_protocol_review_20270101.json";
+    for c in [reader, desktop, gui] {
+        assert!(owns(c, proof), "{}", c.id);
+    }
+    assert_eq!(PROTOCOLS, READERS.iter().map(|r| r.0).collect::<Vec<_>>());
+    for path in [
+        "src/evidence/review.rs",
+        "src/main/evidence_cli/output/review.rs",
+        "tests/machine_error_contract_tdd/review.rs",
+    ] {
+        assert!(owns(reader, path), "{path}");
+    }
+    for entry in [
+        "leserpent evidence review",
+        "leserpent evidence diagnose",
+        "review-protocol-v1",
+    ] {
+        assert!(desktop.contract.surfaces.iter().any(|s| s == entry));
+    }
+    for path in [
+        "crates/leserpent-protocol/src/saved_evidence/protocol_review.rs",
+        "crates/leserpent-cli/src/main/protocol_review.rs",
+        "crates/leserpent-cli/tests/protocol_review.rs",
+        "crates/leserpentd/tests/protocol_review.rs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/ProtocolReviewClient.cs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Protocol.cs",
+        "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.ProtocolRead.cs",
+        "docs/examples/dns-review.json",
+        "docs/leserpent-protocol-review.md",
+    ] {
+        assert!(owns(desktop, path), "{path}");
+    }
+    let saved = Review::decode(include_bytes!("../../docs/examples/dns-review.json")).unwrap();
+    let fresh = Command::new(env!("CARGO_BIN_EXE_gewyvern"))
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .args([
+            "evidence",
+            "dns",
+            "--udp",
+            "docs/fixtures/dns-evidence-repeats-synthetic.json",
+            "--client-completed",
+            "1",
+            "--client-timeouts",
+            "1",
+            "--client-retransmissions",
+            "1",
+            "--review-json",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(fresh.status.code(), Some(3));
+    assert!(fresh.stderr.is_empty());
+    assert_eq!(Review::decode(&fresh.stdout).unwrap(), saved);
+}
+
+#[test]
 fn saved_input_baseline_replays_each_verdict_not_just_totals() {
     let record: Value = serde_json::from_str(include_str!(
         "../../project/status/evidence/gewyvern_saved_evidence_20261227.json"
@@ -124,6 +189,21 @@ fn saved_input_baseline_replays_each_verdict_not_just_totals() {
                 let report: Value = serde_json::from_slice(&result.stdout).unwrap();
                 assert_eq!(report["kind"], format!("{reader}_evidence"), "{file}");
                 assert_eq!(report["assessment"], verdict, "{file}");
+                let compact = Command::new(env!("CARGO_BIN_EXE_gewyvern"))
+                    .current_dir(env!("CARGO_MANIFEST_DIR"))
+                    .args(["evidence", reader, input, &file, "--review-json"])
+                    .output()
+                    .unwrap();
+                assert_eq!(compact.status.code(), Some(code), "{file}");
+                assert!(compact.stderr.is_empty(), "{file}");
+                let summary = gewyvern_evidence::review::Review::decode(&compact.stdout).unwrap();
+                assert_eq!(&summary.protocol, reader, "{file}");
+                assert_eq!(summary.evidence, summary.assessment, "{file}");
+                assert_eq!(
+                    serde_json::to_value(summary.assessment).unwrap(),
+                    verdict,
+                    "{file}"
+                );
                 counts[i] += 1;
             }
         }

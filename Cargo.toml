@@ -44,7 +44,7 @@ exclude = [
 resolver = "3"
 
 [workspace.package]
-version = "2.10.0"
+version = "2.10.1"
 edition = "2024"
 license = "MIT"
 
@@ -53,9 +53,9 @@ gewyvern-evidence = { path = "src/evidence" }
 gewylang-compiler = { path = "crates/gewylang-compiler" }
 gewylang-ir = { path = "crates/gewylang-ir" }
 gewylang-syntax = { path = "crates/gewylang-syntax" }
-leselang-syntax = { git = "https://github.com/Team-silvortex/leselang", rev = "18e6d83c0eacebb96969839f1cd5e781ce6d22a5", version = "=0.5.2" }
-leselang-runtime-core = { git = "https://github.com/Team-silvortex/leselang", rev = "18e6d83c0eacebb96969839f1cd5e781ce6d22a5", version = "=0.5.2" }
-leselang-hir-core = { git = "https://github.com/Team-silvortex/leselang", rev = "18e6d83c0eacebb96969839f1cd5e781ce6d22a5", version = "=0.5.2" }
+leselang-syntax = { git = "https://github.com/Team-silvortex/leselang", rev = "4bf946f7304e55247e1cd7b174502834cfd5a697", version = "=0.5.3" }
+leselang-runtime-core = { git = "https://github.com/Team-silvortex/leselang", rev = "4bf946f7304e55247e1cd7b174502834cfd5a697", version = "=0.5.3" }
+leselang-hir-core = { git = "https://github.com/Team-silvortex/leselang", rev = "4bf946f7304e55247e1cd7b174502834cfd5a697", version = "=0.5.3" }
 serde = { version = "1", features = ["derive"] }
 # RUSTSEC-2026-0649, -0650 and -0659: keep the fixed JSON parser floor.
 serde_json = "1.0.157"

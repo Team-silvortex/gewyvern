@@ -930,7 +930,7 @@ fn hub_getting_started_path_is_visible_safe_and_actionable() {
     for key in ["onboarding.title", "onboarding.body", "onboarding.advanced"] {
         assert!(catalog.contains(key), "Hub catalog is missing {key}");
     }
-    assert!(catalog.contains("public const int KeyCount = 242"));
+    assert!(catalog.contains("public const int KeyCount = 309;"));
     for marker in [
         "getting_started=true",
         "recommended_local_action=true",
@@ -1828,9 +1828,34 @@ fn hub_topology_refresh_is_discoverable_observed_and_single_flight() {
 
     assert!(hub.contains("hub-refresh-all"));
     assert!(hub.contains("HubText(\"tooltip.refresh_all\")"));
-    assert!(hub_catalog.contains("public const int KeyCount = 242"));
+    assert!(hub_catalog.contains("public const int KeyCount = 309;"));
     assert!(hub_catalog.contains("new(\"evidence.script_pause\", 0,"));
-    assert_eq!(hub_catalog.matches("new(\"").count(), 242);
+    assert_eq!(hub_catalog.matches("new(\"").count(), 309);
+    for key in [
+        "instance.session",
+        "instance.unregister",
+        "instance.receipt_present",
+        "instance.receipt_missing",
+        "instance.receipt_failed",
+        "instance.review_session",
+        "instance.review_unregister",
+        "instance.created",
+        "instance.removed",
+        "instance.unknown",
+        "instance.changed",
+        "instance.unavailable",
+        "instance.pending",
+        "instance.awaiting_receipt",
+        "instance.cancelled",
+        "instance.sample",
+    ] {
+        let entry = format!("new(\"{key}\", 0,");
+        assert_eq!(
+            hub_catalog.matches(entry.as_str()).count(),
+            1,
+            "expected exactly one zero-argument Hub entry for {key}"
+        );
+    }
     for marker in [
         "tooltip.refresh_all",
         "status.refresh_attention",

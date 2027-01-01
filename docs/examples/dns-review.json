@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "kind": "protocol_review",
+  "protocol": "dns",
+  "assessment": "gaps",
+  "evidence": "gaps",
+  "completion": {
+    "client": 1,
+    "observed": 1
+  },
+  "secondary": null,
+  "coverage": {
+    "source": "dns",
+    "udp": {
+      "matched_pairs": 1,
+      "query_only": 1,
+      "response_only": 1,
+      "ambiguous_id": 1,
+      "question_mismatch": 0,
+      "incomplete": true,
+      "same_metadata": null,
+      "client_timeouts": 1,
+      "client_retransmissions": 1
+    },
+    "tcp_candidates": null,
+    "tcp_incomplete": null
+  }
+}

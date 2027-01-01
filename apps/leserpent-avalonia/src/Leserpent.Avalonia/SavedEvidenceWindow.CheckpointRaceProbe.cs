@@ -177,6 +177,7 @@ internal sealed partial class SavedEvidenceWindow
             Require(await peer.CompareAsync() != null, "peer comparison");
             await peer.restartTask;
             Require(peer.restartStatus == "restart_saved", "peer save");
+            Require(peer.protocolMode.IsEffectivelyEnabled, "protocol selector still busy after autosave");
         }
         finally { await peer.CloseProbePairAsync(); }
         var published = store.Inspect();
@@ -313,6 +314,7 @@ internal sealed partial class SavedEvidenceWindow
                 var receipt = peer.reviewTask;
                 peer.remember.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await pause.Arrive(peer.restartTask);
+                if (peer.protocolMode.IsEffectivelyEnabled) issues.Add("protocol selector enabled during save");
                 peer.Close();
                 pause.Dispose();
                 await peer.restartTask;
@@ -347,6 +349,53 @@ internal sealed partial class SavedEvidenceWindow
                         || peer.LeseReadback() is not { SinceMs: 1797163200136, FullReceipt: false,
                             Busy: false, DisabledReason: "conflict", CanContinue: false })
                         issues.Add($"lost edit on conflict (closeFirst={closeFirst}, newerDraft={editAgain})");
+                });
+
+            foreach (var failedBeforeClose in new[] { false, true })
+                await Race(Boundary.Saving, async (peer, pause) =>
+                {
+                    if (await peer.ProbeCheckpointAsync('l') != "loaded")
+                        throw new InvalidDataException("Missing draft for protocol close");
+                    peer.since.Text = "1797163200136";
+                    await SaveNewer();
+                    if (failedBeforeClose)
+                    {
+                        if (await peer.CompareAsync() == null) throw new InvalidDataException("Missing autosave");
+                        await pause.Arrive(peer.restartTask);
+                        pause.Dispose();
+                        await peer.restartTask;
+                    }
+                    if (!peer.NeedsCheckpointBeforeClose || !peer.protocolMode.IsEffectivelyEnabled)
+                        throw new InvalidDataException("Protocol selector unavailable with unsaved inputs");
+                    peer.protocolMode.SelectedIndex = Array.IndexOf(ProtocolModes, "http");
+                    peer.SetReport(peer.report, "sample.json");
+                    peer.protocolCompleted.Text = "4";
+                    var receipt = new ProtocolReadback(1, "recomputed", new(1, "protocol_review", "http",
+                        "observed", "observed", new(4, 4), null, new("connections", 1, 0, false, true)));
+                    if (await peer.DiagnoseAsync((_, _) => Task.FromResult(receipt)) != "applied")
+                        throw new InvalidDataException("Missing synthetic protocol receipt");
+                    peer.reviewBody.MaxHeight = 240;
+                    peer.UpdateLayout();
+                    peer.reviewBody.ScrollToEnd();
+                    peer.UpdateLayout();
+                    var closing = peer.PrepareCheckpointCloseAsync();
+                    if (!failedBeforeClose)
+                    {
+                        await pause.Arrive(peer.restartTask);
+                        pause.Dispose();
+                    }
+                    if (await closing || peer.NeedsCheckpointBeforeClose || !peer.form.IsEnabled
+                        || peer.since.Text != "1797163200136" || store.Inspect() != writer.savedVersion
+                        || peer.report.Path != "sample.json" || !peer.protocolResult.IsEffectivelyVisible
+                        || peer.LeseReadback() is not { Busy: false, DisabledReason: "conflict", Checkpoint: null,
+                            Protocol: { Mode: "http", Completed: "4", Feedback: "observed", Result: var result } }
+                        || !ReferenceEquals(result, receipt))
+                        issues.Add($"protocol conflict lost inputs or receipt (failedBeforeClose={failedBeforeClose})");
+                    await Dispatcher.Yield(DispatcherPriority.Background);
+                    peer.CheckInBody(peer.protocolRestartNote, "Protocol close conflict");
+                    if (peer.protocolRestartNote.Text != $"{peer.Text("open")}\n{peer.Text("restart_changed")}"
+                        || AutomationProperties.GetName(peer.protocolRestartNote) != peer.protocolRestartNote.Text)
+                        issues.Add("missing protocol close reason");
                 });
 
             foreach (var forgetProgress in new[] { false, true })
@@ -438,12 +487,14 @@ internal sealed partial class SavedEvidenceWindow
                 peer.live.IsChecked = false;
                 pause.Dispose();
                 await peer.restartTask;
+                if (!peer.protocolMode.IsEffectivelyEnabled) issues.Add("selector stayed busy after detached save");
                 if (peer.attached || peer.editedInputs != null || store.Load(store.Inspect()).Cutoff != 1797163200140
                     || peer.LeseReadback() is not { Checkpoint: "available", SinceMs: 1797163200142, Busy: false })
                     issues.Add("a queued write survived detachment");
             });
             if (issues.Count > 0) throw new InvalidDataException(string.Join("; ", issues));
-            Console.WriteLine("Shared review: receipt_retained=true edit_close_orders=2 stale_restore_rejected=2 busy_not_failure=true queued_close=true interleaved_open=2");
+            Console.WriteLine("Shared review: receipt_retained=true edit_close_orders=2 stale_restore_rejected=2 " +
+                "busy_not_failure=true queued_close=true interleaved_open=2 protocol_close_conflicts=2 selector_restored=true");
         }
         finally { await writer.CloseProbePairAsync(); }
     }

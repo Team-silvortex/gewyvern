@@ -337,18 +337,43 @@ stream. Both verifiers need the matching `leserpent-lese` beside the desktop
 executable. They do not launch a daemon or use your settings. The verifier
 uses two independent sample feeds. It checks the card rule editor, the
 selected session and the exact workspace window even if opening is delayed.
-Connection, session and workspace windows are for navigation checks only;
-their service actions are disabled in this fixture.
+The basic probe opens inert destinations. The extended probes below give
+selected windows an isolated sample authority, never a real service.
+
+**Instance controls live inside the fleet.** Open the daemon in the Hub.
+Each matching runtime card contains a native [instance panel](../../docs/leserpent-product-lese.md)
+with its own ID, revision, actions and feedback. Work sessions and individual
+unregistrations go to that daemon. The browser console is optional. The
+product profile requires a matching `leserpentd` as a local proposal compiler.
 
 For the [saved review workflow](../leserpent-lese/README.md#saved-review)
 put the matching `leserpentd` beside the executable as well. It is used as
 an offline reader, not a running daemon. Add
 `--review <absolute-path-to-docs/examples>` to `--verify-desktop-lese`
 to include the review controls, condition changes, explanations, takeover
-and handback. The repeatable test supplies picker selections. The separate
-`--verify-desktop-lese --stdio` session opens real system pickers and never
-accepts paths from Lese. Connected work, retained sessions and planner
-approval do not become scriptable through the saved review.
+and handback. The repeatable test supplies picker selections and scripted
+responses to its own confirmation dialogs. It uses a disposable progress
+store, synthetic account and source choices, and an in-memory proposal.
+The separate `--verify-desktop-lese --stdio` session opens real system
+pickers and never accepts paths from Lese. Neither verifier has a live
+model provider or credential writer. The normal desktop can request a
+decision but cannot answer a confirmation through Lese.
+
+The current source maps the [audited desktop actions](../../docs/leserpent-gui-function-chains.md#lese-action-parity),
+not every control in a secondary window. Choosing a connected source
+does not read it; `review.compare()` still requires saved files. A
+`requested` response in the original desktop profile records a refresh or
+account request only. A wizard is manual after opening. The separate product
+profile can report the initial acknowledgement of a user's submission, not
+prove the service finished. For a saved read that should remain cancellable,
+see the [pending and final receipts](../leserpent-lese/README.md#saved-reads-and-cancellation).
+
+For [protocol review](../../docs/leserpent-protocol-review.md) the same
+probe opens a saved summary. Put a matching `gewyvern` beside `leserpentd`
+to also recompute the 14 synthetic reports. Without it the probe checks the
+unavailable state. The macOS build option is
+`cargo dev package desktop --with-protocol-reader`. The reader is not
+required for the default bundle or two-source timeline.
 
 If a refresh fails, the card marks its previous data as retained, or shows
 unavailable when it has no snapshot. Retry with F5. Closing the Hub stops its

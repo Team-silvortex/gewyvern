@@ -249,8 +249,13 @@ fn render_lese_coverage(report: &LeseCoverage) -> String {
             }
         }
         for op in report.operations.iter().filter(|op| op.scope == scope) {
+            let permission = if op.requires_human_confirmation() {
+                " [human confirmation]"
+            } else {
+                ""
+            };
             output.push_str(&format!(
-                "  {} / {}: {}\n",
+                "  {} / {}: {}{permission}\n",
                 op.area,
                 op.id,
                 op.call().unwrap_or("unmapped")

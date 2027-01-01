@@ -22,6 +22,7 @@ pub struct LeseInventory {
     as_of: String,
     desktop: Vec<DesktopGroup>,
     bindings: Vec<Binding>,
+    product_session: Vec<ActionBinding>,
     desktop_bindings: DesktopBindings,
     observations: Vec<Observation>,
 }
@@ -46,12 +47,12 @@ struct Action {
 #[serde(deny_unknown_fields)]
 struct DesktopBindings {
     proof: GuiSourceAnchor,
-    actions: Vec<DesktopBinding>,
+    actions: Vec<ActionBinding>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct DesktopBinding {
+struct ActionBinding {
     id: String,
     call: String,
     #[serde(default, deserialize_with = "present_parameter")]
@@ -94,6 +95,10 @@ struct Binding {
     id: String,
     call: String,
     #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    profile: Option<&'static str>,
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    requires_human_confirmation: Option<bool>,
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
     parameter: Option<Parameter>,
     #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
     parameters: Option<[Parameter; 2]>,
@@ -103,10 +108,69 @@ struct Binding {
     proof: GuiSourceAnchor,
 }
 
-impl DesktopBinding {
+impl ActionBinding {
+    // The report stays independent of the product VM. Bind the complete tuple
+    // in its source catalog and the matching native switch, not just the name.
+    fn bind_session(self, errors: &mut Vec<String>) -> Binding {
+        let request = self
+            .call
+            .split_once('.')
+            .is_some_and(|(_, name)| name.starts_with("request_"));
+        let grant = if request { "REQUEST" } else { "READ" };
+        let input = match (&self.parameter, &self.parameters) {
+            (None, None) => "NONE",
+            (Some(param), None) if param.is_string("row") => "ROW",
+            (Some(param), None) if param.is_string("command_id") => "COMMAND",
+            _ => {
+                errors.push(format!("invalid product Lese parameters: {}", self.id));
+                "INVALID"
+            }
+        };
+        Binding {
+            profile: Some("product"),
+            requires_human_confirmation: request.then_some(true),
+            implementation: GuiSourceAnchor {
+                path: PRODUCT_PROFILE.into(),
+                contains: format!("(\"{}\", \"{}\", {input}, {grant})", self.id, self.call),
+            },
+            route: Some(GuiSourceAnchor {
+                path: if self.call.starts_with("lifecycle.") {
+                    format!("{DESKTOP_ROOT}/DesktopProductForm.cs")
+                } else {
+                    format!("{DESKTOP_ROOT}/RemoteMainWindow.Product.cs")
+                },
+                contains: format!("case \"{}\":", self.id),
+            }),
+            proof: GuiSourceAnchor {
+                path: "crates/leserpentd/tests/product_lese.rs".into(),
+                contains: "fn product_session_catalog_plans_exactly_one_visit_without_dispatch()"
+                    .into(),
+            },
+            id: self.id,
+            call: self.call,
+            parameter: self.parameter,
+            parameters: self.parameters,
+        }
+    }
+
     // Derive both anchors from the actual pair; an arbitrary probe must not count.
     fn bind(self, proof: &GuiSourceAnchor) -> Binding {
+        let request_only = matches!(
+            self.id.as_str(),
+            "hub-close"
+                | "account-sign-in"
+                | "account-cancel-sign-in"
+                | "account-sign-out"
+                | "review-save"
+                | "review-restore"
+                | "review-forget"
+                | "review-set-key"
+                | "review-generate"
+                | "review-approve"
+        );
         Binding {
+            profile: None,
+            requires_human_confirmation: request_only.then_some(true),
             implementation: GuiSourceAnchor {
                 path: format!("{STANDALONE_ROOT}desktop.rs"),
                 contains: format!("\"{}\"", self.call),
@@ -117,7 +181,7 @@ impl DesktopBinding {
                 } else {
                     format!("{DESKTOP_ROOT}/DesktopLeseRoutes.cs")
                 },
-                contains: format!("\"{}\"", self.id),
+                contains: format!("case \"{}\":", self.id),
             }),
             id: self.id,
             call: self.call,
@@ -164,6 +228,12 @@ pub struct Operation {
 impl Operation {
     pub fn call(&self) -> Option<&str> {
         self.binding.as_ref().map(|b| b.call.as_str())
+    }
+
+    pub fn requires_human_confirmation(&self) -> bool {
+        self.binding
+            .as_ref()
+            .is_some_and(|binding| binding.requires_human_confirmation == Some(true))
     }
 }
 
@@ -306,16 +376,27 @@ impl LeseInventory {
         }
         let mut calls = BTreeSet::new();
         let DesktopBindings { proof, actions } = self.desktop_bindings;
-        if proof.path != "apps/leserpent-lese/tests/desktop.rs"
-            || !proof.contains.starts_with("fn ")
-            || !proof.contains.ends_with("()")
-        {
+        if proof.path != "apps/leserpent-lese/tests/desktop.rs" {
             errors.push("invalid desktop Lese regression".into());
         } else {
+            if proof.contains != "fn desktop_catalog_and_all_vm_proposals_agree()" {
+                errors
+                    .push("invalid desktop Lese regression: expected the VM catalog cases".into());
+            }
             validate_source_anchor(root, &proof, "desktop Lese regression", &mut errors);
         }
         let desktop_bindings = actions.into_iter().map(|action| action.bind(&proof));
-        for binding in self.bindings.into_iter().chain(desktop_bindings) {
+        let sessions = self
+            .product_session
+            .into_iter()
+            .map(|item| item.bind_session(&mut errors))
+            .collect::<Vec<_>>();
+        for binding in self
+            .bindings
+            .into_iter()
+            .chain(sessions)
+            .chain(desktop_bindings)
+        {
             let Some(op) = indexed.get_mut(&binding.id) else {
                 errors.push(format!(
                     "unknown or internal Lese operation: {}",
@@ -358,7 +439,13 @@ impl LeseInventory {
             schema_version: self.schema_version,
             as_of: self.as_of,
             target_percent: 100,
-            scope_note: "Product and desktop overlap. Desktop groups are selected goals, not all actions. Static mappings are not permissions, readbacks or installed-app test results. No whole-app percentage.",
+            scope_note: concat!(
+                "Product and desktop overlap. Desktop counts operations, not controls. ",
+                "Static mappings are not permissions, readbacks or installed-app test results. ",
+                "Session visits use profile=product and a fresh desktop offer. ",
+                "request_ calls require human confirmation and do not attest completion. ",
+                "No whole-app percentage."
+            ),
             product: CoverageCount::count(product.iter()),
             desktop: CoverageCount::count(desktop.iter()),
             desktop_areas: CoverageCount::breakdown(desktop, |op| Some(op.area.as_str())),
@@ -370,24 +457,57 @@ impl LeseInventory {
 }
 
 impl Binding {
+    fn valid_desktop_call(&self) -> bool {
+        // A request is its own contract, not an optional alias for a direct action.
+        let (Some((area, action)), Some((namespace, method))) =
+            (self.id.split_once('-'), self.call.split_once('.'))
+        else {
+            return false;
+        };
+        let request = method.strip_prefix("request_");
+        area == namespace
+            && request.is_some() == self.requires_human_confirmation.unwrap_or(false)
+            && request.unwrap_or(method) == action.replace('-', "_")
+    }
+
     fn valid_desktop_parameters(&self) -> bool {
         let single = |name| self.parameter.as_ref().is_some_and(|p| p.is_string(name));
         match self.call.as_str() {
-            "review.alias" | "review.revision" => {
+            "review.alias"
+            | "review.revision"
+            | "review.select_daemon"
+            | "review.select_instance" => {
                 self.parameter.is_none()
                     && self.parameters.as_ref().is_some_and(|[side, value]| {
                         side.is_string("side") && value.is_string("value")
                     })
             }
             _ if self.parameters.is_some() => false,
+            "hub.filter_set" => single("text"),
+            "hub.open_rule" | "hub.open_daemon" | "hub.manage" => single("card"),
+            "hub.open_runtime" => single("row"),
+            "rule.edit" | "language.pack_source" => single("source"),
+            "language.select" => single("preference"),
+            "tutorial.select" => self
+                .parameter
+                .as_ref()
+                .is_some_and(|p| p.name == "step" && matches!(p.kind, ParameterType::Integer)),
             "review.verify_records" => single("mode"),
             "review.pick_record"
             | "review.clear_record"
             | "review.pick_file"
             | "review.clear_file" => single("side"),
-            "review.since" => single("value"),
-            _ if self.call.starts_with("review.") => self.parameter.is_none(),
-            _ => true,
+            "review.since"
+            | "review.live"
+            | "review.draft"
+            | "review.protocol"
+            | "review.pick_report"
+            | "review.clear_report"
+            | "review.completed"
+            | "review.secondary"
+            | "review.timeouts"
+            | "review.retransmissions" => single("value"),
+            _ => self.parameter.is_none(),
         }
     }
 
@@ -405,8 +525,16 @@ impl Binding {
         {
             errors.push(format!("invalid Lese action binding: {}", self.id));
         }
-        if let Some(route) = &self.route {
-            if scope != "desktop" || self.id.replacen('-', ".", 1).replace('-', "_") != call {
+        if let Some(route) = &self.route
+            && self.profile == Some("product")
+        {
+            if scope != "product" {
+                errors.push(format!("mismatched product Lese binding: {}", self.id));
+            }
+            validate_source_anchor(root, route, &self.id, errors);
+            validate_source_anchor(root, &self.proof, &self.id, errors);
+        } else if let Some(route) = &self.route {
+            if scope != "desktop" || !self.valid_desktop_call() {
                 errors.push(format!("mismatched desktop Lese binding: {}", self.id));
             }
             if let Some(parameter) = &self.parameter {
@@ -417,6 +545,26 @@ impl Binding {
             }
             validate_source_anchor(root, route, &self.id, errors);
         } else if scope == "product" {
+            // A session request cannot be moved to the direct-command list
+            // to drop its native route, row argument and confirmation flag.
+            let (id, path) = match call {
+                "ui.activate" => ("ui-presentation".into(), "crates/leselang-ui/src/lib.rs"),
+                _ => {
+                    let id = match call {
+                        "runtime.refresh_capabilities" => "runtime-capabilities-refresh".into(),
+                        _ => call.replace(['.', '_'], "-"),
+                    };
+                    (id, "crates/leselang-command/src/lib.rs")
+                }
+            };
+            if self.id != id
+                || self.implementation.path != path
+                || call.contains(".request_")
+                || self.parameter.is_some()
+                || self.parameters.is_some()
+            {
+                errors.push(format!("invalid direct Lese binding: {}", self.id));
+            }
             let syntax = GuiSourceAnchor {
                 path: PRODUCT_PROFILE.into(),
                 contains: format!("\"{call}\""),

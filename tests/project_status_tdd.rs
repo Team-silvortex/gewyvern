@@ -27089,7 +27089,7 @@ fn repository_handoff_keeps_runtime_acceptance_and_missing_evidence_unpromoted()
     let handoff: serde_json::Value =
         serde_json::from_str(include_str!("../project/leselang-repository.json")).unwrap();
     assert_eq!(handoff["repository"], "leselang");
-    assert_eq!(handoff["package_version"], "0.5.2");
+    assert_eq!(handoff["package_version"], "0.5.3");
     assert_eq!(handoff["source_package_version"], "2.5.0");
     assert_eq!(handoff["license"], "MIT");
     assert_eq!(handoff["local_repository_created"], true);
@@ -27104,7 +27104,7 @@ fn repository_handoff_keeps_runtime_acceptance_and_missing_evidence_unpromoted()
     assert_eq!(handoff["remote_repository_id"], 1437125421_u64);
     assert_eq!(
         handoff["pinned_revision"],
-        "18e6d83c0eacebb96969839f1cd5e781ce6d22a5"
+        "4bf946f7304e55247e1cd7b174502834cfd5a697"
     );
     assert_eq!(handoff["product_dependency_cutover"], true);
     for field in ["registry_published", "complete_vm", "full_extraction_gate"] {
@@ -27137,7 +27137,7 @@ fn repository_handoff_keeps_runtime_acceptance_and_missing_evidence_unpromoted()
     for boundary in [
         "Current 2.3.0-and-later convergence",
         "local MIT repository named leselang",
-        "product cores, HIR boundary fixture and isolated Hub reader pin the same reviewed LeseLang 0.5.2 Git revision",
+        "product cores, HIR boundary fixture and isolated Hub reader pin the same reviewed LeseLang 0.5.3 Git revision",
         "no replacement version or date assigned",
         "Native foundation development belongs in the new repository",
         "complete two-host source-to-effect/reply/capture/cancel verticals",

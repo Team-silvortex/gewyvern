@@ -106,6 +106,7 @@ globally. The `lean` profile is a small development build, not a benchmark build
 | Did HTTP 200 hide an RPC error? Do linked terminal statuses agree with the client? | [Inspect gRPC evidence offline](docs/grpc-evidence.md) |
 | Did an OTLP export succeed, report rejections or fail despite HTTP 200? | [Check saved OTLP acknowledgements](docs/otlp-evidence.md) |
 | Do the client's totals agree with the evidence? What counts as one completion? | [Compare client counts across all 14 offline readers](docs/cli-recipes.md#compare-client-completions) |
+| How do I open the same offline result in Leserpent? | [Read a summary or recompute from saved files in the CLI and Hub](docs/leserpent-protocol-review.md) (since 2.10.1) |
 | Which Redis replies were errors, and which can be tied to a command? | [Inspect RESP2 evidence offline](docs/redis-evidence.md) |
 | Did PostgreSQL reach Ready after an error, and was the transaction still failed? | [Inspect PostgreSQL evidence offline](docs/postgres-evidence.md) |
 | Which part of a MySQL execution failed, and when was transaction status next observed? | [Inspect MySQL Classic evidence offline](docs/mysql-evidence.md) |
@@ -184,8 +185,8 @@ The debugger runs on one host within a bounded observation window.
 
 [Leserpent](LESERPENT.md) coordinates multiple debuggers. Its UI automation
 language, [LeseLang](https://github.com/Team-silvortex/leselang), lives in a
-separate repository. In 2.10.0, the product and read-only rules host share
-the [LeseLang 0.5.2 source pin](docs/leselang-repository-handoff.md#current-version).
+separate repository. In this checkout the product and read-only rules host share
+the [LeseLang 0.5.3 source pin](docs/leselang-repository-handoff.md#current-version).
 [Etragon](apps/etragon) is an optional analysis
 assistant. Neither is needed for the example above.
 
@@ -208,7 +209,7 @@ is [project/product/open-source-core.json](project/product/open-source-core.json
 
 ## Current Release Line
 
-- current release line: `v2.10.x`, with `v2.10.0` as the shared workspace version.
+- current release line: `v2.10.x`, with `v2.10.1` as the shared workspace version.
 - [Current maintenance notes](docs/history/v2.10.x.md) · [Release history](docs/history/index.md)
 - [Build the CLIs from source](#run-it-locally) or
   [package them for Debian or RPM-based systems](docs/packaging.md).

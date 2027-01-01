@@ -43,9 +43,9 @@ const USAGE: &str = r#"Usage:
   cargo dev build [--scope core|control|desktop|all] [--release] [--restore] [--dry-run]
   cargo dev package linux [--format layout|deb|rpm|all] [--skip-build] [--out-dir PATH] [--dry-run]
   cargo dev package control [--output DIR] [--dry-run]
-  cargo dev package desktop [--output APP] [--silvortex-issuer URL] [--identity ID --notary-profile PROFILE] [--dry-run]
+  cargo dev package desktop [--output APP] [--with-protocol-reader] [--silvortex-issuer URL] [--identity ID --notary-profile PROFILE] [--dry-run]
   cargo dev deploy control [--output DIR] [--reuse] [--no-start] [--keep-releases N] [--dry-run]
-  cargo dev deploy desktop [--output APP] [--silvortex-issuer URL] [--identity ID --notary-profile PROFILE] [--launch] [--dry-run]
+  cargo dev deploy desktop [--output APP] [--with-protocol-reader] [--silvortex-issuer URL] [--identity ID --notary-profile PROFILE] [--launch] [--dry-run]
 
 Check evidence compiles rules in memory. Test evidence runs the Rust host
 unit tests. Omit READER to cover all bundled policies.
@@ -181,6 +181,7 @@ struct AppleReleaseOptions {
 #[derive(Debug, PartialEq, Eq)]
 struct DesktopOptions {
     output: PathBuf,
+    protocol_reader: bool,
     silvortex_issuer: Option<String>,
     apple_release: Option<AppleReleaseOptions>,
     install: bool,
@@ -380,6 +381,7 @@ fn parse_desktop(
     install: bool,
 ) -> Result<DesktopOptions, String> {
     let mut output = PathBuf::from("artifacts/leserpent-avalonia/Leserpent.app");
+    let mut protocol_reader = false;
     let mut output_seen = false;
     let mut silvortex_issuer = None;
     let mut identity = None;
@@ -402,6 +404,7 @@ fn parse_desktop(
             "--notary-profile" if notary_profile.is_none() => {
                 notary_profile = Some(next_value(&mut arguments, "--notary-profile")?);
             }
+            "--with-protocol-reader" if !protocol_reader => protocol_reader = true,
             "--launch" if install && !launch => launch = true,
             "--dry-run" if !dry_run => dry_run = true,
             _ => return Err(format!("unknown or repeated desktop option `{argument}`")),
@@ -439,6 +442,7 @@ fn parse_desktop(
     };
     Ok(DesktopOptions {
         output,
+        protocol_reader,
         silvortex_issuer,
         apple_release,
         install,
@@ -1627,7 +1631,7 @@ fn desktop_pipeline(root: &Path, options: &DesktopOptions) -> Result<PathBuf, St
         ],
         root,
     );
-    let native_tools = desktop_native_tools_spec(root, options.apple_release.is_some());
+    let native_tools = desktop_native_tools_spec(root, options);
     run_parallel(vec![restore, native_tools], options.dry_run)?;
     run_one(desktop_lese_spec(root, false, true), options.dry_run)?;
 
@@ -1661,6 +1665,14 @@ fn desktop_pipeline(root: &Path, options: &DesktopOptions) -> Result<PathBuf, St
         require_file(&evaluator, "Lese evaluator", false)?;
         fs::copy(&evaluator, publish_dir.join("leserpent-lese"))
             .map_err(|error| format!("failed to stage Lese evaluator: {error}"))?;
+        if options.protocol_reader {
+            let reader = release_dir.join("gewyvern");
+            if !reader.symlink_metadata().is_ok_and(|m| m.is_file()) {
+                return Err("the built protocol reader must be a regular file".into());
+            }
+            fs::copy(reader, publish_dir.join("gewyvern"))
+                .map_err(|error| format!("failed to stage protocol reader: {error}"))?;
+        }
         if let Some(parent) = output.parent() {
             fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
@@ -1730,7 +1742,7 @@ fn desktop_pipeline(root: &Path, options: &DesktopOptions) -> Result<PathBuf, St
     Ok(output)
 }
 
-fn desktop_native_tools_spec(root: &Path, apple_release: bool) -> ProcessSpec {
+fn desktop_native_tools_spec(root: &Path, options: &DesktopOptions) -> ProcessSpec {
     let mut arguments = vec![
         OsString::from("build"),
         OsString::from("--locked"),
@@ -1742,7 +1754,10 @@ fn desktop_native_tools_spec(root: &Path, apple_release: bool) -> ProcessSpec {
         OsString::from("--bin"),
         OsString::from("gewyvern_leserpent_install"),
     ];
-    if apple_release {
+    if options.protocol_reader {
+        arguments.extend([OsString::from("--bin"), OsString::from("gewyvern")]);
+    }
+    if options.apple_release.is_some() {
         arguments.push(OsString::from("--bin"));
         arguments.push(OsString::from("gewyvern_leserpent_release"));
     }
@@ -2396,9 +2411,24 @@ mod tests {
     }
 
     #[test]
+    fn desktop_reader_payload_is_built_only_on_request() {
+        let root = Path::new("/repo");
+        for install in [true, false] {
+            let flag = String::from("--with-protocol-reader");
+            let lean = parse_desktop(std::iter::empty(), install).unwrap();
+            let full = parse_desktop(std::iter::once(flag.clone()), install).unwrap();
+            let command = |opt| desktop_native_tools_spec(root, opt).rendered();
+            assert!(!command(&lean).contains("--bin gewyvern "));
+            assert!(command(&full).contains("--bin gewyvern "));
+            assert!(parse_desktop([flag.clone(), flag].into_iter(), install).is_err());
+        }
+    }
+
+    #[test]
     fn desktop_apple_release_pipeline_uses_the_strict_native_gate() {
         let options = DesktopOptions {
             output: PathBuf::from("Leserpent.app"),
+            protocol_reader: true,
             silvortex_issuer: None,
             apple_release: Some(AppleReleaseOptions {
                 identity: "Developer ID Application: Team Silvortex (TEAM123)".into(),
@@ -2432,19 +2462,21 @@ mod tests {
                 .any(|spec| spec.rendered().contains("--allow-adhoc"))
         );
 
-        let release_build = desktop_native_tools_spec(Path::new("/repo"), true).rendered();
+        let release_build = desktop_native_tools_spec(Path::new("/repo"), &options).rendered();
         assert!(release_build.contains("--bin gewyvern_leserpent_release"));
-        let local_build = desktop_native_tools_spec(Path::new("/repo"), false).rendered();
-        assert!(!local_build.contains("gewyvern_leserpent_release"));
+        assert!(release_build.contains("--bin gewyvern "));
 
         let local = DesktopOptions {
             output: PathBuf::from("Leserpent.app"),
+            protocol_reader: false,
             silvortex_issuer: None,
             apple_release: None,
             install: false,
             launch: false,
             dry_run: true,
         };
+        let local_build = desktop_native_tools_spec(Path::new("/repo"), &local).rendered();
+        assert!(!local_build.contains("gewyvern_leserpent_release"));
         let local_specs = desktop_signing_specs(
             Path::new("/repo"),
             &local,

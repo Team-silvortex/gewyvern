@@ -1,0 +1,328 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2027-01-01",
+  "status": "local_working_tree",
+  "base_commit": "6ca1d3a28b3f7a04180c04fbf4bf20306186a23a",
+  "cell": "leselang/release-assurance/pinned-native-foundation",
+  "related_cells": [
+    "leserpent-2/saved-evidence/capture-comparison",
+    "leserpent-2/language-vm/read-only-rules",
+    "leserpent-2/ui-renderers/frontend-functional-parity"
+  ],
+  "platform": "macOS 27.0.1 arm64; Rust 1.98.0",
+  "scope": "Local source after 2.10.0. Production manifests and an isolated native HIR consumer. No changes to upstream, grants, product package version or language extraction gates.",
+  "source": {
+    "version": "0.5.3",
+    "status": "upstream_candidate",
+    "revision": "4bf946f7304e55247e1cd7b174502834cfd5a697",
+    "registration_revision": "6c95868683adb6801d395b7c00cdc4ba7758d003",
+    "selection": "project/version.json source_revision at registration_revision. The registration commit is not the Cargo pin.",
+    "lockfiles": [
+      "Cargo.lock",
+      "apps/leserpent-lese/Cargo.lock",
+      "tests/fixtures/leselang-product-hir-boundary/Cargo.lock"
+    ],
+    "native_packages_per_lock": [
+      3,
+      5,
+      5
+    ],
+    "other_registry_or_git_upgrades": 0,
+    "serde_json": "1.0.157",
+    "reviewed_language_files": 185,
+    "reviewed_consumer_files": 171,
+    "language_rust_files_changed": 0,
+    "consumer_rust_files_changed": [
+      "consumer/examples/catalog_agent/process.rs",
+      "consumer/examples/catalog_agent/tests.rs"
+    ],
+    "baseline": "All 356 recorded file sizes and SHA-256 digests and the runtime documentation baseline matched the Cargo checkout after refreshing the two consumer entries.",
+    "lockfile_sha256": {
+      "Cargo.lock": "df1748f06b141e5360c0352705a92e861a0b1bf6c04434b42101aee7cbae78bf",
+      "apps/leserpent-lese/Cargo.lock": "0e83f2c59cb25f23ace2b92f87cc288a24e90fb95c6cf9ccf57b248cf97d4b12",
+      "tests/fixtures/leselang-product-hir-boundary/Cargo.lock": "163c4d5ce452e3d69a1bb40e2f25883339966343bb72fb73d9e284218c479965"
+    }
+  },
+  "tests": {
+    "gate": "cargo dev check leselang (locked and offline)",
+    "pinned_hir_oracles": 31,
+    "pinned_consumer": 1107,
+    "product_hir_boundary": 5,
+    "pinned_examples": 5,
+    "consumer_and_hir_boundary_clippy": "--all-targets --all-features -- -D warnings",
+    "standalone_reader": 37,
+    "standalone_reader_clippy": "--all-targets -- -D warnings",
+    "product_source_compatibility": {
+      "targets": [
+        "tests/documentation_system_tdd.rs",
+        "tests/language_independence_tdd.rs",
+        "tests/leselang_fuzz_tdd.rs",
+        "tests/leselang_native_profile_tdd.rs",
+        "tests/leselang_repository_tdd.rs",
+        "tests/leselang_source_ownership_tdd.rs",
+        "tests/leselang_vm_profile_tdd.rs"
+      ],
+      "passed": 402
+    },
+    "cli_saved_evidence_including_opt_in_cases": 16,
+    "protocol_review_cli_and_one_shot_helper": 8,
+    "local_compatibility": {
+      "note": "Local Cargo test pass counts per configuration, not unique cases. No failures or ignored cases in these six suites.",
+      "leserpent_hir": 98,
+      "leselang_hir_no_default_features": 1314,
+      "leselang_vm_no_default_features": 135,
+      "leserpent_vm_no_default_features": 169,
+      "both_vm_default_lib_and_tests": 1419,
+      "leselang_command_lib_and_tests": 537,
+      "vm_cross_check": {
+        "target": "cargo test --locked --offline --profile lean -p leselang-vm --no-default-features",
+        "base_passed": 135,
+        "candidate_passed": 135,
+        "matching_sorted_test_names": 135,
+        "breakdown": "18 native_embedding, 116 native_host_pipeline and 1 doctest on each side.",
+        "limit": "The 224 reported in leserpent_leselang_052_20261230.json was not reproduced. This comparison uses the unmodified 2.10.0 source tree and the current working tree, not the earlier trial."
+      }
+    },
+    "post_upgrade_gates": {
+      "scope": "Local pass counts per suite; some cases also appear in product_source_compatibility. Do not add overlapping counts.",
+      "repository_and_gui_targets": [
+        "tests/documentation_system_tdd.rs",
+        "tests/gui_function_chain_tdd.rs",
+        "tests/leselang_repository_tdd.rs",
+        "tests/leserpent_avalonia_lifecycle_tdd.rs",
+        "tests/open_source_core_policy_tdd.rs",
+        "tests/project_status_inventory_tdd.rs",
+        "tests/project_status_tdd.rs",
+        "tests/reliability_gate_tdd.rs"
+      ],
+      "repository_and_gui_passed": 528,
+      "machine_error_contract": 175,
+      "evidence_and_protocol_libs": 77,
+      "standalone_and_fixture_rustfmt": "passed",
+      "vm_no_default_features_clippy": "--all-targets -- -D warnings",
+      "workspace_fmt": "cargo fmt --all -- --check",
+      "workspace_clippy": "cargo clippy --workspace --all-targets -- -D warnings"
+    }
+  },
+  "not_verified": [
+    "Installed application, real services, external model calls or user profiles",
+    "Linux and Windows native desktop, remote CI, public signing and distribution",
+    "Full host-neutral VM, cross-product recovery or parity",
+    "Physical input devices or real user file selection in these desktop probes; protocol inputs are not restart checkpoints."
+  ],
+  "pin_comparison": {
+    "scope": "Two ad hoc signed macOS arm64 bundles from the working tree, before subsequent UI and summary fixes. Both built via cargo dev package desktop --with-protocol-reader. This is not a comparison against an unmodified 2.10.0 installation.",
+    "before": {
+      "version": "0.5.2",
+      "revision": "18e6d83c0eacebb96969839f1cd5e781ce6d22a5",
+      "sha256": {
+        "Leserpent.Avalonia": "0642a33f1b37c7724005cdeebc5c781e97eccebbcf3e99c470a165bea1771b2d",
+        "leserpentd": "1eb0e3ebcfb36ffa2b19538d59301016ebd18c0405a35c6af011390df445c39d",
+        "leserpent-lese": "52e7d88fda866a3d34300f85b59eef8cb26ca064d81c300111ff08c903960518",
+        "gewyvern": "562838b83d68373e908d63cc2555bd8f0bcc6f0a857fb023d873e9a558b55454"
+      }
+    },
+    "after": {
+      "version": "0.5.3",
+      "revision": "4bf946f7304e55247e1cd7b174502834cfd5a697",
+      "sha256": {
+        "Leserpent.Avalonia": "77378601b8483b6ffb2a2bff9d4bb32e73cc5848db96dce625dec4c5a964f7d7",
+        "leserpentd": "9e8fc0aad48d0cb779f76dd62647ceb62046244485e2b9fc84a5147714a1ccd0",
+        "leserpent-lese": "5200cdc5359384bc62686d2472bcf71f65603037dff07cf23b1dd1f6acf2883b",
+        "gewyvern": "562838b83d68373e908d63cc2555bd8f0bcc6f0a857fb023d873e9a558b55454"
+      }
+    },
+    "entry": "--verify-desktop-lese --review <docs/examples>",
+    "requests": 365,
+    "distinct_applied_actions": 53,
+    "distinct_review_actions": 27,
+    "different_ordered_actions_statuses_or_windows": 0,
+    "saved_pair_entry": "--verify-saved-evidence-window with DNS examples, bindings and rule",
+    "saved_window_stdout_equal": true,
+    "limitations": "Compared step IDs, actions, statuses and windows, not transient IDs or process timing. Probe selections are scripted. Proof of observations, not input-device or user comprehension testing."
+  },
+  "cli": {
+    "method": "Repeat the offline CLI matrix in leserpent_protocol_review_20270101.json#/cli. Check the assessment, selected coverage and counts, compact vs recomputed JSON, and exit status for each case.",
+    "exe_sha256": {
+      "gewyvern": "332afaa73c3b018ee22029af2b67aad9b10585a2df144480f9567a1adc25ecda",
+      "leserpent": "46694927eae322ea2f6aa5865540e3e97ce4e32fb740ea785888681168b609ef"
+    },
+    "cases": 143,
+    "protocols": 14,
+    "observed": 43,
+    "gaps": 83,
+    "comparison_unavailable": 17,
+    "unexpected": 0,
+    "reader_comparison": "Same CLI with byte-identical copies of the Lese readers from the unmodified 2.10.0 source build, the 0.5.2 pin control and the final 0.5.3 reader bundle. Three fresh invocations per reader: valid check, invalid escape after a newline and two Unicode characters, valid check. Parsed JSON matched between readers; the timeline retained 19 ms overlap throughout.",
+    "exit_codes": [
+      0,
+      2,
+      0
+    ],
+    "invalid_rule": {
+      "status": "compile_error",
+      "line": 2,
+      "column": 3
+    }
+  },
+  "final_desktop": {
+    "scope": "After the UI and count fixes. Two temporary ad hoc signed macOS arm64 NativeAOT bundles; no installation, Developer ID or notarization. Clang warned about two missing module-cache entries for debug information.",
+    "entry": "--verify-desktop-lese --review <docs/examples>",
+    "with_reader": {
+      "package": "cargo dev package desktop --with-protocol-reader",
+      "sha256": {
+        "Leserpent.Avalonia": "7928db38e772e034ce38c8467edc0d00af4c8538d65a19f3ec68f8da07c4c95a",
+        "leserpentd": "fe8f50238ef4cc9e6c6b5329e69b312454fa93dc088b0684bd036c2e764d7c51",
+        "leserpent-lese": "5200cdc5359384bc62686d2472bcf71f65603037dff07cf23b1dd1f6acf2883b",
+        "gewyvern": "607078bdf80a6e5bff87b1e17cc5d79c23d2705ab89a37bcd9e9cf4b13c6a7ce"
+      },
+      "requests": 366,
+      "distinct_applied_actions": 53,
+      "distinct_review_actions": 27,
+      "saved_summary_read": true,
+      "protocol_recomputations": 14,
+      "statuses": {
+        "invalid": 4,
+        "applied": 202,
+        "disabled": 38,
+        "denied": 1,
+        "compile_error": 1,
+        "stale": 22,
+        "invalid_argument": 4,
+        "cancelled": 3,
+        "superseded": 16,
+        "observed": 63,
+        "failed": 6,
+        "pending": 6
+      }
+    },
+    "without_reader": {
+      "package": "cargo dev package desktop",
+      "sha256": {
+        "Leserpent.Avalonia": "3655b2bf7bcea5ebc00a84b33fccb7eda3fc9ec0e78444d1e46fdb92bdabc1a8",
+        "leserpentd": "fe8f50238ef4cc9e6c6b5329e69b312454fa93dc088b0684bd036c2e764d7c51",
+        "leserpent-lese": "5200cdc5359384bc62686d2472bcf71f65603037dff07cf23b1dd1f6acf2883b"
+      },
+      "requests": 301,
+      "distinct_applied_actions": 53,
+      "distinct_review_actions": 27,
+      "saved_summary_read": true,
+      "protocol_recomputations": 0,
+      "statuses": {
+        "invalid": 4,
+        "applied": 137,
+        "disabled": 38,
+        "denied": 1,
+        "compile_error": 1,
+        "stale": 22,
+        "invalid_argument": 4,
+        "cancelled": 3,
+        "superseded": 16,
+        "observed": 63,
+        "failed": 6,
+        "pending": 6
+      }
+    },
+    "interpretation": "Statuses include deliberately invalid, disabled, superseded, cancelled and failed actions. Additional observation at step 66 checks a simulated missing desktop helper. Real small bundle lacks the optional reader. The managed and NativeAOT runs with the reader matched in ordered action, status and window.",
+    "layout": "Both bundles: --verify-saved-evidence-window with synthetic DNS pair, records and rule. 420 DIP, eight built-in locales and four text scales per mode (saved, DNS, SMTP). Layout checks, not evidence of readability by a user.",
+    "conflicts": "Both bundles retained the timeline receipt and exercised two close conflicts while reviewing a protocol report. The selector became available again. Editing a count and changing back did not revive a delayed answer. The old read had to return before the next read.",
+    "limitations": "Real macOS windows with scripted file choices and local fixtures; not a physical input or live-service check.",
+    "original_comparison": {
+      "source": "Unmodified 2.10.0 base_commit; see restart.base_build for the hashes. Each app ran its own --verify-desktop-lese --review with local synthetic fixtures.",
+      "requests": 277,
+      "distinct_applied_actions": 45,
+      "matched_in_order": {
+        "with_reader": 277,
+        "without_reader": 277
+      },
+      "scope": "Match each original (action, status, window) in order, allowing new steps. The 45 original applied actions were retained; the 8 additions are from the protocol review host, not the pin change. This does not compare every field or pixel."
+    },
+    "direct_stdio": {
+      "entry": "--verify-desktop-lese --stdio",
+      "variants": "0.5.2 control from pin_comparison.before and final 0.5.3 with reader. Separate sessions with real windows, disposable settings and no file selection.",
+      "requests_per_session": 23,
+      "observed_status_counts": {
+        "applied": 14,
+        "invalid_argument": 2,
+        "disabled": 3,
+        "observed": 3,
+        "failed": 1
+      },
+      "unique_next_ids_per_session": 24,
+      "matched": "After ready, checked the ID and fresh next ID for every reply. The two sessions matched in action, status, window, tutorial step, review owner and protocol readback. Both exited normally on EOF.",
+      "checks": "Hub to tutorial and back, then review. DNS kept UINT64_MAX after an overflow attempt. Empty cleared; zero stayed zero. Switching to SMTP reset DNS fields. A leading zero was refused without changing 3 and 0. Diagnosing without a selected file returned feedback=invalid and no result. Saved mode and off retired the fields."
+    },
+    "inventory": {
+      "note": "Source inventory, not installed coverage",
+      "desktop": {
+        "mapped": 53,
+        "total": 83,
+        "remaining": 30,
+        "percent": 63.86,
+        "complete": false
+      },
+      "review": {
+        "mapped": 27,
+        "total": 46,
+        "remaining": 19,
+        "percent": 58.7,
+        "complete": false
+      },
+      "protocol_review": {
+        "mapped": 8,
+        "total": 8,
+        "remaining": 0,
+        "percent": 100,
+        "complete": true
+      }
+    }
+  },
+  "restart": {
+    "target": "cargo test --locked --profile lean -p leserpent-cli --test live_evidence -- --ignored restart:: takeover:: --test-threads=1",
+    "scope": "Only offline saved-file tests, with temporary profiles and native desktop processes. 20 other cases were filtered, not counted. No installer, live source or personal profile.",
+    "restart_passed": 17,
+    "takeover_passed": 5,
+    "upgrade_case": "restart::hand_back_after_reopen_retains_only_unchanged_evidence",
+    "base_build": {
+      "source": "Unmodified base_commit exported from the clean index; cargo dev package desktop, ad hoc signed macOS arm64.",
+      "leselang": "0.5.2",
+      "sha256": {
+        "Leserpent.Avalonia": "09d0d833418b9635cadde236640b8d3ba21c9fa56f456c6decf6cf7de90ca0de",
+        "leserpentd": "e285192a9ce9a0f52a6fb4358578afd8fc85572d8485936730b2a98d92fc6ead",
+        "leserpent-lese": "3031de62b8458cbe4e7442e5fb836a45609e35463ea23fb77e1f2644b795adf6"
+      }
+    },
+    "pairs": [
+      "0.5.2 pin control to final 0.5.3 with reader (one of the 22 cases)",
+      "Final 0.5.3 with reader to itself (separate same-build control)",
+      "2.10.0 source build to final 0.5.3 default bundle",
+      "2.10.0 source build to final 0.5.3 with reader"
+    ],
+    "method": "Only the named case uses the previous build. For each pair, two independent profiles and three processes per profile. The separate seed uses its own bundled helpers, saves the verified 19 ms interval, edits the cutoff and closes. The current desktop explicitly restores against reversed defaults, takes over and hands back. A third process checks the saved result.",
+    "results": {
+      "restored_since_ms": 1797163200136,
+      "retained": [
+        "timeline.recorded"
+      ],
+      "pending": [
+        "timeline.gap_a"
+      ],
+      "checked_on_hand_back": {
+        "unchanged": [
+          "timeline.gap_a"
+        ],
+        "same_path_replaced_b": [
+          "timeline.recorded",
+          "timeline.gap_a"
+        ]
+      },
+      "last_restore_retained": [
+        "timeline.recorded",
+        "timeline.gap_a"
+      ],
+      "last_restore_pending": []
+    },
+    "control": "The first trial inherited a helper path and is not used as proof of previous-build isolation. The final driver clears that override for the separate seed and resolves macOS bundle path aliases. The 22-case rerun emitted no sandbox_extension_issue diagnostics.",
+    "negative_control": "Intentionally supplying /var and /private/var aliases for the same build made the driver reject the setup before launching the desktop (test process exit 101, separate build required). Excluded from the 22 passes."
+  }
+}

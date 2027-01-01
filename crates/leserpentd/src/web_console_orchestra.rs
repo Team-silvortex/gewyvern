@@ -1,31 +1,25 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use leserpent_domain::{
-    CAPABILITY_ORCHESTRA_WRITE, CapabilitySet, CommandId, DomainError, Principal, RuntimeId,
-    RuntimeProjection,
+    CAPABILITY_ORCHESTRA_WRITE, CapabilitySet, CommandId, Principal, RuntimeId, RuntimeProjection,
 };
-use leserpent_protocol::compatibility_v1::{
-    LegacyOrchestraEvent, LegacyOrchestraRun, LegacyOrchestraStep,
-};
+use leserpent_protocol::compatibility_v1::{LegacyOrchestraEvent, LegacyOrchestraRun};
 use leserpent_protocol::{
     OrchestraCancelCommandRequest, OrchestraPlan, OrchestraPlanCatalogRequest,
     OrchestraPlanCatalogResponse, OrchestraRetryCommandRequest, OrchestraRunCommandRequest,
 };
-use leserpent_runtime::{ControlRuntime, RuntimeError};
+use leserpent_runtime::ControlRuntime;
 use ring::digest;
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use time::OffsetDateTime;
-use time::format_description::well_known::Rfc3339;
 
 use crate::orchestra::{self, OrchestraAuthorityError};
 use crate::web_console::MAX_ORCHESTRA_COMMAND_BYTES;
 use crate::web_console_error::{ConsoleWriteError, ConsoleWriteStatus};
 
 const WEB_ORCHESTRA_PRINCIPAL: &str = "rust-web-console";
-const MAX_WEB_ORCHESTRA_RUNS: usize = 4_096;
 const MAX_WEB_ORCHESTRA_EVENTS: usize = 256;
 const MAX_WEB_ORCHESTRA_FLEET_ITEMS: usize = 256;
 const HISTORY_PAGE_SIZE: u16 = 64;
@@ -120,7 +114,7 @@ pub(crate) fn run_events_value(
                 offset,
                 HISTORY_PAGE_SIZE,
             )
-            .map_err(map_runtime_error)?;
+            .map_err(|error| map_history_error(orchestra::history_error(error)))?;
         for (event_id, envelope) in page.events {
             let mut event: LegacyOrchestraEvent =
                 serde_json::from_slice(&envelope).map_err(|_| invalid_persisted_state())?;
@@ -329,112 +323,22 @@ pub(crate) fn create_session_handoff(
         },
     )
     .map_err(map_authority_error)?;
-    let session_plan = catalog
-        .plans
-        .iter()
-        .find(|plan| plan.plan_id == "session_preparation")
-        .ok_or_else(invalid_persisted_state)?;
-    let session_id = deterministic_identity("session", &request_id, runtime_id);
-    let run_id = deterministic_identity("orun-session", &request_id, runtime_id);
-    let existing_run = load_runs(runtime, Some(runtime_id.as_str()))?
-        .into_iter()
-        .find(|run| run.request_id.as_deref() == Some(request_id.as_str()));
-    if existing_run.as_ref().is_some_and(|run| {
-        run.run_id != run_id
-            || run.runtime_id != runtime_id.as_str()
-            || run.plan_id != "session_preparation"
-            || run.outcome != "ok"
-    }) {
-        return Err(map_authority_error(
-            OrchestraAuthorityError::RequestConflict,
-        ));
-    }
-    if existing_run.is_some()
-        && runtime
-            .control_session(&session_id)
-            .map_err(map_runtime_error)?
-            .is_none()
-    {
-        return Err(invalid_persisted_state());
-    }
-    let created = runtime
-        .create_control_session(
-            &request_id,
-            &session_id,
-            runtime_id,
-            pipeline_kind,
-            requested_by,
-            Vec::new(),
-        )
-        .map_err(map_runtime_error)?;
-    if let Some(existing_run) = existing_run {
-        if !created.replayed {
-            return Err(invalid_persisted_state());
-        }
-        return Ok(json!({
-            "run": existing_run,
-            "session": crate::web_console::control_session_value(&created.session),
-            "currentPlan": plan_catalog_value(&projection, &catalog),
-            "replayed": true,
-        }));
-    }
-    let recorded_at = OffsetDateTime::now_utc()
-        .format(&Rfc3339)
-        .map_err(|_| invalid_persisted_state())?;
-    let run = LegacyOrchestraRun {
-        run_id: run_id.clone(),
-        runtime_id: runtime_id.as_str().to_string(),
-        plan_id: "session_preparation".into(),
-        outcome: "ok".into(),
-        executed_at: recorded_at.clone(),
-        steps: vec![LegacyOrchestraStep {
-            step: "create_session".into(),
-            outcome: "ok".into(),
-            summary: format!(
-                "session {} created for pipeline {}",
-                created.session.session_id, created.session.pipeline_kind
-            ),
-        }],
-        completed_at: Some(recorded_at.clone()),
-        attempt: 1,
-        retried_from_run_id: None,
-        approved_by: Some(requested_by.to_string()),
-        approval_note: Some("guided session handoff".into()),
-        plan_revision: Some(session_plan.revision.clone()),
-        request_id: Some(request_id.clone()),
-    };
-    let event = LegacyOrchestraEvent {
-        event_id: 0,
-        run_id: run_id.clone(),
-        runtime_id: runtime_id.as_str().to_string(),
-        event_type: "session_handoff".into(),
-        from_outcome: None,
-        to_outcome: "ok".into(),
-        summary: format!("session {} created", created.session.session_id),
-        recorded_at: recorded_at.clone(),
-    };
-    let run_bytes = serde_json::to_vec(&run).map_err(|_| invalid_persisted_state())?;
-    let event_bytes = serde_json::to_vec(&event).map_err(|_| invalid_persisted_state())?;
-    runtime
-        .persist_orchestra_run_event(
-            &run_id,
-            runtime_id.as_str(),
-            Some(&request_id),
-            "session_handoff",
-            None,
-            "ok",
-            "ok",
-            &recorded_at,
-            &run_bytes,
-            &event_bytes,
-        )
-        .map_err(map_runtime_error)?;
-    let current_plan = plan_catalog_value(&projection, &catalog);
+    let plan = orchestra::session::session_plan(&catalog).map_err(map_authority_error)?;
+    let handoff = orchestra::session::commit(
+        runtime,
+        runtime_id,
+        plan,
+        &request_id,
+        pipeline_kind,
+        requested_by,
+        orchestra::session::ReplayPolicy::Compatibility,
+    )
+    .map_err(map_history_error)?;
     Ok(json!({
-        "run": run,
-        "session": crate::web_console::control_session_value(&created.session),
-        "currentPlan": current_plan,
-        "replayed": created.replayed,
+        "run": handoff.run,
+        "session": crate::web_console::control_session_value(&handoff.session),
+        "currentPlan": plan_catalog_value(&projection, &catalog),
+        "replayed": handoff.replayed,
     }))
 }
 
@@ -451,41 +355,11 @@ fn random_session_request_id() -> Result<String, ConsoleWriteError> {
     Ok(format!("web-session:{encoded}"))
 }
 
-fn deterministic_identity(prefix: &str, request_id: &str, runtime_id: &RuntimeId) -> String {
-    let input = format!("{prefix}\0{request_id}\0{}", runtime_id.as_str());
-    let digest = digest::digest(&digest::SHA256, input.as_bytes());
-    let mut encoded = String::with_capacity(32);
-    for byte in digest.as_ref().iter().take(16) {
-        use std::fmt::Write as _;
-        let _ = write!(&mut encoded, "{byte:02x}");
-    }
-    format!("{prefix}-{encoded}")
-}
-
 fn load_runs(
     runtime: &mut ControlRuntime,
     runtime_id: Option<&str>,
 ) -> Result<Vec<LegacyOrchestraRun>, ConsoleWriteError> {
-    let mut offset = 0_u32;
-    let mut runs = Vec::new();
-    loop {
-        let page = runtime
-            .load_orchestra_history(runtime_id, None, offset, HISTORY_PAGE_SIZE)
-            .map_err(map_runtime_error)?;
-        for envelope in page.runs {
-            runs.push(serde_json::from_slice(&envelope).map_err(|_| invalid_persisted_state())?);
-            if runs.len() > MAX_WEB_ORCHESTRA_RUNS {
-                return Err(invalid_persisted_state());
-            }
-        }
-        let Some(next_offset) = page.next_offset else {
-            return Ok(runs);
-        };
-        if next_offset <= offset {
-            return Err(invalid_persisted_state());
-        }
-        offset = next_offset;
-    }
+    orchestra::load_runs(runtime, runtime_id).map_err(map_history_error)
 }
 
 fn plan_catalog_value(
@@ -666,18 +540,15 @@ fn map_authority_error(error: OrchestraAuthorityError) -> ConsoleWriteError {
     ConsoleWriteError::new(status, error.code(), error.message())
 }
 
-fn map_runtime_error(error: RuntimeError) -> ConsoleWriteError {
-    match error {
-        RuntimeError::Domain(DomainError::IdempotencyConflict { .. }) => {
-            map_authority_error(OrchestraAuthorityError::RequestConflict)
-        }
-        RuntimeError::Storage(_) => ConsoleWriteError::new(
+fn map_history_error(error: OrchestraAuthorityError) -> ConsoleWriteError {
+    if error == OrchestraAuthorityError::PersistenceFailed {
+        return ConsoleWriteError::new(
             ConsoleWriteStatus::ServiceUnavailable,
             "orchestra_persistence_unavailable",
             "Orchestra persistence authority is unavailable",
-        ),
-        _ => invalid_persisted_state(),
+        );
     }
+    map_authority_error(error)
 }
 
 fn runtime_not_found() -> ConsoleWriteError {

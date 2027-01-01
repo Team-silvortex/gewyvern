@@ -15,7 +15,7 @@ internal sealed record RuntimeRegistrationWindowOperations(
     Func<RemoteRegistrationPlan, string, CancellationToken,
         Task<RemoteRegistrationResult>> Apply);
 
-internal sealed class RuntimeRegistrationWindow : Window
+internal sealed partial class RuntimeRegistrationWindow : Window
 {
     private readonly RuntimeRegistrationWindowOperations operations;
     private readonly RemoteRegistrationClient? ownedClient;
@@ -299,6 +299,8 @@ internal sealed class RuntimeRegistrationWindow : Window
         {
             if (mode == RemoteRegistrationMode.Update)
             {
+                // Let the owner observe the new modal window before checking its offer.
+                if (ProductOwnerCurrent != null) await Task.Yield();
                 await LoadExistingAsync();
             }
             else
@@ -308,6 +310,7 @@ internal sealed class RuntimeRegistrationWindow : Window
         };
         Closed += (_, _) =>
         {
+            registrationClosed = true;
             localization.Changed -= OnLocalizationChanged;
             lifetime.Cancel();
             ownedClient?.Dispose();
@@ -550,7 +553,8 @@ internal sealed class RuntimeRegistrationWindow : Window
             || operationInFlight
             || details is not null
             || runtimeIdToEdit is null
-            || lifetime.IsCancellationRequested)
+            || lifetime.IsCancellationRequested
+            || !CheckProductOwner())
         {
             return;
         }
@@ -569,6 +573,12 @@ internal sealed class RuntimeRegistrationWindow : Window
                     "runtime registration inspection changed the requested identity");
             }
             details = loaded;
+            if (!CheckProductOwner())
+            {
+                details = null;
+                return;
+            }
+            if (IsProductRequest) SetFieldsReadOnly(false);
             Populate(loaded.Intent);
             ShowStatus(
                 "status.initial.update",
@@ -592,7 +602,8 @@ internal sealed class RuntimeRegistrationWindow : Window
             || !mutationEnabled
             || completed is not null
             || plan is not null
-            || mode == RemoteRegistrationMode.Update && details is null)
+            || mode == RemoteRegistrationMode.Update && details is null
+            || !CheckProductOwner())
         {
             return;
         }
@@ -602,6 +613,9 @@ internal sealed class RuntimeRegistrationWindow : Window
         try
         {
             var intent = ReadIntent();
+            if (IsProductRequest && mode == RemoteRegistrationMode.Update
+                && intent.RuntimeId != runtimeIdToEdit)
+                throw new InvalidDataException("Registration review target changed.");
             plan = mode == RemoteRegistrationMode.Register
                 ? await operations.PlanRegister(intent, principal, lifetime.Token)
                 : await operations.PlanUpdate(
@@ -609,10 +623,16 @@ internal sealed class RuntimeRegistrationWindow : Window
                     details!.Revision,
                     principal,
                     lifetime.Token);
+            if (!CheckProductOwner())
+            {
+                plan = null;
+                return;
+            }
             if (plan.Mode != mode
                 || plan.Intent != intent
                 || mode == RemoteRegistrationMode.Update
-                    && plan.ExpectedRevision != details!.Revision)
+                    && plan.ExpectedRevision != details!.Revision
+                || IsProductRequest && !MatchesProductPlan(plan))
             {
                 throw new InvalidDataException(
                     "runtime registration plan changed the submitted intent");
@@ -648,7 +668,8 @@ internal sealed class RuntimeRegistrationWindow : Window
         if (operationInFlight
             || !mutationEnabled
             || completed is not null
-            || plan is null)
+            || plan is null
+            || !CheckProductOwner())
         {
             return;
         }
@@ -662,15 +683,21 @@ internal sealed class RuntimeRegistrationWindow : Window
         UpdateActions();
         try
         {
-            completed = await operations.Apply(plan, principal, lifetime.Token);
-            if (completed.CommandId != plan.CommandId
-                || completed.Mode != plan.Mode
-                || completed.RuntimeId != plan.Intent.RuntimeId
-                || completed.Revision < plan.PlannedRevision)
+            var reviewed = plan;
+            LeseApplyUncertain = true;
+            var result = await operations.Apply(reviewed, principal, lifetime.Token);
+            // A successful apply can itself advance the owner's feed. Check the
+            // dispatched plan, not the pre-submit feed revision, on return.
+            if (registrationClosed) return;
+            if (!ReferenceEquals(plan, reviewed) || !MatchesReviewedResult(reviewed, result)
+                || IsProductRequest && !MatchesProductPlan(reviewed))
             {
                 throw new InvalidDataException(
                     "runtime registration apply result changed its reviewed identity");
             }
+            confirmedPlan = reviewed;
+            completed = result;
+            LeseApplyUncertain = false;
             ShowStatus(
                 mode == RemoteRegistrationMode.Register
                     ? "status.applied.register"
@@ -683,10 +710,9 @@ internal sealed class RuntimeRegistrationWindow : Window
                 Close(completed);
             }
         }
-        catch (Exception error) when (IsExpected(error))
+        catch (Exception error) when (IsExpected(error) || IsProductRequest && LeseApplyUncertain)
         {
-            completed = null;
-            ShowError(error);
+            if (!registrationClosed && !(IsProductRequest && LeseApplyUncertain)) ShowError(error);
         }
         finally
         {
@@ -697,7 +723,7 @@ internal sealed class RuntimeRegistrationWindow : Window
 
     private void EditReviewedPlan()
     {
-        if (operationInFlight || completed is not null || plan is null)
+        if (operationInFlight || completed is not null || plan is null || ProductStopped)
         {
             return;
         }
@@ -801,25 +827,23 @@ internal sealed class RuntimeRegistrationWindow : Window
     private void UpdateActions()
     {
         var updateReady = mode == RemoteRegistrationMode.Register || details is not null;
-        reviewButton.IsEnabled = !operationInFlight
-            && mutationEnabled
+        var available = !operationInFlight && mutationEnabled && !ProductStopped;
+        reviewButton.IsEnabled = available
             && completed is null
             && plan is null
             && updateReady;
-        editButton.IsEnabled = !operationInFlight
-            && mutationEnabled
+        editButton.IsEnabled = available
             && completed is null
             && plan is not null;
-        confirmation.IsEnabled = !operationInFlight
-            && mutationEnabled
+        confirmation.IsEnabled = available
             && completed is null
             && plan is not null;
-        applyButton.IsEnabled = !operationInFlight
-            && mutationEnabled
+        applyButton.IsEnabled = available
             && completed is null
             && plan is not null
             && confirmation.IsChecked == true;
         closeButton.IsEnabled = !operationInFlight;
+        if (ProductStopped && !registrationClosed) RefreshStatus();
     }
 
     private void ShowError(Exception error)
@@ -853,9 +877,19 @@ internal sealed class RuntimeRegistrationWindow : Window
 
     private void RefreshStatus()
     {
-        status.Text = localizedStatusValues.Length == 0
-            ? Text(localizedStatusKey)
-            : Format(localizedStatusKey, localizedStatusValues);
+        if (ProductStopped)
+        {
+            status.Text = DesktopRemoteOperationCatalogs.Resolve(localization,
+                LeseApplyUncertain ? "reason.observation_fence" : "reason.operation_inactive");
+            status.Foreground = LeserpentTheme.Destructive;
+            AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Assertive);
+        }
+        else
+        {
+            status.Text = localizedStatusValues.Length == 0
+                ? Text(localizedStatusKey)
+                : Format(localizedStatusKey, localizedStatusValues);
+        }
         AutomationProperties.SetName(status, status.Text);
     }
 

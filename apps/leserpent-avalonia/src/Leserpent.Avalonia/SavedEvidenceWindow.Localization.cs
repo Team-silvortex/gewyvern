@@ -30,6 +30,7 @@ internal sealed partial class SavedEvidenceWindow
     {
         if (lifetime.IsCancellationRequested) return;
         relabel?.Invoke();
+        PaintProtocol();
         SetSummary(summaryKey);
         SetReviewResult(reviewKey);
         PlanStatus(planKey, planTarget);

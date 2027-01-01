@@ -36,7 +36,7 @@ Leselang controls explicitly adapted hosts, including Leserpent orchestration an
 
 The 2.3.0-and-later phase separates repository bootstrap from full runtime acceptance.
 The public MIT-licensed [LeseLang repository](https://github.com/Team-silvortex/leselang) owns the language.
-In Gewyvern 2.10.0, the product now pins its published 0.5.2 Git revision
+In the current tree, the product now pins its published 0.5.3 Git revision
 for all three cores. This pins source, not an upstream release.
 Full independent VM acceptance remains open. The native source checkpoint retains
 its original metadata and flags; it is not a durable VM or release-publication gate.

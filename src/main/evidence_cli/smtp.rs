@@ -2,7 +2,7 @@ use gewyvern::evidence::smtp::{
     Event, Issue, MessageAcceptanceCheck, MessageAcceptanceReport, Outcome, Phase, Report,
 };
 
-pub(super) const HELP: &str = "gewyvern evidence smtp --report REPORT.json [--client-completed N] [--client-accepted-messages N] [--json]
+pub(super) const HELP: &str = "gewyvern evidence smtp --report REPORT.json [--client-completed N] [--client-accepted-messages N] [--json | --review-json]
   Read a capture-smtp v1 DATA report, or an independent smtp_exchange_trace v1
   for MAIL, per-RCPT decisions, post-dot confirmation and recovery.
   --client-completed N: DATA refusals plus linked post-dot results.
@@ -36,6 +36,10 @@ fn explain_issue(issue: Issue) -> &'static str {
 
 pub(super) fn render(report: &Report) {
     render_report(report, None);
+}
+
+pub(super) fn observed_secondary(checked: &MessageAcceptanceReport) -> u64 {
+    checked.message_acceptance_check.observed_accepted_messages
 }
 
 pub(super) fn render_checked(checked: &MessageAcceptanceReport) {

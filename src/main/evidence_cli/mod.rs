@@ -16,13 +16,19 @@ mod otlp;
 mod postgres;
 mod preview;
 mod redis;
+// Top-level files paired with library modules are reserved for protocol readers.
+#[path = "output/review.rs"]
+mod review;
 mod smtp;
 
 use gewyvern::evidence::{Assessment, FramedInputError};
 use gewyvern::machine_error::{ErrorCategory, MachineError};
+use gewyvern_evidence::review::Review;
 use preview::{comparison, examples, tcp_counters, verdict};
 use silvortex_bounded_io::read_bounded_utf8_regular_file;
 use std::path::Path;
+
+pub(super) const REVIEW_STDIO: &str = "review-stdio-v1";
 
 struct Reader {
     name: &'static str,
@@ -77,8 +83,11 @@ macro_rules! report_reader {
                     concat!($label, " report"),
                     concat!("evidence_", stringify!($protocol), "_read_failed"),
                 )?;
+                let reviewing = matches!(options.output, Output::Review(_));
                 let invalid = |err| {
                     let code = match &err {
+                        reader::InputError::$unsupported if reviewing =>
+                            gewyvern_evidence::review::COMPARISON_UNAVAILABLE,
                         reader::InputError::$unsupported => OPTIONS,
                         _ => concat!("evidence_", stringify!($protocol), "_report_invalid"),
                     };
@@ -88,11 +97,17 @@ macro_rules! report_reader {
                     Some(n) => reader::diagnose_with_client_completed(&raw, n),
                     None => reader::diagnose(&raw),
                 }.map_err(invalid)?;
+                // Preserve the original verdict before a secondary comparison can change it.
+                let output = options.output.map_review(|()| review::project!($protocol, report));
                 $(if let Some(n) = options.additional {
                     let checked = reader::$extra(report, n).map_err(invalid)?;
-                    return emit(&checked, &checked.report.assessment, options.json, ENCODE, $protocol::render_checked);
+                    let assessment = checked.report.assessment;
+                    let output = output.map_review(|r| {
+                        r.with_secondary(n, $protocol::observed_secondary(&checked), assessment)
+                    });
+                    return emit(&checked, assessment, output, ENCODE, $protocol::render_checked);
                 })?
-                emit(&report, &report.assessment, options.json, ENCODE, $protocol::render)
+                emit(&report, report.assessment, output, ENCODE, $protocol::render)
             },
         }
     };
@@ -115,6 +130,11 @@ pub(super) fn print_help() {
 }
 
 pub(super) fn run(args: &[String]) -> Result<i32, MachineError> {
+    if let [command, rest @ ..] = args
+        && command == REVIEW_STDIO
+    {
+        return review::stdio(rest);
+    }
     let help = |args: &[String]| matches!(args, [flag] if matches!(flag.as_str(), "-h" | "--help"));
     if help(args) {
         print_help();
@@ -194,9 +214,39 @@ fn client_count(value: Option<&str>) -> Option<u64> {
         .ok()
 }
 
+enum Output<R = ()> {
+    Text,
+    Json,
+    Review(R),
+}
+
+impl Output {
+    fn select(&mut self, flag: &str) -> bool {
+        if !matches!(self, Self::Text) {
+            return false;
+        }
+        *self = match flag {
+            "--json" => Self::Json,
+            "--review-json" => Self::Review(()),
+            _ => return false,
+        };
+        true
+    }
+}
+
+impl<R> Output<R> {
+    fn map_review(self, project: impl FnOnce(R) -> Review) -> Output<Review> {
+        match self {
+            Self::Text => Output::Text,
+            Self::Json => Output::Json,
+            Self::Review(value) => Output::Review(project(value)),
+        }
+    }
+}
+
 struct ReportArgs<'a> {
     path: &'a str,
-    json: bool,
+    output: Output,
     client_completed: Option<u64>,
     additional: Option<u64>,
 }
@@ -208,12 +258,12 @@ fn report_args<'a>(
     extra_flag: Option<&str>,
 ) -> Result<ReportArgs<'a>, MachineError> {
     let invalid = || input(code, help);
-    let (mut path, mut json, mut client_completed) = (None, false, None);
+    let (mut path, mut output, mut client_completed) = (None, Output::Text, None);
     let mut additional = None;
     let mut args = args.iter().map(String::as_str);
     while let Some(arg) = args.next() {
         match arg {
-            "--json" if !json => json = true,
+            _ if output.select(arg) => continue,
             "--report" if path.is_none() => {
                 path = Some(
                     args.next()
@@ -232,7 +282,7 @@ fn report_args<'a>(
     }
     Ok(ReportArgs {
         path: path.ok_or_else(invalid)?,
-        json,
+        output,
         client_completed,
         additional,
     })
@@ -240,28 +290,39 @@ fn report_args<'a>(
 
 fn emit<T: serde::Serialize>(
     report: &T,
-    assessment: &Assessment,
-    json: bool,
+    assessment: Assessment,
+    output: Output<Review>,
     encode_error: &'static str,
     render: fn(&T),
 ) -> Result<i32, MachineError> {
-    if json {
-        let output = serde_json::to_string(report).map_err(|_| {
-            MachineError::new(
-                encode_error,
-                ErrorCategory::Internal,
-                "could not encode the evidence report",
-                false,
-                1,
-            )
-        })?;
-        println!("{output}");
-    } else {
-        render(report);
-    }
-    Ok(if *assessment == Assessment::Observed {
+    let exit = if assessment == Assessment::Observed {
         0
     } else {
         3
-    })
+    };
+    let encode_failure = || {
+        MachineError::new(
+            encode_error,
+            ErrorCategory::Internal,
+            "could not encode the evidence report",
+            false,
+            1,
+        )
+    };
+    let encoded = match output {
+        Output::Text => {
+            render(report);
+            return Ok(exit);
+        }
+        Output::Json => serde_json::to_string(report),
+        Output::Review(review) => {
+            if !review.consistent() || review.exit_code() != exit {
+                return Err(encode_failure());
+            }
+            serde_json::to_string(&review)
+        }
+    }
+    .map_err(|_| encode_failure())?;
+    println!("{encoded}");
+    Ok(exit)
 }

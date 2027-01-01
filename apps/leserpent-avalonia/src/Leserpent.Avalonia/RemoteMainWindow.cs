@@ -1,11 +1,12 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 
-internal sealed class RemoteMainWindow : Window
+internal sealed partial class RemoteMainWindow : Window
 {
     private const int MaxOpenWorkspaces = 8;
     private readonly AvaloniaDocumentRenderer renderer;
@@ -172,11 +173,12 @@ internal sealed class RemoteMainWindow : Window
 
         renderer = new AvaloniaDocumentRenderer(
             OnActionInvoked,
-            this.localization.Resolve);
+            this.localization.Resolve,
+            BuildInstancePanel);
         eventClient = new RemoteEventClient(options);
         healthClient = new RemoteHealthClient(options);
         authorityHealthCoordinator = new RemoteAuthorityHealthCoordinator(
-            healthClient.CheckAsync);
+            startRemoteClients ? healthClient.CheckAsync : SampleProductHealthAsync);
         currentAuthorityHealthState = authorityHealthCoordinator.State;
         leselangClient = new RemoteLeselangClient(options);
         mutationClient = new RemoteMutationClient(options);
@@ -191,6 +193,14 @@ internal sealed class RemoteMainWindow : Window
         };
         runtimeFilterTimer.Tick += (_, _) => ApplyRuntimeFilter();
         runtimeFilterBox.TextChanged += OnRuntimeFilterChanged;
+        runtimeFilterBox.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == TextBox.TextProperty)
+            {
+                productRevision++;
+                UpdateInstanceAvailability();
+            }
+        };
         runtimeFilterBox.KeyDown += OnRuntimeFilterKeyDown;
         clearRuntimeFilterButton.Click += (_, _) => ClearRuntimeFilter();
         if (startRemoteClients)
@@ -406,13 +416,21 @@ internal sealed class RemoteMainWindow : Window
         runtimeToolbarGrid.Children.Add(registrationButton);
         runtimeToolbarGrid.Children.Add(orchestraButton);
         runtimeToolbarGrid.Children.Add(debuggerButton);
+        var header = new ScrollViewer
+        {
+            Content = new StackPanel { Children = { identity, runtimeToolbarGrid } },
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        };
         var body = new Grid
         {
-            RowDefinitions = RowDefinitions.Parse("Auto,Auto,*"),
-            Children = { identity, runtimeToolbarGrid, renderer.Surface },
+            RowDefinitions = RowDefinitions.Parse("Auto,*"),
+            Children = { header, renderer.Surface },
         };
-        Grid.SetRow(runtimeToolbarGrid, 1);
-        Grid.SetRow(renderer.Surface, 2);
+        // The five-row compact toolbar must not push the fleet below the
+        // window when the status and receipt bars are both visible.
+        body.SizeChanged += (_, e) => header.MaxHeight = Math.Floor(e.NewSize.Height * 0.55);
+        Grid.SetRow(renderer.Surface, 1);
         remoteBodyBorder.Child = body;
         return remoteBodyBorder;
     }
@@ -420,6 +438,7 @@ internal sealed class RemoteMainWindow : Window
     private void ConfigureTrustIdentity(RemoteTrustIdentity identity)
     {
         remoteOriginText.Text = identity.Origin;
+        caFingerprintText.IsVisible = !LeseProductSample;
         caFingerprintText.Text = DesktopRemoteShellCatalogs.Format(
             localization,
             "identity.ca_short",
@@ -695,6 +714,11 @@ internal sealed class RemoteMainWindow : Window
     private void ConfigureCredentialSource(RemoteTokenSource source)
     {
         var presentation = DesktopRemotePresentation.Credential(source);
+        if (LeseProductSample)
+        {
+            var sample = DesktopRemoteText.Instance("instance.sample");
+            presentation = new DesktopRemoteCredentialText(sample, sample, sample, false);
+        }
         credentialSourceText.Text = presentation.Label.Resolve(localization);
         credentialSourceText.Foreground = presentation.IsEnvironmentFallback
             ? LeserpentTheme.Primary
@@ -718,11 +742,17 @@ internal sealed class RemoteMainWindow : Window
 
     private Border BuildMutationStatusBar()
     {
+        var message = new ScrollViewer
+        {
+            MaxHeight = 88,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = mutationStatusText,
+        };
         mutationStatusBar.Child = new Grid
         {
             ColumnDefinitions = ColumnDefinitions.Parse("*,Auto"),
             ColumnSpacing = 14,
-            Children = { mutationStatusText, dismissMutationButton },
+            Children = { message, dismissMutationButton },
         };
         Grid.SetColumn(dismissMutationButton, 1);
         Grid.SetRow(mutationStatusBar, 1);
@@ -740,9 +770,17 @@ internal sealed class RemoteMainWindow : Window
 
     private void ApplyState(RemoteFeedState state)
     {
+        // Heartbeats may restate the exact same projection during human review.
+        // A replacement snapshot, even at the same revision, retires its offer.
+        var changed = state.Phase != currentState.Phase || state.IsStale != currentState.IsStale
+            || state.Revision != currentState.Revision || state.SnapshotRevision != currentState.SnapshotRevision
+            || state.SnapshotGeneration != currentState.SnapshotGeneration
+            || !ReferenceEquals(state.Runtimes, currentState.Runtimes);
+        if (changed) productRevision++;
         currentState = state;
         mutationCoordinator.Observe(state);
-        RenderProjection();
+        if (changed || !fleetMounted) RenderProjection();
+        else UpdateMutationAvailability();
         ApplyFeedPresentation(state);
         var live = state.Phase == RemoteFeedPhase.Live && !state.IsStale;
         foreach (var workspace in workspaceWindows.Values)
@@ -985,7 +1023,8 @@ internal sealed class RemoteMainWindow : Window
         var projection = RemoteDocumentProjection.Project(
             currentState,
             runtimeFilterBox.Text);
-        renderer.Mount(projection.Document);
+        productFilter = RemoteRuntimeSearch.Normalize(runtimeFilterBox.Text);
+        MountFleet(projection.Document);
         UpdateMutationAvailability();
         runtimeCountText.Text = DesktopRemotePresentation.RuntimeCount(
             projection.VisibleRuntimeCount,
@@ -1427,6 +1466,16 @@ internal sealed class RemoteMainWindow : Window
         registrationMutationUnavailableReason = availability.MutationUnavailableReason;
         registrationWindow?.SetMutationAvailability(registrationMutationEnabled);
         UpdateRegistrationAvailability();
+        UpdateInstanceAvailability();
+        if (LeseProductSample)
+        {
+            // The isolated panel has a sample authority. IR actions do not.
+            var reason = DesktopHubCatalogs.Resolve(localization, "instance.sample");
+            foreach (var kind in new[] { ActionKind.RuntimeRefresh, ActionKind.RuntimeCapabilitiesRefresh,
+                ActionKind.RuntimeDeploy, ActionKind.RuntimeInspect })
+                renderer.SetActionAvailability(kind, false, reason);
+            return;
+        }
         renderer.SetActionAvailability(
             ActionKind.RuntimeRefresh,
             availability.MutationsEnabled,
@@ -1532,7 +1581,9 @@ internal sealed class RemoteMainWindow : Window
         workspace.Show(this);
     }
 
-    private void OpenOrchestraWorkspace()
+    private void OpenOrchestraWorkspace() => OpenOrchestraWorkspace(deferInitialLoad: false);
+
+    private void OpenOrchestraWorkspace(bool deferInitialLoad)
     {
         if (orchestraWorkspace is not null)
         {
@@ -1542,7 +1593,8 @@ internal sealed class RemoteMainWindow : Window
         var workspace = new RemoteOrchestraWorkspaceWindow(
             options,
             principal,
-            localization);
+            localization, startLoading: startRemoteClients, deferInitialLoad: deferInitialLoad);
+        if (LeseProductSample) workspace.EnableLeseProductSample();
         orchestraWorkspace = workspace;
         workspace.Closed += (_, _) =>
         {
@@ -1603,10 +1655,17 @@ internal sealed class RemoteMainWindow : Window
                 LeserpentTheme.Destructive);
             return;
         }
-        var window = new RuntimeRegistrationWindow(
-            options,
-            principal,
-            localization);
+        var window = NewRegistrationWindow(null);
+        await ShowRegistrationWindowAsync(window);
+    }
+
+    private RuntimeRegistrationWindow NewRegistrationWindow(string? runtimeId) => startRemoteClients
+        ? new RuntimeRegistrationWindow(options, principal, localization, runtimeId)
+        : LeseProductSample ? RuntimeRegistrationWindow.CreateProductSample(localization, runtimeId)
+        : throw new InvalidOperationException("Offline registration is unavailable");
+
+    private async Task<RemoteRegistrationResult?> ShowRegistrationWindowAsync(RuntimeRegistrationWindow window)
+    {
         window.SetMutationAvailability(registrationMutationEnabled);
         registrationWindow = window;
         registrationButton.IsEnabled = false;
@@ -1624,13 +1683,14 @@ internal sealed class RemoteMainWindow : Window
             SetMutationStatus(
                 DesktopRemoteText.Operation(
                     "status.operation_accepted",
-                    new DesktopRemoteSemanticValue(
-                        "desktop.registration.action.apply.register",
-                        "Register runtime"),
+                    result.Mode == RemoteRegistrationMode.Update
+                        ? new DesktopRemoteSemanticValue("desktop.registration.action.apply.update", "Update registration")
+                        : new DesktopRemoteSemanticValue("desktop.registration.action.apply.register", "Register runtime"),
                     SafeDisplay(result.RuntimeId),
                     result.Revision),
                 LeserpentTheme.Accent);
         }
+        return result;
     }
 
     private void UpdateRegistrationAvailability() =>

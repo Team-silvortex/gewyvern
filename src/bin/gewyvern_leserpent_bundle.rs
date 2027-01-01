@@ -9,6 +9,7 @@ use gewyvern::native_binary::file_is_mach_o_arm64;
 const EXECUTABLE: &str = "Leserpent.Avalonia";
 const DAEMON_EXECUTABLE: &str = "leserpentd";
 const LESE_EXECUTABLE: &str = "leserpent-lese";
+const GEWYVERN_EXECUTABLE: &str = "gewyvern";
 const MAX_PUBLISH_FILES: usize = 32;
 const MAX_ICON_BYTES: u64 = 16 * 1024 * 1024;
 #[cfg(test)]
@@ -127,10 +128,12 @@ fn create_bundle(options: &Options) -> Result<(), String> {
     }
 
     let mut files = publish_files(&options.publish_dir)?;
-    files.push(resolve_daemon_payload(
-        &options.publish_dir,
-        options.daemon.as_deref(),
-    )?);
+    let daemon = resolve_daemon_payload(&options.publish_dir, options.daemon.as_deref())?;
+    // The copy preserves basenames. Only publish_files may supply optional programs.
+    if !daemon.ends_with(DAEMON_EXECUTABLE) {
+        return Err(format!("--daemon must name {DAEMON_EXECUTABLE}"));
+    }
+    files.push(daemon);
     files.sort();
     files.dedup();
     if !files
@@ -213,6 +216,7 @@ fn publish_files(directory: &Path) -> Result<Vec<PathBuf>, String> {
         if name != EXECUTABLE
             && !is_daemon
             && name != LESE_EXECUTABLE
+            && name != GEWYVERN_EXECUTABLE
             && entry
                 .path()
                 .extension()
@@ -369,10 +373,15 @@ fn verify_bundle(
         use std::os::unix::fs::PermissionsExt;
 
         let lese = bundle.join("Contents/MacOS").join(LESE_EXECUTABLE);
+        let gewyvern = bundle.join("Contents/MacOS").join(GEWYVERN_EXECUTABLE);
         let mut programs = vec![(&executable, "executable"), (&daemon, "daemon")];
-        if lese.try_exists().map_err(|error| error.to_string())? {
-            require_file(&lese, "bundled Lese evaluator", None)?;
-            programs.push((&lese, "Lese evaluator"));
+        for (path, label) in [(&lese, "Lese evaluator"), (&gewyvern, "Gewyvern reader")] {
+            match fs::symlink_metadata(path) {
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(error) => return Err(error.to_string()),
+                Ok(_) => require_file(path, label, None)?,
+            }
+            programs.push((path, label));
         }
         for (path, label) in programs {
             if fs::metadata(path)
@@ -744,6 +753,82 @@ mod tests {
                 .contains("refusing to replace")
         );
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn bundle_only_includes_the_gewyvern_reader_staged_in_publish_dir() {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+
+        let root = fixture_root("gewyvern-reader");
+        let publish = root.join("publish");
+        let release = root.join("target/release");
+        let reader = publish.join("gewyvern");
+        let stale = release.join("gewyvern");
+        let daemon = release.join(DAEMON_EXECUTABLE);
+        fs::create_dir_all(&publish).unwrap();
+        fs::create_dir_all(&release).unwrap();
+        for path in [&publish.join(EXECUTABLE), &daemon, &stale] {
+            fs::write(path, mach_o_arm64_fixture()).unwrap();
+            fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let mut options = Options {
+            publish_dir: publish.clone(),
+            output: root.join("Baseline.app"),
+            icon: root.join("leserpent.icns"),
+            daemon: Some(daemon.clone()),
+            version: PRODUCT_VERSION_FOR_TEST.to_string(),
+            silvortex_issuer: None,
+        };
+        fs::write(&options.icon, b"icns-fixture").unwrap();
+        create_bundle(&options).unwrap();
+        assert!(!options.output.join("Contents/MacOS/gewyvern").exists());
+
+        options.output = root.join("Leserpent.app");
+        fs::copy(&daemon, publish.join(DAEMON_EXECUTABLE)).unwrap();
+        options.daemon = Some(stale.clone());
+        assert!(create_bundle(&options).unwrap_err().contains("--daemon"));
+        options.daemon = Some(publish.join(DAEMON_EXECUTABLE));
+        symlink(&stale, &reader).unwrap();
+        let error = create_bundle(&options).unwrap_err();
+        assert!(error.contains("regular files"));
+        fs::remove_file(&reader).unwrap();
+
+        fs::write(&reader, b"\xcf\xfa\xed\xfe\x07\x00\x00\x01").unwrap();
+        fs::set_permissions(&reader, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(create_bundle(&options).unwrap_err().contains("ARM Mach-O"));
+        let payload = b"\xcf\xfa\xed\xfe\x0c\x00\x00\x01staged";
+        fs::write(&reader, payload).unwrap();
+        fs::set_permissions(&reader, fs::Permissions::from_mode(0o644)).unwrap();
+        let error = create_bundle(&options).unwrap_err();
+        assert!(error.contains("execute permission"));
+        assert!(!options.output.exists());
+
+        fs::set_permissions(&reader, fs::Permissions::from_mode(0o755)).unwrap();
+        create_bundle(&options).unwrap();
+        let bundled = options.output.join("Contents/MacOS/gewyvern");
+        assert_eq!(fs::read(&bundled).unwrap(), payload);
+        let mode = fs::metadata(&bundled).unwrap().permissions().mode();
+        assert_ne!(mode & 0o111, 0);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn gewyvern_counts_toward_the_publish_limit_and_has_no_aliases() {
+        let publish = fixture_root("gewyvern-limit");
+        fs::create_dir_all(&publish).unwrap();
+        for index in 0..MAX_PUBLISH_FILES - 1 {
+            let library = publish.join(format!("{index}.dylib"));
+            fs::write(library, mach_o_arm64_fixture()).unwrap();
+        }
+        let alias = publish.join("gewyvern.old");
+        fs::write(&alias, mach_o_arm64_fixture()).unwrap();
+        assert!(publish_files(&publish).unwrap_err().contains("unsupported"));
+        fs::rename(alias, publish.join("gewyvern")).unwrap();
+        assert_eq!(publish_files(&publish).unwrap().len(), MAX_PUBLISH_FILES);
+        fs::write(publish.join(EXECUTABLE), mach_o_arm64_fixture()).unwrap();
+        assert!(publish_files(&publish).unwrap_err().contains("file limit"));
+        fs::remove_dir_all(publish).unwrap();
     }
 
     #[test]

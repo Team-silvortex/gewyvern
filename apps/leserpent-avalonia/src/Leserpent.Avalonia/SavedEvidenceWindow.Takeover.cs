@@ -11,14 +11,15 @@ internal sealed partial class SavedEvidenceWindow
     private bool inControl => reviewOwner == ReviewOwner.Operator;
     private bool HandBackPending => handBackTask is { IsCompleted: false };
     private bool ReviewDraining => picker == PickerState.Superseded
-        || pendingComparison?.IsCancellationRequested == true || pendingReview?.IsCancellationRequested == true;
-    private bool CanReview => reviewOwner == ReviewOwner.Ready && !busy
+        || pendingComparison?.IsCancellationRequested == true || pendingReview?.IsCancellationRequested == true
+        || pendingProtocol?.IsCancellationRequested == true;
+    private bool CanReview => !ProtocolActive && reviewOwner == ReviewOwner.Ready && !busy
         && pendingReview == null && !lifetime.IsCancellationRequested && form.IsEnabled;
     private bool CanHandBack => inControl && !HandBackPending && !busy && pendingReview == null
         && !lifetime.IsCancellationRequested && form.IsEnabled;
-    private bool CanCompare => !busy && !lifetime.IsCancellationRequested && form.IsEnabled
+    private bool CanCompare => !ProtocolActive && !busy && !lifetime.IsCancellationRequested && form.IsEnabled
         && (!inControl || pendingReview == null);
-    private bool CanPick => picker == PickerState.Idle && !lifetime.IsCancellationRequested
+    private bool CanPick => pendingProtocol == null && picker == PickerState.Idle && !lifetime.IsCancellationRequested
         && form.IsEnabled && (pendingComparison == null || inControl && pendingComparison.IsCancellationRequested);
 
     private readonly Button takeOver = new(), handBack = new(), endTakeover = new();
@@ -107,15 +108,16 @@ internal sealed partial class SavedEvidenceWindow
         };
         DockPanel.SetDock(controlBar, Dock.Bottom);
         RefreshTakeover();
-        reviewBody.Content = form;
+        reviewBody.Content = WithProtocolReview();
         InstallReviewNavigation(reviewBody, controlNotes);
         return new DockPanel { Children = { controlBar, reviewBody } };
     }
 
     private void RefreshTakeover()
     {
-        controlBar.IsVisible = inControl || pendingComparison != null || pendingReview != null
-            || displayed != null || priorChecks != null;
+        RefreshProtocolControls();
+        controlBar.IsVisible = !ProtocolActive && (inControl || pendingComparison != null || pendingReview != null
+            || displayed != null || priorChecks != null);
         switchHint.IsVisible = takeOver.IsVisible = !inControl;
         takeOver.IsEnabled = !inControl && controlBar.IsVisible && form.IsEnabled
             && !lifetime.IsCancellationRequested;
@@ -149,6 +151,7 @@ internal sealed partial class SavedEvidenceWindow
 
     private void RetireVisit(bool keepCompletedReceipt = false)
     {
+        if (pendingProtocol != null) InvalidateProtocol();
         // A single action can span both slots (compare, then verify).
         reviewEpoch = new();
         RetireLeseRead();

@@ -133,7 +133,7 @@ fn function_chain_closes_existing_runtime_registration_and_rust_web_target() {
             "registration chain lacks {stage} evidence"
         );
     }
-    assert!(docs.contains("| Avalonia desktop | target | 100 | 9 | 0 | 0 | 0 |"));
+    assert!(docs.contains("| Avalonia desktop | target | 100 | 10 | 0 | 0 | 0 |"));
     assert!(docs.contains("| Rust-hosted Web | target | 100 | 1 | 0 | 0 | 0 |"));
     assert!(docs.contains("The combined target score is 100"));
     assert!(docs.contains("field edits invalidate it"));

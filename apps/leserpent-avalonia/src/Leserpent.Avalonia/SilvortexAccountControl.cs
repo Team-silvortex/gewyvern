@@ -1,14 +1,28 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 
+// The verification Hub supplies only an in-memory presentation and click sink.
+internal interface ISilvortexAccountActions
+{
+    SilvortexAccountSnapshot Snapshot { get; }
+    event Action<SilvortexAccountSnapshot>? SnapshotChanged;
+    void BeginRestore();
+    Task SignInAsync();
+    void CancelSignIn();
+    Task SignOutAsync();
+}
+
+internal sealed partial class SilvortexAccountSession : ISilvortexAccountActions { }
+
 internal sealed class SilvortexAccountControl : Border, IDisposable
 {
     private readonly DesktopLocalization localization;
-    private readonly SilvortexAccountSession session;
+    private readonly ISilvortexAccountActions session;
     private readonly TextBlock labelText = new()
     {
         Foreground = LeserpentTheme.Accent,
@@ -48,10 +62,11 @@ internal sealed class SilvortexAccountControl : Border, IDisposable
         HorizontalAlignment = HorizontalAlignment.Right,
     };
     private SilvortexAccountSnapshot snapshot;
+    private long revision;
     private bool disposed;
 
     public SilvortexAccountControl(
-        SilvortexAccountSession session,
+        ISilvortexAccountActions session,
         DesktopLocalization localization)
     {
         this.session = session;
@@ -162,29 +177,78 @@ internal sealed class SilvortexAccountControl : Border, IDisposable
         }
     }
 
-    private void OnAction(object? sender, Avalonia.Interactivity.RoutedEventArgs eventArgs)
+    internal long LeseRevision => Interlocked.Read(ref revision);
+
+    private string? DisplayedAction => snapshot switch
     {
-        if (session.Snapshot.Status == SilvortexAccountStatus.AwaitingCallback)
+        { Status: SilvortexAccountStatus.AwaitingCallback } => "account-cancel-sign-in",
+        { IsSignedIn: true } => "account-sign-out",
+        { Phase: SilvortexAccountPhase.SignedOut or SilvortexAccountPhase.Error } => "account-sign-in",
+        _ => null,
+    };
+
+    internal string? LeseLabel(Window owner, string action)
+    {
+        if (disposed || !ReferenceEquals(snapshot, session.Snapshot) || DisplayedAction != action
+            || TopLevel.GetTopLevel(actionButton) != owner || !actionButton.IsEffectivelyVisible
+            || !actionButton.IsEffectivelyEnabled) return null;
+        if (AutomationProperties.GetName(actionButton) is not { Length: > 0 } label) return null;
+        return action == "account-cancel-sign-in" ? $"{label}: {Text("a11y.sign_in")}" : label;
+    }
+
+    private sealed class ConfirmedClick(string action, long revision) : RoutedEventArgs(Button.ClickEvent)
+    {
+        internal string Action { get; } = action;
+        internal long Revision { get; } = revision;
+        internal bool Requested { get; set; }
+    }
+
+    internal string LeseRequest(Window owner, string action, long expected)
+    {
+        if (LeseLabel(owner, action) == null || LeseRevision != expected) return "stale";
+        var click = new ConfirmedClick(action, expected);
+        actionButton.RaiseEvent(click);
+        return click.Requested ? "requested" : "stale";
+    }
+
+    private void OnAction(object? sender, RoutedEventArgs eventArgs)
+    {
+        // The button changes meaning. Never turn a stale Cancel click into
+        // Sign out while the new account presentation is still queued.
+        var current = snapshot;
+        if (disposed || !ReferenceEquals(current, session.Snapshot) || DisplayedAction == null
+            || !actionButton.IsEffectivelyEnabled) return;
+        if (eventArgs is ConfirmedClick click)
+        {
+            if (click.Action != DisplayedAction || click.Revision != LeseRevision
+                || !actionButton.IsEffectivelyVisible) return;
+            click.Requested = true;
+        }
+        Interlocked.Increment(ref revision);
+        if (current.Status == SilvortexAccountStatus.AwaitingCallback)
         {
             session.CancelSignIn();
             return;
         }
-        _ = session.Snapshot.IsSignedIn
+        _ = current.IsSignedIn
             ? session.SignOutAsync()
             : session.SignInAsync();
     }
 
     private void OnSnapshotChanged(SilvortexAccountSnapshot value)
     {
+        Interlocked.Increment(ref revision);
         if (disposed)
         {
             return;
         }
         Dispatcher.UIThread.Post(() =>
         {
-            if (!disposed)
+            if (!disposed && ReferenceEquals(value, session.Snapshot))
             {
-                snapshot = value;
+                // An offer read between notification and presentation cannot
+                // inherit a button that only just became available.
+                Interlocked.Increment(ref revision);
                 Apply(value);
             }
         });

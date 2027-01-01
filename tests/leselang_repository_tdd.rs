@@ -10,7 +10,7 @@ pub mod upstream;
 
 use upstream::NATIVE_VERSION as VERSION;
 
-const REVISION: &str = "18e6d83c0eacebb96969839f1cd5e781ce6d22a5";
+const REVISION: &str = "4bf946f7304e55247e1cd7b174502834cfd5a697";
 const REPOSITORY: &str = "https://github.com/Team-silvortex/leselang";
 const CORES: [&str; 3] = [
     "leselang-syntax",

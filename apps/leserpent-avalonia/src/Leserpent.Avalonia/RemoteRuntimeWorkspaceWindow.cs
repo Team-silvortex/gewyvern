@@ -18,6 +18,7 @@ internal sealed class RemoteRuntimeWorkspaceWindow : Window
     private readonly CancellationTokenSource lifetime = new();
     private readonly string principal;
     private readonly string runtimeName;
+    private readonly string runtimeIdentity;
     private readonly TextBlock statusText = new()
     {
         FontSize = 13,
@@ -126,6 +127,7 @@ internal sealed class RemoteRuntimeWorkspaceWindow : Window
         this.localization = localization ?? DesktopLocalization.ForVerification();
         this.startRemoteClients = startRemoteClients;
         runtimeName = Safe(runtime.Name);
+        runtimeIdentity = RemoteDocumentProjection.DisplayIdentity(runtime);
         client = new RemoteWorkspaceClient(options);
         leselangClient = new RemoteLeselangClient(options);
         renderer = new AvaloniaDocumentRenderer(
@@ -138,7 +140,7 @@ internal sealed class RemoteRuntimeWorkspaceWindow : Window
         Background = LeserpentTheme.Canvas;
         FontFamily = new FontFamily("Avenir Next, Segoe UI, sans-serif");
         FlowDirection = this.localization.FlowDirection;
-        Title = $"{runtimeName} / Leserpent";
+        Title = $"{runtimeIdentity} / Leserpent";
         AutomationProperties.SetAutomationId(statusText, "runtime-workspace-status");
         AutomationProperties.SetLiveSetting(statusText, AutomationLiveSetting.Polite);
         AutomationProperties.SetAutomationId(reloadButton, "runtime-workspace-reload");
@@ -379,7 +381,7 @@ internal sealed class RemoteRuntimeWorkspaceWindow : Window
                 preview.Title = DesktopRuntimeWorkspaceCatalogs.Format(
                     localization,
                     "title.leselang",
-                    runtimeName);
+                    runtimeIdentity);
             }
         }
         finally
@@ -504,7 +506,8 @@ internal sealed class RemoteRuntimeWorkspaceWindow : Window
             LeserpentTheme.Primary);
 
         var selected = logLevelBox.SelectedItem as LogLevelOption;
-        if (reloadButton.Content as string
+        if (Title != $"[{RuntimeId}] {runtimeName} / Leserpent"
+            || reloadButton.Content as string
                 != localization.Text(DesktopTextKey.Reload)
             || logSearchBox.PlaceholderText
                 != localization.Text(DesktopTextKey.SearchSanitizedLogs)
@@ -996,7 +999,7 @@ internal sealed class RemoteRuntimeWorkspaceWindow : Window
             Title = DesktopRuntimeWorkspaceCatalogs.Format(
                 localization,
                 "title.leselang",
-                runtimeName),
+                runtimeIdentity),
             Width = 640,
             Height = 360,
             MinWidth = 480,

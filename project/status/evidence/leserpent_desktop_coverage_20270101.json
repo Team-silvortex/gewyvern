@@ -1,0 +1,366 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2027-01-01",
+  "status": "local_working_tree",
+  "base_commit": "6ca1d3a28b3f7a04180c04fbf4bf20306186a23a",
+  "cell": "leserpent-2/ui-renderers/frontend-functional-parity",
+  "related_cells": [
+    "leserpent-2/saved-evidence/capture-comparison",
+    "leselang/release-assurance/pinned-native-foundation"
+  ],
+  "platform": "macOS 27.0.1 arm64; rustc 1.98.0 (88d9e12ae 2026-08-18); .NET SDK 10.0.201",
+  "scope": "Post-2.10.0 local desktop changes. Real Avalonia NSWindow controls and the standalone Rust helper, not an installation, live service test or published release.",
+  "leselang": {
+    "version": "0.5.3",
+    "revision": "4bf946f7304e55247e1cd7b174502834cfd5a697"
+  },
+  "selected_inputs_sha256": {
+    "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.LeseProgress.cs": "2ca59fc3803dff9d424a8a022b3754517b9b66195e606053a298203bac51d23a",
+    "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.LeseProgressProbe.cs": "bdb36c8aa93c2ee930090bbd2dbb065716750916f33645bd164ba186c68f73d4",
+    "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.LesePlanner.cs": "e74784d955d4aa25c4db24cedbe2937a92de114c38caf4ff232c801e4f894892",
+    "apps/leserpent-avalonia/src/Leserpent.Avalonia/DesktopLeseConsent.cs": "d69b9ca6df4b51ef1a67c66a75b4d846bfa602bdf105d9e3f7af797f90960e7d",
+    "project/status/leserpent-lese-operations.json": "93ccc6fa9af24930b1dc77def24be0fe1b34dcd74b8497c6705174d5b07fb416",
+    "apps/leserpent-lese/src/desktop.rs": "f5f59dbddb96b66e0eb38c449a82abb3e06a928a356182dab95b4a124eb13fe3"
+  },
+  "inventory": {
+    "source": "gewyvern_status lese --json",
+    "runtime": "leserpent-lese --desktop-catalog",
+    "ordered_catalogs_equal": true,
+    "comparison": "The two packaged helper catalogs match the managed helper catalog. All 83 runtime IDs, calls and confirmation flags agree with the source inventory; inventory order is not significant.",
+    "areas": {
+      "account": 3,
+      "hub": 19,
+      "language": 7,
+      "review": 46,
+      "rule": 4,
+      "tutorial": 4
+    },
+    "observations_excluded": 10,
+    "previous_desktop_actions": 53,
+    "additional": {
+      "review-source": [
+        "review-live",
+        "review-select-daemon",
+        "review-select-instance"
+      ],
+      "review-progress": [
+        "review-cancel",
+        "review-clear-previous",
+        "review-restart",
+        "review-save",
+        "review-restore",
+        "review-forget",
+        "review-cancel-run"
+      ],
+      "review-planner": [
+        "review-planner",
+        "review-set-key",
+        "review-prepare",
+        "review-fresh",
+        "review-generate",
+        "review-draft",
+        "review-check",
+        "review-approve",
+        "review-local-work"
+      ],
+      "hub-operations": [
+        "hub-add-daemon",
+        "hub-deploy-daemon",
+        "hub-retire-daemon",
+        "hub-provision-runtime",
+        "hub-retire-runtime",
+        "hub-refresh",
+        "hub-refresh-all",
+        "hub-close"
+      ],
+      "account": [
+        "account-sign-in",
+        "account-cancel-sign-in",
+        "account-sign-out"
+      ]
+    },
+    "human_confirmation": [
+      "hub-close",
+      "account-sign-in",
+      "account-cancel-sign-in",
+      "account-sign-out",
+      "review-save",
+      "review-restore",
+      "review-forget",
+      "review-set-key",
+      "review-generate",
+      "review-approve"
+    ],
+    "product_profile": "9/26 overlapping families, unchanged. Not a whole-application coverage metric."
+  },
+  "native": {
+    "entry": "Leserpent.Avalonia --verify-desktop-lese --review <absolute docs/examples>",
+    "signature": "Both NativeAOT bundles: arm64, ad hoc, codesign --verify --deep --strict passed.",
+    "managed": {
+      "package": "local .NET Release osx-arm64, matching lean helpers",
+      "sha256": {
+        "Leserpent.Avalonia": "a09ba303c91734291545ed31bd312c1f38aaadff952ee18c49416d9ae73b0912",
+        "leserpentd": "cfe0a4b330e13466448ba4b8ab455589b7c8bea21d870aa98eeec9b828cf83af",
+        "leserpent-lese": "95c5cb3087c15cf5f388d6036173e4127ee5848ae31b2a22d9e64606b6b58aa9",
+        "gewyvern": "4012d7c943f3110cd305c01f4471a83494705ab64d61f64ff70187a5f7f0afe3",
+        "Leserpent.Avalonia.dll": "87e924bd2bd2acb768a1433bf2edaa870b443bf32b540fab43504d5f40f2a2a9"
+      },
+      "steps": 524,
+      "sections": {
+        "baseline": 366,
+        "review": 114,
+        "hub": 44
+      },
+      "distinct": {
+        "applied": 77,
+        "cancelled": 1,
+        "requested": 5
+      },
+      "all_statuses": {
+        "invalid": 5,
+        "applied": 260,
+        "disabled": 76,
+        "denied": 1,
+        "compile_error": 1,
+        "stale": 28,
+        "invalid_argument": 6,
+        "cancelled": 12,
+        "superseded": 19,
+        "observed": 91,
+        "failed": 8,
+        "pending": 11,
+        "requested": 5,
+        "closing": 1
+      },
+      "protocol_recomputations": 14,
+      "exit_code": 0
+    },
+    "with_reader": {
+      "package": "cargo dev package desktop --with-protocol-reader",
+      "sha256": {
+        "Leserpent.Avalonia": "1b7ac4c47c894081ec52011a222d5028f17a191abb9552eee26f8959c3dc6be0",
+        "leserpentd": "7e8ba058b2819b1a3ccf8bce1bf3e70f5086770b74aedcf6d89cfe2800cfafd3",
+        "leserpent-lese": "9f5bf6a16cbc053021f845f9d5e7f03767f68ce4c3093efa5bc1301b54851d61",
+        "gewyvern": "8726a164bff90ab405df36d34c546ccc9734194129a8b454dcdcb4cce96b6927"
+      },
+      "steps": 524,
+      "sections": {
+        "baseline": 366,
+        "review": 114,
+        "hub": 44
+      },
+      "distinct": {
+        "applied": 77,
+        "cancelled": 1,
+        "requested": 5
+      },
+      "all_statuses": {
+        "invalid": 5,
+        "applied": 260,
+        "disabled": 76,
+        "denied": 1,
+        "compile_error": 1,
+        "stale": 28,
+        "invalid_argument": 6,
+        "cancelled": 12,
+        "superseded": 19,
+        "observed": 91,
+        "failed": 8,
+        "pending": 11,
+        "requested": 5,
+        "closing": 1
+      },
+      "protocol_recomputations": 14,
+      "exit_code": 0
+    },
+    "default_bundle": {
+      "package": "cargo dev package desktop",
+      "sha256": {
+        "Leserpent.Avalonia": "05514e52bd2623c3855cda1de68db0e00f5cc0e72c784ae53794269cd507a36d",
+        "leserpentd": "7e8ba058b2819b1a3ccf8bce1bf3e70f5086770b74aedcf6d89cfe2800cfafd3",
+        "leserpent-lese": "9f5bf6a16cbc053021f845f9d5e7f03767f68ce4c3093efa5bc1301b54851d61"
+      },
+      "steps": 459,
+      "sections": {
+        "baseline": 301,
+        "review": 114,
+        "hub": 44
+      },
+      "distinct": {
+        "applied": 77,
+        "cancelled": 1,
+        "requested": 5
+      },
+      "all_statuses": {
+        "invalid": 5,
+        "applied": 195,
+        "disabled": 76,
+        "denied": 1,
+        "compile_error": 1,
+        "stale": 28,
+        "invalid_argument": 6,
+        "cancelled": 12,
+        "superseded": 19,
+        "observed": 91,
+        "failed": 8,
+        "pending": 11,
+        "requested": 5,
+        "closing": 1
+      },
+      "protocol_recomputations": 0,
+      "exit_code": 0
+    },
+    "ordered_comparison": "Section, action, status and reported window matched between managed and reader-equipped NativeAOT across 524 steps. The default bundle matches the first 74 and last 380; the intervening protocol section is 5 steps instead of 70. All three have the same 114 extended review steps and 44 Hub steps.",
+    "source_reads": 0,
+    "external_model_requests": 0,
+    "repeat": "One additional run of each NativeAOT bundle matched its first run at every step on the ordered comparison above (524/524 with reader, 459/459 default). Each included both source restores. No claim of identical timings, request IDs or user input.",
+    "key_dialog": "opened_then_cancelled",
+    "receipt_format": "Reader-equipped NativeAOT [section, one-based step in that section, outcome] per distinct ID. First applied/requested receipt, except review-set-key: step 51 declined consent, step 52 opened the empty dialog and cancelled. Hub ordinals count its log lines. Totals include negative controls, observations and repeated calls; they are not counts of completed tasks.",
+    "receipts": {
+      "hub-filter-focus": ["baseline", 3, "applied"],
+      "hub-filter-set": ["baseline", 4, "applied"],
+      "hub-filter-clear": ["baseline", 6, "applied"],
+      "hub-advanced": ["baseline", 12, "applied"],
+      "hub-open-tutorial": ["baseline", 16, "applied"],
+      "tutorial-select": ["baseline", 18, "applied"],
+      "tutorial-next": ["baseline", 22, "applied"],
+      "tutorial-previous": ["baseline", 23, "applied"],
+      "tutorial-close": ["baseline", 25, "applied"],
+      "hub-open-language": ["baseline", 29, "applied"],
+      "language-select": ["baseline", 31, "applied"],
+      "language-cancel": ["baseline", 33, "applied"],
+      "language-pack-source": ["baseline", 37, "applied"],
+      "language-pack-download": ["baseline", 38, "applied"],
+      "language-pack-remove": ["baseline", 39, "applied"],
+      "language-pack-install": ["baseline", 41, "applied"],
+      "language-apply": ["baseline", 54, "applied"],
+      "hub-open-review": ["baseline", 57, "applied"],
+      "review-protocol": ["baseline", 59, "applied"],
+      "review-pick-report": ["baseline", 65, "applied"],
+      "review-diagnose": ["baseline", 67, "applied"],
+      "review-clear-report": ["baseline", 68, "applied"],
+      "review-completed": ["baseline", 71, "applied"],
+      "review-timeouts": ["baseline", 72, "applied"],
+      "review-retransmissions": ["baseline", 73, "applied"],
+      "review-secondary": ["baseline", 79, "applied"],
+      "review-pick-file": ["baseline", 154, "applied"],
+      "review-clear-file": ["baseline", 156, "applied"],
+      "review-pick-rule": ["baseline", 158, "applied"],
+      "review-clear-rule": ["baseline", 159, "applied"],
+      "review-since": ["baseline", 161, "applied"],
+      "review-compare-verify": ["baseline", 162, "applied"],
+      "review-previous": ["baseline", 166, "applied"],
+      "review-compare": ["baseline", 167, "applied"],
+      "review-why": ["baseline", 168, "applied"],
+      "review-continue": ["baseline", 169, "applied"],
+      "review-run": ["baseline", 171, "applied"],
+      "review-take-over": ["baseline", 172, "applied"],
+      "review-end-takeover": ["baseline", 174, "applied"],
+      "review-hand-back": ["baseline", 176, "applied"],
+      "review-verify-records": ["baseline", 203, "applied"],
+      "review-alias": ["baseline", 207, "applied"],
+      "review-revision": ["baseline", 209, "applied"],
+      "review-pick-record": ["baseline", 211, "applied"],
+      "review-clear-record": ["baseline", 216, "applied"],
+      "hub-open-rule": ["baseline", 292, "applied"],
+      "rule-run": ["baseline", 294, "applied"],
+      "rule-edit": ["baseline", 297, "applied"],
+      "rule-reset": ["baseline", 299, "applied"],
+      "rule-close": ["baseline", 312, "applied"],
+      "hub-manage": ["baseline", 314, "applied"],
+      "hub-open-daemon": ["baseline", 316, "applied"],
+      "hub-open-runtime": ["baseline", 320, "applied"],
+      "review-select-daemon": ["review", 4, "applied"],
+      "review-select-instance": ["review", 5, "applied"],
+      "review-live": ["review", 7, "applied"],
+      "review-cancel": ["review", 25, "applied"],
+      "review-cancel-run": ["review", 36, "applied"],
+      "review-clear-previous": ["review", 44, "applied"],
+      "review-planner": ["review", 47, "applied"],
+      "review-local-work": ["review", 48, "applied"],
+      "review-set-key": ["review", 52, "cancelled"],
+      "review-prepare": ["review", 53, "applied"],
+      "review-generate": ["review", 57, "applied"],
+      "review-draft": ["review", 63, "applied"],
+      "review-check": ["review", 75, "applied"],
+      "review-approve": ["review", 76, "applied"],
+      "review-fresh": ["review", 84, "applied"],
+      "review-restart": ["review", 88, "applied"],
+      "review-save": ["review", 91, "applied"],
+      "review-restore": ["review", 97, "applied"],
+      "review-forget": ["review", 99, "applied"],
+      "hub-add-daemon": ["hub", 4, "applied"],
+      "hub-deploy-daemon": ["hub", 7, "applied"],
+      "hub-retire-daemon": ["hub", 11, "applied"],
+      "hub-provision-runtime": ["hub", 14, "applied"],
+      "hub-retire-runtime": ["hub", 17, "applied"],
+      "hub-refresh": ["hub", 24, "requested"],
+      "hub-refresh-all": ["hub", 27, "requested"],
+      "account-sign-in": ["hub", 35, "requested"],
+      "account-cancel-sign-in": ["hub", 37, "requested"],
+      "account-sign-out": ["hub", 40, "requested"],
+      "hub-close": ["hub", 44, "applied"]
+    }
+  },
+  "independent_stdio": {
+    "entry": "gui_function_chain_tdd::desktop_channel::desktop_stdio_isolated_review",
+    "argv": "--verify-desktop-lese --stdio",
+    "sessions": [
+      "managed",
+      "with_reader",
+      "default_bundle"
+    ],
+    "receipts_per_session": 27,
+    "includes_ready": true,
+    "distinct_next_ids": true,
+    "exited_on_eof": true,
+    "scope": "Framing, request IDs, tutorial navigation, unavailable actions, argument refusals and unchanged readback. No permission to accept prompts."
+  },
+  "checks": {
+    "source": "Synthetic source selectors: review step 107 returned failed/requires_session for a missing selection; step 112 applied a matched restore; step 113 refused comparison in connected mode. No connected source reads.",
+    "visits": "Owned cancellation of both saved comparison and verification; drain blocks new work. Late results after cancellation or even a transient covering window were superseded.",
+    "planner": "One in-memory proposal per full probe. Local validation, preview equality and one-row approval. A manual edit then undo, a stale prompt and a second channel could not take over an existing offer.",
+    "progress": "Five fresh review windows in the extended section. Save, reopen, restore, forget, plus unavailable and matching source selections. Existing multi-window checkpoint assertions also passed.",
+    "hub": "Five owned forms opened without submission. Two refresh and three synthetic account actions reached requested only. Close refusal, closing and actual close were distinguished.",
+    "saved_window": "NativeAOT with reader, --verify-saved-evidence-window with docs/examples/dns-saved-{a,b}.json, dns-binding-{a,b}.json and dns-overlap.lese: exit 0. Included preview withdrawal, competing windows, conflict retention, repeated handoff and stale success/failure.",
+    "rust_host": "41 tests in the independent apps/leserpent-lese workspace; no failures or skips."
+  },
+  "excluded_runs": [
+    "Managed review step 112 initially returned superseded after applying a matched source restore. Checking the committed restore state, rather than the hidden connected checkpoint projection, fixed it. The missing-selection control stayed failed.",
+    "An isolated incremental NativeAOT build reused old .NET outputs newer than the copied source timestamps. It reported 83 IDs but only 513 steps and no matching/missing restore pair. Discarded for acceptance; rebuilt from empty .NET outputs. This is not evidence of an installed-app defect.",
+    "An interrupted interactive stdio attempt is not a pass; only completed independent caller tests above count."
+  ],
+  "build_notes": [
+    "The fresh NativeAOT publish emitted two missing Clang module cache (.pcm) warnings for Foundation and Swift concurrency shims; packaging, local signature checks and window runs completed."
+  ],
+  "not_verified": [
+    "Physical user input or manual file picker selections. Approval in the extended probe is fixture-only; the live/stdin interfaces cannot approve a prompt.",
+    "Personal accounts, credential storage, real connections, source reads, refresh outcomes, form submissions, external models or deployment.",
+    "Installed-app launch, Linux or Windows UI, remote CI, public signing, notarization or distribution."
+  ],
+  "recovery": {
+    "scope": "NativeAOT with reader, isolated profiles. Same-build seed. Offline saved files only.",
+    "suite": "leserpent-cli live_evidence: restart:: takeover::",
+    "passed": 22,
+    "failures": 0,
+    "filtered": 20,
+    "cross_bundle_reruns": {
+      "test": "restart::hand_back_after_reopen_retains_only_unchanged_evidence",
+      "pairs": [
+        "default_bundle -> with_reader",
+        "with_reader -> default_bundle"
+      ],
+      "separate_seed": true,
+      "passed_pairs": 2,
+      "scope": "Same source version, separate bundles and their own helpers; one previously counted test repeated, not two new cases or evidence of a release upgrade. Each direction saved and reopened a review, tested both unchanged and replaced input B, then checked the final reopen. Handback retained the verified interval only with unchanged inputs."
+    }
+  },
+  "other_checks": {
+    "repository": "Eight offline gate targets passed 531 tests; the one opt-in GUI standard-I/O test was run separately on all three builds. Workspace and standalone rustfmt and Clippy passed with warnings denied for Clippy.",
+    "binary": "with_reader",
+    "offline_navigation": "--verify-desktop-lese: 26 distinct applied actions in 149 steps with no external connection.",
+    "window_lifecycle": "--verify-desktop-lifecycle: passed, including menu actions, navigation and dock reopen contracts.",
+    "language": "--verify-desktop-localization: 30 official locales; 8 complete built-in locales. Saved-window verification reported 292 Hub semantic keys.",
+    "readability": "--verify-desktop-readability: detached layout only, not native locale-by-locale verification. 30 locales, 720 tutorial samples, 240 language samples, 0 local packs."
+  }
+}

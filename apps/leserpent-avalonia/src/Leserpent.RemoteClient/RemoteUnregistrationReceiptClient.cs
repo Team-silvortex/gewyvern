@@ -107,9 +107,13 @@ public static class RemoteUnregistrationReceiptCodec
                     "remote unregistration receipt payload is empty");
             RemoteQueryValidation.RequireIdentifier(wire.CommandId, "command ID");
             var horizon = RemoteHealthCodec.ValidateReplayHorizon(wire.ReplayHorizon);
-            var receipt = wire.Receipt is null
-                ? null
-                : ValidateReceipt(wire.Receipt, horizon);
+            var receipt = wire.Receipt is null ? null : ValidateReceipt(wire.Receipt);
+            if (receipt is not null && horizon.Classify(receipt.OperationGeneration)
+                != RemoteUnregistrationGenerationState.Retained)
+            {
+                throw new InvalidDataException(
+                    "remote unregistration receipt generation is outside the replay horizon");
+            }
             return new RemoteUnregistrationReceiptLookup(wire.CommandId, receipt, horizon);
         }
         catch (JsonException error)
@@ -138,14 +142,11 @@ public static class RemoteUnregistrationReceiptCodec
         }
     }
 
-    private static RemoteUnregistrationReceipt ValidateReceipt(
-        WireUnregistrationReceipt receipt,
-        RemoteUnregistrationReplayHorizon horizon)
+    // Both the commit and lookup carry these facts. Only the lookup carries a replay horizon.
+    internal static RemoteUnregistrationReceipt ValidateReceipt(WireUnregistrationReceipt receipt)
     {
         if (receipt.OperationGeneration == 0
-            || horizon.Classify(receipt.OperationGeneration)
-                != RemoteUnregistrationGenerationState.Retained
-            || receipt.Removed.Count is < 1 or > MaxTargets
+            || receipt.Removed is null || receipt.Removed.Count is < 1 or > MaxTargets
             || receipt.DeletedOrchestraRuntimeCount > receipt.Removed.Count
             || receipt.RemovedAtUnixMs < 0)
         {
@@ -156,20 +157,19 @@ public static class RemoteUnregistrationReceiptCodec
         var identities = new HashSet<string>(StringComparer.Ordinal);
         foreach (var target in receipt.Removed)
         {
-            RemoteQueryValidation.RequireIdentifier(target.RuntimeId, "runtime ID");
-            if (target.ExpectedRevision == 0 || !identities.Add(target.RuntimeId))
+            if (target?.RuntimeId is null || target.ExpectedRevision == 0 || !identities.Add(target.RuntimeId))
             {
                 throw new InvalidDataException(
                     "remote unregistration receipt targets are inconsistent");
             }
+            RemoteQueryValidation.RequireIdentifier(target.RuntimeId, "runtime ID");
             targets.Add(new RemoteUnregistrationTarget(
                 target.RuntimeId,
                 target.ExpectedRevision));
         }
         var maximumRuns = checked((ulong)targets.Count * MaxRunsPerRuntime);
-        var maximumEvents = checked(receipt.DeletedOrchestraRunCount * MaxEventsPerRun);
         if (receipt.DeletedOrchestraRunCount > maximumRuns
-            || receipt.DeletedOrchestraEventCount > maximumEvents)
+            || receipt.DeletedOrchestraEventCount > checked(receipt.DeletedOrchestraRunCount * MaxEventsPerRun))
         {
             throw new InvalidDataException(
                 "remote unregistration receipt cleanup counts are inconsistent");

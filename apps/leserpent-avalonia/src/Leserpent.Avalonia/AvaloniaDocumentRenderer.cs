@@ -143,7 +143,8 @@ internal sealed record RenderedActionInvocation(
 
 internal sealed class AvaloniaDocumentRenderer(
     Action<RenderedActionInvocation> actionInvoked,
-    Func<LocalizedText, string>? localizedTextResolver = null)
+    Func<LocalizedText, string>? localizedTextResolver = null,
+    Func<string, Control?>? instancePanel = null)
 {
     private readonly Func<LocalizedText, string> localizedTextResolver =
         localizedTextResolver ?? (text => text.Fallback);
@@ -203,6 +204,18 @@ internal sealed class AvaloniaDocumentRenderer(
         nodes.TryGetValue(nodeId, out var node)
         && node.TryGetRealizedControl(out var control)
         && control!.Focus();
+
+    // Ask the actual fleet list to realize this item. Building an unattached
+    // control is not sufficient evidence that a user can review its actions.
+    internal bool RevealRuntimeCard(string runtimeId)
+    {
+        if (instancePanel == null || !nodes.TryGetValue(RemoteDocumentProjection.RuntimeCardId(runtimeId), out var row)
+            || row.Parent is not { Parent: null, RealizedChildrenHost.Control: ListBox list } root) return false;
+        var index = root.Children.IndexOf(row);
+        if (index < 0) return false;
+        list.ScrollIntoView(index);
+        return true;
+    }
 
     public bool RealizeNodeForVerification(string nodeId)
     {
@@ -1686,7 +1699,8 @@ internal sealed class AvaloniaDocumentRenderer(
                 LazyLeaf(node, parent, () => BuildDebuggerFrameText(node)),
             UiNodeKind.Action => LazyLeaf(node, parent, () => BuildAction(node)),
             UiNodeKind.RuntimeCard =>
-                LazyContainer(node, parent, false, () => BuildContainer(true, false)),
+                LazyContainer(node, parent, false, () => BuildContainer(true, false,
+                    node.RuntimeId is { } runtimeId ? instancePanel?.Invoke(runtimeId) : null)),
             UiNodeKind.Section =>
                 LazyContainer(node, parent, true, () => BuildContainer(false, true)),
             UiNodeKind.Column => LazyContainer(node, parent, true, () => BuildColumn(true)),
@@ -1877,9 +1891,10 @@ internal sealed class AvaloniaDocumentRenderer(
         ToolTip.SetTip(button, availability.IsEnabled ? null : description);
     }
 
-    private static (Control, IChildrenHost) BuildContainer(bool emphasized, bool virtualized)
+    private static (Control, IChildrenHost) BuildContainer(bool emphasized, bool virtualized, Control? panel = null)
     {
-        var children = BuildChildrenHost(virtualized);
+        var children = panel == null ? BuildChildrenHost(virtualized)
+            : new StackChildrenHost(new RuntimeCardLayout());
         if (virtualized)
         {
             children.Control.MaxHeight = 360;
@@ -1892,7 +1907,8 @@ internal sealed class AvaloniaDocumentRenderer(
             CornerRadius = new CornerRadius(14),
             Padding = new Thickness(20),
             Margin = new Thickness(0, 4, 0, 10),
-            Child = children.Control,
+            Child = panel == null ? children.Control
+                : new StackPanel { Spacing = 12, Children = { children.Control, panel } },
         }, children);
     }
 
@@ -2194,9 +2210,9 @@ internal sealed class AvaloniaDocumentRenderer(
         void Clear();
     }
 
-    private sealed class StackChildrenHost : IChildrenHost
+    private sealed class StackChildrenHost(Panel? layout = null) : IChildrenHost
     {
-        private readonly StackPanel panel = new() { Spacing = 10 };
+        private readonly Panel panel = layout ?? new StackPanel { Spacing = 10 };
         private readonly List<VirtualizedItemViewModel> items = [];
 
         public Control Control => panel;

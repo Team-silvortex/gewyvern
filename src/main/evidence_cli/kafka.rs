@@ -3,7 +3,7 @@ use gewyvern::evidence::kafka::{
     Report, Request, RetryIssue,
 };
 
-pub(super) const HELP: &str = "gewyvern evidence kafka --report REPORT.json [--client-completed N] [--client-acknowledged-batches N] [--json]
+pub(super) const HELP: &str = "gewyvern evidence kafka --report REPORT.json [--client-completed N] [--client-acknowledged-batches N] [--json | --review-json]
   Read one redacted kafka_produce_exchange_trace v1. Match responses by
   connection and correlation ID, then by topic index and partition.
   Separate acks=0, leader and all-ISR acknowledgements, partial success,
@@ -114,6 +114,10 @@ fn example(i: usize, r: &Request) {
 
 pub(super) fn render(report: &Report) {
     render_report(report, None);
+}
+
+pub(super) fn observed_secondary(checked: &BatchAckReport) -> u64 {
+    checked.batch_ack_check.observed_acknowledged_batches
 }
 
 pub(super) fn render_checked(checked: &BatchAckReport) {

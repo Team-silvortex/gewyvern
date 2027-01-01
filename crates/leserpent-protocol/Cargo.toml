@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 gewyvern-capture-contract = { path = "../gewyvern-capture-contract" }
+gewyvern-evidence.workspace = true
 gewyvern-install-contract = { path = "../gewyvern-install-contract" }
 leselang-ui = { path = "../leselang-ui" }
 leselang-command = { path = "../leselang-command" }

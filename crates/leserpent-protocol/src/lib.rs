@@ -50,6 +50,7 @@ pub enum ProtocolRequest {
     OrchestraRunCommand(OrchestraRunCommandRequest),
     OrchestraCancelCommand(OrchestraCancelCommandRequest),
     OrchestraRetryCommand(OrchestraRetryCommandRequest),
+    OrchestraSessionHandoff(OrchestraSessionHandoffRequest),
     OrchestraHistory(OrchestraHistoryRequest),
     OrchestraDelete(OrchestraDeleteRequest),
     OrchestraDeleteCommand(OrchestraDeleteCommandRequest),
@@ -135,6 +136,19 @@ pub struct OrchestraRetryCommandRequest {
     pub approved_by: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub approval_note: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct OrchestraSessionHandoffRequest {
+    pub principal: Principal,
+    pub capabilities: CapabilitySet,
+    pub command_id: CommandId,
+    pub runtime_id: RuntimeId,
+    pub expected_revision: Revision,
+    pub expected_plan_revision: String,
+    pub confirmed: bool,
+    pub pipeline_kind: String,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -309,6 +323,7 @@ pub enum ProtocolResponse {
     OrchestraPersisted(OrchestraPersistenceResponse),
     OrchestraPlanCatalog(OrchestraPlanCatalogResponse),
     OrchestraRunReceipt(OrchestraRunReceiptResponse),
+    OrchestraSessionReceipt(OrchestraSessionReceiptResponse),
     OrchestraHistory(OrchestraHistoryResponse),
     OrchestraDeleted(OrchestraDeleteResponse),
     OrchestraDeleteReceipt(OrchestraDeleteReceiptResponse),
@@ -459,6 +474,22 @@ pub struct OrchestraRunReceiptResponse {
     pub command_id: CommandId,
     pub operation: OrchestraControlOperation,
     pub run: compatibility_v1::LegacyOrchestraRun,
+    pub replayed: bool,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct OrchestraSessionReceiptResponse {
+    pub command_id: CommandId,
+    pub runtime_id: RuntimeId,
+    pub runtime_revision: Revision,
+    pub plan_revision: String,
+    pub session_id: String,
+    pub run_id: String,
+    pub pipeline_kind: String,
+    pub requested_by: String,
+    pub status: String,
+    pub outcome: String,
     pub replayed: bool,
 }
 
@@ -728,6 +759,7 @@ pub fn decode_request(bytes: &[u8]) -> Result<RequestEnvelope, DecodeError> {
         | ProtocolRequest::OrchestraRunCommand(_)
         | ProtocolRequest::OrchestraCancelCommand(_)
         | ProtocolRequest::OrchestraRetryCommand(_)
+        | ProtocolRequest::OrchestraSessionHandoff(_)
         | ProtocolRequest::OrchestraHistory(_)
         | ProtocolRequest::OrchestraDelete(_)
         | ProtocolRequest::OrchestraDeleteCommand(_)

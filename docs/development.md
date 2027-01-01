@@ -145,7 +145,7 @@ Before cutting a release, use `cargo dev version check` to verify that Cargo,
 product version. Preview a deliberate version change before applying it:
 
 ```bash
-cargo dev version set 2.10.0 --dry-run
+cargo dev version set 2.10.1 --dry-run
 ```
 
 Removing `--dry-run` applies the update transactionally. CI also compares a
@@ -584,14 +584,68 @@ has a separate offline window test. Place the matching `leserpent-lese` and
 "$LESERPENT_AVALONIA_PATH" --verify-desktop-lese --review "$PWD/docs/examples"
 ```
 
-Check both the review summary and the final action count. The repeatable
-test supplies picker replies, including a cancellation and a late selection.
+Check the final `desktop lese coverage valid:` line, not just the earlier
+53-action baseline. Expect 83 distinct IDs: 77 applied, five requested
+(two refresh and three synthetic account operations) and one key dialog
+opened and cancelled. Compare `ids` to the desktop rows in
+`gewyvern_status lese --json`. These are not 83 completed external effects.
+The repeatable test supplies picker replies, including a cancellation and a late selection.
+For `desktop protocol review valid:`, expect `saved=true` and
+`recomputed=0` without a sibling `gewyvern`, or `recomputed=14` with the
+matching reader. Both runs check the missing-host message via a simulated
+failure, stale-result drainage and the five secondary count units. The
+reader-equipped run also distinguishes a count mismatch from evidence gaps.
 The `--review` run also uses a disposable local progress store. Look for
 `Desktop checkpoints:` after a second window blocks access, a conflicting
 close preserves the current draft and a new window restores only selections.
+The extended pass opens five new reviews from a separate synthetic Hub.
+It changes selectors without reading any daemon, holds actual local replies
+across cancellation and a transient window, checks an exact preview against
+one row, then saves, reopens, restores, forgets and reopens again. It also
+contrasts a matching source selection with a missing one. Expect
+`source_reads=0`, `source_restore=matched+missing`, `transient_cover=true`, `checkpoint=forgotten`,
+`provider=memory`, `wizard_open=5` and `unexpected=0`. The desktop-only
+navigation pass does not submit those forms.
+
+The same `--review` invocation exercises the separate
+[product profile](leserpent-product-lese.md). Its [101 ordered steps](../project/status/evidence/leserpent_product_lese_20270101.json)
+are separate from the desktop trace: 67 product, nine guard and 25 form steps.
+Check `desktop product valid:` for 13 actions, `desktop instance layout valid:`
+for 64 focused button checks, 32 action rows and `sample_identity=true`,
+and both `desktop instance valid:` and `desktop instance guard valid:`
+for the two receipt/snapshot orders and an unrelated response. The windows
+are real; the data, choices, submissions and acknowledgements are synthetic.
+Only the dedicated `desktop form valid:` pass exercises the four lifecycle
+forms with fixture callbacks. Expect four initial acknowledgements,
+`superseded=1`, `unknown=1`, `auto_submit=0` and `network=false`.
+
+Check the actual executable you launched. In the [January 1 run](../project/status/evidence/leserpent_desktop_coverage_20270101.json),
+an older binary also reported 83 IDs but lacked the two source-restore cases.
+The current extended review pass has 114 steps: a missing selection fails
+with `requires_session`, a matching selection restores, and reading connected
+data is still disabled. When copying sources with preserved timestamps into
+a build tree, use fresh .NET outputs if the old binaries may look newer.
+
 For a separate pass with actual system pickers, use
 `--verify-desktop-lese --stdio` and follow the saved review example. Neither
 mode exercises installed-app startup or a live service.
+
+To check the actual standard-I/O channel without opening a picker, export
+`LESERPENT_AVALONIA_PATH` as the full executable path, then run:
+
+```sh
+cargo test --locked --profile lean -p gewyvern --test gui_function_chain_tdd -- --ignored --exact desktop_channel::desktop_stdio_isolated_review --nocapture
+cargo test --locked --profile lean -p gewyvern --test gui_function_chain_tdd -- --ignored --exact desktop_channel::desktop_stdio_isolated_product --nocapture
+```
+
+Both opt-in tests launch only `--verify-desktop-lese --stdio`. The first
+checks 27 review receipts including disabled controls and rejected
+`start_only` combinations. The second checks 28 product receipts including
+stale instance handles, read-only previews and result boundaries. EOF must exit the
+disposable desktop. It must not be interpreted as closing a normal Hub.
+The matching `leserpent-lese --desktop-catalog` and `gewyvern_status lese --json`
+must agree on desktop IDs, calls, parameter names and types, and the ten
+`requires_human_confirmation` flags.
 
 The [restart tests](../crates/leserpent-cli/tests/live_evidence/restart.rs)
 open separate desktop processes on an isolated temporary profile. To
@@ -600,6 +654,16 @@ run just the offline group with the same build and environment as above:
 ```sh
 LESERPENTD_PATH="$PWD/target/lean/leserpentd" cargo test --locked --profile lean -p leserpent-cli --test live_evidence -- --ignored restart:: --test-threads=1
 ```
+
+For an upgrade comparison, set `LESERPENT_PREVIOUS_AVALONIA_PATH` to a
+different desktop executable with its own `leserpentd` and `leserpent-lese`
+beside it. Only `hand_back_after_reopen_retains_only_unchanged_evidence`
+uses it, and only to seed private profiles. The seed process does not
+inherit the current daemon path. The current desktop restores
+with reversed defaults, takes over and hands back with either unchanged
+input or a replacement at the same path. Without the extra path this checks
+same-build restarts only. Record both executable identities before claiming
+a cross-build result; this is not an installer test.
 
 The first-save case sends both **Remember** clicks before reading either
 reply. Both windows compared the same files; only one verified the result.
@@ -621,7 +685,9 @@ process termination, not power loss. `Q` exercises the Quit handler with a
 second request and a transient window; `C` makes two reviews compete on
 Quit. A test listener vetoes any final shutdown request so the verifier can
 check the result before normal exit. The five-file window probe additionally
-reports `Shared review:` for windows inside one process.
+reports `Shared review:` for windows inside one process. A conflict discovered
+before or during close must remain visible even on the protocol page
+(`protocol_close_conflicts=2`), with its report inputs and receipt intact.
 No trigger takes a path, program, record or credential over the pipe.
 The [session case](../crates/leserpent-cli/tests/live_evidence/restart_live.rs)
 counts publisher requests separately at restore, reread and local check.

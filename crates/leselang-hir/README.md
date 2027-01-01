@@ -1,8 +1,8 @@
 # Legacy Leselang HIR Compatibility Facade
 
 This product-workspace crate preserves the old product-enabled API. It is not
-the native `leselang-hir` package from the [LeseLang 0.5.2 revision](../../docs/leselang-repository-handoff.md#current-version)
-pinned by Gewyvern 2.10.0.
+the native `leselang-hir` package from the [LeseLang 0.5.3 revision](../../docs/leselang-repository-handoff.md#current-version)
+pinned by this checkout.
 
 Product code and tests use `leserpent-hir` directly. New native integrations use
 [Team-silvortex/leselang](https://github.com/Team-silvortex/leselang). Only the old

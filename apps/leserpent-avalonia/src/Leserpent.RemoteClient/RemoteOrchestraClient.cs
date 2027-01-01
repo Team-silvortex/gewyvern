@@ -220,6 +220,7 @@ public sealed class RemoteOrchestraClient : IDisposable
 
     public static void VerifyContract()
     {
+        RemoteInstancePanelClient.VerifyContract();
         var planRequest = EncodePlanCatalogRequest(
             "runtime-alpha",
             "operator-a");

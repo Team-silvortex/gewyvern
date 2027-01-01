@@ -2,6 +2,30 @@ public static class RemoteDocumentProjection
 {
     public const int MaxFilterLength = RemoteRuntimeSearch.MaxFilterLength;
 
+    public static string DisplayIdentity(RemoteRuntimeProjection runtime) =>
+        $"[{runtime.Id}] {Safe(runtime.Name, 256)}";
+
+    public static string RuntimeCardId(string runtimeId) =>
+        NodePrefix("runtime", "r", runtimeId, ":capabilities-refresh".Length);
+    internal static string WorkspaceId(string runtimeId) =>
+        NodePrefix("workspace", "w", runtimeId, ":capabilities:extension:2147483647".Length);
+
+    // In the short namespace, read exactly N characters after the length before any child suffix.
+    private static string NodePrefix(string scope, string marker, string id, int reserve)
+    {
+        var prefix = id.Contains(':')
+            ? FormattableString.Invariant($"{marker}:{id.Length}:{id}")
+            : $"{scope}:{id}";
+        return BoundedNodeId(prefix, reserve);
+    }
+
+    // Only the renderer's local key is bounded. Neither display nor action
+    // routing may substitute this key for the authority's complete RuntimeId.
+    internal static string BoundedNodeId(string key, int reserve = 0) => key.Length + reserve <= 128
+        ? key
+        : "node:" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(key)));
+
     public static RemoteDocumentView Project(RemoteFeedState state, string? filter = null)
     {
         var normalizedFilter = RemoteRuntimeSearch.Normalize(filter);
@@ -89,6 +113,24 @@ public static class RemoteDocumentProjection
         {
             throw new InvalidDataException("runtime filter did not expose its empty state");
         }
+
+        string[] ids = ["team", "team:name", "team:", "team::name", "team:refresh", "r:9:team:name",
+            new string('a', 128), new string('a', 127) + "b", new string(':', 128)];
+        var sameName = Project(state with
+        {
+            Runtimes = ids.Select(id => Runtime(id, "Payments", "staging", RefreshStatus.Ready)).ToArray(),
+        }).Document;
+        new SemanticRenderer().Mount(sameName);
+        foreach (var id in ids)
+        {
+            var card = sameName.Root.Children.Single(node => node.Id == RuntimeCardId(id));
+            if (card.Kind != UiNodeKind.RuntimeCard || card.RuntimeId != id
+                || card.Accessibility.Label?.Fallback != $"Runtime [{id}] Payments"
+                || card.Children.Any(node => node.Action != null && node.Action.RuntimeId != id)
+                || id == "team" && (card.Id != "runtime:team"
+                    || card.Children.All(node => node.Id != "runtime:team:refresh")))
+                throw new InvalidDataException("same-name runtime card lost its identity");
+        }
     }
 
     private static void RequireSingle(
@@ -130,6 +172,8 @@ public static class RemoteDocumentProjection
 
     private static UiNode RuntimeCard(RemoteRuntimeProjection runtime)
     {
+        var prefix = RuntimeCardId(runtime.Id);
+        var identity = DisplayIdentity(runtime);
         var status = runtime.Status.StatusFetchError is { Length: > 0 } error
             ? $"Refresh failed: {error}"
             : $"{runtime.RefreshStatus} / source {runtime.Status.StatusSource}";
@@ -142,37 +186,35 @@ public static class RemoteDocumentProjection
         var tagText = string.Join(" / ", tags);
         return new UiNode
         {
-            Id = $"runtime:{runtime.Id}",
+            Id = prefix,
             Kind = UiNodeKind.RuntimeCard,
             RuntimeId = runtime.Id,
-            Accessibility = Accessibility(
-                $"runtime.{runtime.Id}",
-                $"Runtime {Safe(runtime.Name)}"),
+            Accessibility = Accessibility("remote.runtime.card", $"Runtime {identity}"),
             Children =
             [
                 TextNode(
-                    $"runtime:{runtime.Id}:name",
+                    $"{prefix}:name",
                     UiNodeKind.Heading,
                     "runtime.name",
                     Safe(runtime.Name)),
                 TextNode(
-                    $"runtime:{runtime.Id}:status",
+                    $"{prefix}:status",
                     UiNodeKind.Text,
                     "runtime.status",
                     Safe(status)),
                 TextNode(
-                    $"runtime:{runtime.Id}:revision",
+                    $"{prefix}:revision",
                     UiNodeKind.Text,
                     "runtime.revision",
                     $"Revision {runtime.Revision} / refreshes {runtime.RefreshCount}"),
                 TextNode(
-                    $"runtime:{runtime.Id}:tags",
+                    $"{prefix}:tags",
                     UiNodeKind.Text,
                     "runtime.tags",
                     string.IsNullOrEmpty(tagText) ? "No deployment tags" : Safe(tagText)),
                 new UiNode
                 {
-                    Id = $"runtime:{runtime.Id}:inspect",
+                    Id = $"{prefix}:inspect",
                     Kind = UiNodeKind.Action,
                     Text = new LocalizedText
                     {
@@ -184,7 +226,7 @@ public static class RemoteDocumentProjection
                         Label = new LocalizedText
                         {
                             Key = "runtime.inspect",
-                            Fallback = $"Inspect runtime {Safe(runtime.Name)}",
+                            Fallback = $"Inspect runtime {identity}",
                         },
                         Description = new LocalizedText
                         {
@@ -201,7 +243,7 @@ public static class RemoteDocumentProjection
                 },
                 new UiNode
                 {
-                    Id = $"runtime:{runtime.Id}:refresh",
+                    Id = $"{prefix}:refresh",
                     Kind = UiNodeKind.Action,
                     Text = new LocalizedText
                     {
@@ -213,7 +255,7 @@ public static class RemoteDocumentProjection
                         Label = new LocalizedText
                         {
                             Key = "runtime.refresh",
-                            Fallback = $"Refresh runtime {Safe(runtime.Name)}",
+                            Fallback = $"Refresh runtime {identity}",
                         },
                         Description = new LocalizedText
                         {
@@ -230,7 +272,7 @@ public static class RemoteDocumentProjection
                 },
                 new UiNode
                 {
-                    Id = $"runtime:{runtime.Id}:capabilities-refresh",
+                    Id = $"{prefix}:capabilities-refresh",
                     Kind = UiNodeKind.Action,
                     Text = new LocalizedText
                     {
@@ -242,7 +284,7 @@ public static class RemoteDocumentProjection
                         Label = new LocalizedText
                         {
                             Key = "runtime.capabilities.refresh",
-                            Fallback = $"Discover capabilities for {Safe(runtime.Name)}",
+                            Fallback = $"Discover capabilities for {identity}",
                         },
                         Description = new LocalizedText
                         {
@@ -279,11 +321,11 @@ public static class RemoteDocumentProjection
         Label = new LocalizedText { Key = key, Fallback = fallback },
     };
 
-    private static string Safe(string value)
+    private static string Safe(string value, int limit = 1024)
     {
         var sanitized = new string(value
             .Where(character => !char.IsControl(character))
-            .Take(1024)
+            .Take(limit)
             .ToArray());
         return string.IsNullOrWhiteSpace(sanitized) ? "Unavailable" : sanitized;
     }

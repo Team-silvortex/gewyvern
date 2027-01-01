@@ -5,7 +5,9 @@ public static class RemoteWorkspaceDocumentProjection
         bool logsFiltered = false)
     {
         var runtime = snapshot.Runtime;
-        var prefix = $"workspace:{runtime.Id}";
+        var prefix = RemoteDocumentProjection.WorkspaceId(runtime.Id);
+        var actionPrefix = RemoteDocumentProjection.RuntimeCardId(runtime.Id);
+        var identity = RemoteDocumentProjection.DisplayIdentity(runtime);
         var history = snapshot.History.Count == 0
             ?
             [
@@ -17,7 +19,7 @@ public static class RemoteWorkspaceDocumentProjection
             ]
             : snapshot.History.Select(entry => new UiNode
             {
-                Id = $"{prefix}:history:{entry.Revision}:{entry.CommandId}",
+                Id = RemoteDocumentProjection.BoundedNodeId($"{prefix}:history:{entry.Revision}:{entry.CommandId}"),
                 Kind = UiNodeKind.HistoryEntry,
                 Text = new LocalizedText
                 {
@@ -59,7 +61,7 @@ public static class RemoteWorkspaceDocumentProjection
                 RuntimeId = runtime.Id,
                 Accessibility = new Accessibility
                 {
-                    Label = Localized("runtime.workspace", Safe(runtime.Name)),
+                    Label = Localized("runtime.workspace", identity),
                 },
                 Children =
                 [
@@ -67,7 +69,7 @@ public static class RemoteWorkspaceDocumentProjection
                         $"{prefix}:title",
                         UiNodeKind.Heading,
                         "runtime.workspace.title",
-                        Safe(runtime.Name)),
+                        identity),
                     TextNode(
                         $"{prefix}:revision",
                         UiNodeKind.Text,
@@ -87,7 +89,7 @@ public static class RemoteWorkspaceDocumentProjection
                             : "No runtime snapshot"),
                     new UiNode
                     {
-                        Id = $"runtime:{runtime.Id}:refresh",
+                        Id = $"{actionPrefix}:refresh",
                         Kind = UiNodeKind.Action,
                         Text = Localized("runtime.workspace.refresh", "Refresh"),
                         Accessibility = new Accessibility
@@ -106,7 +108,7 @@ public static class RemoteWorkspaceDocumentProjection
                         },
                         Children = [],
                     },
-                    CapabilitySection(prefix, runtime),
+                    CapabilitySection(prefix, actionPrefix, runtime),
                     new UiNode
                     {
                         Id = $"{prefix}:history",
@@ -136,6 +138,7 @@ public static class RemoteWorkspaceDocumentProjection
 
     private static UiNode CapabilitySection(
         string prefix,
+        string actionPrefix,
         RemoteRuntimeProjection runtime)
     {
         var capabilities = runtime.Capabilities;
@@ -183,7 +186,7 @@ public static class RemoteWorkspaceDocumentProjection
         {
             new UiNode
             {
-                Id = $"runtime:{runtime.Id}:capabilities-refresh",
+                Id = $"{actionPrefix}:capabilities-refresh",
                 Kind = UiNodeKind.Action,
                 Text = Localized(
                     "runtime.capabilities.refresh",
@@ -209,7 +212,7 @@ public static class RemoteWorkspaceDocumentProjection
         {
             children.Add(new UiNode
             {
-                Id = $"runtime:{runtime.Id}:deploy",
+                Id = $"{actionPrefix}:deploy",
                 Kind = UiNodeKind.Action,
                 Text = Localized("runtime.deploy", "Deploy pipeline"),
                 Accessibility = new Accessibility
@@ -343,6 +346,31 @@ public static class RemoteWorkspaceDocumentProjection
             throw new InvalidDataException(
                 "remote workspace exposed deployment without an authenticated capability");
         }
+
+        snapshot.Runtime.Id = "runtime-a:name";
+        var sibling = Project(snapshot);
+        renderer.Mount(sibling);
+        if (document.Root.Children.Single(node => node.Id == "workspace:runtime-a:title").Text?.Fallback
+                != "[runtime-a] Payments"
+            || sibling.Root.RuntimeId != "runtime-a:name" || sibling.Root.Id != "w:14:runtime-a:name"
+            || sibling.Root.Children.Single(node => node.Kind == UiNodeKind.Heading).Text?.Fallback
+                != "[runtime-a:name] Payments"
+            || Descendants(sibling.Root).Any(node => node.Action is { } action
+                && (action.RuntimeId != "runtime-a:name"
+                    || !node.Id.StartsWith("r:14:runtime-a:name:", StringComparison.Ordinal))))
+        {
+            throw new InvalidDataException("same-name workspaces lost their visible or action identity");
+        }
+
+        snapshot.Runtime.Id = new string('x', 128);
+        var longKeys = Project(snapshot with
+        {
+            History = [new RemoteHistoryProjection(new string('y', 128), 7, "applied")],
+        });
+        renderer.Mount(longKeys);
+        if (longKeys.Root.RuntimeId != snapshot.Runtime.Id || Descendants(longKeys.Root)
+            .Any(node => node.Action is { } action && action.RuntimeId != snapshot.Runtime.Id))
+            throw new InvalidDataException("local node keys must not change the runtime target");
     }
 
     public static void VerifyParameterizedFormContract()

@@ -7,7 +7,7 @@ use std::time::Duration;
 const GAP_LIMIT: usize = 4;
 
 pub(super) const HELP: &str =
-    "gewyvern evidence http --report REPORT.json [--client-completed N] [--json]
+    "gewyvern evidence http --report REPORT.json [--client-completed N] [--json | --review-json]
   Read one saved capture-http-status JSON report. HTTP/1.1 only.
   Detect first status prefix, response sequence or request timing (including rolling).
   Recompute durations and percentiles from retained completed requests only.

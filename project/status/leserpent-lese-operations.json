@@ -1,39 +1,39 @@
 {
   "schema_version": 1,
-  "as_of": "2026-12-30",
+  "as_of": "2027-01-01",
   "desktop": [
     {
       "area": "hub",
       "source": "HubWindow.cs",
       "actions": [
-        {"id": "hub-add-daemon", "entry": "BindClick(addButton, addConnection);"},
-        {"id": "hub-deploy-daemon", "entry": "BindClick(deployButton, deployDaemon);"},
-        {"id": "hub-retire-daemon", "entry": "BindClick(retireDaemonButton, retireDaemon);"},
-        {"id": "hub-provision-runtime", "entry": "BindClick(provisionButton, provisionRuntime);"},
-        {"id": "hub-retire-runtime", "entry": "BindClick(retireButton, retireRuntime);"},
+        {"id": "hub-add-daemon", "group": "hub-operations", "entry": "BindClick(addButton, addConnection);"},
+        {"id": "hub-deploy-daemon", "group": "hub-operations", "entry": "BindClick(deployButton, deployDaemon);"},
+        {"id": "hub-retire-daemon", "group": "hub-operations", "entry": "BindClick(retireDaemonButton, retireDaemon);"},
+        {"id": "hub-provision-runtime", "group": "hub-operations", "entry": "BindClick(provisionButton, provisionRuntime);"},
+        {"id": "hub-retire-runtime", "group": "hub-operations", "entry": "BindClick(retireButton, retireRuntime);"},
         {"id": "hub-open-tutorial", "group": "hub-navigation", "entry": "BindClick(tutorialButton, openTutorial);"},
         {"id": "hub-open-language", "group": "hub-navigation", "entry": "BindClick(languageButton, openLanguage);"},
         {"id": "hub-open-review", "group": "hub-navigation", "entry": "compare.Click += async"},
         {"id": "hub-advanced", "group": "hub-navigation", "entry": "\"hub-advanced-lifecycle\");"},
         {"id": "hub-open-daemon", "group": "hub-card-navigation", "entry": "BindClick(openButton, () => OpenDaemon("},
-        {"id": "hub-refresh", "entry": "BindClick(refreshButton, () => ObserveTopologyOperation("},
+        {"id": "hub-refresh", "group": "hub-operations", "entry": "BindClick(refreshButton, () => ObserveTopologyOperation("},
         {"id": "hub-manage", "group": "hub-card-navigation", "entry": "BindClick(manageButton, manage);"},
         {"id": "hub-open-rule", "group": "hub-card-navigation", "entry": "ruleButton.Click += async"},
         {"id": "hub-open-runtime", "group": "hub-card-navigation", "entry": "row.Click +="},
         {"id": "hub-filter-focus", "group": "hub-filter", "entry": "topologyFilterBox.SelectAll();"},
         {"id": "hub-filter-set", "group": "hub-filter", "entry": "topologyFilterBox.TextChanged +="},
         {"id": "hub-filter-clear", "group": "hub-filter", "entry": "BindClick(clearTopologyFilterButton, ClearTopologyFilter);"},
-        {"id": "hub-refresh-all", "entry": "refreshAllTopologyButton.Click +="},
-        {"id": "hub-close", "entry": "else if (eventArgs.Key == Key.Escape)"}
+        {"id": "hub-refresh-all", "group": "hub-operations", "entry": "refreshAllTopologyButton.Click +="},
+        {"id": "hub-close", "group": "hub-operations", "entry": "else if (eventArgs.Key == Key.Escape)"}
       ]
     },
     {
       "area": "account",
       "source": "SilvortexAccountControl.cs",
       "actions": [
-        {"id": "account-sign-in", "entry": "session.SignInAsync();"},
-        {"id": "account-cancel-sign-in", "entry": "session.CancelSignIn();"},
-        {"id": "account-sign-out", "entry": "session.SignOutAsync()"}
+        {"id": "account-sign-in", "group": "account", "entry": "session.SignInAsync();"},
+        {"id": "account-cancel-sign-in", "group": "account", "entry": "session.CancelSignIn();"},
+        {"id": "account-sign-out", "group": "account", "entry": "session.SignOutAsync()"}
       ]
     },
     {
@@ -73,7 +73,7 @@
       "area": "review",
       "source": "SavedEvidenceWindow.cs",
       "actions": [
-        {"id": "review-live", "entry": "live.IsCheckedChanged +="},
+        {"id": "review-live", "group": "review-source", "entry": "live.IsCheckedChanged +="},
         {"id": "review-verify-records", "group": "review-conditions", "entry": "verifyRecords.IsCheckedChanged +="},
         {"id": "review-alias", "group": "review-conditions", "entry": "WatchInput(side.Alias, side);"},
         {"id": "review-pick-file", "group": "review-conditions", "entry": "pick.Click +="},
@@ -81,8 +81,8 @@
         {"id": "review-revision", "group": "review-conditions", "entry": "WatchInput(side.Revision, side);"},
         {"id": "review-pick-record", "group": "review-conditions", "entry": "record.Click +="},
         {"id": "review-clear-record", "group": "review-conditions", "entry": "remove.Click +="},
-        {"id": "review-select-daemon", "entry": "side.Daemons.SelectionChanged +="},
-        {"id": "review-select-instance", "entry": "side.Choices.SelectionChanged +="}
+        {"id": "review-select-daemon", "group": "review-source", "entry": "side.Daemons.SelectionChanged +="},
+        {"id": "review-select-instance", "group": "review-source", "entry": "side.Choices.SelectionChanged +="}
       ]
     },
     {
@@ -96,13 +96,27 @@
     },
     {
       "area": "review",
+      "source": "SavedEvidenceWindow.Protocol.cs",
+      "actions": [
+        {"id": "review-protocol", "group": "review-protocol", "entry": "protocolMode.SelectionChanged +="},
+        {"id": "review-pick-report", "group": "review-protocol", "entry": "slot.Pick.Click +="},
+        {"id": "review-clear-report", "group": "review-protocol", "entry": "slot.Clear.Click +="},
+        {"id": "review-completed", "group": "review-protocol", "entry": "WatchCount(protocolCompleted);"},
+        {"id": "review-secondary", "group": "review-protocol", "entry": "WatchCount(protocolSecondary);"},
+        {"id": "review-timeouts", "group": "review-protocol", "entry": "WatchCount(protocolTimeouts);"},
+        {"id": "review-retransmissions", "group": "review-protocol", "entry": "WatchCount(protocolRetransmissions);"},
+        {"id": "review-diagnose", "group": "review-protocol", "entry": "diagnose.Click +="}
+      ]
+    },
+    {
+      "area": "review",
       "source": "SavedEvidenceWindow.Handoff.cs",
       "actions": [
         {"id": "review-compare", "group": "review-comparison", "entry": "compare.Click +="},
         {"id": "review-compare-verify", "group": "review-comparison", "entry": "compareVerify.Click +="},
-        {"id": "review-cancel", "entry": "cancelComparison.Click +="},
+        {"id": "review-cancel", "group": "review-progress", "entry": "cancelComparison.Click +="},
         {"id": "review-previous", "group": "review-comparison", "entry": "Identify(previous, \"previous\","},
-        {"id": "review-clear-previous", "entry": "clearPrevious.Click +="}
+        {"id": "review-clear-previous", "group": "review-progress", "entry": "clearPrevious.Click +="}
       ]
     },
     {
@@ -117,10 +131,10 @@
       "area": "review",
       "source": "SavedEvidenceWindow.Restart.cs",
       "actions": [
-        {"id": "review-restart", "entry": "Identify(restart, \"restart\","},
-        {"id": "review-save", "entry": "Action(remember, \"save\","},
-        {"id": "review-restore", "entry": "Action(restore, \"load\","},
-        {"id": "review-forget", "entry": "Action(forget, \"forget\","}
+        {"id": "review-restart", "group": "review-progress", "entry": "Identify(restart, \"restart\","},
+        {"id": "review-save", "group": "review-progress", "entry": "Action(remember, \"save\","},
+        {"id": "review-restore", "group": "review-progress", "entry": "Action(restore, \"load\","},
+        {"id": "review-forget", "group": "review-progress", "entry": "Action(forget, \"forget\","}
       ]
     },
     {
@@ -137,22 +151,22 @@
       "source": "SavedEvidenceWindow.Harness.cs",
       "actions": [
         {"id": "review-run", "group": "review-comparison", "entry": "review.Click +="},
-        {"id": "review-cancel-run", "entry": "cancelReview.Click +="}
+        {"id": "review-cancel-run", "group": "review-progress", "entry": "cancelReview.Click +="}
       ]
     },
     {
       "area": "review",
       "source": "SavedEvidenceWindow.Planner.cs",
       "actions": [
-        {"id": "review-planner", "entry": "Identify(planner, \"planner\","},
-        {"id": "review-set-key", "entry": "setKey.Click +="},
-        {"id": "review-prepare", "entry": "ActionButton(prepare, \"prepare\","},
-        {"id": "review-fresh", "entry": "ActionButton(fresh, \"fresh\","},
-        {"id": "review-generate", "entry": "ActionButton(generate, \"generate\","},
-        {"id": "review-draft", "entry": "Identify(draft, \"planner-input\","},
-        {"id": "review-check", "entry": "ActionButton(checkDraft, \"check\","},
-        {"id": "review-approve", "entry": "ActionButton(approve, \"approve\","},
-        {"id": "review-local-work", "entry": "Content = localWork,"}
+        {"id": "review-planner", "group": "review-planner", "entry": "Identify(planner, \"planner\","},
+        {"id": "review-set-key", "group": "review-planner", "entry": "setKey.Click +="},
+        {"id": "review-prepare", "group": "review-planner", "entry": "ActionButton(prepare, \"prepare\","},
+        {"id": "review-fresh", "group": "review-planner", "entry": "ActionButton(fresh, \"fresh\","},
+        {"id": "review-generate", "group": "review-planner", "entry": "ActionButton(generate, \"generate\","},
+        {"id": "review-draft", "group": "review-planner", "entry": "Identify(draft, \"planner-input\","},
+        {"id": "review-check", "group": "review-planner", "entry": "ActionButton(checkDraft, \"check\","},
+        {"id": "review-approve", "group": "review-planner", "entry": "ActionButton(approve, \"approve\","},
+        {"id": "review-local-work", "group": "review-planner", "entry": "Content = localWork,"}
       ]
     }
   ],
@@ -212,6 +226,25 @@
       "proof": {"path": "crates/leselang-ui/src/lib.rs", "contains": "fn activate_presentation_round_trips_as_a_local_interaction()"}
     }
   ],
+  "product_session": [
+    {"id": "health", "call": "authority.health"},
+    {"id": "orchestra-plan-catalog", "call": "orchestra.plan_catalog", "parameter":{"name":"row","type":"string"}},
+    {"id": "orchestra-history", "call": "orchestra.history", "parameter":{"name":"row","type":"string"}},
+    {"id": "runtime-unregistration-receipt", "call": "runtime.unregistration_receipt", "parameter":{"name":"command_id","type":"string"}},
+    {"id": "leselang-export", "call": "leselang.export_refresh", "parameter":{"name":"row","type":"string"}},
+    {"id": "orchestra-run", "call": "orchestra.request_run"},
+    {"id": "orchestra-cancel", "call": "orchestra.request_cancel"},
+    {"id": "orchestra-retry", "call": "orchestra.request_retry"},
+    {"id": "orchestra-delete", "call": "orchestra.request_delete"},
+    {"id": "runtime-register", "call": "runtime.request_register"},
+    {"id": "runtime-registration-update", "call": "runtime.request_registration_update", "parameter":{"name":"row","type":"string"}},
+    {"id": "runtime-unregister", "call": "runtime.request_unregister", "parameter":{"name":"row","type":"string"}},
+    {"id": "rust-web-console", "call": "orchestra.request_session", "parameter":{"name":"row","type":"string"}},
+    {"id": "reverse-daemon-bootstrap", "call": "lifecycle.request_bootstrap"},
+    {"id": "gewyvern-provision", "call": "lifecycle.request_provision"},
+    {"id": "gewyvern-retire", "call": "lifecycle.request_retire_runtime"},
+    {"id": "daemon-retire", "call": "lifecycle.request_retire_daemon"}
+  ],
   "desktop_bindings": {
     "proof": {"path": "apps/leserpent-lese/tests/desktop.rs", "contains": "fn desktop_catalog_and_all_vm_proposals_agree()"},
     "actions": [
@@ -259,7 +292,45 @@
       {"id": "review-previous", "call": "review.previous"},
       {"id": "review-take-over", "call": "review.take_over"},
       {"id": "review-hand-back", "call": "review.hand_back"},
-      {"id": "review-end-takeover", "call": "review.end_takeover"}
+      {"id": "review-end-takeover", "call": "review.end_takeover"},
+      {"id": "review-protocol", "call": "review.protocol", "parameter": {"name": "value", "type": "string"}},
+      {"id": "review-pick-report", "call": "review.pick_report", "parameter": {"name": "value", "type": "string"}},
+      {"id": "review-clear-report", "call": "review.clear_report", "parameter": {"name": "value", "type": "string"}},
+      {"id": "review-completed", "call": "review.completed", "parameter": {"name": "value", "type": "string"}},
+      {"id": "review-secondary", "call": "review.secondary", "parameter": {"name": "value", "type": "string"}},
+      {"id": "review-timeouts", "call": "review.timeouts", "parameter": {"name": "value", "type": "string"}},
+      {"id": "review-retransmissions", "call": "review.retransmissions", "parameter": {"name": "value", "type": "string"}},
+      {"id": "review-diagnose", "call": "review.diagnose"},
+      {"id": "hub-add-daemon", "call": "hub.add_daemon"},
+      {"id": "hub-deploy-daemon", "call": "hub.deploy_daemon"},
+      {"id": "hub-retire-daemon", "call": "hub.retire_daemon"},
+      {"id": "hub-provision-runtime", "call": "hub.provision_runtime"},
+      {"id": "hub-retire-runtime", "call": "hub.retire_runtime"},
+      {"id": "hub-refresh", "call": "hub.refresh"},
+      {"id": "hub-refresh-all", "call": "hub.refresh_all"},
+      {"id": "hub-close", "call": "hub.request_close"},
+      {"id": "account-sign-in", "call": "account.request_sign_in"},
+      {"id": "account-cancel-sign-in", "call": "account.request_cancel_sign_in"},
+      {"id": "account-sign-out", "call": "account.request_sign_out"},
+      {"id": "review-live", "call": "review.live", "parameter": {"name": "value", "type": "string"}},
+      {"id": "review-select-daemon", "call": "review.select_daemon", "parameters": [{"name": "side", "type": "string"}, {"name": "value", "type": "string"}]},
+      {"id": "review-select-instance", "call": "review.select_instance", "parameters": [{"name": "side", "type": "string"}, {"name": "value", "type": "string"}]},
+      {"id": "review-cancel", "call": "review.cancel"},
+      {"id": "review-clear-previous", "call": "review.clear_previous"},
+      {"id": "review-restart", "call": "review.restart"},
+      {"id": "review-save", "call": "review.request_save"},
+      {"id": "review-restore", "call": "review.request_restore"},
+      {"id": "review-forget", "call": "review.request_forget"},
+      {"id": "review-cancel-run", "call": "review.cancel_run"},
+      {"id": "review-planner", "call": "review.planner"},
+      {"id": "review-set-key", "call": "review.request_set_key"},
+      {"id": "review-prepare", "call": "review.prepare"},
+      {"id": "review-fresh", "call": "review.fresh"},
+      {"id": "review-generate", "call": "review.request_generate"},
+      {"id": "review-draft", "call": "review.draft", "parameter": {"name": "value", "type": "string"}},
+      {"id": "review-check", "call": "review.check"},
+      {"id": "review-approve", "call": "review.request_approve"},
+      {"id": "review-local-work", "call": "review.local_work"}
     ]
   },
   "observations": [

@@ -8,6 +8,11 @@ Its protocol schema is
 [project/status/schema.json](../project/status/schema.json). Markdown roadmaps
 explain intent; they do not maintain a second status table.
 
+The [LeseLang 0.5.3 source check](../project/status/evidence/leserpent_leselang_053_20270101.json)
+and [protocol review baseline](../project/status/evidence/leserpent_protocol_review_20270101.json)
+record local work between 2.10.0 and 2.10.1. The base build used 0.5.2. Neither record
+changes an installed version, the language extraction gates or a maturity score.
+
 ## Model
 
 The catalog is a sparse three-dimensional tensor:
@@ -191,7 +196,7 @@ The distant nuis OS / sirius kernel shell remains a deferred direction.
 
 ## December 30 Calibration
 
-The 2.10.0 catalog carries forward the December 30 calibration: 51 cells and 49
+The 2.10.1 catalog carries forward the December 30 calibration: 51 cells and 49
 coverage requirements. Delivery strength / completion are **93 / 95%**;
 portfolio strength / completion are **90 / 93%**. No scoring or priority
 changes. Two active cells now have evidence for the last quarter of their
@@ -623,12 +628,25 @@ desktop actions, gaps and excluded GUI observations. `validate --json`
 includes `lese_product` and `lese_desktop`: a valid inventory can still
 have unmapped operations. Neither ratio is the GUI chain score, an execution
 permission or an end-to-end test result.
+The [native product profile](leserpent-product-lese.md) adds 17 mappings
+to the original nine. Filter product rows by `binding.profile == "product"`
+before comparing them to `leserpentd --product-catalog`. Five are reads;
+twelve require human decisions. A native and a Web entry for session
+preparation count as one product operation, not two.
 In `lese --json`, `desktop_groups` measures the selected workflow groups
 within `desktop_areas`. A complete group does not imply a complete area.
-For example, the saved review groups cover offline conditions, comparison
-and handoff, not live selection or proposal approval. A side is an
-argument, not another operation. Alias and revision use ordered
-`parameters` (side, value) instead of the single `parameter` field.
+The review inventory covers conditions, comparison, handoff,
+[`review-protocol`](../apps/leserpent-lese/README.md#protocol-review),
+source selectors, progress and the planner. The desktop's ten
+`request_*` bindings carry `requires_human_confirmation: true`; the text
+view marks these `[human confirmation]`. An approval request is not approval,
+and a source selection is not a read. The eight protocol actions are
+registered in source and [checked in local macOS builds](../project/status/evidence/leserpent_protocol_review_20270101.json).
+Seven take one string
+`parameter` named `value`; `review.diagnose()` takes none. A report slot or
+side is an argument, not another operation. Alias, revision, daemon and
+instance selection use ordered `parameters` (side, value) instead of
+the single `parameter` field.
 
 Status validation rejects unknown dimension references, duplicate or non-canonical
 cell IDs, missing contracts, incoherent maturity/completion pairs, invalid

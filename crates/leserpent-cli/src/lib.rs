@@ -321,9 +321,10 @@ pub fn parse_args_with_remote(
             }
             "-h" | "--help" => {
                 return Err(CliError::Usage(format!(
-                    "{USAGE}\n\nAuthenticated read:\n  {}\n\nOffline (no daemon):\n  {}\n\n{REMOTE_TRUST_USAGE}",
+                    "{USAGE}\n\nAuthenticated read:\n  {}\n\nOffline (no daemon):\n  {}\n  {}\n\n{REMOTE_TRUST_USAGE}",
                     evidence::USAGE,
-                    leserpent_protocol::saved_evidence::USAGE
+                    leserpent_protocol::saved_evidence::USAGE,
+                    leserpent_protocol::saved_evidence::protocol_review::USAGE
                 )));
             }
             _ => break,
@@ -1597,6 +1598,9 @@ pub fn render_response(response: &ResponseEnvelope, json: bool) -> Result<String
             receipt.run.approved_by.is_some() || receipt.run.approval_note.is_some(),
             receipt.run.completed_at.is_some(),
             receipt.replayed,
+        )),
+        ProtocolResponse::OrchestraSessionReceipt(_) => Err(CliError::Protocol(
+            "unexpected Orchestra session receipt".into(),
         )),
         ProtocolResponse::OrchestraHistory(_) => Err(CliError::Protocol(
             "unexpected Orchestra history response".into(),

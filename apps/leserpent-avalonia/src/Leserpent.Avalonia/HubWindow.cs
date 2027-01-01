@@ -82,6 +82,11 @@ internal sealed partial class HubWindow : Window
     private readonly Button tutorialButton = HomeAction();
     private readonly Button languageButton = HomeAction();
     private readonly Button compare = HomeAction();
+    private readonly Button addButton = HomeAction();
+    private readonly Button deployButton = HomeAction();
+    private readonly Button retireDaemonButton;
+    private readonly Button provisionButton;
+    private readonly Button retireButton;
     private readonly TextBlock gettingStartedTitle = new()
     {
         Foreground = LeserpentTheme.Primary,
@@ -163,7 +168,7 @@ internal sealed partial class HubWindow : Window
         Action openTutorial,
         Action openLanguage,
         DesktopLocalization localization,
-        SilvortexAccountSession accountSession,
+        ISilvortexAccountActions accountSession,
         HubCaptureReader? captureReader = null,
         TimelineReviewStore? reviews = null)
     {
@@ -184,19 +189,17 @@ internal sealed partial class HubWindow : Window
         FontFamily = new FontFamily("Avenir Next, Segoe UI, sans-serif");
         FlowDirection = localization.FlowDirection;
 
-        var addButton = HomeAction();
         AutomationProperties.SetAutomationId(addButton, "hub-add-daemon");
         BindAction(addButton, DesktopTextKey.AddDaemon, "a11y.add_daemon");
         auditedControls.Add(addButton);
         BindClick(addButton, addConnection);
 
-        var deployButton = HomeAction();
         AutomationProperties.SetAutomationId(deployButton, "hub-deploy-daemon");
         BindAction(deployButton, DesktopTextKey.DeployDaemon, "a11y.deploy_daemon");
         auditedControls.Add(deployButton);
         BindClick(deployButton, deployDaemon);
 
-        var retireDaemonButton = new Button
+        retireDaemonButton = new Button
         {
             Background = LeserpentTheme.Destructive,
             Foreground = Brushes.White,
@@ -210,7 +213,7 @@ internal sealed partial class HubWindow : Window
         auditedControls.Add(retireDaemonButton);
         BindClick(retireDaemonButton, retireDaemon);
 
-        var provisionButton = new Button
+        provisionButton = new Button
         {
             Padding = new Thickness(17, 9),
             Margin = new Thickness(0, 0, 8, 8),
@@ -221,7 +224,7 @@ internal sealed partial class HubWindow : Window
         auditedControls.Add(provisionButton);
         BindClick(provisionButton, provisionRuntime);
 
-        var retireButton = new Button
+        retireButton = new Button
         {
             Background = LeserpentTheme.Destructive,
             Foreground = Brushes.White,
@@ -1561,6 +1564,7 @@ internal sealed partial class HubWindow : Window
         }
         if (trigger == TopologyRefreshTrigger.Operator)
         {
+            LeseRevision++;
             operatorRefreshRequested = true;
             SetStatus(
                 DesktopHubPresentation.Text(
@@ -1634,6 +1638,7 @@ internal sealed partial class HubWindow : Window
         {
             return Task.FromResult(card.State.State.Phase);
         }
+        LeseRevision++;
         if (!topologyRefresh.IsAuthorityRefreshing(card.DaemonId))
             card.StandaloneRefreshRevision = statusRevision;
         return topologyRefresh.RefreshAuthorityAsync(

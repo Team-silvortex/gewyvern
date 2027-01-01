@@ -192,6 +192,19 @@ health result. No remote authority is required to finish this tutorial.
 
 ## Step 6: Open A Runtime Workspace
 
+**To see all instance panels**, open the daemon card itself. Each Gewyvern
+instance has its own native controls inside that window. You do not need to
+open a Web console. If two cards share a name, check the daemon, instance ID
+and revision before selecting an action.
+
+In the [2.10.1 desktop](../leserpent-product-lese.md), **New diagnostic
+session** opens a review for that one instance. **Cancel** leaves the request
+unsent and returns you to the card. You do not need to create a session or
+unregister anything to follow this tutorial.
+
+**To see details for one instance**, use **Inspect runtime** on its card, or
+open the instance directly from the Hub:
+
 If an authority owns a runtime, refresh it to `LIVE`, then choose the runtime
 child. Leserpent waits for an authoritative snapshot at least as new as the Hub
 topology before opening the native workspace. A heartbeat, cache entry, removed

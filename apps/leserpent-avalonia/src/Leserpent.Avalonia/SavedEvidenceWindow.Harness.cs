@@ -92,6 +92,7 @@ internal sealed partial class SavedEvidenceWindow
     {
         if (!CanReview || displayed is not { } view)
             return null;
+        deferredRead = null;
         using var attempt = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         pendingReview = attempt;
         ClearPlanner();

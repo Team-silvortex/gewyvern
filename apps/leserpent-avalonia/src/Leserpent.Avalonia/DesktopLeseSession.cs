@@ -7,7 +7,9 @@ using Avalonia.Threading;
 internal sealed record DesktopLeseRequest(
     int SchemaVersion, string RequestId,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Source = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Observe = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Observe = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? StartOnly = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Profile = null);
 internal sealed record DesktopLesePlan(int SchemaVersion, string RequestId, string Status, string Action,
     string Value, string? Side = null);
 internal sealed record DesktopLeseRule(
@@ -17,7 +19,9 @@ internal sealed record DesktopLeseReceipt(
     string Window, bool Advanced, int FilterLength, bool FilterFocused, int VisibleRows,
     int? Step, string Preference, string? Selected, string? PackSource, string[] PackSources,
     bool? Installed, bool? Busy, DesktopLeseCard[] Cards, DesktopLeseDestination? Destination, DesktopLeseRule? Rule,
-    DesktopLeseReview? Review);
+    DesktopLeseReview? Review,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DesktopProductView? Product = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ProductResult? ProductResult = null);
 
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower,
@@ -38,15 +42,19 @@ internal sealed class DesktopLeseSession(IClassicDesktopStyleApplicationLifetime
     private readonly IDisposable windows = hub.ObserveLeseWindows();
     private string next = "";
     private DesktopLeseRoutes? offered;
+    private readonly object channel = new();
+    private SavedEvidenceWindow.LeseOffer? reviewOffer;
     private HubWindow.LeseCards? cards;
     private HubWindow.LeseArrival? arrival;
+    private IDesktopProductOffer? productOffer;
     private bool active;
 
     public void Dispose() => windows.Dispose();
 
     internal DesktopLeseReceipt Start() => Reply("", "ready", "");
 
-    private DesktopLeseReceipt Reply(string requestId, string status, string action)
+    private DesktopLeseReceipt Reply(string requestId, string status, string action,
+        bool product = false, ProductResult? result = null)
     {
         var view = DesktopLeseRoutes.Read(desktop, hub);
         offered = view;
@@ -54,10 +62,18 @@ internal sealed class DesktopLeseSession(IClassicDesktopStyleApplicationLifetime
         // A modeless child can leave focus in its owner. Only expose control
         // state for the unambiguous route that could accept the next command.
         var window = view.WindowKind;
+        reviewOffer = window == "review" && view.Review != null ? new(view.Review, channel) : null;
         var form = window == "language" ? view.Language?.Form : null;
         cards = window == "hub" ? new HubWindow.LeseCards(hub) : null;
         var destination = arrival?.Read(desktop);
         if (destination == null) arrival = null;
+        destination ??= hub.LeseWizardDestination(desktop);
+        productOffer = product ? destination switch
+        {
+            { Kind: "daemon", State: "open" } => arrival?.ProductOwner?.OfferProduct(desktop, hub),
+            null when window == "hub" => hub.OfferProductForms(desktop, view),
+            _ => null,
+        } : null;
         var editor = window == "rule" ? view.Rule : null;
         var rule = editor == null ? null : new DesktopLeseRule(
             editor.Observation != null, editor.LeseBusy, editor.LeseExample, editor.LeseSourceBytes,
@@ -66,7 +82,8 @@ internal sealed class DesktopLeseSession(IClassicDesktopStyleApplicationLifetime
             window == "hub" && hub.LeseFilterFocused, hub.LeseVisibleRows,
             window == "tutorial" ? view.Tutorial?.Lesson.LeseStep : null, hub.LesePreference,
             form?.LesePreference, form?.LeseSource, form?.LeseSources ?? [], form?.LeseInstalled, form?.LeseBusy,
-            cards?.Visible ?? [], destination, rule, window == "review" ? view.Review?.LeseReadback() : null);
+            cards?.Visible ?? [], destination, rule, window == "review" ? view.Review?.LeseReadback(reviewOffer) : null,
+            productOffer?.View, result);
     }
 
     internal async Task<DesktopLeseReceipt> StepAsync(ReadOnlyMemory<byte> frame, CancellationToken lifetime)
@@ -87,37 +104,63 @@ internal sealed class DesktopLeseSession(IClassicDesktopStyleApplicationLifetime
             if (request is not { SchemaVersion: 1, RequestId.Length: 32 }
                 || !request.RequestId.All(char.IsAsciiHexDigitLower))
                 return Reply("", "invalid", "");
+            var product = request.Profile == "product";
+            if (request.Profile != null && !product || product && request.StartOnly != null)
+                return Reply(request.RequestId, "invalid", "");
             // An observation renews the view, never a previous instruction.
             if (request.Observe is { } observe)
             {
-                if (!observe || request.Source != null) return Reply(request.RequestId, "invalid", "");
-                return Reply(request.RequestId, request.RequestId == id ? "observed" : "stale", "");
+                if (!observe || request.Source != null || request.StartOnly != null)
+                    return Reply(request.RequestId, "invalid", "");
+                return Reply(request.RequestId, request.RequestId == id ? "observed" : "stale", "",
+                    product && request.RequestId == id);
             }
-            if (string.IsNullOrWhiteSpace(request.Source)
+            if (request.StartOnly == false || string.IsNullOrWhiteSpace(request.Source)
                 || Encoding.UTF8.GetByteCount(request.Source) > 1024)
                 return Reply(request.RequestId, "invalid", "");
             if (request.RequestId != id || expected != DesktopLeseRoutes.Read(desktop, hub))
                 return Reply(request.RequestId, "stale", "");
-            if (expected.Blocked) return Reply(id, "disabled", "");
+            var productTarget = productOffer;
+            if (product ? productTarget == null : expected.Blocked) return Reply(id, "disabled", "");
             lifetime.ThrowIfCancellationRequested();
             accepted = true;
-            var reply = await LocalReader.RunAsync(LocalOrchestraServiceSupervisor.ResolveLeseExecutable(),
-                "desktop-plan-v1", frame.ToArray(), 2048, 5, lifetime, requireSilent: true);
+            // start_only changes how the local desktop waits. It is not part
+            // of the VM proposal and cannot relax the one-call grammar.
+            var planFrame = request.StartOnly == true || product
+                ? JsonSerializer.SerializeToUtf8Bytes(request with { StartOnly = null, Profile = null },
+                    DesktopLeseJson.Default.DesktopLeseRequest)
+                : frame.ToArray();
+            var helper = product ? LocalOrchestraServiceSupervisor.ResolveDaemonExecutable()
+                : LocalOrchestraServiceSupervisor.ResolveLeseExecutable();
+            var reply = await LocalReader.RunAsync(helper, product ? "product-plan-v1" : "desktop-plan-v1",
+                planFrame, 2048, 5, lifetime, requireSilent: true);
             var plan = JsonSerializer.Deserialize(reply.Span, DesktopLeseJson.Default.DesktopLesePlan);
-            if (plan is not { SchemaVersion: 1 } || plan.RequestId != id
-                || (plan.Action is "review-alias" or "review-revision"
+            if (plan is not { SchemaVersion: 1 } || plan.RequestId != id || product && plan.Side != null
+                || (plan.Action is "review-alias" or "review-revision" or "review-select-daemon" or "review-select-instance"
                     ? plan.Side is not ("A" or "B") : plan.Side != null))
                 return Reply(id, "invalid_response", "");
             if (plan.Status != "planned")
             {
                 var reason = plan.Status is "compile_error" or "denied" or "invalid_argument" or "execution_error"
                     && plan.Action == "" && plan.Value == "" ? plan.Status : "invalid_response";
-                return Reply(id, reason, "");
+                return Reply(id, reason, "", product);
             }
             lifetime.ThrowIfCancellationRequested();
             action = plan.Action;
+            if (request.StartOnly == true && action is not ("review-compare" or "review-run"))
+                return Reply(id, "invalid_argument", "");
             dispatched = true;
-            var status = await expected.DispatchAsync(desktop, cards, action, plan.Value, plan.Side);
+            if (product)
+            {
+                var outcome = await productTarget!.DispatchAsync(plan, lifetime);
+                return Reply(id, outcome.Status, action, true, outcome);
+            }
+            var dispatch = expected.DispatchAsync(desktop, cards, action, plan.Value, plan.Side, reviewOffer);
+            if (request.StartOnly == true && !dispatch.IsCompleted && expected.Review is { } review
+                && review.TrackLeseRead(channel, id, action, dispatch,
+                    () => !expected.LostResultWindow(DesktopLeseRoutes.Read(desktop, hub), action)))
+                return Reply(id, "pending", action);
+            var status = await dispatch;
             var opened = cards?.Arrival;
             if (opened != null) arrival = opened;
             var committed = DesktopLeseRoutes.Read(desktop, hub);
@@ -154,7 +197,7 @@ internal sealed class DesktopLeseSession(IClassicDesktopStyleApplicationLifetime
 
     internal async Task RunAsync(Stream input, Stream output, CancellationToken lifetime)
     {
-        await WriteAsync(Start());
+        await WriteAsync(Start(), lifetime);
         var buffer = new byte[MaxFrame + 1];
         var used = 0;
         while (!lifetime.IsCancellationRequested)
@@ -169,21 +212,30 @@ internal sealed class DesktopLeseSession(IClassicDesktopStyleApplicationLifetime
             if (end < 0 || end + 1 != used)
             {
                 // Reject an oversized or pipelined frame before any dispatch.
-                await WriteAsync(Reply("", "invalid", ""));
+                await WriteAsync(Reply("", "invalid", ""), lifetime);
                 return;
             }
             var response = await StepAsync(buffer.AsMemory(0, end), lifetime);
-            await WriteAsync(response);
+            // The Hub's Closed event cancels the reader, not its final receipt.
+            // Never wait indefinitely for a vanished parent process on exit.
+            if (response is { Action: "hub-close", Status: "applied" })
+            {
+                using var finish = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                try { await Task.Run(() => WriteAsync(response, finish.Token), finish.Token).WaitAsync(finish.Token); }
+                catch (OperationCanceledException) when (finish.IsCancellationRequested) { }
+                return;
+            }
+            await WriteAsync(response, lifetime);
             if (response.Status == "unknown") return;
             used = 0;
         }
 
-        async Task WriteAsync(DesktopLeseReceipt receipt)
+        async Task WriteAsync(DesktopLeseReceipt receipt, CancellationToken token)
         {
             var bytes = JsonSerializer.SerializeToUtf8Bytes(receipt, DesktopLeseJson.Default.DesktopLeseReceipt);
-            await output.WriteAsync(bytes, lifetime);
-            await output.WriteAsync("\n"u8.ToArray(), lifetime);
-            await output.FlushAsync(lifetime);
+            await output.WriteAsync(bytes, token);
+            await output.WriteAsync("\n"u8.ToArray(), token);
+            await output.FlushAsync(token);
         }
     }
 

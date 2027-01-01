@@ -1,7 +1,7 @@
 use gewyvern::evidence::mqtt::{Event, Frame, Relation, Report, State};
 
 pub(super) const HELP: &str =
-    "gewyvern evidence mqtt --report REPORT.json [--client-completed N] [--json]
+    "gewyvern evidence mqtt --report REPORT.json [--client-completed N] [--json | --review-json]
   Read a capture-mqtt v1 broker report or a separate ordered
   mqtt311_exchange_trace v1 file with both directions and local session tags.
   Only the trace can link connections, PUBLISH retries and QoS handshakes.

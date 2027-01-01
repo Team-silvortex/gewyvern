@@ -1,8 +1,8 @@
 # Leserpent Lese rules, visits and desktop actions
 
 This Rust host embeds the independent, MIT-licensed LeseLang VM.
-Gewyvern 2.10.0 pins the
-[LeseLang 0.5.2 source](https://github.com/Team-silvortex/leselang/tree/18e6d83c0eacebb96969839f1cd5e781ce6d22a5).
+The current Gewyvern checkout pins the
+[LeseLang 0.5.3 source](https://github.com/Team-silvortex/leselang/tree/4bf946f7304e55247e1cd7b174502834cfd5a697).
 Its own Cargo workspace and [lock](Cargo.lock) keep the standalone VM out of
 the product's compatibility graph while sharing the same language revision.
 The private host package version is not the VM version. No sibling checkout, Node, sign-in
@@ -11,10 +11,29 @@ rules. No automatic fallback interprets them as another language profile.
 
 ## Desktop actions
 
-**Since 2.9.9.** This is an opt-in local desktop session, not
+**Desktop session since 2.9.9.** This is an opt-in local desktop session, not
 an extension of the read-only card editor, evidence reader or model harness.
 Build this workspace as below and put the matching `leserpent-lese` helper
 beside the [Avalonia executable](../leserpent-avalonia/README.md).
+
+The [source inventory](../../docs/leserpent-gui-function-chains.md#lese-action-parity)
+maps **83/83 audited desktop actions** (including **46/46 review actions**).
+The separate [product inventory](../../docs/leserpent-product-lese.md) maps
+**26/26** operation families. Its 17 additional calls are planned by
+`leserpentd` and offered by native windows under `profile: "product"`.
+They do not expand the 83-action desktop grammar or authorize unattended
+changes. The two totals overlap.
+The December 30, 2026 native runs covered 45 bindings, including 19 review
+actions. They predate the eight [protocol review calls](#protocol-review).
+The [January 1 baseline](../../project/status/evidence/leserpent_protocol_review_20270101.json)
+and [0.5.3 rerun](../../project/status/evidence/leserpent_leselang_053_20270101.json)
+exercised the then-current 53 in local macOS builds, including protocol review.
+The [subsequent macOS arm64 window runs](../../project/status/evidence/leserpent_desktop_coverage_20270101.json)
+also exercised the **30 additional bindings**. Across the 83 distinct actions
+in each run, 77 were applied, five were requests only, and the empty key
+dialog was cancelled. Opening a manual form does not submit it. These local
+builds used fixtures, not real accounts, service responses or a paid model.
+They do not establish which version is installed on a user's machine.
 
 1. Start the desktop executable with `--verify-desktop-lese --stdio` to try a
    disposable Hub with one blue local row and one green remote row on
@@ -46,6 +65,10 @@ desktop. Reopening a closed Hub does not inherit control.
 | Hub filter | `hub.filter_focus()`, `hub.filter_set(text: "green")`, `hub.filter_clear()` |
 | Visible Hub card | `hub.open_rule(card: "<card>")`, `hub.open_daemon(card: "<card>")`, `hub.manage(card: "<card>")` |
 | Visible runtime row | `hub.open_runtime(row: "<row>")` |
+| Open a manual form | `hub.add_daemon()`, `hub.deploy_daemon()`; with Advanced expanded: `hub.retire_daemon()`, `hub.provision_runtime()`, `hub.retire_runtime()` |
+| Request refresh | `hub.refresh()` (exactly one visible card), `hub.refresh_all()` |
+| Close Hub (empty filter) | `hub.request_close()` |
+| Current account button | `account.request_sign_in()`, `account.request_cancel_sign_in()`, `account.request_sign_out()` |
 | Card rule editor | `rule.edit(source: "fn main() = true")`, `rule.run()`, `rule.reset()`, `rule.close()` |
 | Tutorial | `tutorial.select(step: 3)`, `tutorial.previous()`, `tutorial.next()` (finishes on step 6), `tutorial.close()` |
 | Language choice | `language.select(preference: "zh-CN")`, `language.apply()`, `language.cancel()` |
@@ -57,7 +80,16 @@ remove affect the pack store immediately. For example, after installing the
 sample, `installed: true` and `selected: "pt-BR"` can coexist with
 `preference: "en"`. Apply saves the new language. Cancel discards only the
 pending choice. Opening the review window stops Hub actions while the modal
-dialog is up. Only the [saved review calls](#saved-review) apply there.
+dialog is up. Only the [review calls](#saved-review) apply there.
+
+**Consent.** The catalog marks ten `request_*` calls with
+`requires_human_confirmation: true`. Each asks once in a desktop dialog
+that Lese cannot answer. Declining returns `cancelled`; acceptance does
+not bypass a changed view, account or control. Only the displayed account
+action is eligible. For account and refresh calls, `requested` confirms
+dispatch, not a completed sign-in, sign-out, cancellation or fresh data.
+For the five forms, `destination.kind: "manual-wizard"` and `state: "open"`
+confirm navigation only. The channel is `blocked` while the person uses the form.
 
 **Try a card check.** Start in the sample Hub. Send each of these as a
 separate program with the latest request ID. Substitute the handle from
@@ -103,14 +135,17 @@ confirms the window only, not successful data loading. A missing destination
 does not confirm completion. A stale or stopped session drops its pending
 launches; reconnecting does not resume them. A window opened manually after
 reconnection is not the original destination, even for the same row.
-Of these card destinations, only the rule
-editor accepts commands. A connection, session or workspace leaves the
-channel `blocked` until the user returns to the Hub.
+Of these card destinations, only the rule editor accepts ordinary desktop
+commands. A connection, session or workspace leaves that profile `blocked`.
+The [product profile](../../docs/leserpent-product-lese.md#try-a-read-without-a-daemon)
+can separately offer a small set of actions for the daemon opened on this
+channel. Use `profile: "product"` and `observe: true`, and check the returned
+`product`. Never reuse a Hub row as a product row.
 
 The Rust helper's `--desktop-catalog` describes parameters and limits.
-`desktop-plan-v1` accepts the same request object (a caller-generated
-32-character lowercase hexadecimal ID for a standalone dry run). It compiles
-one direct literal call in the Lese VM. A `planned` result **never changes
+`desktop-plan-v1` accepts only `schema_version`, `request_id` and `source`.
+For a standalone dry run, generate an ID of 32 lowercase hex digits. The VM
+compiles one direct literal call. A `planned` result **never changes
 a control**. Only the desktop checks the original window, current view
 and available control before dispatch. Requests are at most 8192 bytes,
 source at most 1024 UTF-8 bytes (including the escaped draft and outer
@@ -123,7 +158,7 @@ one. Invalid envelopes without a trustworthy ID use the empty string.
 
 - `stale`: an offer is no longer current, even after opening and closing
   another window or changing a choice back. Re-read the view and decide again.
-- `superseded`: the operation ran, but the view changed before readback.
+- `superseded`: the view changed during confirmation or before readback.
   Another window opening and closing during a review or rule check is
   enough. A result can still exist in the original window. Observe it
   when that window is unambiguous again; do not replay the action.
@@ -143,15 +178,27 @@ pack stream and a local sample catalog instead of a real provider.
 ### Saved Review
 
 Open with `fn main() = hub.open_review()`. Wait for `window: "review"`
-and inspect `review.disabled_reason`, `busy` and `owner`. This route is
-for the **saved files** view only. If a connected view, remembered work
-or a planner is in control, resolve it in the window first. These calls
-cannot select a daemon, approve a proposal, forget work or close the window.
+and inspect `review.disabled_reason`, `busy` and `owner`. Comparisons and
+checks require **saved files**. Source selection, checkpoints and the
+planner have separate guards. Lese cannot close the review window.
 An attached saved session reports `remembered`. A later conflicting save
 reports `conflict`, while an unavailable store reports `unavailable`.
 Neither failure means the work was saved. A reason of `null` is not an
 exclusive grant: also check the owner, busy flag and the specific control.
 
+**Source selection.** When `review.sources` is offered, use
+`fn main() = review.live(value: "off")` for saved files. In `"on"` mode,
+`review.select_daemon(side: "A", value: "<daemon>")` and
+`review.select_instance(side: "B", value: "<instance>")` change selectors
+only. Either takes `"A"` or `"B"`. Use the matching `review.sources.a` or
+`.b` list (`daemons.handles` or `instances.handles`). Each visible selector
+offers at most 128 opaque handles (`d` or `i` plus 32 lowercase hex digits).
+`total` may be larger. Handles belong to one reply, side and selector;
+read a fresh list after every choice. Never send a name, ID or index.
+
+**Checkpoints.** `review.restart()` toggles the progress panel. When open,
+check `review.progress.can_save`, `can_restore` or `can_forget` before
+`review.request_save()`, `review.request_restore()` or `review.request_forget()`.
 When local progress is configured for a saved-file review, the optional
 `review.checkpoint` reports **this window's last observation**, not the
 current contents of another window or a grant to write:
@@ -166,6 +213,12 @@ current contents of another window or a grant to write:
   `current`, `work` and `full_receipt` separately.
 - `conflict` or `unavailable` stops saving here. `invalid` and
   `requires_session` mean the stored selection could not be restored.
+
+Restoring a connected selection can return `applied` with
+`disabled_reason: "connected"` instead of a saved checkpoint. This selects
+both sources in the current Hub without reading them. If either is absent,
+the original inputs stay in place. Once attached, the connected session
+stays under manual control.
 
 An old offer cannot cross a restore, forget or window change. When the
 route is `blocked`, there is no review payload. Observe again after the
@@ -183,9 +236,10 @@ the desktop; it reads the files locally without starting a service.
 | Identify a record | `review.alias(side: "A", value: "east/dns")`, `review.revision(side: "A", value: "7")` |
 | Compare and check | `review.compare()`, `review.compare_verify()`, `review.run()`, `review.continue()` |
 | Toggle explanations or the preceding answer | `review.why()`, `review.previous()` |
+| Clear the expanded preceding answer | `review.clear_previous()` when `review.progress.can_clear_previous` |
 | Pause, return and continue, or return without running | `review.take_over()`, `review.hand_back()`, `review.end_takeover()` |
 
-Each side is `"A"` or `"B"`. Only alias and revision take two named
+Each side is `"A"` or `"B"`. In this table only alias and revision take two named
 literal arguments. An alias has two slash-separated parts, each 1–96 ASCII
 letters, digits, underscores, dots or hyphens, starting with a letter or
 digit. A revision is a positive decimal u64 string without leading zeros.
@@ -242,6 +296,108 @@ only an untouched `paused` view with `can_release: true` allows that call.
 For repeatable window tests, use `--verify-desktop-lese --review <absolute-path-to-docs/examples>`.
 This variant supplies fixture selections; use `--verify-desktop-lese --stdio`
 for actual system pickers.
+
+#### Saved reads and cancellation
+
+Use `start_only: true` only for `review.compare()` with saved files or
+`review.run()` on a displayed comparison. This desktop JSON field is not a
+Lese argument. Omit it to wait normally; `false` is invalid. Never include
+it with `review.compare_verify()` or `observe`:
+
+```json
+{"schema_version":1,"request_id":"<next_request_id>","source":"fn main() = review.compare()","start_only":true}
+```
+
+The reply may already be final. On `pending`, observe with the **next** ID
+and match `review.progress.visit.request_id` to the **original** request,
+`action` to `review-compare` or `review-run`, then read the visit's `status`.
+`observed` alone does not confirm completion. Do not replay a missing visit.
+
+For this channel's pending comparison use `review.cancel()` if `can_cancel`;
+for its verification use `review.cancel_run()` if `can_cancel_run` in
+`review.progress`. Neither can stop a person's read. `applied` acknowledges
+cancellation, not worker exit. Observe until both `review.busy` and
+`review.draining` are false before starting another read.
+
+#### Saved planner
+
+After a saved comparison, start with the planner collapsed and rows pending.
+Send each line as a **separate program** with the latest desktop ID.
+Replace `<card-id>` with `review.planner.request_id` from the prepared card,
+not the desktop ID. This local example abstains by supplying empty source:
+
+```lese
+fn main() = review.planner()
+fn main() = review.local_work()
+fn main() = review.prepare()
+fn main() = review.draft(value: "{\"request_id\":\"<card-id>\",\"source\":\"\"}")
+fn main() = review.check()
+```
+
+The first two toggle the planner and its work details. Prepare offers
+pending rows; use `review.fresh()` instead only when none remain. For a
+[single-row proposal](#single-row-proposals), choose a row from
+`review.planner.controls` and escape the proposal JSON as above. Check
+preflights locally. Neither a preview nor abstention credits a row.
+
+`review.request_set_key()` opens a separate key dialog after consent;
+`review.request_generate()` asks to contact the provider, not to run a read.
+Only when `can_approve` is true can `review.request_approve()` ask the person
+to approve that exact preview for one row, never a full receipt. Readback
+omits keys, prompts, drafts and source. `review.cancel_run()` can also
+discard an eligible Lese-owned offer or preview. Focusing or editing the
+draft by hand withdraws that control, even after undo.
+The disposable desktop never receives a credential writer or a live model
+provider. Its interactive `--stdio` session has no progress store or live
+source choices; use the built-in `--review` probe to exercise those controls
+with temporary data. Only this probe can answer its own consent dialogs.
+
+#### Protocol review
+
+**Since Gewyvern 2.10.1.** The `review-protocol` group has
+8/8 calls registered. A `planned` reply does not mean the desktop selected
+a file, changed the form or ran a diagnosis.
+
+| Purpose | One call per offer, after `fn main() =` |
+| --- | --- |
+| Choose a review mode | `review.protocol(value: "dns")` |
+| Pick a file for a slot or clear its selection | `review.pick_report(value: "report")`, `review.clear_report(value: "report")` |
+| Set completed and secondary counts | `review.completed(value: "1")`, `review.secondary(value: "0")` |
+| Set timeout and retransmission counts | `review.timeouts(value: "0")`, `review.retransmissions(value: "0")` |
+| Request a diagnosis | `review.diagnose()` |
+
+Only `review.diagnose()` takes no arguments. The other seven calls each
+take one string named `value`, never `side`.
+
+- **Mode:** `"off"` returns to the comparison form; `"saved"` is for reading
+  a saved summary. The protocol names are `dns`, `http`, `http2`, `grpc`,
+  `otlp`, `redis`, `postgres`, `mysql`, `memcached`, `mqtt`, `kafka`, `amqp`,
+  `nats` and `smtp`. Use the exact lowercase spelling.
+- **Slot:** `"report"` is the primary input (UDP for DNS). The other slots
+  are `"tcp"` and `"status"`. Neither call accepts a path or `"udp"`.
+- **Counts:** `review.completed(value: "")` clears the field;
+  `review.completed(value: "0")` records zero. All four counts use the same
+  rule: an empty string or decimal digits from `"0"` to
+  `"18446744073709551615"`, without signs, spaces or leading zeros.
+
+For the [DNS example](../../docs/leserpent-protocol-review.md), enter
+`saved` mode, pick the `report` slot in the host and request a diagnosis.
+Inspect `review.protocol.result.origin` and
+`review.protocol.result.review.assessment`. Expect `saved` and `gaps`,
+even though the step status is `applied`. To separate a count difference
+from evidence gaps, read `result.review.evidence` before the numerical comparison.
+
+When `result` is null, check `review.protocol.feedback`:
+
+| Feedback | Next step |
+| --- | --- |
+| `draining` | The old read is finishing without credit. Wait for `busy: false`, then observe again. |
+| `missing_host` | Check the desktop's `leserpentd` helper. Even saved summaries need it. |
+| `unavailable` | No compatible Gewyvern reader. A saved summary is still usable. |
+| `limited` | The input cannot support that comparison. Omit counts or choose a suitable file. |
+
+After an edit, observe again before retrying.
+The timeline's `current` and `full_receipt` do not certify a protocol report.
 
 ## Timeline Harness
 
@@ -436,7 +592,7 @@ native executables.
 - Exit 2 with a comparison means the rule could not be evaluated:
   `unreadable`, `unavailable`, `compile_error` (one-based line and column
   when available), `not_boolean`, `no_reads`, `read_failed` or `execution_error`.
-  LeseLang 0.5.2 points to the first invalid escape rather than the
+  Since LeseLang 0.5.2 the diagnostic points to the first invalid escape rather than the
   opening quote. Count Unicode scalar values, not UTF-8 bytes or UTF-16
   units, for columns. The response does not echo the rule.
   A constant is not evidence. Invalid CLI arguments exit 2 without comparing.

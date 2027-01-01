@@ -7,6 +7,7 @@ internal sealed partial class SavedEvidenceWindow
 {
     // Only the test host can supply a selection. The action never carries a path.
     internal Func<string, Task<string?>>? LeseTestPicker { get; set; }
+    private Func<string[], CancellationToken, Task<SavedComparison>>? LeseTestReader { get; set; }
 
     private Task<string> PickConditionAsync(RoutedEventArgs e, string key, string title, string extension,
         Action<string> select)

@@ -100,6 +100,9 @@ internal sealed partial class HubWindow
     // Do not promote that acknowledgement to an open workspace or retry it.
     internal sealed class LeseArrival(string key, string kind, Window window, RemoteMainWindow.WorkspaceReadback? runtime = null)
     {
+        internal RemoteMainWindow? ProductOwner => kind == "daemon" ? window as RemoteMainWindow : null;
+        internal Window? ManualWindow => kind == "manual-wizard" ? window : null;
+
         internal DesktopLeseDestination? Read(IClassicDesktopStyleApplicationLifetime desktop)
         {
             if (!window.IsVisible || !desktop.Windows.Contains(window)) return null;

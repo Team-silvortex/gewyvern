@@ -22,6 +22,10 @@ pub struct CompletionCheck {
 }
 
 impl CompletionCheck {
+    pub(crate) fn before_check(&self) -> Assessment {
+        self.before_check
+    }
+
     /// Replace a comparison on the same decoded window. A stale mismatch
     /// is not an evidence gap; a gap already present before the check is.
     pub fn replace(

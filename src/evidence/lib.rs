@@ -1,15 +1,17 @@
 //! Shared wire-independent contracts for native saved-report readers.
+mod catalog;
 mod completion;
 pub mod framed;
 pub mod machine;
 pub mod observations;
+pub mod review;
 pub mod stream;
 pub mod tcp;
 
 pub use completion::{CompletionCheck, CompletionRelation};
 pub use tcp::Counters as TcpCounters;
 
-#[derive(Clone, Copy, Debug, serde::Serialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Assessment {
     Observed,

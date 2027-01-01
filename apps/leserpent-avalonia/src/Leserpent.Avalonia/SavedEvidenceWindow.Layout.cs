@@ -144,7 +144,7 @@ internal sealed partial class SavedEvidenceWindow
         if (!CanCompare || reviewOwner == ReviewOwner.Returning) return null;
         var epoch = reviewEpoch;
         var request = new object();
-        var result = await (verify ? CompareAndVerifyAsync(request) : CompareAsync(reveal: request));
+        var result = await (verify ? CompareAndVerifyAsync(request) : CompareAsync(LeseTestReader, reveal: request));
         // Do not scroll a person away from a later visit or an edit in progress.
         if (epoch != reviewEpoch || !CanReveal(request)
             || string.IsNullOrEmpty(summary.Text) || changed.IsVisible) return result;

@@ -27,13 +27,30 @@ internal sealed partial class SavedEvidenceWindow
             Require(!json.Contains("dns-saved") && !json.Contains("dns-overlap") && !json.Contains("runtime")
                 && !json.Contains("dns-binding") && !json.Contains("east/dns") && !json.Contains("west/dns")
                 && !json.Contains(Path.GetFullPath(examples)) && !json.Contains("sha256")
-                && !json.Contains("generation\""), "private fields in public response");
+                && !json.Contains("generation\"") && !json.Contains("synthetic.json")
+                && !json.Contains("dns-review.json"), "private fields in public response");
             if (answer.Previous != null)
             {
                 using var document = JsonDocument.Parse(json);
                 var history = document.RootElement.GetProperty("review").GetProperty("previous");
                 Require(history.EnumerateObject().Select(p => p.Name).ToHashSet()
                     .SetEquals(["assessment", "timeline"]), "history retained more than the rendered observation");
+            }
+            if (answer.Protocol?.Result is { } result)
+            {
+                using var document = JsonDocument.Parse(json);
+                var frame = document.RootElement.GetProperty("review").GetProperty("protocol").GetProperty("result");
+                var coverage = frame.GetProperty("review").GetProperty("coverage");
+                var names = coverage.EnumerateObject().Select(p => p.Name).ToHashSet();
+                Require(result.Review.Protocol == "dns"
+                    ? names.SetEquals(["source", "udp", "tcp_candidates", "tcp_incomplete"])
+                    : names.SetEquals(["source", "connections", "gap_connections", "incomplete", "comparable"]),
+                    "coverage keys differ from the offline CLI");
+                if (result.Origin == "saved")
+                {
+                    using var example = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(examples, "dns-review.json")));
+                    Require(JsonElement.DeepEquals(frame.GetProperty("review"), example.RootElement), "saved review changed");
+                }
             }
             return answer;
         }
@@ -52,6 +69,7 @@ internal sealed partial class SavedEvidenceWindow
         }));
         Require(Read() is { DisabledReason: null, Owner: "ready", FileA: false, FileB: false,
             RuleSelected: false, Current: null, CanTakeOver: false }, "unexpected initial state");
+        await ProbeProtocolReviewAsync(root, Step, observe, Read);
         await Step("review.run()", "review-run", "disabled");
         await Step("review.why()", "review-why", "disabled");
         await Step("review.hand_back()", "review-hand-back", "disabled");
@@ -88,6 +106,13 @@ internal sealed partial class SavedEvidenceWindow
             Work: { CheckedNow: ["timeline.recorded"], Pending: [] } }
             && summary.Text == Text("overlapping_facts") && ruleResult.Text == Text("rule_passed"), "first receipt");
         CheckTimeline(displayed!);
+        var original = displayed;
+        await Step("review.protocol(value: \"saved\")", "review-protocol");
+        Require(Read() is { Current: null, FullReceipt: false, Work: null, CanTakeOver: false,
+            Protocol: { Report: false, Result: null } }, "hidden timeline leaked into report view");
+        await Step("review.protocol(value: \"off\")", "review-protocol");
+        Require(ReferenceEquals(displayed, original) && Read() is { Current.Rule: "passed", FullReceipt: true,
+            FileA: true, FileB: true, Protocol: null }, "mode switch replaced timeline evidence");
 
         await Step("review.since(value: \"1797163200136\")", "review-since");
         Require(Read() is { Current: null, FullReceipt: false, Work: null, HasPrevious: true,
@@ -451,6 +476,168 @@ internal sealed partial class SavedEvidenceWindow
         finally { visitRow = row; }
         if (read() is not { HasPrevious: false, Work: { Pending: [], CheckedNow: ["timeline.recorded"] } })
             throw new InvalidDataException("History hid an independently confirmed read");
+    }
+
+    private async Task ProbeProtocolReviewAsync(string root, DesktopStep Step, Func<Task> observe,
+        Func<DesktopLeseReview> read)
+    {
+        CheckProtocolCountUnits();
+        static void Expect(bool ok, string detail)
+        {
+            if (!ok) throw new InvalidDataException("Desktop protocol review: " + detail);
+        }
+        DesktopLeseProtocol View() => read() is { Protocol: { } state, Current: null, Work: null,
+            FullReceipt: false, CanExplain: false, CanContinue: false, Checkpoint: null }
+            ? state : throw new InvalidDataException("Wrong review mode");
+        string Fixture(string name) => Path.GetFullPath(Path.Combine(root, "..", "fixtures",
+            $"{name}-synthetic.json"));
+        await Step("review.protocol(value: \"saved\")", "review-protocol");
+        await AwaitReviewActivationAsync();
+        Expect(View() is { Mode: "saved", Valid: false, Result: null } && !form.IsEffectivelyVisible,
+            "saved summary initial state");
+        await Step("review.run()", "review-run", "disabled");
+        await Step("review.completed(value: \"1\")", "review-completed", "disabled");
+        await Step("review.pick_report(value: \"tcp\")", "review-pick-report", "disabled");
+        await Step("review.diagnose()", "review-diagnose", "failed");
+        Expect(View().Feedback == "invalid", "missing selection");
+        LeseTestPicker = _ => Task.FromResult<string?>(null);
+        await Step("review.pick_report(value: \"report\")", "review-pick-report", "cancelled");
+        LeseTestPicker = _ => Task.FromResult<string?>(Path.Combine(root, "dns-review.json"));
+        await Step("review.pick_report(value: \"report\")", "review-pick-report");
+        var missingHost = await DiagnoseAsync((_, _) => throw new FileNotFoundException("leserpentd"));
+        Expect(missingHost == "failed" && ProtocolState() is { Feedback: "missing_host", Result: null }
+            && protocolMessage.IsEffectivelyVisible && protocolMessage.Text == P("missing_host"),
+            "missing local host suggested opening another summary");
+        await observe();
+        await Step("review.diagnose()", "review-diagnose");
+        var saved = View().Result!;
+        UpdateLayout();
+        CheckInBody(protocolMessage, "saved review");
+        CheckInBody(protocolResult.Children[0], "saved origin");
+        Expect(saved is { Origin: "saved", Review: { Protocol: "dns", Assessment: "gaps",
+            Completion: { Client: 1, Observed: 1 }, Coverage.Udp: { QueryOnly: 1, ResponseOnly: 1,
+                AmbiguousId: 1, Incomplete: true } } } && protocolMessage.Text == P("gaps")
+            && protocolResult.IsEffectivelyVisible, "matching counts did not repair gaps");
+        await Step("review.clear_report(value: \"report\")", "review-clear-report");
+        Expect(View() is { Valid: false, Result: null, Feedback: null } && !protocolResult.IsEffectivelyVisible,
+            "cleared report retained a result");
+        await Step("review.protocol(value: \"dns\")", "review-protocol");
+        LeseTestPicker = _ => Task.FromResult<string?>(Fixture("dns-evidence-repeats"));
+        await Step("review.pick_report(value: \"report\")", "review-pick-report");
+        await Step("review.completed(value: \"1\")", "review-completed");
+        await Step("review.timeouts(value: \"1\")", "review-timeouts");
+        await Step("review.retransmissions(value: \"1\")", "review-retransmissions");
+        await Step("review.secondary(value: \"0\")", "review-secondary", "disabled");
+        Expect(View() is { Mode: "dns", Valid: true, Timeouts: "1", Retransmissions: "1" }, "DNS inputs");
+        bool reader = File.Exists(Path.Combine(AppContext.BaseDirectory,
+            OperatingSystem.IsWindows() ? "gewyvern.exe" : "gewyvern"));
+        if (reader)
+        {
+            await Step("review.diagnose()", "review-diagnose");
+            Expect(View().Result == (saved with { Origin = "recomputed" }), "DNS differs from portable summary");
+        }
+        else
+        {
+            await Step("review.diagnose()", "review-diagnose", "failed");
+            Expect(View() is { Feedback: "unavailable", Result: null }, "missing reader");
+        }
+        protocolCompleted.Text = "not-a-counter";
+        Expect(ProtocolState() is { Completed: null, Valid: false, Feedback: null, Result: null },
+            "manual edit retained count or result");
+        protocolCompleted.Text = "1";
+        await Step("review.diagnose()", "", "stale");
+        var late = new TaskCompletionSource<ProtocolReadback>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pending = DiagnoseAsync((_, _) => late.Task);
+        protocolCompleted.Text = "2";
+        protocolCompleted.Text = "1";
+        Expect(ReviewDraining && !diagnose.IsEffectivelyEnabled
+            && protocolMessage.IsEffectivelyVisible && protocolMessage.Text == Text("takeover_drain")
+            && ProtocolState() is { Feedback: "draining", Result: null }, "no feedback while old reader drained");
+        late.SetResult(saved with { Origin = "recomputed" });
+        Expect(await pending == "superseded" && !ReviewDraining && !protocolMessage.IsVisible
+            && diagnose.IsEffectivelyEnabled && ProtocolState() is { Result: null, Feedback: null }, "late result");
+        await observe();
+        await Step("review.protocol(value: \"smtp\")", "review-protocol");
+        await Step("review.secondary(value: \"1\")", "review-secondary");
+        Expect(View() is { Report: false, Retransmissions: null, Completed: null, Secondary: "1" },
+            "switch retained incompatible conditions");
+        if (reader) await ProbeConnectionReportsAsync(Step, Fixture, View);
+        await Step("review.protocol(value: \"off\")", "review-protocol");
+        Expect(read().Protocol == null && !busy && form.IsEffectivelyVisible, "return to timeline");
+        LeseTestPicker = null;
+        Console.WriteLine($"desktop protocol review valid: saved=true recomputed={(reader ? 14 : 0)} " +
+            "stale=discarded picker=fixture drain_feedback=true missing_host=simulated count_units=5");
+    }
+
+    private static void CheckProtocolCountUnits()
+    {
+        static ProtocolReadback Read(ProtocolReview review)
+        {
+            var input = new ProtocolReadback(1, "saved", review);
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(input, ProtocolReviewJson.Default.ProtocolReadback);
+            return ProtocolReviewClient.Decode(bytes, null);
+        }
+
+        foreach (var protocol in new[] { "smtp", "otlp", "kafka", "amqp", "nats" })
+        {
+            var unit = ProtocolReviewClient.SecondaryFlag(protocol)!["--client-".Length..].Replace('-', '_');
+            var claim = new ProtocolReview(1, "protocol_review", protocol, "observed", "observed",
+                new(1, 1), new(unit, 2, 2), new("connections", 1, 0, null, true));
+            var difference = claim with { Assessment = "gaps", Secondary = new(unit, 2, 1) };
+            if (Read(difference).Review != difference)
+                throw new InvalidDataException("Client disagreement must remain reviewable");
+            var subset = protocol is "smtp" or "otlp";
+            try { Read(claim); }
+            catch (InvalidDataException) when (subset) { continue; }
+            if (subset) throw new InvalidDataException("Accepted an impossible observed subset: " + protocol);
+        }
+    }
+
+    private async Task ProbeConnectionReportsAsync(DesktopStep step, Func<string, string> fixture,
+        Func<DesktopLeseProtocol> view)
+    {
+        (string Name, string File, ulong Count, ulong? Extra, string Verdict)[] cases =
+        [
+            ("http", "timing", 4, null, "observed"), ("http2", "ordered", 2, null, "observed"),
+            ("grpc", "status", 3, null, "observed"), ("otlp", "grpc", 5, 2, "observed"),
+            ("redis", "timing", 8, null, "gaps"), ("postgres", "pending", 1, null, "gaps"),
+            ("mysql", "recovery", 11, null, "observed"), ("memcached", "pipeline", 8, null, "observed"),
+            ("mqtt", "resume", 2, null, "observed"), ("kafka", "retry", 4, 1, "observed"),
+            ("amqp", "channels", 6, 3, "observed"), ("nats", "requests", 3, 3, "observed"),
+            ("smtp", "recovery", 3, 1, "observed"),
+        ];
+        foreach (var (name, sample, count, extra, verdict) in cases)
+        {
+            await step($"review.protocol(value: \"{name}\")", "review-protocol");
+            LeseTestPicker = _ => Task.FromResult<string?>(fixture($"{name}-evidence-{sample}"));
+            await step("review.pick_report(value: \"report\")", "review-pick-report");
+            await step($"review.completed(value: \"{count}\")", "review-completed");
+            if (extra != null) await step($"review.secondary(value: \"{extra}\")", "review-secondary");
+            await step("review.diagnose()", "review-diagnose");
+            if (view().Result is not { Origin: "recomputed", Review: { } review }
+                || review.Protocol != name || review.Assessment != verdict || review.Evidence != verdict
+                || review.Completion != new ProtocolCounts(count, count)
+                || review.Secondary?.Observed != extra || review.Secondary?.Client != extra
+                || !protocolMessage.IsEffectivelyVisible || protocolMessage.Text != P(verdict))
+                throw new InvalidDataException($"Desktop protocol mismatch: {name}");
+        }
+        await step("review.secondary(value: \"0\")", "review-secondary");
+        await step("review.diagnose()", "review-diagnose");
+        if (view().Result?.Review is not { Protocol: "smtp", Assessment: "gaps", Evidence: "observed",
+            Secondary: { Unit: "accepted_messages", Client: 0, Observed: 1 } }
+            || !protocolMessage.IsEffectivelyVisible || protocolMessage.Text != P("mismatch"))
+            throw new InvalidDataException("Lost protocol count disagreement");
+        await step("review.protocol(value: \"http\")", "review-protocol");
+        LeseTestPicker = _ => Task.FromResult<string?>(fixture("http-evidence-prefix"));
+        await step("review.pick_report(value: \"report\")", "review-pick-report");
+        await step("review.completed(value: \"1\")", "review-completed");
+        await step("review.diagnose()", "review-diagnose", "failed");
+        if (view() is not { Feedback: "limited", Result: null, Report: true, Completed: "1" })
+            throw new InvalidDataException("Unsupported comparison misreported");
+        await step("review.completed(value: \"\")", "review-completed");
+        await step("review.diagnose()", "review-diagnose");
+        if (view().Result?.Review is not { Assessment: "observed", Completion: null, Coverage.Comparable: false })
+            throw new InvalidDataException("Failed to read the same file without a client count");
     }
 
     private async Task ProbeLeseInterventionAsync(DesktopStep Step, Func<Task> observe,

@@ -10,6 +10,7 @@ use std::{fmt, path::Path};
 mod binding;
 pub mod harness;
 mod lese;
+pub mod protocol_review;
 pub mod session;
 mod timeline;
 

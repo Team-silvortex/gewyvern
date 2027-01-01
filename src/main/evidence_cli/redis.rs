@@ -2,7 +2,7 @@ use gewyvern::evidence::Assessment;
 use gewyvern::evidence::redis::{InputError, MAX_REPORT_BYTES, Report, Timing, TimingSummary};
 
 pub(super) const HELP: &str =
-    "gewyvern evidence redis --report REPORT.json [--client-completed N] [--json]
+    "gewyvern evidence redis --report REPORT.json [--client-completed N] [--json | --review-json]
   Read one saved capture-redis-resp v1 report (reply frames or request timing).
   Count RESP2 frames, error locations and bulk lengths, never keys or values.
   Associate only measured serial requests. A reply batch does not prove pipelining.

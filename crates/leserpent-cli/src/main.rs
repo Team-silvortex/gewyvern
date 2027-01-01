@@ -22,6 +22,8 @@ use zeroize::Zeroizing;
 
 #[path = "main/evidence.rs"]
 mod evidence;
+#[path = "main/protocol_review.rs"]
+mod protocol_review;
 
 fn main() {
     match run() {
@@ -40,7 +42,14 @@ fn run() -> Result<i32, CliError> {
     // Saved files are local inputs, never an authenticated daemon request.
     let args: Vec<_> = std::env::args().skip(1).collect();
     let json = args.first().is_some_and(|s| s == "--json");
-    if let [group, verb, inputs @ ..] = &args[usize::from(json)..]
+    let offline = &args[usize::from(json)..];
+    if let [group, verb, ..] = offline
+        && group == "evidence"
+        && matches!(verb.as_str(), "review" | "diagnose")
+    {
+        return protocol_review::run(&offline[1..], json);
+    }
+    if let [group, verb, inputs @ ..] = offline
         && group == "evidence"
         && verb == "compare"
     {

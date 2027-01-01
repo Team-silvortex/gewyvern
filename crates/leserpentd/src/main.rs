@@ -30,6 +30,8 @@ use ring::rand::{SecureRandom, SystemRandom};
 use signal_hook::consts::{SIGINT, SIGTERM};
 use zeroize::Zeroizing;
 
+mod product_plan;
+
 fn main() {
     if let Err(error) = run() {
         eprintln!("leserpentd: {error}");
@@ -98,7 +100,15 @@ fn run_fair_daemon_turn(
 
 fn run() -> Result<(), String> {
     let arguments = std::env::args().skip(1).collect::<Vec<_>>();
-    if let Some(operation @ ("compare-saved-v1" | "compare-observed-v1")) =
+    if let Some(operation @ ("--product-catalog" | "product-plan-v1")) =
+        arguments.first().map(String::as_str)
+    {
+        if arguments.len() != 1 {
+            return Err("product planner does not accept options".into());
+        }
+        return product_plan::run(operation);
+    }
+    if let Some(operation @ ("compare-saved-v1" | "compare-observed-v1" | "review-protocol-v1")) =
         arguments.first().map(String::as_str)
     {
         // One-shot desktop helper. No service startup, state, secrets or network.
@@ -114,6 +124,22 @@ fn run() -> Result<(), String> {
             .map_err(|_| "cannot read comparison request")?;
         if bytes.len() > 16_384 {
             return Err("comparison request too large".into());
+        }
+        if operation == "review-protocol-v1" {
+            use leserpent_protocol::saved_evidence::protocol_review;
+            let args: Vec<String> =
+                serde_json::from_slice(&bytes).map_err(|_| "invalid local review request")?;
+            let output = std::io::stdout().lock();
+            return match protocol_review::read(&args) {
+                Ok(result) => serde_json::to_writer(output, &result),
+                Err(error) => serde_json::to_writer(
+                    output,
+                    &serde_json::json!({
+                        "schema_version": 1, "error": error,
+                    }),
+                ),
+            }
+            .map_err(|_| "cannot write protocol review".into());
         }
         let report = if operation == "compare-observed-v1" {
             serde_json::from_slice::<leserpent_protocol::saved_evidence::session::SessionComparison>(&bytes)

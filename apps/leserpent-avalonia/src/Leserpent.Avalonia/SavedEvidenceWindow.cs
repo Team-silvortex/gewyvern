@@ -23,7 +23,7 @@ internal sealed partial class SavedEvidenceWindow : Window
     private readonly Side right = new("B");
     private enum PickerState { Idle, Waiting, Applying, Superseded }
     private PickerState picker;
-    private bool busy => picker != PickerState.Idle || pendingComparison != null;
+    private bool busy => picker != PickerState.Idle || pendingComparison != null || pendingProtocol != null;
 
     private sealed class Side(string name)
     {
@@ -77,7 +77,7 @@ internal sealed partial class SavedEvidenceWindow : Window
         MinWidth = 420;
         MinHeight = 420;
         Background = LeserpentTheme.Canvas;
-        form.Children.Add(LocalLabel(() => Text("open"), LeserpentTheme.Primary, 22));
+        form.Children.Add(liveTitle = LocalLabel(() => Text("open"), LeserpentTheme.Primary, 22));
         var intro = Label("", LeserpentTheme.Body);
         live.Content = LocalLabel(() => Text("live"), LeserpentTheme.Body);
         live.IsEnabled = live.IsVisible = choices.Count > 0;
@@ -100,6 +100,7 @@ internal sealed partial class SavedEvidenceWindow : Window
             left.Replace();
             right.Replace();
             var online = live.IsChecked == true;
+            if (online && ProtocolActive) protocolMode.SelectedIndex = 0;
             left.Online.IsVisible = right.Online.IsVisible = online;
             left.Offline.IsVisible = right.Offline.IsVisible = verifyRecords.IsVisible = !online;
             RefreshIntro();
@@ -147,6 +148,7 @@ internal sealed partial class SavedEvidenceWindow : Window
         Closed += (_, _) =>
         {
             locale.Changed -= ReviewLanguageChanged;
+            InvalidateProtocol();
             lifetime.Cancel();
             InvalidateComparison(inputChanged: false);
             ClearPrevious();
@@ -338,6 +340,12 @@ internal sealed partial class SavedEvidenceWindow : Window
         catch (Exception)
         {
             if (!Current()) return "superseded";
+            if (ProtocolActive)
+            {
+                InvalidateProtocol();
+                ShowProtocolStatus("failed");
+                return "failed";
+            }
             InvalidateComparison(inputChanged: false);
             SetSummary("error");
             return "failed";
@@ -355,6 +363,7 @@ internal sealed partial class SavedEvidenceWindow : Window
         bool handingBack = false, object? reveal = null)
     {
         if (!CanCompare || (reviewOwner == ReviewOwner.Returning) != handingBack) return null;
+        deferredRead = null;
         InvalidateComparison(inputChanged: false);
         revealRequest = reveal;
         var followUp = priorChecks != null || handingBack;

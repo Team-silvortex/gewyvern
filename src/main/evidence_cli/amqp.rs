@@ -3,7 +3,7 @@ use gewyvern::evidence::amqp::{
     Operation, Outcome, Report, Request, Side,
 };
 
-pub(super) const HELP: &str = "gewyvern evidence amqp --report REPORT.json [--client-completed N] [--client-settled-deliveries N] [--json]
+pub(super) const HELP: &str = "gewyvern evidence amqp --report REPORT.json [--client-completed N] [--client-settled-deliveries N] [--json | --review-json]
   Read one redacted amqp091_exchange_trace v1. Match publisher confirms
   separately from consumer acknowledgements, rejects and requests to requeue.
   Scope tags to the connection, channel, lifetime and sender. Link a later
@@ -134,6 +134,12 @@ fn priority(r: &Request) -> usize {
 
 pub(super) fn render(report: &Report) {
     render_report(report, None);
+}
+
+pub(super) fn observed_secondary(checked: &DeliverySettlementReport) -> u64 {
+    checked
+        .delivery_settlement_check
+        .observed_settled_deliveries
 }
 
 pub(super) fn render_checked(checked: &DeliverySettlementReport) {

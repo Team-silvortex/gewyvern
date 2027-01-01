@@ -10,8 +10,14 @@ internal sealed record DaemonRetirementHubOperations(
     Func<string, RemoteDaemonRetirementIntent, CancellationToken,
         Task<RemoteDaemonRetirementSnapshot>> Reconcile);
 
-internal sealed class DaemonRetirementWindow : Window
+internal sealed class DaemonRetirementWindow : Window, IProductForm
 {
+    private readonly ProductFormVisit productVisit = new();
+    ProductFormVisit IProductForm.Visit => productVisit;
+    string? IProductForm.SubmissionLabel => !isClosed && !operationInFlight && snapshot == null
+        && submitButton.IsEffectivelyVisible && submitButton.IsEffectivelyEnabled
+        ? submitButton.Content as string : null;
+
     private const string Principal = "avalonia-hub";
     private const int MaxAutomaticObservations = 30;
     private static readonly object UnavailableValue = new();
@@ -383,11 +389,15 @@ internal sealed class DaemonRetirementWindow : Window
                 bootstrapId.Text ?? string.Empty,
                 credentialHandle.Text ?? string.Empty,
                 Principal);
+            using var visit = productVisit.BeginManualSubmit();
             await RunAsync(() => operations.Reconcile(source.AuthorityId, intent, lifetime.Token));
             if (isClosed)
             {
                 return;
             }
+            if (visit != null && snapshot is { } state && state.RetirementId == intent.RetirementId
+                && state.BootstrapId == intent.BootstrapId)
+                visit.Received(state.Phase);
             LockIdentityFields();
             if (snapshot is { IsTerminal: false })
             {

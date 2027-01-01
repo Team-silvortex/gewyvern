@@ -1,0 +1,345 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2027-01-01",
+  "status": "local_working_tree",
+  "base_commit": "6ca1d3a28b3f7a04180c04fbf4bf20306186a23a",
+  "cell": "leserpent-2/ui-renderers/frontend-functional-parity",
+  "scope": "Post-2.10.0 working tree. Real native windows and local helpers, synthetic authorities, form input and decisions. No installed app or live operation.",
+  "platform": "macOS 27.0.1 (26A434) arm64; rustc 1.98.0; .NET SDK 10.0.201; local ad hoc signatures on NativeAOT bundles.",
+  "leselang": {
+    "version": "0.5.3",
+    "revision": "4bf946f7304e55247e1cd7b174502834cfd5a697"
+  },
+  "selected_inputs_sha256": {
+    "crates/leserpent-hir/src/leserpent_profile.rs": "de7aad7fa143e2e23de5e09a9c2d402d6caed320a58e002765c2398f67d1a3d0",
+    "crates/leserpent-hir/src/session_call.rs": "b1300bd842c303cfe00c6a120e05c07b969e0934c8e3ce58ad02fe45ed4b9fcc",
+    "crates/leserpentd/src/orchestra/session.rs": "78cb3eee40d7f41b83d2e30e23fa4688fb61486f165c8989ba5875e4b9375270",
+    "crates/leserpentd/src/product_plan.rs": "7172c5d5de6324065f49fa99677975c9d27953cb08f673fbe6bf729bcef289ad",
+    "crates/leserpentd/src/wire/tests/session.rs": "dc72f1d527f1e5fcd2fa09e6f262b8ebb77395110174945fb8fdf3b86ec948ff",
+    "apps/leserpent-avalonia/src/Leserpent.RemoteClient/RemoteDocumentProjection.cs": "c7a011c5862c687819290695b7b735d5f97f56750c1d041f30084d4025335e4b",
+    "apps/leserpent-avalonia/src/Leserpent.RemoteClient/RemoteInstancePanelClient.cs": "586e396a93db1b665e2f50e2d4afbe88281d5fe6d96e48ce5469b2df795ef6e3",
+    "project/status/leserpent-lese-operations.json": "d7abcb7e9605f75649cd3204a434364da7531e2c57c1a3a95691c9622d464b31",
+    "project/release/leserpent-gui-function-chain.json": "b3316400e340951005b52ffdb00f7bf1c2b22d4936103d5d2f2e7519d5b6a8fa",
+    "apps/leserpent-avalonia/src/Leserpent.Avalonia/DesktopLeseSession.cs": "ba078e54e2412ffd8a388e5fa62e20c13397ce8dc074dfec9354b76f7af6a366",
+    "apps/leserpent-avalonia/src/Leserpent.Avalonia/DesktopLeseConsent.cs": "6792ec585f64ce8b682c39689127998ff568c183a47398db44ccfd25c562884c",
+    "apps/leserpent-avalonia/src/Leserpent.Avalonia/DesktopProductForm.cs": "6cae5c48ed3410098b7839bccad6b02bbdb64aa9bf34d4993065c8e287cc8ac6",
+    "apps/leserpent-avalonia/src/Leserpent.Avalonia/RemoteMainWindow.Product.cs": "66f4ce4c38bf3e174543b44500c42c4980f3046d0ae7edbb6a5f358fda9034c1",
+    "apps/leserpent-avalonia/src/Leserpent.Avalonia/RemoteMainWindow.Instances.cs": "bbcc1efab53bb4bd7a4e1a12dc7072a7a580ce4410881299a85bf848c833a121",
+    "apps/leserpent-avalonia/src/Leserpent.Avalonia/RemoteOrchestraWorkspaceWindow.Lese.cs": "131ad4c1dda9db0c7268a1df064442e8abfcec5904d87ed00e391f8b6c6568d5",
+    "apps/leserpent-avalonia/src/Leserpent.Avalonia/RuntimeInstancePanel.cs": "dad523efa2063cf8f18a051f15e727072caa38104ca489b22c6a082764e94c26",
+    "apps/leserpent-avalonia/src/Leserpent.Avalonia/VirtualizedItemView.axaml.cs": "b8ff741b756cd7d39f36624db4cd06e92bfc502a538b01ade58ca6b5ba7cdb5d",
+    "apps/leserpent-avalonia/src/Leserpent.Avalonia/RemoteMainWindow.InstanceSample.cs": "53ea2c0642f5ec6e6b20a3829d05112d49d78f1cba390115118775aed6518d46",
+    "apps/leserpent-avalonia/src/Leserpent.Avalonia/LeserpentApp.ProductLeseProbe.cs": "08d66b31fc2df073e684b21a84f1c2889c50ae1445ef772f537069f18d5f6dc9",
+    "apps/leserpent-avalonia/src/Leserpent.Avalonia/LeserpentApp.ProductFormProbe.cs": "6752e630c5ebda614d9932ebbce987657651f1ef92558e465e46b92f6204e32d",
+    "apps/leserpent-avalonia/src/Leserpent.Avalonia/AvaloniaDocumentRenderer.cs": "6cfe7c4b44f67b0b6f23bbf7d1c6f6eb463761c3f716109aa7e693f36d2fd97b",
+    "apps/leserpent-avalonia/src/Leserpent.Avalonia/DesktopRemoteShellCatalogs.cs": "7e8fed2b268b5febd51fa32090ad8ea9ade750740b1b288b5f6c56c1e5b4239b",
+    "apps/leserpent-avalonia/src/Leserpent.Avalonia/RemoteMainWindow.cs": "f7390b0d2f9b620124fa86d56d687305f8a48790fecef7408dcdbf556998cb76",
+    "apps/leserpent-avalonia/src/Leserpent.Avalonia/RemoteMainWindow.ProductSample.cs": "fd88056434fb64e057dd8c7116d6c72f2c895dcaca17be18ecf23fd9f6a38d86"
+  },
+  "catalogs": {
+    "product": {
+      "profile": "product",
+      "operations": 17,
+      "human": 12
+    },
+    "desktop": {
+      "profile": "leserpent.desktop",
+      "operations": 83,
+      "human": 10
+    }
+  },
+  "builds": [
+    {
+      "variant": "managed_with_reader",
+      "platform": "NSWindow",
+      "build_run": "88a2187bc02840729edbe2fb77ad1422",
+      "binary_sha256": {
+        "Leserpent.Avalonia": "a09ba303c91734291545ed31bd312c1f38aaadff952ee18c49416d9ae73b0912",
+        "leserpentd": "ab4e8f32e108fc83631196a58f5a011efb5c69d254cf0a0218af4a45f44fd996",
+        "leserpent-lese": "95c5cb3087c15cf5f388d6036173e4127ee5848ae31b2a22d9e64606b6b58aa9",
+        "gewyvern": "9c5e4c03ea76a3226b26e26fed6b7b88daf3efb092968c65355a721bcea44391",
+        "Leserpent.Avalonia.dll": "cd3127739230eb4484ed0ac87bad2fc422b0f71929831d52928b0f2f01ad78e9"
+      },
+      "window_run": "dd3a7e7c7af74fe3bbe55051608836c4",
+      "window_log_gzip_sha256": "07ed5ee943d5e29285b13b172e893476434654f8e85633dd1fd4c91cef8b02c8",
+      "product_steps": 101,
+      "layout_checks": 64,
+      "action_rows": 32,
+      "sample_identity": true,
+      "minimum_fleet_height_dip": 122,
+      "desktop_steps": 524,
+      "desktop_actions": 83,
+      "stdio_product": 28,
+      "stdio_review": 27,
+      "stdio_runs": [
+        "3e64c2927d1e4eb38e11d84cbe7636f3",
+        "792ecf6a7fb34bd49f38c50210b79e90"
+      ]
+    },
+    {
+      "variant": "nativeaot_default",
+      "platform": "NSWindow",
+      "build_run": "1c10df4155bc4e7b8e6e529d6fef0653",
+      "binary_sha256": {
+        "Leserpent.Avalonia": "8282439a161640d74495e98d66b40aabb0cef5355ac40e90a7e1c9510ce1c3be",
+        "leserpentd": "b8925e6e1551c2e980dfe8db6610b1535ed4850e929881a82318303dfc70da5c",
+        "leserpent-lese": "9f5bf6a16cbc053021f845f9d5e7f03767f68ce4c3093efa5bc1301b54851d61"
+      },
+      "window_run": "540a6bf83cd54b93b7b2cde98eb70e37",
+      "window_log_gzip_sha256": "df05ef80b57a5e73826e675254e255ced7dc57f2b30644762bc8ec9d70b20545",
+      "product_steps": 101,
+      "layout_checks": 64,
+      "action_rows": 32,
+      "sample_identity": true,
+      "minimum_fleet_height_dip": 122,
+      "desktop_steps": 459,
+      "desktop_actions": 83,
+      "stdio_product": 28,
+      "stdio_review": 27,
+      "stdio_runs": [
+        "350395a9b71840448964d58111318dca",
+        "355134a68c8b4eba85e29ef4d0675897"
+      ]
+    },
+    {
+      "variant": "nativeaot_with_reader",
+      "platform": "NSWindow",
+      "build_run": "ab12be1e45a54072abbcfb59ed464e9e",
+      "binary_sha256": {
+        "Leserpent.Avalonia": "e0b87527dca3b0952cacf4260bf63f7a72d4ff49f43d7d6c1612229e06f5a462",
+        "leserpentd": "b8925e6e1551c2e980dfe8db6610b1535ed4850e929881a82318303dfc70da5c",
+        "leserpent-lese": "9f5bf6a16cbc053021f845f9d5e7f03767f68ce4c3093efa5bc1301b54851d61",
+        "gewyvern": "ce6d86c5061dc95f0f48885674a565f75e9e998f91007add7d100f6cebc48521"
+      },
+      "window_run": "3c895b80e6c1475bbff323e55729d9fd",
+      "window_log_gzip_sha256": "6db1eb0aa905b916e63bb2e44d46902b83bd53287c38fd291d80bce23a0d0167",
+      "product_steps": 101,
+      "layout_checks": 64,
+      "action_rows": 32,
+      "sample_identity": true,
+      "minimum_fleet_height_dip": 122,
+      "desktop_steps": 524,
+      "desktop_actions": 83,
+      "stdio_product": 28,
+      "stdio_review": 27,
+      "stdio_runs": [
+        "38e40ec3ba074ba481ce08a58c59b050",
+        "73690303f76a4feab05a5c3f159655d6"
+      ]
+    }
+  ],
+  "comparison": "All three product traces agree on section, order, action, status, outcome, count and more. The two reader-equipped desktop runs agree on action, status and window across all 524 steps. The optional reader is absent from the default app.",
+  "delivered_bundle_check": {
+    "variant": "nativeaot_with_reader",
+    "input": "Synthetic desktop on macOS. Lese over stdio and computer-controlled native clicks. No confirmation submitted.",
+    "observed": "Single enabled panel, an explicit sample badge and no CA label. New diagnostic session showed the ID and revision, and focused Cancel. Cancelling returned to the same card with 'No request was sent.'",
+    "prior_health": "ready",
+    "prior_offer_after_cancel": "stale",
+    "fresh_view": "observed",
+    "row_handle_rotated": true,
+    "health_after_new_view": "ready",
+    "exit_on_eof": 0,
+    "other_passed_runs": {
+      "remote-shell-controls": "51b60c4c6de84f5dafa6372c1e67633b",
+      "remote-layout": "8a11c69e5f8445d28ab3d173c36dfa12",
+      "desktop-localization": "593e95a6be8a478f82e26750045faf60",
+      "orchestra-client": "cef4967adcd246a685150f77b9dc70f0",
+      "controls renderer-conformance-v1.json": "5144feac2cb84ae0927f6178fee08620",
+      "controls renderer-debugger-conformance-v1.json": "028f073283a34c1992a2a77964bf9888",
+      "controls renderer-log-conformance-v1.json": "d239795a0bc44dff8129e121e30a05bc",
+      "controls renderer-workspace-conformance-v1.json": "340bea9a9e9a42babf72ef3f19841e50",
+      "controls renderer-presentation-conformance-v1.json": "9825925aa74d4960a8496f11853aebab",
+      "focus-retention renderer-presentation-conformance-v1.json": "bf82144c6727434483d72ef13a911553"
+    }
+  },
+  "native_markers": [
+    "desktop instance layout valid: locales=8 sizes=2 cards=2 button_checks=64 min_viewport=122 focus=true action_rows=32 sample_identity=true",
+    "desktop instance valid: embedded=2 same_name=true typed_id=true manual_cancel=stale plan_drift=disabled stale=superseded removal_first=true writes=2 network=false",
+    "desktop product valid: calls=13 steps=67 orchestra_yes=7 orchestra_no=4 unknown=1 replay=0 network=false",
+    "desktop instance guard valid: wrong_target=unknown receipt_first=true sibling_enabled=true lookup_same_command=true replay=0 network=false",
+    "desktop form valid: calls=4 steps=25 declined=4 closed=4 requested=4 superseded=1 unknown=1 auto_submit=0 network=false"
+  ],
+  "windows": {
+    "RemoteMainWindow": 2,
+    "DesktopLeseConsent": 25,
+    "RuntimeRegistrationWindow": 4,
+    "Window": 1,
+    "RemoteOrchestraWorkspaceWindow": 1,
+    "BootstrapDeploymentWindow": 4,
+    "GewyvernProvisioningWindow": 2,
+    "GewyvernRetirementWindow": 2,
+    "DaemonRetirementWindow": 2
+  },
+  "receipt_columns": [
+    "action",
+    "status",
+    "outcome",
+    "count (optional)",
+    "more (optional)"
+  ],
+  "receipt_note": "One-based position within each section. Empty action means no routed action. The four requested/planned outcomes are initial fixture acknowledgements of manual submissions, not service success. No handles, targets, commands or draft contents retained.",
+  "ordered_receipts": {
+    "product": [
+      ["","disabled",""],
+      ["","observed",""],
+      ["","invalid",""],
+      ["","observed",""],
+      ["","disabled",""],
+      ["","observed",""],
+      ["","denied",""],
+      ["orchestra-run","disabled",""],
+      ["","observed",""],
+      ["orchestra-history","stale",""],
+      ["","stale",""],
+      ["","observed",""],
+      ["health","stale",""],
+      ["","observed",""],
+      ["health","applied","ready"],
+      ["health","failed",""],
+      ["health","superseded",""],
+      ["","observed",""],
+      ["health","applied","ready"],
+      ["runtime-unregistration-receipt","applied","present"],
+      ["runtime-unregistration-receipt","applied","missing"],
+      ["runtime-unregistration-receipt","failed",""],
+      ["runtime-register","cancelled",""],
+      ["runtime-register","cancelled",""],
+      ["runtime-register","applied","registered"],
+      ["runtime-registration-update","cancelled",""],
+      ["runtime-registration-update","superseded",""],
+      ["","observed",""],
+      ["runtime-registration-update","cancelled",""],
+      ["runtime-registration-update","applied","updated"],
+      ["rust-web-console","stale",""],
+      ["","observed",""],
+      ["","stale",""],
+      ["","observed",""],
+      ["runtime-unregister","stale",""],
+      ["","invalid_argument",""],
+      ["rust-web-console","disabled",""],
+      ["rust-web-console","cancelled",""],
+      ["runtime-unregister","cancelled",""],
+      ["runtime-unregister","superseded",""],
+      ["","observed",""],
+      ["rust-web-console","applied","session_created"],
+      ["runtime-unregister","applied","unregistered"],
+      ["runtime-unregistration-receipt","applied","present"],
+      ["","observed",""],
+      ["leselang-export","applied","preview",57],
+      ["","observed",""],
+      ["","observed",""],
+      ["orchestra-history","applied","history",1,false],
+      ["orchestra-plan-catalog","applied","catalog",1],
+      ["","invalid_argument",""],
+      ["orchestra-run","cancelled",""],
+      ["orchestra-run","superseded",""],
+      ["orchestra-run","applied","queued"],
+      ["orchestra-cancel","cancelled",""],
+      ["orchestra-cancel","applied","cancelled"],
+      ["orchestra-retry","cancelled",""],
+      ["orchestra-retry","applied","queued"],
+      ["orchestra-cancel","applied","cancelled"],
+      ["orchestra-delete","cancelled",""],
+      ["orchestra-delete","applied","deleted",3],
+      ["orchestra-history","applied","history",0,false],
+      ["orchestra-run","unknown",""],
+      ["","observed",""],
+      ["orchestra-run","disabled",""],
+      ["orchestra-history","applied","history",1,false],
+      ["","observed",""]
+    ],
+    "guard": [
+      ["","observed",""],
+      ["runtime-unregister","applied","unregistered"],
+      ["runtime-unregistration-receipt","applied","present"],
+      ["runtime-unregister","disabled",""],
+      ["","observed",""],
+      ["","observed",""],
+      ["rust-web-console","unknown",""],
+      ["","observed",""],
+      ["rust-web-console","disabled",""]
+    ],
+    "form": [
+      ["","observed",""],
+      ["reverse-daemon-bootstrap","cancelled",""],
+      ["reverse-daemon-bootstrap","cancelled",""],
+      ["","observed",""],
+      ["reverse-daemon-bootstrap","requested","planned"],
+      ["","observed",""],
+      ["gewyvern-provision","cancelled",""],
+      ["gewyvern-provision","cancelled",""],
+      ["","observed",""],
+      ["gewyvern-provision","requested","planned"],
+      ["","observed",""],
+      ["gewyvern-retire","cancelled",""],
+      ["gewyvern-retire","cancelled",""],
+      ["","observed",""],
+      ["gewyvern-retire","requested","planned"],
+      ["","observed",""],
+      ["daemon-retire","cancelled",""],
+      ["daemon-retire","cancelled",""],
+      ["","observed",""],
+      ["daemon-retire","requested","planned"],
+      ["","observed",""],
+      ["reverse-daemon-bootstrap","superseded",""],
+      ["","observed",""],
+      ["reverse-daemon-bootstrap","unknown",""],
+      ["","observed",""]
+    ]
+  },
+  "offline_rust": {
+    "daemon_wire": 12,
+    "daemon_handoff_subset": 4,
+    "runtime_unregistration": 2,
+    "hir": 100,
+    "protocol": 71,
+    "product_planner": 2,
+    "desktop_planner": 21
+  },
+  "rechecks": [
+    {
+      "initial": "Duplicate visual parent when returning to a cached row; then zero fleet height at 640x480 and a receipt lookup before its template mounted.",
+      "after": "Transferred the cached visual, bounded formerly unbounded chrome, and verified the realized status and focused controls in both window sizes."
+    },
+    {
+      "initial": "Maximum length valid runtime ID exceeded the localized label key limit in the new filter regression.",
+      "after": "Fixed localization key and bounded internal node IDs. Both fleet and workspace projection probes passed with original runtime IDs."
+    },
+    {
+      "initial": "A parallel wire run failed while opening a test database. A fixed clock reproduced duplicate paths. The failing run alone did not identify its other database user.",
+      "after": "Test-only path sequence. Same-tick regression and 10 repeated 16-thread runs of 12 wire tests passed. No production storage change.",
+      "failure_runs": [
+        "466c207e4f234ec8baa173658637de0a",
+        "115f7952704b4cfaac4019037d97fe00"
+      ],
+      "repeat_runs": [
+        "c137dcfde2ad43eea2e0471e001f2add",
+        "68b8ca82fa174a06aabb4779976ecda7",
+        "37b0357c3daf4843909739796e8a5038",
+        "631cd3bf2e184d2ebba7741e98b3ef22",
+        "4814412b1c91472381de5ec761b79367",
+        "1daa1fcc618b4dc1bc8d20d3a77fe94a",
+        "eb344cbf5f3746459e025435406b9b48",
+        "0c7f956c6e65414f8585a6532639ca89",
+        "ab15bca60e1c4477b390af224d15ce0a",
+        "4ee9fa970d5041a6afbcf98c59e29faf"
+      ]
+    },
+    {
+      "initial": "A visual check of the older isolated fleet window showed a real-looking credential label, sample fingerprint and three vertically stacked actions. The new native regression rejected the sample identity.",
+      "failure_run": "7ca7fce0217d42dba1810d822f4fa18a",
+      "after": "Sample-only badge and help text; no sample CA displayed. Each new build checked 32 card action rows in eight built-in languages and two window sizes, plus 64 focused panel buttons."
+    },
+    {
+      "initial": "One earlier native run timed out waiting for review activation before reaching the panel assertions.",
+      "failure_run": "dceb13815da84f2d8a914c389a78806b",
+      "after": "Unchanged retry reached the panel regression. Final runs passed the existing foreground check; the cause of the earlier timeout remains unconfirmed."
+    }
+  ],
+  "not_verified": [
+    "Live daemon, deployment, account, authentication or removal",
+    "Physical keyboard or human consent, VoiceOver, every third-party locale or display scale",
+    "Installed application, Developer ID, notarization, other platforms or Web automation",
+    "Full repository CI, or unrelated product paths outside these registrations"
+  ]
+}

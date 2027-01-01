@@ -346,6 +346,12 @@ pub(crate) fn execute_request_with_debugger(
                 Err(error) => orchestra_authority_error(error),
             };
         }
+        ProtocolRequest::OrchestraSessionHandoff(request) => {
+            return match orchestra::session::handoff(runtime, request) {
+                Ok(receipt) => response(ProtocolResponse::OrchestraSessionReceipt(receipt)),
+                Err(error) => orchestra_authority_error(error),
+            };
+        }
         ProtocolRequest::OrchestraHistory(request) => {
             if request.principal.id.trim().is_empty() {
                 return error_response("invalid_principal", "principal must not be blank");
@@ -699,6 +705,7 @@ fn requires_authority_writer_fence(request: &ProtocolRequest) -> bool {
         | ProtocolRequest::OrchestraRunCommand(_)
         | ProtocolRequest::OrchestraCancelCommand(_)
         | ProtocolRequest::OrchestraRetryCommand(_)
+        | ProtocolRequest::OrchestraSessionHandoff(_)
         | ProtocolRequest::OrchestraDelete(_)
         | ProtocolRequest::OrchestraDeleteCommand(_)
         | ProtocolRequest::OrchestraDeleteReplayCheckpoint(_)
@@ -860,8 +867,11 @@ fn response(response: ProtocolResponse) -> ResponseEnvelope {
 
 #[cfg(test)]
 mod tests {
+    mod session;
+
     use std::fs;
     use std::path::PathBuf;
+    use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
     use leselang_command::PresentationOperation;
@@ -901,14 +911,24 @@ mod tests {
     }
 
     fn temp_database() -> PathBuf {
-        let unique = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
+        temp_database_at(SystemTime::now())
+    }
+
+    fn temp_database_at(now: SystemTime) -> PathBuf {
+        // The wall clock can return one tick to multiple test threads.
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let tick = now.duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let index = NEXT.fetch_add(1, Ordering::Relaxed);
         std::env::temp_dir().join(format!(
-            "leserpent-wire-bootstrap-{}-{unique}.sqlite",
+            "leserpent-wire-bootstrap-{}-{tick}-{index}.sqlite",
             std::process::id()
         ))
+    }
+
+    #[test]
+    fn wire_databases_remain_distinct_in_one_clock_tick() {
+        let tick = SystemTime::now();
+        assert_ne!(temp_database_at(tick), temp_database_at(tick));
     }
 
     #[test]

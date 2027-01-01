@@ -67,6 +67,7 @@ internal sealed partial class SavedEvidenceWindow
     private void RetireLeseRead()
     {
         retiredReads++;
+        if (deferredRead is { Receipt.Status: not "pending" }) deferredRead = null;
         LeseChanged();
     }
 
@@ -78,14 +79,68 @@ internal sealed partial class SavedEvidenceWindow
     private bool MayActViaLese(bool release) => LeseDisabledReason == null && !LeseBusy
         && (release ? inControl && lesePause : !inControl);
 
-    internal async Task<string> ApplyLeseAsync(string action, string value, string? side)
+    internal async Task<string> ApplyLeseAsync(string action, string value, string? side, LeseOffer? offer = null)
     {
         Dispatcher.UIThread.VerifyAccess();
         if (lifetime.IsCancellationRequested || !IsVisible || !IsEffectivelyEnabled) return "stale";
+        // Source selection, cancellation and recovery have narrower, different
+        // preconditions than a new comparison. Never unlock the rest of the form.
+        switch (action)
+        {
+            case "review-live":
+                if (side != null || value is not ("on" or "off")) return "invalid_argument";
+                if (!LeseSourceReady || offer?.Visible == null) return "disabled";
+                live.IsChecked = value == "on";
+                return live.IsChecked == (value == "on") ? "applied" : "superseded";
+            case "review-select-daemon":
+            case "review-select-instance":
+                if (side is not ("A" or "B")) return "invalid_argument";
+                return !LeseSourceReady || offer == null ? "disabled" : offer.Select(this, action, side, value);
+            case "review-cancel":
+            case "review-cancel-run":
+                return side == null && value == "" ? CancelLeseRead(offer, action == "review-cancel-run") : "invalid_argument";
+            case "review-restart":
+            case "review-save":
+            case "review-restore":
+            case "review-forget":
+                if (side != null || value != "") return "invalid_argument";
+                if (!LeseRestartReady) return "disabled";
+                return action switch
+                {
+                    "review-save" => await RequestCheckpointAsync(action, remember, "restart_save"),
+                    "review-restore" => await RequestCheckpointAsync(action, restore, "restart_load"),
+                    "review-forget" => await RequestCheckpointAsync(action, forget, "restart_forget"),
+                    _ => ToggleReview(restart),
+                };
+            case "review-planner":
+            case "review-set-key":
+            case "review-prepare":
+            case "review-fresh":
+            case "review-generate":
+            case "review-draft":
+            case "review-check":
+            case "review-approve":
+            case "review-local-work":
+                if (side != null) return "invalid_argument";
+                if (offer == null || !SavedMode || ProtocolActive || reviewOwner != ReviewOwner.Ready || LeseBusy
+                    || restartBlocked || attached || !form.IsEnabled) return "disabled";
+                return await ApplyLesePlannerAsync(action, value, offer.Channel);
+        }
         var release = action is "review-hand-back" or "review-end-takeover";
         if (!MayActViaLese(release)) return "disabled";
         switch (action)
         {
+            case "review-protocol":
+            case "review-pick-report":
+            case "review-clear-report":
+            case "review-completed":
+            case "review-secondary":
+            case "review-timeouts":
+            case "review-retransmissions":
+            case "review-diagnose":
+                return side == null ? await ApplyProtocolActionAsync(action, value) : "invalid_argument";
+            case var _ when ProtocolActive:
+                return "disabled";
             case "review-verify-records":
             case "review-alias":
             case "review-revision":
@@ -111,6 +166,10 @@ internal sealed partial class SavedEvidenceWindow
                 return ToggleReview(why);
             case "review-previous":
                 return ToggleReview(previous);
+            case "review-clear-previous":
+                if (!previous.IsExpanded || !LeseControl(clearPrevious)) return "disabled";
+                clearPrevious.RaiseEvent(new LeseClick());
+                return previousAnswer == null && !previous.IsVisible ? "applied" : "failed";
             case "review-take-over":
                 if (!LeseControl(takeOver)) return "disabled";
                 takeOver.RaiseEvent(new LeseClick());

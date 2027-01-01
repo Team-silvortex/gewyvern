@@ -71,9 +71,7 @@ internal sealed class LeselangExportControl : StackPanel
 
     public void Update(Func<CancellationToken, Task<string>>? sourceLoader)
     {
-        exportRequest?.Cancel();
-        exportRequest?.Dispose();
-        exportRequest = null;
+        CancelExport();
         preview.Text = string.Empty;
         copy.IsEnabled = false;
         if (sourceLoader is null)
@@ -87,6 +85,24 @@ internal sealed class LeselangExportControl : StackPanel
         _ = LoadAsync(sourceLoader, request);
     }
 
+    internal void ShowVerifiedSource(string source, bool sample)
+    {
+        CancelExport();
+        PresentSource(source, sample);
+    }
+
+    private void PresentSource(string source, bool sample)
+    {
+        preview.Text = source;
+        copy.IsEnabled = !string.IsNullOrEmpty(source);
+        SetStatus(sample ? "leselang.help.copy" : "leselang.status.generated", false);
+    }
+
+    internal bool DisplaysSource(Window window, string source) =>
+        preview.IsReadOnly && preview.IsEffectivelyVisible
+        && TopLevel.GetTopLevel(preview) == window
+        && string.Equals(preview.Text, source, StringComparison.Ordinal);
+
     private async Task LoadAsync(
         Func<CancellationToken, Task<string>> sourceLoader,
         CancellationTokenSource request)
@@ -99,9 +115,7 @@ internal sealed class LeselangExportControl : StackPanel
             {
                 return;
             }
-            preview.Text = source;
-            copy.IsEnabled = !string.IsNullOrEmpty(source);
-            SetStatus("leselang.status.generated", false);
+            PresentSource(source, sample: false);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {

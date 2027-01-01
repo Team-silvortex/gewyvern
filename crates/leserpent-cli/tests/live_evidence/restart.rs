@@ -30,7 +30,30 @@ impl Review {
     }
 
     pub(super) fn open(&self, reversed: bool) -> PairWindow {
-        let mut app = Command::new(std::env::var_os("LESERPENT_AVALONIA_PATH").unwrap());
+        self.open_with(None, reversed)
+    }
+
+    fn open_with(&self, seed: Option<&std::ffi::OsStr>, reversed: bool) -> PairWindow {
+        let current = std::env::var_os("LESERPENT_AVALONIA_PATH").unwrap();
+        // AppKit expects the physical bundle path, even for a build under /var/folders.
+        let desktop = PathBuf::from(seed.unwrap_or(&current));
+        let desktop = if seed.is_some() || desktop.is_absolute() {
+            desktop.canonicalize().expect("resolve desktop test build")
+        } else {
+            desktop
+        };
+        let mut app = Command::new(&desktop);
+        if seed.is_some() {
+            assert_ne!(
+                desktop,
+                PathBuf::from(current)
+                    .canonicalize()
+                    .expect("resolve current desktop"),
+                "the previous desktop must be a separate build"
+            );
+            // The previous bundle must read and save with its own helpers.
+            app.env_remove("LESERPENTD_PATH");
+        }
         app.env_remove("OPENAI_API_KEY")
             .env_remove("LESERPENT_REMOTE_TOKEN")
             .env_remove("LESERPENT_IPC_TOKEN")
@@ -138,6 +161,64 @@ fn reopen_revalidates_the_restored_inputs_before_retaining_any_checks() {
     work["no_longer_checkable"] = interval;
     assert_eq!(missing.work(), work);
     missing.close();
+}
+
+#[test]
+#[ignore = "requires actual Avalonia desktop and local comparison and Lese helpers"]
+fn hand_back_after_reopen_retains_only_unchanged_evidence() {
+    // The previous build may seed a profile but must never handle a restored visit.
+    let previous = std::env::var_os("LESERPENT_PREVIOUS_AVALONIA_PATH");
+    eprintln!("separate desktop seed supplied: {}", previous.is_some());
+    for replace in [false, true] {
+        let review = Review::new();
+        let mut seed = review.open_with(previous.as_deref(), false);
+        seed.checkpoint(b'i', "empty");
+        let before = seed.read_reviewed();
+        assert_eq!(before["lese_harness"]["status"], "verified");
+        assert_eq!(before["timeline"]["overlap_ms"], 19);
+        seed.checkpoint(b's', "saved");
+        seed.checkpoint(b'd', "edited");
+        seed.close();
+
+        let mut resumed = review.restore();
+        let current = resumed.read();
+        assert_eq!(current["since_ms"], 1797163200136_u64);
+        let mut work = json!({
+            "schema_version":1, "unchanged_sources":["A","B"],
+            "still_supported":["timeline.recorded"], "checked_now":[],
+            "pending":["timeline.gap_a"], "no_longer_checkable":[]
+        });
+        assert_eq!(resumed.work(), work);
+        resumed.checkpoint(b't', "taken");
+        assert_eq!(resumed.work(), work);
+        if replace {
+            let mut changed: Value = serde_json::from_str(RIGHT).unwrap();
+            changed["capture"]["cgroup"] = "/sys/fs/cgroup/replaced-west".into();
+            fs::write(&review.right, changed.to_string()).unwrap();
+            work["unchanged_sources"] = json!(["A"]);
+            work["still_supported"] = json!([]);
+            work["checked_now"] = json!(["timeline.recorded", "timeline.gap_a"]);
+        } else {
+            work["checked_now"] = json!(["timeline.gap_a"]);
+        }
+        work["pending"] = json!([]);
+        assert_eq!(resumed.hand_back(), work);
+        resumed.close();
+
+        let mut last = review.restore();
+        let reopened = last.read();
+        assert_eq!(reopened["timeline"], current["timeline"]);
+        assert_eq!(reopened["right"] != current["right"], replace);
+        assert_eq!(
+            last.work(),
+            json!({
+                "schema_version":1, "unchanged_sources":["A","B"],
+                "still_supported":["timeline.recorded","timeline.gap_a"],
+                "checked_now":[], "pending":[], "no_longer_checkable":[]
+            })
+        );
+        last.close();
+    }
 }
 
 #[test]

@@ -4,7 +4,7 @@ use gewyvern::evidence::http2::{
 };
 
 pub(super) const HELP: &str =
-    "gewyvern evidence http2 --report REPORT.json [--client-completed N] [--json]
+    "gewyvern evidence http2 --report REPORT.json [--client-completed N] [--json | --review-json]
   Read a saved capture-http2 v1 report (all four modes) or an independent
   http2_exchange_trace v1 with ordered request and response header markers.
   Group by socket and stream. Capture directions have no shared clock.

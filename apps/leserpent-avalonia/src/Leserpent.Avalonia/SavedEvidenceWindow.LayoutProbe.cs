@@ -44,6 +44,50 @@ internal sealed partial class SavedEvidenceWindow
                 + $"focus={FocusManager?.GetFocusedElement()?.GetType().Name}");
     }
 
+    private async Task ProbeProtocolLayoutAsync(string language)
+    {
+        // Layout only: show a long name and a large difference, not a reader receipt.
+        foreach (var mode in new[] { "saved", "dns", "smtp" })
+        {
+            protocolMode.SelectedIndex = Array.IndexOf(ProtocolModes, mode);
+            SetReport(report, new string('x', 72) + ".json");
+            if (mode != "saved") protocolCompleted.Text = "18446744073709551615";
+            if (mode == "smtp") protocolSecondary.Text = "0";
+            protocolAnswer = mode == "smtp"
+                ? new(1, "recomputed", new(1, "protocol_review", mode, "gaps", "observed",
+                    new(ulong.MaxValue, 3), new("accepted_messages", 0, 1),
+                    new("connections", 1, 0, null, true)))
+                : new(1, mode == "saved" ? "saved" : "recomputed", new(1, "protocol_review", "dns",
+                    "gaps", "gaps", new(ulong.MaxValue, 1), null, new("dns",
+                        Udp: new(1, 1, 1, 1, 0, true, false, 1, 1), TcpCandidates: 1, TcpIncomplete: true)));
+            ShowProtocolStatus("gaps");
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            UpdateLayout();
+            var scale = DesktopReadingWindowProbe.TextScaler(reviewBody);
+            foreach (var percent in DesktopReadabilityProbe.TextScales)
+            {
+                scale(percent);
+                var sample = $"{language} protocol {mode} {percent}%";
+                if (!protocolMode.IsEffectivelyVisible || !protocolResult.IsEffectivelyVisible
+                    || !diagnose.IsEffectivelyEnabled || string.IsNullOrEmpty(AutomationProperties.GetName(protocolMode)))
+                    throw new InvalidDataException($"{sample}: missing protocol controls");
+                foreach (var label in reviewBody.GetVisualDescendants().OfType<TextBlock>()
+                    .Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text)))
+                {
+                    if (label.TranslatePoint(default, reviewBody) is not { } at || at.X < -1
+                        || at.X + label.Bounds.Width > reviewBody.Viewport.Width + 1)
+                        throw new InvalidDataException($"{sample}: protocol text outside review width");
+                    DesktopReadabilityProbe.CheckText(label, sample);
+                }
+                foreach (var input in CountFields().Where(t => t.IsEffectivelyVisible))
+                    if (AutomationProperties.GetLabeledBy(input) is not TextBlock { IsEffectivelyVisible: true })
+                        throw new InvalidDataException($"{sample}: missing count label");
+            }
+            scale(100);
+        }
+        protocolMode.SelectedIndex = 0;
+    }
+
     private async Task ProbeInputsAsync(string language)
     {
         await Dispatcher.Yield(DispatcherPriority.Background);

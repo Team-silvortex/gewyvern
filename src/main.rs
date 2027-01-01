@@ -96,7 +96,12 @@ pub(crate) use self::ui_locale::UiLocale;
 fn main() {
     let locale = UiLocale::detect();
     let args = env::args().skip(1).collect::<Vec<_>>();
-    let json_errors = args.iter().any(|argument| argument == "--json");
+    let json_errors = args.iter().any(|argument| argument == "--json")
+        || (args.first().is_some_and(|arg| arg == "evidence")
+            && (args
+                .get(1)
+                .is_some_and(|arg| arg == evidence_cli::REVIEW_STDIO)
+                || args.iter().any(|arg| arg == "--review-json")));
     match run_main(args, locale) {
         Ok(0) => {}
         Ok(exit_code) => std::process::exit(exit_code),

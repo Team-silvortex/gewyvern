@@ -6,12 +6,12 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using System.Text.Json;
 
-internal sealed class RemoteOrchestraWorkspaceWindow : Window
+internal sealed partial class RemoteOrchestraWorkspaceWindow : Window
 {
     private const double CompactBreakpoint = 1060;
     private const int MaxRetainedRuns = 256;
     private const int MaxRetainedEvents = 256;
-    private readonly RemoteOrchestraClient client;
+    private readonly RemoteOrchestraClient? client;
     private readonly DesktopLocalization localization;
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource? eventRequest;
@@ -154,12 +154,13 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
         RemoteClientOptions options,
         string principal,
         DesktopLocalization? localization = null,
-        bool startLoading = true)
+        bool startLoading = true,
+        bool deferInitialLoad = false)
     {
         this.principal = principal;
         this.localization = localization ?? DesktopLocalization.ForVerification();
         this.startLoading = startLoading;
-        client = new RemoteOrchestraClient(options);
+        client = startLoading ? new RemoteOrchestraClient(options) : null;
         authority = options.Endpoint.Authority;
         Width = 1240;
         Height = 780;
@@ -178,13 +179,20 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
         reloadButton.Click += (_, _) => Observe(ReloadWorkspaceAsync());
         moreRunsButton.Click += (_, _) => Observe(LoadRunsAsync(reset: false));
         moreEventsButton.Click += (_, _) => Observe(LoadEventsAsync(reset: false));
-        cleanupButton.Click += (_, _) => Observe(CleanupSelectedRuntimeAsync());
-        runPlanButton.Click += (_, _) => Observe(RunSelectedPlanAsync());
-        cancelRunButton.Click += (_, _) => Observe(CancelSelectedRunAsync());
-        retryRunButton.Click += (_, _) => Observe(RetrySelectedRunAsync());
+        cleanupButton.Click += (_, e) => SelectedClick(cleanupButton, e, CleanupSelectedRuntimeAsync);
+        runPlanButton.Click += (_, e) => SelectedClick(runPlanButton, e, RunSelectedPlanAsync);
+        cancelRunButton.Click += (_, e) => SelectedClick(cancelRunButton, e, CancelSelectedRunAsync);
+        retryRunButton.Click += (_, e) => SelectedClick(retryRunButton, e, RetrySelectedRunAsync);
         runsList.SelectionChanged += (_, _) => OnRunSelectionChanged();
         plansList.SelectionChanged += (_, _) => OnPlanSelectionChanged();
-        approvalNoteBox.TextChanged += (_, _) => UpdateAvailability();
+        approvalNoteBox.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBox.TextProperty) UpdateAvailability();
+        };
+        runtimeFilterBox.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBox.TextProperty) LeseProductRevision++;
+        };
         runtimeFilterBox.KeyDown += (_, eventArgs) =>
         {
             if (eventArgs.Key == Key.Enter)
@@ -200,7 +208,7 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
         this.localization.Changed += OnLocalizationChanged;
         Opened += (_, _) =>
         {
-            if (this.startLoading)
+            if (this.startLoading && !deferInitialLoad)
             {
                 Observe(ReloadWorkspaceAsync());
             }
@@ -484,7 +492,7 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
             eventArgs.Handled = true;
             Observe(ReloadWorkspaceAsync());
         }
-        else if (eventArgs.Key == Key.Escape
+        else if (eventArgs.Key == Key.Escape && !productReading && !productDispatching
             && !string.IsNullOrWhiteSpace(runtimeFilterBox.Text))
         {
             eventArgs.Handled = true;
@@ -527,6 +535,17 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
         }
     }
 
+    private Task<RemoteOrchestraHistoryPage> ReadRunsPageAsync(
+        string? filter, uint offset, CancellationToken token) =>
+        client is null
+            ? ProductSample.HistoryAsync(filter, offset, token)
+            : client.LoadRunsAsync(filter, offset, RemoteOrchestraClient.DefaultPageSize, principal, token);
+
+    private Task<RemoteOrchestraPlanCatalog> ReadCatalogAsync(string runtimeId, CancellationToken token) =>
+        client is null
+            ? ProductSample.CatalogAsync(runtimeId, token)
+            : client.LoadPlansAsync(runtimeId, principal, token);
+
     private async Task LoadRunsAsync(bool reset)
     {
         if (runsLoading || cleanupLoading || lifetime.IsCancellationRequested)
@@ -545,12 +564,7 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
         SetStatus("status.loading_runs", LeserpentTheme.Muted);
         try
         {
-            var page = await client.LoadRunsAsync(
-                filter,
-                offset.Value,
-                RemoteOrchestraClient.DefaultPageSize,
-                principal,
-                lifetime.Token);
+            var page = await ReadRunsPageAsync(filter, offset.Value, lifetime.Token);
             if (generation != runLoadGeneration
                 || lifetime.IsCancellationRequested
                 || filter != runtimeFilter)
@@ -614,7 +628,8 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
 
     private void OnRunSelectionChanged()
     {
-        if (runsList.SelectedItem is not RunListItem item
+        LeseProductRevision++;
+        if (productReading || productDispatching || runsList.SelectedItem is not RunListItem item
             || selectedRun?.RunId == item.Run.RunId)
         {
             return;
@@ -629,6 +644,7 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
 
     private void OnPlanSelectionChanged()
     {
+        LeseProductRevision++;
         if (plansList.SelectedItem is not PlanListItem item
             || selectedPlan?.PlanId == item.Plan.PlanId)
         {
@@ -664,26 +680,14 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
         SetStatus("status.loading_plans", LeserpentTheme.Muted, runtimeId);
         try
         {
-            var catalog = await client.LoadPlansAsync(
-                runtimeId,
-                principal,
-                request.Token);
+            var catalog = await ReadCatalogAsync(runtimeId, request.Token);
             if (generation != planLoadGeneration
                 || request.IsCancellationRequested
                 || lifetime.IsCancellationRequested)
             {
                 return;
             }
-            planCatalog = catalog;
-            plans.Clear();
-            plans.AddRange(catalog.Plans);
-            selectedPlan = null;
-            approvalNoteBox.Text = string.Empty;
-            RefreshPlanProjection(preferredPlanId);
-            SetStatus(
-                "status.plans_loaded",
-                LeserpentTheme.Body,
-                plans.Count);
+            ApplyCatalog(catalog, preferredPlanId);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
@@ -713,6 +717,17 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
         }
     }
 
+    private void ApplyCatalog(RemoteOrchestraPlanCatalog catalog, string? preferredPlanId)
+    {
+        planCatalog = catalog;
+        plans.Clear();
+        plans.AddRange(catalog.Plans);
+        selectedPlan = null;
+        approvalNoteBox.Text = string.Empty;
+        RefreshPlanProjection(preferredPlanId);
+        SetStatus("status.plans_loaded", LeserpentTheme.Body, plans.Count);
+    }
+
     private async Task LoadEventsAsync(bool reset)
     {
         var run = selectedRun;
@@ -737,13 +752,15 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
         SetStatus("status.loading_events", LeserpentTheme.Muted, run.RunId);
         try
         {
-            var page = await client.LoadEventsAsync(
-                run.RuntimeId,
-                run.RunId,
-                offset.Value,
-                RemoteOrchestraClient.DefaultPageSize,
-                principal,
-                request.Token);
+            var page = client is null
+                ? ProductSample.Events()
+                : await client.LoadEventsAsync(
+                    run.RuntimeId,
+                    run.RunId,
+                    offset.Value,
+                    RemoteOrchestraClient.DefaultPageSize,
+                    principal,
+                    request.Token);
             if (generation != eventLoadGeneration
                 || selectedRun?.RunId != run.RunId
                 || request.IsCancellationRequested
@@ -798,40 +815,36 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
         }
     }
 
-    private async Task CleanupSelectedRuntimeAsync()
+    private async Task<ProductResult> CleanupSelectedRuntimeAsync(bool product)
     {
         var run = selectedRun;
-        if (run is null
-            || cleanupLoading
-            || runs.Any(candidate => candidate.RuntimeId == run.RuntimeId
-                && candidate.Outcome is "queued" or "running")
-            || lifetime.IsCancellationRequested)
+        if (run is null || !cleanupButton.IsEnabled || lifetime.IsCancellationRequested)
+            return new("disabled");
+        if (!product)
         {
-            return;
-        }
-        cleanupConfirmation = new OrchestraConfirmationWindow(
-            run.RuntimeId,
-            OrchestraConfirmationKind.Cleanup,
-            localization);
-        var confirmed = await cleanupConfirmation.ShowDialog<bool>(this);
-        cleanupConfirmation = null;
-        if (!confirmed || lifetime.IsCancellationRequested)
-        {
-            return;
+            cleanupConfirmation = new OrchestraConfirmationWindow(
+                run.RuntimeId, OrchestraConfirmationKind.Cleanup, localization);
+            var confirmed = await cleanupConfirmation.ShowDialog<bool>(this);
+            cleanupConfirmation = null;
+            if (!confirmed) return new("cancelled");
+            if (lifetime.IsCancellationRequested || selectedRun != run || !cleanupButton.IsEnabled)
+                return new("superseded");
         }
         cleanupLoading = true;
         ++eventLoadGeneration;
         UpdateAvailability();
-        SetStatus(
-            "status.cleanup_loading",
-            LeserpentTheme.Destructive,
-            run.RuntimeId);
+        SetStatus("status.cleanup_loading", LeserpentTheme.Destructive, run.RuntimeId);
+        var issued = LeseProductRevision;
         try
         {
-            var receipt = await client.DeleteRuntimeHistoryAsync(
-                run.RuntimeId,
-                principal,
-                lifetime.Token);
+            var receipt = client is null
+                ? ProductSample.Delete(run.RuntimeId)
+                : await client.DeleteRuntimeHistoryAsync(run.RuntimeId, principal, lifetime.Token);
+            if (lifetime.IsCancellationRequested || (product && issued != LeseProductRevision)
+                || receipt.RuntimeIds is not [var target] || target != run.RuntimeId
+                || receipt.OperationGeneration == 0 || string.IsNullOrEmpty(receipt.CommandId))
+                return new("unknown");
+
             runs.RemoveAll(candidate => candidate.RuntimeId == run.RuntimeId);
             selectedRun = null;
             events.Clear();
@@ -839,21 +852,13 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
             nextRunOffset = null;
             RefreshRunProjection();
             RefreshSelectedProjection();
-            SetStatus(
-                "status.cleanup_completed",
-                LeserpentTheme.Body,
-                receipt.DeletedRunCount,
-                receipt.DeletedEventCount);
-        }
-        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
-        {
-        }
-        catch (Exception) when (lifetime.IsCancellationRequested)
-        {
+            SetStatus("status.cleanup_completed", LeserpentTheme.Body,
+                receipt.DeletedRunCount, receipt.DeletedEventCount);
+            return new("applied", "deleted", checked((int)receipt.DeletedRunCount));
         }
         catch (Exception error)
         {
-            ShowFailure(error);
+            return MutationFailure(error);
         }
         finally
         {
@@ -862,100 +867,100 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
         }
     }
 
-    private async Task RunSelectedPlanAsync()
+    private Task<ProductResult> RunSelectedPlanAsync(bool product) =>
+        QueueSelectedPlanAsync(product, retry: false);
+
+    private Task<ProductResult> RetrySelectedRunAsync(bool product) =>
+        QueueSelectedPlanAsync(product, retry: true);
+
+    private Task<ProductResult> QueueSelectedPlanAsync(bool product, bool retry)
     {
         var plan = selectedPlan;
         var catalog = planCatalog;
-        if (plan is null
-            || catalog is null
-            || controlLoading
-            || lifetime.IsCancellationRequested
+        var source = retry ? selectedRun : null;
+        if (plan is null || catalog is null || lifetime.IsCancellationRequested
+            || !(retry ? retryRunButton : runPlanButton).IsEnabled
+            || (retry && (source is null || source.Outcome is "queued" or "running"
+                || source.RuntimeId != catalog.RuntimeId || source.PlanId != plan.PlanId))
             || !TryGetApproval(plan, out var approvedBy, out var approvalNote))
-        {
-            return;
-        }
-        controlLoading = true;
-        UpdateAvailability();
-        SetStatus("status.running_plan", LeserpentTheme.Accent, plan.PlanId);
-        try
-        {
-            var receipt = await client.RunPlanAsync(
-                catalog.RuntimeId,
-                plan,
-                principal,
-                approvedBy,
-                approvalNote,
-                lifetime.Token);
-            ApplyRunReceipt(receipt.Run);
-            await LoadPlansAsync(catalog.RuntimeId, plan.PlanId, force: true);
-            SetStatus(
-                "status.run_queued",
-                LeserpentTheme.Body,
-                receipt.Run.RunId);
-        }
-        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
-        {
-        }
-        catch (Exception) when (lifetime.IsCancellationRequested)
-        {
-        }
-        catch (Exception error)
-        {
-            ShowFailure(error);
-        }
-        finally
-        {
-            controlLoading = false;
-            UpdateAvailability();
-        }
+            return Task.FromResult(new ProductResult("disabled"));
+
+        return SubmitControlAsync(product, retry ? "retry" : "run", catalog.RuntimeId,
+            plan.PlanId, plan.Revision, source, () => client is null
+                ? ProductSample.Queue(catalog.RuntimeId, plan, source)
+                : source is null
+                    ? client.RunPlanAsync(catalog.RuntimeId, plan, principal, approvedBy, approvalNote, lifetime.Token)
+                    : client.RetryRunAsync(source, plan, principal, approvedBy, approvalNote, lifetime.Token));
     }
 
-    private async Task CancelSelectedRunAsync()
+    private async Task<ProductResult> CancelSelectedRunAsync(bool product)
     {
         var run = selectedRun;
-        if (run is null
-            || run.Outcome != "queued"
-            || controlLoading
-            || lifetime.IsCancellationRequested)
+        if (run?.Outcome != "queued" || !cancelRunButton.IsEnabled || lifetime.IsCancellationRequested)
+            return new("disabled");
+        if (!product)
         {
-            return;
+            cancelConfirmation = new OrchestraConfirmationWindow(
+                run.RunId, OrchestraConfirmationKind.Cancel, localization);
+            var confirmed = await cancelConfirmation.ShowDialog<bool>(this);
+            cancelConfirmation = null;
+            if (!confirmed) return new("cancelled");
+            if (lifetime.IsCancellationRequested || selectedRun != run || !cancelRunButton.IsEnabled)
+                return new("superseded");
         }
-        cancelConfirmation = new OrchestraConfirmationWindow(
-            run.RunId,
-            OrchestraConfirmationKind.Cancel,
-            localization);
-        var confirmed = await cancelConfirmation.ShowDialog<bool>(this);
-        cancelConfirmation = null;
-        if (!confirmed || lifetime.IsCancellationRequested)
-        {
-            return;
-        }
-        controlLoading = true;
         ++eventLoadGeneration;
         eventRequest?.Cancel();
+        return await SubmitControlAsync(product, "cancel", run.RuntimeId, run.PlanId, run.PlanRevision,
+            run, () => client is null
+                ? ProductSample.Cancel(run)
+                : client.CancelRunAsync(run, principal, lifetime.Token));
+    }
+
+    private async Task<ProductResult> SubmitControlAsync(
+        bool product, string operation, string runtimeId, string planId, string? revision,
+        RemoteOrchestraRun? source, Func<Task<RemoteOrchestraRunReceipt>> send)
+    {
+        controlLoading = true;
         UpdateAvailability();
-        SetStatus("status.cancelling", LeserpentTheme.Destructive, run.RunId);
+        if (operation == "cancel")
+            SetStatus("status.cancelling", LeserpentTheme.Destructive, source!.RunId);
+        else if (operation == "retry")
+            SetStatus("status.retrying", LeserpentTheme.Accent, source!.RunId);
+        else
+            SetStatus("status.running_plan", LeserpentTheme.Accent, planId);
+        var issued = LeseProductRevision;
         try
         {
-            var receipt = await client.CancelRunAsync(
-                run,
-                principal,
-                lifetime.Token);
-            ApplyRunReceipt(receipt.Run);
-            SetStatus(
-                "status.cancelled",
-                LeserpentTheme.Body,
-                receipt.Run.RunId);
-        }
-        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
-        {
-        }
-        catch (Exception) when (lifetime.IsCancellationRequested)
-        {
+            var receipt = await send();
+            var result = receipt.Run;
+            var cancel = operation == "cancel";
+            // The client also matches the private command ID and lineage before returning.
+            if (lifetime.IsCancellationRequested || (product && issued != LeseProductRevision)
+                || receipt.Operation != operation || result.RuntimeId != runtimeId || result.PlanId != planId
+                || string.IsNullOrEmpty(receipt.CommandId)
+                || (cancel ? source == null || result.RunId != source.RunId || result.Outcome != "cancelled"
+                    || result.Attempt != source.Attempt || (product && result.PlanRevision != source.PlanRevision)
+                    : result.PlanRevision != revision || result.RequestId != receipt.CommandId
+                    || result.RunId != $"orun-{receipt.CommandId}" || result.RetriedFromRunId != source?.RunId
+                    || result.Attempt != checked((source?.Attempt ?? 0u) + 1u)))
+                return new("unknown");
+
+            ApplyRunReceipt(result, loadEvents: !product);
+            if (!cancel && !product)
+                await LoadPlansAsync(runtimeId, planId, force: true);
+            SetStatus(operation switch
+            {
+                "cancel" => "status.cancelled",
+                "retry" => "status.retry_queued",
+                _ => "status.run_queued",
+            }, LeserpentTheme.Body, result.RunId);
+            return result.Outcome == (cancel ? "cancelled" : "queued")
+                ? new("applied", result.Outcome)
+                : new("unknown");
         }
         catch (Exception error)
         {
-            ShowFailure(error);
+            return MutationFailure(error);
         }
         finally
         {
@@ -964,54 +969,10 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
         }
     }
 
-    private async Task RetrySelectedRunAsync()
+    private ProductResult MutationFailure(Exception error)
     {
-        var run = selectedRun;
-        var plan = selectedPlan;
-        if (run is null
-            || plan is null
-            || run.Outcome is "queued" or "running"
-            || run.PlanId != plan.PlanId
-            || controlLoading
-            || lifetime.IsCancellationRequested
-            || !TryGetApproval(plan, out var approvedBy, out var approvalNote))
-        {
-            return;
-        }
-        controlLoading = true;
-        UpdateAvailability();
-        SetStatus("status.retrying", LeserpentTheme.Accent, run.RunId);
-        try
-        {
-            var receipt = await client.RetryRunAsync(
-                run,
-                plan,
-                principal,
-                approvedBy,
-                approvalNote,
-                lifetime.Token);
-            ApplyRunReceipt(receipt.Run);
-            await LoadPlansAsync(run.RuntimeId, plan.PlanId, force: true);
-            SetStatus(
-                "status.retry_queued",
-                LeserpentTheme.Body,
-                receipt.Run.RunId);
-        }
-        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
-        {
-        }
-        catch (Exception) when (lifetime.IsCancellationRequested)
-        {
-        }
-        catch (Exception error)
-        {
-            ShowFailure(error);
-        }
-        finally
-        {
-            controlLoading = false;
-            UpdateAvailability();
-        }
+        if (!lifetime.IsCancellationRequested) ShowFailure(error);
+        return new(error is RemoteOrchestraException ? "failed" : "unknown");
     }
 
     private bool TryGetApproval(
@@ -1036,7 +997,7 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
         return true;
     }
 
-    private void ApplyRunReceipt(RemoteOrchestraRun run)
+    private void ApplyRunReceipt(RemoteOrchestraRun run, bool loadEvents)
     {
         runs.RemoveAll(candidate => candidate.RunId == run.RunId);
         runs.Insert(0, run);
@@ -1050,7 +1011,7 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
         nextEventOffset = 0;
         RefreshRunProjection(run.RunId);
         RefreshSelectedProjection();
-        Observe(LoadEventsAsync(reset: true));
+        if (loadEvents) Observe(LoadEventsAsync(reset: true));
     }
 
     private void ClearPlans()
@@ -1195,13 +1156,13 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
             .ToArray();
     }
 
+    private bool Busy => runsLoading || eventsLoading || cleanupLoading || plansLoading
+        || controlLoading || productReading;
+
     private void UpdateAvailability()
     {
-        var busy = runsLoading
-            || eventsLoading
-            || cleanupLoading
-            || plansLoading
-            || controlLoading;
+        LeseProductRevision++;
+        var busy = Busy;
         var plan = selectedPlan;
         var planIsExecutable = plan is
         {
@@ -1215,6 +1176,7 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
                 && run.Outcome is "queued" or "running");
         var selectedIsTerminal = selectedRun is { } run
             && run.Outcome is not ("queued" or "running");
+        runsList.IsEnabled = !productReading && !(productDispatching && busy);
         runtimeFilterBox.IsEnabled = !busy;
         applyFilterButton.IsEnabled = !busy;
         clearFilterButton.IsEnabled = !busy && !string.IsNullOrEmpty(runtimeFilter);
@@ -1314,6 +1276,7 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
         _ = sender;
         _ = eventArgs;
         localization.Changed -= OnLocalizationChanged;
+        LeseProductRevision++;
         ++runLoadGeneration;
         ++eventLoadGeneration;
         ++planLoadGeneration;
@@ -1328,15 +1291,13 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
         cleanupConfirmation = null;
         cancelConfirmation?.Close(false);
         cancelConfirmation = null;
-        client.Dispose();
+        client?.Dispose();
+        productSample = null;
         lifetime.Dispose();
     }
 
-    public void ProbeProjection()
+    private static RemoteOrchestraPlanCatalog SampleCatalog(string runtimeId, ulong revision = 42)
     {
-        plans.Clear();
-        runs.Clear();
-        events.Clear();
         var plan = new RemoteOrchestraPlan
         {
             PlanId = "runtime_triage",
@@ -1347,7 +1308,7 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
             ExecutionReadiness = "ready_now",
             ExecutionMode = "automatic",
             ApprovalMode = "none",
-            Revision = "orchestra-v1-42-runtime_triage",
+            Revision = $"orchestra-v1-{revision}-runtime_triage",
             Reasons = [],
             RequiredCapabilities = [],
             Steps =
@@ -1361,23 +1322,24 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
                 },
             ],
         };
-        plans.Add(plan);
-        planCatalog = new RemoteOrchestraPlanCatalog
+        return new RemoteOrchestraPlanCatalog
         {
-            RuntimeId = "runtime-verification",
+            RuntimeId = runtimeId,
             RuntimeName = "Verification runtime",
-            RuntimeRevision = 42,
+            RuntimeRevision = revision,
             StatusSource = "verification",
             AttentionSeverity = "healthy",
             NeedsAttention = false,
             AttentionReasons = [],
             Plans = [plan],
         };
-        selectedPlan = plan;
-        runs.Add(new RemoteOrchestraRun
+    }
+
+    private static RemoteOrchestraRun SampleTerminalRun(string runtimeId, RemoteOrchestraPlan plan) =>
+        new()
         {
             RunId = "orun-verification",
-            RuntimeId = "runtime-verification",
+            RuntimeId = runtimeId,
             PlanId = "runtime_triage",
             Outcome = "succeeded",
             ExecutedAt = "2026-08-26T08:00:00Z",
@@ -1394,7 +1356,20 @@ internal sealed class RemoteOrchestraWorkspaceWindow : Window
                     Summary = "deployment accepted",
                 },
             ],
-        });
+        };
+
+    public void ProbeProjection()
+    {
+        if (startLoading || productSample != null)
+            throw new InvalidOperationException("Expected an offline projection-only workspace.");
+        plans.Clear();
+        runs.Clear();
+        events.Clear();
+        planCatalog = SampleCatalog("runtime-verification");
+        var plan = planCatalog.Plans.Single();
+        plans.Add(plan);
+        selectedPlan = plan;
+        runs.Add(SampleTerminalRun(planCatalog.RuntimeId, plan));
         selectedRun = runs[0];
         events.Add(new RemoteOrchestraEvent
         {

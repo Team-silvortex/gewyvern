@@ -8876,7 +8876,7 @@ A dependency cutover is not full semantic independence or complete durable-runti
 acceptance; the separate host and product-parity gates still apply.
 
 The local legacy `leselang-hir` and `leselang-vm` packages are compatibility
-facades, not the independent repository's 0.5.2 packages. Their default product
+facades, not the independent repository's 0.5.3 packages. Their default product
 profiles still expose Leserpent behavior. Disabling `leserpent-profile` selects
 their native compatibility surface; it does not migrate product policy into the
 language. `leselang-host-contract`, `leselang-command`, `leselang-ui` and
@@ -12166,7 +12166,7 @@ and physical repository extraction remain open.
 
 **The current 2.3.0-and-later phase separates repository bootstrap from full runtime acceptance.**
 The native foundation lives in the public MIT-licensed `leselang` repository.
-In Gewyvern 2.10.0, the product dependency cutover pins the reviewed 0.5.2 Git revision
+In the current tree, the product dependency cutover pins the reviewed 0.5.3 Git revision
 for all three native cores. This is not an automatic version-triggered move.
 No replacement full-runtime
 release version or date is assigned. Native development belongs upstream.

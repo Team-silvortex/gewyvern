@@ -2,6 +2,7 @@ internal enum DesktopRemoteCatalogDomain
 {
     Shell,
     Operation,
+    Instance,
 }
 
 internal sealed record DesktopRemoteText(
@@ -14,6 +15,9 @@ internal sealed record DesktopRemoteText(
 
     public static DesktopRemoteText Operation(string key, params object[] values) =>
         new(DesktopRemoteCatalogDomain.Operation, key, values);
+
+    public static DesktopRemoteText Instance(string key, params string[] details) =>
+        new(DesktopRemoteCatalogDomain.Instance, key, details);
 
     public string Resolve(DesktopLocalization localization)
     {
@@ -36,6 +40,8 @@ internal sealed record DesktopRemoteText(
                 values),
             DesktopRemoteCatalogDomain.Operation =>
                 DesktopRemoteOperationCatalogs.Format(localization, Key, values),
+            DesktopRemoteCatalogDomain.Instance =>
+                string.Join(" / ", new[] { DesktopHubCatalogs.Resolve(localization, Key) }.Concat(values)),
             _ => throw new ArgumentOutOfRangeException(nameof(Domain)),
         };
     }

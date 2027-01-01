@@ -7,6 +7,25 @@ const CARD: &str = "cabcdef0123456789abcdef0123456789";
 const ROW: &str = "rabcdef0123456789abcdef0123456789";
 const PLAN: &str = "desktop-plan-v1";
 const NEXT: &str = "fn main() = tutorial.next()";
+const REVIEW_PROTOCOLS: [&str; 16] = [
+    "off",
+    "saved",
+    "dns",
+    "http",
+    "http2",
+    "grpc",
+    "otlp",
+    "redis",
+    "postgres",
+    "mysql",
+    "memcached",
+    "mqtt",
+    "kafka",
+    "amqp",
+    "nats",
+    "smtp",
+];
+const REVIEW_REPORT_SLOTS: [&str; 3] = ["report", "tcp", "status"];
 
 fn submit(command: &str, input: &[u8]) -> Option<Value> {
     let mut child = Command::new(env!("CARGO_BIN_EXE_leserpent-lese"))
@@ -58,12 +77,21 @@ fn desktop_catalog_and_all_vm_proposals_agree() {
     assert_eq!(catalog["schema_version"], 1);
     assert_eq!(catalog["profile"], "leserpent.desktop");
     let limits = &catalog["limits"];
+    assert_eq!(limits["request_bytes"], 8192);
     assert_eq!(limits["requests"], 1);
     assert_eq!(limits["source_bytes"], 1024);
+    assert_eq!(limits["fuel"], 4096);
     assert_eq!(limits["card_prefix"], "c");
     assert_eq!(limits["row_prefix"], "r");
     assert_eq!(limits["handle_lower_hex_digits"], 32);
     assert_eq!(limits["rule_allowed_controls"], json!(["\t", "\n", "\r"]));
+    assert_eq!(limits["review_daemon_prefix"], "d");
+    assert_eq!(limits["review_instance_prefix"], "i");
+    assert_eq!(limits["review_live_modes"], json!(["on", "off"]));
+    assert_eq!(
+        limits["review_draft_allowed_controls"],
+        json!(["\t", "\n", "\r"])
+    );
     assert_eq!(limits["review_sides"], json!(["A", "B"]));
     assert_eq!(limits["review_verify_modes"], json!(["on", "off"]));
     assert_eq!(limits["review_alias_part_bytes"], 96);
@@ -75,6 +103,11 @@ fn desktop_catalog_and_all_vm_proposals_agree() {
         "yyyy-MM-dd HH:mm:ss[.fff][ UTC]"
     );
     assert_eq!(limits["review_since_clear"], "");
+    assert_eq!(limits["review_protocols"], json!(REVIEW_PROTOCOLS));
+    assert_eq!(limits["review_report_slots"], json!(REVIEW_REPORT_SLOTS));
+    assert_eq!(limits["review_count_min"], "0");
+    assert_eq!(limits["review_count_max"], "18446744073709551615");
+    assert_eq!(limits["review_count_clear"], "");
     let operations = catalog["operations"].as_array().unwrap();
     let cases = [
         ("hub-open-tutorial", "hub.open_tutorial", "", ""),
@@ -88,6 +121,22 @@ fn desktop_catalog_and_all_vm_proposals_agree() {
         ("hub-open-daemon", "hub.open_daemon", "card", CARD),
         ("hub-manage", "hub.manage", "card", CARD),
         ("hub-open-runtime", "hub.open_runtime", "row", ROW),
+        ("hub-add-daemon", "hub.add_daemon", "", ""),
+        ("hub-deploy-daemon", "hub.deploy_daemon", "", ""),
+        ("hub-retire-daemon", "hub.retire_daemon", "", ""),
+        ("hub-provision-runtime", "hub.provision_runtime", "", ""),
+        ("hub-retire-runtime", "hub.retire_runtime", "", ""),
+        ("hub-refresh", "hub.refresh", "", ""),
+        ("hub-refresh-all", "hub.refresh_all", "", ""),
+        ("hub-close", "hub.request_close", "", ""),
+        ("account-sign-in", "account.request_sign_in", "", ""),
+        (
+            "account-cancel-sign-in",
+            "account.request_cancel_sign_in",
+            "",
+            "",
+        ),
+        ("account-sign-out", "account.request_sign_out", "", ""),
         ("tutorial-select", "tutorial.select", "step", "6"),
         ("tutorial-previous", "tutorial.previous", "", ""),
         ("tutorial-next", "tutorial.next", "", ""),
@@ -132,17 +181,79 @@ fn desktop_catalog_and_all_vm_proposals_agree() {
         ("review-take-over", "review.take_over", "", ""),
         ("review-hand-back", "review.hand_back", "", ""),
         ("review-end-takeover", "review.end_takeover", "", ""),
+        ("review-protocol", "review.protocol", "value", "dns"),
+        (
+            "review-pick-report",
+            "review.pick_report",
+            "value",
+            "report",
+        ),
+        (
+            "review-clear-report",
+            "review.clear_report",
+            "value",
+            "report",
+        ),
+        ("review-completed", "review.completed", "value", "1"),
+        ("review-secondary", "review.secondary", "value", "0"),
+        ("review-timeouts", "review.timeouts", "value", "0"),
+        (
+            "review-retransmissions",
+            "review.retransmissions",
+            "value",
+            "0",
+        ),
+        ("review-diagnose", "review.diagnose", "", ""),
+        ("review-live", "review.live", "value", "on"),
+        ("review-select-daemon", "review.select_daemon", "side", "A"),
+        (
+            "review-select-instance",
+            "review.select_instance",
+            "side",
+            "B",
+        ),
+        ("review-cancel", "review.cancel", "", ""),
+        ("review-clear-previous", "review.clear_previous", "", ""),
+        ("review-restart", "review.restart", "", ""),
+        ("review-save", "review.request_save", "", ""),
+        ("review-restore", "review.request_restore", "", ""),
+        ("review-forget", "review.request_forget", "", ""),
+        ("review-cancel-run", "review.cancel_run", "", ""),
+        ("review-planner", "review.planner", "", ""),
+        ("review-set-key", "review.request_set_key", "", ""),
+        ("review-prepare", "review.prepare", "", ""),
+        ("review-fresh", "review.fresh", "", ""),
+        ("review-generate", "review.request_generate", "", ""),
+        (
+            "review-draft",
+            "review.draft",
+            "value",
+            "bounded proposal text",
+        ),
+        ("review-check", "review.check", "", ""),
+        ("review-approve", "review.request_approve", "", ""),
+        ("review-local-work", "review.local_work", "", ""),
     ];
     assert_eq!(operations.len(), cases.len());
+    let mut names = std::collections::BTreeSet::new();
     for (id, name, key, value) in cases {
+        assert!(names.insert(name), "duplicate desktop operation: {name}");
         let op = operations.iter().find(|op| op["id"] == id).unwrap();
         assert_eq!(op["name"], name);
-        if matches!(name, "review.alias" | "review.revision") {
-            let second = if name == "review.alias" {
-                "east/dns"
-            } else {
-                "11"
-            };
+        if name.contains(".request_") {
+            assert_eq!(op["requires_human_confirmation"], true, "{name}");
+            assert_eq!(key, "");
+        } else {
+            assert!(op.get("requires_human_confirmation").is_none(), "{name}");
+        }
+        let second = match name {
+            "review.alias" => Some("east/dns"),
+            "review.revision" => Some("11"),
+            "review.select_daemon" => Some("d0123456789abcdef0123456789abcdef"),
+            "review.select_instance" => Some("i0123456789abcdef0123456789abcdef"),
+            _ => None,
+        };
+        if let Some(second) = second {
             assert_eq!(key, "side");
             assert_eq!(
                 op["parameters"],
@@ -173,6 +284,221 @@ fn desktop_catalog_and_all_vm_proposals_agree() {
         assert_eq!(op["parameters"], params);
         expect(&format!("fn main() = {name}({args})"), "planned", id, value);
     }
+}
+
+#[test]
+fn desktop_nullary_actions_and_human_requests_are_plan_only() {
+    let catalog = submit("--desktop-catalog", b"").unwrap();
+    for op in catalog["operations"].as_array().unwrap() {
+        if !op["parameters"].as_array().unwrap().is_empty() {
+            continue;
+        }
+        let name = op["name"].as_str().unwrap();
+        expect(
+            &format!(r#"fn main() = {name}(value: "extra")"#),
+            "compile_error",
+            "",
+            "",
+        );
+        if name.contains(".request_") {
+            expect(
+                &format!(r#"fn main() = {name}(confirmed: "yes")"#),
+                "compile_error",
+                "",
+                "",
+            );
+        }
+        assert_other_profiles_reject(&format!("fn main() = {name}()"));
+    }
+
+    for body in [
+        "hub.close()",
+        "account.sign_in()",
+        "account.cancel_sign_in()",
+        "account.sign_out()",
+        "review.save()",
+        "review.restore()",
+        "review.forget()",
+        "review.set_key()",
+        "review.generate()",
+        "review.approve()",
+        "bind(x: hub.refresh(), body: hub.request_close())",
+        "choose(when: true, then: review.check(), otherwise: review.request_approve())",
+        r#"bind(x: review.draft(value: "example"), body: review.request_generate())"#,
+        "review.request_approve(confirmed: review.check())",
+    ] {
+        expect(&format!("fn main() = {body}"), "denied", "", "");
+    }
+    for body in [
+        r#"hub.deploy_daemon(path: "fixture")"#,
+        r#"hub.provision_runtime(script: "fixture")"#,
+        r#"account.request_sign_in(token: "fixture")"#,
+        r#"review.request_restore(file: "fixture")"#,
+        r#"review.request_save(path: "fixture")"#,
+        r#"review.request_set_key(key: "fixture")"#,
+        r#"review.request_generate(source: "fixture")"#,
+        r#"review.request_approve(draft: "fixture")"#,
+        r#"review.check(source: "fixture")"#,
+    ] {
+        expect(&format!("fn main() = {body}"), "compile_error", "", "");
+    }
+    for key in ["confirmed", "approved", "requires_human_confirmation"] {
+        let mut request = envelope("fn main() = review.request_approve()");
+        request[key] = json!(true);
+        assert!(submit(PLAN, request.to_string().as_bytes()).is_none());
+    }
+}
+
+#[test]
+fn desktop_review_live_requires_an_exact_string_value() {
+    let call = |s: &str| format!(r#"fn main() = review.live(value: "{s}")"#);
+    expect(&call("off"), "planned", "review-live", "off");
+    for invalid in [
+        "", "ON", "Off", " on", "off ", "true", "1", r"on\n", "a/b", "on\0",
+    ] {
+        expect(&call(invalid), "invalid_argument", "", "");
+    }
+    for args in ["", "value: 1", r#"mode: "on""#, r#"side: "A""#] {
+        expect(
+            &format!("fn main() = review.live({args})"),
+            "compile_error",
+            "",
+            "",
+        );
+    }
+    for args in [r#"value: "on", value: "off""#, "value: review.check()"] {
+        expect(
+            &format!("fn main() = review.live({args})"),
+            "denied",
+            "",
+            "",
+        );
+    }
+}
+
+#[test]
+fn desktop_review_selections_require_typed_handles_and_sides() {
+    for (name, id, prefix, other, side) in [
+        (
+            "review.select_daemon",
+            "review-select-daemon",
+            'd',
+            'i',
+            "B",
+        ),
+        (
+            "review.select_instance",
+            "review-select-instance",
+            'i',
+            'd',
+            "A",
+        ),
+    ] {
+        let handle = format!("{prefix}{ID}");
+        let call = |args: &str| format!("fn main() = {name}({args})");
+        expect_side(
+            &call(&format!(r#"value: "{handle}", side: "{side}""#)),
+            id,
+            side,
+            &handle,
+        );
+        for invalid in [
+            "",
+            ID,
+            CARD,
+            ROW,
+            "../fixture",
+            "localhost",
+            &format!("{other}{ID}"),
+            &format!("{}{ID}", prefix.to_ascii_uppercase()),
+            &format!("{prefix}{}", ID.to_ascii_uppercase()),
+            &format!("{prefix}{}", &ID[1..]),
+            &format!("{handle}0"),
+            &format!("{prefix}g{}", &ID[1..]),
+            &format!("{prefix}\u{ff11}{}", &ID[3..]),
+        ] {
+            expect(
+                &call(&format!(r#"side: "{side}", value: "{invalid}""#)),
+                "invalid_argument",
+                "",
+                "",
+            );
+        }
+        for invalid in ["", "a", "b", "C", "AB", " A", "B ", r"A\n", "A/B"] {
+            expect(
+                &call(&format!(r#"side: "{invalid}", value: "{handle}""#)),
+                "invalid_argument",
+                "",
+                "",
+            );
+        }
+        for args in [
+            "",
+            r#"side: "A""#,
+            r#"value: "x""#,
+            r#"side: "A", value: 1"#,
+            r#"side: 1, value: "x""#,
+            r#"side: "A", path: "fixture""#,
+            r#"side: "A", side: "B""#,
+            r#"value: "x", value: "y""#,
+        ] {
+            expect(&call(args), "compile_error", "", "");
+        }
+        for args in [
+            r#"side: "A", value: "x", path: "fixture""#,
+            r#"side: "B", value: review.check()"#,
+            r#"side: review.cancel(), value: "x""#,
+        ] {
+            expect(&call(args), "denied", "", "");
+        }
+    }
+}
+
+#[test]
+fn desktop_review_draft_is_bounded_literal_data() {
+    let draft = |s: &str| format!(r#"fn main() = review.draft(value: "{s}")"#);
+    for text in [
+        "",
+        "  ",
+        "unfinished (",
+        "review.request_approve()",
+        "\u{8349}\u{7a3f} \u{1d11e}",
+    ] {
+        expect(&draft(text), "planned", "review-draft", text);
+    }
+    expect(
+        &draft(r#"  \"quoted\"\r\n\t\\ "#),
+        "planned",
+        "review-draft",
+        "  \"quoted\"\r\n\t\\ ",
+    );
+    for invalid in ["\0", "a\u{1b}b", "\u{0b}", "\u{7f}", "\u{85}"] {
+        expect(&draft(invalid), "invalid_argument", "", "");
+    }
+    for args in ["", "value: 1", r#"source: "fixture""#, r#"path: "fixture""#] {
+        expect(
+            &format!("fn main() = review.draft({args})"),
+            "compile_error",
+            "",
+            "",
+        );
+    }
+    for args in [
+        "value: review.request_generate()",
+        r#"value: "x", value: "y""#,
+        r#"value: "x", confirmed: "yes""#,
+    ] {
+        expect(
+            &format!("fn main() = review.draft({args})"),
+            "denied",
+            "",
+            "",
+        );
+    }
+    let full = format!("\u{4e2d}{}", "a".repeat(1024 - draft("").len() - 3));
+    expect(&draft(&full), "planned", "review-draft", &full);
+    let oversized = envelope(&draft(&format!("{full}a")));
+    assert!(submit(PLAN, oversized.to_string().as_bytes()).is_none());
 }
 
 #[test]
@@ -208,6 +534,10 @@ fn desktop_requires_one_direct_request_not_a_result_or_a_sequence() {
         r#"review.alias(side: review.run(), value: "east/dns")"#,
         r#"review.revision(side: "A", value: review.continue())"#,
         r#"bind(x: review.alias(side: "A", value: "east/dns"), body: review.run())"#,
+        r#"review.pick_report(value: "report", path: "sample")"#,
+        r#"review.completed(value: "0", value: "1")"#,
+        "review.protocol(value: review.diagnose())",
+        r#"bind(x: review.protocol(value: "dns"), body: review.diagnose())"#,
     ] {
         expect(&format!("fn main() = {body}"), "denied", "", "");
     }
@@ -245,6 +575,9 @@ fn desktop_requires_one_direct_request_not_a_result_or_a_sequence() {
         r#"fn main() = review.alias(side: 1, value: "east/dns")"#,
         r#"fn main() = review.alias(side: "A", side: "B")"#,
         r#"fn main() = review.revision(value: "11", value: "12")"#,
+        r#"fn main() = review.pick_report(path: "report")"#,
+        r#"fn main() = review.diagnose(value: "")"#,
+        r#"fn main() = review.diagnose(side: "A")"#,
     ] {
         expect(source, "compile_error", "", "");
     }
@@ -260,6 +593,121 @@ fn desktop_requires_one_direct_request_not_a_result_or_a_sequence() {
         "",
         "",
     );
+}
+
+#[test]
+fn desktop_review_diagnostic_fields_require_only_a_string_value() {
+    for name in [
+        "review.protocol",
+        "review.pick_report",
+        "review.clear_report",
+        "review.completed",
+        "review.secondary",
+        "review.timeouts",
+        "review.retransmissions",
+    ] {
+        for args in ["", "value: 0", r#"side: "A""#] {
+            expect(
+                &format!("fn main() = {name}({args})"),
+                "compile_error",
+                "",
+                "",
+            );
+        }
+        expect(
+            &format!(r#"fn main() = {name}(side: "A", value: "0")"#),
+            "denied",
+            "",
+            "",
+        );
+    }
+}
+
+#[test]
+fn desktop_review_protocol_requires_an_exact_mode_or_cli_name() {
+    let call = |s: &str| format!(r#"fn main() = review.protocol(value: "{s}")"#);
+    for valid in REVIEW_PROTOCOLS {
+        expect(&call(valid), "planned", "review-protocol", valid);
+    }
+    for invalid in [
+        "",
+        "on",
+        "OFF",
+        "Saved",
+        "DNS",
+        "dns ",
+        " dns",
+        "http/2",
+        "http3",
+        "postgresql",
+        "tcp",
+        "report",
+        r"dns\n",
+        "dns\0",
+    ] {
+        expect(&call(invalid), "invalid_argument", "", "");
+    }
+}
+
+#[test]
+fn desktop_review_reports_accept_only_slots_not_sides_or_paths() {
+    for (name, id) in [
+        ("review.pick_report", "review-pick-report"),
+        ("review.clear_report", "review-clear-report"),
+    ] {
+        let call = |s: &str| format!(r#"fn main() = {name}(value: "{s}")"#);
+        for valid in REVIEW_REPORT_SLOTS {
+            expect(&call(valid), "planned", id, valid);
+        }
+        for invalid in [
+            "",
+            "A",
+            "B",
+            "udp",
+            "dns",
+            "TCP",
+            " report",
+            "status ",
+            "report.json",
+            "../report",
+            r"tcp\n",
+            "status\0",
+        ] {
+            expect(&call(invalid), "invalid_argument", "", "");
+        }
+    }
+}
+
+#[test]
+fn desktop_review_counts_preserve_clear_zero_and_canonical_u64_strings() {
+    for (name, id) in [
+        ("review.completed", "review-completed"),
+        ("review.secondary", "review-secondary"),
+        ("review.timeouts", "review-timeouts"),
+        ("review.retransmissions", "review-retransmissions"),
+    ] {
+        let call = |s: &str| format!(r#"fn main() = {name}(value: "{s}")"#);
+        for valid in ["", "0", "1", "10", "18446744073709551615"] {
+            expect(&call(valid), "planned", id, valid);
+        }
+        for invalid in [
+            " ",
+            "00",
+            "01",
+            "-1",
+            "+1",
+            " 1",
+            "1 ",
+            "1.0",
+            "1e1",
+            "\u{ff11}",
+            "18446744073709551616",
+            r"1\n",
+            "1\0",
+        ] {
+            expect(&call(invalid), "invalid_argument", "", "");
+        }
+    }
 }
 
 #[test]
@@ -606,8 +1054,20 @@ fn desktop_operations_do_not_extend_existing_profiles() {
         r#"fn main() = review.clear_record(side: "B")"#,
         r#"fn main() = review.alias(side: "A", value: "east/dns")"#,
         r#"fn main() = review.revision(side: "B", value: "11")"#,
+        r#"fn main() = review.protocol(value: "dns")"#,
+        r#"fn main() = review.pick_report(value: "report")"#,
+        r#"fn main() = review.clear_report(value: "report")"#,
+        r#"fn main() = review.completed(value: "1")"#,
+        r#"fn main() = review.secondary(value: "0")"#,
+        r#"fn main() = review.timeouts(value: "0")"#,
+        r#"fn main() = review.retransmissions(value: "0")"#,
+        "fn main() = review.diagnose()",
         "fn main() = review.continue()",
         "fn main() = review.hand_back()",
+        r#"fn main() = review.live(value: "on")"#,
+        &format!(r#"fn main() = review.select_daemon(side: "A", value: "d{ID}")"#),
+        &format!(r#"fn main() = review.select_instance(side: "B", value: "i{ID}")"#),
+        r#"fn main() = review.draft(value: "bounded proposal text")"#,
     ] {
         assert_other_profiles_reject(source);
     }

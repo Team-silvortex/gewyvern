@@ -1,7 +1,12 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+#[path = "gui_function_chain_tdd/desktop_channel.rs"]
+mod desktop_channel;
+#[path = "gui_function_chain_tdd/product_receipts.rs"]
+mod product_receipts;
 
 use gewyvern::gui_function_chain::{
     GUI_FUNCTION_CHAIN_SCHEMA_VERSION, GuiCoverageState, GuiFunctionChainCatalog,
@@ -134,7 +139,7 @@ fn gui_function_chain_catalog_is_complete_and_source_anchored() {
 
     assert_eq!(catalog.schema_version, GUI_FUNCTION_CHAIN_SCHEMA_VERSION);
     assert_eq!(catalog.release_line, "2.0");
-    assert_eq!(catalog.as_of, "2026-08-28");
+    assert_eq!(catalog.as_of, "2027-01-01");
     assert_eq!(catalog.operations.len(), 35);
     assert_eq!(catalog.chains.len(), 11);
 
@@ -213,8 +218,8 @@ fn gui_summary_separates_product_closure_from_renderer_conformance() {
         .expect("Avalonia target summary must exist");
     assert_eq!(avalonia.lifecycle, GuiSurfaceLifecycle::Target);
     assert_eq!(avalonia.score, 100);
-    assert_eq!(avalonia.required_chain_count, 9);
-    assert_eq!(avalonia.closed, 9);
+    assert_eq!(avalonia.required_chain_count, 10);
+    assert_eq!(avalonia.closed, 10);
     assert_eq!(avalonia.partial, 0);
     assert_eq!(avalonia.conformance_only, 0);
     assert_eq!(avalonia.absent, 0);
@@ -281,7 +286,11 @@ fn closed_claims_require_every_stage_and_nonclosed_claims_require_a_gap() {
         .iter_mut()
         .find(|chain| chain.id == "rust-web-self-host")
         .unwrap();
-    let coverage = rust_web.coverage.first_mut().unwrap();
+    let coverage = rust_web
+        .coverage
+        .iter_mut()
+        .find(|c| c.surface == "rust-web")
+        .unwrap();
     assert_eq!(coverage.state, GuiCoverageState::Closed);
     coverage.state = GuiCoverageState::Partial;
     coverage.gap = None;
@@ -401,6 +410,51 @@ fn lese_inventory() -> serde_json::Value {
     serde_json::from_str(&source).unwrap()
 }
 
+const HUMAN_REQUESTS: [(&str, &str); 10] = [
+    ("hub-close", "hub.request_close"),
+    ("account-sign-in", "account.request_sign_in"),
+    ("account-cancel-sign-in", "account.request_cancel_sign_in"),
+    ("account-sign-out", "account.request_sign_out"),
+    ("review-save", "review.request_save"),
+    ("review-restore", "review.request_restore"),
+    ("review-forget", "review.request_forget"),
+    ("review-set-key", "review.request_set_key"),
+    ("review-generate", "review.request_generate"),
+    ("review-approve", "review.request_approve"),
+];
+
+// Action, window entry, and the VM regression's string value (None means no argument).
+const REVIEW_PROTOCOL_ACTIONS: [(&str, &str, Option<&str>); 8] = [
+    (
+        "review-protocol",
+        "protocolMode.SelectionChanged +=",
+        Some("dns"),
+    ),
+    ("review-pick-report", "slot.Pick.Click +=", Some("report")),
+    ("review-clear-report", "slot.Clear.Click +=", Some("report")),
+    (
+        "review-completed",
+        "WatchCount(protocolCompleted);",
+        Some("1"),
+    ),
+    (
+        "review-secondary",
+        "WatchCount(protocolSecondary);",
+        Some("0"),
+    ),
+    (
+        "review-timeouts",
+        "WatchCount(protocolTimeouts);",
+        Some("0"),
+    ),
+    (
+        "review-retransmissions",
+        "WatchCount(protocolRetransmissions);",
+        Some("0"),
+    ),
+    ("review-diagnose", "diagnose.Click +=", None),
+];
+
 #[test]
 fn lese_actions_follow_users_not_the_number_of_bindings() {
     let mut gui = load_catalog();
@@ -416,8 +470,8 @@ fn lese_actions_follow_users_not_the_number_of_bindings() {
         .unwrap()
         .report(&root(), &gui)
         .unwrap();
-    assert_eq!((report.product.mapped, report.product.total), (9, 27));
-    assert_eq!(report.product.percent, 33.33);
+    assert_eq!((report.product.mapped, report.product.total), (26, 27));
+    assert_eq!(report.product.percent, 96.3);
     assert!(
         report
             .operations
@@ -444,10 +498,12 @@ fn lese_actions_follow_users_not_the_number_of_bindings() {
         }));
     let inventory: LeseInventory = serde_json::from_value(changed).unwrap();
     let report = inventory.report(&root(), &load_catalog()).unwrap();
-    assert_eq!((report.product.mapped, report.product.total), (8, 26));
-    assert_eq!((report.desktop.mapped, report.desktop.total), (44, 76));
+    assert_eq!((report.product.mapped, report.product.total), (25, 26));
+    assert_eq!((report.desktop.mapped, report.desktop.total), (82, 84));
+    assert_eq!(report.desktop.remaining, 2);
+    assert!(!report.desktop.complete);
     let hub = &report.desktop_areas["hub"];
-    assert_eq!((hub.mapped, hub.total), (10, 20));
+    assert_eq!((hub.mapped, hub.total), (18, 20));
     let filters = &report.desktop_groups["hub-filter"];
     assert_eq!((filters.mapped, filters.total), (2, 3));
     assert!(!filters.complete);
@@ -455,6 +511,27 @@ fn lese_actions_follow_users_not_the_number_of_bindings() {
         let op = report.operations.iter().find(|op| op.id == id).unwrap();
         assert!(op.call().is_none(), "{id}");
     }
+}
+
+#[test]
+fn lese_refresh_enabled_readback_does_not_cover_the_refresh_operation() {
+    let mut changed = lese_inventory();
+    changed["desktop_bindings"]["actions"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|b| b["id"] != "hub-refresh");
+    let inventory: LeseInventory = serde_json::from_value(changed).unwrap();
+    let report = inventory.report(&root(), &load_catalog()).unwrap();
+    assert_eq!(report.observation_count(), 10);
+    assert_eq!((report.product.mapped, report.product.total), (26, 26));
+    assert_eq!((report.desktop.mapped, report.desktop.total), (82, 83));
+    assert_eq!(report.desktop_groups["hub-operations"].remaining, 1);
+    let refresh = report
+        .operations
+        .iter()
+        .find(|op| op.id == "hub-refresh")
+        .unwrap();
+    assert!(refresh.call().is_none());
 }
 
 #[test]
@@ -472,7 +549,43 @@ fn lese_inventory_rejects_false_credit_and_broken_evidence() {
     let mut invented = baseline.clone();
     invented["percent"] = 100.into();
     assert!(serde_json::from_value::<LeseInventory>(invented).is_err());
+    let mut moved = baseline.clone();
+    let index = moved["product_session"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|entry| entry["id"] == "runtime-unregister")
+        .unwrap();
+    moved["product_session"]
+        .as_array_mut()
+        .unwrap()
+        .remove(index);
+    let mut forged = moved["bindings"][0].clone();
+    forged["id"] = "runtime-unregister".into();
+    forged["call"] = "runtime.request_unregister".into();
+    moved["bindings"].as_array_mut().unwrap().push(forged);
+    rejects(moved, "invalid direct Lese binding");
     for (pointer, replacement, reason) in [
+        (
+            "/product_session/0/id",
+            "runtime-register",
+            "anchor is missing",
+        ),
+        (
+            "/product_session/1/parameter/name",
+            "command_id",
+            "anchor is missing",
+        ),
+        (
+            "/product_session/1/parameter/type",
+            "integer",
+            "invalid product Lese parameters",
+        ),
+        (
+            "/product_session/5/call",
+            "orchestra.run",
+            "anchor is missing",
+        ),
         (
             "/bindings/0/id",
             "runtime-discovery-intake",
@@ -524,6 +637,11 @@ fn lese_inventory_rejects_false_credit_and_broken_evidence() {
         ),
         (
             "/desktop_bindings/proof/contains",
+            "fn desktop_requires_one_direct_request_not_a_result_or_a_sequence()",
+            "invalid desktop Lese regression",
+        ),
+        (
+            "/desktop_bindings/proof/contains",
             "fn does_not_exist()",
             "anchor is missing from apps/leserpent-lese/tests/desktop.rs",
         ),
@@ -544,9 +662,127 @@ fn lese_inventory_rejects_false_credit_and_broken_evidence() {
     rejects(invalid_group, "desktop group");
     let mut missing_route = baseline;
     missing_route["desktop"][0]["actions"][0]["id"] = "hub-new-action".into();
-    missing_route["desktop_bindings"]["actions"][0]["id"] = "hub-new-action".into();
-    missing_route["desktop_bindings"]["actions"][0]["call"] = "hub.new_action".into();
-    rejects(missing_route, "DesktopLeseRoutes.cs: \"hub-new-action\"");
+    let binding = missing_route["desktop_bindings"]["actions"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|b| b["id"] == "hub-add-daemon")
+        .unwrap();
+    binding["id"] = "hub-new-action".into();
+    binding["call"] = "hub.new_action".into();
+    rejects(
+        missing_route,
+        "DesktopLeseRoutes.cs: case \"hub-new-action\":",
+    );
+}
+
+#[test]
+fn lese_product_catalog_matches_native_routes_and_profile_without_counting_internal_operations() {
+    let report = LeseInventory::load(&root())
+        .unwrap()
+        .report(&root(), &load_catalog())
+        .unwrap();
+    let bindings = report
+        .operations
+        .iter()
+        .filter(|op| op.scope == "product")
+        .map(|op| {
+            (
+                op.id.as_str(),
+                serde_json::to_value(op).unwrap()["binding"].clone(),
+            )
+        })
+        .collect::<BTreeMap<_, _>>();
+    let mut native = BTreeSet::new();
+    for path in ["RemoteMainWindow.Product.cs", "DesktopProductForm.cs"] {
+        let source = fs::read_to_string(
+            root()
+                .join("apps/leserpent-avalonia/src/Leserpent.Avalonia")
+                .join(path),
+        )
+        .unwrap();
+        for case in source
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix("case \""))
+        {
+            let (id, _) = case.split_once("\":").unwrap();
+            assert!(native.insert(id.to_owned()), "{id}");
+            let binding = &bindings[id];
+            assert_eq!(binding["profile"], "product", "{id}");
+            assert!(binding["route"]["path"].as_str().unwrap().ends_with(path));
+            assert_eq!(
+                binding["proof"]["path"],
+                "crates/leserpentd/tests/product_lese.rs"
+            );
+        }
+    }
+    assert_eq!(native.len(), 17);
+    let mut requests = 0;
+    for entry in leserpent_hir::session_call::signatures() {
+        let id = entry.operation.id();
+        assert!(native.remove(id), "{id}");
+        let binding = &bindings[id];
+        assert_eq!(binding["call"], entry.name);
+        let param = entry
+            .parameter
+            .map(|name| serde_json::json!({"name":name, "type":"string"}));
+        assert_eq!(binding.get("parameter"), param.as_ref(), "{id}");
+        assert!(binding.get("parameters").is_none());
+        assert_eq!(
+            binding.get("requires_human_confirmation"),
+            entry
+                .requires_human_confirmation
+                .then_some(&serde_json::Value::Bool(true))
+        );
+        requests += usize::from(entry.requires_human_confirmation);
+    }
+    assert!(native.is_empty());
+    assert_eq!(requests, 12);
+    assert!(!bindings.contains_key("orchestra-delete-command"));
+    for id in ["rust-web-console", "runtime-unregister"] {
+        assert_eq!(bindings[id]["requires_human_confirmation"], true);
+        assert_eq!(bindings[id]["parameter"]["name"], "row");
+    }
+}
+
+#[test]
+fn lese_desktop_requests_are_not_interchangeable_with_direct_actions() {
+    let mut changed = lese_inventory();
+    let bindings = changed["desktop_bindings"]["actions"]
+        .as_array_mut()
+        .unwrap();
+    for (id, call) in HUMAN_REQUESTS {
+        let binding = bindings.iter_mut().find(|b| b["id"] == id).unwrap();
+        assert_eq!(binding["call"], call);
+        binding["call"] = call.replace(".request_", ".").into();
+    }
+    let refresh = bindings
+        .iter_mut()
+        .find(|b| b["id"] == "hub-refresh")
+        .unwrap();
+    refresh["call"] = "hub.request_refresh".into();
+    let inventory: LeseInventory = serde_json::from_value(changed).unwrap();
+    let errors = inventory.report(&root(), &load_catalog()).err().unwrap();
+    for id in HUMAN_REQUESTS
+        .map(|(id, _)| id)
+        .into_iter()
+        .chain(["hub-refresh"])
+    {
+        assert!(
+            errors.contains(&format!("mismatched desktop Lese binding: {id}")),
+            "{errors:?}"
+        );
+    }
+
+    let mut forged = lese_inventory();
+    let request = forged["desktop_bindings"]["actions"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|b| b["id"] == "review-approve")
+        .unwrap();
+    request["requires_human_confirmation"] = false.into();
+    assert!(serde_json::from_value::<LeseInventory>(forged).is_err());
 }
 
 #[test]
@@ -597,7 +833,13 @@ fn lese_desktop_rejects_mixed_or_malformed_review_signatures() {
         json!({"parameters": [side, side]}),
         json!({"parameters": [side, {"name": "value", "type": "integer"}]}),
     ] {
-        rejects("review-alias", signature);
+        for id in [
+            "review-alias",
+            "review-select-daemon",
+            "review-select-instance",
+        ] {
+            rejects(id, signature.clone());
+        }
     }
     rejects("review-revision", json!({"parameter": value}));
     rejects("review-verify-records", json!({"parameter": side}));
@@ -609,6 +851,129 @@ fn lese_desktop_rejects_mixed_or_malformed_review_signatures() {
     );
     rejects("review-compare", json!({"parameters": pair}));
     rejects("hub-filter-set", json!({"parameters": pair}));
+    rejects("hub-filter-set", json!({}));
+    rejects("hub-open-daemon", json!({"parameter": value}));
+    rejects(
+        "tutorial-select",
+        json!({"parameter": {"name": "step", "type": "string"}}),
+    );
+    for (id, _) in HUMAN_REQUESTS {
+        rejects(id, json!({"parameter": value}));
+    }
+    for id in [
+        "hub-refresh",
+        "hub-add-daemon",
+        "review-cancel-run",
+        "review-local-work",
+    ] {
+        rejects(id, json!({"parameter": side}));
+        rejects(id, json!({"parameters": pair}));
+    }
+    for id in ["review-live", "review-draft"] {
+        rejects(id, json!({}));
+        rejects(id, json!({"parameter": side}));
+        rejects(
+            id,
+            json!({"parameter": {"name": "value", "type": "integer"}}),
+        );
+        rejects(id, json!({"parameter": value, "parameters": pair}));
+        rejects(id, json!({"parameter": value, "parameters": null}));
+    }
+    for (id, _, example) in REVIEW_PROTOCOL_ACTIONS {
+        if example.is_some() {
+            rejects(id, json!({}));
+            rejects(id, json!({"parameter": side}));
+            rejects(
+                id,
+                json!({"parameter": {"name": "value", "type": "integer"}}),
+            );
+        } else {
+            rejects(id, json!({"parameter": value}));
+            rejects(id, json!({"parameter": side}));
+        }
+        rejects(id, json!({"parameter": null}));
+        rejects(id, json!({"parameters": pair}));
+        rejects(id, json!({"parameter": value, "parameters": pair}));
+    }
+}
+
+fn planner_probe(app: &Path) -> String {
+    let layout = fs::read_to_string(app.join("SavedEvidenceWindow.Planner.cs")).unwrap();
+    let target = layout.split_once("workDetails = new Expander").unwrap().1;
+    assert!(
+        target
+            .split_once("};")
+            .unwrap()
+            .0
+            .contains("Content = localWork,")
+    );
+    let planner = fs::read_to_string(app.join("SavedEvidenceWindow.LesePlanner.cs")).unwrap();
+    assert!(planner.contains("ToggleReview(workDetails)"));
+    let planner_probe =
+        fs::read_to_string(app.join("SavedEvidenceWindow.LesePlannerProbe.cs")).unwrap();
+    // This fixture builds the source and action from a method, and checks the
+    // human response separately from the operation receipt.
+    for anchor in [
+        r#"$"review.{method}({argument})""#,
+        r#""review-" + method.Replace("request_", "").Replace('_', '-')"#,
+        r#"Step(string method, string status = "applied""#,
+        "receipt.Status == status && receipt.Action ==",
+        "answered == accept.HasValue && exact",
+        "OwnedWindows.OfType<TimelineKeyWindow>()",
+        r#"cancelledKey == (method == "request_set_key" && accept == true)"#,
+    ] {
+        assert!(
+            planner_probe.contains(anchor),
+            "missing planner proof: {anchor}"
+        );
+    }
+    planner_probe
+}
+
+fn positive_native_step(
+    probe: &str,
+    group: &str,
+    id: &str,
+    call: &str,
+    name: &str,
+    paired_example: Option<(&str, &str)>,
+) -> bool {
+    if group == "review-planner" {
+        let method = call.strip_prefix("review.").unwrap();
+        let args = match method {
+            // The request succeeds by opening setup. The fixture then
+            // cancels that dialog without ever entering or saving a key.
+            "request_set_key" => r#", "cancelled", accept: true"#,
+            "request_generate" | "request_approve" => ", accept: true",
+            "draft" => ", proposal: Proposal(card)",
+            _ => "",
+        };
+        return probe.contains(&format!(r#"await Step("{method}"{args})"#));
+    }
+
+    // Two-argument Step checks a positive receipt (requested for refresh/account,
+    // not completion of a background effect). Negative cases cannot substitute.
+    let step = if id == "review-select-daemon" || id == "review-select-instance" {
+        // The native fixture uses the window's current handle, not the VM sample.
+        format!("\"{call}(side:")
+    } else if let Some((side, value)) = paired_example {
+        format!(r#""{call}(side: \"{side}\", value: \"{value}\")""#)
+    } else if name.is_empty() {
+        format!("\"{call}()\"")
+    } else {
+        format!("\"{call}({name}:")
+    };
+    let receipt = format!(", \"{id}\");");
+    probe.lines().any(|line| {
+        let Some(source) = line
+            .trim()
+            .strip_prefix("await Step(")
+            .and_then(|s| s.strip_suffix(&receipt))
+        else {
+            return false;
+        };
+        source.contains(&step)
+    })
 }
 
 #[test]
@@ -641,8 +1006,19 @@ fn lese_desktop_calls_match_the_vm_catalog_host_dispatch_and_regression() {
     let host = fs::read_to_string(app.join("DesktopLeseRoutes.cs")).unwrap();
     let review = fs::read_to_string(app.join("SavedEvidenceWindow.Lese.cs")).unwrap();
     let probe = fs::read_to_string(app.join("LeserpentApp.DesktopLeseProbe.cs")).unwrap();
+    let hub_probe = fs::read_to_string(app.join("LeserpentApp.DesktopLeseHubProbe.cs")).unwrap();
     let review_probe =
         fs::read_to_string(app.join("LeserpentApp.DesktopLeseReviewProbe.cs")).unwrap();
+    let progress_probe =
+        fs::read_to_string(app.join("SavedEvidenceWindow.LeseProgressProbe.cs")).unwrap();
+    let planner_probe = planner_probe(&app);
+    let groups: BTreeMap<_, _> = inventory["desktop"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|area| area["actions"].as_array().unwrap())
+        .map(|a| (a["id"].as_str().unwrap(), a["group"].as_str().unwrap()))
+        .collect();
 
     // Count the two tuple tables and dispatch cases, not negative test strings,
     // window events or the Hub's secondary control switches.
@@ -650,30 +1026,51 @@ fn lese_desktop_calls_match_the_vm_catalog_host_dispatch_and_regression() {
     let operations = compact(section(&vm, "const OPERATIONS:", "];"));
     let regression = section(&tests, proof["contains"].as_str().unwrap(), "\n}");
     let cases = compact(section(regression, "let cases = [", "];"));
+    let regression = compact(regression);
     let routes = dispatch_cases(section(&host, "DispatchAsync(", "default:"));
     let review_routes = dispatch_cases(&review);
     let bindings = inventory["desktop_bindings"]["actions"].as_array().unwrap();
-    assert_eq!(review_routes.len(), 19);
+    assert_eq!(bindings.len(), 83);
+    assert_eq!(groups.len(), bindings.len());
+    assert!(
+        hub_probe.contains("exercised.Count == 11 && applied == 6 && requested == 5 && human == 4")
+    );
+    assert_eq!(review_routes.len(), 46);
     assert_eq!(routes.len() + review_routes.len(), bindings.len());
     assert_eq!(operations.matches("(\"").count(), bindings.len());
+    assert_eq!(
+        operations.matches("Input::HumanRequest").count(),
+        HUMAN_REQUESTS.len()
+    );
     assert_eq!(cases.matches("(\"").count(), bindings.len());
     for binding in bindings {
         let id = binding["id"].as_str().unwrap();
         let call = binding["call"].as_str().unwrap();
-        assert_eq!(call.replace(['.', '_'], "-"), id);
-        let (routes, probe) = if id.starts_with("review-") {
-            (&review_routes, &review_probe)
-        } else {
-            (&routes, &probe)
-        };
         let pair = format!("(\"{id}\",\"{call}\",");
+        if let Some(&(_, request)) = HUMAN_REQUESTS.iter().find(|row| row.0 == id) {
+            assert_eq!(call, request, "{id}");
+            assert!(
+                operations.contains(&format!("{pair}Input::HumanRequest")),
+                "{id}"
+            );
+        } else {
+            assert_eq!(call.replace(['.', '_'], "-"), id);
+        }
+        let (routes, probe) = match groups[id] {
+            "hub-operations" | "account" => (&routes, &hub_probe),
+            "review-planner" => (&review_routes, &planner_probe),
+            "review-source" | "review-progress" => (&review_routes, &progress_probe),
+            _ if id.starts_with("review-") => (&review_routes, &review_probe),
+            _ => (&routes, &probe),
+        };
         assert!(routes.contains(id), "missing dispatch: {id}");
         assert!(operations.contains(&pair), "missing VM pair: {pair}");
-        // The four-field VM cases carry the first argument. Only these two
-        // calls have a separate value in the VM regression and native probe.
+        // The four-field VM table carries the side; its second value is bound separately.
         let paired_example = match id {
             "review-alias" => Some(("A", "east/dns")),
             "review-revision" => Some(("B", "11")),
+            "review-select-daemon" => Some(("A", "d0123456789abcdef0123456789abcdef")),
+            "review-select-instance" => Some(("B", "i0123456789abcdef0123456789abcdef")),
             _ => None,
         };
         let parameter = if let Some((side, value)) = paired_example {
@@ -681,7 +1078,10 @@ fn lese_desktop_calls_match_the_vm_catalog_host_dispatch_and_regression() {
                 cases.contains(&format!("{pair}\"side\",\"{side}\"")),
                 "{id}"
             );
-            assert!(regression.contains(&format!("\"{value}\"")), "{id}");
+            assert!(
+                regression.contains(&format!("\"{call}\"=>Some(\"{value}\")")),
+                "wrong second VM example for {id}"
+            );
             assert!(binding.get("parameter").is_none(), "{id}");
             assert_eq!(
                 binding["parameters"],
@@ -697,9 +1097,37 @@ fn lese_desktop_calls_match_the_vm_catalog_host_dispatch_and_regression() {
             &binding["parameter"]
         };
         let name = parameter["name"].as_str().unwrap_or("");
-        if id.starts_with("review-") {
+        if let Some(&(_, _, example)) = REVIEW_PROTOCOL_ACTIONS.iter().find(|row| row.0 == id) {
+            if let Some(value) = example {
+                assert_eq!(name, "value", "{id}");
+                assert!(
+                    cases.contains(&format!("{pair}\"value\",\"{value}\"")),
+                    "{id}"
+                );
+            } else {
+                assert!(binding.get("parameter").is_none(), "{id}");
+                assert!(cases.contains(&format!("{pair}\"\",\"\"")), "{id}");
+            }
+        } else if id.starts_with("review-") {
             match id {
-                "review-alias" | "review-revision" => assert_eq!(name, "side", "{id}"),
+                "review-alias"
+                | "review-revision"
+                | "review-select-daemon"
+                | "review-select-instance" => {
+                    assert_eq!(name, "side", "{id}");
+                }
+                "review-live" | "review-draft" => {
+                    let value = if id == "review-live" {
+                        "on"
+                    } else {
+                        "bounded proposal text"
+                    };
+                    assert_eq!(name, "value", "{id}");
+                    assert!(
+                        cases.contains(&compact(&format!("{pair}\"value\",\"{value}\""))),
+                        "{id}"
+                    );
+                }
                 "review-pick-file"
                 | "review-clear-file"
                 | "review-pick-record"
@@ -725,27 +1153,8 @@ fn lese_desktop_calls_match_the_vm_catalog_host_dispatch_and_regression() {
                 _ => assert!(parameter.is_null(), "{id}"),
             }
         }
-        // The native probe's two-argument Step expects "applied". A rejected,
-        // cancelled or stale call alone cannot stand in for a positive case.
-        let step = if let Some((side, value)) = paired_example {
-            format!(r#""{call}(side: \"{side}\", value: \"{value}\")""#)
-        } else if name.is_empty() {
-            format!("\"{call}()\"")
-        } else {
-            format!("\"{call}({name}:")
-        };
-        let receipt = format!(", \"{id}\");");
         assert!(
-            probe.lines().any(|line| {
-                let Some(source) = line
-                    .trim()
-                    .strip_prefix("await Step(")
-                    .and_then(|s| s.strip_suffix(&receipt))
-                else {
-                    return false;
-                };
-                source.contains(&step)
-            }),
+            positive_native_step(probe, groups[id], id, call, name, paired_example),
             "missing native success path: {call} -> {id}"
         );
         assert!(
@@ -754,11 +1163,94 @@ fn lese_desktop_calls_match_the_vm_catalog_host_dispatch_and_regression() {
         );
         if name.is_empty() {
             assert!(parameter.is_null(), "{id}");
+            assert!(cases.contains(&format!("{pair}\"\",\"\"")), "{id}");
         } else {
             let kind = if name == "step" { "integer" } else { "string" };
             assert_eq!(parameter["type"], kind, "{id}");
         }
     }
+}
+
+#[test]
+fn desktop_coverage_receipts_keep_requests_and_key_cancellation_distinct() {
+    // Historical native evidence stands on its own, not on today's inventory.
+    let file = root().join("project/status/evidence/leserpent_desktop_coverage_20270101.json");
+    let proof: serde_json::Value = serde_json::from_slice(&fs::read(file).unwrap()).unwrap();
+    let native = &proof["native"];
+    let recorded = native["receipts"].as_object().unwrap();
+    let mut positions = BTreeSet::new();
+    let mut counts = BTreeMap::<&str, usize>::new();
+    let mut review = 0;
+    for (id, row) in recorded {
+        let section = row[0].as_str().unwrap();
+        let position = row[1].as_u64().unwrap();
+        let status = row[2].as_str().unwrap();
+        let maximum = native["with_reader"]["sections"][section].as_u64().unwrap();
+        assert!((1..=maximum).contains(&position), "{id}");
+        assert!(positions.insert((section, position)), "{id}");
+        let expected = match id.as_str() {
+            "review-set-key" => "cancelled",
+            "hub-refresh"
+            | "hub-refresh-all"
+            | "account-sign-in"
+            | "account-sign-out"
+            | "account-cancel-sign-in" => "requested",
+            _ => "applied",
+        };
+        assert_eq!(status, expected, "{id}");
+        review += usize::from(id.starts_with("review-"));
+        *counts.entry(status).or_default() += 1;
+    }
+    assert_eq!((recorded.len(), review), (83, 46));
+    assert_eq!(
+        counts,
+        BTreeMap::from([("applied", 77), ("cancelled", 1), ("requested", 5)])
+    );
+    let added = proof["inventory"]["additional"].as_object().unwrap();
+    let mut new_ids = BTreeSet::new();
+    for id in added.values().flat_map(|group| group.as_array().unwrap()) {
+        let id = id.as_str().unwrap();
+        assert!(new_ids.insert(id));
+        assert_eq!(
+            recorded[id][0],
+            if id.starts_with("review-") {
+                "review"
+            } else {
+                "hub"
+            }
+        );
+    }
+    assert_eq!(new_ids.len(), 30);
+    assert_eq!(
+        new_ids
+            .iter()
+            .filter(|id| id.starts_with("review-"))
+            .count(),
+        19
+    );
+    for (name, steps, recomputed) in [
+        ("managed", 524, 14),
+        ("with_reader", 524, 14),
+        ("default_bundle", 459, 0),
+    ] {
+        let run = &native[name];
+        assert_eq!(run["exit_code"], 0);
+        assert_eq!(run["steps"], steps);
+        assert_eq!(run["protocol_recomputations"], recomputed);
+        assert_eq!(run["distinct"], serde_json::json!(counts));
+        for group in ["sections", "all_statuses"] {
+            let total: u64 = run[group]
+                .as_object()
+                .unwrap()
+                .values()
+                .map(|value| value.as_u64().unwrap())
+                .sum();
+            assert_eq!(total, steps, "{name}/{group}");
+        }
+    }
+    assert_eq!(native["key_dialog"], "opened_then_cancelled");
+    assert_eq!(native["source_reads"], 0);
+    assert_eq!(native["external_model_requests"], 0);
 }
 
 #[test]
@@ -957,7 +1449,8 @@ fn lese_desktop_inventory_tracks_the_audited_event_surfaces() {
                 || line.starts_with("BindClick(")
                 || line.starts_with("ActionButton(")
                 || (name == "SavedEvidenceWindow.Restart.cs" && line.starts_with("Action("))
-                || line.starts_with("WatchInput(");
+                || line.starts_with("WatchInput(")
+                || line.starts_with("WatchCount(");
             if !event || anchors.iter().any(|entry| line.contains(entry)) {
                 continue;
             }
@@ -970,7 +1463,7 @@ fn lese_desktop_inventory_tracks_the_audited_event_surfaces() {
                 "HubRuleWindow.cs" => {
                     line.starts_with("editor.TextChanged += (_, _) => InvalidateResult(")
                 }
-                "SavedEvidenceWindow.Restart.cs" => line == "button.Click += (_, _) =>",
+                "SavedEvidenceWindow.Restart.cs" => line == "button.Click += (_, e) =>",
                 "SavedEvidenceWindow.Planner.cs" => line == "button.Click += async (_, _) =>",
                 _ => false,
             };
@@ -1088,29 +1581,31 @@ fn lese_parity_is_not_gui_closure_or_permission_to_act() {
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(report["target_percent"], 100);
     assert_eq!(report["product"]["total"], 26);
-    assert_eq!(report["product"]["mapped"], 9);
-    assert_eq!(report["product"]["percent"], 34.62);
-    assert_eq!(report["product"]["complete"], false);
-    assert_eq!(report["desktop"]["total"], 75);
-    assert_eq!(report["desktop"]["mapped"], 45);
-    assert_eq!(report["desktop"]["remaining"], 30);
-    assert_eq!(report["desktop"]["percent"], 60.0);
-    for (area, mapped, total) in [
-        ("hub", 11, 19),
-        ("account", 0, 3),
-        ("language", 7, 7),
-        ("rule", 4, 4),
-        ("tutorial", 4, 4),
-        ("review", 19, 38),
+    assert_eq!(report["product"]["mapped"], 26);
+    assert_eq!(report["product"]["percent"], 100.0);
+    assert_eq!(report["product"]["remaining"], 0);
+    assert_eq!(report["product"]["complete"], true);
+    assert_eq!(report["desktop"]["total"], 83);
+    assert_eq!(report["desktop"]["mapped"], 83);
+    assert_eq!(report["desktop"]["remaining"], 0);
+    assert_eq!(report["desktop"]["percent"], 100.0);
+    assert_eq!(report["desktop"]["complete"], true);
+    for (area, total) in [
+        ("hub", 19),
+        ("account", 3),
+        ("language", 7),
+        ("rule", 4),
+        ("tutorial", 4),
+        ("review", 46),
     ] {
-        assert_eq!(report["desktop_areas"][area]["mapped"], mapped, "{area}");
-        assert_eq!(report["desktop_areas"][area]["total"], total, "{area}");
+        let summary = &report["desktop_areas"][area];
+        assert_eq!(summary["mapped"], total, "{area}");
+        assert_eq!(summary["total"], total, "{area}");
+        assert_eq!(summary["remaining"], 0, "{area}");
+        assert_eq!(summary["percent"], 100.0, "{area}");
+        assert_eq!(summary["complete"], true, "{area}");
     }
-    assert_eq!(report["desktop_areas"]["review"]["remaining"], 19);
-    assert_eq!(report["desktop_areas"]["review"]["percent"], 50.0);
-    assert_eq!(report["desktop_areas"]["review"]["complete"], false);
-    assert_eq!(report["desktop_groups"].as_object().unwrap().len(), 9);
-    assert_eq!(report["desktop"]["complete"], false);
+    assert_eq!(report["desktop_groups"].as_object().unwrap().len(), 15);
     assert_eq!(report["observations"].as_array().unwrap().len(), 10);
     let observations = report["observations"]
         .as_array()
@@ -1136,10 +1631,21 @@ fn lese_parity_is_not_gui_closure_or_permission_to_act() {
     let entries = report["operations"].as_array().unwrap();
     let inventory = lese_inventory();
     let bindings = inventory["desktop_bindings"]["actions"].as_array().unwrap();
-    let mut gaps = BTreeSet::new();
+    let mut desktop_ids = BTreeSet::new();
     for row in entries.iter().filter(|row| row["scope"] == "desktop") {
         let id = row["id"].as_str().unwrap();
+        assert!(desktop_ids.insert(id), "{id}");
+        assert_eq!(row["area"], id.split_once('-').unwrap().0, "{id}");
         let group = match id {
+            "hub-add-daemon"
+            | "hub-deploy-daemon"
+            | "hub-retire-daemon"
+            | "hub-provision-runtime"
+            | "hub-retire-runtime"
+            | "hub-refresh"
+            | "hub-refresh-all"
+            | "hub-close" => "hub-operations",
+            "account-sign-in" | "account-cancel-sign-in" | "account-sign-out" => "account",
             "hub-open-tutorial" | "hub-open-language" | "hub-open-review" | "hub-advanced" => {
                 "hub-navigation"
             }
@@ -1158,6 +1664,17 @@ fn lese_parity_is_not_gui_closure_or_permission_to_act() {
             | "language-pack-remove"
             | "language-apply"
             | "language-cancel" => "language",
+            "review-live" | "review-select-daemon" | "review-select-instance" => "review-source",
+            "review-cancel"
+            | "review-clear-previous"
+            | "review-restart"
+            | "review-save"
+            | "review-restore"
+            | "review-forget"
+            | "review-cancel-run" => "review-progress",
+            "review-planner" | "review-set-key" | "review-prepare" | "review-fresh"
+            | "review-generate" | "review-draft" | "review-check" | "review-approve"
+            | "review-local-work" => "review-planner",
             "review-pick-file"
             | "review-clear-file"
             | "review-since"
@@ -1176,21 +1693,38 @@ fn lese_parity_is_not_gui_closure_or_permission_to_act() {
             | "review-previous" => "review-comparison",
             "review-take-over" | "review-hand-back" | "review-end-takeover" => "review-handoff",
             _ => {
-                assert!(row["group"].is_null(), "unexpected goal: {id}");
-                assert!(row["binding"].is_null(), "unexpected mapping: {id}");
-                gaps.insert(id);
-                continue;
+                let &(_, entry, _) = REVIEW_PROTOCOL_ACTIONS
+                    .iter()
+                    .find(|a| a.0 == id)
+                    .unwrap_or_else(|| panic!("unclassified desktop operation: {id}"));
+                assert_eq!(row["area"], "review", "{id}");
+                assert_eq!(
+                    row["entry"]["path"],
+                    "apps/leserpent-avalonia/src/Leserpent.Avalonia/SavedEvidenceWindow.Protocol.cs",
+                    "{id}"
+                );
+                assert_eq!(row["entry"]["contains"], entry, "{id}");
+                "review-protocol"
             }
         };
         assert_eq!(row["group"], group, "{id}");
+        if id == "review-local-work" {
+            assert_eq!(row["entry"]["contains"], "Content = localWork,");
+        }
         let binding = &row["binding"];
         let expected = bindings.iter().find(|b| b["id"] == id).unwrap();
         for key in ["call", "parameter", "parameters"] {
             assert_eq!(binding.get(key), expected.get(key), "{id}: {key}");
         }
         let call = binding["call"].as_str().unwrap();
+        if let Some(&(_, request)) = HUMAN_REQUESTS.iter().find(|row| row.0 == id) {
+            assert_eq!(call, request, "{id}");
+            assert_eq!(binding["requires_human_confirmation"], true, "{id}");
+        } else {
+            assert!(binding.get("requires_human_confirmation").is_none(), "{id}");
+        }
         assert_eq!(binding["implementation"]["contains"], format!("\"{call}\""));
-        assert_eq!(binding["route"]["contains"], format!("\"{id}\""));
+        assert_eq!(binding["route"]["contains"], format!("case \"{id}\":"));
         let route = if id.starts_with("review-") {
             "SavedEvidenceWindow.Lese.cs"
         } else {
@@ -1206,18 +1740,8 @@ fn lese_parity_is_not_gui_closure_or_permission_to_act() {
             "apps/leserpent-lese/tests/desktop.rs"
         );
     }
-    assert_eq!(gaps.len(), 30);
-    for id in [
-        "hub-refresh",
-        "review-live",
-        "review-select-daemon",
-        "review-set-key",
-        "review-generate",
-        "review-approve",
-        "review-local-work",
-    ] {
-        assert!(gaps.contains(id), "{id}");
-    }
+    assert_eq!(desktop_ids.len(), 83);
+    assert_eq!(entries.len(), 26 + 83);
     assert!(
         !entries
             .iter()
@@ -1245,21 +1769,31 @@ fn lese_parity_is_not_gui_closure_or_permission_to_act() {
     let text = String::from_utf8(plain.stdout).unwrap();
     assert!(text.contains("target=100%"));
     assert!(text.contains("Static mappings"));
-    assert!(text.contains("product: 9/26"));
-    assert!(text.contains("desktop: 45/75 (60.00%) remaining=30"));
-    assert!(text.contains("area hub: 11/19"));
+    assert!(text.contains("request_ calls require human confirmation"));
+    assert!(text.contains("profile=product"));
+    assert!(text.contains("readbacks=10 (excluded)"));
+    assert!(text.contains("product: 26/26 (100.00%) remaining=0"));
+    assert!(text.contains("desktop: 83/83 (100.00%) remaining=0"));
+    assert!(text.contains("area hub: 19/19"));
+    assert!(text.contains("area account: 3/3"));
     assert!(text.contains("area rule: 4/4"));
-    assert!(text.contains("area review: 19/38 (50.00%) remaining=19"));
+    assert!(text.contains("area review: 46/46 (100.00%) remaining=0"));
     for (group, count) in [
         ("tutorial", 4),
         ("language", 7),
         ("hub-navigation", 4),
         ("hub-filter", 3),
         ("hub-card-navigation", 4),
+        ("hub-operations", 8),
+        ("account", 3),
         ("rule", 4),
         ("review-conditions", 10),
         ("review-comparison", 6),
         ("review-handoff", 3),
+        ("review-protocol", 8),
+        ("review-source", 3),
+        ("review-progress", 7),
+        ("review-planner", 9),
     ] {
         let summary = &report["desktop_groups"][group];
         assert_eq!(summary["total"], count, "{group}");
@@ -1269,7 +1803,31 @@ fn lese_parity_is_not_gui_closure_or_permission_to_act() {
         assert!(text.contains(&format!("group {group}: {count}/{count}")));
     }
     assert!(text.contains("review-hand-back: review.hand_back"));
-    assert!(text.contains("review-approve: unmapped"));
+    assert!(text.contains("review-diagnose: review.diagnose"));
+    assert_eq!(
+        text.matches(" [human confirmation]").count(),
+        HUMAN_REQUESTS.len() + 12
+    );
+    for (id, call) in HUMAN_REQUESTS.into_iter().chain([
+        ("orchestra-run", "orchestra.request_run"),
+        ("orchestra-cancel", "orchestra.request_cancel"),
+        ("orchestra-retry", "orchestra.request_retry"),
+        ("orchestra-delete", "orchestra.request_delete"),
+        ("runtime-register", "runtime.request_register"),
+        ("reverse-daemon-bootstrap", "lifecycle.request_bootstrap"),
+        ("gewyvern-provision", "lifecycle.request_provision"),
+        ("gewyvern-retire", "lifecycle.request_retire_runtime"),
+        ("daemon-retire", "lifecycle.request_retire_daemon"),
+        (
+            "runtime-registration-update",
+            "runtime.request_registration_update",
+        ),
+    ]) {
+        assert!(
+            text.contains(&format!("{id}: {call} [human confirmation]")),
+            "{id}"
+        );
+    }
 }
 
 #[test]
@@ -1301,7 +1859,10 @@ fn native_status_cli_reports_gui_closure_without_hiding_gaps() {
         serde_json::from_slice(&validation.stdout).expect("combined validation must be JSON");
     assert_eq!(payload["gui_target_score"], 100);
     assert_eq!(payload["gui_operations"], 35);
-    assert_eq!(payload["lese_product"]["remaining"], 17);
-    assert_eq!(payload["lese_desktop"]["mapped"], 45);
-    assert_eq!(payload["lese_desktop"]["remaining"], 30);
+    assert_eq!(payload["lese_product"]["remaining"], 0);
+    assert_eq!(payload["lese_product"]["mapped"], 26);
+    assert_eq!(payload["lese_product"]["total"], 26);
+    assert_eq!(payload["lese_desktop"]["mapped"], 83);
+    assert_eq!(payload["lese_desktop"]["total"], 83);
+    assert_eq!(payload["lese_desktop"]["remaining"], 0);
 }
